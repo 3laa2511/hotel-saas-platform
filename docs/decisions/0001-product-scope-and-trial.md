@@ -1,78 +1,98 @@
-# Decision Record 0001 — Product Scope, Pilot, and Trial
+# Decision Record 0001 — Product Scope, Deployment Model, and Commercial Controls
 
 **Project:** Hotel SaaS Platform  
-**Status:** Partially confirmed; unresolved commercial details are explicitly listed below.  
+**Status:** Product operating model confirmed; commercial pricing and monetization remain undecided.  
 **Date recorded:** 2026-11-29
 
-## 1. Product scope
+## 1. Product and customer operating model
 
-The product is intended from the beginning to be a multi-tenant hospitality SaaS platform. Its target model includes multiple tenant companies, hotel groups, and multiple properties per company. It must support traditional hotels, serviced/hotel apartments, tourist accommodation units, and guesthouses—not only conventional hotels. Accommodation/property categories must be modeled flexibly so additional categories can be introduced without redesigning the platform. Shared platform capabilities (reservations, availability, rates, guests, operations, and finance) should be reusable, while category-specific fields and workflows can be configured where genuinely needed. The initial pilot with one property is an operational rollout strategy only; it does not reduce the product's intended architecture or long-term scope to a single-property system.
+This platform is being built as a SaaS system for **one hotel-operating company** that owns, operates, or manages its own portfolio of hotels and accommodation properties. The company is the customer/operator using the platform to run its entire chain.
+
+The platform is not currently being designed as a public marketplace SaaS that onboards unrelated hotel companies as independent paying tenants. Do not assume that selling subscriptions to many unrelated companies is part of the initial business model.
+
+The core hierarchy is:
+
+- Platform owner / internal Super Admin: the platform engineering/operator side, with authority over platform configuration, entitlements, and commercial controls.
+- Customer operating company: the single client company using the system to manage its chain.
+- Company groups / divisions (where needed): organizational grouping inside that company.
+- Properties: the hotels and other accommodation properties managed by the company.
+- Property departments, employees, and users: operational structures scoped to the company and its authorized properties.
+
+Keep strong data boundaries and a clean tenant/company abstraction in the data model where useful for security and future extensibility, but do not let multi-customer SaaS assumptions complicate the initial product, onboarding, UX, or commercial model. Any expansion to unrelated customer companies is a separate future product/business decision.
 
 ## 2. Supported accommodation categories
 
-The product owner has confirmed that the platform scope includes:
+The product owner has confirmed that the company's portfolio may include:
 
 - Traditional hotels.
 - Serviced/hotel apartments.
-- Tourist accommodation units.
+- Tourist accommodation units, including chalets or similar units.
 - Guesthouses.
 
-These are supported property/accommodation categories within the same platform, not separate products. The domain model must allow new categories to be added later. Do not assume every category uses identical room, unit, guest, pricing, or operational workflows; reuse common capabilities and allow category-specific configuration where required.
+These are supported property categories within the same operating platform, not separate products. The domain model must allow new categories to be added later. Do not assume every category uses identical room, unit, guest, pricing, or operational workflows; reuse common capabilities and allow category-specific configuration where required.
 
-## 3. Pilot scope
+## 3. Company-wide operations
 
-The first operational pilot may begin with one hotel to validate real workflows. The platform must nevertheless preserve the multi-company, multi-property, and group-level model.
+The company needs centralized management and visibility across all of its properties, with controlled property-level access for authorized employees. The platform must support company-wide reporting and administration while preserving property, department, and role scopes.
 
-## 4. First-company trial
+The first rollout may activate one property first and then onboard the rest of the company's portfolio. This is a rollout sequence, not a permanent one-property product limitation.
 
-The following commercial rules have been explicitly confirmed by the product owner:
+## 4. Commercial model is not yet decided
 
-- The first company's trial is free for **14 days**.
-- The 14-day trial clock starts **when the company's first hotel/property is activated**.
-- During the trial, the company may add more than one hotel/property to its account.
-- Adding another hotel/property does **not** create a new 14-day trial period or reset the existing trial.
-- After the trial ends, the company enters a **7-day post-trial grace period**.
-- The company manages its own hotels/properties through the company account, subject to the applicable subscription state, plan entitlements, and assigned user permissions.
+The commercial relationship, charging basis, prices, and billing schedule have **not** been agreed. Possible future bases (for discussion only, not approved) could include a company-level fee, per-property fee, per-room/unit fee, modules, usage, or a negotiated enterprise agreement.
 
-The trial is associated with the company account, not a separate trial for every hotel. The first hotel's activation establishes the company's trial start; subsequent property activations do not restart that clock.
+Do not present Starter/Growth/Business/Enterprise tiers or their sample limits as approved commercial packages. Do not invoice, charge, suspend, or restrict the client based on invented prices or quotas.
 
-## 5. Post-trial grace period and expiry behavior
+The platform owner/engineer must be able to provision the client company with the required properties, rooms/units, users, and modules during implementation, onboarding, testing, and rollout—without being blocked by provisional commercial limits. Any temporary bypass or entitlement override must be explicit, authorized, scoped, and auditable.
 
-The following behavior has been explicitly confirmed:
+Commercial pricing and the final monetization model will be agreed separately with the client after operational needs and rollout scope are understood.
 
-- Hotels must **continue operating during the 7-day grace period** after the 14-day trial ends; the platform must not shut down hotel operations immediately at trial expiry.
-- If the company has not activated a paid subscription by the end of the grace period, new operational actions that require an active subscription are restricted.
-- Company and property data, reservations, guest records, and financial history must be retained; trial or subscription expiry must not delete them.
-- The company owner retains access to review its data, export it, and settle outstanding account matters.
-- Exact post-grace restrictions must be defined before implementation. Do not silently choose which individual workflows are blocked.
-- Existing confirmed reservations and in-progress stays require a safe continuity policy; do not cancel or interrupt guest stays automatically because a subscription expires.
+## 5. Entitlements and Super Admin control
 
-## 6. Platform control plane
+Build a configurable entitlement/limits system so it can support future commercial agreements without code changes. This is an administrative capability, not a commitment to sell predefined packages now.
 
-The platform operator needs central capabilities to manage company onboarding and approval, property activation, subscription plans, trial status, grace-period status, subscription status, and platform-level administration.
+Authorized internal Super Admin users must be able to configure:
 
-**Plan limits and entitlements authority:** The exact limits for properties/hotels, rooms, users/staff, and any other plan quotas are still to be designed. Once defined, all plan limits and entitlement values must remain configurable **only by authorized Super Admin users through the platform Super Admin control panel**. Company owners, property managers, and ordinary tenant users must not be able to edit plan definitions, quotas, or entitlement rules. Changes must be authorized server-side and recorded in an audit log with actor, timestamp, and before/after values. The platform must not rely on client-side hiding of controls as its authorization boundary.
+- Allowed properties / accommodation locations.
+- Rooms, units, and (where relevant) beds.
+- User seats and separately tracked employee records.
+- Enabled modules and features.
+- Storage, integrations, API, and other technical quotas if later required.
+- Per-company or per-property exceptions and temporary overrides.
+- Effective dates, expiry dates, and reasons for overrides.
 
-Company-level access must remain scoped to that company's own properties and the entitlements of its plan; it is not unrestricted platform-wide access.
+Company users and property managers must not be able to change platform-level entitlements or commercial controls. Enforce authorization server-side and record changes in an audit log with actor, timestamp, scope, reason, and before/after values.
+
+The platform owner/engineer must have a safe administrative way to grant temporary or permanent overrides for the client during setup and agreed rollout. Overrides must not require editing source code or bypassing security controls.
+
+## 6. Trial and rollout continuity
+
+The previously agreed **14-day trial** (starting when the company's first property is activated) and **7-day grace period** remain recorded as the default evaluation/rollout timeline.
+
+However, this is a single-client implementation and its commercial terms are still under negotiation. Therefore:
+
+- The default trial/grace clock must not cause an automatic lockout or interruption of the client's operations during setup, testing, migration, or agreed rollout.
+- Authorized internal Super Admin must be able to extend, pause, waive, or override the evaluation/grace state for this client, with an audit record and reason.
+- No automated billing, invoice generation, paid conversion, suspension, or service restriction may be activated until the commercial agreement and exact enforcement policy are approved.
+- If a commercial expiry/restriction policy is later approved, it must preserve data and provide safe continuity for confirmed reservations and in-progress stays. Never cancel or interrupt guest stays automatically because of a commercial status change.
 
 ## 7. Explicitly unresolved — do not assume
 
-The following details have not yet been confirmed and must remain configurable or blocked from implementation until decided:
-
-1. **Trial property allowance:** Is there a maximum number of hotels/properties that can be added during the 14-day trial? The owner confirmed that adding multiple hotels is allowed, but did not set a numeric limit.
-2. **Plan structure and entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided. Their configuration authority is restricted to Super Admin.
-3. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
-4. **Payment and renewal policy:** Billing methods, renewal, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
+1. **Commercial charging basis:** company, property, room/unit, user, module, usage, or negotiated model.
+2. **Prices and billing schedule:** currency, billing period, invoicing, taxes, payment methods, renewal, late payment, cancellation, refunds, and reactivation.
+3. **Production entitlements:** exact property, room/unit/bed, user, employee, storage, integration, and module limits.
+4. **Rollout policy:** exact evaluation duration exceptions, migration/onboarding schedule, and when any commercial enforcement begins.
+5. **Post-agreement restrictions:** which operations may be limited after a real contract ends, while protecting existing stays, guest safety, records, and financial data.
 
 ## 8. Implementation guardrails
 
-- Do not implement a four-month free trial. The confirmed duration is 14 days.
-- Start the trial once per company, at activation of its first hotel/property; do not create an independent trial clock for each property.
-- The approved grace period is **7 days**; hotel operations continue during this period.
-- Do not hard-code plan prices, quotas, or entitlements before they are approved.
-- Only Super Admin can create or change plan definitions, limits, and entitlements through the Super Admin control panel; enforce this on the server and audit every change.
-- Do not treat the one-hotel pilot as the product's permanent scope.
-- Do not let tenant users bypass plan entitlements or access another company's data.
-- Trial, grace-period, subscription, and plan-entitlement rules must be enforced server-side; client-side UI checks alone are insufficient.
-- Never delete or silently discard customer, reservation, guest, or financial data merely because a trial or subscription expires.
-- Preserve continuity for already confirmed reservations and active stays; define exact operational behavior before implementation.
+- Build the product around one operating company managing its own multi-property portfolio.
+- Do not design the initial UX or business workflow around onboarding unrelated hotel companies or selling public subscription tiers.
+- Preserve company-wide administration and property/department/role-level authorization.
+- Support traditional hotels, serviced apartments, tourist units/chalets, and guesthouses through configurable property categories.
+- Keep limits and entitlements data-driven and configurable from the internal Super Admin control panel.
+- Do not hard-code provisional quotas or prices.
+- Allow authorized, audited Super Admin overrides so implementation and rollout are not blocked by provisional limits.
+- Do not activate real billing or automatic commercial suspension before explicit agreement.
+- Enforce permissions and entitlements server-side; UI hiding is not an authorization boundary.
+- Never delete or silently discard guest, reservation, operational, or financial data due to a trial, rollout, or commercial status.
