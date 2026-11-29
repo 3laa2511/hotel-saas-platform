@@ -17,12 +17,13 @@ The first operational pilot may begin with one hotel to validate real workflows.
 The following commercial rules have been explicitly confirmed by the product owner:
 
 - The first company's trial is free for **14 days**.
+- The 14-day trial clock starts **when the company's first hotel/property is activated**.
 - During the trial, the company may add more than one hotel/property to its account.
 - Adding another hotel/property does **not** create a new 14-day trial period or reset the existing trial.
 - After the trial ends, continued use is based on a paid subscription.
 - The company manages its own hotels/properties through the company account, subject to the selected subscription plan and the permissions assigned to its users.
 
-The trial is associated with the company account, not a separate trial for every hotel.
+The trial is associated with the company account, not a separate trial for every hotel. The first hotel's activation establishes the company's trial start; subsequent property activations do not restart that clock.
 
 ## 4. Platform control plane
 
@@ -32,16 +33,15 @@ The platform operator needs central capabilities to manage company onboarding an
 
 The following details have not yet been confirmed and must remain configurable or blocked from implementation until decided:
 
-1. **Trial start event:** Does the 14-day clock begin when the company account is created, when the company is approved, or when its first hotel is activated?
-2. **Trial property allowance:** Is there a maximum number of hotels/properties that can be added during the 14-day trial? The owner confirmed that adding multiple hotels is allowed, but did not set a numeric limit.
-3. **Post-trial access behavior:** What exact access and operational restrictions apply if the trial ends and the company has not selected or paid for a plan?
-4. **Subscription entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided.
-5. **Payment and renewal policy:** Billing methods, renewal, grace period, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
+1. **Trial property allowance:** Is there a maximum number of hotels/properties that can be added during the 14-day trial? The owner confirmed that adding multiple hotels is allowed, but did not set a numeric limit.
+2. **Post-trial access behavior:** What exact access and operational restrictions apply if the trial ends and the company has not selected or paid for a plan?
+3. **Subscription entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided.
+4. **Payment and renewal policy:** Billing methods, renewal, grace period, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
 
 ## 6. Implementation guardrails
 
 - Do not implement a four-month free trial. The confirmed duration is 14 days.
-- Do not create an independent trial clock for each added property.
+- Start the trial once per company, at activation of its first hotel/property; do not create an independent trial clock for each property.
 - Do not hard-code plan prices or limits before the commercial model is approved.
 - Do not treat the one-hotel pilot as the product's permanent scope.
 - Do not let tenant users bypass plan entitlements or access another company's data.
