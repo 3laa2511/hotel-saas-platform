@@ -20,7 +20,7 @@ The following commercial rules have been explicitly confirmed by the product own
 - The 14-day trial clock starts **when the company's first hotel/property is activated**.
 - During the trial, the company may add more than one hotel/property to its account.
 - Adding another hotel/property does **not** create a new 14-day trial period or reset the existing trial.
-- After the trial ends, the company enters a post-trial grace period.
+- After the trial ends, the company enters a **7-day post-trial grace period**.
 - The company manages its own hotels/properties through the company account, subject to the applicable subscription state, plan entitlements, and assigned user permissions.
 
 The trial is associated with the company account, not a separate trial for every hotel. The first hotel's activation establishes the company's trial start; subsequent property activations do not restart that clock.
@@ -29,11 +29,11 @@ The trial is associated with the company account, not a separate trial for every
 
 The following behavior has been explicitly confirmed:
 
-- Hotels must **continue operating during a grace period** after the 14-day trial ends; the platform must not shut down hotel operations immediately at trial expiry.
+- Hotels must **continue operating during the 7-day grace period** after the 14-day trial ends; the platform must not shut down hotel operations immediately at trial expiry.
 - If the company has not activated a paid subscription by the end of the grace period, new operational actions that require an active subscription are restricted.
 - Company and property data, reservations, guest records, and financial history must be retained; trial or subscription expiry must not delete them.
 - The company owner retains access to review its data, export it, and settle outstanding account matters.
-- Grace-period duration and exact post-grace restrictions must be defined before implementation. Do not invent a duration or silently choose which individual workflows are blocked.
+- Exact post-grace restrictions must be defined before implementation. Do not silently choose which individual workflows are blocked.
 - Existing confirmed reservations and in-progress stays require a safe continuity policy; do not cancel or interrupt guest stays automatically because a subscription expires.
 
 ## 5. Platform control plane
@@ -45,17 +45,16 @@ The platform operator needs central capabilities to manage company onboarding an
 The following details have not yet been confirmed and must remain configurable or blocked from implementation until decided:
 
 1. **Trial property allowance:** Is there a maximum number of hotels/properties that can be added during the 14-day trial? The owner confirmed that adding multiple hotels is allowed, but did not set a numeric limit.
-2. **Grace-period duration:** How many days does the company receive after the 14-day trial ends?
-3. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
-4. **Subscription entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided.
-5. **Payment and renewal policy:** Billing methods, renewal, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
+2. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
+3. **Subscription entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided.
+4. **Payment and renewal policy:** Billing methods, renewal, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
 
 ## 7. Implementation guardrails
 
 - Do not implement a four-month free trial. The confirmed duration is 14 days.
 - Start the trial once per company, at activation of its first hotel/property; do not create an independent trial clock for each property.
-- Do not shut down hotel operations immediately when the trial expires; honor the approved grace period.
-- Do not hard-code grace duration, plan prices, or plan limits before they are approved.
+- The approved grace period is **7 days**; hotel operations continue during this period.
+- Do not hard-code plan prices or plan limits before they are approved.
 - Do not treat the one-hotel pilot as the product's permanent scope.
 - Do not let tenant users bypass plan entitlements or access another company's data.
 - Trial, grace-period, and subscription states must be enforced server-side; client-side UI checks alone are insufficient.
