@@ -6,13 +6,24 @@
 
 ## 1. Product scope
 
-The product is intended from the beginning to be a multi-tenant hospitality SaaS platform. Its target model includes multiple tenant companies, hotel groups, and multiple properties per company. The initial pilot with one hotel is an operational rollout strategy only; it does not reduce the product's intended architecture or long-term scope to a single-hotel system.
+The product is intended from the beginning to be a multi-tenant hospitality SaaS platform. Its target model includes multiple tenant companies, hotel groups, and multiple properties per company. It must support traditional hotels, serviced/hotel apartments, tourist accommodation units, and guesthouses—not only conventional hotels. Accommodation/property categories must be modeled flexibly so additional categories can be introduced without redesigning the platform. Shared platform capabilities (reservations, availability, rates, guests, operations, and finance) should be reusable, while category-specific fields and workflows can be configured where genuinely needed. The initial pilot with one property is an operational rollout strategy only; it does not reduce the product's intended architecture or long-term scope to a single-property system.
 
-## 2. Pilot scope
+## 2. Supported accommodation categories
+
+The product owner has confirmed that the platform scope includes:
+
+- Traditional hotels.
+- Serviced/hotel apartments.
+- Tourist accommodation units.
+- Guesthouses.
+
+These are supported property/accommodation categories within the same platform, not separate products. The domain model must allow new categories to be added later. Do not assume every category uses identical room, unit, guest, pricing, or operational workflows; reuse common capabilities and allow category-specific configuration where required.
+
+## 3. Pilot scope
 
 The first operational pilot may begin with one hotel to validate real workflows. The platform must nevertheless preserve the multi-company, multi-property, and group-level model.
 
-## 3. First-company trial
+## 4. First-company trial
 
 The following commercial rules have been explicitly confirmed by the product owner:
 
@@ -25,7 +36,7 @@ The following commercial rules have been explicitly confirmed by the product own
 
 The trial is associated with the company account, not a separate trial for every hotel. The first hotel's activation establishes the company's trial start; subsequent property activations do not restart that clock.
 
-## 4. Post-trial grace period and expiry behavior
+## 5. Post-trial grace period and expiry behavior
 
 The following behavior has been explicitly confirmed:
 
@@ -36,7 +47,7 @@ The following behavior has been explicitly confirmed:
 - Exact post-grace restrictions must be defined before implementation. Do not silently choose which individual workflows are blocked.
 - Existing confirmed reservations and in-progress stays require a safe continuity policy; do not cancel or interrupt guest stays automatically because a subscription expires.
 
-## 5. Platform control plane
+## 6. Platform control plane
 
 The platform operator needs central capabilities to manage company onboarding and approval, property activation, subscription plans, trial status, grace-period status, subscription status, and platform-level administration.
 
@@ -44,7 +55,7 @@ The platform operator needs central capabilities to manage company onboarding an
 
 Company-level access must remain scoped to that company's own properties and the entitlements of its plan; it is not unrestricted platform-wide access.
 
-## 6. Explicitly unresolved — do not assume
+## 7. Explicitly unresolved — do not assume
 
 The following details have not yet been confirmed and must remain configurable or blocked from implementation until decided:
 
@@ -53,7 +64,7 @@ The following details have not yet been confirmed and must remain configurable o
 3. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
 4. **Payment and renewal policy:** Billing methods, renewal, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
 
-## 7. Implementation guardrails
+## 8. Implementation guardrails
 
 - Do not implement a four-month free trial. The confirmed duration is 14 days.
 - Start the trial once per company, at activation of its first hotel/property; do not create an independent trial clock for each property.
