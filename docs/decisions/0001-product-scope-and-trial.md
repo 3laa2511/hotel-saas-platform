@@ -76,15 +76,74 @@ However, this is a single-client implementation and its commercial terms are sti
 - No automated billing, invoice generation, paid conversion, suspension, or service restriction may be activated until the commercial agreement and exact enforcement policy are approved.
 - If a commercial expiry/restriction policy is later approved, it must preserve data and provide safe continuity for confirmed reservations and in-progress stays. Never cancel or interrupt guest stays automatically because of a commercial status change.
 
-## 7. Explicitly unresolved — do not assume
+## 7. Administrative hierarchy and access-control baseline
+
+The company operating model uses a central Head Office with operational management distributed across its properties and departments. The following is the initial role and scope design baseline; exact job titles and permission assignments remain configurable and must be validated against the client's real organization chart before implementation.
+
+### 7.1 Administrative layers
+
+1. **Internal Platform Super Admin** — platform engineering/operator authority. Manages platform configuration, company provisioning, entitlement overrides, system-level integrations, and audited support access. This is not an ordinary company employee role.
+2. **Company Head Office** — the client's central administration. Has company-wide visibility and authority only for the functions explicitly granted to its users.
+3. **Property / Hotel Management** — managers assigned to one or more specific properties. They manage their assigned property's operations and cannot see or manage other properties by default.
+4. **Department Management** — managers scoped to a department within an assigned property (or an explicitly authorized company-wide department, if the organization uses one).
+5. **Employees / Operational Users** — staff access limited to the tasks, property, department, and records needed for their jobs.
+6. **Auditor / Read-only roles** — optional, narrowly scoped access to reports and records without operational mutation permissions.
+
+### 7.2 Initial role catalogue (configurable templates)
+
+- Company Owner / Executive.
+- Head Office Administrator.
+- Operations Director / Regional Manager.
+- Finance Director / Accountant.
+- Human Resources Manager / HR Officer.
+- Revenue / Reservations Manager.
+- Property General Manager.
+- Front Office / Reception Manager and Receptionist.
+- Housekeeping Manager and Housekeeping Staff.
+- Maintenance Manager and Technician.
+- Food & Beverage Manager and Staff (where applicable).
+- Store / Inventory Manager.
+- Sales / Guest Relations / Customer Support.
+- Internal Auditor / Read-only Reviewer.
+
+This catalogue is a starting template, not a fixed list. Super Admin and authorized company administrators may create role templates and assign approved permissions within their allowed authority. Company administrators must never grant platform-level permissions or exceed their own delegation scope.
+
+### 7.3 Permission scopes
+
+Permissions must be evaluated against both the action and the resource scope. Supported scope levels should include:
+
+- **Company-wide:** all properties belonging to the operating company, only for explicitly granted functions.
+- **Group / region:** a configured subset of properties, where the company has regional or brand groupings.
+- **Property:** one or more explicitly assigned hotels/accommodation properties.
+- **Department:** a department within an assigned property.
+- **Self / assigned records:** the user's own profile, shifts, tasks, or records specifically assigned to them.
+
+A user may have different roles in different properties or departments. Access must be derived from server-verified assignments, never from a property or company identifier supplied by the client without authorization checks.
+
+### 7.4 Security and governance rules
+
+- Deny access by default; grant the minimum permissions needed for the job.
+- Separate platform Super Admin from customer-company administration.
+- Enforce role, permission, and scope checks on the server for every protected operation and data query.
+- Do not rely on frontend navigation, hidden buttons, or client-side filters as security boundaries.
+- Record sensitive actions and permission changes in an audit log, including actor, target, scope, timestamp, and before/after values where applicable.
+- Company administrators may manage company users and property assignments only within their delegated authority.
+- Prevent self-escalation and prevent a user from granting permissions they do not possess or are not authorized to delegate.
+- Support temporary access grants with expiry and audit history where operationally necessary.
+- Sensitive financial, HR, identity, and guest data require separately controlled permissions; access to a general module must not automatically grant access to every sensitive field or action.
+- Multi-property users must explicitly receive access to each property or an approved group/region scope.
+
+## 8. Explicitly unresolved — do not assume
 
 1. **Commercial charging basis:** company, property, room/unit, user, module, usage, or negotiated model.
 2. **Prices and billing schedule:** currency, billing period, invoicing, taxes, payment methods, renewal, late payment, cancellation, refunds, and reactivation.
 3. **Production entitlements:** exact property, room/unit/bed, user, employee, storage, integration, and module limits.
 4. **Rollout policy:** exact evaluation duration exceptions, migration/onboarding schedule, and when any commercial enforcement begins.
 5. **Post-agreement restrictions:** which operations may be limited after a real contract ends, while protecting existing stays, guest safety, records, and financial data.
+6. **Final organization chart and role assignments:** confirm the client's actual Head Office departments, regional/group structure, property reporting lines, job titles, and which roles need cross-property access.
+7. **Detailed permission matrix:** approve action-level permissions for bookings, pricing, refunds, cash drawers, accounting, payroll, employee records, guest identity data, exports, and system settings.
 
-## 8. Implementation guardrails
+## 9. Implementation guardrails
 
 - Build the product around one operating company managing its own multi-property portfolio.
 - Do not design the initial UX or business workflow around onboarding unrelated hotel companies or selling public subscription tiers.
