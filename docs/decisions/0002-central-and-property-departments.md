@@ -63,14 +63,30 @@ Not every property category requires every department. Serviced apartments, chal
 - Support property department users scoped only to their assigned property.
 - Preserve audit history when departments are renamed, reorganized, merged, or deactivated; do not orphan historical records.
 
-## 6. Still to be decided
+## 6. Confirmed template and property customization model
 
-- Whether every property starts from one shared company department template with local additions/renaming, or whether each property can define its department structure independently.
+The company will maintain a shared **department template catalogue**. Each property starts by selecting the applicable departments from that catalogue, based on its accommodation category and operating needs.
+
+After setup, each property may:
+
+- Add property-specific departments.
+- Rename or locally label a department without changing other properties.
+- Disable a department that it does not use, while preserving historical records.
+- Configure local reporting assignments and department managers within the approved company governance model.
+
+Changes to a property’s local department configuration must not silently propagate to other properties. Changes to the central template catalogue affect future setup by default; existing properties receive changes only through an explicit, reviewable adoption/update action.
+
+Where departments have equivalent business functions but different local names, the system should preserve a stable functional/template identifier where applicable. This enables company-wide reporting and comparison without forcing every property to use identical labels or structures.
+
+The template catalogue itself remains configurable: authorized company administrators may propose or maintain templates within their delegation, while platform-level controls remain reserved for internal Super Admin.
+
+## 7. Still to be decided
+
 - Exact reporting lines between central functional directors and property general managers.
-- Which departments are mandatory for each accommodation category.
+- Which departments are mandatory or recommended for each accommodation category.
 - Which central roles can approve, edit, or only review local operational and financial records.
 
-## 7. Implementation guardrails
+## 8. Implementation guardrails
 
 - Do not hard-code department names as authorization rules.
 - Do not assume department names are globally unique; use stable identifiers and company/property scope.
