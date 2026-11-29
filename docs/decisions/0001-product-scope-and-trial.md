@@ -38,15 +38,19 @@ The following behavior has been explicitly confirmed:
 
 ## 5. Platform control plane
 
-The platform operator needs central capabilities to manage company onboarding and approval, property activation, subscription plans, trial status, grace-period status, subscription status, and platform-level administration. Company-level access must remain scoped to that company's own properties and the entitlements of its plan; it is not unrestricted platform-wide access.
+The platform operator needs central capabilities to manage company onboarding and approval, property activation, subscription plans, trial status, grace-period status, subscription status, and platform-level administration.
+
+**Plan limits and entitlements authority:** The exact limits for properties/hotels, rooms, users/staff, and any other plan quotas are still to be designed. Once defined, all plan limits and entitlement values must remain configurable **only by authorized Super Admin users through the platform Super Admin control panel**. Company owners, property managers, and ordinary tenant users must not be able to edit plan definitions, quotas, or entitlement rules. Changes must be authorized server-side and recorded in an audit log with actor, timestamp, and before/after values. The platform must not rely on client-side hiding of controls as its authorization boundary.
+
+Company-level access must remain scoped to that company's own properties and the entitlements of its plan; it is not unrestricted platform-wide access.
 
 ## 6. Explicitly unresolved — do not assume
 
 The following details have not yet been confirmed and must remain configurable or blocked from implementation until decided:
 
 1. **Trial property allowance:** Is there a maximum number of hotels/properties that can be added during the 14-day trial? The owner confirmed that adding multiple hotels is allowed, but did not set a numeric limit.
-2. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
-3. **Subscription entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided.
+2. **Plan structure and entitlements:** Exact plan tiers, property limits, room limits, staff/user limits, feature entitlements, billing periods, and prices remain undecided. Their configuration authority is restricted to Super Admin.
+3. **Post-grace restrictions:** Define precisely which new operations are blocked, which read/export/account-settlement actions remain available, and how existing reservations, arrivals, in-progress stays, and guest service workflows are handled.
 4. **Payment and renewal policy:** Billing methods, renewal, failed-payment handling, cancellation, refunds, and reactivation rules remain undecided.
 
 ## 7. Implementation guardrails
@@ -54,9 +58,10 @@ The following details have not yet been confirmed and must remain configurable o
 - Do not implement a four-month free trial. The confirmed duration is 14 days.
 - Start the trial once per company, at activation of its first hotel/property; do not create an independent trial clock for each property.
 - The approved grace period is **7 days**; hotel operations continue during this period.
-- Do not hard-code plan prices or plan limits before they are approved.
+- Do not hard-code plan prices, quotas, or entitlements before they are approved.
+- Only Super Admin can create or change plan definitions, limits, and entitlements through the Super Admin control panel; enforce this on the server and audit every change.
 - Do not treat the one-hotel pilot as the product's permanent scope.
 - Do not let tenant users bypass plan entitlements or access another company's data.
-- Trial, grace-period, and subscription states must be enforced server-side; client-side UI checks alone are insufficient.
+- Trial, grace-period, subscription, and plan-entitlement rules must be enforced server-side; client-side UI checks alone are insufficient.
 - Never delete or silently discard customer, reservation, guest, or financial data merely because a trial or subscription expires.
 - Preserve continuity for already confirmed reservations and active stays; define exact operational behavior before implementation.
