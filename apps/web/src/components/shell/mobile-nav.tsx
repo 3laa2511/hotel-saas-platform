@@ -28,7 +28,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeKey = getModuleByPath(pathname)?.key;
-  const primary = ROLE_MOBILE_PRIMARY[previewRole].map(getModule);
+  const primary = ROLE_MOBILE_PRIMARY[previewRole].map(getModule).filter((module) => module.to);
   const activeInMore = activeKey !== undefined && !primary.some((m) => m.key === activeKey);
 
   return (
@@ -81,27 +81,33 @@ export function MobileNav() {
             {modules.map((module) => {
               const active = module.key === activeKey;
               const Icon = module.icon;
+              const card = (
+                <>
+                  <Icon aria-hidden="true" strokeWidth={1.75} className="size-[18px] shrink-0 text-brand-ink" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{t.nav.modules[module.key]}</span>
+                    <span className="block text-[10.5px] text-muted-foreground">
+                      {module.status === "planned" ? t.common.soon : t.nav.status[module.status]}
+                    </span>
+                  </span>
+                </>
+              );
               return (
                 <li key={module.key}>
-                  <Link
-                    to={module.to}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors",
-                      active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent",
-                    )}
-                  >
-                    <Icon aria-hidden="true" strokeWidth={1.75} className="size-[18px] shrink-0 text-brand-ink" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{t.nav.modules[module.key]}</span>
-                      {module.status === "planned" ? (
-                        <span className="block text-[10.5px] text-muted-foreground">
-                          {t.common.soon}
-                        </span>
-                      ) : null}
-                    </span>
-                  </Link>
+                  {module.to ? (
+                    <Link
+                      to={module.to}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}
+                    >
+                      {card}
+                    </Link>
+                  ) : (
+                    <div aria-disabled="true" className="flex h-full min-h-14 cursor-not-allowed items-center gap-2.5 rounded-md border border-dashed px-3 py-2 text-sm opacity-70">
+                      {card}
+                    </div>
+                  )}
                 </li>
               );
             })}

@@ -42,6 +42,14 @@ export interface RoleDefinition {
 
 export const MODULE_KEYS = [
   "overview",
+  "platformControl",
+  "companyPortfolio",
+  "peopleAccess",
+  "centralDepartments",
+  "approvals",
+  "hr",
+  "attendance",
+  "scheduling",
   "reservations",
   "frontDesk",
   "rooms",
@@ -51,8 +59,37 @@ export const MODULE_KEYS = [
   "folios",
   "reports",
   "settings",
+  "procurement",
+  "inventory",
+  "foodBeverage",
+  "revenueManagement",
+  "groupBookings",
+  "guestPortal",
+  "guestMessaging",
+  "loyalty",
+  "ownerReports",
+  "auditCompliance",
+  "integrations",
+  "analytics",
+  "assetsFacilities",
+  "safety",
+  "sustainability",
+  "vendorManagement",
+  "directBooking",
+  "contactCenter",
+  "privacy",
+  "documents",
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
-export type ModuleStatus = "available" | "planned";
-export type NavGroupKey = "operations" | "finance" | "administration";
+/** Preview means a sample workflow exists; partial means only a narrow UI slice exists. */
+export type ModuleStatus = "preview" | "partial" | "planned";
+export type NavGroupKey =
+  | "platform"
+  | "company"
+  | "operations"
+  | "guest"
+  | "people"
+  | "supplyChain"
+  | "finance"
+  | "governance";

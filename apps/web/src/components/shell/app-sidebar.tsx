@@ -64,46 +64,38 @@ export function AppSidebar({
                 {items.map((module) => {
                   const active = module.key === activeKey;
                   const Icon = module.icon;
+                  const itemClass = cn(
+                    "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+                    active
+                      ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                      : module.to
+                        ? "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                        : "cursor-not-allowed text-muted-foreground/70",
+                  );
+                  const contents = (
+                    <>
+                      {active ? <span aria-hidden="true" className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-brand" /> : null}
+                      <Icon aria-hidden="true" strokeWidth={1.75} className={cn("size-[18px] shrink-0", active && "text-brand-ink")} />
+                      <span className={cn("min-w-0 flex-1 truncate", label)}>{t.nav.modules[module.key]}</span>
+                      <span className={cn("text-[10px] text-muted-foreground", label)}>
+                        {module.status === "planned" ? t.common.soon : t.nav.status[module.status]}
+                      </span>
+                    </>
+                  );
                   return (
                     <li key={module.key}>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Link
-                            to={module.to}
-                            aria-current={active ? "page" : undefined}
-                            className={cn(
-                              "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
-                              active
-                                ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                            )}
-                          >
-                            {active ? (
-                              <span
-                                aria-hidden="true"
-                                className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-brand"
-                              />
-                            ) : null}
-                            <Icon
-                              aria-hidden="true"
-                              strokeWidth={1.75}
-                              className={cn("size-[18px] shrink-0", active && "text-brand-ink")}
-                            />
-                            <span className={cn("min-w-0 flex-1 truncate", label)}>
-                              {t.nav.modules[module.key]}
-                            </span>
-                            {module.status === "planned" ? (
-                              <span className={cn("text-[10px] text-muted-foreground", label)}>
-                                {t.common.soon}
-                              </span>
-                            ) : null}
-                          </Link>
+                          {module.to ? (
+                            <Link to={module.to} aria-current={active ? "page" : undefined} className={itemClass}>
+                              {contents}
+                            </Link>
+                          ) : (
+                            <span aria-disabled="true" className={itemClass}>{contents}</span>
+                          )}
                         </TooltipTrigger>
-                        <TooltipContent
-                          side={dir === "rtl" ? "left" : "right"}
-                          className={railOnlyTooltip}
-                        >
-                          {t.nav.modules[module.key]}
+                        <TooltipContent side={dir === "rtl" ? "left" : "right"} className={railOnlyTooltip}>
+                          {t.nav.modules[module.key]} · {module.status === "planned" ? t.common.soon : t.nav.status[module.status]}
                         </TooltipContent>
                       </Tooltip>
                     </li>

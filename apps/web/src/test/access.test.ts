@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, getRoleDefinition } from "@/config/access";
-import { MODULES } from "@/config/navigation";
+import { MODULES, NAV_GROUPS } from "@/config/navigation";
 import { MODULE_KEYS, ROLES } from "@/types";
 
-describe("role and workspace preview model", () => {
+describe("workspace and navigation architecture", () => {
   it("defines a distinct template for every approved role family", () => {
     expect(ROLE_DEFINITIONS.map((role) => role.id)).toEqual([...ROLES]);
     expect(new Set(ROLE_DEFINITIONS.map((role) => role.id)).size).toBe(22);
@@ -30,31 +30,44 @@ describe("role and workspace preview model", () => {
     expect(ROLE_MODULE_ACCESS.companyOwner).not.toEqual(ROLE_MODULE_ACCESS.propertyManager);
   });
 
-  it("retains one unique route for each current navigation module", () => {
+  it("defines every catalogue module once and keeps only real routes navigable", () => {
     expect(MODULES.map((module) => module.key)).toEqual([...MODULE_KEYS]);
-    expect(new Set(MODULES.map((module) => module.to)).size).toBe(MODULE_KEYS.length);
+    expect(new Set(MODULES.map((module) => module.key)).size).toBe(MODULE_KEYS.length);
+    const routes = MODULES.flatMap((module) => module.to ? [module.to] : []);
+    expect(new Set(routes).size).toBe(routes.length);
+    expect(NAV_GROUPS.length).toBe(8);
+  });
+
+  it("assigns every role-visible module to that role's workspace", () => {
+    for (const role of ROLES) {
+      const workspace = getRoleDefinition(role).workspace;
+      for (const key of ROLE_MODULE_ACCESS[role]) {
+        expect(MODULES.find((module) => module.key === key)?.workspaces).toContain(workspace);
+      }
+    }
+  });
+
+  it("keeps every role's phone shortcuts to four or fewer real routes", () => {
+    for (const role of ROLES) {
+      const pinned = ROLE_MOBILE_PRIMARY[role];
+      expect(pinned.length).toBeLessThanOrEqual(4);
+      for (const key of pinned) {
+        expect(canAccessModule(role, key)).toBe(true);
+        expect(MODULES.find((module) => module.key === key)?.to).toBeTruthy();
+      }
+    }
+  });
+
+  it("distinguishes sample previews, partial screens and planned catalogue entries", () => {
+    expect(MODULES.find((module) => module.key === "reservations")?.status).toBe("preview");
+    expect(MODULES.find((module) => module.key === "housekeeping")?.status).toBe("partial");
+    expect(MODULES.find((module) => module.key === "procurement")?.status).toBe("planned");
+    for (const module of MODULES.filter((item) => item.status === "planned")) {
+      expect(module.to).toBeUndefined();
+    }
   });
 
   it("gives every role the Overview", () => {
     for (const role of ROLES) expect(canAccessModule(role, "overview")).toBe(true);
-  });
-
-  it("pins at most four mobile shortcuts, all visible to that preview role", () => {
-    for (const role of ROLES) {
-      const pinned = ROLE_MOBILE_PRIMARY[role];
-      expect(pinned.length).toBeLessThanOrEqual(4);
-      for (const module of pinned) expect(canAccessModule(role, module)).toBe(true);
-    }
-  });
-
-  it("marks the first property operations slice as available in navigation", () => {
-    const implemented = ["settings", "rooms", "reservations", "frontDesk", "folios"] as const;
-    for (const key of implemented) {
-      expect(MODULES.find((module) => module.key === key)?.status).toBe("available");
-    }
-    for (const key of ["housekeeping", "maintenance", "guestServices"] as const) {
-      expect(MODULES.find((module) => module.key === key)?.status).toBe("available");
-    }
-    expect(MODULES.find((module) => module.key === "reports")?.status).toBe("available");
   });
 });

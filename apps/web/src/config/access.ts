@@ -29,30 +29,41 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
   { id: "ownerInvestor", name: { ar: "المالك / المستثمر / مجلس الإدارة", en: "Owner / Investor / Board" }, workspace: "owner", scope: "owner", description: { ar: "تقارير المحفظة والأداء المصرح به", en: "Authorized portfolio and performance reports" } },
 ];
 
-const ALL: readonly ModuleKey[] = ["overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "folios", "reports", "settings"];
-const PROPERTY_LEAD: readonly ModuleKey[] = ALL;
-const COMPANY_LEAD: readonly ModuleKey[] = ["overview", "reports", "reservations", "folios", "settings"];
+const PROPERTY_LEAD: readonly ModuleKey[] = [
+  "overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance",
+  "guestServices", "folios", "reports", "settings", "approvals", "hr", "attendance",
+  "scheduling", "procurement", "inventory", "foodBeverage", "revenueManagement",
+  "groupBookings", "assetsFacilities", "safety", "sustainability", "vendorManagement",
+  "documents",
+];
+const COMPANY_LEAD: readonly ModuleKey[] = [
+  "overview", "companyPortfolio", "peopleAccess", "centralDepartments", "approvals",
+  "hr", "reservations", "folios", "reports", "settings", "procurement", "inventory",
+  "revenueManagement", "groupBookings", "loyalty", "auditCompliance", "integrations",
+  "analytics", "sustainability", "vendorManagement", "directBooking", "contactCenter",
+  "privacy", "documents",
+];
 const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
-  frontDeskManager: ["overview", "reservations", "frontDesk", "rooms", "guestServices", "folios"],
+  frontDeskManager: ["overview", "reservations", "frontDesk", "rooms", "guestServices", "folios", "groupBookings"],
   frontDesk: ["overview", "reservations", "frontDesk", "rooms", "guestServices", "folios"],
-  housekeepingManager: ["overview", "rooms", "housekeeping", "guestServices"],
+  housekeepingManager: ["overview", "rooms", "housekeeping", "guestServices", "assetsFacilities"],
   housekeeping: ["overview", "rooms", "housekeeping"],
-  maintenanceManager: ["overview", "rooms", "maintenance", "guestServices"],
-  maintenance: ["overview", "rooms", "maintenance"],
-  foodBeverageManager: ["overview", "guestServices", "folios", "reports"],
-  foodBeverageStaff: ["overview", "guestServices"],
-  inventoryManager: ["overview", "reports", "settings"],
-  guestRelations: ["overview", "reservations", "guestServices", "reports"],
+  maintenanceManager: ["overview", "rooms", "maintenance", "guestServices", "assetsFacilities", "safety"],
+  maintenance: ["overview", "rooms", "maintenance", "assetsFacilities"],
+  foodBeverageManager: ["overview", "guestServices", "folios", "reports", "foodBeverage", "inventory"],
+  foodBeverageStaff: ["overview", "guestServices", "foodBeverage"],
+  inventoryManager: ["overview", "reports", "settings", "inventory", "procurement", "vendorManagement"],
+  guestRelations: ["overview", "reservations", "guestServices", "reports", "guestMessaging", "contactCenter", "loyalty"],
 };
 
 export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
-  platformSuperAdmin: ["overview", "reports", "settings"],
+  platformSuperAdmin: ["overview", "platformControl", "companyPortfolio", "peopleAccess", "reports", "settings", "auditCompliance", "integrations", "privacy"],
   companyOwner: COMPANY_LEAD,
-  headOfficeAdmin: ["overview", "reservations", "folios", "reports", "settings"],
-  operationsDirector: ["overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports"],
-  financeDirector: ["overview", "reservations", "folios", "reports"],
-  hrManager: ["overview", "reports", "settings"],
-  revenueManager: ["overview", "reservations", "folios", "reports"],
+  headOfficeAdmin: COMPANY_LEAD,
+  operationsDirector: ["overview", "companyPortfolio", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
+  financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "ownerReports", "documents"],
+  hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "reports"],
+  revenueManager: ["overview", "reservations", "folios", "reports", "revenueManagement", "groupBookings", "directBooking", "analytics"],
   propertyManager: PROPERTY_LEAD,
   frontDeskManager: DEPARTMENT["frontDeskManager"]!,
   frontDesk: DEPARTMENT["frontDesk"]!,
@@ -64,15 +75,18 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
   foodBeverageStaff: DEPARTMENT["foodBeverageStaff"]!,
   inventoryManager: DEPARTMENT["inventoryManager"]!,
   guestRelations: DEPARTMENT["guestRelations"]!,
-  internalAuditor: ["overview", "reservations", "folios", "reports"],
-  employee: ["overview", "guestServices"],
-  guest: ["overview", "guestServices", "reservations"],
-  ownerInvestor: ["overview", "reports"],
+  internalAuditor: ["overview", "companyPortfolio", "folios", "reports", "auditCompliance", "privacy", "documents"],
+  employee: ["overview", "hr", "attendance", "scheduling", "documents"],
+  guest: ["overview", "reservations", "guestServices", "folios", "guestPortal", "guestMessaging", "loyalty", "privacy"],
+  ownerInvestor: ["overview", "companyPortfolio", "reports", "ownerReports", "analytics", "documents"],
 };
 
-/** Four or fewer phone shortcuts; all entries must remain within the role's preview navigation. */
+/** Four or fewer real destinations; planned catalogue entries never occupy phone shortcuts. */
 export const ROLE_MOBILE_PRIMARY: Record<Role, readonly ModuleKey[]> = Object.fromEntries(
-  Object.entries(ROLE_MODULE_ACCESS).map(([role, modules]) => [role, modules.slice(0, 4)]),
+  Object.entries(ROLE_MODULE_ACCESS).map(([role, modules]) => [
+    role,
+    modules.filter((key) => ["overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "folios", "reports", "settings"].includes(key)).slice(0, 4),
+  ]),
 ) as unknown as Record<Role, readonly ModuleKey[]>;
 
 export const DEFAULT_PREVIEW_ROLE: Role = "propertyManager";

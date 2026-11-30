@@ -66,18 +66,18 @@ export function GlobalSearch() {
                     <CommandItem
                       key={module.key}
                       value={`${t.nav.modules[module.key]} ${module.key}`}
+                      disabled={!module.to}
                       onSelect={() => {
+                        if (!module.to) return;
                         setOpen(false);
                         void navigate({ to: module.to });
                       }}
                     >
                       <Icon aria-hidden="true" strokeWidth={1.75} />
                       <span>{t.nav.modules[module.key]}</span>
-                      {module.status === "planned" ? (
-                        <span className="ms-auto text-xs text-muted-foreground">
-                          {t.common.soon}
-                        </span>
-                      ) : null}
+                      <span className="ms-auto text-xs text-muted-foreground">
+                        {module.status === "planned" ? t.common.soon : t.nav.status[module.status]}
+                      </span>
                     </CommandItem>
                   );
                 })}
