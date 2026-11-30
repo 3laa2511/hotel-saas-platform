@@ -163,3 +163,11 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Static review fixes applied for safe localized status/channel labels and unused imports.
 - Automated validation remains pending because no usable sandbox could be created from this private repository through the available Vercel sandbox source path. No lint, typecheck, tests, build, browser E2E, CI, or deployment success is claimed for this slice.
 - Work order remains in progress; property setup, deeper room/reservation/front-desk/folio workflows, API contracts, and backend authorization are still outstanding.
+
+
+## Progress update — searchable registers and room-state separation
+
+- Added localized search across the existing property setup, room, reservation, front-desk and folio sample registers. Search covers visible row values and record identifiers, and shows the filtered/total count plus an empty-result state.
+- Expanded the room register to present occupancy, housekeeping readiness and maintenance condition as separate dimensions rather than combining them into one ambiguous room status.
+- The room examples remain illustrative fixtures. No room inventory, occupancy, housekeeping or maintenance record is created or changed.
+- This is a frontend-only enhancement. Automated validation is pending; no lint, typecheck, tests, build, browser E2E, CI or deployment is claimed for this change.
