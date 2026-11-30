@@ -1,4 +1,5 @@
-import { BedDouble, Building2, CalendarCheck, ClipboardCheck, CreditCard, DoorOpen, ReceiptText, ShieldCheck, Users } from "lucide-react";
+import { BedDouble, Building2, CalendarCheck, ClipboardCheck, CreditCard, DoorOpen, ReceiptText, Search, ShieldCheck, Users } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { PermissionDenied } from "@/components/states";
 import { PageHeader } from "@/components/common/page-header";
@@ -57,12 +58,12 @@ const screens: Record<PropertyScreenKey, { ar: Screen; en: Screen }> = {
         { title: "تحتاج تجهيزًا", description: "تنظيف أو فحص", label: "غرفة", value: "56", note: "حالة تجريبية" },
         { title: "خارج الخدمة", description: "عطل أو إيقاف مؤقت", label: "غرفة", value: "6", note: "لا يوجد تكامل صيانة" },
       ],
-      tableTitle: "عينة من سجل الغرف", columns: ["الغرفة", "النوع", "الدور", "الحالة"],
+      tableTitle: "عينة من سجل الغرف", columns: ["الغرفة", "النوع", "الدور", "الإشغال", "التدبير الفندقي", "الصيانة"],
       rows: [
-        { id: "0305", cells: ["0305", "ديلوكس مزدوجة", "الثالث", "نظيفة وتحتاج فحص"], status: "Inspection" },
-        { id: "0412", cells: ["0412", "ستاندرد كينج", "الرابع", "مشغولة"], status: "Occupied" },
-        { id: "0516", cells: ["0516", "جناح", "الخامس", "خارج الخدمة — بلاغ صيانة"], status: "Out of order" },
-        { id: "0610", cells: ["0610", "ديلوكس مزدوجة", "السادس", "متاحة"], status: "Available" },
+        { id: "0305", cells: ["0305", "ديلوكس مزدوجة", "الثالث", "شاغرة", "نظيفة — بانتظار الفحص", "لا يوجد بلاغ مفتوح"], status: "Inspection" },
+        { id: "0412", cells: ["0412", "ستاندرد كينج", "الرابع", "مشغولة", "نظيفة", "لا يوجد بلاغ مفتوح"], status: "Occupied" },
+        { id: "0516", cells: ["0516", "جناح", "الخامس", "محجوبة عن البيع", "تحتاج مراجعة", "عطل تكييف — أمر عمل مفتوح"], status: "Out of order" },
+        { id: "0610", cells: ["0610", "ديلوكس مزدوجة", "السادس", "شاغرة", "نظيفة وجاهزة", "لا يوجد بلاغ مفتوح"], status: "Available" },
       ],
       note: "الحالات المعروضة لا تحجز الغرف ولا تغيّر جاهزيتها. يجب ربط حالة الغرفة بالحجوزات والتدبير والصيانة مع سجل زمني.",
     },
@@ -74,12 +75,12 @@ const screens: Record<PropertyScreenKey, { ar: Screen; en: Screen }> = {
         { title: "Needs Preparation", description: "Cleaning or inspection", label: "Rooms", value: "56", note: "Sample status" },
         { title: "Out of Service", description: "Fault or temporary closure", label: "Rooms", value: "6", note: "No maintenance integration" },
       ],
-      tableTitle: "Sample room register", columns: ["Room", "Type", "Floor", "Status"],
+      tableTitle: "Sample room register", columns: ["Room", "Type", "Floor", "Occupancy", "Housekeeping", "Maintenance"],
       rows: [
-        { id: "0305", cells: ["0305", "Deluxe Twin", "3", "Clean — inspection due"], status: "Inspection" },
-        { id: "0412", cells: ["0412", "Standard King", "4", "Occupied"], status: "Occupied" },
-        { id: "0516", cells: ["0516", "Suite", "5", "Out of order — maintenance report"], status: "Out of order" },
-        { id: "0610", cells: ["0610", "Deluxe Twin", "6", "Available"], status: "Available" },
+        { id: "0305", cells: ["0305", "Deluxe Twin", "3", "Vacant", "Clean — inspection due", "No open work order"], status: "Inspection" },
+        { id: "0412", cells: ["0412", "Standard King", "4", "Occupied", "Clean", "No open work order"], status: "Occupied" },
+        { id: "0516", cells: ["0516", "Suite", "5", "Blocked from sale", "Review required", "AC fault — work order open"], status: "Out of order" },
+        { id: "0610", cells: ["0610", "Deluxe Twin", "6", "Vacant", "Clean and ready", "No open work order"], status: "Available" },
       ],
       note: "Displayed statuses do not reserve rooms or change readiness. Room status must be coordinated with reservations, housekeeping and maintenance with an audit trail.",
     },
@@ -204,6 +205,12 @@ export function PropertyOperationsPage({ moduleKey }: { moduleKey: PropertyScree
   const ar = locale === "ar";
   const module = getModule(moduleKey);
   const screen = screens[moduleKey][locale];
+  const [query, setQuery] = useState("");
+  const filteredRows = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase(locale === "ar" ? "ar" : "en");
+    if (!normalized) return screen.rows;
+    return screen.rows.filter((row) => [row.id, row.status, ...row.cells].some((value) => value.toLocaleLowerCase(locale === "ar" ? "ar" : "en").includes(normalized)));
+  }, [locale, query, screen.rows]);
   if (!canAccess(moduleKey)) return <div className="panel"><PermissionDenied /></div>;
   const Icon = module.icon;
 
@@ -218,7 +225,8 @@ export function PropertyOperationsPage({ moduleKey }: { moduleKey: PropertyScree
       </div>
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><h2 className="text-sm font-semibold">{screen.tableTitle}</h2><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] text-muted-foreground">{ar ? "عرض توضيحي" : "Illustrative view"}</span></div>
-        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-muted/40"><tr>{screen.columns.map((column) => <th key={column} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{column}</th>)}</tr></thead><tbody>{screen.rows.map((row) => <tr key={row.id} className="border-t"><td className="px-4 py-3 text-xs font-medium">{row.cells[0]}</td>{row.cells.slice(1).map((cell, index) => <td key={index} className="px-4 py-3 text-xs text-muted-foreground">{cell}</td>)}</tr>)}</tbody></table></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3"><label className="relative min-w-[220px] flex-1 sm:max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "ابحث في السجلات..." : "Search records..."} aria-label={ar ? "ابحث في السجلات" : "Search records"} className="h-10 w-full rounded-lg border bg-background ps-9 pe-3 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" /></label><span className="text-xs text-muted-foreground">{ar ? `${filteredRows.length} من ${screen.rows.length} سجل` : `${filteredRows.length} of ${screen.rows.length} records`}</span></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-muted/40"><tr>{screen.columns.map((column) => <th key={column} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{column}</th>)}</tr></thead><tbody>{filteredRows.map((row) => <tr key={row.id} className="border-t"><td className="px-4 py-3 text-xs font-medium">{row.cells[0]}</td>{row.cells.slice(1).map((cell, index) => <td key={index} className="px-4 py-3 text-xs text-muted-foreground">{cell}</td>)}</tr>)}</tbody></table>{filteredRows.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد سجلات مطابقة للبحث." : "No matching records found."}</p>}</div>
       </section>
       <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-xs leading-6 text-muted-foreground"><strong className="font-semibold text-foreground">{ar ? "حدود المعاينة: " : "Preview boundary: "}</strong>{screen.note}</div>
     </div>
