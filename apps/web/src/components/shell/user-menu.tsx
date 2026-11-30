@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ROLE_DEFINITIONS } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { previewUser } from "@/services/session";
@@ -17,8 +18,9 @@ import { previewUser } from "@/services/session";
 import { RolePreviewOptions } from "./role-preview";
 
 export function UserMenu() {
-  const { t, pick, theme, toggleTheme } = usePreferences();
+  const { t, pick, locale, theme, toggleTheme } = usePreferences();
   const { previewRole } = useWorkspace();
+  const selectedRole = ROLE_DEFINITIONS.find((role) => role.id === previewRole);
 
   return (
     <DropdownMenu>
@@ -32,7 +34,7 @@ export function UserMenu() {
         <div className="flex items-start justify-between gap-2 px-2 py-1.5">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{pick(previewUser.name)}</p>
-            <p className="truncate text-xs text-muted-foreground">{t.roles.names[previewRole]}</p>
+            <p className="truncate text-xs text-muted-foreground">{selectedRole?.name[locale]}</p>
           </div>
           <SampleBadge />
         </div>
