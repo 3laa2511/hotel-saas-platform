@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { BedDouble, Building2, Search } from "lucide-react";
 
 import { PermissionDenied } from "@/components/states";
@@ -65,6 +66,7 @@ export function RoomInventoryPage() {
         meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "عينة تجريبية" : "Sample fixtures"}</span>}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">{ar ? "هل تحتاج إلى إضافة مبنى أو نوع إقامة أو وحدة جديدة؟" : "Need to add a building, accommodation category or physical unit?"}</p><Link to="/accommodation-setup" className="text-sm font-medium text-primary hover:underline">{ar ? "إدارة الهيكل والمخزون" : "Manage structure & inventory"} ↗</Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary icon={BedDouble} label={ar ? "الغرف في العينة" : "Rooms in sample"} value={counts.all} hint={ar ? "لا تمثل إجمالي الفندق" : "Not the full property inventory"} />
         <Summary icon={Building2} label={ar ? "المباني" : "Buildings"} value={sampleBuildings.length} hint={ar ? "مبنى رئيسي وملحق" : "Main and annex"} />

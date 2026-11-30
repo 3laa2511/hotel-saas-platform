@@ -1,4 +1,5 @@
 import { Building2, Clock3, MapPin, ShieldCheck, Tags } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 
 import { PermissionDenied } from "@/components/states";
 import { PageHeader } from "@/components/common/page-header";
@@ -25,6 +26,7 @@ export function PropertySetupPage() {
         meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "بيانات توضيحية" : "Illustrative data"}</span>}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><p className="font-semibold">{ar ? "إدارة الهيكل المادي للإقامة" : "Manage physical accommodation structure"}</p><p className="mt-1 text-sm text-muted-foreground">{ar ? "أضف المباني والفئات والوحدات وسمات الوصول." : "Add buildings, accommodation categories, physical units and accessibility features."}</p></div><Link to="/accommodation-setup" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{ar ? "فتح إعداد الإقامة" : "Open accommodation setup"} <span aria-hidden="true">↗</span></Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={text(profile.name)} />
         <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(sampleBuildings.length)} hint={ar ? "مبنيان توضيحيان" : "Two sample buildings"} />
