@@ -33,13 +33,13 @@ describe("reservation availability simulation", () => {
 
   it("allows a room after the prior guest checkout when readiness conditions pass", () => {
     const rooms = findSampleAvailableRooms({
-      roomTypeId: "RT-STD-K",
+      roomTypeId: "RT-DLX-T",
       checkIn: "2026-12-03",
       checkOut: "2026-12-05",
       adults: 2,
       children: 0,
     });
-    expect(rooms.map((room) => room.id)).toEqual(["0101", "0102"]);
+    expect(rooms.map((room) => room.id)).toEqual(["0102", "A001"]);
   });
 
   it("rejects guest counts above room-type capacity and invalid stay lengths", () => {
