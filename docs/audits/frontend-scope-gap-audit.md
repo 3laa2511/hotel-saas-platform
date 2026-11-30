@@ -300,3 +300,8 @@ The UI may expose configuration surfaces with “policy not configured” states
 The current Lovable frontend is a good visual foundation, but it is not yet representative of the full approved platform. The most significant omissions are the Platform Super Admin control plane, Company/Head Office portfolio workspace, differentiated role dashboards, employee/HR foundations, and guest-facing/enterprise workspaces.
 
 The recommended next task is to implement the **role and workspace information architecture first**, then build the P0 screens in coherent vertical slices. Do not attempt to implement all 130 decision records as fully functional modules in one pass; preserve the full catalogue in navigation and phase the actual workflows by the approved roadmap.
+
+
+## 10. Product catalogue hygiene finding
+
+The recursive repository inventory shows a duplicate decision number `0009` (two different files) and no file numbered `0115`. This does not invalidate the product scope captured by the roadmap, but the decision index should be reconciled before generating a canonical module catalogue or linking UI routes to decision IDs. Do not renumber or delete either record silently; preserve history and resolve the numbering through a separate documentation-only correction.
