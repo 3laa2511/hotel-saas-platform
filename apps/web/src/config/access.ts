@@ -73,7 +73,7 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
 /** Four or fewer phone shortcuts; all entries must remain within the role's preview navigation. */
 export const ROLE_MOBILE_PRIMARY: Record<Role, readonly ModuleKey[]> = Object.fromEntries(
   Object.entries(ROLE_MODULE_ACCESS).map(([role, modules]) => [role, modules.slice(0, 4)]),
-) as Record<Role, readonly ModuleKey[]>;
+) as unknown as Record<Role, readonly ModuleKey[]>;
 
 export const DEFAULT_PREVIEW_ROLE: Role = "propertyManager";
 
