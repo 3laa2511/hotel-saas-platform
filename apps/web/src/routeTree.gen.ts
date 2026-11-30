@@ -20,6 +20,7 @@ import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as PlatformControlRouteImport } from './routes/platform-control'
+import { Route as PropertyPortfolioRouteImport } from './routes/property-portfolio'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as RoomsRouteImport } from './routes/rooms'
@@ -81,6 +82,11 @@ const PlatformControlRoute = PlatformControlRouteImport.update({
   path: '/platform-control',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PropertyPortfolioRoute = PropertyPortfolioRouteImport.update({
+  id: '/property-portfolio',
+  path: '/property-portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
   '/platform-control': typeof PlatformControlRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
   '/platform-control': typeof PlatformControlRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
   '/platform-control': typeof PlatformControlRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/ui-states'
     | '/platform-control'
+    | '/property-portfolio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -372,6 +382,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   UiStatesRoute: UiStatesRoute,
   PlatformControlRoute: PlatformControlRoute,
+  PropertyPortfolioRoute: PropertyPortfolioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

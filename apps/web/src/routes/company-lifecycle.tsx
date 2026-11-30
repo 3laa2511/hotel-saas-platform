@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle, ArrowLeftRight, Building2, CheckCircle2, Circle, ClipboardCheck,
   Clock3, GitBranch, Hotel, LockKeyhole, ShieldCheck, Workflow,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -151,6 +153,7 @@ function CompanyLifecyclePage() {
         <Metric icon={Workflow} label={ar ? "حالة الشركة" : "Company status"} value={companyLabel} detail={ar ? "مستقلة عن حالة كل فندق" : "Independent from each property status"} />
         <Metric icon={ClipboardCheck} label={ar ? "حالة الفندق" : "Property status"} value={propertyLabel} detail={ar ? "لكل فندق دورة مستقلة" : "Each property has its own lifecycle"} />
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><p className="font-semibold">{ar ? "إدارة عدة فنادق داخل الشركة" : "Manage multiple properties under the company"}</p><p className="mt-1 text-sm text-muted-foreground">{ar ? "افتح محفظة العقارات لإضافة فنادق وشقق ووحدات ومتابعة إعداد كل منها." : "Open the property portfolio to add hotels, apartments or units and track each setup independently."}</p></div><Button asChild><Link to="/property-portfolio">{ar ? "فتح محفظة الفنادق" : "Open property portfolio"} <ArrowLeftRight className="ms-2 size-4" /></Link></Button></div>
       <section className="panel space-y-4 p-4 md:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><div className="flex items-center gap-2"><GitBranch className="size-4 text-muted-foreground" /><h2 className="font-semibold">{ar ? "الهيكل الإداري" : "Operating hierarchy"}</h2></div><p className="mt-1 text-sm text-muted-foreground">{ar ? "شركة واحدة ← مجموعات أو قطاعات اختيارية ← فنادق ووحدات إقامة ← أقسام وموظفون." : "One company → optional groups or divisions → properties and accommodation units → departments and employees."}</p></div>
