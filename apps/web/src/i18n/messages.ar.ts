@@ -38,8 +38,6 @@ export const ar = {
       supplyChain: "المشتريات وسلاسل الإمداد",
       finance: "المالية والأداء",
       governance: "الحوكمة والإعدادات",
-
-      administration: "الإدارة",
     },
     status: {
       preview: "معاينة ببيانات تجريبية",

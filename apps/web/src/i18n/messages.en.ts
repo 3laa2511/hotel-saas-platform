@@ -39,8 +39,6 @@ export const en: Messages = {
       supplyChain: "Procurement & Supply Chain",
       finance: "Finance & Performance",
       governance: "Governance & Settings",
-
-      administration: "Administration",
     },
     status: {
       preview: "Sample preview",
