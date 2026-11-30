@@ -1,0 +1,127 @@
+import { useState } from "react";
+import { BedDouble, Building2, Search } from "lucide-react";
+
+import { PermissionDenied } from "@/components/states";
+import { PageHeader } from "@/components/common/page-header";
+import { sampleBuildings, sampleRoomTypes, sampleRooms, type RoomOccupancy } from "@/fixtures/property-catalog";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+
+type Filter = "all" | RoomOccupancy;
+
+export function RoomInventoryPage() {
+  const { locale } = usePreferences();
+  const { canAccess } = useWorkspace();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const ar = locale === "ar";
+
+  const buildingName = (id: string) => {
+    const building = sampleBuildings.find((item) => item.id === id);
+    return building ? building.name[locale] : id;
+  };
+  const roomTypeName = (id: string) => {
+    const type = sampleRoomTypes.find((item) => item.id === id);
+    return type ? type.name[locale] : id;
+  };
+  const occupancyLabel = (value: RoomOccupancy) => ({
+    vacant: ar ? "شاغرة" : "Vacant",
+    occupied: ar ? "مشغولة" : "Occupied",
+    blocked: ar ? "محجوبة عن البيع" : "Blocked from sale",
+  })[value];
+  const housekeepingLabel = (value: string) => ({
+    clean: ar ? "نظيفة" : "Clean",
+    dirty: ar ? "تحتاج تنظيفًا" : "Needs cleaning",
+    inspection: ar ? "بانتظار الفحص" : "Inspection due",
+    in_progress: ar ? "جارٍ العمل" : "In progress",
+  })[value] ?? value;
+  const maintenanceLabel = (value: string) => ({
+    clear: ar ? "لا يوجد بلاغ" : "No open issue",
+    reported: ar ? "بلاغ مفتوح" : "Issue reported",
+    out_of_order: ar ? "خارج الخدمة" : "Out of order",
+  })[value] ?? value;
+
+  const term = query.trim().toLocaleLowerCase(ar ? "ar" : "en");
+  const filteredRooms = sampleRooms.filter((room) => {
+    const matchesFilter = filter === "all" || room.occupancy === filter;
+    const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
+    return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
+  });
+  const counts = {
+    all: sampleRooms.length,
+    vacant: sampleRooms.filter((room) => room.occupancy === "vacant").length,
+    occupied: sampleRooms.filter((room) => room.occupancy === "occupied").length,
+    blocked: sampleRooms.filter((room) => room.occupancy === "blocked").length,
+  };
+
+  if (!canAccess("rooms")) return <div className="panel"><PermissionDenied /></div>;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        crumb={ar ? "مخزون الغرف" : "Room inventory"}
+        title={ar ? "سجل الغرف ومخزون الإقامة" : "Room register & accommodation inventory"}
+        subtitle={ar ? "كل غرفة مرتبطة بمبنى ودور ونوع وسعة، مع فصل الإشغال عن النظافة والصيانة." : "Each room is linked to a building, floor, type and capacity, while occupancy, housekeeping and maintenance remain independent."}
+        meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "عينة تجريبية" : "Sample fixtures"}</span>}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary icon={BedDouble} label={ar ? "الغرف في العينة" : "Rooms in sample"} value={counts.all} hint={ar ? "لا تمثل إجمالي الفندق" : "Not the full property inventory"} />
+        <Summary icon={Building2} label={ar ? "المباني" : "Buildings"} value={sampleBuildings.length} hint={ar ? "مبنى رئيسي وملحق" : "Main and annex"} />
+        <Summary icon={BedDouble} label={ar ? "شاغرة" : "Vacant"} value={counts.vacant} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
+        <Summary icon={BedDouble} label={ar ? "مشغولة" : "Occupied"} value={counts.occupied} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
+      </div>
+
+      <section className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
+          <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "ابحث برقم الغرفة أو المبنى أو النوع..." : "Search room, building or type..."} aria-label={ar ? "البحث في الغرف" : "Search rooms"} className="h-10 w-full rounded-lg border bg-background ps-9 pe-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
+          </label>
+          <span className="text-xs text-muted-foreground">{ar ? filteredRooms.length + " من " + sampleRooms.length + " غرفة" : filteredRooms.length + " of " + sampleRooms.length + " rooms"}</span>
+        </div>
+        <div className="flex flex-wrap gap-2 border-b p-3" role="group" aria-label={ar ? "تصفية حسب الإشغال" : "Filter by occupancy"}>
+          {(["all", "vacant", "occupied", "blocked"] as const).map((key) => (
+            <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key} className={"rounded-lg border px-3 py-2 text-xs transition-colors " + (filter === key ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted")}>
+              {key === "all" ? (ar ? "الكل" : "All") : occupancyLabel(key)} <span className="ms-1 opacity-75">{counts[key]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
+            <tbody>
+              {filteredRooms.map((room) => (
+                <tr key={room.id} className="border-t">
+                  <td className="px-4 py-3 text-xs font-semibold">{room.id}</td>
+                  <td className="px-4 py-3 text-xs">{buildingName(room.buildingId)}</td>
+                  <td className="px-4 py-3 text-xs">{room.floor === 0 ? (ar ? "أرضي" : "Ground") : room.floor}</td>
+                  <td className="px-4 py-3 text-xs">{roomTypeName(room.roomTypeId)}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums">{room.maxOccupancy}</td>
+                  <td className="px-4 py-3 text-xs"><Status value={occupancyLabel(room.occupancy)} /></td>
+                  <td className="px-4 py-3 text-xs"><Status value={housekeepingLabel(room.housekeeping)} /></td>
+                  <td className="px-4 py-3 text-xs"><Status value={maintenanceLabel(room.maintenance)} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filteredRooms.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد غرف مطابقة." : "No matching rooms."}</p>}
+        </div>
+      </section>
+
+      <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">
+        <strong className="font-semibold text-foreground">{ar ? "قاعدة مهمة: " : "Important rule: "}</strong>
+        {ar ? "الإشغال يصف علاقة الغرفة بالإقامة والحجوزات، والتدبير يصف النظافة والفحص، والصيانة تصف الأعطال وأوامر العمل. لا يجوز اعتبار الغرفة جاهزة للبيع لمجرد أنها شاغرة؛ يلزم أيضًا استيفاء حالة النظافة والفحص وعدم وجود حظر صيانة." : "Occupancy describes the room's stay/reservation state; housekeeping describes cleanliness and inspection; maintenance describes faults and work orders. A vacant room is not automatically sellable: housekeeping readiness and maintenance clearance must also pass."}
+      </div>
+      <p className="text-xs text-muted-foreground">{ar ? "كل البيانات تجريبية للعرض فقط. لا يتم تعيين غرف أو حجزها أو تغيير حالتها. التنفيذ الحقيقي يتطلب قواعد اتساق ومعاملات ذرية وسجل تدقيق وصلاحيات خادمية." : "All records are illustrative. No room is assigned, reserved or changed. Production workflows require consistency rules, atomic transactions, audit trails and server-side authorization."}</p>
+    </div>
+  );
+}
+
+function Summary({ icon: Icon, label, value, hint }: { icon: typeof BedDouble; label: string; value: number; hint: string }) {
+  return <article className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-muted-foreground" aria-hidden="true" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></article>;
+}
+
+function Status({ value }: { value: string }) {
+  return <span className="inline-flex rounded-md border bg-muted/30 px-2 py-1 text-[11px]">{value}</span>;
+}
