@@ -9,18 +9,25 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
 import { Route as GuestServicesRouteImport } from './routes/guest-services'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
+import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
+const AdministrationRoute = AdministrationRouteImport.update({
+  id: '/administration',
+  path: '/administration',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -51,6 +58,11 @@ const MaintenanceRoute = MaintenanceRouteImport.update({
   path: '/maintenance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OperationsRoute = OperationsRouteImport.update({
+  id: '/operations',
+  path: '/operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -78,12 +90,16 @@ const UiStatesRoute = UiStatesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/operations': typeof OperationsRoute
+  '/operations': typeof OperationsRoute
+  '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
   '/rooms': typeof RoomsRoute
@@ -91,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/ui-states': typeof UiStatesRoute
 }
 export interface FileRoutesByTo {
+  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
@@ -104,6 +121,7 @@ export interface FileRoutesByTo {
   '/ui-states': typeof UiStatesRoute
 }
 export interface FileRoutesById {
+  '/administration': typeof AdministrationRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/folios': typeof FoliosRoute
@@ -120,12 +138,16 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/administration'
     | '/'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/operations'
+    | '/operations'
+    | '/operations'
     | '/reports'
     | '/reservations'
     | '/rooms'
@@ -133,6 +155,7 @@ export interface FileRouteTypes {
     | '/ui-states'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/administration'
     | '/'
     | '/folios'
     | '/front-desk'
@@ -146,6 +169,7 @@ export interface FileRouteTypes {
     | '/ui-states'
   id:
     | '__root__'
+    | '/administration'
     | '/'
     | '/folios'
     | '/front-desk'
@@ -160,12 +184,14 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AdministrationRoute: typeof AdministrationRoute
   IndexRoute: typeof IndexRoute
   FoliosRoute: typeof FoliosRoute
   FrontDeskRoute: typeof FrontDeskRoute
   GuestServicesRoute: typeof GuestServicesRoute
   HousekeepingRoute: typeof HousekeepingRoute
   MaintenanceRoute: typeof MaintenanceRoute
+  OperationsRoute: typeof OperationsRoute
   ReportsRoute: typeof ReportsRoute
   ReservationsRoute: typeof ReservationsRoute
   RoomsRoute: typeof RoomsRoute
@@ -175,6 +201,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/administration': {
+      id: '/administration'
+      path: '/administration'
+      fullPath: '/administration'
+      preLoaderRoute: typeof AdministrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -217,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/operations': {
+      id: '/operations'
+      path: '/operations'
+      fullPath: '/operations'
+      preLoaderRoute: typeof OperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
@@ -256,12 +296,14 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
+  AdministrationRoute: AdministrationRoute,
   IndexRoute: IndexRoute,
   FoliosRoute: FoliosRoute,
   FrontDeskRoute: FrontDeskRoute,
   GuestServicesRoute: GuestServicesRoute,
   HousekeepingRoute: HousekeepingRoute,
   MaintenanceRoute: MaintenanceRoute,
+  OperationsRoute: OperationsRoute,
   ReportsRoute: ReportsRoute,
   ReservationsRoute: ReservationsRoute,
   RoomsRoute: RoomsRoute,
