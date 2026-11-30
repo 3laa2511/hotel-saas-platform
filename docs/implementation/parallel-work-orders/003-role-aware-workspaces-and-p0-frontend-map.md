@@ -217,3 +217,5 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Explicitly leaves identity verification policy, deposits, early arrival, late checkout, and payment/settlement requirements configurable and unresolved pending property approval.
 - No live guest data, identity documents, reservation status, room occupancy, folio, or payment is created or modified. No API/database integration or browser E2E is claimed.
 - Automated GitHub Actions validation is pending for this commit.
+
+- Tightened the check-in preview gate to require a confirmed sample reservation as well as a ready room and explicit identity-review acknowledgement. The room picker also excludes rooms already assigned to another sample arrival, preventing contradictory local preview allocations.
