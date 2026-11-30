@@ -3,7 +3,7 @@
 - **Audit date:** 2026-12-01
 - **Repository:** `3laa2511/hotel-saas-platform`
 - **Audited branch:** `feat/mvp-foundation`
-- **Audited commit:** `1d42e09505048081db0a130e84aa7a2ce2f3af4b`
+- **Audited commit:** `f42a524f1ea16c03224ecbce471d0ce8bcdb8aa6`
 - **Product baseline:** approved decision catalogue `docs/decisions/0001–0130` and `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
 - **Scope:** frontend coverage only. No backend implementation, database integration, production migration, deployment, or live hotel operation is authorized by this audit.
 
@@ -25,10 +25,10 @@ Repository inventory at the audited commit:
 
 | Evidence | Observed |
 |---|---:|
-| Total Git tree entries | 390 |
-| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 165 |
-| File-based route modules | 20 |
-| Automated frontend test files | 14 |
+| Total Git tree entries | 393 |
+| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 168 |
+| File-based route modules | 21 |
+| Automated frontend test files | 15 |
 | Decision markdown files | 130 |
 | Unique decision numbers represented | 129 |
 | Backend/API/database/migration source paths | 0 |
@@ -70,6 +70,7 @@ No frontend item in this audit is labelled **live/production complete**. That st
 | `/property-portfolio` | Present — preview | Multiple sample properties, accommodation categories, add-property simulation, per-property setup checklist and sample inventory counts | No persisted records, real group/region hierarchy, building/floor/unit/room/bed editor, property selector integration or entitlement enforcement |
 | `/organization-structure` | Present — preview (limited) | Central and property department templates, configurable local departments, optional shared-service catalogue, explicit property eligibility, and separate administrative/functional reporting lines | No persisted organization records, approval/delegation engine, actual employee memberships, effective-dated reporting history, workload/SLA execution or server-enforced scope |
 | `/people-access` | Present — preview (limited) | Separate employee records and login accounts, optional account link, multiple scoped role assignments, effective dates, employment/account status separation, and role-template visibility matrix | No actual authentication, invitation delivery, MFA/session recovery, server authorization, full employee history, sensitive HR data controls or real access audit |
+| `/accommodation-setup` | Present — preview (limited) | Editable sample property profile, buildings/floors/blocks/wings, accommodation categories, physical unit register, capacity/beds/amenities/accessibility, and independent occupancy/housekeeping/maintenance/inventory states | No persistence, property-to-portfolio synchronization, full physical verification/condition workflow, advanced unit hierarchy validation or server-side inventory controls |
 | `/operations` | Partial | Sample room/reservation/front-desk/folio overview | Shared operational work queue and real transactional actions |
 | `/reservations` | Present — preview | Sample availability, reservation entry/review and validation simulation | Persistent booking, inventory holds, rate plans, channels, groups/corporate, amendments/cancellations and integrations |
 | `/front-desk` | Present — preview | Arrivals, in-house and departures preview, room readiness and identity review gates | Actual check-in/out, registration, room moves, key issuance, guest verification and folio posting |
@@ -123,7 +124,7 @@ The following maps the approved decision domains to the actual frontend at the a
 | 0019 | Housekeeping and room readiness | Partial | Sample task board and room readiness signals; no full operational lifecycle |
 | 0020 | Guest relations and CRM | Partial | Guest request inbox only; no guest profile, interaction timeline or CRM |
 | 0021 | Security and safety | Absent | No incident, patrol, safety inspection or emergency workflow |
-| 0022 | Reservations and front office | Present — preview | Reservation/front-desk sample workflows; no live booking/check-in/out |
+| 0022 | Reservations and front office | Partial / preview | Sample reservation and front-desk workflows plus configurable accommodation categories and physical unit register; no complete booking-to-stay lifecycle, holds, concurrency, amendments or live check-in/out |
 | 0023 | Finance and accounting | Partial | Folio/cashier preview; no general ledger, journals, AP/AR, close or accounting reports |
 | 0024 | Revenue and rate management | Partial | Basic sample reservation rates only; no rate plans, restrictions, yield or forecasting |
 | 0025 | Sales and marketing | Absent | No pipeline, campaigns, leads or marketing attribution |
@@ -257,16 +258,16 @@ This is not a percentage score: decision records vary greatly in scope, and coun
 
 ## 7. Testing and validation evidence
 
-The audited commit is the exact head SHA of successful GitHub Actions run **107**:
+The audited commit is the exact head SHA of successful GitHub Actions run **109**:
 
 - Workflow: `Web quality`
-- Run: [46538800661](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46538800661)
-- Commit: `1d42e09505048081db0a130e84aa7a2ce2f3af4b`
+- Run: [46539563438](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46539563438)
+- Commit: `f42a524f1ea16c03224ecbce471d0ce8bcdb8aa6`
 - Result: **success**
-- Job evidence: frozen Bun install, lint, TypeScript typecheck, 14 test files / 62 tests, production build.
+- Job evidence: frozen Bun install, lint, TypeScript typecheck, 15 test files / 67 tests, production build.
 - Existing non-blocking React Fast Refresh lint warnings were reported in prior run notes.
 
-The fourteen test files cover access/role preview, route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, property-portfolio setup fixtures, organization structure, people/identity/access separation, company/property lifecycle gates, sample reporting and reservation simulations/movement reporting.
+The fifteen test files cover access/role preview, route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, property-portfolio setup fixtures, organization structure, people/identity/access separation, physical accommodation structure, company/property lifecycle gates, sample reporting and reservation simulations/movement reporting.
 
 **Not evidenced by this CI run:** browser-based end-to-end testing, accessibility audit, real authentication, backend/API/database integration, multi-user concurrency, security/RLS verification, production data, real payment collection, actual reservation persistence, or deployment. A successful frontend build is not proof of operational completeness.
 
@@ -430,3 +431,22 @@ The new /people-access preview adds:
 Remaining identity work includes approved account invitation/activation/recovery policy, MFA and session UX, complete employment history and transfer/offboarding review, role conflict/separation-of-duties policy, sensitive HR field access, and end-to-end authorization evidence. No actual authentication or access grant is implemented.
 
 The next P0 frontend package is deeper property setup and physical accommodation inventory. The reservation-to-stay, folio/cashier, housekeeping/maintenance and guest-service journeys remain P0 gaps after that.
+
+
+## 15. Property setup and accommodation structure frontend update
+
+**Exact code commit:** f42a524f1ea16c03224ecbce471d0ce8bcdb8aa6  
+**CI:** [Run 109 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46539563438)
+
+The new /accommodation-setup page, linked from Property Settings and Room Inventory, adds:
+- Editable local preview of property profile, address, timezone, currency and operating times.
+- Multiple buildings with configurable floors, blocks and wings.
+- Accommodation category catalogue distinct from individual physical units.
+- Room, serviced-apartment, chalet, villa, guesthouse-room, bed and other unit kinds.
+- Physical unit records with unique sample codes, location, capacity, bed count/configuration, amenities and accessibility features.
+- Separate occupancy, housekeeping, maintenance and inventory states; changing one does not silently mutate another.
+- Validation for duplicate codes, capacity, floor/category data and bed configuration.
+
+This closes the screen-presence gap for the basic property setup structure, but it is still local sample state. Physical inventory verification (0117), condition assessment and defect workflow (0118), canonical asset classification (0116), history, approval and server-side sellable-inventory enforcement remain open.
+
+Next P0 work package: complete reservation-to-stay and front-desk journey. The existing reservation/front-desk screens are sample previews and still need a coherent lifecycle from availability and holds through confirmation, arrival, check-in, room moves, extensions and check-out.
