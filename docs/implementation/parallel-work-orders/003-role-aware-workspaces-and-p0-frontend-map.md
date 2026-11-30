@@ -180,3 +180,15 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - GitHub Actions **Web quality run 50** completed successfully on commit `92e9bcfee6dda5fd1967810c75e8176e930f87b0`.
 - Verified steps: frozen Bun install, lint, typecheck, unit tests, and production build all passed. Unit tests: 3 files / 9 tests passed. Lint reports 8 existing non-blocking React Fast Refresh warnings.
 - This is CI evidence for the committed branch snapshot. It is not browser E2E, a live backend/database integration, or a production deployment.
+
+
+## Progress update — property structure and room inventory
+
+- Added a dedicated property setup view at `/settings` with property identity, address, timezone, currency, operating-day start, illustrative arrival/departure times, building/floor structure, and room type catalogue (capacity, bed configuration and amenities).
+- Added a dedicated room inventory view at `/rooms` with building/floor/type/capacity columns, localized search and occupancy filters.
+- Introduced a shared illustrative property catalogue fixture with stable IDs and explicit references between rooms, buildings, floors and room types.
+- Kept occupancy, housekeeping and maintenance as three separate room-state dimensions. A vacant room is not automatically considered sellable; housekeeping readiness and maintenance clearance also matter.
+- Sample profile values, counts, names, times, currency, room categories and amenities are placeholders only and require property-owner review. No final rates, live records, mutations, check-in, room assignment or booking were introduced.
+- Added catalogue integrity tests for unique IDs, valid building/floor/type references, capacities and independent room-state dimensions.
+- GitHub Actions **Web quality run 56** passed on commit `b97e4e1285ef00f0a136432dda59fc912fcc2587`: frozen dependency install, lint, typecheck, 13 unit tests across 4 files, and production build.
+- No browser E2E, backend/API/database integration, production deployment or live property operation is claimed. Work order remains in progress while deeper workflows and API contracts are pending.
