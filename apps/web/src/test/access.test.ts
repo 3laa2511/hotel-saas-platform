@@ -42,7 +42,7 @@ describe("workspace and navigation architecture", () => {
     for (const role of ROLES) {
       const workspace = getRoleDefinition(role).workspace;
       for (const key of ROLE_MODULE_ACCESS[role]) {
-        expect(MODULES.find((module) => module.key === key)?.workspaces).toContain(workspace);
+        expect(MODULES.find((module) => module.key === key)?.workspaces, `${role} -> ${key} (${workspace})`).toContain(workspace);
       }
     }
   });
