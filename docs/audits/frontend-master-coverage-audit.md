@@ -1,0 +1,331 @@
+# Frontend Master Coverage Audit
+
+- **Audit date:** 2026-12-01
+- **Repository:** `3laa2511/hotel-saas-platform`
+- **Audited branch:** `feat/mvp-foundation`
+- **Audited commit:** `0f45cc9258697d82bb3fb321d192425d12cf6081`
+- **Product baseline:** approved decision catalogue `docs/decisions/0001–0130` and `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
+- **Scope:** frontend coverage only. No backend implementation, database integration, production migration, deployment, or live hotel operation is authorized by this audit.
+
+## 1. Executive verdict
+
+**The frontend is a meaningful MVP preview foundation, but it does not yet cover the full approved hotel platform. It is not ready to be declared frontend-complete, and backend work must remain blocked.**
+
+The current implementation has a responsive Arabic/English shell, RTL/LTR support, six workspace previews, 22 role templates, and working sample-data screens for core property workflows. The latest CI run for this exact commit succeeded.
+
+However, most business flows are still fixture-backed simulations. There is no authenticated identity, server-enforced authorization, persistent application API, database schema/migrations, or live business transaction. The majority of the approved platform catalogue is not represented by functional screens. A route, menu entry, role label, planning document, or sample dashboard is not evidence that the underlying capability is implemented.
+
+**Recommended status:** `FRONTEND_FOUNDATION_PARTIAL — MASTER COVERAGE GAPS OPEN`.
+
+## 2. Audit method and evidence
+
+The audit inspected the recursive repository tree at the audited commit, the approved roadmap, the existing frontend gap audit, route and navigation configuration, access/role configuration, workspace provider, representative page/component implementations, fixtures, and frontend tests.
+
+Repository inventory at the audited commit:
+
+| Evidence | Observed |
+|---|---:|
+| Total Git tree entries | 376 |
+| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 152 |
+| File-based route modules | 15 |
+| Automated frontend test files | 10 |
+| Decision markdown files | 130 |
+| Unique decision numbers represented | 129 |
+| Backend/API/database/migration source paths | 0 |
+
+Decision catalogue integrity issue: two files use decision number **0009** (`0009-flexible-payroll-and-compensation.md` and `0009-payroll-compensation-model.md`), while **0115** has no corresponding decision file. The 130 files therefore do not form 130 unique sequential decision numbers. This needs a documentation correction proposal; do not silently renumber or delete either 0009 record.
+
+## 3. Coverage definitions
+
+- **Present — preview:** a real frontend screen or workflow exists, but it may still use sample fixtures and may not persist data.
+- **Partial:** some relevant UI, role template, dashboard card, navigation entry, or limited simulation exists; significant approved workflows are missing.
+- **Absent:** no meaningful frontend screen/workflow exists. A decision document or roadmap entry alone does not count.
+- **Not applicable / deferred:** explicitly excluded from the initial product surface or intentionally deferred by approved decisions. It must remain visible in the product roadmap where appropriate.
+
+No frontend item in this audit is labelled **live/production complete**. That status requires backend contracts, authenticated authorization, persistence, integration, and end-to-end evidence.
+
+## 4. Current frontend inventory
+
+### 4.1 Shell, localization, and common UI
+
+| Capability | Status | Evidence / limitation |
+|---|---|---|
+| Responsive application shell, sidebar, top bar, mobile navigation | Present — preview | Shared shell components exist |
+| Arabic and English catalogues | Present — preview | RTL/LTR configuration and localization tests exist |
+| Theme and user preferences | Present — preview | Client-side preference state only |
+| Global search and notifications | Partial | Shell controls and sample notifications; no cross-module server search or notification service |
+| Property selector | Partial | One demo property context; not a real multi-property authorization context |
+| Loading, empty, error, permission-denied and coming-soon primitives | Present — UI primitives | Shared state components exist; route-by-route completeness still needs verification |
+| Audit trail and immutable business history | Absent | No server-backed audit log |
+| Actual sign-in, MFA, session management, account recovery | Absent | Role selector is explicitly preview-only |
+
+### 4.2 Existing routes and workflows
+
+| Route / area | Current coverage | What exists | What remains missing |
+|---|---|---|---|
+| `/` Overview | Partial | Property dashboard and distinct landing copy for platform/company/employee/guest/owner previews | Real portfolio/platform metrics, role-specific live data, drill-down and action workflows |
+| `/administration` | Partial | Sample company/property/employee/assignment/platform records | Provisioning, company lifecycle, departments, account invitations, role assignment, policy and audit workflows |
+| `/operations` | Partial | Sample room/reservation/front-desk/folio overview | Shared operational work queue and real transactional actions |
+| `/reservations` | Present — preview | Sample availability, reservation entry/review and validation simulation | Persistent booking, inventory holds, rate plans, channels, groups/corporate, amendments/cancellations and integrations |
+| `/front-desk` | Present — preview | Arrivals, in-house and departures preview, room readiness and identity review gates | Actual check-in/out, registration, room moves, key issuance, guest verification and folio posting |
+| `/rooms` | Present — preview | Sample property structure and room register; separate occupancy, housekeeping and maintenance states | Full configurable accommodation catalogue, room lifecycle, room history, bed/amenity detail and persistent inventory |
+| `/housekeeping` | Partial | Sample task board, filters and room-work statuses | Live assignment, staff workload, checklists, inspections, linen/amenities, supervisor approval and release-to-sell control |
+| `/maintenance` | Partial | Sample work-order register, priorities and assignments | Work-order lifecycle, preventive maintenance, asset register, parts/labour, approvals and service history |
+| `/guest-services` | Partial | Sample request inbox and channel filters | Guest-facing portal, QR catalogue, message delivery, request state changes, SLA, complaints and service recovery |
+| `/folios` | Present — preview | Guest folio calculation, charge categories, partial collection, split tender and third-party payer examples | Persisted postings, ledger integration, refunds/voids/adjustments, reconciliation and payment verification |
+| `/cashier-shift` | Present — preview | Opening float, cash receipts, cash drops, expected/count cash and variance simulation | Real cashier assignment, drawer custody, approvals, posting, close lock and audit trail |
+| `/reports` | Partial | Sample operations/finance report and date-filtered reservation movements | Server-backed date filters, export, scheduled reports, portfolio aggregation, drill-through and reconciliation sources |
+| `/settings` | Partial | Sample property profile, buildings/floors and room types | Full configuration, approvals, versioning, audit, operational policies and all accommodation/asset attributes |
+| `/ui-states` | Present — showcase | Shared state-component preview | Not a business module |
+
+**Navigation caveat:** `apps/web/src/config/navigation.ts` currently exposes ten modules. Some routes such as administration, operations and cashier shift are reachable as routes but are not represented as distinct top-level navigation modules. The navigation is still a small property-centric list, not the full platform/company/property/guest/owner information architecture.
+
+### 4.3 Role and workspace coverage
+
+The code defines 22 preview role templates and six workspace kinds: platform, company, property, employee, guest and owner. Tests verify those categories and that module visibility differs by role.
+
+This is **a UI preview matrix, not an access-control implementation**:
+- `WorkspaceProvider` stores the selected preview role in client state.
+- `canAccessModule` controls menu/screen visibility only.
+- No login identity, effective-dated multi-assignment, delegated scope, server-side policy, or backend authorization is present.
+- Several roles share the same small set of current modules; HR, inventory, F&B and other specialist roles do not yet receive their real workspaces.
+- Employee and guest previews currently lead to limited landing pages and existing property modules, not complete self-service portals.
+
+## 5. Decision catalogue coverage map (0001–0130)
+
+The following maps the approved decision domains to the actual frontend at the audited commit. The status is deliberately conservative: a sample screen counts only for the narrow workflow it demonstrates.
+
+| Decision(s) | Approved capability domain | Frontend coverage | Assessment |
+|---|---|---|---|
+| 0001 | Product scope, company/property model and trial | Partial | Sample company/property/trial records; no provisioning, entitlement engine or lifecycle |
+| 0002 | Central and property departments | Partial | Central-department label/sample tab only; no department catalogue, structure or assignments |
+| 0003 | Dual operational/management reporting | Partial | One-property sample operations/finance report; no full dual reporting model |
+| 0004 | Approval workflows and thresholds | Absent | Sample awaiting-approval status only; no policy, delegation, queue or decision history |
+| 0005 | Employee accounts, roles and assignments | Partial | Role templates and sample employee/assignment records; no identity or assignment lifecycle |
+| 0006 | Employee lifecycle and statuses | Partial | Employee sample records only; no hire/transfer/suspend/terminate workflow |
+| 0007 | Attendance and biometric integration | Absent | No attendance UI, import pipeline, device integration or exception review |
+| 0008 | Flexible shifts and scheduling | Absent | Cashier shift is not employee scheduling |
+| 0009 (both files) | Payroll and compensation | Absent | No payroll components, periods, review, approval, posting or payslips |
+| 0010 | Leave and absence | Absent | No leave types, balances, requests, approvals or calendar |
+| 0011 | Performance reviews | Absent | No performance cycle or review workflow |
+| 0012 | Learning, training and development | Absent | No learning catalogue, enrolment or completion tracking |
+| 0013 | Recruitment and hiring | Absent | No candidate pipeline or recruitment workflow |
+| 0014 | Central document management | Absent | No document library, metadata, permissions or versioning |
+| 0015 | Assets and maintenance | Partial | Sample maintenance tickets only; no asset lifecycle or preventive maintenance |
+| 0016 | Procurement and suppliers | Absent | No requisitions, RFQs, suppliers, purchase orders or invoice matching |
+| 0017 | Inventory and warehouses | Absent | Room inventory is accommodation inventory, not stock/warehouse management |
+| 0018 | Food and beverage | Absent | No outlet, menu, kitchen, restaurant order or room-service operations |
+| 0019 | Housekeeping and room readiness | Partial | Sample task board and room readiness signals; no full operational lifecycle |
+| 0020 | Guest relations and CRM | Partial | Guest request inbox only; no guest profile, interaction timeline or CRM |
+| 0021 | Security and safety | Absent | No incident, patrol, safety inspection or emergency workflow |
+| 0022 | Reservations and front office | Present — preview | Reservation/front-desk sample workflows; no live booking/check-in/out |
+| 0023 | Finance and accounting | Partial | Folio/cashier preview; no general ledger, journals, AP/AR, close or accounting reports |
+| 0024 | Revenue and rate management | Partial | Basic sample reservation rates only; no rate plans, restrictions, yield or forecasting |
+| 0025 | Sales and marketing | Absent | No pipeline, campaigns, leads or marketing attribution |
+| 0026 | Facilities and energy | Absent | No facilities/energy monitoring or work management |
+| 0027 | Laundry and linen | Absent | No laundry batches, linen stock, issue/return or costing |
+| 0028 | Guest facilities and recreation | Absent | No facility booking, recreation, spa or wellness operations |
+| 0029 | IT and communications | Absent | No IT service desk, telecom inventory or communications administration |
+| 0030 | Transportation and fleet | Absent | No fleet, vehicle, driver or transfer operations |
+| 0031 | Events and conferences | Absent | No event enquiry, function space, BEO or event billing |
+| 0032 | Quality and standards | Absent | No quality programme, audit checklist or corrective action |
+| 0033 | Sustainability and environment | Absent | No sustainability metrics, waste, water or energy programme |
+| 0034 | Risk and insurance | Absent | No risk register, controls, claims or insurance policies |
+| 0035 | Legal affairs and contracts | Absent | No contract repository, obligations or legal case workflow |
+| 0036 | Internal communications and collaboration | Partial | Shell notifications only; no communication channels, tasks or collaboration records |
+| 0037 | Owner and investor relations | Partial | Owner/investor landing copy and role template only; no financial portal |
+| 0038 | Government relations and regulatory compliance | Absent | No compliance calendar, filings or evidence workflow |
+| 0039 | Employee self-service | Partial | Employee workspace landing copy only; no profile, attendance, leave or payslips |
+| 0040 | UX, accessibility and personalization | Partial | Responsive bilingual shell and preference controls; full accessibility audit not evidenced |
+| 0041 | Integrations and API management | Absent | No integration catalogue, credentials, webhook status or API administration |
+| 0042 | AI and business automation | Absent | No approved automation workspace or execution controls |
+| 0043 | BI and executive reporting | Partial | Limited sample property reporting; no BI model, portfolio analytics or governed data exploration |
+| 0044 | Backup, disaster recovery and continuity | Absent | No operational status or recovery workflows |
+| 0045 | Information security and privacy | Partial | UI-level role visibility and explicit preview disclaimers only; no security/privacy control plane |
+| 0046 | Internal audit and compliance | Absent | No audit workspace, evidence, findings or remediation |
+| 0047 | Shared services management | Absent | Central departments are sample labels, not shared-service workflows |
+| 0048 | Strategic planning and performance | Absent | No strategic objectives, scorecards or initiatives |
+| 0049 | Brand management and standards | Absent | No brand asset/standards workspace |
+| 0050 | Employee experience and corporate culture | Absent | No employee engagement or culture workflows |
+| 0051 | Partner and vendor relationships | Absent | No vendor lifecycle or partner records |
+| 0052 | Website and direct booking engine | Absent | No public booking website/engine |
+| 0053 | Guest portal and digital concierge | Partial | Internal guest-service inbox only; no guest-authenticated portal |
+| 0054 | Call/contact center | Absent | Phone is shown as a sample request channel; no agent/supervisor workspace |
+| 0055 | Group and corporate bookings | Absent | No room blocks, contracts, billing or group booking workflow |
+| 0056 | Loyalty and rewards | Absent | No loyalty accounts, points, tiers or redemption |
+| 0057 | Owner financial portal and statements | Absent | Owner preview only; no statement or financial access workflow |
+| 0058 | Guest medical and wellness services | Absent | No medical/wellness service catalogue or controlled workflow |
+| 0059 | Guest arrival, departure and transfers | Partial | Front desk arrival/departure preview; no transfer booking/dispatch |
+| 0060 | Parking and valet | Absent | No parking inventory, valet ticket or vehicle custody |
+| 0061 | Reviews and online reputation | Absent | No review aggregation or response workflow |
+| 0062 | Guest feedback and surveys | Absent | No survey design, distribution or results |
+| 0063 | Complaints and service recovery | Partial | Guest request inbox only; no complaint case, escalation or recovery |
+| 0064 | Lost and found | Absent | No custody, matching or return workflow |
+| 0065 | Accessibility and special assistance | Absent | No guest assistance profile or service workflow |
+| 0066 | In-stay services and guest experience | Partial | Generic service request examples; no service catalogue or fulfilment |
+| 0067 | Check-in and pre-arrival | Partial | Front-desk preview includes arrivals/identity review; no guest pre-arrival journey |
+| 0068 | Check-out and post-stay | Partial | Departure preview only; no checkout settlement or post-stay communication |
+| 0069 | Group and tour guest experience | Absent | No tour/group itinerary or coordination |
+| 0070 | Guest room keys and access | Absent | No key issuance, encoding, expiry or access audit |
+| 0071 | Smart-room technology | Absent | No device inventory or approved room-control interface |
+| 0072 | Room service and in-room dining | Absent | Example request only; no menu, order or kitchen workflow |
+| 0073 | Room inspection and quality assurance | Partial | Inspection statuses appear in sample room/housekeeping data; no checklist and sign-off workflow |
+| 0074 | Room moves and relocation | Partial | Room assignment context only; no controlled move/relocation workflow |
+| 0075 | Room upgrades and upselling | Absent | No upgrade offer, approval or pricing workflow |
+| 0076 | Guest billing and payment experience | Partial | Folio, partial collection, tender methods and third-party payer preview; no live posting/payment |
+| 0077 | Guest documents and e-signature | Absent | Identity review label only; no document capture or signature |
+| 0078 | Guest communication and messaging | Partial | Communication channel labels only; no delivery, inbox or consent controls |
+| 0079 | Guest identity, profiles and party | Partial | Sample guest names in reservations/folios; no unified profile/party management |
+| 0080 | Membership accounts and self-service | Absent | No guest membership or account portal |
+| 0081 | Guest preferences, privacy and consent | Absent | No preference/consent centre or privacy workflow |
+| 0082 | Referral and advocacy | Absent | No referral attribution or reward workflow |
+| 0083 | Gift cards, vouchers and certificates | Absent | No issuance, balance, redemption or liability view |
+| 0084 | Packages, bundles and experience offers | Absent | No package configuration or redemption |
+| 0085 | Corporate benefits and privileges | Absent | No eligibility/benefit rules |
+| 0086 | VIP and loyalty tiers | Absent | No recognition or tier management |
+| 0087 | Special occasions and celebrations | Absent | No occasion profile or service fulfilment |
+| 0088 | Excursions and local experiences | Absent | No excursion catalogue or bookings |
+| 0089 | Airport/station transfer booking | Partial | One transfer inquiry sample only; no scheduling, dispatch or billing |
+| 0090 | Luggage and baggage services | Absent | No luggage custody or delivery tracking |
+| 0091 | Concierge and personal assistance | Partial | Generic request inbox only; no concierge case management |
+| 0092 | Personal shopping and errands | Absent | No task/expense/approval workflow |
+| 0093 | Guest package receiving and delivery | Absent | No parcel log or delivery custody |
+| 0094 | Postal mail and document handling | Absent | No incoming/outgoing mail register |
+| 0095 | Valuables custody | Absent | No deposit receipt, access log or release verification |
+| 0096 | Wake-up calls and reminders | Absent | No scheduled-call/reminder service |
+| 0097 | Safe deposit boxes and in-room safes | Absent | No safe allocation or custody/access workflow |
+| 0098 | In-room telephone and calling | Absent | No call records, charging or telecom integration |
+| 0099 | Television and in-room entertainment | Absent | No equipment/service management |
+| 0100 | Printing, scanning and business services | Absent | No business-service request or charging |
+| 0101 | Climate and environmental comfort | Absent | No room climate request/device inventory; no control integration |
+| 0102 | Lighting and window controls | Absent | No lighting/curtain request/device inventory; no control integration |
+| 0103 | Entertainment and gaming equipment | Absent | No equipment register or guest request workflow |
+| 0104 | Refreshments and welcome amenities | Absent | No amenity setup/replenishment workflow |
+| 0105 | Kitchenette and cooking facilities | Absent | No room equipment inventory or inspection |
+| 0106 | Drinking water and dispensers | Absent | No water-point inventory or service checks |
+| 0107 | Bathroom amenities and toiletries | Absent | No bathroom amenity catalogue/replenishment workflow |
+| 0108 | Sleep comfort and bedding preferences | Absent | No bedding preference or fulfilment UI |
+| 0109 | Bathroom comfort and bathing experience | Absent | No bathroom fixture/experience register |
+| 0110 | Bathroom accessibility and safety | Absent | No feature inventory or inspection workflow |
+| 0111 | Bathroom privacy and hygiene facilities | Absent | No facilities inventory or inspection workflow |
+| 0112 | Bathroom storage and organization | Absent | No asset inventory or condition tracking |
+| 0113 | Mirrors and personal grooming fixtures | Absent | No fixture inventory or inspection |
+| 0114 | Scales and personal weight measurement equipment | Absent | No equipment inventory or calibration record |
+| 0115 | **No decision file found** | Unresolved catalogue gap | Confirm whether intentionally reserved, omitted, or renumbering is required; do not infer a capability |
+| 0116 | Guest-room/bathroom physical asset classification | Absent | No structured physical-asset taxonomy UI |
+| 0117 | Physical inventory and verification | Absent | No inventory walk, barcode/QR capture or reconciliation |
+| 0118 | Room condition assessment and defect reporting | Partial | Generic maintenance tickets only; no room-condition survey |
+| 0119 | Refurbishment and renovation | Absent | No project, scope, schedule or budget workflow |
+| 0120 | Furniture, fixtures and equipment lifecycle | Absent | No FF&E register, depreciation or lifecycle workflow |
+| 0121 | Furniture layout and space planning | Absent | No room layout editor or configuration catalogue |
+| 0122 | Interior design, finishes and material standards | Absent | No standards library or inspection |
+| 0123 | Artwork and decorative accessories | Absent | No decorative asset register |
+| 0124 | Curtains and window treatments | Absent | No soft-furnishing register or lifecycle |
+| 0125 | Flooring and rugs | Absent | No floor-finish register or condition workflow |
+| 0126 | Walls and wall finishes | Absent | No wall-finish register or inspection |
+| 0127 | Ceilings and ceiling finishes | Absent | No ceiling-finish register or inspection |
+| 0128 | Doors, frames, hardware and locking systems | Absent | No door/hardware asset register or inspection |
+| 0129 | Windows, glazing, frames and hardware | Absent | No window/glazing register or inspection |
+| 0130 | Balconies, terraces and private outdoor spaces | Absent | No outdoor-space asset/safety/condition register |
+
+### Catalogue coverage summary
+
+- **Present — preview:** core property workflows only: reservations/front office, room inventory, folio/cashier, cashier shift.
+- **Partial:** several cross-cutting or adjacent capabilities have narrow UI evidence, including administration, HR identity foundations, reporting, housekeeping, maintenance, guest requests and guest billing.
+- **Absent:** most enterprise, workforce, guest-facing, commercial, specialist property and physical-asset domains.
+- **Catalogue integrity:** duplicate 0009 and missing 0115 require a controlled documentation decision.
+
+This is not a percentage score: decision records vary greatly in scope, and counting one sample card as one completed decision would misrepresent coverage.
+
+## 6. Cross-cutting product requirements not yet satisfied
+
+1. **Multi-company and multi-property:** only one sample property is populated; no true company/group/region hierarchy, portfolio switch, or consolidated data.
+2. **Central and property departments:** no configurable department catalogue, dual reporting, shared services or delegated authority.
+3. **People model:** employee and login account are separated in sample copy, but no identity lifecycle, invitations, effective-dated assignments or secure personnel records.
+4. **Permissions:** frontend-only preview. Server-side authorization and data-scope enforcement do not exist.
+5. **Approvals:** no configurable thresholds, separation of duties, delegation, evidence or audit history.
+6. **Localization:** Arabic/English and RTL/LTR foundations exist; every future module must maintain parity and locale-aware date/number/currency handling.
+7. **Operational safety:** current maintenance page explicitly avoids controlling building/safety systems. Future MEP/safety screens must remain monitoring/workflow-only unless specialist-approved integration is separately authorized.
+8. **Privacy:** no guest consent, retention, data-subject request, sensitive-field masking or auditable access model.
+9. **Commercial rules:** trial/grace appears as sample copy only. No billing/checkout/automatic lockout; retain the approved no-public-billing/no-lockout boundary.
+10. **Integrations:** no live PMS, OTA, payment, biometric, telephony, smart-room, building-management or third-party service integrations.
+
+## 7. Testing and validation evidence
+
+The audited commit is the exact head SHA of successful GitHub Actions run **85**:
+
+- Workflow: `Web quality`
+- Run: [46522708747](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46522708747)
+- Commit: `0f45cc9258697d82bb3fb321d192425d12cf6081`
+- Result: **success**
+- Previously recorded job evidence for this run: frozen Bun install, lint, TypeScript typecheck, 10 test files / 38 tests, production build.
+- Existing non-blocking React Fast Refresh lint warnings were reported in prior run notes.
+
+The ten test files cover access/role preview, basic route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, sample reporting and reservation simulations/movement reporting.
+
+**Not evidenced by this CI run:** browser-based end-to-end testing, accessibility audit, real authentication, backend/API/database integration, multi-user concurrency, security/RLS verification, production data, real payment collection, actual reservation persistence, or deployment. A successful frontend build is not proof of operational completeness.
+
+## 8. Prioritized frontend gap backlog
+
+The approved complete product scope must remain intact. Priority below determines delivery order only; it does not remove or silently defer approved features.
+
+### P0 — close the platform and pilot foundation
+
+1. **Workspace/navigation architecture:** create a coherent Platform, Company/Head Office, Property, Employee, Guest and Owner navigation model; expose all planned modules with honest statuses.
+2. **Platform control plane:** company/property registry, lifecycle states, trial/grace visibility, entitlement previews, audited support-access request UI and platform event log.
+3. **Company / Head Office:** portfolio hierarchy, central departments, shared services, users, employee links, role templates, scopes, approvals and company documents.
+4. **People and access foundation:** employee lifecycle, separate login identity, multiple effective-dated assignments, property/department scope selection and a complete permission catalogue UI. Keep preview-only until backend authorization exists.
+5. **Property setup completion:** accommodation categories, buildings/blocks/wings/floors/units/rooms/beds/amenities and configurable policies; validate setup states and approval.
+6. **Reservations-to-stay vertical slice:** availability, reservation lifecycle, guest party, payer, room allocation, amendments/cancellations, arrival, in-house, moves/extensions and departure.
+7. **Folio and cashier vertical slice:** complete charge posting, partial/split tender, third-party payer, cashier custody, verification, refunds/adjustments and reconciliation preview.
+8. **Housekeeping and maintenance:** full assignment, inspection, room release, work-order and preventive maintenance lifecycles.
+9. **Guest request operations:** configurable service catalogue, QR entry concept, SLA/assignment/escalation, complaint/service recovery and staff communications.
+10. **Property dashboard/reporting:** filterable date range, drill-through and consistent operational/financial definitions.
+
+### P1 — workforce and property supply chain
+
+11. HR attendance import, device-file mapping, exception review and correction workflow.
+12. Shift scheduling, rotation, overnight shifts, swaps, leave and approvals.
+13. Procurement, supplier lifecycle, requisitions, RFQs, POs, receiving and invoice matching.
+14. Inventory and warehouses: catalogue, units, stores, stock ledger, transfers, stocktakes, reorder and traceability.
+15. F&B outlets, menus, POS/order workflow, kitchen status, room service and outlet settlement.
+16. Asset register, preventive maintenance, spare parts and service contracts.
+17. Guest relations/CRM and internal contact-centre agent/supervisor workspace.
+
+### P2 — guest, commercial and enterprise catalogue
+
+18. Guest portal, pre-arrival, direct booking, secure stay view, QR concierge, messaging, consent and feedback.
+19. Group/corporate bookings, revenue management, rate plans, restrictions, promotions and distribution.
+20. Loyalty, membership, vouchers, packages, VIP, reviews, surveys, complaint recovery and guest-specific service catalogue.
+21. Owner/investor statements and authorized portfolio financial reporting.
+22. Advanced HR: payroll, recruitment, performance, learning, employee self-service and culture.
+23. Enterprise governance: security, privacy, internal audit, compliance, legal, risk, insurance, backup/continuity, integrations, AI automation, BI, sustainability, quality, strategic planning, brand, vendor and shared-service management.
+24. Specialist property/guest physical asset catalogue for decisions 0101–0130, including inspection, verification, condition, lifecycle and renovation workflows. Keep safety-critical systems non-controlling by default.
+
+## 9. Frontend acceptance gate before any backend work
+
+The frontend is not eligible for backend handoff until all of the following are satisfied:
+
+- [ ] Every approved decision 0001–0130 has a named frontend destination, a documented explicit exclusion/deferment, or a resolved catalogue-integrity note.
+- [ ] All six workspace types have distinct, navigable, role-appropriate information architecture.
+- [ ] Each approved role family has a coherent workspace and documented module/action visibility preview.
+- [ ] Every approved P0 screen has complete primary, secondary, validation, empty, loading, error, denied, disabled and responsive states.
+- [ ] Arabic and English content parity exists for every shipped route.
+- [ ] Every action is labelled as demo-only, disabled pending backend, or wired to an explicitly approved service contract; no false success.
+- [ ] Sample data is clearly identified and never mixed with real operational data.
+- [ ] Navigation statuses accurately distinguish implemented preview, partial, planned and deferred modules.
+- [ ] Automated unit/component/route tests cover critical workflows; browser E2E tests cover the complete P0 journey.
+- [ ] Accessibility and responsive checks are completed.
+- [ ] Product owner reviews the complete screen inventory and explicitly approves the frontend coverage baseline.
+
+Only after this gate is approved should API contracts and backend implementation begin. Production database integration, migrations, deployment and live property operations still require their own explicit approvals.
+
+## 10. Scope and safety boundaries retained
+
+This audit does **not** authorize backend code, database/schema/migration work, production Supabase connection, authentication-provider activation, production secrets, payment gateway setup, OTA/channel-manager integrations, deployment, live guest/employee onboarding, or physical building-system control. Existing mock fixtures must remain visibly mock data.
+
+## 11. Final conclusion
+
+The existing frontend is a useful and tested **property-operations preview foundation**, not the complete product. The immediate next work is not backend development. It is to close the P0 frontend information architecture and workflows, then systematically build out the remaining approved domains without losing any of the 130 decision-file scope.
+
+**Decision:** keep backend work blocked until the frontend master coverage acceptance gate is met and explicitly approved.
