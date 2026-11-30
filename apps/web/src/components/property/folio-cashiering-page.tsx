@@ -82,6 +82,7 @@ export function FolioCashieringPage() {
   const methodIcon = (value: PaymentMethod) => value === "cash" ? Banknote : value === "card_pos" ? CreditCard : value === "bank_transfer" ? Building2 : Wallet;
 
   return <div className="space-y-5">
+    <div className="flex justify-end"><a href="/cashier-shift" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">{ar ? "وردية الخزينة والتسوية ←" : "Cashier shift & reconciliation →"}</a></div>
     <PageHeader crumb={ar ? "الحسابات والتحصيل" : "Folios & Cashiering"} title={ar ? "حساب النزيل والتحصيل" : "Guest folio & cashiering"} subtitle={ar ? "كشف موحد للإقامة والخدمات والمدفوعات، مع توزيع التحصيل بين أكثر من وسيلة ودافع." : "One guest statement for accommodation, services and payments, with split tender and multiple payers."} meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "بيانات تجريبية" : "Sample data"}</span>} />
 
     <div className="rounded-xl border border-dashed bg-muted/20 p-4">

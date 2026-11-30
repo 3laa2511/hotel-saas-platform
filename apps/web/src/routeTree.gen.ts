@@ -9,8 +9,9 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdministrationRouteImport } from './routes/administration'
+import { Route as CashierShiftRouteImport } from './routes/cashier-shift'
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
 import { Route as GuestServicesRouteImport } from './routes/guest-services'
@@ -23,14 +24,19 @@ import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdministrationRoute = AdministrationRouteImport.update({
   id: '/administration',
   path: '/administration',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const CashierShiftRoute = CashierShiftRouteImport.update({
+  id: '/cashier-shift',
+  path: '/cashier-shift',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FoliosRoute = FoliosRouteImport.update({
@@ -90,8 +96,9 @@ const UiStatesRoute = UiStatesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
+  '/administration': typeof AdministrationRoute
+  '/cashier-shift': typeof CashierShiftRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -105,8 +112,9 @@ export interface FileRoutesByFullPath {
   '/ui-states': typeof UiStatesRoute
 }
 export interface FileRoutesByTo {
-  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
+  '/administration': typeof AdministrationRoute
+  '/cashier-shift': typeof CashierShiftRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -121,8 +129,9 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
+  '/administration': typeof AdministrationRoute
+  '/cashier-shift': typeof CashierShiftRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -138,8 +147,9 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/administration'
     | '/'
+    | '/administration'
+    | '/cashier-shift'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
@@ -153,8 +163,9 @@ export interface FileRouteTypes {
     | '/ui-states'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/administration'
     | '/'
+    | '/administration'
+    | '/cashier-shift'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
@@ -168,8 +179,9 @@ export interface FileRouteTypes {
     | '/ui-states'
   id:
     | '__root__'
-    | '/administration'
     | '/'
+    | '/administration'
+    | '/cashier-shift'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
@@ -184,8 +196,9 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  AdministrationRoute: typeof AdministrationRoute
   IndexRoute: typeof IndexRoute
+  AdministrationRoute: typeof AdministrationRoute
+  CashierShiftRoute: typeof CashierShiftRoute
   FoliosRoute: typeof FoliosRoute
   FrontDeskRoute: typeof FrontDeskRoute
   GuestServicesRoute: typeof GuestServicesRoute
@@ -201,6 +214,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administration': {
       id: '/administration'
       path: '/administration'
@@ -208,11 +228,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdministrationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/cashier-shift': {
+      id: '/cashier-shift'
+      path: '/cashier-shift'
+      fullPath: '/cashier-shift'
+      preLoaderRoute: typeof CashierShiftRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/folios': {
@@ -296,8 +316,9 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  AdministrationRoute: AdministrationRoute,
   IndexRoute: IndexRoute,
+  AdministrationRoute: AdministrationRoute,
+  CashierShiftRoute: CashierShiftRoute,
   FoliosRoute: FoliosRoute,
   FrontDeskRoute: FrontDeskRoute,
   GuestServicesRoute: GuestServicesRoute,

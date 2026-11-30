@@ -242,3 +242,10 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - `bun run test`: 7 test files / 27 tests passed, including 4 new folio simulation tests and the existing reservation, front-desk, property catalogue, access, routing and i18n suites.
 - `VERCEL=1 bun run build`: passed; Vercel/Nitro output generated. Existing large-chunk warning remains.
 - No browser E2E, real payment, bank/POS reconciliation, API/database integration or production deployment was performed.
+
+### Cashier shift lifecycle preview
+
+- Added a dedicated `/cashier-shift` preview for opening float, cash receipts, safe deposits, expected closing cash, physical cash count, shift close, and over/short variance.
+- Drawer arithmetic uses integer piasters. Only received cash tender contributes to drawer receipts; card POS and pending bank/Instapay transfers are excluded. Cash payouts/refunds, real drawer hardware, bank/POS integrations, and persisted shift records remain out of scope pending backend contracts and approval.
+- Added pure calculation and validation tests for cash-only inclusion, safe deposits, over/short variance, EGP-to-piaster parsing, and close guards.
+- The route reuses the folio permission boundary and is preview-only; no financial close or real cash movement is recorded.
