@@ -10,7 +10,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ROLE_MOBILE_PRIMARY } from "@/config/access";
-import { getModule, getModuleByPath } from "@/config/navigation";
+import { getModule, getModuleByPath, type ModuleDefinition, type ModulePath } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -28,7 +28,9 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeKey = getModuleByPath(pathname)?.key;
-  const primary = ROLE_MOBILE_PRIMARY[previewRole].map(getModule).filter((module) => module.to);
+  const primary = ROLE_MOBILE_PRIMARY[previewRole]
+    .map(getModule)
+    .filter((module): module is ModuleDefinition & { to: ModulePath } => module.to !== undefined);
   const activeInMore = activeKey !== undefined && !primary.some((m) => m.key === activeKey);
 
   return (
