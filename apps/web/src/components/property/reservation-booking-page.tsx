@@ -1,0 +1,227 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldCheck, UserRound } from "lucide-react";
+
+import { PageHeader } from "@/components/common/page-header";
+import { PermissionDenied } from "@/components/states";
+import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
+import {
+  countNights,
+  findSampleAvailableRooms,
+  SAMPLE_NIGHTLY_RATES,
+  SAMPLE_STAY_RESTRICTIONS,
+} from "@/fixtures/reservation-simulation";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+
+function localDateOffset(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return year + "-" + month + "-" + day;
+}
+
+const inputClass = "mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const labelClass = "block text-xs font-medium text-muted-foreground";
+
+export function ReservationBookingPage() {
+  const { locale } = usePreferences();
+  const { canAccess, property } = useWorkspace();
+  const ar = locale === "ar";
+  const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
+  const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
+  const [roomTypeId, setRoomTypeId] = useState<string>(sampleRoomTypes[0]?.id ?? "");
+  const [adults, setAdults] = useState(2);
+  const [children, setChildren] = useState(0);
+  const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [selectedRoomId, setSelectedRoomId] = useState("");
+  const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
+
+  const nights = countNights(checkIn, checkOut);
+  const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+  const availableRooms = useMemo(() => searched ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children]);
+  const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
+  const rate = SAMPLE_NIGHTLY_RATES[roomTypeId] ?? 0;
+  const subtotal = rate * nights;
+  const formatMoney = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
+  const dateLabel = (value: string) => value;
+  const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
+  const roomTypeLabel = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
+
+  const resetResults = () => {
+    setSearched(false);
+    setSearchError("");
+    setSelectedRoomId("");
+    setDraftReady(false);
+  };
+
+  const runAvailabilitySearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSelectedRoomId("");
+    setDraftReady(false);
+    if (!checkIn || !checkOut || nights < 1) {
+      setSearchError(ar ? "تأكد من أن تاريخ المغادرة بعد تاريخ الوصول." : "Departure must be later than arrival.");
+      setSearched(false);
+      return;
+    }
+    if (nights < SAMPLE_STAY_RESTRICTIONS.minimumNights || nights > SAMPLE_STAY_RESTRICTIONS.maximumNights) {
+      setSearchError(ar ? "مدة الإقامة خارج حدود القاعدة التجريبية (1 إلى 14 ليلة)." : "Stay length is outside the sample rule (1–14 nights).");
+      setSearched(false);
+      return;
+    }
+    if (adults < 1 || children < 0 || !roomType || adults + children > roomType.maxOccupancy) {
+      setSearchError(ar ? "عدد النزلاء يتجاوز سعة نوع الغرفة أو غير صالح." : "Guest count is invalid or exceeds this room type's maximum occupancy.");
+      setSearched(false);
+      return;
+    }
+    setSearchError("");
+    setSearched(true);
+  };
+
+  const prepareDraftPreview = () => {
+    if (!selectedRoom || !guestName.trim() || !guestPhone.trim()) {
+      setDraftReady(false);
+      return;
+    }
+    setDraftReady(true);
+  };
+
+  if (!canAccess("reservations")) return <div className="panel"><PermissionDenied /></div>;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        crumb={ar ? "الحجوزات" : "Reservations"}
+        title={ar ? "إنشاء حجز — معاينة دورة الحجز" : "Create reservation — booking workflow preview"}
+        subtitle={ar ? "ابحث عن الإتاحة، راجع القيود والسعر التوضيحي، ثم اختر غرفة وراجع بيانات النزيل." : "Search availability, review illustrative restrictions and rates, select a room and review guest details."}
+        meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "محاكاة محلية" : "Local simulation"}</span>}
+      />
+
+      <div className="rounded-xl border border-dashed bg-muted/20 p-4">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="space-y-1 text-xs leading-5 text-muted-foreground">
+            <p className="font-semibold text-foreground">{ar ? "تنبيه: لا يتم إنشاء حجز فعلي" : "Notice: no real reservation is created"}</p>
+            <p>{ar ? "الإتاحة والأسعار والقيود هنا بيانات محاكاة داخل الواجهة فقط. النتيجة ليست تأكيدًا أو عرض سعر، ولا يتم حفظ بيانات النزيل أو حجز غرفة. يلزم ربط خدمة الإتاحة والتسعير وقاعدة البيانات قبل التشغيل." : "Availability, rates and restrictions are UI-only sample data. Results are not a confirmation or quote; guest details are not saved and no room is held. Availability, pricing and database services must be integrated before operations."}</p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={runAvailabilitySearch} className="rounded-xl border bg-card">
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-sm font-semibold">{ar ? "1. تفاصيل البحث والإقامة" : "1. Stay & search criteria"}</h2>
+        </div>
+        <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          <label className={labelClass}>{ar ? "تاريخ الوصول" : "Arrival date"}
+            <input className={inputClass} type="date" min={localDateOffset(0)} value={checkIn} onChange={(event) => { setCheckIn(event.target.value); resetResults(); }} required />
+          </label>
+          <label className={labelClass}>{ar ? "تاريخ المغادرة" : "Departure date"}
+            <input className={inputClass} type="date" min={checkIn || localDateOffset(0)} value={checkOut} onChange={(event) => { setCheckOut(event.target.value); resetResults(); }} required />
+          </label>
+          <label className={labelClass}>{ar ? "نوع الغرفة" : "Room type"}
+            <select className={inputClass} value={roomTypeId} onChange={(event) => { setRoomTypeId(event.target.value); resetResults(); }}>
+              {sampleRoomTypes.map((item) => <option key={item.id} value={item.id}>{item.name[locale]}</option>)}
+            </select>
+          </label>
+          <label className={labelClass}>{ar ? "البالغون" : "Adults"}
+            <input className={inputClass} type="number" min={1} max={10} value={adults} onChange={(event) => { setAdults(Number(event.target.value)); resetResults(); }} />
+          </label>
+          <label className={labelClass}>{ar ? "الأطفال" : "Children"}
+            <input className={inputClass} type="number" min={0} max={10} value={children} onChange={(event) => { setChildren(Number(event.target.value)); resetResults(); }} />
+          </label>
+          <div className="flex items-end">
+            <button type="submit" className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90">
+              <Search className="size-4" aria-hidden="true" />{ar ? "تحقق من الإتاحة" : "Check availability"}
+            </button>
+          </div>
+        </div>
+        <div className="border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+          {ar ? "مدة الإقامة" : "Stay length"}: <strong className="text-foreground">{nights > 0 ? nights : "—"} {ar ? "ليلة" : "nights"}</strong>
+          <span className="mx-2">·</span>
+          {ar ? "العقار" : "Property"}: <strong className="text-foreground">{property?.name[locale] ?? (ar ? "العقار الحالي" : "Current property")}</strong>
+        </div>
+        {searchError && <p role="alert" className="flex items-center gap-2 px-4 py-3 text-xs text-destructive"><CircleAlert className="size-4" />{searchError}</p>}
+      </form>
+
+      {searched && (
+        <section className="overflow-hidden rounded-xl border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+            <div><h2 className="text-sm font-semibold">{ar ? "2. الغرف المتاحة في العينة" : "2. Sample available rooms"}</h2><p className="mt-1 text-xs text-muted-foreground">{dateLabel(checkIn)} → {dateLabel(checkOut)} · {roomType ? roomType.name[locale] : ""}</p></div>
+            <span className="rounded-full bg-muted px-3 py-1.5 text-xs">{availableRooms.length} {ar ? "غرفة مطابقة" : "matching rooms"}</span>
+          </div>
+          {availableRooms.length ? (
+            <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
+              {availableRooms.map((room) => (
+                <button key={room.id} type="button" onClick={() => { setSelectedRoomId(room.id); setDraftReady(false); }} aria-pressed={selectedRoomId === room.id} className={"rounded-xl border p-4 text-start transition-colors " + (selectedRoomId === room.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/40")}>
+                  <div className="flex items-start justify-between gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Hotel className="size-4" aria-hidden="true" /></span><span className="text-xs font-semibold">{room.id}</span></div>
+                  <p className="mt-3 text-sm font-semibold">{roomTypeLabel(room.roomTypeId)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{buildingLabel(room.buildingId)} · {ar ? "الدور" : "Floor"} {room.floor}</p>
+                  <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">{ar ? "السعة القصوى" : "Maximum occupancy"}</span><span>{room.maxOccupancy} {ar ? "نزلاء" : "guests"}</span></div>
+                  <div className="mt-3 flex items-center justify-between border-t pt-3 text-xs"><span className="text-muted-foreground">{ar ? "السعر الليلي التجريبي" : "Sample nightly rate"}</span><strong>{formatMoney(rate)}</strong></div>
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"><CheckCircle2 className="size-3.5" />{ar ? "نظيفة ولا يوجد حظر صيانة بالعينة" : "Sample is clean with no maintenance block"}</div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 text-center"><Hotel className="mx-auto size-7 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{ar ? "لا توجد غرفة مطابقة في بيانات العينة" : "No matching room in the sample data"}</p><p className="mt-1 text-xs text-muted-foreground">{ar ? "جرّب نوع غرفة آخر أو غيّر التواريخ أو عدد النزلاء." : "Try another room type, dates or guest count."}</p></div>
+          )}
+        </section>
+      )}
+
+      {selectedRoom && (
+        <section className="overflow-hidden rounded-xl border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-3"><UserRound className="size-4 text-muted-foreground" /><h2 className="text-sm font-semibold">{ar ? "3. بيانات النزيل ومراجعة الحجز" : "3. Guest details & booking review"}</h2></div>
+          <div className="grid gap-4 p-4 md:grid-cols-3">
+            <label className={labelClass}>{ar ? "اسم النزيل الرئيسي" : "Primary guest name"}<input className={inputClass} value={guestName} onChange={(event) => { setGuestName(event.target.value); setDraftReady(false); }} placeholder={ar ? "الاسم كما سيظهر في الحجز" : "Name as it should appear on the booking"} /></label>
+            <label className={labelClass}>{ar ? "رقم الهاتف" : "Phone number"}<input className={inputClass} type="tel" value={guestPhone} onChange={(event) => { setGuestPhone(event.target.value); setDraftReady(false); }} placeholder="+20 ..." /></label>
+            <label className={labelClass}>{ar ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}<input className={inputClass} type="email" value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setDraftReady(false); }} placeholder="guest@example.com" /></label>
+          </div>
+          <div className="mx-4 mb-4 rounded-lg border bg-muted/20 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "ملخص الإقامة والسعر التوضيحي" : "Stay & illustrative price summary"}</h3><span className="text-xs text-muted-foreground">{ar ? "غير نهائي" : "Not final"}</span></div>
+            <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
+              <Detail label={ar ? "الغرفة" : "Room"} value={selectedRoom.id + " · " + roomTypeLabel(selectedRoom.roomTypeId)} />
+              <Detail label={ar ? "تواريخ الإقامة" : "Stay dates"} value={checkIn + " → " + checkOut} />
+              <Detail label={ar ? "عدد النزلاء" : "Guests"} value={adults + children + " (" + adults + " " + (ar ? "بالغ" : "adults") + ", " + children + " " + (ar ? "طفل" : "children") + ")"} />
+              <Detail label={ar ? "السعر الليلي × الليالي" : "Nightly rate × nights"} value={formatMoney(rate) + " × " + nights} />
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-xs text-muted-foreground">{ar ? "الإجمالي التقديري قبل الضرائب والرسوم وأي إضافات" : "Estimated subtotal before taxes, fees and extras"}</span><strong className="text-lg tabular-nums">{formatMoney(subtotal)}</strong></div>
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{ar ? "السعر الليلي مثال غير معتمد. لا توجد خطة أسعار أو سياسة إلغاء أو ضرائب نهائية معرفة. يجب أن يأتي السعر النهائي من محرك الإيرادات مع توضيح الضرائب والرسوم والخصومات وشروط الدفع والإلغاء." : "The nightly amount is an unapproved example. No final rate plan, cancellation policy or taxes are configured. Final pricing must come from the revenue engine with taxes, fees, discounts, payment and cancellation terms itemized."}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4">
+            <p className="flex max-w-2xl items-start gap-2 text-xs leading-5 text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" />{ar ? "التحقق النهائي يجب أن يتم مرة أخرى داخل معاملة قاعدة البيانات عند حفظ الحجز لتجنب الحجز المزدوج إذا حجز مستخدم آخر الغرفة في نفس اللحظة." : "Availability must be rechecked inside the database transaction when a booking is saved, preventing a race if another user books the room at the same time."}</p>
+            <button type="button" onClick={prepareDraftPreview} disabled={!guestName.trim() || !guestPhone.trim()} className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">{ar ? "مراجعة مسودة الحجز" : "Review booking draft"}</button>
+          </div>
+          {draftReady && (
+            <div role="status" className="border-t bg-muted/30 p-4">
+              <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{ar ? "اكتملت معاينة المسودة محليًا" : "Local draft preview is ready"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "تم تجميع بيانات النزيل والغرفة والتواريخ والسعر التوضيحي في حالة الواجهة فقط. لم يتم حفظ الحجز أو حجز الغرفة أو إرسال تأكيد." : "Guest, room, dates and sample price are assembled in UI state only. Nothing was persisted, no room was held and no confirmation was sent."}</p></div></div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="rounded-xl border p-4">
+        <h2 className="text-sm font-semibold">{ar ? "قواعد الحجز التي يجب تثبيتها قبل Backend" : "Booking rules to lock before backend"}</h2>
+        <div className="mt-3 grid gap-3 text-xs leading-5 text-muted-foreground md:grid-cols-2">
+          <Rule title={ar ? "منع التداخل" : "No overlapping room stays"} text={ar ? "تاريخ المغادرة غير مشمول في ليالي الإقامة؛ يسمح بوصول حجز جديد في يوم مغادرة السابق بعد تطبيق قواعد التنظيف والتجهيز." : "Departure is excluded from occupied nights; a new arrival may use the checkout date after housekeeping/readiness rules are satisfied."} />
+          <Rule title={ar ? "إعادة التحقق الذرّي" : "Atomic revalidation"} text={ar ? "إعادة فحص الإتاحة والسعة والسعر داخل معاملة قاعدة البيانات عند التأكيد، مع قيد يمنع التداخل المتزامن." : "Revalidate availability, capacity and price in the confirmation transaction, backed by a database constraint against concurrent overlaps."} />
+          <Rule title={ar ? "السعر والقيود" : "Rates & restrictions"} text={ar ? "الأسعار والمواسم والحد الأدنى للإقامة وقيود الوصول والمغادرة وسياسة الإلغاء يجب أن تكون مؤرخة وقابلة للتدقيق." : "Rates, seasons, minimum stay, arrival/departure restrictions and cancellation policy must be effective-dated and auditable."} />
+          <Rule title={ar ? "حالة الغرفة" : "Room readiness"} text={ar ? "نوع الغرفة والسعة والإشغال والنظافة والصيانة أبعاد منفصلة، ويجب ألا تباع غرفة محجوبة أو غير جاهزة." : "Room type/capacity, occupancy, housekeeping and maintenance are separate dimensions; blocked or unready rooms must not be sold."} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return <div><p className="text-muted-foreground">{label}</p><p className="mt-1 font-medium text-foreground">{value}</p></div>;
+}
+
+function Rule({ title, text }: { title: string; text: string }) {
+  return <article className="rounded-lg bg-muted/30 p-3"><p className="font-semibold text-foreground">{title}</p><p className="mt-1">{text}</p></article>;
+}
