@@ -7,6 +7,7 @@ export type FrontDeskSampleStay = {
   departure: string;
   roomId: string | null;
   status: "arrival" | "in_house";
+  reservationConfirmed: boolean;
   identityReviewed: boolean;
   folioBalance: number;
   balanceIsIllustrative: true;
@@ -27,6 +28,6 @@ export function getReadySampleRooms<T extends FrontDeskRoomState>(rooms: readonl
   return rooms.filter(isSampleRoomReady);
 }
 
-export function canPrepareCheckIn(input: { roomReady: boolean; identityReviewed: boolean }): boolean {
-  return input.roomReady && input.identityReviewed;
+export function canPrepareCheckIn(input: { reservationConfirmed: boolean; roomReady: boolean; identityReviewed: boolean }): boolean {
+  return input.reservationConfirmed && input.roomReady && input.identityReviewed;
 }
