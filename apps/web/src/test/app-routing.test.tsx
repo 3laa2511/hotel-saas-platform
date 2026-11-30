@@ -13,6 +13,12 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).toBe("/company-lifecycle");
   });
 
+  it("matches the stay operations route", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/stay-operations");
+    expect(matches.at(-1)?.routeId).toBe("/stay-operations");
+  });
+
   it("matches the accommodation setup route", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes("/accommodation-setup");

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { CalendarCheck, CheckCircle2, CircleAlert, Clock3, DoorOpen, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -48,6 +49,7 @@ export function FrontDeskWorkflowPage() {
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "الاستقبال" : "Front Desk"} title={ar ? "إدارة حركة النزلاء" : "Guest movement & front desk"} subtitle={ar ? "قوائم الوصول والإقامة والمغادرة، مع مراجعة جاهزية الغرفة والحساب." : "Arrival, in-house and departure queues with room-readiness and folio review."} meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "بيانات تجريبية" : "Sample data"}</span>} />
 
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">{ar ? "لإدارة التعديلات والحجوزات المؤقتة ونقل الغرف والتمديد والمغادرة من مكان واحد." : "Use the lifecycle workspace for holds, amendments, room moves, extensions and checkout."}</p><Link to="/stay-operations" className="text-sm font-medium text-primary hover:underline">{ar ? "فتح دورة الحجز والإقامة" : "Open stay lifecycle"} ↗</Link></div>
     <div className="rounded-xl border border-dashed bg-muted/20 p-4">
       <div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-muted-foreground" /><div className="space-y-1 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">{ar ? "معاينة تشغيلية فقط — لا يتم تسجيل وصول أو مغادرة فعليًا" : "Operational preview only — no real check-in or checkout is recorded"}</p>

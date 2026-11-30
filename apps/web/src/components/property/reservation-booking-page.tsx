@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldCheck, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -102,6 +103,7 @@ export function ReservationBookingPage() {
         meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "محاكاة محلية" : "Local simulation"}</span>}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">{ar ? "تابع الحجوزات المؤكدة والإقامات وتعديلات الغرف من شاشة دورة الإقامة." : "Manage confirmed reservations, in-house stays and room changes in the lifecycle workspace."}</p><Link to="/stay-operations" className="text-sm font-medium text-primary hover:underline">{ar ? "فتح دورة الحجز والإقامة" : "Open reservation-to-stay workspace"} ↗</Link></div>
       <div className="rounded-xl border border-dashed bg-muted/20 p-4">
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

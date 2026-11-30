@@ -1,0 +1,217 @@
+import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeftRight, CalendarDays, CheckCircle2, Clock3, DoorOpen, Hotel, Plus, ShieldCheck, UserRound, Wallet } from "lucide-react";
+
+import { PageHeader } from "@/components/common/page-header";
+import { PermissionDenied } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { moduleHead } from "@/config/head";
+import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
+import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+
+export const Route = createFileRoute("/stay-operations")({
+  head: () => moduleHead("reservations"),
+  component: StayOperationsPage,
+});
+
+function StayOperationsPage() {
+  const { locale } = usePreferences();
+  const { canAccess, property } = useWorkspace();
+  const ar = locale === "ar";
+  const [seed] = useState(createStayOperationsFixture);
+  const [reservations, setReservations] = useState(seed.reservations);
+  const [roomStates, setRoomStates] = useState(seed.roomStates);
+  const [selectedId, setSelectedId] = useState("RSV-26001");
+  const [filter, setFilter] = useState<"all" | ReservationStatus>("all");
+  const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [arrival, setArrival] = useState(SAMPLE_TODAY);
+  const [departure, setDeparture] = useState("2026-12-03");
+  const [roomTypeId, setRoomTypeId] = useState("RT-STD-K");
+  const [roomCount, setRoomCount] = useState("1");
+  const [guestCount, setGuestCount] = useState("2");
+  const [source, setSource] = useState<BookingSource>("direct");
+  const [payerKind, setPayerKind] = useState<PayerKind>("guest");
+  const [payerName, setPayerName] = useState("");
+  const [availableSelection, setAvailableSelection] = useState<string[]>([]);
+  const [identityReviewed, setIdentityReviewed] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [amendedArrival, setAmendedArrival] = useState("");
+  const [amendedDeparture, setAmendedDeparture] = useState("");
+  const [moveFrom, setMoveFrom] = useState("");
+  const [moveTo, setMoveTo] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(useWorkspace().previewRole);
+  const allowed = canAccess("reservations") || canAccess("frontDesk");
+
+  const selected = reservations.find((item) => item.id === selectedId);
+  const selectedType = sampleRoomTypes.find((item) => item.id === selected?.roomTypeId);
+  const t = (value: { ar: string; en: string }) => value[locale];
+  const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
+  const roomTypeLabel = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
+  const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
+  const statusLabel = (status: ReservationStatus) => ({
+    inquiry: ar ? "استفسار" : "Inquiry", hold: ar ? "حجز مؤقت" : "Temporary hold",
+    pendingConfirmation: ar ? "بانتظار التأكيد" : "Pending confirmation", confirmed: ar ? "مؤكد" : "Confirmed",
+    checkedIn: ar ? "مقيم" : "Checked in", checkedOut: ar ? "غادر" : "Checked out",
+    cancelled: ar ? "ملغي" : "Cancelled", noShow: ar ? "لم يحضر" : "No-show", expired: ar ? "منتهي" : "Expired",
+  })[status];
+  const sourceLabel = (value: BookingSource) => ({
+    direct: ar ? "مباشر" : "Direct", phone: ar ? "هاتف" : "Phone",
+    walkIn: ar ? "حجز فوري" : "Walk-in", corporate: ar ? "شركة" : "Corporate",
+    travelAgent: ar ? "وكيل سفر" : "Travel agent",
+  })[value];
+  const filtered = useMemo(() => reservations.filter((item) =>
+    (filter === "all" || item.status === filter) &&
+    (!search.trim() || [item.id, item.guestName, item.phone, item.payerName].some((v) => v.toLowerCase().includes(search.toLowerCase())))
+  ), [filter, reservations, search]);
+  const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
+  const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
+  const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
+  const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
+
+  if (!allowed) return <div className="panel"><PermissionDenied /></div>;
+
+  const updateReservation = (id: string, patch: Partial<StayReservation>, action: string, reason?: string) => {
+    setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: "EV-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
+  };
+  const searchAvailable = () => {
+    setError("");
+    setAvailableSelection([]);
+    if (!guestName.trim() || !phone.trim() || !arrival || !departure || !payerName.trim()) { setError(ar ? "أكمل بيانات النزيل والتواصل والدافع والتواريخ." : "Complete guest, contact, payer and stay dates."); return; }
+    const rooms = newAvailable;
+    const type = sampleRoomTypes.find((item) => item.id === roomTypeId);
+    if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxOccupancy || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
+    setAvailableSelection(rooms.map((room) => room.id));
+  };
+  const createBooking = (status: "hold" | "confirmed") => {
+    if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !payerName.trim()) return;
+    if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
+    const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
+    const next: StayReservation = {
+      id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
+      adults: Number(guestCount), children: 0, roomTypeId, roomIds: availableSelection,
+      arrival, departure, source, status, payerKind, payerName: payerName.trim(),
+      paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
+      ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
+      events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
+    };
+    setReservations((items) => [next, ...items]);
+    setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
+    setGuestName(""); setPhone(""); setPayerName(""); setAvailableSelection([]);
+  };
+  const transition = (next: ReservationStatus, reason?: string) => {
+    if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
+    if (next === "confirmed" && hasRoomConflict({ roomIds: selected.roomIds, arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدات لم تعد متاحة؛ لا يمكن تأكيد الحجز." : "Units are no longer available; booking cannot be confirmed."); return; }
+    if ((next === "cancelled" || next === "expired") && !reason?.trim()) { setError(ar ? "سبب الإلغاء أو الانتهاء مطلوب." : "A cancellation / expiry reason is required."); return; }
+    updateReservation(selected.id, { status: next, ...(next === "cancelled" ? { cancellationReason: reason } : {}) }, "Status changed to " + next, reason);
+    setCancelReason(""); setNotice(ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview."); setError("");
+  };
+  const saveAmendment = () => {
+    if (!selected || !canManage || !amendedArrival || !amendedDeparture || countNights(amendedArrival, amendedDeparture) < 1) { setError(ar ? "راجع تواريخ التعديل." : "Check the amended dates."); return; }
+    if (hasRoomConflict({ roomIds: selected.roomIds, arrival: amendedArrival, departure: amendedDeparture, reservations, excludeReservationId: selected.id })) { setError(ar ? "التواريخ تتعارض مع حجز آخر للوحدة." : "The amended dates conflict with another reservation."); return; }
+    updateReservation(selected.id, { arrival: amendedArrival, departure: amendedDeparture }, "Stay dates amended");
+    setNotice(ar ? "تم تعديل التواريخ محليًا." : "Dates amended locally."); setError("");
+  };
+  const checkIn = () => {
+    if (!selected || selected.status !== "confirmed" || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed) return;
+    const rooms = selected.roomIds.map((id) => roomStates.find((room) => room.id === id));
+    if (rooms.some((room) => !room || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "كل الوحدات يجب أن تكون شاغرة ونظيفة وخالية من حظر الصيانة." : "All units must be vacant, clean and maintenance-clear."); return; }
+    setRoomStates((items) => items.map((room) => selected.roomIds.includes(room.id) ? { ...room, occupancy: "occupied" } : room));
+    updateReservation(selected.id, { status: "checkedIn" }, "Guest checked in — local preview");
+    setNotice(ar ? "تمت محاكاة تسجيل الوصول." : "Check-in simulated."); setError("");
+  };
+  const checkOut = () => {
+    if (!selected || selected.status !== "checkedIn" || !canManage) return;
+    setRoomStates((items) => items.map((room) => selected.roomIds.includes(room.id) ? { ...room, occupancy: "vacant", housekeeping: "dirty" } : room));
+    updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — local preview");
+    setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio was not settled automatically.");
+  };
+  const moveRoom = () => {
+    if (!selected || selected.status !== "checkedIn" || !moveFrom || !moveTo || !canManage) return;
+    if (hasRoomConflict({ roomIds: [moveTo], arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
+    const target = roomStates.find((room) => room.id === moveTo);
+    if (!target || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة." : "The replacement unit is not ready."); return; }
+    setRoomStates((items) => items.map((room) => room.id === moveFrom ? { ...room, occupancy: "vacant", housekeeping: "dirty" } : room.id === moveTo ? { ...room, occupancy: "occupied" } : room));
+    updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id) }, "Room moved from " + moveFrom + " to " + moveTo);
+    setMoveFrom(""); setMoveTo(""); setNotice(ar ? "تمت محاكاة نقل الغرفة مع الاحتفاظ بسجل الحدث." : "Room move simulated and event retained.");
+  };
+  const extendStay = () => {
+    if (!selected || selected.status !== "checkedIn" || !amendedDeparture || amendedDeparture <= selected.departure) { setError(ar ? "حدد تاريخ مغادرة جديدًا بعد التاريخ الحالي." : "Choose a new departure date after the current one."); return; }
+    if (hasRoomConflict({ roomIds: selected.roomIds, arrival: selected.departure, departure: amendedDeparture, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة غير متاحة طوال مدة التمديد." : "The unit is not available for the full extension."); return; }
+    updateReservation(selected.id, { departure: amendedDeparture }, "Stay extended"); setNotice(ar ? "تم تمديد الإقامة محليًا." : "Stay extended locally.");
+  };
+  const updatePayer = () => {
+    if (!selected || !payerName.trim()) return;
+    updateReservation(selected.id, { payerName: payerName.trim(), payerKind }, "Payer details updated");
+    setNotice(ar ? "تم تعديل بيانات الدافع في المعاينة." : "Payer details updated in preview.");
+  };
+  const updatePaymentPreview = (value: StayReservation["paymentState"]) => {
+    if (!selected) return;
+    updateReservation(selected.id, { paymentState: value }, "Illustrative payment state changed");
+  };
+
+  const sourceOptions: [string, string][] = [["direct", ar ? "مباشر" : "Direct"], ["phone", ar ? "هاتف" : "Phone"], ["walkIn", ar ? "حجز فوري" : "Walk-in"], ["corporate", ar ? "شركة" : "Corporate"], ["travelAgent", ar ? "وكيل سفر" : "Travel agent"]];
+  const payerOptions: [string, string][] = [["guest", ar ? "النزيل" : "Guest"], ["individual", ar ? "شخص آخر" : "Other individual"], ["company", ar ? "شركة" : "Company"]];
+  const labelForPayment = (value: StayReservation["paymentState"]) => ({ unpaid: ar ? "غير مدفوع" : "Unpaid", partial: ar ? "مدفوع جزئيًا" : "Partially paid", paid: ar ? "مدفوع" : "Paid", refunded: ar ? "مسترد" : "Refunded", notApplicable: ar ? "لا ينطبق" : "N/A" })[value];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader crumb={ar ? "الحجوزات والاستقبال" : "Reservations & Front Desk"} title={ar ? "دورة الحجز والإقامة" : "Reservation-to-Stay Lifecycle"} subtitle={ar ? "إدارة الإتاحة والحجز المؤقت والتأكيد والتعديل والإلغاء والوصول والإقامة ونقل الغرف والتمديد والمغادرة." : "Manage availability, temporary holds, confirmation, amendments, cancellation, arrival, in-house stays, room moves, extensions and checkout."} meta={<Badge variant="outline">{ar ? "محاكاة محلية" : "Local simulation"}</Badge>} />
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground"><p>{ar ? "كل السجلات والإتاحة محلية وتجريبية. لا يتم حجز وحدة أو إرسال تأكيد أو تسجيل دفعة فعلية." : "All records and availability are local sample state. No unit is held, confirmation sent or payment recorded in a live system."}</p><Link to="/reservations" className="text-primary hover:underline">{ar ? "واجهة إنشاء الحجز" : "Booking form"} ↗</Link></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label={ar ? "إجمالي الحجوزات" : "Reservations"} value={reservations.length} /><Metric label={ar ? "مؤكدة" : "Confirmed"} value={reservations.filter((item) => item.status === "confirmed").length} /><Metric label={ar ? "إقامات جارية" : "In-house"} value={reservations.filter((item) => item.status === "checkedIn").length} /><Metric label={ar ? "حجوزات مؤقتة" : "Holds"} value={reservations.filter((item) => item.status === "hold").length} /></div>
+      {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
+      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      <Tabs defaultValue="reservations" dir={ar ? "rtl" : "ltr"}>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="reservations">{ar ? "سجل الحجوزات" : "Reservation register"}</TabsTrigger><TabsTrigger value="create">{ar ? "حجز جديد / حجز فوري" : "New / walk-in booking"}</TabsTrigger><TabsTrigger value="frontdesk">{ar ? "تشغيل الإقامة" : "Stay operations"}</TabsTrigger></TabsList>
+        <TabsContent value="reservations" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "ابحث برقم الحجز أو النزيل أو الدافع..." : "Search reservation, guest or payer..."} className="max-w-sm" /><div className="flex flex-wrap gap-1">{(["all", "inquiry", "hold", "confirmed", "checkedIn", "checkedOut", "cancelled", "noShow"] as const).map((value) => <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{value === "all" ? (ar ? "الكل" : "All") : statusLabel(value)}</Button>)}</div></div>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]"><div className="space-y-2">{filtered.map((item) => <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setError(""); }} aria-pressed={selectedId === item.id} className={"w-full rounded-lg border p-3 text-start " + (selectedId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.guestName}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {sourceLabel(item.source)} · {roomTypeLabel(item.roomTypeId)}</p></div><Badge variant={item.status === "confirmed" || item.status === "checkedIn" ? "default" : "outline"}>{statusLabel(item.status)}</Badge></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>{item.arrival} → {item.departure}</span><span>{item.roomIds.join(", ") || (ar ? "دون تخصيص وحدة" : "No unit assigned")}</span><span>{item.guestCount} {ar ? "نزيل" : "guests"}</span></div></button>)}</div>
+            {selected && <div className="space-y-3 rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">{selected.id}</p><h3 className="mt-1 font-semibold">{selected.guestName}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.phone}</p></div><Badge variant="outline">{statusLabel(selected.status)}</Badge></div><div className="grid grid-cols-2 gap-2"><Detail label={ar ? "الإقامة" : "Stay"} value={selected.arrival + " → " + selected.departure} /><Detail label={ar ? "الوحدات" : "Units"} value={selected.roomIds.join(", ") || "—"} /><Detail label={ar ? "الدافع" : "Payer"} value={selected.payerName + " · " + selected.payerKind} /><Detail label={ar ? "حالة الدفع" : "Payment state"} value={labelForPayment(selected.paymentState)} /></div><p className="text-xs text-muted-foreground">{ar ? "رصيد توضيحي" : "Illustrative folio balance"}: <strong className="text-foreground">{money(selected.folioBalance)}</strong> · {ar ? "لا يحدد حالة الحجز." : "Independent of reservation status."}</p>
+              <div className="flex flex-wrap gap-2">{selected.status === "hold" && <><Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد الحجز" : "Confirm reservation"}</Button><Button size="sm" variant="outline" onClick={() => transition("expired", "Manual hold expiry — sample")}>{ar ? "إنهاء الحجز المؤقت" : "Expire hold"}</Button></>}{selected.status === "confirmed" && <><Button size="sm" onClick={() => transition("noShow")}>{ar ? "تسجيل عدم الحضور" : "Mark no-show"}</Button><Button size="sm" variant="outline" onClick={() => transition("cancelled", cancelReason)} disabled={!cancelReason.trim()}>{ar ? "إلغاء الحجز" : "Cancel reservation"}</Button></>}{["inquiry", "pendingConfirmation"].includes(selected.status) && <Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد" : "Confirm"}</Button>}</div>
+              {["confirmed", "hold", "pendingConfirmation"].includes(selected.status) && <Field label={ar ? "سبب الإلغاء / الانتهاء" : "Cancellation / expiry reason"} value={cancelReason} onChange={setCancelReason} placeholder={ar ? "سبب واضح مطلوب للإلغاء" : "Reason required for cancellation"} />}
+              {["confirmed", "hold", "pendingConfirmation"].includes(selected.status) && <div className="grid grid-cols-2 gap-2"><Field label={ar ? "وصول جديد" : "Amended arrival"} value={amendedArrival || selected.arrival} onChange={setAmendedArrival} type="date" /><Field label={ar ? "مغادرة جديدة" : "Amended departure"} value={amendedDeparture || selected.departure} onChange={setAmendedDeparture} type="date" /><Button size="sm" variant="outline" className="col-span-2" onClick={saveAmendment}>{ar ? "حفظ تعديل التواريخ" : "Save date amendment"}</Button></div>}
+              <div className="space-y-2 border-t pt-3"><p className="text-xs font-semibold">{ar ? "سجل الأحداث" : "Event history"}</p>{selected.events.map((event) => <div key={event.id} className="rounded bg-muted/40 p-2 text-xs"><p>{event.action}</p><p className="mt-1 text-[10px] text-muted-foreground">{event.at} {event.reason ? " · " + event.reason : ""}</p></div>)}</div>
+            </div>}
+          </div>
+        </TabsContent>
+        <TabsContent value="create" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{ar ? "إنشاء حجز فردي أو متعدد الوحدات" : "Create individual or multi-unit booking"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يمكن أن يدفع النزيل أو شخص آخر أو شركة." : "The guest, another individual or a company may be the payer."}</p></div><Badge variant="outline">{ar ? "Walk-in مدعوم" : "Walk-in supported"}</Badge></div>
+          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={setGuestName} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
+          <Button onClick={searchAvailable}><Hotel className="me-1 size-4" />{ar ? "البحث عن وحدات متاحة" : "Find available units"}</Button>
+          {availableSelection.length > 0 && <div className="space-y-3 rounded-lg border bg-muted/20 p-4"><div className="flex items-center justify-between"><p className="font-semibold">{ar ? "وحدات متاحة للاختيار" : "Available units to allocate"}</p><Badge variant="outline">{availableSelection.length}/{roomCount}</Badge></div><div className="grid gap-2 sm:grid-cols-2">{availableSelection.map((id) => <label key={id} className="flex items-center gap-2 rounded border bg-background p-3 text-sm"><input type="checkbox" checked onChange={() => setAvailableSelection((ids) => ids.filter((item) => item !== id))} /><span>{id} · {buildingLabel(sampleRooms.find((room) => room.id === id)?.buildingId ?? "")}</span></label>)}</div><div className="flex flex-wrap gap-2"><Button onClick={() => createBooking("hold")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤقت" : "Create temporary hold"}</Button><Button variant="outline" onClick={() => createBooking("confirmed")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤكد" : "Create confirmed reservation"}</Button></div><p className="text-xs text-muted-foreground">{ar ? "الحجز المؤقت لا يملك مؤقتًا آليًا في المعاينة؛ انتهاؤه يدوي حتى اعتماد سياسة مدة الحجز." : "Holds do not auto-expire in this preview; manual expiry is used until a hold-duration policy is approved."}</p></div>}
+        </TabsContent>
+        <TabsContent value="frontdesk" className="space-y-4">
+          {!selected ? <p className="text-sm text-muted-foreground">{ar ? "اختر حجزًا من السجل أولًا." : "Select a reservation from the register first."}</p> : <div className="space-y-4 rounded-lg border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{selected.guestName}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.id} · {selected.arrival} → {selected.departure}</p></div><Badge variant="outline">{statusLabel(selected.status)}</Badge></div>
+            {selected.status === "confirmed" && <div className="space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.identityReviewed} onChange={(event) => updateReservation(selected.id, { identityReviewed: event.target.checked }, "Identity review flag changed — sample")} />{ar ? "تمت مراجعة الهوية حسب سياسة العقار (دون تخزين مستند)" : "Identity reviewed under property policy (no document stored)"}</label><div className="grid grid-cols-2 gap-2">{selectedRooms.map((room) => <Detail key={room.id} label={ar ? "جاهزية" : "Readiness"} value={room.id + " · " + room.occupancy + " · " + room.housekeeping + " · " + room.maintenance} />)}</div><Button onClick={checkIn} disabled={!canManage || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed || !selectedRoomReady}><DoorOpen className="me-1 size-4" />{ar ? "تسجيل الوصول تجريبيًا" : "Simulate check-in"}</Button></div>}
+            {selected.status === "checkedIn" && <div className="space-y-3"><div className="rounded-lg bg-muted/40 p-3 text-sm">{ar ? "الغرف المخصصة" : "Assigned units"}: {selected.roomIds.join(", ")}</div><div className="grid gap-2 sm:grid-cols-3"><SelectField label={ar ? "الغرفة المراد نقلها" : "Move from"} value={moveFrom} onChange={setMoveFrom} options={selected.roomIds.map((id) => [id, id])} /><SelectField label={ar ? "الغرفة الجديدة" : "Move to"} value={moveTo} onChange={setMoveTo} options={moveAvailable.map((room) => [room.id, room.id])} /><div className="flex items-end"><Button size="sm" onClick={moveRoom} disabled={!moveFrom || !moveTo}>{ar ? "تنفيذ نقل تجريبي" : "Simulate room move"}</Button></div></div><div className="grid gap-2 sm:grid-cols-2"><Field label={ar ? "تاريخ المغادرة الجديد للتمديد" : "New departure date for extension"} value={amendedDeparture} onChange={setAmendedDeparture} type="date" /><div className="flex items-end"><Button size="sm" variant="outline" onClick={extendStay}>{ar ? "تمديد الإقامة" : "Extend stay"}</Button></div></div><Button variant="outline" onClick={checkOut}>{ar ? "تسجيل المغادرة تجريبيًا" : "Simulate checkout"}</Button><p className="text-xs text-muted-foreground">{ar ? "المغادرة لا تصفر رصيد الحساب ولا تسجل دفعة. ينتقل وضع الغرفة إلى شاغرة وتحتاج تنظيفًا." : "Checkout does not zero the folio or record payment. Room occupancy becomes vacant and housekeeping becomes dirty."}</p></div>}
+            {selected.status === "checkedOut" && <p className="rounded-lg border p-3 text-sm">{ar ? "تم تسجيل المغادرة بالعينة. الرصيد المتبقي محفوظ ومستقل عن حالة الحجز." : "Sample checkout is complete. Any outstanding folio balance remains preserved and independent of reservation status."}</p>}
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{ar ? "حالة الدفع" : "Payment state"}</span><SelectField label={ar ? "حالة توضيحية فقط" : "Illustrative only"} value={selected.paymentState} onChange={(v) => updatePaymentPreview(v as StayReservation["paymentState"])} options={["unpaid", "partial", "paid", "refunded", "notApplicable"].map((v) => [v, labelForPayment(v as StayReservation["paymentState"])])} /><Detail label={ar ? "الرصيد" : "Folio balance"} value={money(selected.folioBalance)} /></div>
+          </div>}
+          <p className="text-xs text-muted-foreground">{ar ? "التسجيل الفعلي يتطلب معاملة ذرية تربط الحجز والغرف والإقامة والحساب والتدبير وسجل التدقيق." : "Live execution requires an atomic transaction across reservation, units, stay, folio, housekeeping and audit records."}</p>
+        </TabsContent>
+      </Tabs>
+      <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><p>{ar ? "هذه الشاشة توضح تدفق MVP فقط. منع الحجز المزدوج يجب أن يكون بقيود قاعدة البيانات وإعادة تحقق داخل المعاملة، لا بفحص الواجهة. لا توجد هنا بوابة دفع أو إرسال رسائل أو قفل حقيقي للمخزون." : "This page demonstrates the MVP workflow only. Double-booking prevention must use database constraints and transaction-time revalidation, not UI checks. No payment gateway, messaging or real inventory lock is active."}</p></section>
+    </div>
+  );
+}
+function Metric({ label, value }: { label: string; value: number }) {
+  return <article className="panel p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></article>;
+}
+function Detail({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 break-words text-xs font-medium">{value}</p></div>;
+}
+function Field({ label, value, onChange, placeholder, type = "text" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: string }) {
+  return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span><Input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
+}
+function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) {
+  return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>;
+}

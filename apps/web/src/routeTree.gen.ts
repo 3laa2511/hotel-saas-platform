@@ -28,6 +28,7 @@ import { Route as OrganizationStructureRouteImport } from './routes/organization
 import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
 const IndexRoute = IndexRouteImport.update({
@@ -125,6 +126,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StayOperationsRoute = StayOperationsRouteImport.update({
+  id: '/stay-operations',
+  path: '/stay-operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UiStatesRoute = UiStatesRouteImport.update({
   id: '/ui-states',
   path: '/ui-states',
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
+  '/stay-operations': typeof StayOperationsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
+  '/stay-operations': typeof StayOperationsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
+  '/stay-operations': typeof StayOperationsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/organization-structure'
     | '/people-access'
     | '/accommodation-setup'
+    | '/stay-operations'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/organization-structure'
     | '/people-access'
     | '/accommodation-setup'
+    | '/stay-operations'
   id:
     | '__root__'
     | '/'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/organization-structure'
     | '/people-access'
     | '/accommodation-setup'
+    | '/stay-operations'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   OrganizationStructureRoute: typeof OrganizationStructureRoute
   PeopleAccessRoute: typeof PeopleAccessRoute
   AccommodationSetupRoute: typeof AccommodationSetupRoute
+  StayOperationsRoute: typeof StayOperationsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -432,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccommodationSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stay-operations': {
+      id: '/stay-operations'
+      path: '/stay-operations'
+      fullPath: '/stay-operations'
+      preLoaderRoute: typeof StayOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   OrganizationStructureRoute: OrganizationStructureRoute,
   PeopleAccessRoute: PeopleAccessRoute,
   AccommodationSetupRoute: AccommodationSetupRoute,
+  StayOperationsRoute: StayOperationsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
