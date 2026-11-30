@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  countNights,
+  datesOverlap,
+  findSampleAvailableRooms,
+  SAMPLE_NIGHTLY_RATES,
+  SAMPLE_STAY_RESTRICTIONS,
+} from "@/fixtures/reservation-simulation";
+
+describe("reservation availability simulation", () => {
+  it("counts nights using arrival-inclusive and departure-exclusive dates", () => {
+    expect(countNights("2026-12-01", "2026-12-04")).toBe(3);
+    expect(countNights("2026-12-01", "2026-12-01")).toBe(0);
+    expect(countNights("2026-12-04", "2026-12-01")).toBe(0);
+  });
+
+  it("treats checkout and next arrival on the same date as non-overlapping", () => {
+    expect(datesOverlap("2026-12-01", "2026-12-03", "2026-12-03", "2026-12-05")).toBe(false);
+    expect(datesOverlap("2026-12-01", "2026-12-04", "2026-12-03", "2026-12-05")).toBe(true);
+  });
+
+  it("excludes rooms with overlapping sample reservations", () => {
+    const rooms = findSampleAvailableRooms({
+      roomTypeId: "RT-DLX-T",
+      checkIn: "2026-12-01",
+      checkOut: "2026-12-03",
+      adults: 2,
+      children: 0,
+    });
+    expect(rooms.map((room) => room.id)).toEqual(["A001"]);
+  });
+
+  it("allows a room after the prior guest checkout when readiness conditions pass", () => {
+    const rooms = findSampleAvailableRooms({
+      roomTypeId: "RT-STD-K",
+      checkIn: "2026-12-03",
+      checkOut: "2026-12-05",
+      adults: 2,
+      children: 0,
+    });
+    expect(rooms.map((room) => room.id)).toEqual(["0101", "0102"]);
+  });
+
+  it("rejects guest counts above room-type capacity and invalid stay lengths", () => {
+    expect(findSampleAvailableRooms({
+      roomTypeId: "RT-STD-K",
+      checkIn: "2026-12-01",
+      checkOut: "2026-12-02",
+      adults: 3,
+      children: 0,
+    })).toEqual([]);
+    expect(findSampleAvailableRooms({
+      roomTypeId: "RT-STD-K",
+      checkIn: "2026-12-01",
+      checkOut: "2026-12-20",
+      adults: 2,
+      children: 0,
+    })).toEqual([]);
+  });
+
+  it("excludes rooms that are not clean or have maintenance blocks", () => {
+    expect(findSampleAvailableRooms({
+      roomTypeId: "RT-DLX-K",
+      checkIn: "2026-12-05",
+      checkOut: "2026-12-06",
+      adults: 2,
+      children: 0,
+    })).toEqual([]);
+    expect(findSampleAvailableRooms({
+      roomTypeId: "RT-SUITE",
+      checkIn: "2026-12-05",
+      checkOut: "2026-12-06",
+      adults: 2,
+      children: 0,
+    })).toEqual([]);
+  });
+
+  it("keeps sample rate and stay limits explicit", () => {
+    expect(SAMPLE_NIGHTLY_RATES["RT-STD-K"]).toBeGreaterThan(0);
+    expect(SAMPLE_STAY_RESTRICTIONS.minimumNights).toBe(1);
+    expect(SAMPLE_STAY_RESTRICTIONS.maximumNights).toBe(14);
+  });
+});
