@@ -60,7 +60,7 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
   platformSuperAdmin: ["overview", "platformControl", "companyPortfolio", "peopleAccess", "reports", "settings", "auditCompliance", "integrations", "privacy"],
   companyOwner: COMPANY_LEAD,
   headOfficeAdmin: COMPANY_LEAD,
-  operationsDirector: ["overview", "companyPortfolio", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
+  operationsDirector: ["overview", "companyPortfolio", "centralDepartments", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
   financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "documents"],
   hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "reports"],
   revenueManager: ["overview", "reservations", "folios", "reports", "revenueManagement", "groupBookings", "directBooking", "analytics"],

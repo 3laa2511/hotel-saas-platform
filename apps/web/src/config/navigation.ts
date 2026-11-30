@@ -55,14 +55,15 @@ export type ModulePath =
   | "/reports"
   | "/settings"
   | "/platform-control"
-  | "/company-lifecycle";
+  | "/company-lifecycle"
+  | "/organization-structure";
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", workspaces: ["platform", "company", "property", "employee", "guest", "owner"], status: "preview" },
   { key: "platformControl", to: "/platform-control", icon: Gauge, group: "platform", workspaces: ["platform"], status: "preview" },
   { key: "companyPortfolio", to: "/company-lifecycle", icon: Building2, group: "company", workspaces: ["platform", "company", "owner"], status: "preview" },
   { key: "peopleAccess", icon: Users, group: "company", workspaces: ["platform", "company"], status: "partial" },
-  { key: "centralDepartments", icon: Network, group: "company", workspaces: ["company"], status: "planned" },
+  { key: "centralDepartments", to: "/organization-structure", icon: Network, group: "company", workspaces: ["company"], status: "preview" },
   { key: "approvals", icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
   { key: "hr", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
   { key: "attendance", icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
