@@ -28,7 +28,7 @@ export function FrontDeskWorkflowPage() {
   const [identityReviewed, setIdentityReviewed] = useState<Record<string, boolean>>({});
   const [prepared, setPrepared] = useState<Record<string, "check_in_preview" | "checkout_review">>({});
 
-  const stays = sampleStays.filter((stay) => stay.status === (queue === "departures" ? "in_house" : queue));
+  const stays = sampleStays.filter((stay) => queue === "arrivals" ? stay.status === "arrival" : queue === "in_house" ? stay.status === "in_house" : stay.status === "in_house" && stay.departure === "2026-11-30");
   const filtered = useMemo(() => stays.filter((stay) => (stay.id + stay.guest[locale] + (stay.roomId ?? "")).toLowerCase().includes(query.toLowerCase())), [stays, query, locale]);
   const selected = sampleStays.find((stay) => stay.id === selectedId);
   const selectedRoomId = selected ? roomChoices[selected.id] ?? selected.roomId ?? "" : "";
