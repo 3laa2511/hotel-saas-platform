@@ -18,6 +18,7 @@ import { Route as GuestServicesRouteImport } from './routes/guest-services'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as OperationsRouteImport } from './routes/operations'
+import { Route as PlatformControlRouteImport } from './routes/platform-control'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as RoomsRouteImport } from './routes/rooms'
@@ -69,6 +70,11 @@ const OperationsRoute = OperationsRouteImport.update({
   path: '/operations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlatformControlRoute = PlatformControlRouteImport.update({
+  id: '/platform-control',
+  path: '/platform-control',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
+  '/platform-control': typeof PlatformControlRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -161,6 +168,7 @@ export interface FileRouteTypes {
     | '/rooms'
     | '/settings'
     | '/ui-states'
+    | '/platform-control'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -210,6 +218,7 @@ export interface RootRouteChildren {
   RoomsRoute: typeof RoomsRoute
   SettingsRoute: typeof SettingsRoute
   UiStatesRoute: typeof UiStatesRoute
+  PlatformControlRoute: typeof PlatformControlRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -330,6 +339,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoomsRoute: RoomsRoute,
   SettingsRoute: SettingsRoute,
   UiStatesRoute: UiStatesRoute,
+  PlatformControlRoute: PlatformControlRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
