@@ -1,0 +1,113 @@
+import { Link, useRouterState } from "@tanstack/react-router";
+import { LayoutGrid } from "lucide-react";
+import { useState } from "react";
+
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { ROLE_MOBILE_PRIMARY } from "@/config/access";
+import { getModule, getModuleByPath } from "@/config/navigation";
+import { cn } from "@/lib/utils";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+
+import { useVisibleModules } from "./use-visible-modules";
+
+const TAB =
+  "flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] leading-4 transition-colors";
+
+/** Phone navigation: the role's most-used modules as a bottom bar, everything else under "More". */
+export function MobileNav() {
+  const { t } = usePreferences();
+  const { previewRole } = useWorkspace();
+  const modules = useVisibleModules();
+  const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const activeKey = getModuleByPath(pathname)?.key;
+  const primary = ROLE_MOBILE_PRIMARY[previewRole].map(getModule);
+  const activeInMore = activeKey !== undefined && !primary.some((m) => m.key === activeKey);
+
+  return (
+    <>
+      <nav
+        aria-label={t.nav.mobileLabel}
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {primary.map((module) => {
+          const active = module.key === activeKey;
+          const Icon = module.icon;
+          return (
+            <Link
+              key={module.key}
+              to={module.to}
+              aria-current={active ? "page" : undefined}
+              className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}
+            >
+              <Icon
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className={cn("size-5", active && "text-brand-ink")}
+              />
+              <span className="max-w-full truncate">{t.nav.modules[module.key]}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          className={cn(TAB, activeInMore ? "font-semibold text-foreground" : "text-muted-foreground")}
+        >
+          <LayoutGrid
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className={cn("size-5", activeInMore && "text-brand-ink")}
+          />
+          <span>{t.common.more}</span>
+        </button>
+      </nav>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-xl p-4">
+          <SheetHeader className="text-start">
+            <SheetTitle className="text-base">{t.nav.allModules}</SheetTitle>
+            <SheetDescription className="text-xs">{t.nav.allModulesHint}</SheetDescription>
+          </SheetHeader>
+          <ul className="mt-4 grid grid-cols-2 gap-2">
+            {modules.map((module) => {
+              const active = module.key === activeKey;
+              const Icon = module.icon;
+              return (
+                <li key={module.key}>
+                  <Link
+                    to={module.to}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors",
+                      active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent",
+                    )}
+                  >
+                    <Icon aria-hidden="true" strokeWidth={1.75} className="size-[18px] shrink-0 text-brand-ink" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{t.nav.modules[module.key]}</span>
+                      {module.status === "planned" ? (
+                        <span className="block text-[10.5px] text-muted-foreground">
+                          {t.common.soon}
+                        </span>
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
