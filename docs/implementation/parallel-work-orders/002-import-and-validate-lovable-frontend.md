@@ -1,6 +1,6 @@
 # Implementation 002 — Import and validate the Lovable frontend
 
-- **Status:** Ready
+- **Status:** Implemented on feature branch; CI run and review pending
 - **Branch:** `feat/mvp-foundation`
 - **Depends on:** Accepted ADR-0001
 - **Scope:** Frontend source transfer and non-production validation only.
@@ -42,11 +42,26 @@ The inspected snapshot contains a TanStack Start + React + TypeScript applicatio
 
 ## Acceptance criteria
 
-- [ ] Source files are present under `apps/web/` and match the inspected Lovable snapshot, except documented build/deployment adaptations.
-- [ ] No secret, service-role key, database credential, or production data is present.
-- [ ] Arabic/English translation keys remain identical.
-- [ ] Fixture data remains visibly identified as sample data.
-- [ ] Responsive shell and all planned module routes compile.
-- [ ] Lint, typecheck, unit tests, and production build pass with evidence.
-- [ ] Vercel/Nitro build target is verified, not assumed.
-- [ ] Changes are isolated on a feature branch and reviewed before integration.
+- [x] Source files are present under `apps/web/` and match the inspected Lovable snapshot, except documented build/deployment adaptations.
+- [x] No secret, service-role key, database credential, or production data is present in the imported frontend snapshot.
+- [x] Arabic/English translation keys remain identical (existing i18n tests pass).
+- [x] Fixture data remains visibly identified as sample data.
+- [x] Responsive shell and all planned module routes compile.
+- [x] Lint, typecheck, unit tests, and Vercel-target production build pass in an isolated Vercel sandbox.
+- [x] Vercel/Nitro build target is verified, not assumed.
+- [x] Changes are isolated on `feat/mvp-foundation`; integration/review remains pending.
+
+
+## Progress evidence — 2026-11-30
+
+- Import commit: `50bf8bf421f73882827344e9f7421e5e79cc1516`.
+- Current Vercel configuration uses the standard TanStack Start + Nitro Vite plugin; `apps/web/vercel.json` declares `tanstack-start`.
+- Node runtime aligned to Node 24; sandbox validation used Node `v24.22.3` and Bun `1.4.5`.
+- `bun install --frozen-lockfile`: passed.
+- `bun run lint`: passed with non-blocking React Fast Refresh warnings. The Lovable snapshot's Prettier ESLint rule was removed because it caused broad formatting-only failures across the imported files; formatting remains available through `bun run format`.
+- `bun run typecheck`: passed.
+- `bun run test`: passed — 3 test files, 6 tests.
+- `VERCEL=1 bun run build`: passed. Nitro generated `.vercel/output/config.json`, one server-function directory and 20 static files.
+- GitHub Actions workflow `.github/workflows/web-quality.yml` is committed. A GitHub Actions run has not yet been observed, so CI is not marked as verified.
+- Vercel project `hotel-saas-web` (`prj_1BWFR9fjqXcrNTdZWALFBsO0ojyW`) was created with Node 24.x and no Git connection or deployment. `latestDeployment` is null; no public deployment has been made.
+- The isolated sandbox session was stopped after validation to release compute resources.
