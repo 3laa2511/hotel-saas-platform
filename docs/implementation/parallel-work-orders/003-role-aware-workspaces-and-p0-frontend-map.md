@@ -204,3 +204,16 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Added reservation-engine tests for night counting, checkout-day boundary behavior, overlap detection, room readiness, capacity and sample rate/restriction metadata.
 - GitHub Actions **Web quality run 61** passed on commit `5cf0525331cafd936fb6c6a621e9aa6d964e6d77`: dependency install, lint, typecheck, 20 unit tests across 5 files, and production build. The first test run caught a test expectation using the wrong room type; the fixture expectation was corrected and the subsequent full run passed.
 - No browser E2E, real booking persistence, API/database integration, production deployment or live guest-data processing is claimed.
+
+
+## Progress update — front desk arrival and departure workflow preview
+
+- Replaced the /front-desk generic placeholder with a dedicated bilingual workflow preview covering expected arrivals, in-house guests, and guests due to depart on the pilot sample date.
+- Added searchable guest movement queues and a selected-stay detail panel.
+- Arrival review supports local room selection from the sample inventory, but only lists rooms that are vacant, clean, and maintenance-clear. These are independent room-state checks; no room is actually assigned.
+- Added an explicit identity-review checkbox that stores no identity document. The local check-in preview can only be prepared when both the selected room passes the sample readiness checks and identity review is acknowledged.
+- Departure review surfaces an illustrative folio balance and links to Folios & Cashiering. It does not collect payment, settle a balance, check a guest out, or assume that a zero balance or outstanding balance determines departure eligibility.
+- Added pure front-desk simulation rules and unit tests for the three independent room readiness dimensions, eligible room filtering, and check-in preview gating.
+- Explicitly leaves identity verification policy, deposits, early arrival, late checkout, and payment/settlement requirements configurable and unresolved pending property approval.
+- No live guest data, identity documents, reservation status, room occupancy, folio, or payment is created or modified. No API/database integration or browser E2E is claimed.
+- Automated GitHub Actions validation is pending for this commit.
