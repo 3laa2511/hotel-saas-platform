@@ -85,7 +85,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "ownerReports", icon: FileText, group: "finance", workspaces: ["owner"], status: "planned" },
   { key: "auditCompliance", icon: ShieldCheck, group: "governance", workspaces: ["platform", "company"], status: "planned" },
   { key: "integrations", icon: Network, group: "governance", workspaces: ["platform", "company"], status: "planned" },
-  { key: "analytics", icon: Gauge, group: "finance", workspaces: ["company", "owner"], status: "planned" },
+  { key: "analytics", icon: Gauge, group: "finance", workspaces: ["company", "property", "owner"], status: "planned" },
   { key: "assetsFacilities", icon: Warehouse, group: "operations", workspaces: ["company", "property"], status: "planned" },
   { key: "safety", icon: LockKeyhole, group: "governance", workspaces: ["company", "property"], status: "planned" },
   { key: "sustainability", icon: Activity, group: "governance", workspaces: ["company", "property"], status: "planned" },
