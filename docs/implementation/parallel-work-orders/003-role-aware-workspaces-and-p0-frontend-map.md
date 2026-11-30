@@ -232,3 +232,13 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - The screen explicitly states that no money is collected or posted, no bank/POS/Instapay connection exists, and no remote payment gateway is included in the initial release. Real posting requires backend authorization, evidence, reconciliation, idempotency and audit logging.
 - Guest-to-guest split billing remains optional and undecided; refunds, voids, write-offs, adjustments and reversing accounting entries remain outside this preview and require controlled server-side workflows.
 - Automated validation is pending for this slice. No live accounting, payment processing, bank reconciliation, API/database integration, browser E2E or deployment is claimed.
+
+### Folio/cashiering validation evidence
+
+- Validated exact branch snapshot `66e7538d0d42f56335531e29076dab27d0182fbd` in the isolated Vercel validation sandbox after fetching the branch from GitHub.
+- `bun install --frozen-lockfile`: passed (546 installs checked, no lockfile changes).
+- `bun run lint`: passed; 8 existing non-blocking React Fast Refresh warnings remain in shared UI/provider files.
+- `bun run typecheck`: passed after correcting typed payment-validation error codes.
+- `bun run test`: 7 test files / 27 tests passed, including 4 new folio simulation tests and the existing reservation, front-desk, property catalogue, access, routing and i18n suites.
+- `VERCEL=1 bun run build`: passed; Vercel/Nitro output generated. Existing large-chunk warning remains.
+- No browser E2E, real payment, bank/POS reconciliation, API/database integration or production deployment was performed.
