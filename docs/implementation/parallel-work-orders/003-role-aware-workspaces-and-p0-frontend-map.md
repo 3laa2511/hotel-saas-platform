@@ -151,3 +151,15 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Folio presentation reflects the approved design constraints: combined guest folio, partial payments, split tender, third-party payer attribution, and no online gateway in the initial release.
 - Validation is pending. A fresh Vercel sandbox could not be provisioned from the private GitHub source (Vercel API returned `bad_request`); the previous validation sandbox has no resumable snapshot. Therefore no lint, typecheck, test, build, or browser verification is claimed for this slice.
 - This work order remains in progress; the broader P0 route map and backend/API contracts are not complete.
+
+## Progress update — housekeeping, maintenance and guest services slice
+
+- Replaced the planned-state placeholders for `/housekeeping`, `/maintenance`, and `/guest-services` with responsive, bilingual property-workspace previews.
+- Housekeeping includes a room-task board, status filters, search, assignee and priority visibility.
+- Maintenance includes a work-order register, search, priority/status visibility, and an explicit boundary that the UI does not control building systems or safety equipment.
+- Guest Services includes a multi-channel request inbox, channel filters, search, priority/status visibility, and an explicit no-message/no-state-change sample-only boundary.
+- Updated navigation module status for these three areas from planned to available preview screens. The role catalogue remains a UI preview only; backend authorization is not implemented.
+- Sample fixtures only. No task assignment, work-order state transition, guest communication, approval, or live operational data mutation is implemented.
+- Static review fixes applied for safe localized status/channel labels and unused imports.
+- Automated validation remains pending because no usable sandbox could be created from this private repository through the available Vercel sandbox source path. No lint, typecheck, tests, build, browser E2E, CI, or deployment success is claimed for this slice.
+- Work order remains in progress; property setup, deeper room/reservation/front-desk/folio workflows, API contracts, and backend authorization are still outstanding.
