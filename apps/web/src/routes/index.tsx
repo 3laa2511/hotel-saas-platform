@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import {
   Building2, CalendarClock, ClipboardList, FileBarChart, FileCheck2, FileText,
@@ -153,6 +154,12 @@ function WorkspaceLanding({ workspace }: { workspace: WorkspaceKind }) {
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{content.title}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{content.subtitle}</p>
         <p className="mt-3 text-xs text-muted-foreground">{role.name[locale]} · {role.description[locale]}</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{locale === "ar" ? "استكشف وحدات مساحة العمل" : "Explore workspace modules"}</p>
+        <Link to="/administration" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">
+          {locale === "ar" ? "فتح مركز الإدارة" : "Open administration"}
+        </Link>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {content.cards.map((card, index) => {
