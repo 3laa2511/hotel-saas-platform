@@ -156,7 +156,7 @@ function WorkspaceLanding({ workspace }: { workspace: WorkspaceKind }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {content.cards.map((card, index) => {
-          const Icon = icons[index % icons.length];
+          const Icon = icons[index % icons.length] ?? Building2;
           return (
             <div key={card.title} className="rounded-xl border bg-card p-4">
               <div className="flex items-start justify-between gap-3">
