@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Banknote, BedDouble, ClipboardCheck, CreditCard, FileBarChart, Gauge, ReceiptText, Wrench } from "lucide-react";
+import { AlertTriangle, Banknote, BedDouble, CalendarCheck, CalendarDays, ClipboardCheck, CreditCard, DoorOpen, FileBarChart, Gauge, ReceiptText, UserX, Wrench, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
 import { buildSampleFinanceReport, buildSampleOperationsReport } from "@/fixtures/reporting-simulation";
+import { buildSampleReservationMovementReport } from "@/fixtures/reservation-movement-report";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
@@ -39,10 +41,13 @@ function ReportsPage() {
   const { t, locale } = usePreferences();
   const { canAccess, workspace } = useWorkspace();
   const ar = locale === "ar";
+  const [fromDate, setFromDate] = useState("2026-11-30");
+  const [toDate, setToDate] = useState("2026-12-03");
   if (!canAccess("reports")) return <div className="panel"><PermissionDenied /></div>;
 
   const operations = buildSampleOperationsReport();
   const finance = buildSampleFinanceReport();
+  const movement = buildSampleReservationMovementReport({ fromDate, toDate });
   const fmt = (amount: number) => money(amount, locale);
   const percent = (operations.occupancyBasisPoints / 100).toLocaleString(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 1 }) + "%";
   const paymentNames = ar ? ["نقدي", "بطاقة / POS", "تحويل بنكي", "إنستاباي / محفظة"] : ["Cash", "Card / POS", "Bank transfer", "Instapay / wallet"];
@@ -96,6 +101,62 @@ function ReportsPage() {
         </div>
       </section>
 
+
+      <section className="mb-7 space-y-3">
+        <div className="flex items-center gap-2"><CalendarDays className="size-5" /><h2 className="text-lg font-semibold">{ar ? "حركة الحجوزات اليومية" : "Daily reservation movement"}</h2></div>
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+          {ar ? "تقرير تجريبي. الإلغاء وعدم الحضور يُنسبان إلى تاريخ الوصول المخطط، والمغادرة تُحسب فقط للإقامة التي بدأت بالفعل." : "Sample report. Cancellations and no-shows are attributed to the planned arrival date; departures count only stays already checked in."}
+        </div>
+        <div className="panel flex flex-wrap items-end gap-3 p-4">
+          <label className="grid gap-1 text-xs text-muted-foreground">{ar ? "من تاريخ" : "From date"}
+            <input aria-label={ar ? "من تاريخ" : "From date"} type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="h-10 rounded-lg border bg-background px-3 text-sm text-foreground" />
+          </label>
+          <label className="grid gap-1 text-xs text-muted-foreground">{ar ? "إلى تاريخ" : "To date"}
+            <input aria-label={ar ? "إلى تاريخ" : "To date"} type="date" value={toDate} min={fromDate} onChange={(event) => setToDate(event.target.value)} className="h-10 rounded-lg border bg-background px-3 text-sm text-foreground" />
+          </label>
+          <p className="text-xs text-muted-foreground">{ar ? "الفترة شاملة ليومي البداية والنهاية." : "The selected range includes both start and end dates."}</p>
+        </div>
+        {!movement.validRange ? (
+          <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{ar ? "نطاق التاريخ غير صالح. اختر تاريخًا صحيحًا، وتأكد أن تاريخ النهاية لا يسبق البداية." : "Invalid date range. Choose valid dates and ensure the end date is not before the start date."}</p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Metric label={ar ? "وصول مؤكد" : "Confirmed arrivals"} value={String(movement.totals.arrivals)} icon={CalendarCheck} />
+              <Metric label={ar ? "مغادرات" : "Departures"} value={String(movement.totals.departures)} icon={DoorOpen} />
+              <Metric label={ar ? "إلغاءات" : "Cancellations"} value={String(movement.totals.cancellations)} icon={XCircle} />
+              <Metric label={ar ? "عدم حضور" : "No-shows"} value={String(movement.totals.noShows)} icon={UserX} />
+            </div>
+            <div className="panel overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-sm">
+                  <thead className="bg-muted/50 text-start text-xs text-muted-foreground"><tr>
+                    <th className="p-3 text-start font-medium">{ar ? "التاريخ" : "Date"}</th>
+                    <th className="p-3 text-end font-medium">{ar ? "الوصول" : "Arrivals"}</th>
+                    <th className="p-3 text-end font-medium">{ar ? "المغادرة" : "Departures"}</th>
+                    <th className="p-3 text-end font-medium">{ar ? "الإلغاء" : "Cancelled"}</th>
+                    <th className="p-3 text-end font-medium">{ar ? "عدم الحضور" : "No-show"}</th>
+                  </tr></thead>
+                  <tbody>{movement.dailyRows.map((row) => <tr key={row.date} className="border-t">
+                    <td className="p-3 font-medium tabular-nums">{row.date}</td>
+                    <td className="p-3 text-end tabular-nums">{row.arrivals}</td>
+                    <td className="p-3 text-end tabular-nums">{row.departures}</td>
+                    <td className="p-3 text-end tabular-nums">{row.cancellations}</td>
+                    <td className="p-3 text-end tabular-nums">{row.noShows}</td>
+                  </tr>)}</tbody>
+                  <tfoot className="border-t bg-muted/30 font-semibold"><tr>
+                    <td className="p-3">{ar ? "الإجمالي" : "Total"}</td>
+                    <td className="p-3 text-end tabular-nums">{movement.totals.arrivals}</td>
+                    <td className="p-3 text-end tabular-nums">{movement.totals.departures}</td>
+                    <td className="p-3 text-end tabular-nums">{movement.totals.cancellations}</td>
+                    <td className="p-3 text-end tabular-nums">{movement.totals.noShows}</td>
+                  </tr></tfoot>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
       <section className="space-y-3">
         <div className="flex items-center gap-2"><FileBarChart className="size-5" /><h2 className="text-lg font-semibold">{ar ? "ملخص المالية والتحصيل" : "Finance & collections"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -131,7 +192,7 @@ function ReportsPage() {
           </article>
         </div>
       </section>
-      <p className="mt-6 text-xs text-muted-foreground">{ar ? "لا يوجد اختيار فترة أو تصدير أو تجميع متعدد العقارات أو اتصال بقاعدة البيانات. لا تستخدم هذه الأرقام لاتخاذ قرارات فعلية." : "Date filters, exports, multi-property aggregation and database queries are not implemented. Do not use these figures for real decisions."}</p>
+      <p className="mt-6 text-xs text-muted-foreground">{ar ? "لا يوجد اختيار فترة أو تصدير أو تجميع متعدد العقارات أو اتصال بقاعدة البيانات. لا تستخدم هذه الأرقام لاتخاذ قرارات فعلية." : "Financial date filtering, exports, multi-property aggregation and database queries are not implemented. Reservation movement dates filter only the illustrative sample fixture. Do not use these figures for real decisions."}</p>
     </>
   );
 }

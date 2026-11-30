@@ -269,3 +269,13 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - ESLint reports 8 existing non-blocking React Fast Refresh warnings.
 - The initial run 83 caught the expected stale navigation assertion after Reports became available; the assertion was updated in the next commit and run 84 passed.
 - No browser E2E, live API/database integration, production financial reporting, export, multi-property aggregation or deployment was performed.
+
+
+## Progress update — date-filtered reservation movement reporting preview
+
+- Added a dedicated sample reservation movement dataset with confirmed arrivals, checked-in departures, cancellations, and no-shows.
+- Added inclusive date-range calculations and daily rows for arrivals, departures, cancellations, and no-shows. Cancellation and no-show events are attributed to their planned arrival date; departures count only stays already checked in.
+- Added date filters, validation for malformed/reversed ranges, daily movement table, and range totals to the bilingual Reports page.
+- Added tests for multi-day totals, a single-day range, status separation, and invalid date handling.
+- All records and counts are illustrative fixtures. This does not read live reservations, infer real occupancy, or change any reservation. Financial reports remain unfiltered and sample-only; export, multi-property aggregation, API/database integration, and browser E2E remain out of scope.
+- Validation is pending until the GitHub Actions run completes.
