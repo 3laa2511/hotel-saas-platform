@@ -21,7 +21,6 @@ export const Route = createFileRoute("/people-access")({
 });
 
 const employmentStatuses: EmploymentStatus[] = ["applicant", "onboarding", "active", "onLeave", "suspended", "ended"];
-const accountStatuses: AccountStatus[] = ["invited", "active", "locked", "suspended", "revoked"];
 const scopes: ScopeKind[] = ["platform", "company", "group", "property", "department", "self", "guest", "owner"];
 
 function PeopleAccessPage() {
@@ -85,7 +84,9 @@ function PeopleAccessPage() {
   };
   const createAccount = () => {
     if (!selected || !canManage || !identifier.trim() || selected.accountId) return;
-    const id = "USR-" + String(accounts.length + 1001).padStart(4, "0");
+    let nextNumber = accounts.length + 1001;
+    while (accounts.some((item) => item.id === "USR-" + String(nextNumber).padStart(4, "0"))) nextNumber += 1;
+    const id = "USR-" + String(nextNumber).padStart(4, "0");
     const next: LoginAccount = { id, identifier: identifier.trim(), status: "invited", employeeId: selected.id };
     setAccounts((items) => [...items, next]);
     updateEmployee(selected.id, { accountId: id });
@@ -93,13 +94,9 @@ function PeopleAccessPage() {
     setIdentifier("");
     setNotice(ar ? "تم إنشاء الدعوة محليًا فقط، ولم يتم إرسالها." : "Invitation created locally only; nothing was sent.");
   };
-  const updateAccount = (status: AccountStatus) => {
-    if (!account || !canManage) return;
-    setAccounts((items) => items.map((item) => item.id === account.id ? { ...item, status } : item));
-    addEvent(selected!.id, "تم تغيير حالة حساب الدخول إلى " + status + " — معاينة", "Login account status changed to " + status + " — preview");
-  };
   const addAssignment = () => {
     if (!selected || !account || !canManage || !assignmentScopeRef.trim()) return;
+    if (effectiveTo && effectiveTo < effectiveFrom) { setNotice(ar ? "تاريخ الانتهاء يجب ألا يسبق تاريخ البداية." : "The end date cannot be earlier than the start date."); return; }
     const next: RoleAssignment = {
       id: "ASN-" + String(assignments.length + 1001), accountId: account.id, role: assignmentRole,
       scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), effectiveFrom,
@@ -125,7 +122,7 @@ function PeopleAccessPage() {
     <div className="space-y-5">
       <PageHeader crumb={ar ? "الأشخاص والوصول" : "People & access"} title={ar ? "ملفات الموظفين وحسابات الدخول" : "People, Accounts & Access"} subtitle={ar ? "افصل سجل الموظف عن هوية الدخول وتعيينات الأدوار، واحتفظ بتاريخ العمل والصلاحيات ونطاقاتها بشكل مستقل." : "Keep employee records, login identities and scoped role assignments separate, with independent employment and account histories."} meta={<Badge variant="outline">{ar ? "معاينة فقط" : "Preview only"}</Badge>} />
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "لا توجد مصادقة أو دعوات فعلية أو صلاحيات خادمية. كل التغييرات محلية ومؤقتة. انتهاء العمل لا يحذف السجل، ولا يغيّر الحساب تلقائيًا دون مراجعة وصول." : "There is no real authentication, invitation delivery or server authorization. All changes are temporary local state. Ending employment preserves the record and does not silently change account status without an access review."}</div>
-      <div className="grid gap-3 sm:grid-cols-3"><Metric icon={Users} label={ar ? "ملفات الموظفين" : "Employee records"} value={employees.length} detail={ar ? "مستقلة عن حسابات الدخول" : "Separate from login accounts"} /><Metric icon={KeyRound} label={ar ? "حسابات مرتبطة" : "Linked accounts"} value={linkedAccounts} detail={ar ? "الربط اختياري" : "Link is optional"} /><Metric icon={ShieldCheck} label={ar ? "تعيينات أدوار نشطة" : "Active role assignments"} value={activeAssignments} detail={ar ? "كل تعيين له نطاق مستقل" : "Each assignment has its own scope"} /></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Users} label={ar ? "ملفات الموظفين" : "Employee records"} value={employees.length} detail={ar ? "مستقلة عن حسابات الدخول" : "Separate from login accounts"} /><Metric icon={Users} label={ar ? "موظفون نشطون" : "Active employees"} value={activeEmployees} detail={ar ? "حسب حالة العمل" : "By employment status"} /><Metric icon={KeyRound} label={ar ? "حسابات مرتبطة" : "Linked accounts"} value={linkedAccounts} detail={ar ? "الربط اختياري" : "Link is optional"} /><Metric icon={ShieldCheck} label={ar ? "تعيينات أدوار نشطة" : "Active role assignments"} value={activeAssignments} detail={ar ? "كل تعيين له نطاق مستقل" : "Each assignment has its own scope"} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       <Tabs defaultValue="employees" dir={ar ? "rtl" : "ltr"}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="employees">{ar ? "الموظفون" : "Employees"}</TabsTrigger><TabsTrigger value="accounts">{ar ? "حسابات الدخول" : "Login accounts"}</TabsTrigger><TabsTrigger value="roles">{ar ? "الأدوار والصلاحيات" : "Roles & access preview"}</TabsTrigger></TabsList>
