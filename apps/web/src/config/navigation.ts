@@ -37,15 +37,15 @@ export type ModulePath =
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", status: "available" },
-  { key: "reservations", to: "/reservations", icon: CalendarRange, group: "operations", status: "planned" },
-  { key: "frontDesk", to: "/front-desk", icon: UserRoundCheck, group: "operations", status: "planned" },
-  { key: "rooms", to: "/rooms", icon: BedDouble, group: "operations", status: "planned" },
+  { key: "reservations", to: "/reservations", icon: CalendarRange, group: "operations", status: "available" },
+  { key: "frontDesk", to: "/front-desk", icon: UserRoundCheck, group: "operations", status: "available" },
+  { key: "rooms", to: "/rooms", icon: BedDouble, group: "operations", status: "available" },
   { key: "housekeeping", to: "/housekeeping", icon: Sparkles, group: "operations", status: "planned" },
   { key: "maintenance", to: "/maintenance", icon: Wrench, group: "operations", status: "planned" },
   { key: "guestServices", to: "/guest-services", icon: ConciergeBell, group: "operations", status: "planned" },
-  { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", status: "planned" },
+  { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", status: "available" },
   { key: "reports", to: "/reports", icon: BarChart3, group: "finance", status: "planned" },
-  { key: "settings", to: "/settings", icon: Settings2, group: "administration", status: "planned" },
+  { key: "settings", to: "/settings", icon: Settings2, group: "administration", status: "available" },
 ];
 
 export const NAV_GROUPS: readonly NavGroupKey[] = ["operations", "finance", "administration"];
