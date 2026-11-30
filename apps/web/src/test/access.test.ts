@@ -46,4 +46,14 @@ describe("role and workspace preview model", () => {
       for (const module of pinned) expect(canAccessModule(role, module)).toBe(true);
     }
   });
+
+  it("marks the first property operations slice as available in navigation", () => {
+    const implemented = ["settings", "rooms", "reservations", "frontDesk", "folios"] as const;
+    for (const key of implemented) {
+      expect(MODULES.find((module) => module.key === key)?.status).toBe("available");
+    }
+    for (const key of ["housekeeping", "maintenance", "guestServices", "reports"] as const) {
+      expect(MODULES.find((module) => module.key === key)?.status).toBe("planned");
+    }
+  });
 });
