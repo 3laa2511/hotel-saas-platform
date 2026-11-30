@@ -200,6 +200,7 @@ export interface FileRouteTypes {
     | '/ui-states'
     | '/platform-control'
     | '/property-portfolio'
+    | '/organization-structure'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -219,6 +220,7 @@ export interface FileRouteTypes {
     | '/rooms'
     | '/settings'
     | '/ui-states'
+    | '/organization-structure'
   id:
     | '__root__'
     | '/'

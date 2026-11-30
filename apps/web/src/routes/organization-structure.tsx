@@ -75,7 +75,7 @@ function OrganizationStructurePage() {
       id: code, code, templateId: template?.id ?? "custom", scope: draftScope,
       name: { ar: name, en: name }, status: "active", deliveryModel: draftDelivery,
       manager: draftManager.trim() || (ar ? "غير معيّن" : "Unassigned"),
-      ...(draftScope === "property" ? { propertyId: draftProperty, groupName: seed.properties.find((item) => item.id === draftProperty)?.groupName } : {}),
+      ...(draftScope === "property" ? { propertyId: draftProperty, ...(seed.properties.find((item) => item.id === draftProperty)?.groupName ? { groupName: seed.properties.find((item) => item.id === draftProperty)!.groupName! } : {}) } : {}),
       ...(draftAdminLine.trim() ? { administrativeReportsTo: draftAdminLine.trim() } : {}),
       ...(draftFunctionalLine.trim() ? { functionalReportsTo: draftFunctionalLine.trim() } : {}),
     };
