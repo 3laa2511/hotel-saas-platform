@@ -5,7 +5,6 @@ import { PageHeader } from "@/components/common/page-header";
 import { getModule } from "@/config/navigation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-import type { ModuleKey } from "@/types";
 
 type Copy = { title: string; description: string; label: string; value: string; note: string };
 type Row = { id: string; cells: string[]; status: string };
@@ -13,10 +12,6 @@ type PropertyScreenKey = "settings" | "rooms" | "reservations" | "frontDesk" | "
 type Screen = { title: string; description: string; metrics: Copy[]; tableTitle: string; columns: string[]; rows: Row[]; note: string };
 
 const screens: Record<PropertyScreenKey, { ar: Screen; en: Screen }> = {
-  overview: {
-    ar: { title: "نظرة عامة", description: "ملخص تشغيل الفندق.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
-    en: { title: "Overview", description: "Property operations summary.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
-  },
   settings: {
     ar: {
       title: "إعداد الفندق", description: "البيانات الأساسية للفندق، إعدادات الإقامة، أنواع الغرف، وسياسات التشغيل.",
