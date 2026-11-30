@@ -1,18 +1,44 @@
 /**
- * Roles and modules used by the navigation.
- * UI PREVIEW ONLY: these drive what the shell shows, they are not authorization.
- * Real permissions must come from the backend and be enforced there.
+ * UI preview roles and navigation modules.
+ * These models only shape the prototype; they are NOT authentication or authorization.
+ * The backend must independently resolve identity, scope, and permissions.
  */
 export const ROLES = [
   "platformSuperAdmin",
-  "companyAdmin",
+  "companyOwner",
+  "headOfficeAdmin",
+  "operationsDirector",
+  "financeDirector",
+  "hrManager",
+  "revenueManager",
   "propertyManager",
+  "frontDeskManager",
   "frontDesk",
+  "housekeepingManager",
   "housekeeping",
+  "maintenanceManager",
   "maintenance",
-  "finance",
+  "foodBeverageManager",
+  "foodBeverageStaff",
+  "inventoryManager",
+  "guestRelations",
+  "internalAuditor",
+  "employee",
+  "guest",
+  "ownerInvestor",
 ] as const;
 export type Role = (typeof ROLES)[number];
+
+export type WorkspaceKind = "platform" | "company" | "property" | "employee" | "guest" | "owner";
+export type ScopeKind = "platform" | "company" | "group" | "property" | "department" | "self" | "guest" | "owner";
+
+export interface RoleDefinition {
+  id: Role;
+  name: { ar: string; en: string };
+  workspace: WorkspaceKind;
+  scope: ScopeKind;
+  description: { ar: string; en: string };
+}
 
 export const MODULE_KEYS = [
   "overview",
