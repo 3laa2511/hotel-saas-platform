@@ -204,6 +204,7 @@ export interface FileRouteTypes {
     | '/maintenance'
     | '/operations'
     | '/platform-control'
+    | '/property-portfolio'
     | '/reports'
     | '/reservations'
     | '/rooms'
