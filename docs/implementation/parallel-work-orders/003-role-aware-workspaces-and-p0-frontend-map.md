@@ -258,4 +258,14 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - The dashboard labels the dataset as sample-only, explains that the current snapshot covers one pilot property, and explicitly defers date-range filtering, export, multi-property aggregation and database-backed reporting.
 - Added unit tests for room-count reconciliation, sample occupancy, folio collection totals, payment-method separation and cash drawer reconciliation; updated the navigation status regression assertion to include Reports.
 - Reports navigation is now marked available as a preview screen. No real financial statements, audit-grade reporting, scheduled reports, exports, or server authorization are claimed.
-- Automated validation was interrupted when the Vercel validation sandbox stopped during ESLint. Dependency installation had passed; lint/typecheck/tests/build have not yet completed for this reporting slice.
+- GitHub Actions Web quality run 84 passed on commit `b729380fd46d606777fbfd9dca02187c3706075c`: frozen Bun install, lint, typecheck, 9 test files / 35 tests, and production build all passed. Lint retains 8 existing non-blocking React Fast Refresh warnings.
+
+
+### Reporting preview validation evidence
+
+- GitHub Actions **Web quality run 84**: https://github.com/3laa2511/hotel-saas-platform/actions/runs/46521715912
+- Validated commit: `b729380fd46d606777fbfd9dca02187c3706075c`.
+- Frozen Bun install, ESLint, TypeScript typecheck, all unit tests (9 files / 35 tests), and production build passed.
+- ESLint reports 8 existing non-blocking React Fast Refresh warnings.
+- The initial run 83 caught the expected stale navigation assertion after Reports became available; the assertion was updated in the next commit and run 84 passed.
+- No browser E2E, live API/database integration, production financial reporting, export, multi-property aggregation or deployment was performed.
