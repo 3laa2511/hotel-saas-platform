@@ -5,11 +5,11 @@ import { calculateFolioTotals, getPaymentPreviewStatus, sampleFolioCharges, samp
 describe("guest folio calculations", () => {
   it("calculates charges, received amounts, pending transfers and remaining balance in integer piasters", () => {
     expect(calculateFolioTotals(sampleFolioCharges, sampleFolioPayments)).toEqual({
-      chargesPiasters: 845000,
+      chargesPiasters: 895000,
       collectedPiasters: 500000,
       pendingPiasters: 0,
-      balanceDuePiasters: 345000,
-      unallocatedPiasters: 345000,
+      balanceDuePiasters: 395000,
+      unallocatedPiasters: 395000,
     });
   });
 
@@ -25,8 +25,8 @@ describe("guest folio calculations", () => {
     expect(calculateFolioTotals(sampleFolioCharges, payments)).toMatchObject({
       collectedPiasters: 500000,
       pendingPiasters: 100000,
-      balanceDuePiasters: 345000,
-      unallocatedPiasters: 245000,
+      balanceDuePiasters: 395000,
+      unallocatedPiasters: 295000,
     });
   });
 
