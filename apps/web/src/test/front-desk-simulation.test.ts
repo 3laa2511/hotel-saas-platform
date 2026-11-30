@@ -17,8 +17,9 @@ describe("front desk preview rules", () => {
   });
 
   it("requires room readiness and identity review before preparing a check-in preview", () => {
-    expect(canPrepareCheckIn({ roomReady: false, identityReviewed: true })).toBe(false);
-    expect(canPrepareCheckIn({ roomReady: true, identityReviewed: false })).toBe(false);
-    expect(canPrepareCheckIn({ roomReady: true, identityReviewed: true })).toBe(true);
+    expect(canPrepareCheckIn({ reservationConfirmed: true, roomReady: false, identityReviewed: true })).toBe(false);
+    expect(canPrepareCheckIn({ reservationConfirmed: true, roomReady: true, identityReviewed: false })).toBe(false);
+    expect(canPrepareCheckIn({ reservationConfirmed: false, roomReady: true, identityReviewed: true })).toBe(false);
+    expect(canPrepareCheckIn({ reservationConfirmed: true, roomReady: true, identityReviewed: true })).toBe(true);
   });
 });
