@@ -1,155 +1,130 @@
 # ADR-0001 — Application & Backend Foundation
 
-- **Status:** Proposed baseline; confirmed product constraints are binding, technical selections marked Proposed/TBD require explicit acceptance before scaffold.
+- **Status:** Accepted for non-production implementation; production provisioning/deployment remains separately gated.
 - **Date:** 2026-11-30
 - **Decision owners:** Product owner + engineering
-- **Scope:** Pilot-property application foundation; no production integration or deployment authorization.
+- **Scope:** Pilot-property application foundation for one hotel-operating company and its property portfolio.
 
 ## 1. Context
 
-The repository audit found a documentation-only branch at the audited HEAD. There is no application code, package manifest, backend, database schema/migrations, authentication implementation, test suite, or CI workflow to preserve. The project therefore needs an explicit foundation decision before scaffolding.
+The repository audit found a documentation-only branch at the audited HEAD. The application foundation must therefore be created deliberately, without assuming an existing backend or production environment.
 
-The approved operating model is one hotel-operating company with multiple properties, central Head Office, and one pilot property first. The product is one responsive browser-based Web Application with Arabic/English and RTL/LTR. PostgreSQL is the source of truth; the initial architecture is a modular monolith. The trusted backend owns business rules, authorization, validation, and privileged data access. Lovable is the UI/design-system contributor; Codex/backend engineering owns backend, data, security, migrations, CI, and tests.
+The approved operating model is one hotel-operating company with multiple properties, a central Head Office, and one pilot property first. The product is one responsive browser-based Web Application with Arabic/English and RTL/LTR. PostgreSQL is the authoritative transactional source of truth. The initial architecture is a modular monolith.
 
-This ADR intentionally separates already-confirmed constraints from implementation choices that have not yet been approved.
+The Lovable UI project already contains a substantial frontend shell and dashboard built with TanStack Start, React, and TypeScript. Preserve and review that implementation rather than replacing it with a different router/framework without evidence.
 
-## 2. Decision summary
+## 2. Accepted technology decisions
 
-| Area | Status | Decision / direction |
-|---|---|---|
-| Product topology | Confirmed | One responsive browser-based Web Application; no native apps |
-| Operating/customer model | Confirmed | One operating company and its property portfolio; pilot one property first |
-| Architecture style | Confirmed | Modular monolith; no microservices without measured need |
-| System of record | Confirmed | PostgreSQL is the authoritative transactional source of truth |
-| Backend trust boundary | Confirmed | Backend owns authentication integration, authorization, validation, business logic, and privileged DB access |
-| Frontend/backend integration | Confirmed | Contract-first; frontend mocks must implement the same versioned contract |
-| Frontend technology | Proposed | React + TypeScript; exact framework/build tool remains TBD |
-| Backend runtime/framework | TBD | Select after repository/tooling and deployment constraints review |
-| Database access | TBD | Select typed query layer/driver; migrations remain versioned SQL |
-| API style | Proposed | Versioned HTTP API with OpenAPI contract; confirm REST conventions and error format |
-| Authentication provider | TBD | Select one identity/session approach; do not combine competing identity systems |
-| Authorization | Confirmed | Server-side, deny-by-default, scoped by company/property/department/role |
-| RLS | Proposed | Defense-in-depth PostgreSQL RLS after trusted context propagation and adversarial tests are designed |
-| File/object storage | TBD | Private storage adapter; provider and data-region constraints require decision |
-| Background jobs | Proposed | Durable retryable jobs/outbox where required; provider TBD |
-| Hosting/deployment | TBD | Evaluate regional/data residency, latency, contracts, operational burden, and cost |
-| CI | Proposed | GitHub Actions quality gates; exact jobs after stack selection |
-| Observability | Proposed | Structured logs, error monitoring, metrics, audit events; provider TBD |
-| Monetary representation | Confirmed | Integer minor units + ISO currency; no floating point |
-| Production access | Confirmed restriction | No production credentials, migrations, integrations, or deployment without separate explicit approval |
+| Area | Accepted decision |
+|---|---|
+| Frontend framework | TanStack Start + React + TypeScript |
+| Routing / data fetching | TanStack Router + TanStack Query |
+| Frontend build | Vite through the TanStack Start/Nitro integration |
+| UI system | Tailwind CSS v4 + shadcn/ui / Radix primitives |
+| Package manager | Bun, retaining and validating the existing bun.lock |
+| Frontend hosting | Vercel |
+| Backend framework | NestJS + TypeScript on Node.js LTS |
+| Backend architecture | Modular monolith with explicit domain modules and a strict trusted-server boundary |
+| Backend hosting | Vercel Functions (NestJS deployment), subject to function-size, execution-duration, and runtime verification |
+| API | Versioned REST API under /api/v1 with OpenAPI |
+| Database platform | Supabase hosted PostgreSQL; this is the single transactional source of truth |
+| Database migrations | Supabase CLI migrations, committed to the canonical repository and reviewed like application code |
+| Database access | PostgreSQL driver/query layer from the trusted NestJS backend; use Supavisor-compatible pooling for serverless traffic and transaction-safe access patterns |
+| Authentication | Supabase Auth for staff and guest identity/session lifecycle |
+| Authorization | Application membership and permissions stored in our domain tables; enforced by NestJS on every sensitive operation |
+| Database security | PostgreSQL RLS enabled on exposed application tables as defense in depth; policies and trusted context must be tested, not treated as a substitute for backend authorization |
+| File storage | Supabase Storage with private buckets and backend-authorized access / short-lived signed URLs |
+| Realtime | Supabase Realtime only for selected operational updates; do not make it the source of truth or stream sensitive data indiscriminately |
+| Edge Functions | Optional for narrowly scoped edge-side tasks; not the primary business backend |
+| Tests | Vitest for unit tests, Playwright for browser flows, and real PostgreSQL/Supabase-local integration tests |
+| CI | GitHub Actions for install, lint, typecheck, tests, migration checks, and builds |
+| Source control | GitHub repository 3laa2511/hotel-saas-platform; feature branches and reviewed PRs |
 
-## 3. Confirmed constraints
+## 3. Supabase usage and security boundaries
 
-### 3.1 Application and domain architecture
+Supabase is adopted as the managed backend platform, not merely as a database host. The project may use its PostgreSQL database, Auth, Storage, and selectively Realtime and Edge Functions.
 
-- Use a modular monolith with explicit domain boundaries.
-- Keep one primary transactional PostgreSQL database initially.
-- The company and property scopes must be explicit in the domain model; group-wide access is permissioned.
+- Supabase Auth authenticates identities; it does not decide the application's company/property/department permissions.
+- Create application-owned profile, company membership, property membership, role, permission, and audit records. Never treat user-editable metadata as an authorization source.
+- NestJS verifies the Supabase-issued identity token and derives company/property scope from trusted server-side membership records. The browser must never be trusted to choose its own effective role or authorization scope.
+- Sensitive business operations go through NestJS. The browser must not receive a Supabase service-role/secret key or any database credential.
+- Enable RLS on every table exposed through Supabase Data APIs. Policies must be least-privilege, deny-by-default, and tested against cross-company and cross-property access.
+- Do not assume new public-schema tables are automatically exposed through the Data API. Explicitly manage schema exposure, SQL grants, and RLS together.
+- Avoid broad service-role access as a shortcut around RLS. Any privileged server operation must be narrowly scoped, audited, and covered by authorization tests.
+- Supabase Storage buckets are private by default for application documents; access is issued only after backend authorization.
+- Realtime subscriptions must be scoped to the user's authorized property and the minimum event payload required by the UI.
+- Keep production secrets, service credentials, and database URLs out of source control and browser bundles.
+
+RLS implementation details—including how trusted company/property context is propagated into database transactions and which database role is used—must be proven in a dedicated security implementation task before any sensitive table is exposed. Do not claim RLS protection merely because RLS is toggled on.
+
+## 4. Vercel deployment topology
+
+Use separate Vercel projects/environments for the TanStack Start web application and the NestJS API so they can be built, tested, rolled back, and released independently.
+
+- Web application: deploy TanStack Start through Nitro's Vercel-compatible target. The current Lovable Vite configuration comments indicate a Cloudflare Nitro default; the Vercel preset/configuration must be explicitly reviewed and tested before deployment.
+- API: deploy NestJS as a Vercel Function. Vercel documents native NestJS support, but function size and execution limits apply.
+- Configure preview, staging, and production environments separately. The initial work is local/development and preview only.
+- Keep Supabase and Vercel regions close enough to avoid unnecessary database latency. The exact Supabase region and Vercel regions must be selected based on pilot-user latency, data residency/legal needs, backups, and cost before provisioning.
+- Do not introduce long-running in-process workers or depend on persistent WebSocket servers in Vercel Functions. Use Supabase Realtime for supported client subscriptions; select a durable queue/job service only when a concrete workflow requires it.
+
+## 5. Domain and engineering constraints
+
+- Start with a modular monolith; do not introduce microservices without measured operational or team-ownership need.
+- Company and property scope must be explicit in the domain model. Group-wide access is permissioned and audited.
 - Business modules own their authoritative records. UI aggregation does not create duplicate sources of truth.
-- Keep reservation, inventory, payment, invoice, and ledger states distinct.
-- Use database transactions, constraints, and idempotency for consequential workflows.
-- Money is stored as integer minor units with an explicit ISO currency code.
+- Keep reservation, room, housekeeping, guest-service, payment, invoice, and ledger states distinct.
+- Use database transactions, constraints, idempotency, and audit events for consequential workflows.
+- Money is stored as integer minor units with an explicit ISO currency code; never use floating point.
 - Posted financial records are corrected through reversals/adjustments, not silent mutation.
-
-### 3.2 Security and authorization
-
-- Backend authorization is mandatory for every sensitive read/write.
-- Never trust company/property/department IDs, roles, permissions, or approval state from the browser.
-- Derive scope from verified identity and server-side membership records.
-- Default deny; least privilege; separation of duties for sensitive actions.
-- RLS is not a substitute for backend authorization. If enabled, it must be tested as defense in depth with the same trusted context model.
-- Secrets remain server-only and in an approved secret manager.
-- Use synthetic data in development and tests.
-
-### 3.3 Frontend and contributor boundaries
-
-- Lovable builds visual system, responsive shell, screens, accessible interactions, localization, and mock API adapters.
-- Codex/backend engineering owns API/domain contracts, backend, PostgreSQL schema/migrations, authorization, RLS, tests, CI, and integration.
+- API contracts and shared schemas are defined before frontend/backend parallel work. Lovable fixtures must implement the same contracts and remain visibly marked as sample data.
+- Lovable owns UI, design system, responsive screens, accessibility, localization, and mock adapters. Backend engineering owns API/domain logic, database, migrations, authorization, RLS, tests, CI, and integration.
 - No two contributors modify the same files concurrently.
-- Lovable mock adapters must be visibly identified as fixtures and must never report fake success for bookings, payments, approvals, or inventory operations.
-- The canonical GitHub repository remains `3laa2511/hotel-saas-platform`; work occurs on feature branches and reviewed PRs, never direct pushes to `main`.
 
-## 4. Proposed technical direction (not yet accepted)
+## 6. First implementation sequence
 
-The following is a candidate direction for the pilot, not an approved final stack:
+1. **Preserve and validate the Lovable frontend.** Export/copy the reviewed UI source into the canonical repository on a dedicated feature branch; inspect routes, components, localization, responsiveness, dependencies, and license/security concerns. Do not blindly connect Lovable GitHub sync to the canonical repo.
+2. **Create the monorepo/repository structure and quality baseline.** Keep web and API independently buildable, pin runtime/tool versions, commit lockfiles, and add lint/typecheck/test/build commands.
+3. **Define shared contracts.** Establish API error envelope, pagination, date/time, money, idempotency, and OpenAPI conventions; create typed frontend service adapters that can switch from fixtures to API calls.
+4. **Create a non-production Supabase local environment.** Add Supabase CLI config and initial migrations; validate schema with local PostgreSQL/Supabase and CI. Do not create or connect a production Supabase project yet.
+5. **Build identity and tenancy foundation.** Supabase Auth integration, application profiles, company/property memberships, roles/permissions, server-side authorization, audit events, and adversarial cross-scope tests.
+6. **Prove database security.** RLS/grants/schema exposure, trusted transaction context, and tests for unauthorized reads/writes before exposing business tables.
+7. **Build the first vertical slice.** Company + pilot property + room inventory + reservation lifecycle + front desk, using real API/database data and browser tests.
+8. **Add operations and finance in deliberate slices.** Housekeeping, maintenance, guest services, folios, cashiering, and accounting only after the foundational flows pass.
+9. **Prepare Vercel preview deployment.** Configure non-production environment variables, deploy previews, and verify browser → API → database flows. Production release requires a separate explicit approval.
 
-1. **Frontend:** React + TypeScript, with a framework chosen after comparing routing, server rendering needs, localization/RTL, developer workflow, and hosting constraints.
-2. **Backend:** a clearly separated trusted server application/module within the modular monolith. Choose runtime/framework based on team familiarity, ecosystem maturity, deployment compatibility, and testability.
-3. **API:** versioned HTTP endpoints described by OpenAPI. Define common request validation, pagination, date/time rules, money schemas, error envelope, authorization failures, and idempotency headers before parallel implementation.
-4. **Database:** PostgreSQL with committed SQL migrations, foreign keys, unique/check constraints, appropriate indexes, transaction boundaries, and real-PostgreSQL integration tests.
-5. **Database access:** choose one typed query builder/ORM or a small explicit SQL layer; avoid multiple competing persistence abstractions.
-6. **Authentication:** select one provider/approach only after defining staff, guest, internal Super Admin, invitation, MFA, recovery, and session requirements. The provider must not become the business authorization source of truth.
-7. **RLS:** if selected, use transaction-scoped trusted context and policies that fail closed. Add adversarial tests for cross-company/property reads and writes. Do not enable broad policies merely to make the UI work.
-8. **Storage:** private object storage behind backend authorization, scoped signed access, retention controls, and audit logging. Provider remains TBD.
-9. **Jobs/events:** use a durable job mechanism for retryable notifications and integrations. Use a transactional outbox when a committed business transaction must reliably publish an event.
-10. **Hosting:** no provider is selected. Evaluate regional hosting/data transfer obligations, latency to pilot users, PostgreSQL location, backups/restore, observability, contractual terms, and cost before choosing.
-11. **CI:** after stack selection, add reproducible install, formatting/lint, typecheck, unit tests, PostgreSQL integration tests, migration validation, build, and relevant security checks.
+## 7. Explicitly deferred decisions
 
-## 5. Alternatives considered
+The following are not required to begin the local foundation and must not be guessed or provisioned prematurely:
 
-### A. Single full-stack framework with embedded server operations
-**Advantages:** fewer deployables, straightforward local development, potentially simpler first release.  
-**Risks:** boundaries can blur if privileged operations, UI, and data access are not strictly separated; hosting/runtime constraints must be reviewed.
+- Exact Supabase region/plan and production project.
+- Exact Vercel region/plan, custom domains, and production environment.
+- External email/SMS provider and SMTP configuration.
+- Durable queue/job provider, selected only when required by an implemented workflow.
+- Error monitoring/observability vendor.
+- Backup retention and disaster-recovery objectives beyond the selected Supabase plan's documented guarantees.
+- Any online payment gateway or production payment integration.
 
-### B. Separate frontend and backend deployables from day one
-**Advantages:** explicit API boundary and independent scaling/deployment.  
-**Risks:** extra infrastructure, auth/session complexity, local orchestration, and operational overhead before the team or workload requires it.
+## 8. Alternatives and rationale
 
-### C. Microservices
-**Rejected for the initial foundation.** No current scale, independent team ownership, or isolation requirement justifies distributed transactions and operational complexity.
-
-**Recommendation:** start with a modular monolith and a strict internal backend boundary. Whether the frontend and backend share one deployable or use separate deployables remains a technical selection to make after the stack evaluation; do not let deployment topology weaken the trust boundary.
-
-## 6. Required architecture gate before scaffolding
-
-Before creating application code, approve a short technical selection covering:
-
-- Frontend framework and package manager.
-- Backend runtime/framework and deployable boundary.
-- PostgreSQL provider/environment plan and database access layer.
-- Authentication/session provider and identity model.
-- Company/property/department authorization model and RLS decision.
-- API style, versioning, OpenAPI ownership, error contract, and idempotency convention.
-- Private file storage provider and data-region constraints.
-- Background jobs/outbox strategy.
-- Hosting, environments, secrets, backups, restore, and observability.
-- CI commands and required PostgreSQL test service.
-
-Any provider choice must be supported by current official documentation and checked against the pilot's legal, data residency, and operational requirements.
-
-## 7. First implementation slice after acceptance
-
-The first end-to-end slice should establish:
-
-1. Application shell and localization foundation.
-2. Company and pilot property records.
-3. User identity, company/property memberships, roles, and permissions.
-4. Server-side authorization and audit events.
-5. PostgreSQL migrations and real-database integration tests.
-6. Versioned API contract and frontend mock adapter using the same schemas.
-7. CI quality gates.
-
-Do not expand to reservations or financial workflows until identity, scope, and audit foundations are proven.
-
-## 8. Consequences and risks
-
-- The team must settle the TBD provider/framework choices before scaffold to avoid churn.
-- Contract-first work adds a small upfront design cost but reduces Lovable/Codex integration risk.
-- PostgreSQL integration tests are mandatory; mocked repositories alone cannot prove constraints, transactions, or isolation.
-- RLS can provide valuable defense in depth but increases complexity; it must be designed with the trusted server context rather than added as a superficial checkbox.
-- No production resource or live data is touched by accepting this ADR.
+- **Standalone PostgreSQL plus separately assembled Auth/Storage services:** rejected for the initial project because Supabase supplies a cohesive managed PostgreSQL-centered platform and reduces integration/operations overhead.
+- **Direct browser access to all business tables:** rejected. It risks pushing business authorization and sensitive workflows into the client. Use NestJS as the trusted business boundary, with narrowly designed RLS as defense in depth.
+- **TanStack Start replaced with a different React framework:** rejected for now because a meaningful Lovable implementation already exists and should be preserved unless testing identifies a concrete blocker.
+- **Microservices:** rejected for the pilot due to distributed transaction and operational complexity without a demonstrated need.
+- **A single Vercel deployment for web and API:** not selected; separate Vercel projects provide clearer ownership and independent release/rollback boundaries.
 
 ## 9. Acceptance checklist
 
-- [ ] Product owner accepts the proposed technical selections or records changes.
-- [ ] Frontend framework/package manager selected.
-- [ ] Backend runtime/framework and deployable boundary selected.
-- [ ] PostgreSQL hosting and data-region approach selected for non-production first.
-- [ ] Database access and migration tooling selected.
-- [ ] Authentication/session model selected.
-- [ ] Authorization matrix and RLS approach reviewed.
-- [ ] API/OpenAPI contract conventions accepted.
-- [ ] Storage/jobs/hosting/observability choices documented.
-- [ ] CI and PostgreSQL integration-test strategy accepted.
+- [x] Product owner accepts Supabase as the managed backend platform.
+- [x] Product owner accepts Vercel as hosting platform.
+- [x] Frontend stack selected based on the existing Lovable implementation.
+- [x] Backend framework and modular-monolith direction selected.
+- [x] Supabase Auth, Storage, selective Realtime, and RLS direction selected.
+- [x] Versioned REST/OpenAPI direction selected.
+- [ ] Local repository scaffold and lockfiles created and verified.
+- [ ] Supabase local configuration and first migrations tested.
+- [ ] Identity, tenancy, authorization, and RLS adversarial tests pass.
+- [ ] Web and API builds pass in CI.
+- [ ] Vercel preview deployment verified end-to-end.
+- [ ] Production provisioning, secrets, migrations, and deployment separately approved.
 
-Until these items are accepted, this ADR is a decision framework and recommendation—not permission to create production resources, connect credentials, or deploy.
+Acceptance of this ADR authorizes non-production implementation only. It does not authorize creating or modifying production Supabase resources, using production credentials/data, merging to main, or deploying a production release.
