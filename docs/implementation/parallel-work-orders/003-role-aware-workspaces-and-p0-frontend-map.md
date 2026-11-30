@@ -171,3 +171,12 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Expanded the room register to present occupancy, housekeeping readiness and maintenance condition as separate dimensions rather than combining them into one ambiguous room status.
 - The room examples remain illustrative fixtures. No room inventory, occupancy, housekeeping or maintenance record is created or changed.
 - This is a frontend-only enhancement. Automated validation is pending; no lint, typecheck, tests, build, browser E2E, CI or deployment is claimed for this change.
+
+
+## Validation recovery — GitHub Actions run 50
+
+- The first CI run exposed stale TanStack route types for the `/administration` and `/operations` routes. The generated route tree was updated and committed so TypeScript sees both routes before the build step.
+- The next run exposed an outdated navigation test that still expected housekeeping, maintenance and guest services to be planned. The test now asserts those implemented preview screens are available while Reports remains planned.
+- GitHub Actions **Web quality run 50** completed successfully on commit `92e9bcfee6dda5fd1967810c75e8176e930f87b0`.
+- Verified steps: frozen Bun install, lint, typecheck, unit tests, and production build all passed. Unit tests: 3 files / 9 tests passed. Lint reports 8 existing non-blocking React Fast Refresh warnings.
+- This is CI evidence for the committed branch snapshot. It is not browser E2E, a live backend/database integration, or a production deployment.
