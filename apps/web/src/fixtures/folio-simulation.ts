@@ -32,8 +32,9 @@ export const sampleFolioCharges: readonly FolioCharge[] = [
   { id: "CH-001", description: { ar: "إقامة 3 ليالٍ", en: "3 room nights" }, category: "room", amountPiasters: 600000 },
   { id: "CH-002", description: { ar: "مطعم الفندق", en: "Hotel restaurant" }, category: "food_beverage", amountPiasters: 120000 },
   { id: "CH-003", description: { ar: "خدمة غسيل", en: "Laundry service" }, category: "services", amountPiasters: 25000 },
-  { id: "CH-004", description: { ar: "ضرائب ورسوم", en: "Taxes and fees" }, category: "taxes", amountPiasters: 100000 },
-  { id: "CH-005", description: { ar: "خصم معتمد — مثال صفري", en: "Approved discount — zero-value example" }, category: "discount", amountPiasters: 0 },
+  { id: "CH-004", description: { ar: "رسوم مغادرة متأخرة — مثال", en: "Late checkout fee — sample" }, category: "fees", amountPiasters: 50000 },
+  { id: "CH-005", description: { ar: "ضرائب", en: "Taxes" }, category: "taxes", amountPiasters: 100000 },
+  { id: "CH-006", description: { ar: "خصم معتمد — مثال صفري", en: "Approved discount — zero-value example" }, category: "discount", amountPiasters: 0 },
 ];
 
 export const sampleFolioPayments: readonly FolioPayment[] = [
