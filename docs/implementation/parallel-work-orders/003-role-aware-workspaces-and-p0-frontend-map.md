@@ -219,3 +219,16 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Automated GitHub Actions validation is pending for this commit.
 
 - Tightened the check-in preview gate to require a confirmed sample reservation as well as a ready room and explicit identity-review acknowledgement. The room picker also excludes rooms already assigned to another sample arrival, preventing contradictory local preview allocations.
+
+
+## Progress update — guest folio and cashiering workflow preview
+
+- Replaced the `/folios` generic operations screen with a dedicated bilingual guest statement and cashiering preview.
+- Added an itemized guest folio with separate room accommodation, food and beverage, services, early/late fees, taxes and discount categories. Sample values are illustrative only and are calculated in integer piasters to avoid floating-point currency drift.
+- Added payment preview lines for cash, card through POS, bank transfer, and Instapay/local wallet. The UI demonstrates split tender across methods and retains payer attribution as guest, another person, or company/organization.
+- Partial payments are supported in the local preview. Cash and POS card lines are treated as received in the sample only; bank transfers and Instapay/local wallet lines remain pending verification and do not reduce the amount due until reconciled.
+- Added validation for positive amounts, preventing over-allocation of the folio, and requiring a named payer for third-party payments. Preview lines can be removed locally.
+- Tests cover integer-piaster totals, split tender, pending-transfer treatment, and third-party payer validation.
+- The screen explicitly states that no money is collected or posted, no bank/POS/Instapay connection exists, and no remote payment gateway is included in the initial release. Real posting requires backend authorization, evidence, reconciliation, idempotency and audit logging.
+- Guest-to-guest split billing remains optional and undecided; refunds, voids, write-offs, adjustments and reversing accounting entries remain outside this preview and require controlled server-side workflows.
+- Automated validation is pending for this slice. No live accounting, payment processing, bank reconciliation, API/database integration, browser E2E or deployment is claimed.
