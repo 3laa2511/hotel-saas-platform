@@ -1,0 +1,114 @@
+import { Building2, Clock3, MapPin, ShieldCheck, Tags } from "lucide-react";
+
+import { PermissionDenied } from "@/components/states";
+import { PageHeader } from "@/components/common/page-header";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { sampleBuildings, samplePropertyProfile, sampleRoomTypes } from "@/fixtures/property-catalog";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+
+export function PropertySetupPage() {
+  const { locale } = usePreferences();
+  const { canAccess, property } = useWorkspace();
+  const ar = locale === "ar";
+  if (!canAccess("settings")) return <div className="panel"><PermissionDenied /></div>;
+
+  const profile = samplePropertyProfile;
+  const text = (value: { ar: string; en: string }) => value[locale];
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        crumb={ar ? "إعداد العقار" : "Property setup"}
+        title={ar ? "إعداد العقار وهيكله" : "Property profile & structure"}
+        subtitle={ar ? "تعريف الفندق والمباني والأدوار وأنواع الغرف قبل إدخال المخزون التشغيلي." : "Define the property, buildings, floors and room types before maintaining the operational room inventory."}
+        meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "بيانات توضيحية" : "Illustrative data"}</span>}
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={text(profile.name)} />
+        <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(sampleBuildings.length)} hint={ar ? "مبنيان توضيحيان" : "Two sample buildings"} />
+        <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(sampleRoomTypes.length)} hint={ar ? "تصنيفات أولية" : "Initial categories"} />
+        <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "مسودة" : "Draft"} hint={ar ? "لم يعتمد بعد" : "Not approved"} />
+      </div>
+
+      <Tabs defaultValue="profile" dir={ar ? "rtl" : "ltr"}>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          <TabsTrigger value="profile">{ar ? "بيانات الفندق" : "Property profile"}</TabsTrigger>
+          <TabsTrigger value="buildings">{ar ? "المباني والأدوار" : "Buildings & floors"}</TabsTrigger>
+          <TabsTrigger value="types">{ar ? "أنواع الغرف" : "Room types"}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profile">
+          <section className="overflow-hidden rounded-xl border bg-card">
+            <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "البيانات الأساسية" : "Property details"}</h2></div>
+            <div className="grid gap-px bg-border sm:grid-cols-2">
+              <Detail label={ar ? "اسم الفندق" : "Property name"} value={text(profile.name)} />
+              <Detail label={ar ? "رمز العقار" : "Property code"} value={profile.code} />
+              <Detail label={ar ? "العنوان" : "Address"} value={text(profile.address)} />
+              <Detail label={ar ? "المنطقة الزمنية" : "Time zone"} value={profile.timeZone} />
+              <Detail label={ar ? "العملة المحاسبية" : "Accounting currency"} value={profile.currency} />
+              <Detail label={ar ? "بداية اليوم التشغيلي" : "Operating day start"} value={profile.operatingDayStart} />
+              <Detail label={ar ? "موعد الوصول المقترح" : "Illustrative check-in time"} value={profile.checkInTime} />
+              <Detail label={ar ? "موعد المغادرة المقترح" : "Illustrative check-out time"} value={profile.checkOutTime} />
+            </div>
+            <div className="flex items-start gap-2 border-t bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">
+              <Clock3 className="mt-1 size-4 shrink-0" aria-hidden="true" />
+              <p>{ar ? "المنطقة الزمنية والعملة ومواعيد الوصول والمغادرة وبداية اليوم التشغيلي قيم افتراضية للعرض فقط. يجب اعتمادها من الإدارة قبل استخدامها في الحجوزات أو الحسابات أو التقارير." : "Timezone, currency, arrival/departure times and operating-day start are illustrative defaults only. Management must approve them before they affect reservations, folios or reporting."}</p>
+            </div>
+          </section>
+        </TabsContent>
+
+        <TabsContent value="buildings">
+          <section className="overflow-hidden rounded-xl border bg-card">
+            <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "هيكل المباني والأدوار" : "Building & floor structure"}</h2></div>
+            <div className="grid gap-3 p-4 lg:grid-cols-2">
+              {sampleBuildings.map((building) => (
+                <article key={building.id} className="rounded-lg border p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><h3 className="font-semibold">{text(building.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{building.id}</p></div>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{building.floors.length} {ar ? "أدوار" : "floors"}</span>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {building.floors.map((floor) => <span key={floor} className="rounded-md border px-3 py-2 text-xs">{floor === 0 ? (ar ? "أرضي" : "Ground") : (ar ? "الدور" : "Floor")} {floor === 0 ? "" : floor}</span>)}
+                  </div>
+                </article>
+              ))}
+            </div>
+            <p className="border-t bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">{ar ? "المباني والأدوار هنا أمثلة فقط. التكوين الفعلي يجب أن يدعم أسماء ورموزًا قابلة للتخصيص، وترتيبًا واضحًا، وعدم تكرار رمز الغرفة داخل نطاق العقار." : "Buildings and floors are examples only. The real model should support configurable names/codes, explicit ordering and unique room identifiers within a property."}</p>
+          </section>
+        </TabsContent>
+
+        <TabsContent value="types">
+          <section className="overflow-hidden rounded-xl border bg-card">
+            <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "كتالوج أنواع الغرف" : "Room type catalogue"}</h2></div>
+            <div className="grid gap-3 p-4 md:grid-cols-2">
+              {sampleRoomTypes.map((type) => (
+                <article key={type.id} className="rounded-lg border p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{text(type.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{type.id}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{type.sampleCount} {ar ? "غرفة" : "sample rooms"}</span></div>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                    <div><p className="text-muted-foreground">{ar ? "السعة الأساسية" : "Base occupancy"}</p><p className="mt-1 font-medium">{type.baseOccupancy}</p></div>
+                    <div><p className="text-muted-foreground">{ar ? "الحد الأقصى" : "Maximum occupancy"}</p><p className="mt-1 font-medium">{type.maxOccupancy}</p></div>
+                    <div className="col-span-2"><p className="text-muted-foreground">{ar ? "ترتيب الأسرّة" : "Bed configuration"}</p><p className="mt-1 font-medium">{text(type.beds)}</p></div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">{type.amenities.map((amenity) => <span key={amenity} className="rounded-md border px-2 py-1 text-[10px] text-muted-foreground">{amenity}</span>)}</div>
+                </article>
+              ))}
+            </div>
+            <p className="border-t bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">{ar ? "لا توجد أسعار أو خطط أسعار نهائية هنا. نوع الغرفة يصف المنتج والسعة والتجهيزات؛ أما الأسعار والمواسم والقيود فتدار لاحقًا في وحدة الإيرادات." : "No final rates or rate plans are defined here. A room type describes the product, capacity and amenities; rates, seasons and restrictions belong to the revenue module."}</p>
+          </section>
+        </TabsContent>
+      </Tabs>
+
+      <p className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground">{ar ? "هذه شاشة قراءة فقط ببيانات تجريبية. لا يتم إنشاء مبانٍ أو غرف أو تعديل إعدادات حقيقية. يلزم اعتماد نموذج البيانات وسياسات التشغيل وواجهات API والصلاحيات على الخادم قبل تفعيل أي تعديل." : "Read-only sample screen. No real buildings, rooms or settings are created or changed. The data model, operating policies, APIs and server-side permissions must be approved before enabling mutations."}</p>
+    </div>
+  );
+}
+
+function Summary({ icon: Icon, label, value, hint }: { icon: typeof Building2; label: string; value: string; hint: string }) {
+  return <article className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-muted-foreground" aria-hidden="true" /></div><p className="mt-3 text-xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-muted-foreground">{hint}</p></article>;
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return <div className="bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-sm font-medium">{value}</p></div>;
+}
