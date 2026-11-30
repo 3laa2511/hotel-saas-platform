@@ -45,12 +45,12 @@ export function FolioCashieringPage() {
     const amountPiasters = Math.round(Number(amount) * 100);
     const validation = validatePaymentPreview({ amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName });
     if (validation) {
-      const errors: Record<string, string> = {
+      const errors: Record<"invalid_amount" | "exceeds_available" | "payer_required", string> = {
         invalid_amount: ar ? "أدخل مبلغًا صحيحًا أكبر من صفر." : "Enter a valid amount greater than zero.",
         exceeds_available: ar ? "المبلغ أكبر من المتبقي المتاح للتوزيع." : "Amount exceeds the unallocated folio balance.",
         payer_required: ar ? "أدخل اسم الشخص أو الشركة الدافعة." : "Enter the paying person or company name.",
       };
-      setMessage(errors[validation] ?? errors.invalid_amount);
+      setMessage(errors[validation]);
       setMessageType("error");
       return;
     }
