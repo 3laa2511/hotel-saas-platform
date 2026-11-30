@@ -157,6 +157,7 @@ function WorkspaceLanding({ workspace }: { workspace: WorkspaceKind }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{locale === "ar" ? "استكشف وحدات مساحة العمل" : "Explore workspace modules"}</p>
+        {workspace === "property" && <Link to="/operations" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">{locale === "ar" ? "فتح مركز العمليات" : "Open operations"}</Link>}
         <Link to="/administration" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">
           {locale === "ar" ? "فتح مركز الإدارة" : "Open administration"}
         </Link>
