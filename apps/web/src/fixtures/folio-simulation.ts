@@ -64,7 +64,7 @@ export function validatePaymentPreview(input: {
   availablePiasters: number;
   payerType: PayerType;
   payerName: string;
-}): string | null {
+}): "invalid_amount" | "exceeds_available" | "payer_required" | null {
   if (!Number.isSafeInteger(input.amountPiasters) || input.amountPiasters <= 0) return "invalid_amount";
   if (input.amountPiasters > input.availablePiasters) return "exceeds_available";
   if (input.payerType !== "guest" && input.payerName.trim().length < 2) return "payer_required";
