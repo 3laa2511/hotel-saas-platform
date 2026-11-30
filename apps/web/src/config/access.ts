@@ -1,44 +1,87 @@
-import type { ModuleKey, Role } from "@/types";
+import type { ModuleKey, Role, RoleDefinition } from "@/types";
 
 /**
- * UI PREVIEW ONLY. Which modules each role sees in the navigation.
- * This is a placeholder for backend-issued permissions and is not a security boundary.
+ * Configurable preview templates. These are illustrative role presets, not permission grants.
+ * A real account may have multiple assignments and scopes; the backend remains authoritative.
  */
-const ALL: readonly ModuleKey[] = [
-  "overview",
-  "reservations",
-  "frontDesk",
-  "rooms",
-  "housekeeping",
-  "maintenance",
-  "guestServices",
-  "folios",
-  "reports",
-  "settings",
+export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
+  { id: "platformSuperAdmin", name: { ar: "مشرف المنصة العام", en: "Platform Super Admin" }, workspace: "platform", scope: "platform", description: { ar: "إدارة الشركات والخصائص والدعم وسجل المنصة", en: "Platform companies, entitlements, support and audit" } },
+  { id: "companyOwner", name: { ar: "مالك الشركة / الإدارة التنفيذية", en: "Company Owner / Executive" }, workspace: "company", scope: "company", description: { ar: "نظرة شاملة على محفظة الفنادق والأداء", en: "Company portfolio and executive performance" } },
+  { id: "headOfficeAdmin", name: { ar: "مسؤول الإدارة المركزية", en: "Head Office Administrator" }, workspace: "company", scope: "company", description: { ar: "إدارة الإدارات المركزية والأشخاص والسياسات", en: "Central departments, people and policies" } },
+  { id: "operationsDirector", name: { ar: "مدير العمليات / المدير الإقليمي", en: "Operations Director / Regional Manager" }, workspace: "company", scope: "group", description: { ar: "متابعة تشغيل مجموعة فنادق أو منطقة", en: "Operations across a configured group or region" } },
+  { id: "financeDirector", name: { ar: "مدير المالية / المحاسب", en: "Finance Director / Accountant" }, workspace: "company", scope: "company", description: { ar: "المالية والتقارير على النطاق المعيّن", en: "Finance and reporting within assigned scope" } },
+  { id: "hrManager", name: { ar: "مدير الموارد البشرية / مسؤول HR", en: "HR Manager / Officer" }, workspace: "company", scope: "company", description: { ar: "ملفات الموظفين والهيكل والموارد البشرية", en: "Employee records, organization and HR" } },
+  { id: "revenueManager", name: { ar: "مدير الإيرادات والحجوزات", en: "Revenue / Reservations Manager" }, workspace: "property", scope: "property", description: { ar: "الحجوزات والأسعار والإيرادات", en: "Reservations, rates and revenue" } },
+  { id: "propertyManager", name: { ar: "مدير الفندق العام", en: "Property General Manager" }, workspace: "property", scope: "property", description: { ar: "إدارة الفندق ومتابعة جميع الإدارات", en: "Property-wide operations and departments" } },
+  { id: "frontDeskManager", name: { ar: "مدير الاستقبال", en: "Front Office Manager" }, workspace: "property", scope: "department", description: { ar: "إدارة فريق الاستقبال ومهامه", en: "Front office team and workflows" } },
+  { id: "frontDesk", name: { ar: "موظف الاستقبال", en: "Receptionist" }, workspace: "property", scope: "department", description: { ar: "مهام الاستقبال اليومية", en: "Daily front desk tasks" } },
+  { id: "housekeepingManager", name: { ar: "مدير التدبير الفندقي", en: "Housekeeping Manager" }, workspace: "property", scope: "department", description: { ar: "توزيع مهام الغرف ومراقبة الجودة", en: "Room assignments and quality checks" } },
+  { id: "housekeeping", name: { ar: "موظف التدبير الفندقي", en: "Housekeeping Staff" }, workspace: "property", scope: "department", description: { ar: "قائمة مهام التنظيف المسندة", en: "Assigned cleaning tasks" } },
+  { id: "maintenanceManager", name: { ar: "مدير الصيانة", en: "Maintenance Manager" }, workspace: "property", scope: "department", description: { ar: "إدارة البلاغات وأوامر العمل", en: "Maintenance reports and work orders" } },
+  { id: "maintenance", name: { ar: "فني الصيانة", en: "Maintenance Technician" }, workspace: "property", scope: "self", description: { ar: "أوامر العمل المسندة للفني", en: "Work orders assigned to the technician" } },
+  { id: "foodBeverageManager", name: { ar: "مدير الأغذية والمشروبات", en: "F&B Manager" }, workspace: "property", scope: "department", description: { ar: "المنافذ والمطابخ وخدمة الغرف", en: "Outlets, kitchens and room service" } },
+  { id: "foodBeverageStaff", name: { ar: "موظف الأغذية والمشروبات", en: "F&B Staff" }, workspace: "property", scope: "department", description: { ar: "المهام اليومية للمنافذ", en: "Daily outlet tasks" } },
+  { id: "inventoryManager", name: { ar: "مدير المخازن والمخزون", en: "Store / Inventory Manager" }, workspace: "property", scope: "property", description: { ar: "المخازن والأصناف وحركة المخزون", en: "Stores, items and inventory movement" } },
+  { id: "guestRelations", name: { ar: "المبيعات وعلاقات الضيوف", en: "Sales / Guest Relations / Support" }, workspace: "property", scope: "department", description: { ar: "علاقات الضيوف والدعم والمبيعات", en: "Guest relations, support and sales" } },
+  { id: "internalAuditor", name: { ar: "مراجع داخلي / اطلاع فقط", en: "Internal Auditor / Read-only Reviewer" }, workspace: "company", scope: "company", description: { ar: "مراجعة السجلات والتقارير دون تنفيذ", en: "Review records and reports without execution" } },
+  { id: "employee", name: { ar: "بوابة الموظف الذاتية", en: "Employee Self-service" }, workspace: "employee", scope: "self", description: { ar: "الملف الشخصي والطلبات والورديات", en: "Personal profile, requests and shifts" } },
+  { id: "guest", name: { ar: "بوابة النزيل", en: "Guest Portal" }, workspace: "guest", scope: "guest", description: { ar: "الإقامة والخدمات والطلبات الخاصة بالنزيل", en: "Stay details, services and guest requests" } },
+  { id: "ownerInvestor", name: { ar: "المالك / المستثمر / مجلس الإدارة", en: "Owner / Investor / Board" }, workspace: "owner", scope: "owner", description: { ar: "تقارير المحفظة والأداء المصرح به", en: "Authorized portfolio and performance reports" } },
 ];
 
-export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
-  platformSuperAdmin: ALL,
-  companyAdmin: ALL,
-  propertyManager: ALL,
+const ALL: readonly ModuleKey[] = ["overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "folios", "reports", "settings"];
+const PROPERTY_LEAD: readonly ModuleKey[] = ALL;
+const COMPANY_LEAD: readonly ModuleKey[] = ["overview", "reports", "reservations", "folios", "settings"];
+const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
+  frontDeskManager: ["overview", "reservations", "frontDesk", "rooms", "guestServices", "folios"],
   frontDesk: ["overview", "reservations", "frontDesk", "rooms", "guestServices", "folios"],
-  housekeeping: ["overview", "rooms", "housekeeping", "guestServices"],
+  housekeepingManager: ["overview", "rooms", "housekeeping", "guestServices"],
+  housekeeping: ["overview", "rooms", "housekeeping"],
+  maintenanceManager: ["overview", "rooms", "maintenance", "guestServices"],
   maintenance: ["overview", "rooms", "maintenance"],
-  finance: ["overview", "reservations", "folios", "reports"],
+  foodBeverageManager: ["overview", "guestServices", "folios", "reports"],
+  foodBeverageStaff: ["overview", "guestServices"],
+  inventoryManager: ["overview", "reports", "settings"],
+  guestRelations: ["overview", "reservations", "guestServices", "reports"],
 };
 
-/** The modules pinned to the phone's bottom bar for each role (task-first, at most four). */
-export const ROLE_MOBILE_PRIMARY: Record<Role, readonly ModuleKey[]> = {
-  platformSuperAdmin: ["overview", "reports", "reservations", "settings"],
-  companyAdmin: ["overview", "reports", "reservations", "folios"],
-  propertyManager: ["overview", "frontDesk", "housekeeping", "reports"],
-  frontDesk: ["frontDesk", "reservations", "rooms", "guestServices"],
-  housekeeping: ["housekeeping", "rooms", "guestServices", "overview"],
-  maintenance: ["maintenance", "rooms", "overview"],
-  finance: ["folios", "reports", "reservations", "overview"],
+export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
+  platformSuperAdmin: ["overview", "reports", "settings"],
+  companyOwner: COMPANY_LEAD,
+  headOfficeAdmin: ["overview", "reservations", "folios", "reports", "settings"],
+  operationsDirector: ["overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports"],
+  financeDirector: ["overview", "reservations", "folios", "reports"],
+  hrManager: ["overview", "reports", "settings"],
+  revenueManager: ["overview", "reservations", "folios", "reports"],
+  propertyManager: PROPERTY_LEAD,
+  frontDeskManager: DEPARTMENT.frontDeskManager,
+  frontDesk: DEPARTMENT.frontDesk,
+  housekeepingManager: DEPARTMENT.housekeepingManager,
+  housekeeping: DEPARTMENT.housekeeping,
+  maintenanceManager: DEPARTMENT.maintenanceManager,
+  maintenance: DEPARTMENT.maintenance,
+  foodBeverageManager: DEPARTMENT.foodBeverageManager,
+  foodBeverageStaff: DEPARTMENT.foodBeverageStaff,
+  inventoryManager: DEPARTMENT.inventoryManager,
+  guestRelations: DEPARTMENT.guestRelations,
+  internalAuditor: ["overview", "reservations", "folios", "reports"],
+  employee: ["overview", "guestServices"],
+  guest: ["overview", "guestServices", "reservations"],
+  ownerInvestor: ["overview", "reports"],
 };
+
+/** Four or fewer phone shortcuts; all entries must remain within the role's preview navigation. */
+export const ROLE_MOBILE_PRIMARY: Record<Role, readonly ModuleKey[]> = Object.fromEntries(
+  Object.entries(ROLE_MODULE_ACCESS).map(([role, modules]) => [role, modules.slice(0, 4)]),
+) as Record<Role, readonly ModuleKey[]>;
 
 export const DEFAULT_PREVIEW_ROLE: Role = "propertyManager";
+
+export function getRoleDefinition(role: Role): RoleDefinition {
+  const definition = ROLE_DEFINITIONS.find((item) => item.id === role);
+  if (!definition) throw new Error(`Unknown preview role: ${role}`);
+  return definition;
+}
 
 export function canAccessModule(role: Role, module: ModuleKey): boolean {
   return ROLE_MODULE_ACCESS[role].includes(module);
