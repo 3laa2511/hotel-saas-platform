@@ -86,7 +86,7 @@ export const en: Messages = {
       overview: "Overview",
     },
     moduleSummaries: {
-      platformControl: "Company lifecycle, entitlements and subscription limits at platform level.",
+      platformControl: "Company and property lifecycle, evaluation, entitlements, support access and audit at platform level.",
       companyPortfolio: "Manage and monitor the company and property portfolio.",
       peopleAccess: "Login identities, employees, assignments and access scopes.",
       centralDepartments: "Finance, HR, procurement and shared services.",
