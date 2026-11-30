@@ -33,7 +33,7 @@ type Draft = ReturnType<typeof emptyDraft>;
 
 function PropertyPortfolioPage() {
   const { locale } = usePreferences();
-  const { workspace, canAccess } = useWorkspace();
+  const { workspace, canAccess, previewRole } = useWorkspace();
   const ar = locale === "ar";
   const [properties, setProperties] = useState<PortfolioProperty[]>(createSamplePortfolio());
   const [selectedId, setSelectedId] = useState("PILOT-01");
@@ -43,7 +43,7 @@ function PropertyPortfolioPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
-  const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector"].includes(useWorkspace().previewRole);
+  const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector"].includes(previewRole);
   const allowed = ["platform", "company", "owner"].includes(workspace) && canAccess("companyPortfolio");
   const selected = properties.find((property) => property.id === selectedId) ?? properties[0];
   const text = (value: { ar: string; en: string }) => value[locale];
@@ -85,7 +85,7 @@ function PropertyPortfolioPage() {
     const number = (value: string) => Math.max(0, Number.parseInt(value, 10) || 0);
     const property: PortfolioProperty = {
       id: code, code, name: { ar: draft.name.trim(), en: draft.name.trim() },
-      city: { ar: draft.city.trim(), en: draft.city.trim() }, groupName: draft.groupName.trim() || undefined,
+      city: { ar: draft.city.trim(), en: draft.city.trim() }, ...(draft.groupName.trim() ? { groupName: draft.groupName.trim() } : {}),
       accommodationType: draft.accommodationType, status: "configuring", currency: draft.currency,
       timeZone: draft.timeZone, buildings: number(draft.buildings), units: number(draft.units),
       rooms: number(draft.rooms), beds: number(draft.beds),

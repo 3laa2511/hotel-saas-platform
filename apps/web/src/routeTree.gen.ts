@@ -227,6 +227,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/ui-states'
     | '/platform-control'
+    | '/property-portfolio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -246,6 +247,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   UiStatesRoute: typeof UiStatesRoute
   PlatformControlRoute: typeof PlatformControlRoute
+  PropertyPortfolioRoute: typeof PropertyPortfolioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -360,6 +362,13 @@ declare module '@tanstack/react-router' {
       path: '/platform-control'
       fullPath: '/platform-control'
       preLoaderRoute: typeof PlatformControlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/property-portfolio': {
+      id: '/property-portfolio'
+      path: '/property-portfolio'
+      fullPath: '/property-portfolio'
+      preLoaderRoute: typeof PropertyPortfolioRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
