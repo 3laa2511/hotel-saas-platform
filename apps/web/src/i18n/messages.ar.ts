@@ -39,7 +39,6 @@ export const ar = {
       finance: "المالية والأداء",
       governance: "الحوكمة والإعدادات",
 
-      finance: "المالية والتقارير",
       administration: "الإدارة",
     },
     status: {
@@ -86,15 +85,6 @@ export const ar = {
       privacy: "الخصوصية وحماية البيانات",
       documents: "المستندات والسجلات",
       overview: "نظرة عامة",
-      reservations: "الحجوزات",
-      frontDesk: "الاستقبال",
-      rooms: "الغرف",
-      housekeeping: "التدبير الفندقي",
-      maintenance: "الصيانة",
-      guestServices: "خدمات الضيوف",
-      folios: "الفواتير والصندوق",
-      reports: "التقارير",
-      settings: "إعدادات الفندق",
     },
     moduleSummaries: {
       platformControl: "إدارة دورة حياة الشركات والخصائص وحدود الاشتراك على مستوى المنصة.",

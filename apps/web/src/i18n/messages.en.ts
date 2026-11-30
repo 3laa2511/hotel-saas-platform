@@ -40,7 +40,6 @@ export const en: Messages = {
       finance: "Finance & Performance",
       governance: "Governance & Settings",
 
-      finance: "Finance & insight",
       administration: "Administration",
     },
     status: {
@@ -87,15 +86,6 @@ export const en: Messages = {
       privacy: "Privacy & Data Protection",
       documents: "Documents & Records",
       overview: "Overview",
-      reservations: "Reservations",
-      frontDesk: "Front Desk",
-      rooms: "Rooms",
-      housekeeping: "Housekeeping",
-      maintenance: "Maintenance",
-      guestServices: "Guest Services",
-      folios: "Folios & Cashiering",
-      reports: "Reports",
-      settings: "Property Settings",
     },
     moduleSummaries: {
       platformControl: "Company lifecycle, entitlements and subscription limits at platform level.",
