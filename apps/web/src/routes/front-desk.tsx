@@ -1,13 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ModulePage } from "@/components/common/module-page";
+import { PropertyOperationsPage } from "@/components/property/property-operations-page";
 import { moduleHead } from "@/config/head";
 
 export const Route = createFileRoute("/front-desk")({
   head: () => moduleHead("frontDesk"),
-  component: FrontDeskPage,
+  component: () => <PropertyOperationsPage moduleKey="frontDesk" />,
 });
-
-function FrontDeskPage() {
-  return <ModulePage moduleKey="frontDesk" />;
-}
