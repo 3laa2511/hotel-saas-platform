@@ -48,7 +48,7 @@ export const en: Messages = {
     modules: {
       platformControl: "Platform Control",
       companyPortfolio: "Company & Property Lifecycle",
-      peopleAccess: "People & Access",
+      peopleAccess: "People, Accounts & Access",
       centralDepartments: "Organization & Departments",
       approvals: "Approvals & Delegations",
       hr: "Human Resources",
@@ -88,7 +88,7 @@ export const en: Messages = {
     moduleSummaries: {
       platformControl: "Company and property lifecycle, evaluation, entitlements, support access and audit at platform level.",
       companyPortfolio: "Manage and monitor the company and property portfolio.",
-      peopleAccess: "Login identities, employees, assignments and access scopes.",
+      peopleAccess: "Employee records, login identities, role assignments and access scopes.",
       centralDepartments: "Central templates, property teams, shared services and reporting lines.",
       approvals: "Approval routes, authority limits and delegations.",
       hr: "Employee records, organization and core HR workflows.",

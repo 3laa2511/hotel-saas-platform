@@ -24,6 +24,7 @@ import { Route as PropertyPortfolioRouteImport } from './routes/property-portfol
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as OrganizationStructureRouteImport } from './routes/organization-structure'
+import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
@@ -103,6 +104,11 @@ const OrganizationStructureRoute = OrganizationStructureRouteImport.update({
   path: '/organization-structure',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PeopleAccessRoute = PeopleAccessRouteImport.update({
+  id: '/people-access',
+  path: '/people-access',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoomsRoute = RoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/platform-control': typeof PlatformControlRoute
   '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
+  '/people-access': typeof PeopleAccessRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/platform-control': typeof PlatformControlRoute
   '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
+  '/people-access': typeof PeopleAccessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/platform-control': typeof PlatformControlRoute
   '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
+  '/people-access': typeof PeopleAccessRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/platform-control'
     | '/property-portfolio'
     | '/organization-structure'
+    | '/people-access'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/platform-control'
     | '/property-portfolio'
     | '/organization-structure'
+    | '/people-access'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -262,6 +273,7 @@ export interface RootRouteChildren {
   PlatformControlRoute: typeof PlatformControlRoute
   PropertyPortfolioRoute: typeof PropertyPortfolioRoute
   OrganizationStructureRoute: typeof OrganizationStructureRoute
+  PeopleAccessRoute: typeof PeopleAccessRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -392,6 +404,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrganizationStructureRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/people-access': {
+      id: '/people-access'
+      path: '/people-access'
+      fullPath: '/people-access'
+      preLoaderRoute: typeof PeopleAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -414,6 +433,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlatformControlRoute: PlatformControlRoute,
   PropertyPortfolioRoute: PropertyPortfolioRoute,
   OrganizationStructureRoute: OrganizationStructureRoute,
+  PeopleAccessRoute: PeopleAccessRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
