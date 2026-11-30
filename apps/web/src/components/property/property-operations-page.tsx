@@ -9,9 +9,10 @@ import type { ModuleKey } from "@/types";
 
 type Copy = { title: string; description: string; label: string; value: string; note: string };
 type Row = { id: string; cells: string[]; status: string };
+type PropertyScreenKey = "settings" | "rooms" | "reservations" | "frontDesk" | "folios";
 type Screen = { title: string; description: string; metrics: Copy[]; tableTitle: string; columns: string[]; rows: Row[]; note: string };
 
-const screens: Record<ModuleKey, { ar: Screen; en: Screen }> = {
+const screens: Record<PropertyScreenKey, { ar: Screen; en: Screen }> = {
   overview: {
     ar: { title: "نظرة عامة", description: "ملخص تشغيل الفندق.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
     en: { title: "Overview", description: "Property operations summary.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
@@ -197,16 +198,12 @@ const screens: Record<ModuleKey, { ar: Screen; en: Screen }> = {
       ],
       note: "Partial collection example: EGP 3,000 cash + EGP 2,000 card = EGP 5,000 collected, leaving EGP 3,450 due. A payer may differ from the guest and tender may be split across actual methods. Remote online gateway is out of initial scope; no payment is recorded here.",
     },
-    housekeeping: { title: "Housekeeping", description: "Housekeeping module.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
-    maintenance: { title: "Maintenance", description: "Maintenance module.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
-    guestServices: { title: "Guest Services", description: "Guest services module.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
-    reports: { title: "Reports", description: "Reports module.", metrics: [], tableTitle: "", columns: [], rows: [], note: "" },
   },
 };
 
 const iconMap = [Building2, BedDouble, CalendarCheck, DoorOpen, ReceiptText, Users, CreditCard, ClipboardCheck, ShieldCheck];
 
-export function PropertyOperationsPage({ moduleKey }: { moduleKey: ModuleKey }) {
+export function PropertyOperationsPage({ moduleKey }: { moduleKey: PropertyScreenKey }) {
   const { locale } = usePreferences();
   const { canAccess } = useWorkspace();
   const ar = locale === "ar";
