@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Clock3, Search, Wrench } from "lucide-react";
+import { Search, Wrench } from "lucide-react";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
