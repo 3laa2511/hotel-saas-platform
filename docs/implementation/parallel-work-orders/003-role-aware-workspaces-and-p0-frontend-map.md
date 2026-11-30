@@ -142,3 +142,12 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - [ ] Unit tests cover access-preview and workspace navigation.
 - [ ] Lint, typecheck, tests, and Vercel-target production build pass.
 - [ ] No changes to `main`, production Supabase, or live property operations.
+
+## Progress update — property operations workspace slice
+
+- Added `apps/web/src/routes/operations.tsx` as a localized, responsive property operations preview with four areas: room status, reservations, front desk queue, and guest folios/cashiering.
+- Added a property-workspace entry link from the workspace landing dashboard in `apps/web/src/routes/index.tsx`.
+- The screen uses illustrative fixtures only. It does not create or update reservations, assign rooms, check guests in/out, post folio charges, or record payments.
+- Folio presentation reflects the approved design constraints: combined guest folio, partial payments, split tender, third-party payer attribution, and no online gateway in the initial release.
+- Validation is pending. A fresh Vercel sandbox could not be provisioned from the private GitHub source (Vercel API returned `bad_request`); the previous validation sandbox has no resumable snapshot. Therefore no lint, typecheck, test, build, or browser verification is claimed for this slice.
+- This work order remains in progress; the broader P0 route map and backend/API contracts are not complete.
