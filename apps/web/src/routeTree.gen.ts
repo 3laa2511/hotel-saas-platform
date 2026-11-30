@@ -98,8 +98,6 @@ export interface FileRoutesByFullPath {
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
   '/operations': typeof OperationsRoute
-  '/operations': typeof OperationsRoute
-  '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
   '/rooms': typeof RoomsRoute
@@ -114,6 +112,7 @@ export interface FileRoutesByTo {
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
   '/rooms': typeof RoomsRoute
@@ -121,14 +120,15 @@ export interface FileRoutesByTo {
   '/ui-states': typeof UiStatesRoute
 }
 export interface FileRoutesById {
-  '/administration': typeof AdministrationRoute
   __root__: typeof rootRouteImport
+  '/administration': typeof AdministrationRoute
   '/': typeof IndexRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
   '/rooms': typeof RoomsRoute
@@ -146,8 +146,6 @@ export interface FileRouteTypes {
     | '/housekeeping'
     | '/maintenance'
     | '/operations'
-    | '/operations'
-    | '/operations'
     | '/reports'
     | '/reservations'
     | '/rooms'
@@ -162,6 +160,7 @@ export interface FileRouteTypes {
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/operations'
     | '/reports'
     | '/reservations'
     | '/rooms'
@@ -176,6 +175,7 @@ export interface FileRouteTypes {
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/operations'
     | '/reports'
     | '/reservations'
     | '/rooms'
