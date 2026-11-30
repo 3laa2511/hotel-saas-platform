@@ -133,6 +133,7 @@ export interface FileRoutesByTo {
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
+  '/platform-control': typeof PlatformControlRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -150,6 +151,7 @@ export interface FileRoutesById {
   '/rooms': typeof RoomsRoute
   '/settings': typeof SettingsRoute
   '/ui-states': typeof UiStatesRoute
+  '/platform-control': typeof PlatformControlRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -201,6 +203,7 @@ export interface FileRouteTypes {
     | '/rooms'
     | '/settings'
     | '/ui-states'
+    | '/platform-control'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -319,6 +322,13 @@ declare module '@tanstack/react-router' {
       path: '/ui-states'
       fullPath: '/ui-states'
       preLoaderRoute: typeof UiStatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform-control': {
+      id: '/platform-control'
+      path: '/platform-control'
+      fullPath: '/platform-control'
+      preLoaderRoute: typeof PlatformControlRouteImport
       parentRoute: typeof rootRouteImport
     }
   }

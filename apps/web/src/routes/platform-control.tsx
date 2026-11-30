@@ -76,10 +76,6 @@ function PlatformControlPage() {
   const [companyQuery, setCompanyQuery] = useState("");
   const ar = locale === "ar";
 
-  if (workspace !== "platform" || !canAccess("platformControl")) {
-    return <div className="panel"><PermissionDenied /></div>;
-  }
-
   const filteredCompanies = useMemo(() => {
     const query = companyQuery.trim().toLocaleLowerCase();
     if (!query) return companies;
@@ -87,6 +83,10 @@ function PlatformControlPage() {
       [company.id, company.name, company.nameEn].some((value) => value.toLocaleLowerCase().includes(query)),
     );
   }, [companyQuery]);
+
+  if (workspace !== "platform" || !canAccess("platformControl")) {
+    return <div className="panel"><PermissionDenied /></div>;
+  }
 
   const status = (value: string) => (
     <Badge variant="outline" className="whitespace-nowrap">{value}</Badge>
