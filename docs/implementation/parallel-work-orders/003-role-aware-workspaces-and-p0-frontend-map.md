@@ -1,6 +1,6 @@
 # Implementation 003 — Complete role-aware workspaces and P0 frontend map
 
-- **Status:** In progress — first role/workspace foundation implemented; P0 route coverage and final review remain
+- **Status:** In progress — role/workspace foundation and administration screen foundation implemented; remaining P0 coverage and browser review remain
 - **Branch:** `feat/mvp-foundation`
 - **Depends on:** Accepted ADR-0001, imported Lovable frontend, frontend scope gap audit
 - **Scope:** Frontend information architecture and screen foundations only. No real authentication or backend implementation.
@@ -32,6 +32,25 @@
 - Add explicit employee-record versus login-account/role-assignment UI models and foundations.
 - Add tests for route coverage and denied/unavailable states, then perform responsive/browser review.
 - Keep preview roles non-authoritative; backend authentication and authorization remain out of scope.
+
+## Second implementation slice — administration foundations
+
+- Added a dedicated `/administration` route with workspace-aware tabs for properties, company/central administration, platform activation/support, employee directory, and role assignments.
+- Added explicit sample property, company/activation/support, employee, and role-assignment records; every record is marked as illustrative and non-live.
+- Added employee directory messaging that employee records do not automatically create login accounts.
+- Added visible distinction between employee records and login accounts/role assignments.
+- Added clear no-op states: this screen does not create records, activate subscriptions, or grant permissions; backend APIs and server-side authorization are required.
+- Linked non-property workspace landing pages to the administration foundation.
+
+### Second-slice validation
+
+- `bun install --frozen-lockfile`: passed.
+- `bun run lint`: passed.
+- `bun run typecheck`: passed.
+- `bun run test`: passed (3 test files, 8 tests).
+- `VERCEL=1 bun run build`: passed.
+- Build generated the TanStack route tree; the sandbox working tree remained clean after validation.
+- No browser E2E, GitHub Actions run, production deployment, or live integration was performed.
 
 ## Source of truth
 
