@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, GitBranch, Network, Plus, ShieldCheck, Users, Workflow } from "lucide-react";
+import { Building2, Network, Plus, ShieldCheck, Workflow } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -48,7 +48,6 @@ function OrganizationStructurePage() {
   const canManage = ["companyOwner", "headOfficeAdmin", "operationsDirector"].includes(previewRole);
   const allowed = workspace === "company" && canAccess("centralDepartments");
   const selected = departments.find((item) => item.id === selectedId);
-  const property = seed.properties.find((item) => item.id === propertyId);
   const t = (value: { ar: string; en: string }) => value[locale];
   const visibleDepartments = useMemo(() => departments.filter((item) =>
     (scopeFilter === "all" || item.scope === scopeFilter) &&

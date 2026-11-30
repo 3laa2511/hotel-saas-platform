@@ -43,7 +43,7 @@ export function createOrganizationFixture() {
   const local = (id: string, propertyId: string, templateId: string, code: string, manager: string, functionalReportsTo?: string): OrganizationDepartment => {
     const template = DEPARTMENT_TEMPLATES.find((item) => item.id === templateId)!;
     const property = properties.find((item) => item.id === propertyId)!;
-    return { id, code, templateId, scope: "property", name: template.name, propertyId, groupName: property.groupName, status: "active", deliveryModel: "local", manager, administrativeReportsTo: "Property General Manager", ...(functionalReportsTo ? { functionalReportsTo } : {}) };
+    return { id, code, templateId, scope: "property", name: template.name, propertyId, ...(property.groupName ? { groupName: property.groupName } : {}), status: "active", deliveryModel: "local", manager, administrativeReportsTo: "Property General Manager", ...(functionalReportsTo ? { functionalReportsTo } : {}) };
   };
   const departments = [
     central("HQ-FIN", "finance", "HQ-FIN", "Finance Director"),
