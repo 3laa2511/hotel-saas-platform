@@ -249,3 +249,13 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Drawer arithmetic uses integer piasters. Only received cash tender contributes to drawer receipts; card POS and pending bank/Instapay transfers are excluded. Cash payouts/refunds, real drawer hardware, bank/POS integrations, and persisted shift records remain out of scope pending backend contracts and approval.
 - Added pure calculation and validation tests for cash-only inclusion, safe deposits, over/short variance, EGP-to-piaster parsing, and close guards.
 - The route reuses the folio permission boundary and is preview-only; no financial close or real cash movement is recorded.
+
+
+## Progress update — operations and finance reporting preview
+
+- Replaced the Reports placeholder with a bilingual, responsive dashboard covering room inventory/occupancy, housekeeping status, maintenance exceptions, folio charges, received collections by payment method, balance due, and cashier shift reconciliation.
+- Added pure report builders derived from existing room, folio and cashier-shift fixtures. Financial amounts remain integer piasters until display formatting.
+- The dashboard labels the dataset as sample-only, explains that the current snapshot covers one pilot property, and explicitly defers date-range filtering, export, multi-property aggregation and database-backed reporting.
+- Added unit tests for room-count reconciliation, sample occupancy, folio collection totals, payment-method separation and cash drawer reconciliation.
+- Reports navigation is now marked available as a preview screen. No real financial statements, audit-grade reporting, scheduled reports, exports, or server authorization are claimed.
+- Automated validation was interrupted when the Vercel validation sandbox stopped during ESLint. Dependency installation had passed; lint/typecheck/tests/build have not yet completed for this reporting slice.

@@ -44,7 +44,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "maintenance", to: "/maintenance", icon: Wrench, group: "operations", status: "available" },
   { key: "guestServices", to: "/guest-services", icon: ConciergeBell, group: "operations", status: "available" },
   { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", status: "available" },
-  { key: "reports", to: "/reports", icon: BarChart3, group: "finance", status: "planned" },
+  { key: "reports", to: "/reports", icon: BarChart3, group: "finance", status: "available" },
   { key: "settings", to: "/settings", icon: Settings2, group: "administration", status: "available" },
 ];
 
