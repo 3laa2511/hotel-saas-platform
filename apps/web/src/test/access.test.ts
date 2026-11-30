@@ -55,6 +55,6 @@ describe("role and workspace preview model", () => {
     for (const key of ["housekeeping", "maintenance", "guestServices"] as const) {
       expect(MODULES.find((module) => module.key === key)?.status).toBe("available");
     }
-    expect(MODULES.find((module) => module.key === "reports")?.status).toBe("planned");
+    expect(MODULES.find((module) => module.key === "reports")?.status).toBe("available");
   });
 });
