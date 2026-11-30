@@ -1,9 +1,37 @@
 # Implementation 003 — Complete role-aware workspaces and P0 frontend map
 
-- **Status:** Ready
+- **Status:** In progress — first role/workspace foundation implemented; P0 route coverage and final review remain
 - **Branch:** `feat/mvp-foundation`
 - **Depends on:** Accepted ADR-0001, imported Lovable frontend, frontend scope gap audit
 - **Scope:** Frontend information architecture and screen foundations only. No real authentication or backend implementation.
+
+## Implementation progress
+
+### Completed in the first vertical slice
+
+- Expanded the preview catalogue to 22 role templates spanning platform, company/head office, property departments, employee self-service, guest, and owner/investor.
+- Added typed workspace and scope models: platform, company, group/region, property, department, self, guest, and owner.
+- Replaced shared admin navigation assumptions with differentiated role-specific preview module sets and mobile shortcuts.
+- Updated role preview labels to use bilingual role definitions rather than the former seven-role translation map.
+- Added distinct Arabic/English landing dashboards for Platform, Company/Head Office, Employee, Guest, and Owner/Investor; property operations retains the existing dashboard.
+- Landing cards are explicitly marked not connected and do not claim real operational data or successful actions.
+- Added tests for role catalogue completeness, workspace/scope coverage, role navigation differentiation, and mobile navigation invariants.
+
+### Validation evidence
+
+- `bun install --frozen-lockfile`: passed in isolated Vercel sandbox.
+- `bun run lint`: passed with existing non-blocking React Fast Refresh warnings.
+- `bun run typecheck`: passed.
+- `bun run test`: 3 test files, 8 tests passed.
+- `VERCEL=1 bun run build`: passed; existing chunk-size warning remains.
+- No browser end-to-end test, GitHub Actions run, production deployment, authentication, or backend integration was performed.
+
+### Remaining in this work order
+
+- Add route foundations for the full P0 screen list, including Platform Overview, Companies & Properties, Activation & Trial, Entitlements, Support Access, Platform Audit, Company Portfolio, Central Departments, People & Access, Employee Directory, Role Assignments, Property Setup, Accommodation & Rooms, Reservations, Front Desk, Folios & Cashiering, Housekeeping, Maintenance, Guest Services, and Reports.
+- Add explicit employee-record versus login-account/role-assignment UI models and foundations.
+- Add tests for route coverage and denied/unavailable states, then perform responsive/browser review.
+- Keep preview roles non-authoritative; backend authentication and authorization remain out of scope.
 
 ## Source of truth
 
