@@ -3,7 +3,7 @@
 - **Audit date:** 2026-12-01
 - **Repository:** `3laa2511/hotel-saas-platform`
 - **Audited branch:** `feat/mvp-foundation`
-- **Audited commit:** `0f45cc9258697d82bb3fb321d192425d12cf6081`
+- **Audited commit:** `9a70c14d67cf5e129a52b3d578564c6a48d65b78`
 - **Product baseline:** approved decision catalogue `docs/decisions/0001–0130` and `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
 - **Scope:** frontend coverage only. No backend implementation, database integration, production migration, deployment, or live hotel operation is authorized by this audit.
 
@@ -11,7 +11,7 @@
 
 **The frontend is a meaningful MVP preview foundation, but it does not yet cover the full approved hotel platform. It is not ready to be declared frontend-complete, and backend work must remain blocked.**
 
-The current implementation has a responsive Arabic/English shell, RTL/LTR support, six workspace previews, 22 role templates, and working sample-data screens for core property workflows. The latest CI run for this exact commit succeeded.
+The current implementation has a responsive Arabic/English shell, RTL/LTR support, six workspace previews, 22 role templates, platform control-plane and company/property lifecycle previews, a multi-property portfolio/onboarding preview, and sample-data screens for core property workflows. The latest CI run for this exact commit succeeded.
 
 However, most business flows are still fixture-backed simulations. There is no authenticated identity, server-enforced authorization, persistent application API, database schema/migrations, or live business transaction. The majority of the approved platform catalogue is not represented by functional screens. A route, menu entry, role label, planning document, or sample dashboard is not evidence that the underlying capability is implemented.
 
@@ -25,10 +25,10 @@ Repository inventory at the audited commit:
 
 | Evidence | Observed |
 |---|---:|
-| Total Git tree entries | 376 |
-| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 152 |
-| File-based route modules | 15 |
-| Automated frontend test files | 10 |
+| Total Git tree entries | 384 |
+| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 159 |
+| File-based route modules | 18 |
+| Automated frontend test files | 12 |
 | Decision markdown files | 130 |
 | Unique decision numbers represented | 129 |
 | Backend/API/database/migration source paths | 0 |
@@ -54,7 +54,7 @@ No frontend item in this audit is labelled **live/production complete**. That st
 | Arabic and English catalogues | Present — preview | RTL/LTR configuration and localization tests exist |
 | Theme and user preferences | Present — preview | Client-side preference state only |
 | Global search and notifications | Partial | Shell controls and sample notifications; no cross-module server search or notification service |
-| Property selector | Partial | One demo property context; not a real multi-property authorization context |
+| Property selector | Partial | Portfolio now contains multiple sample properties, but the top-bar selector and active property scope are not connected to a real portfolio or authorization context |
 | Loading, empty, error, permission-denied and coming-soon primitives | Present — UI primitives | Shared state components exist; route-by-route completeness still needs verification |
 | Audit trail and immutable business history | Absent | No server-backed audit log |
 | Actual sign-in, MFA, session management, account recovery | Absent | Role selector is explicitly preview-only |
@@ -64,7 +64,10 @@ No frontend item in this audit is labelled **live/production complete**. That st
 | Route / area | Current coverage | What exists | What remains missing |
 |---|---|---|---|
 | `/` Overview | Partial | Property dashboard and distinct landing copy for platform/company/employee/guest/owner previews | Real portfolio/platform metrics, role-specific live data, drill-down and action workflows |
-| `/administration` | Partial | Sample company/property/employee/assignment/platform records | Provisioning, company lifecycle, departments, account invitations, role assignment, policy and audit workflows |
+| `/administration` | Partial | Sample company/property/employee/assignment/platform records | Provisioning, central departments, account invitations, role assignment, policy and audit workflows |
+| `/platform-control` | Present — preview | Platform company/property control plane, trial/grace and entitlement previews, support-access request and illustrative audit events | No persisted provisioning, trial clock, entitlement enforcement, real support grant or immutable audit |
+| `/company-lifecycle` | Present — preview | Company lifecycle and property lifecycle state previews, readiness gates, administrative hold/resume and event list | No persisted company/property state, real lifecycle orchestration, multi-property aggregate checks or server authorization |
+| `/property-portfolio` | Present — preview | Multiple sample properties, accommodation categories, add-property simulation, per-property setup checklist and sample inventory counts | No persisted records, real group/region hierarchy, building/floor/unit/room/bed editor, property selector integration or entitlement enforcement |
 | `/operations` | Partial | Sample room/reservation/front-desk/folio overview | Shared operational work queue and real transactional actions |
 | `/reservations` | Present — preview | Sample availability, reservation entry/review and validation simulation | Persistent booking, inventory holds, rate plans, channels, groups/corporate, amendments/cancellations and integrations |
 | `/front-desk` | Present — preview | Arrivals, in-house and departures preview, room readiness and identity review gates | Actual check-in/out, registration, room moves, key issuance, guest verification and folio posting |
@@ -78,7 +81,7 @@ No frontend item in this audit is labelled **live/production complete**. That st
 | `/settings` | Partial | Sample property profile, buildings/floors and room types | Full configuration, approvals, versioning, audit, operational policies and all accommodation/asset attributes |
 | `/ui-states` | Present — showcase | Shared state-component preview | Not a business module |
 
-**Navigation caveat:** `apps/web/src/config/navigation.ts` currently exposes ten modules. Some routes such as administration, operations and cashier shift are reachable as routes but are not represented as distinct top-level navigation modules. The navigation is still a small property-centric list, not the full platform/company/property/guest/owner information architecture.
+**Navigation caveat:** the catalogue contains 38 module keys, but only a limited subset has routable screens (12 module destinations at this audit). Some routes such as administration, operations and cashier shift are reachable outside the module catalogue. The navigation still needs a complete Platform/Company/Property/Employee/Guest/Owner information architecture and role-specific specialist workspaces.
 
 ### 4.3 Role and workspace coverage
 
@@ -97,7 +100,7 @@ The following maps the approved decision domains to the actual frontend at the a
 
 | Decision(s) | Approved capability domain | Frontend coverage | Assessment |
 |---|---|---|---|
-| 0001 | Product scope, company/property model and trial | Partial | Sample company/property/trial records; no provisioning, entitlement engine or lifecycle |
+| 0001 | Product scope, company/property model and trial | Present — preview (limited) | Platform control plane, company/property lifecycle and multi-property onboarding previews now exist; no persistent provisioning, trial clock, entitlement engine or enforcement |
 | 0002 | Central and property departments | Partial | Central-department label/sample tab only; no department catalogue, structure or assignments |
 | 0003 | Dual operational/management reporting | Partial | One-property sample operations/finance report; no full dual reporting model |
 | 0004 | Approval workflows and thresholds | Absent | Sample awaiting-approval status only; no policy, delegation, queue or decision history |
@@ -239,7 +242,7 @@ This is not a percentage score: decision records vary greatly in scope, and coun
 
 ## 6. Cross-cutting product requirements not yet satisfied
 
-1. **Multi-company and multi-property:** only one sample property is populated; no true company/group/region hierarchy, portfolio switch, or consolidated data.
+1. **Multi-company and multi-property:** multiple sample properties and optional group labels now appear in the portfolio preview; no real company/group/region records, top-bar portfolio switch, property-scoped data context, entitlement enforcement or consolidated data.
 2. **Central and property departments:** no configurable department catalogue, dual reporting, shared services or delegated authority.
 3. **People model:** employee and login account are separated in sample copy, but no identity lifecycle, invitations, effective-dated assignments or secure personnel records.
 4. **Permissions:** frontend-only preview. Server-side authorization and data-scope enforcement do not exist.
@@ -252,16 +255,16 @@ This is not a percentage score: decision records vary greatly in scope, and coun
 
 ## 7. Testing and validation evidence
 
-The audited commit is the exact head SHA of successful GitHub Actions run **85**:
+The audited commit is the exact head SHA of successful GitHub Actions run **101**:
 
 - Workflow: `Web quality`
-- Run: [46522708747](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46522708747)
-- Commit: `0f45cc9258697d82bb3fb321d192425d12cf6081`
+- Run: [46536836820](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46536836820)
+- Commit: `9a70c14d67cf5e129a52b3d578564c6a48d65b78`
 - Result: **success**
-- Previously recorded job evidence for this run: frozen Bun install, lint, TypeScript typecheck, 10 test files / 38 tests, production build.
+- Job evidence: frozen Bun install, lint, TypeScript typecheck, 12 test files / 52 tests, production build.
 - Existing non-blocking React Fast Refresh lint warnings were reported in prior run notes.
 
-The ten test files cover access/role preview, basic route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, sample reporting and reservation simulations/movement reporting.
+The twelve test files cover access/role preview, route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, property-portfolio setup fixtures, company/property lifecycle gates, sample reporting and reservation simulations/movement reporting.
 
 **Not evidenced by this CI run:** browser-based end-to-end testing, accessibility audit, real authentication, backend/API/database integration, multi-user concurrency, security/RLS verification, production data, real payment collection, actual reservation persistence, or deployment. A successful frontend build is not proof of operational completeness.
 
@@ -329,3 +332,60 @@ This audit does **not** authorize backend code, database/schema/migration work, 
 The existing frontend is a useful and tested **property-operations preview foundation**, not the complete product. The immediate next work is not backend development. It is to close the P0 frontend information architecture and workflows, then systematically build out the remaining approved domains without losing any of the 130 decision-file scope.
 
 **Decision:** keep backend work blocked until the frontend master coverage acceptance gate is met and explicitly approved.
+
+
+## 12. Re-audit after company lifecycle and multi-property portfolio work
+
+**Re-audit date:** 2026-12-01  
+**Exact audited commit:** 9a70c14d67cf5e129a52b3d578564c6a48d65b78  
+**CI:** [Run 101 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46536836820)
+
+### Newly represented frontend scope
+
+- /platform-control: internal platform governance preview.
+- /company-lifecycle: operating-company and per-property lifecycle preview, readiness gates, administrative hold/resume and illustrative event history.
+- /property-portfolio: multiple sample properties; hotel, serviced-apartment, resort, tourist-unit and guesthouse categories; add-property form; optional group/region label; independent property status; per-property onboarding checklist; currency/time-zone and sample buildings/units/rooms/beds.
+
+These additions close the screen-presence gap for company/property lifecycle and multi-property onboarding. They do not close the operational or persistence gap. Every mutation is local React state, resets on reload, and is not a real tenant/property record.
+
+### Updated release decision
+
+The 130-decision catalogue is the long-term product scope, not a prerequisite to finish every future enterprise and guest-experience screen before the first backend work. The frontend-before-backend gate should apply to the approved Pilot MVP (P0) and its API handoff contract. P1/P2 and explicitly deferred capabilities remain in the master roadmap and should be implemented in later vertical slices; they must not be silently deleted.
+
+### Remaining P0 frontend work, in recommended order
+
+| Order | Work package | Current status | Frontend exit evidence required |
+|---:|---|---|---|
+| 1 | Company / Head Office organization | Partial | Configurable central/property departments, optional groups/divisions, shared services, reporting relationships, company-level people directory, assignments and approvals preview |
+| 2 | People, identity and access UX | Partial | Employee lifecycle; separate login identity; invitation/account states; multiple scoped role assignments; effective dates; role/action matrix; denied/expired/revoked states |
+| 3 | Property setup and accommodation inventory | Partial | Editable property profile; buildings/blocks/wings/floors; accommodation units, rooms, room categories, beds and amenities; independent occupancy/housekeeping/maintenance/readiness; validation and review states |
+| 4 | Reservation-to-stay journey | Partial | Availability and inventory calendar; holds; create/review/confirm; walk-in; multi-room/guest party/payer; amendments/cancellations; arrival, check-in, in-house, room move, extension and departure |
+| 5 | Folio, payment and cashier journey | Partial | Charge posting and review; third-party payer; partial/split tender; physical/manual method recording; refunds/voids/adjustments preview; drawer custody, shift close, variance and reconciliation |
+| 6 | Housekeeping and maintenance operations | Partial | Assignment and workload; room cleaning checklist; inspection/sign-off; release-to-sell gate; work-order lifecycle; preventive schedule; assets/parts and service history |
+| 7 | Guest service operations | Partial | Guest-facing browser/QR entry; stay/property context; service catalogue; department queue; assignment, SLA/escalation, completion and complaint/service-recovery case |
+| 8 | Dashboards and reporting | Partial | Company portfolio and property views; date filters; drill-through; KPI definitions; empty/loading/error/denied states; export preview |
+| 9 | Cross-workspace navigation and UI completeness | Partial | Every P0 destination appears in the right workspace; active-property context is explicit; Arabic/English parity; responsive/mobile browser behavior; keyboard/accessibility pass |
+| 10 | Frontend verification | Partial | Component/route tests plus browser E2E for the complete pilot path, accessibility review, and a documented screen/role/acceptance matrix |
+
+### Backend handoff gate — what must be true before starting implementation
+
+- P0 screen and workflow inventory reviewed and accepted.
+- Each P0 journey has stable states, validation rules, field definitions, error cases and acceptance criteria.
+- Each action is explicitly mock-only or disabled; no UI reports a fake reservation/payment/approval success.
+- Shared API contract and domain glossary are drafted from the completed P0 UI and approved product rules.
+- Role/scope matrix is documented for platform, company, property, department, employee, guest and owner contexts.
+- Arabic/English, RTL/LTR, responsive and accessibility checks pass for P0.
+- Browser E2E covers the pilot path: property setup → availability/reservation → arrival/check-in → stay changes → folio/payment/cashier close → check-out → housekeeping room release.
+- CI passes on the exact handoff commit.
+
+**Important:** backend work does not require implementing all 130 decision domains in the frontend first. It requires an accepted, coherent Pilot MVP frontend and contract. Long-term P1/P2 modules can proceed later, but their product scope and domain boundaries remain preserved.
+
+### Catalogue integrity remains unresolved
+
+- Two distinct files use decision number 0009; neither was removed or renamed.
+- No decision file numbered 0115 exists.
+- The product owner must decide whether 0115 was intentionally reserved, omitted, or whether a controlled renumbering proposal is needed. Do not invent its contents or silently renumber later decisions.
+
+### Scope boundary
+
+This re-audit remains frontend-only. It does not authorize backend implementation, database schema/migrations, production Supabase integration, real authentication, deployment, billing, payment gateway, OTA integrations, or live hotel operations.
