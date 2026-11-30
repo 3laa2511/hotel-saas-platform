@@ -182,6 +182,7 @@ export interface FileRouteTypes {
     | '/housekeeping'
     | '/maintenance'
     | '/operations'
+    | '/platform-control'
     | '/reports'
     | '/reservations'
     | '/rooms'
