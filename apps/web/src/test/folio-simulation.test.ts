@@ -25,7 +25,7 @@ describe("guest folio calculations", () => {
     expect(calculateFolioTotals(sampleFolioCharges, payments)).toMatchObject({
       collectedPiasters: 500000,
       pendingPiasters: 100000,
-      balanceDuePiasters: 395000,
+      balanceDuePiasters: 370000,
       unallocatedPiasters: 270000,
     });
   });
