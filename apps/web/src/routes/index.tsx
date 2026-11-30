@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import {
   Building2, CalendarClock, ClipboardList, FileBarChart, FileCheck2, FileText,
   Headset, Hotel, KeyRound, LayoutDashboard, MessageSquare, ShieldCheck,
@@ -10,7 +10,7 @@ import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { OperationsDashboard } from "@/components/dashboard/operations-dashboard";
 import { ErrorState, PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
-import { ROLE_DEFINITIONS, getRoleDefinition } from "@/config/access";
+import { getRoleDefinition } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { dashboardQueryOptions } from "@/services/dashboard";
