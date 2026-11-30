@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, CheckCircle2, CircleAlert, CreditCard, FileText, Plus, ReceiptText, ShieldCheck, Wallet, X } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, CircleAlert, Clock3, CreditCard, Plus, ReceiptText, ShieldCheck, Wallet, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -92,7 +92,7 @@ export function FolioCashieringPage() {
       <Summary icon={ReceiptText} label={ar ? "إجمالي الحساب" : "Folio total"} value={money(totals.chargesPiasters)} />
       <Summary icon={ArrowDownLeft} label={ar ? "المحصل فعليًا بالعينة" : "Collected in sample"} value={money(totals.collectedPiasters)} />
       <Summary icon={ArrowUpRight} label={ar ? "الرصيد المستحق" : "Balance due"} value={money(totals.balanceDuePiasters)} />
-      <Summary icon={ClockIcon} label={ar ? "تحويلات بانتظار التحقق" : "Pending verification"} value={money(totals.pendingPiasters)} />
+      <Summary icon={Clock3} label={ar ? "تحويلات بانتظار التحقق" : "Pending verification"} value={money(totals.pendingPiasters)} />
     </div>
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
@@ -135,10 +135,7 @@ function Detail({ label, value }: { label: string; value: string }) {
   return <div className="rounded-lg bg-muted/30 p-3"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold tabular-nums">{value}</p></div>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block space-y-1.5 text-xs font-medium">{label}{children}</label>;
 }
 
-function ClockIcon(props: React.ComponentProps<typeof FileText>) {
-  return <FileText {...props} />;
-}
