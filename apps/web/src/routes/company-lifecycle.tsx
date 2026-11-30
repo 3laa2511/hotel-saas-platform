@@ -55,8 +55,8 @@ const propertyItems: ChecklistItem<keyof PropertyReadiness>[] = [
   { key: "foliosSettled", ar: "الفواتير والأرصدة تمت تسويتها أو معالجتها", en: "Folios and balances settled or formally handled" },
   { key: "recordsRetentionApproved", ar: "السجلات والأصول خضعت لمراجعة الاحتفاظ", en: "Records and assets passed retention review" },
 ];
-const companyStatusOrder: CompanyLifecycleStatus[] = ["draft", "provisioning", "onboarding", "rollout", "active"];
-const propertyStatusOrder: PropertyLifecycleStatus[] = ["draft", "configuring", "ready", "active"];
+const companyStatusOrder: CompanyLifecycleStatus[] = ["draft", "provisioning", "onboarding", "rollout", "active", "paused", "archived"];
+const propertyStatusOrder: PropertyLifecycleStatus[] = ["draft", "configuring", "ready", "active", "temporarilyClosed", "decommissioned"];
 
 function CompanyLifecyclePage() {
   const { locale } = usePreferences();
@@ -116,7 +116,7 @@ function CompanyLifecyclePage() {
     setHoldReason("");
   };
   const resumeCompany = () => {
-    if (!canManage || !canTransitionCompany(companyStatus, "active", { ...companyReadiness, resumeApproved: true })) return;
+    if (!canManage || !canTransitionCompany(companyStatus, "active", companyReadiness)) return;
     setCompanyReadiness((current) => ({ ...current, resumeApproved: true }));
     setCompanyStatus("active");
     record("تمت محاكاة استئناف الشركة", "Company resume simulated");
@@ -170,7 +170,7 @@ function CompanyLifecyclePage() {
           <Checklist title={ar ? "بوابات الانتقال التالية" : "Next transition gates"} items={companyChecklist} values={companyReadiness} onChange={updateCompany} ar={ar} disabled={!canManage} />
           {companyStatus === "rollout" && <TransitionButton label={ar ? "اعتماد الشركة للتشغيل" : "Activate company"} disabled={!companyCanAdvance || !canManage} hint={ar ? "يتطلب تفعيل الفندق الأول واعتماد خطة الإطلاق." : "Requires the first property to be active and rollout approval."} onClick={advanceCompany} />}
           {companyStatus === "active" && canManage && <div className="space-y-2 rounded-lg border p-3"><label className="text-sm font-medium" htmlFor="hold-reason">{ar ? "سبب الإيقاف الإداري (إن لزم)" : "Administrative hold reason (if needed)"}</label><Input id="hold-reason" value={holdReason} onChange={(event) => setHoldReason(event.target.value)} placeholder={ar ? "اكتب سببًا واضحًا ومحددًا" : "Enter a clear, specific reason"} /><Button variant="outline" size="sm" disabled={!holdReason.trim()} onClick={holdCompany}>{ar ? "تسجيل إيقاف إداري تجريبي" : "Simulate administrative hold"}</Button><p className="text-xs text-muted-foreground">{ar ? "حالة إدارية فقط؛ لا توقف الإقامات أو الحجوزات أو الوصول التشغيلي في هذه المعاينة." : "Administrative state only; this preview does not stop stays, reservations or operational access."}</p></div>}
-          {companyStatus === "paused" && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={!canManage} onClick={resumeCompany}>{ar ? "محاكاة الاستئناف" : "Simulate resume"}</Button><Button size="sm" variant="outline" disabled={!canManage || !canTransitionCompany("paused", "archived", companyReadiness)} onClick={archiveCompany}>{ar ? "أرشفة الشركة" : "Archive company"}</Button></div>}
+          {companyStatus === "paused" && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={!canManage || !companyReadiness.resumeApproved} onClick={resumeCompany}>{ar ? "محاكاة الاستئناف" : "Simulate resume"}</Button><Button size="sm" variant="outline" disabled={!canManage || !canTransitionCompany("paused", "archived", companyReadiness)} onClick={archiveCompany}>{ar ? "أرشفة الشركة" : "Archive company"}</Button></div>}
           {companyStatus === "archived" && <p className="rounded-lg border p-3 text-sm text-muted-foreground">{ar ? "الأرشفة النهائية يجب أن تحافظ على السجلات والتقارير وسجل التدقيق وفق سياسة الاحتفاظ المعتمدة." : "Final archival must preserve records, reports and audit history under the approved retention policy."}</p>}
         </LifecyclePanel>
         <LifecyclePanel title={ar ? "دورة حياة الفندق" : "Property lifecycle"} subtitle={ar ? "كل فندق له إعداد وتفعيل وإغلاق مستقل داخل محفظة الشركة." : "Each property has independent setup, activation and closure within the company portfolio."} status={propertyStatus} labels={PROPERTY_LIFECYCLE_LABELS} order={propertyStatusOrder} currentLabel={propertyLabel} ar={ar}>

@@ -129,6 +129,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
+  '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -147,6 +148,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
+  '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -184,6 +186,7 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/cashier-shift'
+    | '/company-lifecycle'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
@@ -201,6 +204,7 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/cashier-shift'
+    | '/company-lifecycle'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
