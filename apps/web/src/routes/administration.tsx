@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CheckCircle2, CircleHelp, Clock3, KeyRound, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Building2, Clock3, KeyRound, ShieldCheck, UserRound, Users } from "lucide-react";
 
 import { StateFrame } from "@/components/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-import type { WorkspaceKind } from "@/types";
 
 export const Route = createFileRoute("/administration")({
   component: AdministrationPage,
