@@ -46,7 +46,7 @@ export const ar = {
     },
     modules: {
       platformControl: "إدارة المنصة",
-      companyPortfolio: "محفظة الشركات والفنادق",
+      companyPortfolio: "دورة حياة الشركة والفنادق",
       peopleAccess: "الأشخاص والوصول",
       centralDepartments: "الإدارات المركزية",
       approvals: "الموافقات والتفويضات",

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as CashierShiftRouteImport } from './routes/cashier-shift'
+import { Route as CompanyLifecycleRouteImport } from './routes/company-lifecycle'
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
 import { Route as GuestServicesRouteImport } from './routes/guest-services'
@@ -38,6 +39,11 @@ const AdministrationRoute = AdministrationRouteImport.update({
 const CashierShiftRoute = CashierShiftRouteImport.update({
   id: '/cashier-shift',
   path: '/cashier-shift',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanyLifecycleRoute = CompanyLifecycleRouteImport.update({
+  id: '/company-lifecycle',
+  path: '/company-lifecycle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FoliosRoute = FoliosRouteImport.update({
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
+  '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-services': typeof GuestServicesRoute
@@ -159,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/cashier-shift'
+    | '/company-lifecycle'
     | '/folios'
     | '/front-desk'
     | '/guest-services'
@@ -211,6 +219,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdministrationRoute: typeof AdministrationRoute
   CashierShiftRoute: typeof CashierShiftRoute
+  CompanyLifecycleRoute: typeof CompanyLifecycleRoute
   FoliosRoute: typeof FoliosRoute
   FrontDeskRoute: typeof FrontDeskRoute
   GuestServicesRoute: typeof GuestServicesRoute
@@ -246,6 +255,13 @@ declare module '@tanstack/react-router' {
       path: '/cashier-shift'
       fullPath: '/cashier-shift'
       preLoaderRoute: typeof CashierShiftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/company-lifecycle': {
+      id: '/company-lifecycle'
+      path: '/company-lifecycle'
+      fullPath: '/company-lifecycle'
+      preLoaderRoute: typeof CompanyLifecycleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/folios': {
@@ -339,6 +355,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdministrationRoute: AdministrationRoute,
   CashierShiftRoute: CashierShiftRoute,
+  CompanyLifecycleRoute: CompanyLifecycleRoute,
   FoliosRoute: FoliosRoute,
   FrontDeskRoute: FrontDeskRoute,
   GuestServicesRoute: GuestServicesRoute,

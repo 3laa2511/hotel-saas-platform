@@ -47,7 +47,7 @@ export const en: Messages = {
     },
     modules: {
       platformControl: "Platform Control",
-      companyPortfolio: "Company & Property Portfolio",
+      companyPortfolio: "Company & Property Lifecycle",
       peopleAccess: "People & Access",
       centralDepartments: "Central Departments",
       approvals: "Approvals & Delegations",
