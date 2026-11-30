@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Accessibility, ArrowUpRight, BedDouble, Building2, CheckCircle2, MapPin, Plus, Ruler, ShieldCheck, Tags } from "lucide-react";
+import { Accessibility, ArrowUpRight, BedDouble, Building2, Plus, ShieldCheck, Tags } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -118,7 +118,6 @@ function AccommodationSetupPage() {
     clear: ar ? "سليمة" : "Clear", reported: ar ? "بلاغ مفتوح" : "Reported", outOfOrder: ar ? "خارج الخدمة" : "Out of order",
     active: ar ? "نشطة" : "Active", outOfService: ar ? "خارج الخدمة مؤقتًا" : "Out of service",
   })[value] ?? value;
-  const comma = (items: string[]) => items.join(", ");
 
   return (
     <div className="space-y-5">

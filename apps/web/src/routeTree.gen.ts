@@ -242,6 +242,7 @@ export interface FileRouteTypes {
     | '/ui-states'
     | '/organization-structure'
     | '/people-access'
+    | '/accommodation-setup'
   id:
     | '__root__'
     | '/'
