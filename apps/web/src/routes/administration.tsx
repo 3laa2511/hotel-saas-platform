@@ -65,7 +65,7 @@ function AdministrationPage() {
         <Metric icon={Clock3} label={ar ? "التفعيل" : "Activation"} value={ar ? "غير مفعل" : "Not active"} hint={ar ? "لا يوجد اشتراك فعلي" : "No live subscription"} />
       </div>
 
-      <Tabs defaultValue={sections[0].id}>
+      <Tabs defaultValue={sections[0]!.id}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start">
           {sections.map((section) => <TabsTrigger key={section.id} value={section.id}>{section.label}</TabsTrigger>)}
         </TabsList>
