@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
+import { countNights } from "@/fixtures/reservation-simulation";
 import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -117,7 +118,7 @@ function StayOperationsPage() {
       if (hasRoomConflict({ roomIds: selected.roomIds, arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدات لم تعد متاحة؛ لا يمكن تأكيد الحجز." : "Units are no longer available; booking cannot be confirmed."); return; }
     }
     if ((next === "cancelled" || next === "expired") && !reason?.trim()) { setError(ar ? "سبب الإلغاء أو الانتهاء مطلوب." : "A cancellation / expiry reason is required."); return; }
-    updateReservation(selected.id, { status: next, ...(next === "cancelled" ? { cancellationReason: reason } : {}) }, "Status changed to " + next, reason);
+    updateReservation(selected.id, { status: next, ...(next === "cancelled" ? { cancellationReason: reason! } : {}) }, "Status changed to " + next, reason);
     setCancelReason(""); setNotice(ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview."); setError("");
   };
   const saveAmendment = () => {
