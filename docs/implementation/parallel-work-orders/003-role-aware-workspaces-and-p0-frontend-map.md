@@ -192,3 +192,15 @@ Evolve the imported property dashboard into the complete role-aware Hotel SaaS a
 - Added catalogue integrity tests for unique IDs, valid building/floor/type references, capacities and independent room-state dimensions.
 - GitHub Actions **Web quality run 56** passed on commit `b97e4e1285ef00f0a136432dda59fc912fcc2587`: frozen dependency install, lint, typecheck, 13 unit tests across 4 files, and production build.
 - No browser E2E, backend/API/database integration, production deployment or live property operation is claimed. Work order remains in progress while deeper workflows and API contracts are pending.
+
+
+## Progress update — reservation availability and draft review workflow
+
+- Replaced the `/reservations` placeholder with a bilingual interactive booking workflow preview: arrival/departure dates, room type, adults/children, availability search, eligible-room selection, guest contact details and a local draft review.
+- Added an isolated reservation simulation module with sample room blocks, sample nightly amounts and sample stay-length restrictions. All values are clearly illustrative and not approved hotel rates or policies.
+- Availability simulation applies the hotel-night interval `[arrival, departure)`, excludes overlapping sample room reservations, rooms administratively blocked from sale, rooms not clean, rooms with maintenance blocks, and guest counts above the selected room type's capacity.
+- Added an explicit review subtotal before taxes/fees/extras and documented that final pricing/cancellation/tax rules must come from the revenue engine. The preview does not save guest data, create a reservation, hold a room, collect payment or send confirmation.
+- Documented required backend safeguards: recheck availability and price inside the booking transaction, prevent concurrent overlapping allocations at database level, and audit any authorized override. This UI simulation is not a substitute for those safeguards.
+- Added reservation-engine tests for night counting, checkout-day boundary behavior, overlap detection, room readiness, capacity and sample rate/restriction metadata.
+- GitHub Actions **Web quality run 61** passed on commit `5cf0525331cafd936fb6c6a621e9aa6d964e6d77`: dependency install, lint, typecheck, 20 unit tests across 5 files, and production build. The first test run caught a test expectation using the wrong room type; the fixture expectation was corrected and the subsequent full run passed.
+- No browser E2E, real booking persistence, API/database integration, production deployment or live guest-data processing is claimed.
