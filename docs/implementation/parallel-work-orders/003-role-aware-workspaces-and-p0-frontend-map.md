@@ -1,0 +1,77 @@
+# Implementation 003 — Complete role-aware workspaces and P0 frontend map
+
+- **Status:** Ready
+- **Branch:** `feat/mvp-foundation`
+- **Depends on:** Accepted ADR-0001, imported Lovable frontend, frontend scope gap audit
+- **Scope:** Frontend information architecture and screen foundations only. No real authentication or backend implementation.
+
+## Source of truth
+
+- Product roadmap: `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
+- Approved role baseline: Decision Record 0001 and related decisions 0002–0008.
+- Gap audit: `docs/audits/frontend-scope-gap-audit.md`
+- Existing frontend: `apps/web/`
+
+## Goal
+
+Evolve the imported property dashboard into the complete role-aware Hotel SaaS application shell, with separate Platform, Company/Head Office, Property, Guest, and Owner/Investor workspaces. Preserve the existing visual language and current dashboard; do not redesign the application from scratch.
+
+## Required implementation
+
+1. Create a typed workspace/context model for platform, company, group/region (where configured), property, department, self/assigned records, guest, and owner/investor scopes.
+2. Replace the fixed seven-role preview catalogue with configurable role templates based on the approved role catalogue:
+   - Internal Platform Super Admin.
+   - Company Owner / Executive.
+   - Head Office Administrator.
+   - Operations Director / Regional Manager.
+   - Finance Director / Accountant.
+   - HR Manager / HR Officer.
+   - Revenue / Reservations Manager.
+   - Property General Manager.
+   - Front Office / Reception Manager and Receptionist.
+   - Housekeeping Manager and Staff.
+   - Maintenance Manager and Technician.
+   - F&B Manager and Staff.
+   - Store / Inventory Manager.
+   - Sales / Guest Relations / Customer Support.
+   - Internal Auditor / Read-only Reviewer.
+   - Employee self-service user.
+   - Guest.
+   - Owner / Investor / Board stakeholder.
+3. Treat roles as UI preview templates only. Do not claim that preview roles are authenticated users or enforce authorization.
+4. Add distinct workspace landing dashboards and navigation groups for:
+   - Platform control plane.
+   - Company / Head Office and portfolio.
+   - Property operations (retain and extend the existing dashboard).
+   - Employee self-service.
+   - Guest portal.
+   - Owner / Investor reports.
+5. Add P0 route/screen foundations for Platform Overview, Companies & Properties, Activation & Trial, Entitlements, Support Access, Platform Audit, Company Portfolio, Central Departments, People & Access, Employee Directory, Role Assignments, Property Setup, Accommodation & Rooms, Reservations, Front Desk, Folios & Cashiering, Housekeeping, Maintenance, Guest Services, and Reports.
+6. Keep the broader approved product catalogue discoverable as phased modules, including HR, procurement, inventory, F&B, CRM, guest portal, direct booking, call center, revenue management, assets/facilities, safety, transport, events, owner reporting, BI, audit, privacy, integrations, and enterprise governance.
+7. Make the employee record, login account, role assignment, department membership, and reporting relationship visibly distinct concepts. The UI must not imply that creating an employee automatically creates a login.
+8. Represent company-wide and property-level departments, shared services, and dual administrative/functional reporting without hard-coding department names as permission rules.
+9. Provide differentiated navigation and mobile primary actions by role/workspace. Do not give Platform Super Admin and Company Admin identical menus.
+10. Preserve Arabic/English parity, RTL/LTR, accessibility, responsive desktop/tablet/mobile layouts, sample-data markers, and existing design tokens.
+11. Add typed fixture/service boundaries and tests for role navigation, workspace scope presentation, route coverage, translation parity, and denied/unavailable states.
+12. Keep all not-yet-connected operations visibly disabled or sample-only. No fake check-in, payment, booking, approval, attendance, payroll, or employee-action success.
+
+## Explicitly out of scope
+
+- Supabase Auth integration, real user sessions, database schema/migrations, RLS, or production credentials.
+- NestJS API or domain logic.
+- Real employee, guest, property or financial records.
+- Production Vercel deployment.
+- Commercial subscription checkout, public marketplace, or automatic trial lockout.
+- Any unapproved statutory HR/payroll calculations or sensitive identity-document processing.
+
+## Acceptance criteria
+
+- [ ] The shell can render each workspace distinctly using fixtures.
+- [ ] Platform Super Admin, Company Owner/Head Office, Property Manager, department managers, employees, guests, and owners see differentiated navigation.
+- [ ] Role/scope preview is clearly labelled as non-authoritative.
+- [ ] Employee and account concepts are separate in UI models and forms.
+- [ ] P0 routes exist with localized, responsive page foundations and explicit unconnected/sample states.
+- [ ] Arabic and English message catalogues remain structurally identical.
+- [ ] Unit tests cover access-preview and workspace navigation.
+- [ ] Lint, typecheck, tests, and Vercel-target production build pass.
+- [ ] No changes to `main`, production Supabase, or live property operations.
