@@ -7,6 +7,7 @@ export interface RateSupplements { extraPersonPiasters: number | null; extraBedP
 
 export interface RatePlanDraft {
   id: string;
+  propertyId: string;
   name: string;
   roomTypeId: string;
   currency: "EGP";
@@ -102,6 +103,7 @@ function isValidDate(value: string): boolean {
 
 export const sampleRatePlan: RatePlanDraft = {
   id: "RATE-DRAFT-001",
+  propertyId: "property-demo",
   name: "Pilot rate plan — unpriced draft",
   roomTypeId: "RT-STD-K",
   currency: "EGP",

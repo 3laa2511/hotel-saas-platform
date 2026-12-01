@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, ClipboardList, MessageCircle, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,8 @@ const recoveryText: Record<RecoveryAction, { ar: string; en: string }> = {
   apology: { ar: "اعتذار ومتابعة", en: "Apology and follow-up" }, explanation: { ar: "توضيح وشرح", en: "Explanation" },
   serviceCorrection: { ar: "تصحيح الخدمة", en: "Service correction" }, replacementService: { ar: "خدمة بديلة", en: "Replacement service" }, other: { ar: "إجراء آخر غير مالي", en: "Other non-financial action" },
 };
-export function GuestComplaintsPanel({ ar, previewRole }: { ar: boolean; previewRole: string }) {
-  const [cases, setCases] = useState(createGuestComplaintFixture);
+export function GuestComplaintsPanel({ ar, previewRole, propertyId }: { ar: boolean; previewRole: string; propertyId: string }) {
+  const [cases, setCases] = useState(() => createGuestComplaintFixture(propertyId));
   const [selectedId, setSelectedId] = useState("GC-26012");
   const [evidence, setEvidence] = useState("");
   const [reason, setReason] = useState("");
@@ -29,6 +29,7 @@ export function GuestComplaintsPanel({ ar, previewRole }: { ar: boolean; preview
   const [recoveryReason, setRecoveryReason] = useState("");
   const [internalNote, setInternalNote] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => { setCases(createGuestComplaintFixture(propertyId)); setSelectedId("GC-26012"); }, [propertyId]);
   const [showCreate, setShowCreate] = useState(false);
   const [newSummary, setNewSummary] = useState("");
   const [newDescription, setNewDescription] = useState("");
@@ -40,7 +41,7 @@ export function GuestComplaintsPanel({ ar, previewRole }: { ar: boolean; preview
   const createComplaint = () => {
     if (!newSummary.trim() || newDescription.trim().length < 8) { setNotice(ar ? "اكتب عنوانًا ووصفًا واضحًا للشكوى." : "Enter a summary and a clear description."); return; }
     const id = "GC-26" + String(cases.length + 15).padStart(3, "0");
-    const item: GuestComplaint = { id, propertyId: "property-demo", reservationRef: "RSV-DEMO", guestName: "Demo guest", category: newCategory, summary: newSummary.trim(), description: newDescription.trim(), severity: newSeverity, status: "received", department: "Guest Relations", owner: "", createdBy: previewRole, escalated: false, guestAcknowledged: false, minutesOpen: 0, events: [{ id: id + "-E1", at: new Date().toLocaleTimeString(), actor: previewRole, action: ar ? "تم استلام الشكوى في المعاينة" : "Complaint received in preview", visibility: "guest" }] };
+    const item: GuestComplaint = { id, propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", category: newCategory, summary: newSummary.trim(), description: newDescription.trim(), severity: newSeverity, status: "received", department: "Guest Relations", owner: "", createdBy: previewRole, escalated: false, guestAcknowledged: false, minutesOpen: 0, events: [{ id: id + "-E1", at: new Date().toLocaleTimeString(), actor: previewRole, action: ar ? "تم استلام الشكوى في المعاينة" : "Complaint received in preview", visibility: "guest" }] };
     setCases((items) => [item, ...items]); setSelectedId(id); setShowCreate(false); setNewSummary(""); setNewDescription(""); setNotice(ar ? "تم إنشاء شكوى تجريبية محلية." : "Sample complaint created locally.");
   };
   const transition = (status: ComplaintStatus) => {

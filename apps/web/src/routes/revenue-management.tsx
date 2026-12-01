@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BadgePercent, CalendarRange, CircleAlert, ClipboardCheck, History, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -14,9 +14,9 @@ export const Route = createFileRoute("/revenue-management")({ head: () => module
 
 function RevenueManagementPage() {
   const { locale } = usePreferences();
-  const { canAccess, previewRole, property } = useWorkspace();
+  const { canAccess, previewRole, property, propertyId } = useWorkspace();
   const ar = locale === "ar";
-  const [plans, setPlans] = useState<RatePlanDraft[]>([sampleRatePlan]);
+  const [plans, setPlans] = useState<RatePlanDraft[]>(() => [{ ...sampleRatePlan, propertyId }]);
   const [selectedId, setSelectedId] = useState(sampleRatePlan.id);
   const [name, setName] = useState(sampleRatePlan.name);
   const [roomTypeId, setRoomTypeId] = useState(sampleRatePlan.roomTypeId);
@@ -36,6 +36,13 @@ function RevenueManagementPage() {
   const [notice, setNotice] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>(["Pilot rate plan draft created locally"]);
+  useEffect(() => {
+    const next = { ...sampleRatePlan, propertyId };
+    setPlans([next]); setSelectedId(next.id); setName(next.name); setRoomTypeId(next.roomTypeId);
+    setValidFrom(next.validFrom); setValidTo(next.validTo); setRate(""); setMinimumNights(""); setMaximumNights("");
+    setClosedToArrival(false); setClosedToDeparture(false); setStopSell(false); setRefundable("unset");
+    setCancellationHours(""); setDeposit(""); setErrors([]); setHistory(["Pilot rate plan draft created locally"]);
+  }, [propertyId]);
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
   const roomTypeName = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
   const formatPiasters = (value: number | null) => value === null ? (ar ? "غير محدد" : "Not configured") : new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP" }).format(value / 100);
@@ -46,7 +53,7 @@ function RevenueManagementPage() {
     event.preventDefault();
     const parsedRate = rate.trim() ? Math.round(Number(rate) * 100) : null;
     const plan: RatePlanDraft = {
-      id: selected?.id ?? "RATE-DRAFT-001", name, roomTypeId, currency: "EGP",
+      id: selected?.id ?? "RATE-DRAFT-001", propertyId, name, roomTypeId, currency: "EGP",
       baseRatePiasters: parsedRate, validFrom, validTo,
       minimumNights: minimumNights.trim() ? Number(minimumNights) : null,
       maximumNights: maximumNights.trim() ? Number(maximumNights) : null,

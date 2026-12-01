@@ -108,7 +108,7 @@ function GuestServicesPage() {
         </div>
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice}/></TabsContent>
-      <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole}/></TabsContent>
+      <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId}/></TabsContent>
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
   </div>;
