@@ -102,7 +102,7 @@ function StayOperationsPage() {
       );
       return [...additions, ...current];
     });
-  }, [propertyId, propertyFolios, reservations, setFolios]);
+  }, [propertyId, property?.currency, propertyFolios, reservations, setFolios]);
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
   const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
