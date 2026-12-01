@@ -10,7 +10,8 @@ describe("guest folio calculations", () => {
     expect(folio).toMatchObject({ propertyId: "PROP-001", id: "FOL-RSV-NEW", reservationId: "RSV-NEW", guestName: "Preview Guest", stayDates: "2026-12-10 → 2026-12-12", charges: [], payments: [] });
     expect(folio.events).toHaveLength(1);
   });
-\n  it("calculates charges, received amounts, pending transfers and remaining balance in integer piasters", () => {
+
+  it("calculates charges, received amounts, pending transfers and remaining balance in integer piasters", () => {
     const folio = sampleFolioRecords[0]!;
     expect(calculateFolioTotals(folio.charges, folio.payments)).toMatchObject({
       chargesPiasters: 870000, collectedPiasters: 500000, pendingPiasters: 0,
