@@ -11,6 +11,7 @@ import {
   validatePayerDetails,
 } from "@/fixtures/reservation-simulation";
 import { calculateRatePlanQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
+import { getCurrencyMetadata } from "@/fixtures/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
@@ -70,10 +71,14 @@ export function ReservationBookingPage() {
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
   const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
   const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
-  const quote = selectedRatePlan ? calculateRatePlanQuote(selectedRatePlan, { arrival: checkIn, departure: checkOut, adults, children, baseOccupancy: roomType?.baseOccupancy ?? 1 }) : { subtotalPiasters: null, nightlyRatesPiasters: [], errors: matchingPlans.length > 1 ? ["multiple_published_rate_plans"] : ["published_rate_plan_not_found"] };
-  const rate = quote.subtotalPiasters === null || nights < 1 ? null : quote.subtotalPiasters / 100 / nights;
-  const subtotal = quote.subtotalPiasters === null ? null : quote.subtotalPiasters / 100;
-  const formatMoney = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
+  const currency = property?.currency ?? "";
+  const currencyMetadata = getCurrencyMetadata(currency);
+  const planCurrencyMatches = Boolean(selectedRatePlan && selectedRatePlan.currency === currency);
+  const quote = selectedRatePlan && planCurrencyMatches ? calculateRatePlanQuote(selectedRatePlan, { arrival: checkIn, departure: checkOut, adults, children, baseOccupancy: roomType?.baseOccupancy ?? 1 }) : { subtotalPiasters: null, nightlyRatesPiasters: [], errors: matchingPlans.length > 1 ? ["multiple_published_rate_plans"] : selectedRatePlan ? ["rate_plan_currency_mismatch"] : ["published_rate_plan_not_found"] };
+  const minorUnitScale = 10 ** (currencyMetadata?.minorUnitExponent ?? 2);
+  const rate = quote.subtotalPiasters === null || nights < 1 || !currencyMetadata ? null : quote.subtotalPiasters / minorUnitScale / nights;
+  const subtotal = quote.subtotalPiasters === null || !currencyMetadata ? null : quote.subtotalPiasters / minorUnitScale;
+  const formatMoney = (amount: number) => currencyMetadata ? new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en", { style: "currency", currency, maximumFractionDigits: currencyMetadata.minorUnitExponent }).format(amount) : "—";
   const dateLabel = (value: string) => value;
   const buildingLabel = (id: string) => buildings.find((item) => item.id === id)?.name[locale] ?? id;
   const roomTypeLabel = (id: string) => roomTypes.find((item) => item.id === id)?.name[locale] ?? id;
