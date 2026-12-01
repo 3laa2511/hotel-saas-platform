@@ -596,3 +596,12 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - The review state is preview-only. No persistence, room hold, guest creation, payer identity, folio, charge or payment is created.
 - Next: add real guest selection/creation and payer assignment after identity and billing contracts are approved; then group-to-reservation conversion and linked folio policy. Run responsive device/browser E2E and keyboard/screen-reader checks before marking the UI journey complete.
 - Backend remains gated behind frontend workflow closure. The future backend must persist group + room child records, guest and payer links, price snapshots, folio relationships and audit event atomically, with idempotency and database-level concurrency-safe inventory constraints.
+
+
+
+## Group booking details checkpoint (2026-12-01)
+
+- Group draft UI now captures guest names per requested room and payer responsibility at either group scope or room scope, including external payer name/contact. These values are retained in the validated local draft contract.
+- Temporary IDs are not customer/company records and must be replaced by backend-issued IDs when real guest/payer directories are implemented.
+- No bill splitting or folio grouping policy is inferred. Group-vs-room payer responsibility is captured, while folio structure, charge allocation, split tender, partial settlement and third-party payment posting remain separate policy/workflow decisions.
+- Next frontend dependencies: guest identity document/contact fields and duplicate-profile matching; payer directory selection; rate-plan selection/quote snapshot per room; then preview conversion into linked room reservations and folios after the product decides group folio semantics. Keep backend gated until frontend journeys are reviewed and tested.
