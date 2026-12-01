@@ -127,4 +127,20 @@ describe("reservation-to-stay lifecycle", () => {
     expect(planGroupRoomAllocation({ ...base, rooms: [{ roomTypeId: "STD", adults: 0, children: 1 }] })).toEqual({ ok: false, reason: "invalidGuests" });
   });
 
+  it("allocates constrained high-occupancy rooms before flexible lower-occupancy requests", () => {
+    const roomStates = [
+      { id: "SMALL", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+      { id: "LARGE", roomTypeId: "STD", capacity: 4, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+    ];
+    const result = planGroupRoomAllocation({
+      rooms: [{ roomTypeId: "STD", adults: 2, children: 0 }, { roomTypeId: "STD", adults: 4, children: 0 }],
+      arrival: "2026-12-10", departure: "2026-12-12", reservations: [], roomStates,
+      roomTypes: [{ id: "STD", maxOccupancy: 4 }],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.allocations.map((item) => [item.requestIndex, item.room.id])).toEqual([[0, "SMALL"], [1, "LARGE"]]);
+    }
+  });
+
 });
