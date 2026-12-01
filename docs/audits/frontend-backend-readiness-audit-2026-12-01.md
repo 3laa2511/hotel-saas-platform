@@ -217,3 +217,8 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Planned modules remain visibly labelled "Soon" in navigation to preserve delivery status. No fake transactions, rates, approvals, attendance, stock, supplier, safety or guest records are created.
 - This closes the "disabled navigation only" gap for planned modules, but does not close their implementation gap. They still require approved policies, typed service contracts, role/scope validation, persistence, and module-specific E2E tests before being marked partial/preview.
 - The route is shared at `/module-catalogue?module=<moduleKey>`; the underlying module key remains the stable domain identifier.
+
+## Navigation implementation correction
+
+- Planned module blueprints are surfaced through the existing developer-reference route using `/ui-states?module=<moduleKey>`; this avoids introducing a second generic route and keeps the route tree generated from the existing file-route configuration.
+- The `catalogue` navigation flag identifies planned entries. They are linked from desktop sidebar, mobile navigation and global search while retaining the visible `Soon` status.
