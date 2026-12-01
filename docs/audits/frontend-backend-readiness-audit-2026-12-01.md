@@ -201,3 +201,10 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Existing preview requests are explicitly classified rather than relying on service-name inference. New guest-portal requests inherit the selected catalogue item's classification.
 - The team request detail now displays the billing treatment so staff can distinguish complimentary services from requests that require explicit pricing approval before any folio posting.
 - This update does not invent service prices or automatically post a charge. Actual posting remains blocked unless a matching property/reservation folio exists, the request is completed, and an explicit price is approved. Preview role labels remain non-authoritative.
+
+## Progress update — guest-service folio linkage visibility
+
+- Guest-service details now resolve the exact folio by both propertyId and reservationRef and display: no matching folio, awaiting fulfilment, complimentary/no charge, explicit price approval required, or already posted in preview.
+- The status is read-only. It does not create a folio, approve a price, or post a charge. Complimentary requests never imply a charge; paid requests remain blocked until explicit pricing approval and fulfilment.
+- Added regression tests for missing folio, property mismatch, reservation mismatch, incomplete service, complimentary treatment, and an existing source reference.
+- Important remaining limitation: guest-service request state is still local to the route and is not shared with the folio posting workflow; current catalogue/portal demo reservation references do not guarantee a matching folio. This change makes that gap visible rather than pretending the workflows are connected.
