@@ -169,3 +169,29 @@ export const MODULE_BLUEPRINTS: Partial<Record<ModuleKey, ModuleBlueprint>> = {
 };
 
 export const PLANNED_MODULE_KEYS = Object.keys(MODULE_BLUEPRINTS) as ModuleKey[];
+
+/** Explicit navigation relationships between modules; these are not permission grants. */
+export const MODULE_RELATIONSHIPS: Partial<Record<ModuleKey, ModuleKey[]>> = {
+  approvals: ["peopleAccess", "centralDepartments", "documents", "auditCompliance"],
+  attendance: ["peopleAccess", "scheduling", "hr"],
+  scheduling: ["peopleAccess", "attendance", "hr"],
+  procurement: ["inventory", "vendorManagement", "approvals", "documents"],
+  inventory: ["procurement", "foodBeverage", "assetsFacilities", "reports"],
+  foodBeverage: ["inventory", "folios", "guestServices", "reservations"],
+  groupBookings: ["reservations", "folios", "revenueManagement", "companyPortfolio"],
+  guestPortal: ["reservations", "guestServices", "guestMessaging", "privacy"],
+  guestMessaging: ["guestPortal", "contactCenter", "privacy", "documents"],
+  loyalty: ["guestPortal", "reservations", "guestMessaging"],
+  ownerReports: ["reports", "folios", "companyPortfolio", "analytics"],
+  auditCompliance: ["privacy", "documents", "peopleAccess", "approvals"],
+  integrations: ["platformControl", "analytics", "auditCompliance"],
+  analytics: ["reports", "ownerReports", "inventory", "revenueManagement"],
+  assetsFacilities: ["maintenance", "inventory", "safety", "sustainability"],
+  safety: ["assetsFacilities", "documents", "auditCompliance", "maintenance"],
+  sustainability: ["assetsFacilities", "analytics", "reports"],
+  vendorManagement: ["procurement", "documents", "approvals"],
+  directBooking: ["reservations", "revenueManagement", "guestPortal"],
+  contactCenter: ["reservations", "guestMessaging", "guestServices", "peopleAccess"],
+  privacy: ["peopleAccess", "guestPortal", "guestMessaging", "documents"],
+  documents: ["approvals", "privacy", "auditCompliance", "vendorManagement"],
+};
