@@ -20,6 +20,37 @@ export const Route = createFileRoute("/people-access")({
   component: PeopleAccessPage,
 });
 
+
+const permissionModules = [
+  { id: "reservations", ar: "الحجوزات", en: "Reservations" },
+  { id: "frontDesk", ar: "الاستقبال والإقامة", en: "Front desk & stays" },
+  { id: "rooms", ar: "الغرف والإتاحة", en: "Rooms & availability" },
+  { id: "housekeeping", ar: "التدبير الفندقي", en: "Housekeeping" },
+  { id: "maintenance", ar: "الصيانة", en: "Maintenance" },
+  { id: "folios", ar: "الفواتير والمدفوعات", en: "Folios & payments" },
+  { id: "reports", ar: "التقارير", en: "Reports" },
+  { id: "peopleAccess", ar: "الموظفون والصلاحيات", en: "People & access" },
+  { id: "settings", ar: "إعدادات العقار", en: "Property settings" },
+];
+const permissionActions = [
+  { id: "read", ar: "عرض", en: "Read" },
+  { id: "create", ar: "إنشاء", en: "Create" },
+  { id: "update", ar: "تعديل", en: "Update" },
+  { id: "delete", ar: "حذف", en: "Delete" },
+  { id: "approve", ar: "اعتماد", en: "Approve" },
+  { id: "export", ar: "تصدير", en: "Export" },
+  { id: "manage", ar: "إدارة", en: "Manage" },
+];
+const permissionScopes = [
+  { id: "self", ar: "البيانات الشخصية فقط", en: "Self only" },
+  { id: "assigned", ar: "المهام المسندة فقط", en: "Assigned records only" },
+  { id: "department", ar: "القسم", en: "Department" },
+  { id: "property", ar: "العقار", en: "Property" },
+  { id: "group", ar: "مجموعة عقارات", en: "Property group" },
+  { id: "company", ar: "الشركة", en: "Company" },
+  { id: "platform", ar: "المنصة", en: "Platform" },
+];
+
 const employmentStatuses: EmploymentStatus[] = ["applicant", "onboarding", "active", "onLeave", "suspended", "ended"];
 const scopes: ScopeKind[] = ["platform", "company", "group", "property", "department", "self", "guest", "owner"];
 
@@ -48,6 +79,9 @@ function PeopleAccessPage() {
   const [effectiveFrom, setEffectiveFrom] = useState("2026-12-01");
   const [effectiveTo, setEffectiveTo] = useState("");
   const [notice, setNotice] = useState("");
+  const [permissionRole, setPermissionRole] = useState<Role>("housekeeping");
+  const [permissionScope, setPermissionScope] = useState("assigned");
+  const [permissionGrants, setPermissionGrants] = useState<Record<string, boolean>>({});
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "hrManager"].includes(previewRole);
   const allowed = ["platform", "company"].includes(workspace) && canAccess("peopleAccess");
   const selected = employees.find((item) => item.id === selectedEmployeeId) ?? employees[0];
@@ -125,7 +159,7 @@ function PeopleAccessPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Users} label={ar ? "ملفات الموظفين" : "Employee records"} value={employees.length} detail={ar ? "مستقلة عن حسابات الدخول" : "Separate from login accounts"} /><Metric icon={Users} label={ar ? "موظفون نشطون" : "Active employees"} value={activeEmployees} detail={ar ? "حسب حالة العمل" : "By employment status"} /><Metric icon={KeyRound} label={ar ? "حسابات مرتبطة" : "Linked accounts"} value={linkedAccounts} detail={ar ? "الربط اختياري" : "Link is optional"} /><Metric icon={ShieldCheck} label={ar ? "تعيينات أدوار نشطة" : "Active role assignments"} value={activeAssignments} detail={ar ? "كل تعيين له نطاق مستقل" : "Each assignment has its own scope"} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       <Tabs defaultValue="employees" dir={ar ? "rtl" : "ltr"}>
-        <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="employees">{ar ? "الموظفون" : "Employees"}</TabsTrigger><TabsTrigger value="accounts">{ar ? "حسابات الدخول" : "Login accounts"}</TabsTrigger><TabsTrigger value="roles">{ar ? "الأدوار والصلاحيات" : "Roles & access preview"}</TabsTrigger></TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="employees">{ar ? "الموظفون" : "Employees"}</TabsTrigger><TabsTrigger value="accounts">{ar ? "حسابات الدخول" : "Login accounts"}</TabsTrigger><TabsTrigger value="roles">{ar ? "الأدوار" : "Roles"}</TabsTrigger><TabsTrigger value="permissions">{ar ? "محرر الصلاحيات" : "Permission editor"}</TabsTrigger></TabsList>
         <TabsContent value="employees" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "دليل الموظفين" : "Employee directory"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "إنشاء ملف موظف لا ينشئ حسابًا أو صلاحية." : "Creating an employee never creates a login or grants access."}</p></div><Button size="sm" onClick={() => setShowNewEmployee((v) => !v)} disabled={!canManage}><Plus className="me-1 size-4" />{ar ? "موظف جديد" : "New employee"}</Button></div>
           {showNewEmployee && <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2"><Field label={ar ? "اسم الموظف" : "Employee name"} value={newName} onChange={setNewName} /><Field label={ar ? "كود الموظف" : "Employee code"} value={newCode} onChange={setNewCode} placeholder="EMP-1005" /><Field label={ar ? "المسمى الوظيفي" : "Job title"} value={newJob} onChange={setNewJob} /><Field label={ar ? "كود القسم" : "Department code"} value={newDepartment} onChange={setNewDepartment} /><Field label={ar ? "كود العقار" : "Property code"} value={newProperty} onChange={setNewProperty} /><div className="flex items-end gap-2"><Button size="sm" onClick={createEmployee}>{ar ? "إنشاء ملف فقط" : "Create employee only"}</Button><Button size="sm" variant="outline" onClick={() => setShowNewEmployee(false)}>{ar ? "إلغاء" : "Cancel"}</Button></div></div>}
@@ -145,6 +179,22 @@ function PeopleAccessPage() {
           <div className="rounded-lg border p-3"><label className="mb-2 block text-xs font-medium">{ar ? "الحساب المستهدف" : "Target account"}</label><select value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{employees.map((item) => <option key={item.id} value={item.id}>{t(item.name)} · {item.accountId ?? (ar ? "لا يوجد حساب" : "No account")}</option>)}</select></div>
           {account ? <div className="space-y-2">{selectedAssignments.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{roleName(item.role)}</p><p className="mt-1 text-xs text-muted-foreground">{item.scope} · {item.scopeRef} · {item.effectiveFrom}{item.effectiveTo ? " → " + item.effectiveTo : ""}</p></div><div className="flex items-center gap-2"><Badge variant="outline">{item.status}</Badge><Button size="sm" variant="ghost" disabled={!canManage || item.status === "revoked"} onClick={() => setAssignments((list) => list.map((a) => a.id === item.id ? { ...a, status: "revoked" } : a))}>{ar ? "إلغاء التعيين" : "Revoke assignment"}</Button></div></div>)}</div> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{ar ? "لا يوجد حساب دخول؛ لا يمكن إضافة تعيينات أدوار قبل إنشاء حساب منفصل." : "No login account is linked; role assignments require a separate account first."}</p>}
           <div className="space-y-2"><h3 className="font-semibold">{ar ? "قوالب الأدوار" : "Role templates"}</h3>{ROLE_DEFINITIONS.map((definition) => <div key={definition.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{definition.name[locale]}</p><p className="mt-1 text-xs text-muted-foreground">{definition.description[locale]} · {definition.scope}</p></div><Badge variant="outline">{ROLE_MODULE_ACCESS[definition.id].length} {ar ? "أقسام ظاهرة في المعاينة" : "preview modules"}</Badge></div>)}</div>
+
+        </TabsContent>
+        <TabsContent value="permissions" className="space-y-4">
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">{ar ? "محرر الصلاحيات في وضع المعاينة المحلية. التغييرات لا تُحفظ في الخادم ولا تمنح وصولًا فعليًا. لا يمكن لأي موظف منح نفسه صلاحيات أو تجاوز نطاق تفويضه." : "Permission editing is a local preview. Changes are not persisted on a server and do not grant real access. Employees cannot grant themselves permissions or exceed their delegation scope."}</div>
+          <div className="grid gap-3 rounded-xl border p-4 md:grid-cols-2">
+            <SelectField label={ar ? "الدور المستهدف" : "Target role"} value={permissionRole} onChange={(value) => { setPermissionRole(value as Role); setPermissionScope(getRoleDefinition(value as Role).scope); }} options={ROLES.map((role) => [role, roleName(role)])} />
+            <SelectField label={ar ? "النطاق الافتراضي" : "Default scope"} value={permissionScope} onChange={setPermissionScope} options={permissionScopes.map((scope) => [scope.id, ar ? scope.ar : scope.en])} />
+          </div>
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[850px] text-sm">
+              <thead className="bg-muted/50"><tr><th className="px-3 py-3 text-start">{ar ? "القسم" : "Module"}</th>{permissionActions.map((action) => <th key={action.id} className="px-2 py-3 text-center text-xs">{ar ? action.ar : action.en}</th>)}</tr></thead>
+              <tbody>{permissionModules.map((module) => <tr key={module.id} className="border-t"><th className="px-3 py-3 text-start font-medium">{ar ? module.ar : module.en}</th>{permissionActions.map((action) => { const key = permissionRole + ":" + module.id + ":" + action.id; const enabled = permissionGrants[key] ?? (action.id === "read" && ROLE_MODULE_ACCESS[permissionRole].includes(module.id as never)); const sensitive = ["delete", "approve", "manage"].includes(action.id); return <td key={action.id} className="px-2 py-3 text-center"><input type="checkbox" aria-label={(ar ? module.ar : module.en) + " — " + (ar ? action.ar : action.en)} checked={enabled} disabled={!canManage || (sensitive && ["housekeeping", "maintenance", "frontDesk"].includes(permissionRole))} onChange={(event) => setPermissionGrants((old) => ({ ...old, [key]: event.target.checked }))} className="size-4 accent-primary disabled:opacity-30" /></td>; })}</tr>)}</tbody>
+            </table>
+          </div>
+          <div className="rounded-xl border p-4"><h3 className="font-semibold">{ar ? "قواعد النطاق والتفويض" : "Scope & delegation rules"}</h3><ul className="mt-2 list-disc space-y-1 ps-5 text-xs leading-6 text-muted-foreground"><li>{ar ? "موظف التدبير والصيانة يرى المهام المسندة إليه فقط ما لم يمنح المشرف نطاقًا أوسع." : "Housekeeping and maintenance staff see only assigned work unless a supervisor explicitly grants broader scope."}</li><li>{ar ? "صلاحيات الاعتماد والحذف وإدارة المستخدمين عالية الحساسية وتتطلب تفويضًا منفصلًا ومراجعة." : "Approval, deletion and user-management permissions are sensitive and require separate delegation and review."}</li><li>{ar ? "نطاق العقار لا يسمح تلقائيًا بالوصول إلى عقار آخر، ونطاق الشركة لا يمنح تنفيذ معاملات محلية دون تفويض." : "Property scope never grants access to another property; company scope does not automatically authorize local transactions."}</li><li>{ar ? "الصلاحيات الفعلية يجب التحقق منها على الخادم في كل طلب، مع الرفض الافتراضي وسجل تدقيق." : "Real permissions must be checked server-side on every request, with deny-by-default and audit logging."}</li></ul></div>
+          <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => { setPermissionGrants({}); setNotice(ar ? "تمت إعادة محرر الصلاحيات إلى القوالب الافتراضية في المعاينة." : "Permission editor reset to role-template defaults in preview."); }}>{ar ? "إعادة القوالب الافتراضية" : "Reset template defaults"}</Button></div>
         </TabsContent>
       </Tabs>
       <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><p>{ar ? "الأدوار هنا قوالب عرض وليست منح صلاحية حقيقية. يجب أن يتحقق الخادم من هوية الحساب وحالته والتعيين ونطاقه وفترته، وأن يمنع الوصول بعد انتهاء أو إلغاء التعيين. العلاقة الإدارية أو الوظيفية لا تنشئ صلاحيات." : "Roles are preview templates, not real grants. The server must validate account identity/status, assignment, scope and effective dates, and deny access after expiry or revocation. Administrative or functional reporting does not create permissions."}</p></section>
