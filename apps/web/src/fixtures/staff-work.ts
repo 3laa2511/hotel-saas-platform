@@ -1,4 +1,5 @@
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+import { createPeopleAccessFixture } from "@/fixtures/people-access";
 
 export type StaffDepartmentId = "PILOT-FRONT" | "PILOT-HK" | "PILOT-ENG" | "PILOT-FNB" | "PILOT-GUEST";
 export type StaffTaskPriority = "urgent" | "high" | "normal" | "low";
@@ -23,14 +24,31 @@ export const STAFF_DEPARTMENTS: { id: StaffDepartmentId; ar: string; en: string 
   { id: "PILOT-FNB", ar: "الأغذية والمشروبات", en: "Food & Beverage" },
   { id: "PILOT-GUEST", ar: "خدمات الضيوف", en: "Guest Services" },
 ];
-export const PROPERTY_STAFF: readonly PropertyStaffMember[] = [
-  { employeeId: "EMP-1005", accountId: "USR-1005", email: "ahmed.hk@demo.hotel", name: { ar: "أحمد علي", en: "Ahmed Ali" }, jobTitle: { ar: "عامل تدبير فندقي", en: "Room Attendant" }, role: "housekeeping", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-HK", employmentStatus: "active", accountStatus: "active" },
-  { employeeId: "EMP-1006", accountId: "USR-1006", email: "mona.hk@demo.hotel", name: { ar: "منى سمير", en: "Mona Samir" }, jobTitle: { ar: "مشرفة التدبير الفندقي", en: "Housekeeping Supervisor" }, role: "housekeepingManager", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-HK", employmentStatus: "active", accountStatus: "active" },
-  { employeeId: "EMP-1007", accountId: "USR-1007", email: "sara.frontdesk@demo.hotel", name: { ar: "سارة محمود", en: "Sara Mahmoud" }, jobTitle: { ar: "موظفة استقبال", en: "Front Desk Agent" }, role: "frontDesk", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-FRONT", employmentStatus: "active", accountStatus: "active" },
-  { employeeId: "EMP-1008", accountId: "USR-1008", email: "omar.maintenance@demo.hotel", name: { ar: "عمر حسن", en: "Omar Hassan" }, jobTitle: { ar: "فني صيانة", en: "Maintenance Technician" }, role: "maintenance", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-ENG", employmentStatus: "active", accountStatus: "active" },
-  { employeeId: "EMP-1009", accountId: "USR-1009", email: "khaled.fnb@demo.hotel", name: { ar: "خالد إبراهيم", en: "Khaled Ibrahim" }, jobTitle: { ar: "موظف أغذية ومشروبات", en: "F&B Attendant" }, role: "foodBeverageStaff", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-FNB", employmentStatus: "active", accountStatus: "active" },
-  { employeeId: "EMP-1010", accountId: "USR-1010", email: "nour.guest@demo.hotel", name: { ar: "نور أحمد", en: "Nour Ahmed" }, jobTitle: { ar: "خدمات ضيوف", en: "Guest Services Agent" }, role: "guestRelations", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-GUEST", employmentStatus: "active", accountStatus: "active" },
-];
+const roleIds: PropertyStaffMember["role"][] = ["frontDesk", "housekeeping", "housekeepingManager", "maintenance", "foodBeverageStaff", "guestRelations"];
+const roleTitles: Record<PropertyStaffMember["role"], { ar: string; en: string }> = {
+  frontDesk: { ar: "موظف استقبال", en: "Front Desk Agent" },
+  housekeeping: { ar: "عامل تدبير فندقي", en: "Room Attendant" },
+  housekeepingManager: { ar: "مشرف التدبير الفندقي", en: "Housekeeping Supervisor" },
+  maintenance: { ar: "فني صيانة", en: "Maintenance Technician" },
+  foodBeverageStaff: { ar: "موظف أغذية ومشروبات", en: "F&B Attendant" },
+  guestRelations: { ar: "موظف خدمات الضيوف", en: "Guest Services Agent" },
+};
+/** Derived from the employee, account and scoped role-assignment registry; never a second employee directory. */
+const peopleFixture = createPeopleAccessFixture();
+export const PROPERTY_STAFF: readonly PropertyStaffMember[] = peopleFixture.employees.flatMap((employee) => {
+  if (!employee.propertyId) return [];
+  const account = peopleFixture.accounts.find((item) => item.id === employee.accountId);
+  const assignment = peopleFixture.assignments.find((item) => item.accountId === account?.id && item.status === "active" && item.scope === "department" && item.scopeRef === employee.departmentId);
+  if (!account || !assignment || !roleIds.includes(assignment.role as PropertyStaffMember["role"])) return [];
+  const role = assignment.role as PropertyStaffMember["role"];
+  return [{
+    employeeId: employee.id, accountId: account.id, email: account.identifier, name: employee.name,
+    jobTitle: roleTitles[role], role, propertyId: employee.propertyId,
+    departmentId: employee.departmentId as StaffDepartmentId,
+    employmentStatus: employee.employmentStatus as PropertyStaffMember["employmentStatus"],
+    accountStatus: account.status as PropertyStaffMember["accountStatus"],
+  }];
+});
 const event = (id: string, action: string, actorEmployeeId: string, at: string, note?: string): StaffTaskEvent => ({ id, action, actorEmployeeId, at, ...(note ? { note } : {}) });
 export function createStaffWorkFixture() {
   const tasks: StaffWorkTask[] = [
