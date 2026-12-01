@@ -5,7 +5,7 @@ export interface HousekeepingChecklistItem { id: string; label: { ar: string; en
 export interface HousekeepingEvent { id: string; action: string; reason?: string; at: string; actor: string; }
 export interface HousekeepingTask {
   id: string; roomId?: string; area?: string; type: HousekeepingTaskType; priority: HousekeepingPriority;
-  status: HousekeepingStatus; assignee?: string; assignedEmployeeId?: string | undefined; dueAt?: string; inspectionRequired: boolean;
+  status: HousekeepingStatus; assignee?: string | undefined; assignedEmployeeId?: string | undefined; dueAt?: string; inspectionRequired: boolean;
   dnd: boolean; checklistVersion: string; checklist: HousekeepingChecklistItem[];
   notes: string; events: HousekeepingEvent[];
 }
