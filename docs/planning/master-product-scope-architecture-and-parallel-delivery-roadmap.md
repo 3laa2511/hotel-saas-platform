@@ -588,3 +588,11 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - The frontend group booking workflow remains incomplete. Next implementation must connect the validated draft to all-or-nothing physical inventory planning, then expose an accessible responsive multi-room editor and review summary.
 - Backend contract must preserve tenant/property scoping and commit group header, room allocations, guest links, payer allocations, rate snapshots, linked folios, source conversion, and audit event in one transaction with idempotency and concurrency-safe inventory enforcement.
 - No schema/migration/backend work is authorized at this stage.
+
+
+## Group reservation frontend checkpoint (2026-12-01)
+
+- Reservations workspace now includes a responsive group draft builder with variable room rows, per-room room type and occupancy, group contact, aggregate guest/room counts, and all-or-nothing allocation preview using current property inventory and reservations.
+- The review state is preview-only. No persistence, room hold, guest creation, payer identity, folio, charge or payment is created.
+- Next: add real guest selection/creation and payer assignment after identity and billing contracts are approved; then group-to-reservation conversion and linked folio policy. Run responsive device/browser E2E and keyboard/screen-reader checks before marking the UI journey complete.
+- Backend remains gated behind frontend workflow closure. The future backend must persist group + room child records, guest and payer links, price snapshots, folio relationships and audit event atomically, with idempotency and database-level concurrency-safe inventory constraints.
