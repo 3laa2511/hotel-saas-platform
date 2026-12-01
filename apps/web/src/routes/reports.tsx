@@ -18,10 +18,8 @@ export const Route = createFileRoute("/reports")({
   component: ReportsPage,
 });
 
-function money(piasters: number, locale: "ar" | "en") {
-  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", {
-    style: "currency", currency: "EGP", maximumFractionDigits: 2,
-  }).format(piasters / 100);
+function money(minorUnits: number, locale: "ar" | "en", currency: string) {
+  return formatMinorUnits(minorUnits, currency, locale);
 }
 
 function Metric({ label, value, icon: Icon, detail }: {
