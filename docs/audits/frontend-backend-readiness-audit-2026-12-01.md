@@ -1,0 +1,358 @@
+# Frontend-to-Backend Readiness Audit — 2026-12-01
+
+Repository: 3laa2511/hotel-saas-platform  
+Branch: feat/mvp-foundation  
+Reviewed head: 4196109c31c60d983ffaff334b5265b2896ca59d
+
+Scope: frontend routes, providers, fixtures, services, P0 implementation work order, and master roadmap. This is a frontend-only review. No backend, database, authentication, payment gateway, production data, merge, or deployment was introduced.
+
+## 1. Existing foundations
+
+- Role-aware workspace previews for platform, company/head office, property, employee, guest, and owner/investor.
+- P0 route foundations for administration, company lifecycle, portfolio, organization structure, people/access, property setup, accommodation setup, rooms, reservations, front desk, folios, housekeeping, maintenance, guest services, and reports.
+- Arabic/English foundations, RTL/LTR support, responsive shell components, reusable loading/empty/error/permission states, and shared navigation.
+- Typed preview providers for rate plans, booking requests, folios, room operations, and workspace context.
+- A documented services seam: screens should consume typed services; services may adapt fixtures now and later switch to APIs without rewriting screens.
+- Booking catalogue checks configured physical inventory and room readiness before listing bookable room categories.
+- Public booking only lists published rate plans matching property, room type, and stay dates.
+- Folio preview models charge lines, partial payments, split tender, third-party payer attribution, and pending bank-transfer verification without claiming live collection.
+
+These are foundations, not a complete operational hotel system. The P0 work order remains in progress. Browser end-to-end verification has not been completed.
+
+## 2. Current cross-screen data connections
+
+| Data | Shared source | Consumers | Boundary |
+| --- | --- | --- | --- |
+| Active property and role preview | Workspace provider | Shell and role-aware screens | Preview only; not authentication or authorization |
+| Published rate plans | Rate-plan preview provider | Revenue management and public booking | In-memory |
+| Bookable room catalogue | Booking catalog service | Public booking | Fixture-backed; not transactional availability |
+| Booking inquiries | Booking-request preview provider | Booking and reservation preview | Request only, not a confirmed reservation |
+| Folios and payments | Folio preview provider | Folio/cashiering screens | Preview ledger; no posting or collection |
+| Room operational status | Room-operations preview provider | Room/readiness/housekeeping surfaces | Not yet the same state store as accommodation setup |
+| Property tax/fee policy | Property charge-policy preview provider (added in this slice) | Revenue management and booking quote | In-memory only |
+
+## 3. Confirmed gaps before backend implementation
+
+### P0 — shared data and domain ownership
+
+1. Accommodation setup keeps buildings, categories, and units in page-local state. Those edits do not yet feed the booking catalogue, room register, housekeeping, or maintenance. One property-scoped accommodation source/service is required.
+2. Public booking creates a preview inquiry/request only. It does not create an inventory hold, confirmed reservation, physical-unit allocation, or stay. The internal workflow must distinguish inquiry, request, hold, confirmed reservation, and stay.
+3. Room state is fragmented. Physical-unit setup, room operations, housekeeping, maintenance, and booking availability need one room identity and explicit state-transition model. Occupancy, housekeeping, maintenance, and sellable inventory remain separate dimensions.
+4. Reservation-to-folio linkage is incomplete. Booking requests/reservations do not yet generate a linked guest folio or room-charge schedule.
+5. Guest extras and guest-service requests are not yet linked to a shared service catalogue, property enablement, capacity/schedule/pricing rules, fulfilment, and folio charge.
+
+### P0 — property configuration and commercial correctness
+
+6. Property master settings are fragmented across property profile, active workspace, accommodation setup, revenue management, booking catalogue, and finance preview.
+7. Currency requires an explicit decision. The quote model currently uses EGP, while property setup exposes an editable accounting currency. Either constrain the pilot to EGP with validation or define supported multi-currency behavior before API contracts. Never calculate in a different currency from the property's configured currency.
+8. Rate plans contain a fixed deposit amount or an unset value. The complete deposit lifecycle still needs approved rules for due timing, due date, partial collection, balance due, and non-payment. Do not infer a schedule.
+9. Tax/fee configuration is now editable and shared with booking quotes, but remains volatile and resets on reload. It distinguishes unconfigured from explicitly configured empty lists. No statutory percentage, tax applicability, or service fee is prefilled.
+10. Revenue management remains partial: promotions, packages, corporate/contract rates, channel restrictions, forecasting, and richer supplement/child-policy management remain gaps or later phases.
+
+### P0 — operational and enterprise journeys
+
+11. Company/portfolio, departments, people/access, and property setup need shared entity relationships and identifiers. Page-local demo records are not enough.
+12. Front desk needs one reservation/stay state machine covering arrival, verification, room assignment, check-in, in-house, room move, extension, check-out, and room release.
+13. Folio and cashiering need one preview transaction flow for charges, adjustments, payment attempts, verified transfers, refunds, cashier shifts, drawer movements, and closeout. Pending transfer is not collected money; payment is not checkout.
+14. Reports must derive KPIs from the same domain records as operations, not unrelated hardcoded sample values.
+
+### Cross-cutting
+
+15. Service-layer coverage is small relative to the module count. Implemented workflows need typed service/query boundaries instead of screen-to-fixture imports or isolated component state.
+16. Preview providers are in-memory and lose changes on reload. Keep preview provenance explicit; do not silently add browser storage as a substitute for the future source of truth.
+17. API contracts are not yet a complete integration baseline. Define DTOs, IDs, property/department scope, pagination/filter/sort, error format, concurrency/idempotency, audit metadata, and lifecycle transitions per vertical slice.
+18. CI currently checks lint, typecheck, unit tests, and production build. It does not prove complete browser journeys or responsive visual correctness.
+
+## 4. Required frontend completion order
+
+1. Property master data and accommodation inventory: one shared property configuration, building/category/physical-unit source, room identity, capacity, amenities, and operational status. Connect setup, room register, housekeeping, maintenance, and booking catalogue.
+2. Reservation lifecycle: one request-to-reservation preview workflow with explicit review, hold, confirmation, modification, cancellation, source, guest party, payer, and room allocation.
+3. Stay/front desk lifecycle: link reservations to stays, arrivals, check-in/out, room moves, extensions, readiness, and release.
+4. Guest folio/cashiering: link folio to stay; preview room-night and completed-service charges; support partial/split tender and third-party payers; connect cashier shifts.
+5. Property commercial settings: currency/timezone/business day, taxes/fees, rate plans, cancellation/deposit terms, and quote display. Require explicit configuration for every commercial value.
+6. Guest services fulfilment: shared property service catalogue and flow from request to queue, assignment, completion, and folio charge where applicable.
+7. Company, people, access, and approvals: shared company/property/department/employee/account/role entities, scoped memberships, approval policies, and audit history.
+8. Reports/dashboards: derive KPIs from shared service/query models and show sample/preview provenance.
+9. API contract/adapters: versioned request/response schemas and contract tests for each vertical slice; fixture and API adapters behind the same service interfaces.
+10. Browser acceptance: automated end-to-end journeys plus manual responsive and RTL/LTR review.
+
+## 5. Backend handoff gate
+
+Do not begin backend implementation for a vertical slice until the frontend has a demonstrable happy path and important failure/empty/loading/permission states; one shared domain model and stable identifiers across affected screens; documented state transitions and invariants; typed service interfaces with fixture adapters; validated forms and money/date/currency handling; domain and cross-screen tests; and a reviewed API contract that can replace the fixture adapter without rewriting the UI.
+
+Passing lint/typecheck/unit tests/build alone is not sufficient to declare frontend readiness.
+
+## 6. Changes in this review slice
+
+- Added a property-scoped tax/fee policy preview provider.
+- Added a Revenue Management editor with explicit Not configured versus Configured states. A configured empty list explicitly means no tax or no fee.
+- Connected the same policy to the public booking quote calculator.
+- Booking displays a total only when selected room plans and all required tax/fee/deposit/cancellation inputs are complete.
+- No tax percentage, fee amount, deposit schedule, or live price was invented.
+- No backend, database, authentication, payment gateway, merge, or production deployment was added.
+
+
+## Progress update — shared accommodation source slice
+
+- Added `PropertyAccommodationPreviewProvider` as the property-scoped shared in-memory source for the accommodation profile, buildings, categories, and physical units.
+- Accommodation Setup now reads and updates that shared source instead of keeping page-local copies. Building/category/unit edits and room status edits therefore remain visible when navigating to other connected screens in the same preview session.
+- Refactored the booking catalogue into a pure adapter that accepts the shared accommodation structure. Public booking now derives room categories and capacity from the same configured structure; only active physical units contribute to bookable sample counts and the returned bookable unit list.
+- Room Inventory now derives its room register, building/category labels, counts, and readiness input from the shared accommodation structure rather than the separate static room fixture.
+- Housekeeping task creation now selects from active physical units in the current property's accommodation register; public-area tasks remain separate. This prevents new room tasks from silently referencing arbitrary room identifiers.
+- Added a regression test proving a newly configured category and active physical unit flow through the shared booking catalogue adapter.
+- This is still a local in-memory preview. It does not reserve inventory, persist edits after reload, or connect live housekeeping/maintenance work orders.
+- Remaining in this vertical slice: make maintenance work orders reference room/unit IDs explicitly; synchronize housekeeping and maintenance state transitions back to the shared unit's separate operational dimensions; reconcile existing sample task IDs with the pilot accommodation fixture; add browser end-to-end tests for create category/unit → room register → public booking → housekeeping task.
+- GitHub Actions run 46577815702 completed successfully: lint, typecheck, unit tests, and production build passed.
+
+
+## Progress update — maintenance-to-accommodation identity
+
+- Maintenance work orders now support an explicit `unitId` reference to the property accommodation register; new room-related maintenance requests must select an existing unit rather than entering a free-text room/location.
+- Creating a linked work order updates only that unit’s `maintenance` dimension to `reported`. It does not alter occupancy, housekeeping, or sellable inventory.
+- Work-order transitions update the linked unit maintenance dimension; closing/cancelling clears it only when no other open linked work order remains. This remains an in-memory preview and does not reconcile legacy sample work orders that have no unit reference.
+- Maintenance asset-only work orders remain supported and are not forced onto accommodation units.
+- Remaining: reconcile legacy sample work orders and asset locations against physical units only where identity can be verified; connect housekeeping completion/inspection transitions to the same unit housekeeping dimension; add cross-domain regression tests and browser E2E coverage.
+
+
+## Progress update — housekeeping state synchronization
+
+- Housekeeping task status now maps to the shared physical unit housekeeping dimension by exact `roomId`/unit ID match only.
+- Starting work maps the unit to `inProgress`; completion and inspection queue map it to `inspection`; a passed inspection maps it to `clean`; re-clean required maps it to `dirty`.
+- Deferred and service-refused outcomes deliberately do not overwrite the unit housekeeping state. Public-area tasks and unmatched legacy room IDs do not mutate accommodation units.
+- The mapping is covered by unit tests. Occupancy, maintenance, and inventory dimensions are not changed by housekeeping transitions.
+- This remains an in-memory preview; no photos, persistence, live staff dispatch, or automatic room release are implied.
+
+
+## Progress update — reservation/stay operations use canonical accommodation units
+
+- The reservation-to-stay workspace no longer maintains an independent local copy of physical room states. It derives the operational room list from the shared property accommodation register using exact physical unit IDs and category IDs.
+- Availability selection now evaluates canonical unit identity/type and its separate occupancy, housekeeping, maintenance, and inventory dimensions; it no longer looks up the room type from a second static room fixture.
+- Check-in updates the shared physical unit occupancy to `occupied`; checkout returns occupancy to `vacant` and housekeeping to `dirty`; room moves release the previous unit as vacant/dirty and mark the replacement unit occupied.
+- Reservation status remains distinct from physical occupancy: a hold or confirmed reservation blocks date overlap in the reservation ledger but does not mark a unit occupied. Occupancy changes only at check-in/checkout/move.
+- Added adapter regression coverage against the property structure fixture. This remains in-memory preview; reservation records themselves are still local to the lifecycle workspace and are not persisted or transactionally protected.
+- Remaining: reconcile all reservation sample IDs with the canonical property structure; add browser E2E for create/hold/confirm/check-in/checkout and verify folio linkage before backend handoff.
+
+
+## Progress update — public website request conversion preview
+
+- Added a shared review queue for public stay requests inside the reservation-to-stay workspace. Requests remain inquiries until an authorized staff member explicitly reviews them.
+- The review action validates stay dates, a single requested room category, guest capacity, and an actual physical unit that is active, vacant, clean, maintenance-clear, and non-conflicting for the requested dates.
+- A successful conversion creates a manually initiated temporary hold linked to the originating website request. It does not auto-confirm, auto-expire, collect payment, or send a guest confirmation.
+- The reservation preserves website source, originating request ID, guest email, and the selected rate-plan reference when one was supplied. The request status is marked converted only after the local reservation record is created; duplicate conversion is guarded in the preview flow.
+- Multi-room website requests are deliberately not converted by this first slice; the staff UI explains that they require a separate allocation review. Public requests also do not currently collect payer identity, so the preview uses the guest as a provisional payer and requires staff review before any future confirmation.
+- This is still in-memory preview state. It does not provide cross-session durability, database idempotency, transaction-time locking, or atomic persistence. Those are backend requirements, not claims of this UI integration.
+- Next: add browser E2E for request → review → allocation → hold → confirmation and test rejection paths (unavailable unit, capacity mismatch, duplicate conversion); reconcile sample reservation IDs with canonical physical units; complete folio linkage before backend handoff.
+
+
+## Progress update — public request allocation validation and regression coverage
+
+- Extracted public stay request allocation validation into a pure domain helper shared by the staff review flow and unit tests.
+- The helper rejects already-converted/linked requests, non-stay requests, multi-room requests, invalid date ranges, invalid adult/child counts, room-category mismatches, and requests for which no physical unit is ready and available.
+- Physical-unit capacity is now carried through the stay-room adapter and checked in addition to the room-category maximum. Availability still requires active inventory, vacant occupancy, clean housekeeping, clear maintenance, exact category match, and no overlapping blocking reservation.
+- The conversion path now preserves adult/child counts separately, guest email, website source, originating request ID, and the selected rate-plan ID when present. The request status is updated to converted only after the local reservation is created.
+- Added regression cases for duplicate conversion, unavailable dates, category capacity mismatch, physical-unit capacity mismatch, and successful exact-unit allocation. Removed a duplicate accommodation-adapter test.
+- GitHub Actions run 46580806400 completed successfully on commit 5f886b272a48ef05bc041dc8df82e1a7b6c4ea1d: lint, typecheck, unit tests, and production build passed.
+- Limitations remain: one room per request; no atomic DB transaction/idempotency or concurrent inventory lock; payer identity is not collected on the public request (guest is only a provisional preview payer); no folio creation or payment capture is triggered by conversion.
+
+
+## Progress update — reservation-to-folio preview linkage
+
+- Added a blank guest folio for each reservation in the pilot stay-operations preview when no folio already exists for that reservation.
+- Newly created reservations now receive a stable preview folio reference (folioId) and an empty folio record linked by reservation ID and property ID.
+- Existing sample folios remain intact; missing sample folios are initialized without overwriting existing charges, payments, or events.
+- The reservation detail shows a link to the guest-folio workspace when a matching folio exists.
+- The folio opens with no invented room-night charges, service charges, taxes, fees, deposits, discounts, or payments. Those require configured commercial rules and actual service/room-night posting events.
+- Folio creation is scoped to the pilot property. This remains in-memory preview and does not create a database record or a financial posting.
+- GitHub Actions run 46581241554 completed successfully on commit 152f68f038a7dfa1c48f01937e756699d068fd3a: lint, typecheck, unit tests, and production build passed.
+- Remaining: ensure the folio workspace opens the exact selected folio (rather than defaulting to the first folio); link stay night posting and fulfilled guest services to folio charges; define folio lifecycle/close/reopen and balance/settlement rules; add browser E2E across request → reservation → folio → check-in/out.
+
+
+## Progress update — direct reservation-to-folio navigation
+
+- Added a folioId search parameter to the folio workspace route and now pass the selected reservation's folio ID in the reservation detail link.
+- The folio workspace selects the requested folio when it belongs to the active property's folio set; otherwise it falls back to the first available folio. This prevents cross-property folio selection.
+- GitHub Actions run 46581510575 completed successfully on commit 15cb991aa7b00b519a67ca43cb684dda3153bb53: lint, typecheck, unit tests, and production build passed.
+
+
+## Progress update — idempotent folio charge-posting primitives
+
+- Added a stable `sourceReference` to folio charge records so charges can be traced to the originating room-night or guest-service event.
+- Added a pure room-night charge builder. It requires a matching property/reservation folio, a checked-in or checked-out stay, a valid night inside the stay interval, a non-empty physical-unit ID, and an explicitly supplied published rate with a positive integer-piaster amount. Draft/unpublished rates are rejected.
+- Added a pure guest-service charge builder. It requires the exact property/reservation link, a completed request, a non-complimentary service, explicit price approval, and a positive integer-piaster amount.
+- Both builders reject an existing source reference, providing preview-level duplicate protection for repeated posting attempts. Room-night posting also requires the charged physical unit to be assigned to the reservation. The caller must append the returned charge to the folio; these helpers do not persist or post automatically.
+- Added unit coverage for eligible/ineligible nights, unpublished rates, invalid prices, fulfilled/unfulfilled services, complimentary services, mismatched folios, and duplicate source references.
+- No rate plan was activated, no sample price was treated as approved, and no service charge was inferred from the guest-service catalogue. The current pilot rate-plan sample remains draft, so no room-night charge is eligible until a published plan is explicitly configured.
+- Folio close/reopen/settlement lifecycle remains intentionally untouched because the business rules and authorization policy are not yet approved. Payment status remains separate from checkout.
+- Preview only: source-reference checks are in-memory and are not a substitute for database unique constraints or transactional idempotency.
+- GitHub Actions run 46582402404 completed successfully on commit 4196109c31c60d983ffaff334b5265b2896ca59d: lint, typecheck, unit tests, and production build passed (146 unit tests).
+
+
+## Progress update — manual folio charge traceability
+
+- Manual preview charges now receive a deterministic source reference scoped to the selected folio and generated charge ID (`manual-charge:<folioId>:<chargeId>`).
+- The folio statement displays this source reference alongside the charge ID, so staff can trace a manually entered adjustment or charge to its preview origin during review.
+- Added a regression test proving the reference is stable and isolated between folios.
+- This is an auditability improvement for the local preview only. It does not create authorization, approval workflow, immutable audit storage, or database uniqueness guarantees. Manual values remain staff-entered preview data and must not be mistaken for approved tariffs or actual financial postings.
+
+
+## Progress update — guest-service billing classification
+
+- Guest service requests now retain their catalogue billing classification (`complimentary`, `requestOnly`, or `subjectToConfirmation`) from request creation through the request record.
+- Existing preview requests are explicitly classified rather than relying on service-name inference. New guest-portal requests inherit the selected catalogue item's classification.
+- The team request detail now displays the billing treatment so staff can distinguish complimentary services from requests that require explicit pricing approval before any folio posting.
+- This update does not invent service prices or automatically post a charge. Actual posting remains blocked unless a matching property/reservation folio exists, the request is completed, and an explicit price is approved. Preview role labels remain non-authoritative.
+
+## Progress update — guest-service folio linkage visibility
+
+- Guest-service details now resolve the exact folio by both propertyId and reservationRef and display: no matching folio, awaiting fulfilment, complimentary/no charge, explicit price approval required, or already posted in preview.
+- The status is read-only. It does not create a folio, approve a price, or post a charge. Complimentary requests never imply a charge; paid requests remain blocked until explicit pricing approval and fulfilment.
+- Added regression tests for missing folio, property mismatch, reservation mismatch, incomplete service, complimentary treatment, and an existing source reference.
+- Important remaining limitation: guest-service request state is still local to the route and is not shared with the folio posting workflow; current catalogue/portal demo reservation references do not guarantee a matching folio. This change makes that gap visible rather than pretending the workflows are connected.
+
+## Progress update — planned module frontend coverage
+
+- The module catalogue still contains 38 module keys. The 22 entries previously marked `planned` now have a dedicated bilingual frontend blueprint page, reachable from desktop sidebar, mobile primary navigation and the mobile "More" catalogue.
+- Each blueprint defines purpose, work areas, proposed lifecycle, domain records/entities, and integration dependencies. This is a structured scope and data-contract preparation surface, not an operational workflow or a claim that the module is implemented.
+- Added a completeness test that compares every module marked `planned` in navigation against the blueprint catalogue and validates bilingual content for every section.
+- Planned modules remain visibly labelled "Soon" in navigation to preserve delivery status. No fake transactions, rates, approvals, attendance, stock, supplier, safety or guest records are created.
+- This closes the "disabled navigation only" gap for planned modules, but does not close their implementation gap. They still require approved policies, typed service contracts, role/scope validation, persistence, and module-specific E2E tests before being marked partial/preview.
+- The route is shared at `/module-catalogue?module=<moduleKey>`; the underlying module key remains the stable domain identifier.
+
+## Navigation implementation correction
+
+- Planned module blueprints are surfaced through the existing developer-reference route using `/ui-states?module=<moduleKey>`; this avoids introducing a second generic route and keeps the route tree generated from the existing file-route configuration.
+- The `catalogue` navigation flag identifies planned entries. They are linked from desktop sidebar, mobile navigation and global search while retaining the visible `Soon` status.
+
+## Progress update — connected planned-module navigation and CI evidence
+
+- Added explicit cross-module relationships for all 22 planned modules. Their blueprint pages now link to related modules that the current preview role can access; the links are navigation hints only and do not grant permissions.
+- Added automated coverage asserting that every planned module has a blueprint, bilingual content, and valid related-module keys.
+- Latest source validation: GitHub Actions run `46585337593` for commit `a25e8f48` completed successfully across lint, typecheck, unit tests, and production build.
+- The previous intermediate run `46585240022` failed typecheck because the related-module lookup did not narrow optional values. This was corrected with an explicit type guard; the final run above is green.
+- Remaining status: planned modules have scoped frontend blueprints and cross-links, not complete operational forms or live transactions. Backend readiness still requires the P0 vertical slices, shared service adapters/contracts, authorization, persistence, and E2E coverage.
+
+
+## Progress update — canonical organization and access references
+
+- Audited the company organization, employee, account, role-assignment, and shared-service preview fixtures against the canonical property IDs returned by the portfolio source.
+- Corrected employee property references and property-scoped role assignments that had used the human-facing property code (`PILOT-01`) where the domain property ID (`demo-pilot-property`) is required.
+- Corrected the shared engineering service eligibility reference to use the canonical property ID. Display codes remain display codes and are not interchangeable with entity IDs.
+- Added regression checks that local departments, employee property links, department links, property-scoped role assignments, and shared-service eligibility all resolve against the same fixture entity sets.
+- This is a frontend fixture-integrity correction only. Preview role assignments remain non-authoritative; no authentication, authorization enforcement, persistence, or backend contract has been introduced.
+
+
+## Progress update — property setup reads the shared accommodation source
+
+- Replaced the property setup page's direct imports of static sample buildings and room types with the active property's `PropertyAccommodationPreviewProvider` structure.
+- Property setup now derives its building list, floor details, accommodation categories, unit counts, and profile preview from the same property-scoped in-memory source used by accommodation setup and the booking catalogue.
+- The screen remains read-only. It does not imply that profile settings, currency, timezone, or operating times have been approved or persisted; those values remain illustrative pending a reviewed property-master-data workflow.
+- Properties without an operational accommodation preview continue to receive an explicit empty state rather than borrowing the pilot property's data.
+- This narrows one confirmed cross-screen duplication gap. The portfolio editor and commercial configuration still require a canonical shared property master service and are not considered unified by this change.
+
+
+## Progress update — shared property master fields
+
+- Extended the shared `Property` workspace record with optional currency, timezone, accommodation type, and lifecycle status fields while preserving compatibility for consumers that only require identity and display fields.
+- The canonical sample property catalogue now maps those fields from the portfolio fixture into workspace property records.
+- Property Portfolio registration now passes the full master-field subset into the workspace context for both existing sample properties and newly created preview records. Workspace registration compares these fields so a changed master value refreshes the selected property instead of being ignored as an unchanged record.
+- Property Setup now reads the selected property's name, code, location, currency, and timezone from the active workspace record. It no longer displays a second hard-coded sample profile for those values. Operating-day and check-in/check-out policies are explicitly shown as not configured rather than inferred from illustrative times.
+- Building and accommodation category counts continue to come from the shared property-scoped accommodation preview provider.
+- This is still volatile frontend preview state. Property master fields are not persisted, and currency-dependent quote/rate-plan contracts remain an open integration issue; this slice does not claim those downstream workflows are currency-safe.
+
+## Progress update — currency consistency audit
+
+- Reviewed the property portfolio/workspace currency field, property setup display, rate-plan model/editor/calculator, property tax/fee policy, booking quote selection/display, folio ledger/cashiering, cashier-shift arithmetic, and finance reports.
+- Confirmed the property master currency is configurable/displayed, while the downstream preview still hardcodes EGP and piaster arithmetic. Folio charge/payment records and cashier-shift totals do not carry an explicit currency identity.
+- Confirmed the booking quote does not currently reject a published rate plan whose currency differs from the property's accounting currency.
+- Added `docs/audits/currency-consistency-audit-2026-12-01.md` with a domain-by-domain inventory, code locations, risks, unresolved product decisions, and a proposed (not approved) v1 boundary.
+- No conversion, FX rate, alternate currency precision, payment-currency behavior, or API/database contract was invented. This slice is audit-only because a display-label change would leave the underlying two-decimal/piaster arithmetic incorrect.
+- Before implementation, approve whether each property has one accounting currency, whether tender currency must match the folio currency, whether FX is excluded from v1, and how multi-property reports handle different currencies.
+
+
+## Progress update — property currency and employee workspaces
+
+### Property accounting currency v1
+
+- Accepted policy: `docs/decisions/0024-property-accounting-currency-v1.md`.
+- Added shared currency metadata and precision-aware minor-unit parsing/formatting for EGP, USD, EUR, GBP, SAR, AED, JPY, KWD and BHD.
+- Rate plans, booking quotes and tax/fee policies now validate against the active property's currency.
+- New folios snapshot their currency; cashiering blocks postings when a folio currency differs from the property's current accounting currency.
+- Cashier shift and finance report displays use source/property currency and avoid silently reinterpreting totals.
+- Remaining gaps: legacy piaster field names, maintenance-cost source currency, and a controlled currency-change/financial closeout flow. No FX or backend contract has been added.
+
+### Employee property scope and task routing
+
+- Accepted design: `docs/decisions/0025-employee-property-scope-and-work-routing.md`.
+- Added active sample employee accounts (email identities), employee records, department-scoped role assignments and property links to the existing People & Access fixture.
+- The new `My Work & Requests` module is available to employee, front-desk, housekeeping, maintenance, F&B, guest-services and property/operations roles according to their scope.
+- The shared staff-work fixture derives assignees from the People & Access employee/account/role-assignment registry rather than maintaining a second employee directory.
+- Added a property-filtered task inbox with department queues, issue reporting, assignment/reassignment, acceptance, in-progress, blocked, completion, supervisor verification, and task event history.
+- Assignment validation checks same property, same target department, active employment and active login account. Department managers are restricted to their department; property/operations managers can oversee the property.
+- Current identity selector is a preview-only account switcher. Real email/password authentication, session-to-employee resolution, server-side authorization/property isolation, persistent task history, notifications and concurrency controls remain backend work.
+- Existing Housekeeping and Maintenance domain records are not yet synchronized with the new generic staff-work task model. They need explicit service adapters and mapping rules; the new inbox must not be mistaken for completed integration with every legacy work-order record.
+- Preview state is in-memory and resets on reload. No backend, database, deployment or production data was changed.
+
+- Added a role/property-aware employee landing dashboard. The preview identity is linked to an employee record and email account, the assigned property context follows that employee, and the dashboard shows department, active/high-priority task counts, and recent assigned work. The selected preview employee is shared between the landing dashboard and the My Work inbox.
+
+
+## Progress update — operational source projections into My Work
+
+- Added stable read-through projections for the existing Housekeeping tasks and Maintenance work orders in the unified My Work inbox.
+- Projection IDs are deterministic and retain the source record reference, so refreshes do not create a second task record.
+- The projection is property-scoped to the pilot property because the existing operational fixtures are pilot-only. It does not copy those records into other hotels.
+- Existing domain status is mapped to a display status for the unified inbox. The source module remains authoritative: projected records are read-only in My Work and link back to the Housekeeping or Maintenance screen for assignment, checklist, diagnosis, work evidence, inspection and closure.
+- Legacy assignee display names are not silently mapped to real employee accounts. Until an explicit employee-ID mapping is configured, these records remain in the department queue in My Work.
+- The shared provider hierarchy now supplies workspace and operational contexts to the staff-work projection layer.
+- Added adapter tests for stable identity, property isolation and status projection.
+- Not yet integrated: Guest Services requests and complaints, housekeeping defects → maintenance work-order creation, and write-through synchronization of assignment/status changes. These require explicit mappings and lifecycle ownership rules; no duplicate task authority is being introduced.
+- Verification on the latest code commit: GitHub Actions run 46592845746 completed with Lint, Typecheck, Unit Tests (28 files / 166 tests) and Production Build all successful. Lint reports 12 warnings and 0 errors.
+- This remains frontend-only preview behavior. No backend, database, deployment or production data was changed.
+
+
+## Progress update — shared guest operations lifecycle preview
+
+- Added a property-scoped `GuestOperationsPreviewProvider` as the shared in-memory source for Guest Services requests and guest complaints.
+- Guest Services now reads and writes requests/complaints through that shared provider rather than route-local state. The unified My Work projections consume the same live collections, so request creation and lifecycle changes made in Guest Services are reflected in the employee inbox during the same app session.
+- The provider is scoped inside the selected workspace/property context. Changing property resets the preview collections to that property's supported fixture; the existing pilot-only data is not copied into other properties.
+- Stable source projection IDs are retained for guest requests and complaints (`SOURCE-GS-*` and `SOURCE-GC-*`). The original Guest Services module remains authoritative for status transitions, evidence, guest visibility, complaint recovery and closure.
+- My Work remains read-only for projected domain records. Staff use the source module to perform transitions; this avoids two independent status writers until explicit command/service boundaries are introduced.
+- This is same-session frontend preview synchronization only. It does not provide persistence across reloads, server authorization, multi-user real-time updates, notifications or durable audit history.
+- No backend, database, production data or deployment changes were made.
+
+
+## Employee assignment identity update
+
+- Operational assignment selectors for Guest Services, Housekeeping, and Maintenance now read from the People & Access-derived property staff registry.
+- Selectable assignees must be active employees with active login accounts in the current property and target department.
+- New selections persist the employee ID alongside a display name in the local preview record.
+- Existing free-text sample assignees are intentionally not auto-mapped; the UI flags them for review and reassignment because their identity cannot be inferred safely.
+- This remains frontend preview state. The employee IDs are fixture identifiers, not authenticated server principals; backend authorization and durable assignment history remain pending.
+
+
+## Housekeeping defect → Maintenance work-order preview integration
+
+- A new maintenance-owned defect now creates a maintenance work order in the shared room-operations preview state.
+- The work order retains stable origin references to both the defect and its housekeeping task, plus the matching property accommodation unit when one is found.
+- Severity is translated into the existing maintenance priority scale; the work order begins in `reported` and is not auto-approved or assigned.
+- The housekeeping defect moves to `referred` and stores the created work-order ID. The originating housekeeping task is not completed or closed automatically.
+- Duplicate creation is guarded by the stable `originDefectId` lookup in the shared preview order collection.
+- This is same-session in-memory integration only. It is not a durable cross-user transaction, notification, or server-side idempotency guarantee.
+
+
+## Unified staff inbox activity and assignment projection
+
+- Housekeeping, Maintenance, and Guest Services read-through projections now carry their explicit assigned employee IDs into My Work, so the employee's own-work filter can include those source records.
+- Source event actors are resolved to employee IDs only on an exact match against the People & Access registry (English name, Arabic name, or login identifier). Unmatched actors remain explicitly represented as `SYSTEM`; no fuzzy name matching is used.
+- My Work assignment selectors now exclude employees on leave, ended/suspended employees, and accounts that are not active.
+- Existing source event timestamps remain the source module timestamps and are rendered in the My Work activity history. The preview still does not provide durable audit storage or server-authenticated actor attribution.
+
+- Housekeeping defect cards and Maintenance work-order details now expose cross-navigation and retain the originating defect/task identifiers, making the handoff traceable in both module screens.
+
+
+## Property isolation for room operations preview
+
+- Moved the room-operations provider under `WorkspaceProvider` so it receives the currently selected property context.
+- The provider is keyed by property ID and remounts on property switch, clearing transient room verification, housekeeping, and maintenance state from the previous property.
+- Only the designated pilot property receives the existing sample records. Other properties receive an empty draft verification round and empty housekeeping/maintenance collections.
+- Added tests covering pilot fixture availability, empty state for another property, and absence of pilot sample identifiers outside the pilot property.
+- This prevents cross-property leakage in the frontend preview; backend tenant isolation, durable state, and server-side authorization are still required.
