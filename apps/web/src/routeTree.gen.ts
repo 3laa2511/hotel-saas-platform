@@ -35,8 +35,8 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
-const AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)\nconst BookRoute = BookRouteImport.update({ id: '/book', path: '/book', getParentRoute: () => rootRouteImport } as any)\nconst AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)
 const BookRoute = BookRouteImport.update({ id: '/book', path: '/book', getParentRoute: () => rootRouteImport } as any)
+const AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
