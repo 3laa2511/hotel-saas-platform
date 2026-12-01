@@ -1124,3 +1124,11 @@ Added `BookingRequestPreviewProvider` as a shared in-memory frontend bridge:
 - Before preparing a booking draft, the selected room is rechecked against the latest shared reservations, physical unit state and readiness gate. If it is no longer bookable, selection is cleared and the user must search again.
 - This remains a UI preview, not a durable booking or concurrency guarantee. The database backend must repeat availability/capacity/readiness checks inside a transaction and enforce a concurrency-safe no-overlap rule. Rate-plan selection remains separate and must also be revalidated server-side.
 - Remaining frontend integration: convert the draft into an explicit shared reservation only after an approved workflow decision; ensure public website request conversion uses the same shared source and idempotency boundary; add browser E2E coverage for the complete booking-to-check-in journey.
+
+
+## Follow-up progress — public booking request scope and conversion semantics
+
+- The reservations inbox now displays only stay requests whose `propertyId` exactly matches the active property. Requests without a property assignment, service requests, and requests belonging to another property are excluded rather than implicitly shared across hotels.
+- The request workflow now separates `ready` from `converted`. “Mark ready for conversion” no longer marks a request as converted before a reservation exists. The allowed preview transitions are explicit; converted and declined requests are terminal.
+- Added focused unit tests for property isolation and request-state transitions.
+- This is still an in-memory preview. A production API must enforce company/property scope server-side, persist the request and conversion in one transaction, use a unique idempotency/source-request constraint, and record actor/audit history. The current frontend state must not be treated as a security boundary.
