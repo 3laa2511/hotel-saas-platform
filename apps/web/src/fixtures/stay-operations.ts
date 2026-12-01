@@ -79,6 +79,61 @@ export function validatePublicStayRequestAllocation(input: {
   return room ? { ok: true, room } : { ok: false, reason: "unavailable" };
 }
 
+export interface GroupRoomRequest {
+  roomTypeId: string;
+  adults: number;
+  children: number;
+}
+export type GroupRoomAllocationResult =
+  | { ok: true; allocations: { requestIndex: number; room: StayRoomState }[] }
+  | { ok: false; reason: "emptyGroup" | "invalidDates" | "invalidGuests" | "unavailable" };
+
+/**
+ * Plans an all-or-nothing room assignment for a group request.
+ * It is a deterministic preview planner only; persistence and concurrency safety
+ * must be implemented by the backend in one database transaction.
+ */
+export function planGroupRoomAllocation(input: {
+  rooms: readonly GroupRoomRequest[];
+  arrival: string;
+  departure: string;
+  reservations: readonly StayReservation[];
+  roomStates: readonly StayRoomState[];
+  roomTypes: readonly { id: string; maxOccupancy: number }[];
+}): GroupRoomAllocationResult {
+  if (input.rooms.length === 0) return { ok: false, reason: "emptyGroup" };
+  if (countNights(input.arrival, input.departure) < 1) return { ok: false, reason: "invalidDates" };
+
+  const allocations: { requestIndex: number; room: StayRoomState }[] = [];
+  const allocatedRoomIds = new Set<string>();
+
+  for (const [requestIndex, requested] of input.rooms.entries()) {
+    const type = input.roomTypes.find((item) => item.id === requested.roomTypeId);
+    const guestCount = requested.adults + requested.children;
+    if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children)
+      || requested.adults < 1 || requested.children < 0 || guestCount > type.maxOccupancy) {
+      return { ok: false, reason: "invalidGuests" };
+    }
+
+    const room = findAvailableStayRooms({
+      roomTypeId: requested.roomTypeId,
+      arrival: input.arrival,
+      departure: input.departure,
+      count: input.roomStates.length,
+      reservations: input.reservations,
+      roomStates: input.roomStates.filter((candidate) =>
+        !allocatedRoomIds.has(candidate.id) && candidate.capacity >= guestCount,
+      ),
+    })[0];
+
+    if (!room) return { ok: false, reason: "unavailable" };
+    allocatedRoomIds.add(room.id);
+    allocations.push({ requestIndex, room });
+  }
+
+  return { ok: true, allocations };
+}
+
 export function findAvailableStayRooms(input: {
   roomTypeId: string; arrival: string; departure: string; count: number;
   reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
