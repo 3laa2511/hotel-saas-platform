@@ -5,13 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { calculateCashierShiftTotals, formatPiastersAsEgp, parseEgpToPiasters, validateCashDrop, validateShiftClose, type CashMovementPreview } from "@/fixtures/cashier-shift-simulation";
-import { sampleFolioRecords } from "@/fixtures/folio-simulation";
+import { getSampleFoliosForProperty } from "@/fixtures/folio-simulation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
 export function CashierShiftPage() {
   const { locale } = usePreferences();
-  const { canAccess, workspace } = useWorkspace();
+  const { canAccess, workspace, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [opening, setOpening] = useState("1000.00");
   const [counted, setCounted] = useState("6500.00");
@@ -26,7 +26,7 @@ export function CashierShiftPage() {
   const [opened, setOpened] = useState(false);
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const payments = useMemo(() => sampleFolioRecords.flatMap((folio) => folio.payments), []);
+  const payments = useMemo(() => getSampleFoliosForProperty(propertyId).flatMap((folio) => folio.payments), [propertyId]);
   const openingPiasters = parseEgpToPiasters(opening);
   const countedPiasters = parseEgpToPiasters(counted);
   const dropPiasters = parseEgpToPiasters(dropAmount);

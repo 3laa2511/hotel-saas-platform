@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, sampleFolioRecords, validatePaymentPreview } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, validatePaymentPreview } from "@/fixtures/folio-simulation";
 
 describe("guest folio calculations", () => {
   it("calculates charges, received amounts, pending transfers and remaining balance in integer piasters", () => {
@@ -36,6 +36,10 @@ describe("guest folio calculations", () => {
     expect(validatePaymentPreview({ amountPiasters: 10001, availablePiasters: 10000, payerType: "guest", payerName: "" })).toBe("exceeds_available");
     expect(validatePaymentPreview({ amountPiasters: 1000, availablePiasters: 10000, payerType: "company", payerName: " " })).toBe("payer_required");
     expect(validatePaymentPreview({ amountPiasters: 1000, availablePiasters: 10000, payerType: "person", payerName: "Sample Payer" })).toBeNull();
+  });
+  it("scopes sample folios to the active property", () => {
+    expect(getSampleFoliosForProperty("demo-pilot-property")).toHaveLength(3);
+    expect(getSampleFoliosForProperty("another-property")).toEqual([]);
   });
   it("provides independent folios for multiple reservation references", () => {
     expect(sampleFolioRecords).toHaveLength(3);

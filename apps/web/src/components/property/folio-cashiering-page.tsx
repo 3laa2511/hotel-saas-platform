@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, CircleAlert, Clock3, CreditCard, Plus, ReceiptText, ShieldCheck, Wallet, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, sampleFolioRecords, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, getSampleFoliosForProperty, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
 import { parseEgpToPiasters } from "@/fixtures/cashier-shift-simulation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -24,9 +24,9 @@ const categoryLabels: Record<FolioChargeCategory, { ar: string; en: string }> = 
 
 export function FolioCashieringPage() {
   const { locale } = usePreferences();
-  const { canAccess } = useWorkspace();
+  const { canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
-  const [folios, setFolios] = useState<FolioRecord[]>(sampleFolioRecords.map((item) => ({ ...item, charges: [...item.charges], payments: [...item.payments], events: [...item.events] })));
+  const [folios, setFolios] = useState<FolioRecord[]>(() => getSampleFoliosForProperty(propertyId).map((item) => ({ ...item, charges: [...item.charges], payments: [...item.payments], events: [...item.events] })));
   const [selectedId, setSelectedId] = useState("FOL-26031");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
@@ -41,7 +41,8 @@ export function FolioCashieringPage() {
   const [chargeReason, setChargeReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"error" | "success" | null>(null);
-  const folio = folios.find((item) => item.id === selectedId) ?? folios[0]!;
+  useEffect(() => { const scoped = getSampleFoliosForProperty(propertyId); setFolios(scoped.map((item) => ({ ...item, charges: [...item.charges], payments: [...item.payments], events: [...item.events] }))); setSelectedId(scoped[0]?.id ?? ""); }, [propertyId]);
+  const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => calculateFolioTotals(folio.charges, folio.payments), [folio.charges, folio.payments]);
   const money = (piasters: number) => new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(piasters / 100);
   const text = (value: { ar: string; en: string }) => value[locale];
@@ -51,6 +52,7 @@ export function FolioCashieringPage() {
   const updatePayments = (fn: (items: FolioPayment[]) => FolioPayment[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, payments: fn(item.payments) } : item));
   const updateCharges = (fn: (items: FolioCharge[]) => FolioCharge[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: fn(item.charges) } : item));
   if (!canAccess("folios")) return <div className="panel"><PermissionDenied /></div>;
+  if (!folios.length) return <main className="space-y-4"><PageHeader crumb={ar ? "المالية" : "Finance"} title={ar ? "ملفات النزلاء والتحصيل" : "Guest folios & cashiering"} subtitle={property?.name[locale] ?? propertyId}/><div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد ملفات تجريبية لهذا الفندق. لن يتم عرض ملفات فندق آخر." : "No sample folios exist for this property. Folios from another property are not shown."}</div></main>;
 
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
   const addPaymentPreview = () => {
