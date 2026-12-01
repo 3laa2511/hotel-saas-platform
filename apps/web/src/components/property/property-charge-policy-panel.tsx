@@ -1,17 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { QuoteChargeRule } from "@/fixtures/revenue-management";
+import { getCurrencyMetadata, parseMoneyToMinorUnits } from "@/fixtures/money";
 import { usePropertyChargePolicies } from "@/providers/property-charge-policy-provider";
 import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
 
 type ChargeKind = QuoteChargeRule["kind"];
 type DraftCharge = { id: string; label: string; kind: ChargeKind; amount: string };
 
 export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }) {
   const { locale } = usePreferences();
+  const { property } = useWorkspace();
+  const currency = property?.currency ?? "";
+  const currencyMetadata = getCurrencyMetadata(currency);
+  const currencyStep = currencyMetadata ? String(1 / 10 ** currencyMetadata.minorUnitExponent) : "1";
   const ar = locale === "ar";
   const { getPolicy, savePolicy } = usePropertyChargePolicies();
   const policy = getPolicy(propertyId);
+  const currencyMismatch = Boolean(policy && policy.currency !== currency);
   const [taxes, setTaxes] = useState<DraftCharge[]>([]);
   const [fees, setFees] = useState<DraftCharge[]>([]);
   const [taxesConfigured, setTaxesConfigured] = useState(false);
@@ -27,7 +34,7 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
     setFeesConfigured(current?.fees !== null && current?.fees !== undefined);
     setErrors([]);
     setNotice("");
-  }, [getPolicy, propertyId]);
+  }, [getPolicy, propertyId, currency]);
 
   const add = (kind: "tax" | "fee") => {
     const next: DraftCharge = { id: (kind === "tax" ? "TAX-" : "FEE-") + crypto.randomUUID(), label: "", kind: "percentage", amount: "" };
@@ -45,9 +52,9 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
   const parse = (items: DraftCharge[], prefix: string): { values: QuoteChargeRule[]; errors: string[] } => {
     const found: string[] = [];
     const values = items.map((item) => {
-      const amount = Number(item.amount);
+      const amount = item.kind === "percentage" ? Number(item.amount) : parseMoneyToMinorUnits(item.amount, currency) ?? Number.NaN;
       if (!item.label.trim()) found.push(prefix + (ar ? ": الاسم مطلوب" : ": label is required"));
-      if (item.amount.trim() === "" || !Number.isSafeInteger(amount) || amount < 0) found.push(prefix + (ar ? ": أدخل قيمة صحيحة بالقروش أو نقاط الأساس" : ": enter a valid integer amount"));
+      if (item.amount.trim() === "" || !Number.isSafeInteger(amount) || amount < 0) found.push(prefix + (ar ? ": أدخل قيمة صحيحة حسب دقة العملة أو نقاط الأساس" : ": enter an amount valid for the currency precision or basis points"));
       if (item.kind === "percentage" && amount > 10000) found.push(prefix + (ar ? ": النسبة لا تتجاوز 100%" : ": percentage cannot exceed 100%"));
       return { id: item.id, label: item.label.trim(), kind: item.kind, amount };
     });
@@ -57,10 +64,10 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
     event.preventDefault();
     const parsedTaxes = parse(taxes, ar ? "ضريبة" : "Tax");
     const parsedFees = parse(fees, ar ? "رسم" : "Fee");
-    const nextErrors = [...(!taxesConfigured ? [ar ? "حدد حالة الضرائب أولًا." : "Set the tax policy state."] : []), ...(!feesConfigured ? [ar ? "حدد حالة الرسوم أولًا." : "Set the fee policy state."] : []), ...parsedTaxes.errors, ...parsedFees.errors];
+    const nextErrors = [...(!currencyMetadata ? [ar ? "عملة العقار غير محددة أو غير مدعومة." : "Property currency is missing or unsupported."] : []), ...(currencyMismatch ? [ar ? "عملة السياسة المحفوظة مختلفة عن عملة العقار؛ لا يتم التحويل تلقائيًا." : "Saved policy currency differs from the property currency; no automatic conversion is allowed."] : []), ...(!taxesConfigured ? [ar ? "حدد حالة الضرائب أولًا." : "Set the tax policy state."] : []), ...(!feesConfigured ? [ar ? "حدد حالة الرسوم أولًا." : "Set the fee policy state."] : []), ...parsedTaxes.errors, ...parsedFees.errors];
     setErrors(nextErrors);
     if (nextErrors.length) return;
-    savePolicy({ propertyId, currency: "EGP", taxes: taxesConfigured ? parsedTaxes.values : null, fees: feesConfigured ? parsedFees.values : null, updatedAt: new Date().toISOString() });
+    savePolicy({ propertyId, currency, taxes: taxesConfigured ? parsedTaxes.values : null, fees: feesConfigured ? parsedFees.values : null, updatedAt: new Date().toISOString() });
     setNotice(ar ? "تم حفظ إعداد الضرائب والرسوم في المعاينة المحلية، وسيظهر أثرها في صفحة الحجز." : "Tax and fee policy saved in local preview and will flow into the booking quote.");
   };
   const input = "h-9 min-w-0 rounded-md border bg-background px-2 text-sm";
@@ -78,10 +85,10 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
         <input aria-label={ar ? "اسم البند" : "Charge label"} className={input} value={item.label} onChange={(event) => update(kind, item.id, { label: event.target.value })} placeholder={ar ? "اسم البند" : "Charge label"} />
         <select aria-label={ar ? "طريقة الحساب" : "Calculation method"} className={input} value={item.kind} onChange={(event) => update(kind, item.id, { kind: event.target.value as ChargeKind })}>
           <option value="percentage">{ar ? "نسبة مئوية" : "Percentage"}</option>
-          <option value="fixedPerNight">{ar ? "مبلغ لكل ليلة (قرش)" : "Fixed per night (piasters)"}</option>
-          <option value="fixedPerStay">{ar ? "مبلغ لكل إقامة (قرش)" : "Fixed per stay (piasters)"}</option>
+          <option value="fixedPerNight">{ar ? "مبلغ لكل ليلة (قرش)" : "Fixed per night (${currency || "currency"})"}</option>
+          <option value="fixedPerStay">{ar ? "مبلغ لكل إقامة (قرش)" : "Fixed per stay (${currency || "currency"})"}</option>
         </select>
-        <input aria-label={ar ? "القيمة" : "Amount"} type="number" min="0" step="1" className={input} value={item.amount} onChange={(event) => update(kind, item.id, { amount: event.target.value })} placeholder={item.kind === "percentage" ? (ar ? "نقاط أساس: 1400 = 14%" : "Basis points: 1400 = 14%") : (ar ? "بالقروش" : "Piasters")} />
+        <input aria-label={ar ? "القيمة" : "Amount"} type="number" min="0" step={item.kind === "percentage" ? "1" : currencyStep} className={input} value={item.amount} onChange={(event) => update(kind, item.id, { amount: event.target.value })} placeholder={item.kind === "percentage" ? (ar ? "نقاط أساس: 1400 = 14%" : "Basis points: 1400 = 14%") : (ar ? "بالعملة " + currency : "Amount in " + currency)} />
         <button type="button" onClick={() => remove(kind, item.id)} className="inline-flex h-9 items-center justify-center rounded-md border px-2 text-muted-foreground hover:text-destructive" aria-label={ar ? "حذف البند" : "Remove charge"}><Trash2 className="size-4" /></button>
       </div>)}
       {configured && <button type="button" onClick={() => add(kind)} className="inline-flex items-center gap-1 text-xs font-medium text-primary"><Plus className="size-3.5" />{ar ? "إضافة بند" : "Add charge"}</button>}
@@ -96,7 +103,7 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
       <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{ar ? "حفظ سياسة العقار محليًا" : "Save property policy locally"}</button>
     </form>
     {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">{notice}</p>}
-    <p className="text-[11px] text-muted-foreground">{ar ? "العملة الحالية في نموذج التسعير EGP. المبالغ الثابتة بالقروش، والنسب بنقاط الأساس (100 = 1%). البيانات لا تزال داخل الذاكرة المحلية للمعاينة." : "The current quote model uses EGP. Fixed amounts are piasters; percentages use basis points (100 = 1%). This remains in-memory preview data."}</p>
+    <p className="text-[11px] text-muted-foreground">{ar ? "عملة العقار هي ${currency || "غير محددة"}. المبالغ الثابتة تستخدم أصغر وحدة للعملة، والنسب بنقاط الأساس (100 = 1%). البيانات لا تزال داخل الذاكرة المحلية للمعاينة." : "The property currency is ${currency || "not configured"}. Fixed amounts use the currency minor unit; percentages use basis points (100 = 1%). This remains in-memory preview data."}</p>
   </section>;
 }
 function toDraft(rule: QuoteChargeRule): DraftCharge { return { ...rule, amount: String(rule.amount) }; }
