@@ -130,8 +130,9 @@ function StayOperationsPage() {
   const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
   const selectedPublicRoom = selectedPublicRequest?.rooms?.length === 1 ? selectedPublicRequest.rooms[0] : undefined;
   const requestedPublicPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
-  const matchingRatePlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId
-    && plan.currency === (property?.currency ?? "") && plan.status === "published" && ratePlanCoversStay(plan, arrival, departure));
+  const matchingRatePlans = useMemo(() => ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId
+    && plan.currency === (property?.currency ?? "") && plan.status === "published" && ratePlanCoversStay(plan, arrival, departure)),
+  [ratePlans, propertyId, roomTypeId, property?.currency, arrival, departure]);
   const effectiveRatePlanId = selectedRatePlanId || requestedPublicPlanId;
   const selectedRatePlan = matchingRatePlans.find((plan) => plan.id === effectiveRatePlanId);
   const selectedRoomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
