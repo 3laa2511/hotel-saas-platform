@@ -248,3 +248,13 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The screen remains read-only. It does not imply that profile settings, currency, timezone, or operating times have been approved or persisted; those values remain illustrative pending a reviewed property-master-data workflow.
 - Properties without an operational accommodation preview continue to receive an explicit empty state rather than borrowing the pilot property's data.
 - This narrows one confirmed cross-screen duplication gap. The portfolio editor and commercial configuration still require a canonical shared property master service and are not considered unified by this change.
+
+
+## Progress update — shared property master fields
+
+- Extended the shared `Property` workspace record with optional currency, timezone, accommodation type, and lifecycle status fields while preserving compatibility for consumers that only require identity and display fields.
+- The canonical sample property catalogue now maps those fields from the portfolio fixture into workspace property records.
+- Property Portfolio registration now passes the full master-field subset into the workspace context for both existing sample properties and newly created preview records. Workspace registration compares these fields so a changed master value refreshes the selected property instead of being ignored as an unchanged record.
+- Property Setup now reads the selected property's name, code, location, currency, and timezone from the active workspace record. It no longer displays a second hard-coded sample profile for those values. Operating-day and check-in/check-out policies are explicitly shown as not configured rather than inferred from illustrative times.
+- Building and accommodation category counts continue to come from the shared property-scoped accommodation preview provider.
+- This is still volatile frontend preview state. Property master fields are not persisted, and currency-dependent quote/rate-plan contracts remain an open integration issue; this slice does not claim those downstream workflows are currency-safe.
