@@ -87,7 +87,6 @@ function BookingPage() {
     return (!q || text.includes(q)) && (kind === "all" || p.kind === kind);
   }), [ar, destination, kind, locale]);
   const property = properties.find((p) => p.id === propertyId) ?? properties[0]!;
-  const room = property.rooms.find((r) => r.id === roomId) ?? property.rooms[0]!;
   const service = services.find((s) => s.id === serviceId) ?? services[0]!;
   const availableProviders = serviceProviders.filter((p) => p.service === serviceId && (!destination.trim() || (p.name[locale] + " " + p.city[locale]).toLocaleLowerCase(ar ? "ar" : "en").includes(destination.trim().toLocaleLowerCase(ar ? "ar" : "en"))));
   const provider = availableProviders.find((p) => p.id === providerId) ?? availableProviders[0];
@@ -95,7 +94,7 @@ function BookingPage() {
   const labels = ar ? ["البحث", "الاختيار", "الإضافات", "المراجعة"] : ["Search", "Choose", "Extras", "Review"];
   const toggleExtra = (id: string) => setChosenExtras((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id]);
   const validate = () => {
-    if (step === 1 && mode === "stay" && (nights < 1 || adults < 1 || roomCount < 1 || roomGuests.some((room) => room.adults < 1 || room.children !== room.childAges.length))) { setNotice(ar ? "راجع التواريخ وعدد الغرف والنزلاء." : "Check dates, rooms and guests."); return false; }
+    if (step === 1 && mode === "stay" && (nights < 1 || adults < 1 || roomCount < 1 || roomGuests.some((room) => room.adults < 1 || room.children !== room.childAges.length || room.adults + room.children > (property.rooms.find((candidate) => candidate.id === room.roomId)?.cap ?? 6)))) { setNotice(ar ? "راجع التواريخ وعدد الغرف والنزلاء." : "Check dates, rooms and guests."); return false; }
     if (step === 2 && mode === "stay" && !filtered.some((p) => p.id === propertyId)) { setNotice(ar ? "اختر فندقًا من النتائج." : "Choose a property from the results."); return false; }
     if (step === 2 && mode === "service" && !provider) { setNotice(ar ? "لا يوجد مزود لهذه الخدمة في الوجهة المختارة. غيّر الوجهة أو نوع الخدمة." : "No provider matches this service and destination. Change the destination or service."); return false; }
     if (step === 4 && (!guestName.trim() || !email.trim() || !phone.trim())) { setNotice(ar ? "أكمل بيانات التواصل المطلوبة." : "Complete the required contact details."); return false; }
