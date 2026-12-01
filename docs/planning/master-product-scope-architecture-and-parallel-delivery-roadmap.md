@@ -727,3 +727,12 @@ Folio cashiering now exposes explicit posting actions for room nights and comple
 Completed ancillary services are filtered to the exact active property and reservation. The cashier must enter the approved amount and explicitly confirm its approval; complimentary, incomplete, mismatched and already-posted services are rejected. Both posting paths append folio event history and remain local preview actions. GitHub Actions run 46723778128 passed Lint, Typecheck, Unit Tests and Production Build.
 
 **Remaining limitation:** no persistence, backend authorization, database uniqueness/transactional posting, accounting ledger, tax/fee policy, invoice/receipt numbering or automatic night close exists. Reservations created without a valid rate snapshot cannot post room nights; direct manual rate-plan selection remains an open frontend gap.
+
+
+### Manual reservation rate capture — 2026-12-01
+
+Stay Operations manual booking now requires a valid published rate plan for the active property, room category, property currency and full stay dates. The form previews nightly minor-unit amounts and subtotal, then captures the immutable rate snapshot and selected plan ID on the reservation. Invalid or incomplete quotes block creation. Website requests can use their single requested plan or an operator-selected matching plan.
+
+**Multi-room safety boundary:** a single manual reservation is restricted to one physical room until guest allocation and rate-plan selection can be modeled per room. This prevents a single room's price from being duplicated across several rooms. Create separate reservations per room for now. The rate-plan provider remains in-memory and seeded with an unpriced draft, so a published, fully configured plan is a prerequisite.
+
+CI run 46725890848 passed all four frontend checks.
