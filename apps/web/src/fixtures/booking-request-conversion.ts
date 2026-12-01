@@ -55,7 +55,7 @@ export function buildPublicBookingConversion(input: {
     paymentState: "unpaid",
     folioBalance: 0,
     identityReviewed: false,
-    selectedRatePlanId: request.roomRatePlans?.length === 1 && input.publishedRatePlanIds?.includes(request.roomRatePlans[0]!.ratePlanId) ? request.roomRatePlans[0]!.ratePlanId : undefined,
+    ...(request.roomRatePlans?.length === 1 && input.publishedRatePlanIds?.includes(request.roomRatePlans[0]!.ratePlanId) ? { selectedRatePlanId: request.roomRatePlans[0]!.ratePlanId } : {}),
     events: [{ id: "EV-" + request.id, at, action: "Public website request converted to an inquiry reservation — no confirmation or payment recorded" }],
   };
   const folio = createEmptyFolioForReservation({
