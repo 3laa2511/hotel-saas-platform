@@ -3,6 +3,7 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
+import { buildFolioPaymentDraft, buildManualFolioChargeDraft, getFolioTotals, getPropertyFolios, transitionFolioPayment } from "@/services/folios";
 
 describe("guest folio calculations", () => {
 
@@ -150,4 +151,30 @@ describe("guest service folio linkage state", () => {
     const posted = { ...matchingFolio, charges: [{ id: "CH-1", description: { ar: "خدمة", en: "Service" }, category: "services" as const, amountPiasters: 1000, sourceReference: "guest-service:GS-LINK-1" }] };
     expect(getGuestServiceFolioLinkState(request, [posted])).toBe("posted");
   });
+});
+
+describe("folio service boundary", () => {
+ it("scopes folio reads by property", () => { expect(getPropertyFolios(sampleFolioRecords, "demo-pilot-property")).toHaveLength(3); expect(getPropertyFolios(sampleFolioRecords, "other")).toEqual([]); });
+ it("calculates the existing folio totals without changing minor-unit semantics", () => { expect(getFolioTotals(sampleFolioRecords[0]!)).toMatchObject({ chargesPiasters: 870000, collectedPiasters: 500000, balanceDuePiasters: 370000 }); });
+ it("builds split-tender payment rows and leaves transfers pending", () => {
+  const folio=sampleFolioRecords[0]!;
+  expect(buildFolioPaymentDraft({ folio,id:"P-CASH",method:"cash",amountPiasters:10000,availablePiasters:20000,payerType:"guest",payerName:"" })).toMatchObject({ok:true,payment:{status:"received_preview",payerName:folio.guestName}});
+  expect(buildFolioPaymentDraft({ folio,id:"P-TR",method:"bank_transfer",amountPiasters:10000,availablePiasters:20000,payerType:"company",payerName:"Sample Travel",reference:"BANK-REF-1" })).toMatchObject({ok:true,payment:{status:"pending_verification",payerName:"Sample Travel"}});
+  expect(buildFolioPaymentDraft({folio,id:"P-OVER",method:"cash",amountPiasters:20001,availablePiasters:20000,payerType:"guest",payerName:""})).toMatchObject({ok:false,reason:"exceeds_available"});
+  expect(buildFolioPaymentDraft({folio,id:"P-NO-REF",method:"instapay_wallet",amountPiasters:10000,availablePiasters:20000,payerType:"guest",payerName:""})).toMatchObject({ok:false,reason:"reference_required"});
+ });
+ it("requires discount reason and rejects duplicate manual charge source references", () => {
+  const input={folioId:"FOL-1",existingCharges:[] as const,id:"CH-1",description:"Adjustment",category:"discount" as const,amountPiasters:5000,reason:"Approved"};
+  const first=buildManualFolioChargeDraft(input); expect(first).toMatchObject({ok:true,charge:{amountPiasters:-5000,sourceReference:"manual-charge:FOL-1:CH-1"}});
+  expect(buildManualFolioChargeDraft({...input,reason:""})).toMatchObject({ok:false,reason:"discount_reason_required"});
+  if(first.ok) expect(buildManualFolioChargeDraft({...input,existingCharges:[first.charge]})).toMatchObject({ok:false,reason:"duplicate_source"});
+ });
+ it("validates payment state transitions and requires reasons for reversals", () => {
+  const pending=sampleFolioRecords[1]!.payments[0]!;
+  expect(transitionFolioPayment({payment:pending,action:"verify"})).toMatchObject({status:"verified_preview"});
+  expect(transitionFolioPayment({payment:pending,action:"refund",reason:"Refund"})).toBeNull();
+  const received=sampleFolioRecords[0]!.payments[0]!;
+  expect(transitionFolioPayment({payment:received,action:"refund",reason:"Guest refund"})).toMatchObject({status:"refunded_preview",reason:"Guest refund"});
+  expect(transitionFolioPayment({payment:received,action:"void"})).toBeNull();
+ });
 });

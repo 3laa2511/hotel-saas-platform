@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { calculateFolioTotals, canVerifyTransfer, createManualChargeSourceReference, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import { buildFolioPaymentDraft, buildManualFolioChargeDraft, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/fixtures/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -28,7 +28,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const { canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const { folios: allFolios, setFolios: setAllFolios } = useFolioPreview();
-  const folios = useMemo(() => allFolios.filter((item) => item.propertyId === propertyId), [allFolios, propertyId]);
+  const folios = useMemo(() => getPropertyFolios(allFolios, propertyId), [allFolios, propertyId]);
   const setFolios = useCallback((update: React.SetStateAction<FolioRecord[]>) => {
     setAllFolios((current) => {
       const scoped = current.filter((item) => item.propertyId === propertyId);
@@ -53,7 +53,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const firstFolioId = folios[0]?.id;
   useEffect(() => { setSelectedId(initialFolioId && folios.some((item) => item.id === initialFolioId) ? initialFolioId : firstFolioId ?? ""); }, [firstFolioId, folios, initialFolioId]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, currency: property?.currency ?? "", id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
-  const totals = useMemo(() => calculateFolioTotals(folio.charges, folio.payments), [folio.charges, folio.payments]);
+  const totals = useMemo(() => getFolioTotals(folio), [folio]);
   const money = (minorUnits: number) => formatMinorUnits(minorUnits, folio.currency, locale);
   const currencyMismatch = folio.currency !== property?.currency;
   const currencyMetadata = getCurrencyMetadata(folio.currency);
@@ -69,18 +69,21 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
   const addPaymentPreview = () => {
     const amountPiasters = parseMoneyToMinorUnits(amount, folio.currency);
-    const validation = amountPiasters === null ? "invalid_amount" : validatePaymentPreview({ amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName });
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة مختلفة عن العملة المحاسبية الحالية للعقار؛ لا يمكن تسجيل حركة جديدة قبل مراجعة التغيير." : "Folio currency differs from the current property accounting currency. New postings are blocked until the currency change is reviewed.", "error"); return; }
-    if (validation) {
-      const errors = { invalid_amount: ar ? "أدخل مبلغًا صحيحًا أكبر من صفر ووفق دقة العملة المحددة." : "Enter a positive amount with at most the currency minor-unit precision.", exceeds_available: ar ? "المبلغ أكبر من المتبقي غير المخصص." : "Amount exceeds the unallocated folio balance.", payer_required: ar ? "أدخل اسم الشخص أو الشركة الدافعة." : "Enter the paying person or company name." };
-      setMessageState(errors[validation], "error"); return;
+    const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : buildFolioPaymentDraft({
+      folio, id: "PAY-" + (folio.payments.length + 1).toString().padStart(3, "0"), method,
+      amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName, reference,
+    });
+    if (!draft.ok) {
+      const errors = {
+        invalid_amount: ar ? "أدخل مبلغًا صحيحًا أكبر من صفر ووفق دقة العملة المحددة." : "Enter a positive amount with at most the currency minor-unit precision.",
+        exceeds_available: ar ? "المبلغ أكبر من المتبقي غير المخصص." : "Amount exceeds the unallocated folio balance.",
+        payer_required: ar ? "أدخل اسم الشخص أو الشركة الدافعة." : "Enter the paying person or company name.",
+        reference_required: ar ? "مرجع التحويل مطلوب لإرساله للتحقق." : "A transfer reference is required before submitting for verification.",
+      };
+      setMessageState(errors[draft.reason], "error"); return;
     }
-    if ((method === "bank_transfer" || method === "instapay_wallet") && !reference.trim()) { setMessageState(ar ? "مرجع التحويل مطلوب لإرساله للتحقق." : "A transfer reference is required before submitting for verification.", "error"); return; }
-    const payment: FolioPayment = {
-      id: "PAY-" + (folio.payments.length + 1).toString().padStart(3, "0"), method, amountPiasters: amountPiasters!,
-      payerType, payerName: payerType === "guest" ? folio.guestName : payerName.trim(),
-      status: getPaymentPreviewStatus(method), ...(reference.trim() ? { reference: reference.trim() } : {}),
-    };
+    const payment = draft.payment;
     updatePayments((items) => [...items, payment]);
     addEvent(method === "cash" || method === "card_pos" ? "Payment received — preview only" : "Payment submitted for verification — preview only");
     setAmount(""); setReference(""); setPayerName("");
@@ -89,16 +92,21 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const addChargePreview = () => {
     const parsed = parseMoneyToMinorUnits(chargeAmount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة لا تطابق عملة العقار الحالية." : "Folio currency does not match the current property currency.", "error"); return; }
-    if (parsed === null || parsed <= 0 || !chargeDescription.trim()) { setMessageState(ar ? "أدخل وصفًا ومبلغًا موجبًا صحيحًا." : "Enter a description and a valid positive amount.", "error"); return; }
-    if (chargeCategory === "discount" && !chargeReason.trim()) { setMessageState(ar ? "سبب الخصم مطلوب." : "A discount reason is required.", "error"); return; }
-    const next: FolioCharge = {
-      id: "CH-" + (folio.charges.length + 1).toString().padStart(3, "0"),
-      description: { ar: chargeDescription.trim(), en: chargeDescription.trim() },
-      category: chargeCategory, amountPiasters: chargeCategory === "discount" ? -parsed : parsed,
-      ...(chargeSource.trim() ? { source: chargeSource.trim() } : {}),
-      sourceReference: createManualChargeSourceReference(folio.id, "CH-" + (folio.charges.length + 1).toString().padStart(3, "0")),
-      ...(chargeReason.trim() ? { reason: chargeReason.trim() } : {}),
-    };
+    const chargeId = "CH-" + (folio.charges.length + 1).toString().padStart(3, "0");
+    const draft = parsed === null ? { ok: false as const, reason: "invalid_amount" as const } : buildManualFolioChargeDraft({
+      folioId: folio.id, existingCharges: folio.charges, id: chargeId, description: chargeDescription,
+      category: chargeCategory, amountPiasters: parsed, source: chargeSource, reason: chargeReason,
+    });
+    if (!draft.ok) {
+      const errors = {
+        invalid_amount: ar ? "أدخل مبلغًا موجبًا صحيحًا." : "Enter a valid positive amount.",
+        description_required: ar ? "وصف البند مطلوب." : "Charge description is required.",
+        discount_reason_required: ar ? "سبب الخصم مطلوب." : "A discount reason is required.",
+        duplicate_source: ar ? "هذا البند مسجل بالفعل." : "This charge has already been recorded.",
+      };
+      setMessageState(errors[draft.reason], "error"); return;
+    }
+    const next = draft.charge;
     updateCharges((items) => [...items, next]);
     addEvent("Manual charge added — preview only", chargeReason.trim() || undefined);
     setChargeDescription(""); setChargeAmount(""); setChargeSource(""); setChargeReason("");
@@ -106,15 +114,19 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   };
   const verifyPayment = (id: string) => {
     const target = folio.payments.find((item) => item.id === id);
-    if (!target || !canVerifyTransfer(target)) return;
-    updatePayments((items) => items.map((item) => item.id === id ? { ...item, status: "verified_preview" } : item));
+    if (!target) return;
+    const next = transitionFolioPayment({ payment: target, action: "verify" });
+    if (!next) return;
+    updatePayments((items) => items.map((item) => item.id === id ? next : item));
     addEvent("Transfer verification simulated", target.reference);
     setMessageState(ar ? "تم تأكيد السطر في المعاينة فقط؛ لم يحدث تحقق بنكي." : "Payment marked verified in preview only; no bank verification occurred.", "success");
   };
   const reversePayment = (id: string, status: "voided_preview" | "refunded_preview") => {
     const target = folio.payments.find((item) => item.id === id);
-    if (!target || !paymentReason.trim() || (status === "refunded_preview" && target.status !== "received_preview" && target.status !== "verified_preview")) return;
-    updatePayments((items) => items.map((item) => item.id === id ? { ...item, status, reason: paymentReason.trim() } : item));
+    if (!target) return;
+    const next = transitionFolioPayment({ payment: target, action: status === "refunded_preview" ? "refund" : "void", reason: paymentReason });
+    if (!next) return;
+    updatePayments((items) => items.map((item) => item.id === id ? next : item));
     addEvent(status === "refunded_preview" ? "Refund simulated — no money returned" : "Payment void simulated — no posting reversed", paymentReason.trim());
     setPaymentReason("");
     setMessageState(ar ? "تم تغيير حالة الدفعة في المعاينة مع الاحتفاظ بالسطر." : "Payment state updated in preview while retaining its row.", "success");
@@ -134,7 +146,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-xs leading-5 text-muted-foreground"><p className="font-semibold text-foreground">{ar ? "معاينة مالية فقط — لا يتم تحصيل أو ترحيل أموال فعلية" : "Financial preview only — no funds are collected or posted"}</p><p className="mt-1">{ar ? "النقدي والبطاقة يظهران كمقبوضات افتراضية محلية، والتحويل والمحفظة يظلان معلقين حتى تأكيد تجريبي. لا توجد بوابة دفع أو اتصال ببنك أو ماكينة POS. لا تُغلق الفاتورة تلقائيًا عند وصول الرصيد إلى صفر." : "Cash and POS appear as local sample receipts; transfers and wallets remain pending until sample verification. No gateway, bank or POS connection exists. Folios do not auto-close when the balance reaches zero."}</p></div>
     {currencyMismatch && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{ar ? "عملة الفاتورة " + folio.currency + " تختلف عن العملة المحاسبية الحالية للعقار " + (property?.currency ?? "—") + ". تم إيقاف تسجيل حركات مالية جديدة، مع الاحتفاظ بقيمة الفاتورة الأصلية." : "Folio currency " + folio.currency + " differs from the property accounting currency " + (property?.currency ?? "—") + ". New financial entries are blocked; the original folio currency is preserved."}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Summary icon={ReceiptText} label={ar ? "إجمالي الحساب" : "Folio total"} value={money(totals.chargesPiasters)} /><Summary icon={ArrowDownLeft} label={ar ? "المحصل المؤكد بالعينة" : "Collected in sample"} value={money(totals.collectedPiasters)} /><Summary icon={ArrowUpRight} label={ar ? "الرصيد المستحق" : "Balance due"} value={money(totals.balanceDuePiasters)} /><Summary icon={Clock3} label={ar ? "دفعات معلقة" : "Pending payments"} value={money(totals.pendingPiasters)} /></div>
-    <section className="panel space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "حسابات الحجوزات" : "Reservation folios"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "كل حساب مرتبط بحجز ونزيل، ويمكن تغيير الدافع دون تغيير هوية النزيل." : "Each folio is linked to a reservation and guest; payer identity is separate from the staying guest."}</p></div><Badge variant="outline">{folios.length} {ar ? "حسابات تجريبية" : "sample folios"}</Badge></div><div className="grid gap-2 md:grid-cols-3">{folios.map((item) => { const total = calculateFolioTotals(item.charges, item.payments); return <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setMessage(null); }} aria-pressed={selectedId === item.id} className={"rounded-lg border p-3 text-start " + (selectedId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{item.guestName}</p><Badge variant="outline">{item.id}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{item.reservationId} · {item.stayDates}</p><div className="mt-3 flex justify-between gap-2 text-xs"><span className="text-muted-foreground">{ar ? "المستحق" : "Balance due"}</span><strong>{money(total.balanceDuePiasters)}</strong></div></button>; })}</div></section>
+    <section className="panel space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "حسابات الحجوزات" : "Reservation folios"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "كل حساب مرتبط بحجز ونزيل، ويمكن تغيير الدافع دون تغيير هوية النزيل." : "Each folio is linked to a reservation and guest; payer identity is separate from the staying guest."}</p></div><Badge variant="outline">{folios.length} {ar ? "حسابات تجريبية" : "sample folios"}</Badge></div><div className="grid gap-2 md:grid-cols-3">{folios.map((item) => { const total = getFolioTotals(item); return <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setMessage(null); }} aria-pressed={selectedId === item.id} className={"rounded-lg border p-3 text-start " + (selectedId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{item.guestName}</p><Badge variant="outline">{item.id}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{item.reservationId} · {item.stayDates}</p><div className="mt-3 flex justify-between gap-2 text-xs"><span className="text-muted-foreground">{ar ? "المستحق" : "Balance due"}</span><strong>{money(total.balanceDuePiasters)}</strong></div></button>; })}</div></section>
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
       <section className="overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="text-sm font-semibold">{ar ? "كشف الحساب" : "Folio statement"}</h2><p className="mt-1 text-xs text-muted-foreground">{folio.id} · {folio.reservationId} · {folio.guestName}</p></div><Badge variant="outline">{ar ? "الإقامة" : "Stay"}: {folio.stayDates}</Badge></div>
