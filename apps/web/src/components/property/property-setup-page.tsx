@@ -19,6 +19,7 @@ export function PropertySetupPage() {
   if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
 
   const notConfigured = ar ? "غير مُعدّ" : "Not configured";
+  const text = (value: { ar: string; en: string }) => value[locale];
 
   return (
     <div className="space-y-5">
@@ -31,7 +32,7 @@ export function PropertySetupPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><p className="font-semibold">{ar ? "إدارة الهيكل المادي للإقامة" : "Manage physical accommodation structure"}</p><p className="mt-1 text-sm text-muted-foreground">{ar ? "أضف المباني والفئات والوحدات وسمات الوصول." : "Add buildings, accommodation categories, physical units and accessibility features."}</p></div><Link to="/accommodation-setup" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{ar ? "فتح إعداد الإقامة" : "Open accommodation setup"} <span aria-hidden="true">↗</span></Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={property?.name[locale] ?? notConfigured} />
+        <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? "—"} hint={property?.name[locale] ?? notConfigured} />
         <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(structure.buildings.length)} hint={ar ? "من سجل هيكل الإقامة المشترك" : "From the shared accommodation register"} />
         <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(structure.categories.length)} hint={ar ? "من كتالوج الفئات المشترك" : "From the shared category catalogue"} />
         <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "معاينة" : "Preview"} hint={ar ? "من سجل العقار المختار" : "From the selected property record"} />
@@ -49,7 +50,7 @@ export function PropertySetupPage() {
             <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "البيانات الأساسية" : "Property details"}</h2></div>
             <div className="grid gap-px bg-border sm:grid-cols-2">
               <Detail label={ar ? "اسم الفندق" : "Property name"} value={property?.name[locale] ?? notConfigured} />
-              <Detail label={ar ? "رمز العقار" : "Property code"} value={profile.code} />
+              <Detail label={ar ? "رمز العقار" : "Property code"} value={property?.code ?? "—"} />
               <Detail label={ar ? "الموقع" : "Location"} value={property?.location[locale] ?? notConfigured} />
               <Detail label={ar ? "المنطقة الزمنية" : "Time zone"} value={property?.timeZone ?? notConfigured} />
               <Detail label={ar ? "العملة المحاسبية" : "Accounting currency"} value={property?.currency ?? notConfigured} />
@@ -92,8 +93,8 @@ export function PropertySetupPage() {
                 <article key={type.id} className="rounded-lg border p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{text(type.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{type.id}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{structure.units.filter((unit) => unit.categoryId === type.id).length} {ar ? "وحدة" : "units"}</span></div>
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                    <div><p className="text-muted-foreground">{ar ? "السعة الأساسية" : "Base occupancy"}</p><p className="mt-1 font-medium">{type.baseOccupancy}</p></div>
-                    <div><p className="text-muted-foreground">{ar ? "الحد الأقصى" : "Maximum occupancy"}</p><p className="mt-1 font-medium">{type.maxOccupancy}</p></div>
+                    <div><p className="text-muted-foreground">{ar ? "السعة الأساسية" : "Base occupancy"}</p><p className="mt-1 font-medium">{type.baseCapacity}</p></div>
+                    <div><p className="text-muted-foreground">{ar ? "الحد الأقصى" : "Maximum occupancy"}</p><p className="mt-1 font-medium">{type.maxCapacity}</p></div>
                     <div className="col-span-2"><p className="text-muted-foreground">{ar ? "ترتيب الأسرّة" : "Bed configuration"}</p><p className="mt-1 font-medium">{type.bedConfiguration}</p></div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{type.amenities.map((amenity) => <span key={amenity} className="rounded-md border px-2 py-1 text-[10px] text-muted-foreground">{amenity}</span>)}</div>
