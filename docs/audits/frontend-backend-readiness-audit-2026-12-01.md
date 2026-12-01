@@ -318,3 +318,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - My Work remains read-only for projected domain records. Staff use the source module to perform transitions; this avoids two independent status writers until explicit command/service boundaries are introduced.
 - This is same-session frontend preview synchronization only. It does not provide persistence across reloads, server authorization, multi-user real-time updates, notifications or durable audit history.
 - No backend, database, production data or deployment changes were made.
+
+
+## Employee assignment identity update
+
+- Operational assignment selectors for Guest Services, Housekeeping, and Maintenance now read from the People & Access-derived property staff registry.
+- Selectable assignees must be active employees with active login accounts in the current property and target department.
+- New selections persist the employee ID alongside a display name in the local preview record.
+- Existing free-text sample assignees are intentionally not auto-mapped; the UI flags them for review and reassignment because their identity cannot be inferred safely.
+- This remains frontend preview state. The employee IDs are fixture identifiers, not authenticated server principals; backend authorization and durable assignment history remain pending.
