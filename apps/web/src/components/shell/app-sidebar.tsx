@@ -4,6 +4,7 @@ import { PanelLeft } from "lucide-react";
 import { BrandMark } from "@/components/common/brand-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NAV_GROUPS, getModuleByPath } from "@/config/navigation";
+import type { ModuleKey } from "@/types";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "@/providers/preferences-provider";
 
@@ -23,7 +24,8 @@ export function AppSidebar({
   const { t, dir } = usePreferences();
   const modules = useVisibleModules();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeKey = getModuleByPath(pathname)?.key;
+  const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/module-catalogue" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
 
   // Labels stay in the accessibility tree when the rail hides them visually.
   const label = collapsed ? "sr-only" : "sr-only lg:not-sr-only";
