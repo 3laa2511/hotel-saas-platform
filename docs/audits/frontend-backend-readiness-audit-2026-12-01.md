@@ -291,3 +291,5 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Current identity selector is a preview-only account switcher. Real email/password authentication, session-to-employee resolution, server-side authorization/property isolation, persistent task history, notifications and concurrency controls remain backend work.
 - Existing Housekeeping and Maintenance domain records are not yet synchronized with the new generic staff-work task model. They need explicit service adapters and mapping rules; the new inbox must not be mistaken for completed integration with every legacy work-order record.
 - Preview state is in-memory and resets on reload. No backend, database, deployment or production data was changed.
+
+- Added a role/property-aware employee landing dashboard. The preview identity is linked to an employee record and email account, the assigned property context follows that employee, and the dashboard shows department, active/high-priority task counts, and recent assigned work. The selected preview employee is shared between the landing dashboard and the My Work inbox.
