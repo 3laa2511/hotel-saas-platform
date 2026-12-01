@@ -28,7 +28,7 @@ Repository inventory at the audited commit:
 | Total Git tree entries | 407 |
 | Frontend source files under `apps/web/src` (TS/TSX/CSS) | 182 |
 | File-based route modules | 24 |
-| Automated frontend test files | 19 |
+| Automated frontend test files | 20 |
 | Decision markdown files | 130 |
 | Unique decision numbers represented | 129 |
 | Backend/API/database/migration source paths | 0 |
