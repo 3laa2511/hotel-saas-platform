@@ -704,3 +704,10 @@ The `/operations` route has been converted from a static illustrative dashboard 
 The Reports route now loads its property/date-scoped snapshot through `services/reports.ts` and TanStack Query. It no longer imports reporting fixture builders directly; the service owns the fixture-backed implementation and exposes a typed promise/query contract. The route respects permission state and distinguishes pending, error and no-data outcomes. Tests cover pilot output and non-pilot empty state. GitHub Actions run `46714292563` passed all four frontend checks.
 
 **Remaining service-boundary work:** this is one migrated route only. Continue moving room, reservation, cashier, housekeeping, maintenance, people and reporting consumers behind typed services before API integration.
+
+
+### Implemented closure checkpoint — reservation rate snapshot (2026-12-01)
+
+A shared typed quote-capture service now creates a versioned, serializable rate snapshot from one published rate plan matching the reservation's property, room category and currency. It stores the date-to-nightly-minor-unit mapping, subtotal, guest mix and capture timestamp. Both public-request conversion entry points (booking conversion and Stay Operations hold creation) attach the snapshot when the selected plan is valid. Tests cover the nightly mapping, subtotal, capture time, unpublished plans and currency mismatch. CI run `46715985670` passed all four frontend checks.
+
+**Remaining limitation:** this remains local preview state. Direct manual reservation creation still lacks explicit rate-plan selection; the booking form remains a draft preview; no backend persistence or transactional re-quote exists. Taxes, fees, discounts, deposits and cancellation terms remain outside the snapshot until their policies are explicitly configured.

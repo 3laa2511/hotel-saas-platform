@@ -560,3 +560,14 @@ The data-access boundary remains an open architecture task: `apps/web/src/servic
 - CI run `46714292563` passed Lint, Typecheck, Unit Tests and Production Build on commit `324fde11bacb2b77e1edfa6f53c49506b3cd3c52`.
 
 This is the first targeted service-boundary migration, not proof that the entire app complies. Continue auditing and moving other high-impact route/component data access behind typed services; preserve property scope and sample provenance in every adapter.
+
+
+### Reservation pricing snapshot — published quote captured at conversion
+
+- Added `services/reservation-quote.ts` as a typed quote-capture boundary. It validates property, room type, currency and published status, then records the nightly amount/date mapping, subtotal in minor units, guest mix and capture timestamp.
+- Public website request conversion now receives the property's rate plans and base occupancy, and stores the snapshot on the inquiry reservation only when exactly one selected plan resolves to a valid published quote.
+- The Stay Operations public-request-to-hold path uses the same snapshot builder. The reservation retains both the selected rate-plan ID and the captured snapshot; later rate-plan edits do not recalculate the historical snapshot.
+- Added conversion tests for dated nightly amounts, subtotal/capture time, unpublished plans and currency mismatch. No taxes, fees, discounts, deposits or cancellation terms are inferred into this snapshot.
+- CI run `46715985670` passed Lint, Typecheck, Unit Tests and Production Build on code commit `937dc16bfbb2523b76a4007cb492b393a17d19aa`. The earlier test-fixture correction commit `ba3b2a64903f0a1e7d2d86283d013fa052ea7d35` also passed all checks in run `46715798947`.
+
+**Remaining limitation:** the snapshot is currently attached to local in-memory preview reservations. The booking-form draft still does not persist a reservation, and direct manual reservation creation has no explicit rate-plan selection yet. Backend persistence, server-side re-quote/validation, concurrency protection and approved tax/fee/deposit policies remain required before a binding commercial quote can be issued.
