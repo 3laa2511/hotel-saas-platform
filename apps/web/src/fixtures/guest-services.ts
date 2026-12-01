@@ -41,7 +41,8 @@ const transitions: Record<GuestServiceStatus, readonly GuestServiceStatus[]> = {
 export function canTransitionGuestService(from: GuestServiceStatus, to: GuestServiceStatus): boolean { return transitions[from].includes(to); }
 export function canCompleteGuestService(request: GuestServiceRequest, evidence: string): boolean { return request.status === "inProgress" && evidence.trim().length >= 8; }
 export function canDeclineGuestService(request: GuestServiceRequest, reason: string): boolean { return canTransitionGuestService(request.status, "declined") && reason.trim().length >= 8; }
-export function guestServiceSlaState(request: GuestServiceRequest): "onTrack" | "dueSoon" | "overdue" {
+export function guestServiceSlaState(request: GuestServiceRequest): "unconfigured" | "onTrack" | "dueSoon" | "overdue" {
+  if (request.slaMinutes === undefined) return "unconfigured";
   const remaining = request.slaMinutes - request.minutesOpen;
   if (remaining < 0) return "overdue";
   if (remaining <= 10) return "dueSoon";
