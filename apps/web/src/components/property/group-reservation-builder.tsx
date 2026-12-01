@@ -84,6 +84,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     setRooms((current) => current.map((room) => {
       if (room.id !== id) return room;
       const next = { ...room, ...patch };
+      if (patch.roomTypeId !== undefined && patch.roomTypeId !== room.roomTypeId) next.ratePlanId = "";
       if (patch.adults !== undefined || patch.children !== undefined) {
         const count = Math.max(0, next.adults + next.children);
         next.guests = Array.from({ length: count }, (_, index) => next.guests[index] ?? "");

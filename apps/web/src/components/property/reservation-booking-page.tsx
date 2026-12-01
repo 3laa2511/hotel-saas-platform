@@ -316,10 +316,11 @@ export function ReservationBookingPage() {
           propertyId={propertyId}
           arrival={checkIn}
           departure={checkOut}
-          roomTypes={roomTypes.map((item) => ({ id: item.id, label: item.name[locale], maxOccupancy: item.maxOccupancy }))}
+          roomTypes={roomTypes.map((item) => ({ id: item.id, label: item.name[locale], maxOccupancy: item.maxOccupancy, baseOccupancy: item.baseOccupancy }))}
           roomStates={roomStates.filter((room) => !room.releaseBlocked)}
           reservations={reservations}
           ar={ar}
+          currency={property?.currency ?? ""}
         />
       )}
 
