@@ -23,6 +23,7 @@ import { PropertyAccommodationPreviewProvider } from "@/providers/property-accom
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
+import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
@@ -161,14 +162,16 @@ function RootComponent() {
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
             <RoomOperationsPreviewProvider>
-              <StaffWorkPreviewProvider>
-                <WorkspaceProvider properties={properties}>
-                  <AppShell>
-                    {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                    <Outlet />
-                  </AppShell>
-                </WorkspaceProvider>
-              </StaffWorkPreviewProvider>
+              <WorkspaceProvider properties={properties}>
+                <GuestOperationsPreviewProvider>
+                  <StaffWorkPreviewProvider>
+                    <AppShell>
+                      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                      <Outlet />
+                    </AppShell>
+                  </StaffWorkPreviewProvider>
+                </GuestOperationsPreviewProvider>
+              </WorkspaceProvider>
             </RoomOperationsPreviewProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
