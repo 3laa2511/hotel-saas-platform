@@ -70,7 +70,7 @@ export function ReservationBookingPage() {
         unavailable: { ar: "لا توجد غرفة جاهزة ومتاحة لهذه الفترة.", en: "No ready room is available for these dates." },
         missing_currency: { ar: "عملة الفندق غير محددة.", en: "The property's accounting currency is missing." },
       };
-      setConversionErrors((current) => ({ ...current, [request.id]: messages[result.reason][ar ? "ar" : "en"] }));
+      setConversionErrors((current) => ({ ...current, [request.id]: messages[result.reason]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تحويل الطلب." : "The request could not be converted.") }));
       return;
     }
     setReservations((current) => current.some((item) => item.sourceRequestId === request.id) ? current : [result.reservation, ...current]);
