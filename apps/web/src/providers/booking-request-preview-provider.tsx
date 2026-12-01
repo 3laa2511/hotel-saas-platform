@@ -1,0 +1,53 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+
+export type PublicBookingRequestStatus = "new" | "reviewing" | "converted" | "declined";
+export interface PublicBookingRequest {
+  id: string;
+  createdAt: string;
+  status: PublicBookingRequestStatus;
+  kind: "stay" | "service";
+  guestName: string;
+  email: string;
+  phone: string;
+  destination: string;
+  propertyName?: string;
+  arrival?: string;
+  departure?: string;
+  rooms?: { roomName: string; adults: number; children: number; childAges: number[] }[];
+  ratePlan?: string;
+  cancellationPolicy?: string;
+  extras?: string[];
+  serviceName?: string;
+  providerName?: string;
+  serviceDate?: string;
+  serviceTime?: string;
+  participants?: number;
+  paymentPreference: string;
+  specialRequests: string;
+}
+interface BookingRequestContextValue {
+  requests: PublicBookingRequest[];
+  addRequest: (request: Omit<PublicBookingRequest, "id" | "createdAt" | "status">) => string;
+  updateRequestStatus: (id: string, status: PublicBookingRequestStatus) => void;
+}
+const BookingRequestContext = createContext<BookingRequestContextValue | null>(null);
+
+/** Shared in-memory bridge between public booking and the internal reservations workspace. */
+export function BookingRequestPreviewProvider({ children }: { children: ReactNode }) {
+  const [requests, setRequests] = useState<PublicBookingRequest[]>([]);
+  const value = useMemo<BookingRequestContextValue>(() => ({
+    requests,
+    addRequest: (request) => {
+      const id = "WEB-" + Date.now().toString(36).toUpperCase();
+      setRequests((current) => [{ ...request, id, createdAt: new Date().toISOString(), status: "new" }, ...current]);
+      return id;
+    },
+    updateRequestStatus: (id, status) => setRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request)),
+  }), [requests]);
+  return <BookingRequestContext.Provider value={value}>{children}</BookingRequestContext.Provider>;
+}
+export function useBookingRequestPreview() {
+  const context = useContext(BookingRequestContext);
+  if (!context) throw new Error("useBookingRequestPreview must be used inside BookingRequestPreviewProvider");
+  return context;
+}

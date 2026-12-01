@@ -17,6 +17,7 @@ import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
 import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -35,6 +36,7 @@ export function ReservationBookingPage() {
   const { canAccess, property, propertyId } = useWorkspace();
   const { ratePlans } = useRatePlanPreview();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const { requests, updateRequestStatus } = useBookingRequestPreview();
   const ar = locale === "ar";
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
@@ -120,6 +122,10 @@ export function ReservationBookingPage() {
 
   return (
     <div className="space-y-5">
+      {requests.length > 0 && <section className="space-y-3 rounded-xl border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "طلبات الحجز القادمة من الموقع العام" : "Public website booking requests"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "طلبات محلية مشتركة بين صفحة الحجز وقائمة الاستقبال — لم تتحول إلى حجوزات مؤكدة." : "Shared local requests from the public booking page — not confirmed reservations."}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{requests.length} {ar ? "طلبات" : "requests"}</span></div>
+        <div className="space-y-2">{requests.map((request) => <article key={request.id} className="rounded-lg border bg-muted/10 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{request.guestName} · {request.id}</p><p className="mt-1 text-xs text-muted-foreground">{request.kind === "stay" ? request.propertyName : request.serviceName + " · " + request.providerName} · {request.destination}</p><p className="mt-1 text-xs text-muted-foreground">{request.arrival ? request.arrival + " → " + request.departure : request.serviceDate + " · " + request.serviceTime}</p><p className="mt-1 text-xs text-muted-foreground">{request.email} · {request.phone}</p></div><span className="rounded-full border px-2 py-1 text-xs">{({ new: ar ? "جديد" : "New", reviewing: ar ? "قيد المراجعة" : "Reviewing", converted: ar ? "تم تحويله" : "Converted", declined: ar ? "مرفوض" : "Declined" })[request.status]}</span></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => updateRequestStatus(request.id, "reviewing")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "بدء المراجعة" : "Start review"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "converted")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "تحويل إلى متابعة حجز" : "Mark ready for conversion"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "declined")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "رفض الطلب" : "Decline request"}</button></div></article>)}</div>
+      </section>}
       <PageHeader
         crumb={ar ? "الحجوزات" : "Reservations"}
         title={ar ? "إنشاء حجز — معاينة دورة الحجز" : "Create reservation — booking workflow preview"}

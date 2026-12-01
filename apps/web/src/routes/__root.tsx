@@ -20,6 +20,7 @@ import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
+import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -152,6 +153,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <RatePlanPreviewProvider>
+          <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
             <RoomOperationsPreviewProvider>
               <WorkspaceProvider properties={properties}>
@@ -162,6 +164,7 @@ function RootComponent() {
           </WorkspaceProvider>
             </RoomOperationsPreviewProvider>
           </FolioPreviewProvider>
+          </BookingRequestPreviewProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
     </QueryClientProvider>

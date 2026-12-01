@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
+import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
 
 export const Route = createFileRoute("/book")({
   head: () => ({ meta: [{ title: "Discover & book · Hotel Platform" }] }),
@@ -59,6 +60,7 @@ const extras = [
 
 function BookingPage() {
   const { locale } = usePreferences();
+  const { addRequest } = useBookingRequestPreview();
   const ar = locale === "ar";
   const [mode, setMode] = useState<Mode>("stay");
   const [step, setStep] = useState(1);
@@ -112,7 +114,19 @@ function BookingPage() {
     if (!validate()) return;
     if (step === 2 && mode === "service") { setStep(4); return; }
     if (step < 4) { setStep(step + 1); return; }
-    setNotice(ar ? "طلب تجريبي محلي فقط: لم يتم تأكيد حجز أو حجز وحدة أو تحصيل مبلغ أو إرسال بيانات." : "Local demo only: no booking, inventory hold, payment or message was created.");
+    const requestId = addRequest(mode === "stay" ? {
+      kind: "stay", guestName: guestName.trim(), email: email.trim(), phone: phone.trim(), destination,
+      propertyName: property.name[locale], arrival, departure,
+      rooms: roomGuests.map((allocation) => ({ roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
+      ratePlan: ratePlan[locale], cancellationPolicy: cancellationPolicy[locale],
+      extras: chosenExtras.map((id) => { const extra = extras.find((item) => item.id === id); return extra ? extra[locale] : id; }),
+      paymentPreference: payment, specialRequests: requests.trim(),
+    } : {
+      kind: "service", guestName: guestName.trim(), email: email.trim(), phone: phone.trim(), destination,
+      serviceName: service[locale], providerName: provider?.name[locale], serviceDate, serviceTime, participants,
+      paymentPreference: payment, specialRequests: requests.trim(),
+    });
+    setNotice(ar ? "تم إرسال طلب تجريبي إلى قائمة الحجوزات الداخلية. رقم الطلب: " + requestId + " — لا يوجد حجز مؤكد أو تحصيل." : "Demo request sent to the internal reservations queue. Reference: " + requestId + " — no reservation or payment was confirmed.");
   };
   const back = () => { setNotice(""); setStep(step === 4 && mode === "service" ? 2 : Math.max(1, step - 1)); };
 
