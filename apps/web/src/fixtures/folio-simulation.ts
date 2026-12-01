@@ -14,6 +14,8 @@ export type FolioPayment = {
 export type FolioEvent = { id: string; action: string; reason?: string; at: string; };
 export type FolioRecord = {
   propertyId: string;
+  /** Currency is snapshotted on the folio so historical values are never reinterpreted. */
+  currency: string;
   id: string; reservationId: string; guestName: string; stayDates: string;
   charges: FolioCharge[]; payments: FolioPayment[]; events: FolioEvent[];
 };
@@ -35,12 +37,12 @@ export const sampleFolioPayments: readonly FolioPayment[] = [
   { id: "PAY-002", method: "card_pos", amountPiasters: 200000, payerType: "company", payerName: "Sample Nile Travel Co.", status: "received_preview", reference: "POS-SAMPLE-002" },
 ];
 export const sampleFolioRecords: readonly FolioRecord[] = [
-  { propertyId: "demo-pilot-property", id: "FOL-26031", reservationId: "RSV-26001", guestName: "Sample Guest — Mohamed", stayDates: "2026-12-01 → 2026-12-03", charges: [...sampleFolioCharges], payments: [...sampleFolioPayments], events: [{ id: "FE-1", at: "2026-12-01T09:00", action: "Sample folio opened" }] },
-  { propertyId: "demo-pilot-property", id: "FOL-26032", reservationId: "RSV-26002", guestName: "Sample Guest — Sarah", stayDates: "2026-12-02 → 2026-12-04", charges: [
+  { propertyId: "demo-pilot-property", currency: "EGP", id: "FOL-26031", reservationId: "RSV-26001", guestName: "Sample Guest — Mohamed", stayDates: "2026-12-01 → 2026-12-03", charges: [...sampleFolioCharges], payments: [...sampleFolioPayments], events: [{ id: "FE-1", at: "2026-12-01T09:00", action: "Sample folio opened" }] },
+  { propertyId: "demo-pilot-property", currency: "EGP", id: "FOL-26032", reservationId: "RSV-26002", guestName: "Sample Guest — Sarah", stayDates: "2026-12-02 → 2026-12-04", charges: [
     { id: "CH-101", description: { ar: "إقامة ليلتين", en: "Two room nights" }, category: "room", amountPiasters: 440000, source: "Front Office" },
     { id: "CH-102", description: { ar: "خدمة نقل", en: "Transport service" }, category: "services", amountPiasters: 35000, source: "Guest Services" },
   ], payments: [{ id: "PAY-101", method: "bank_transfer", amountPiasters: 100000, payerType: "person", payerName: "Sample Third-party Payer", status: "pending_verification", reference: "BANK-REF-SAMPLE" }], events: [{ id: "FE-2", at: "2026-12-01T08:00", action: "Sample folio opened" }] },
-  { propertyId: "demo-pilot-property", id: "FOL-26033", reservationId: "RSV-26003", guestName: "Sample Guest — Ali", stayDates: "2026-11-30 → 2026-12-03", charges: [
+  { propertyId: "demo-pilot-property", currency: "EGP", id: "FOL-26033", reservationId: "RSV-26003", guestName: "Sample Guest — Ali", stayDates: "2026-11-30 → 2026-12-03", charges: [
     { id: "CH-201", description: { ar: "إقامة وخدمات", en: "Accommodation and services" }, category: "room", amountPiasters: 520000, source: "Front Office" },
     { id: "CH-202", description: { ar: "مطعم ومشروبات", en: "Food and beverage" }, category: "food_beverage", amountPiasters: 85000, source: "Restaurant" },
   ], payments: [{ id: "PAY-201", method: "cash", amountPiasters: 250000, payerType: "company", payerName: "Sample Corporate Payer", status: "received_preview" }], events: [{ id: "FE-3", at: "2026-11-30T15:00", action: "Sample folio opened" }] },
@@ -49,10 +51,11 @@ export const sampleFolioRecords: readonly FolioRecord[] = [
 
 /** Opens a blank preview folio for one reservation; no unapproved charges or payments are invented. */
 export function createEmptyFolioForReservation(input: {
-  propertyId: string; reservationId: string; guestName: string; arrival: string; departure: string;
+  propertyId: string; currency: string; reservationId: string; guestName: string; arrival: string; departure: string;
 }): FolioRecord {
   return {
     propertyId: input.propertyId,
+    currency: input.currency,
     id: "FOL-" + input.reservationId,
     reservationId: input.reservationId,
     guestName: input.guestName,
