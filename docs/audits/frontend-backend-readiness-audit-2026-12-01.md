@@ -479,3 +479,43 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Selected profile references are retained on the room-level guest draft. Editing a name manually clears its profile link.
 - The picker filters by the active property ID. It does not auto-match names, merge records, select another property's profiles, or change payer/booking-contact semantics.
 - Preview records reset on reload/property switch. Canonical identity, persistence, reservation conversion, backend authorization, and browser E2E remain outstanding.
+
+## Full frontend review checkpoint — 2026-12-01 (current branch review)
+
+Reviewed branch head before this checkpoint: `18b042547f5988806667571c4e801edbe71d9a6f`. This review reconciles the current route/provider implementation with the master roadmap and the frontend workspace rules. It is a source-level review; browser/device execution has not been performed.
+
+### Responsive defect addressed in source
+
+- The room register previously rendered its eight-column, 900px-minimum table at every viewport and relied on horizontal scrolling on phones.
+- Replaced the narrow-screen presentation with stacked room cards that retain room identity, building/floor, category/capacity, occupancy, housekeeping and maintenance status. The dense comparison table is now large-screen-only.
+- The physical inventory checklist already uses mobile cards below the large breakpoint; the app shell uses bottom navigation below the large breakpoint.
+- Remaining acceptance: run browser viewport screenshots and interaction checks at 320/360/390/414, 768/1024 and desktop widths, in Arabic RTL and English LTR. The source change is not physical-device verification.
+
+### P0 blockers still open before backend handoff
+
+1. **Room identity and operational state ownership:** accommodation structure is shared by setup, room register and booking catalogue, but room operational preview state remains a separate provider. Define one stable physical-unit identity and explicit independent dimensions/transitions for inventory, occupancy, housekeeping, inspection and maintenance; reconcile sample IDs and prove cross-screen propagation.
+2. **Reservation and stay lifecycle:** request, inquiry, hold, confirmed reservation and stay must remain distinct. Complete individual guest-profile selection, payer directory references, rate/quote snapshots, modification/cancellation rules, room allocation, reservation-to-stay transitions and linked folio semantics. Group booking remains a draft/allocation preview; group conversion and group-versus-room folio policy are not closed.
+3. **Folio and cashier journey:** the folio preview supports financial concepts, but the complete linked stay → room-night/service charge → payment attempt/verification/refund → cashier shift/drawer/closeout flow is not yet proven end-to-end. Pending transfers must remain distinct from received funds; payment must not imply checkout.
+4. **Guest services integration:** service requests, catalogue enablement, department fulfilment, pricing approval and folio posting still lack one authoritative cross-screen workflow. Current request/complaint state and folio posting boundaries are not a completed transactional integration.
+5. **Property master/configuration:** property profile, currency/timezone/business day, accommodation, tax/fee policy, rate plans, booking and finance still need one validated property-scoped configuration contract. Explicitly configured versus not configured values must survive navigation and be consumed consistently.
+6. **People, access and identity:** current role/workspace selectors are previews, not authentication or authorization. Employee, login account, property membership, department assignment, role grants, invitation lifecycle, approvals, separation of duties and audit actor identity need canonical contracts and server-side enforcement.
+7. **Service boundary compliance:** audit screen/component imports against the required `fixtures → services → screens` boundary. Screens should consume typed service interfaces; fixture-backed adapters should be replaceable by API adapters without rewriting components.
+8. **Reporting correctness:** every KPI and report must derive from the same shared domain/query models as operations, with property scope, currency/timezone and sample provenance; unrelated illustrative metrics must not look live.
+9. **Browser and accessibility acceptance:** add automated browser E2E for the critical pilot loop and representative route/viewport checks. Unit tests and CI build do not establish route navigation, form behavior, responsive visual correctness, keyboard access or screen-reader behavior.
+10. **API contract baseline:** define versioned DTOs, stable IDs, property/department scope, pagination/filter/sort, validation/error envelopes, lifecycle commands, idempotency/concurrency, audit metadata and API-adapter contract tests for each vertical slice.
+
+### Known policy decisions that must not be invented
+
+- Group folio versus per-room folio/hybrid allocation and split-bill/tax-recipient rules.
+- Final deposit timing, due dates, partial deposit and non-payment policy.
+- Tax applicability/rates and service fees.
+- Approval thresholds, detailed role delegation and separation-of-duties matrix.
+- Guest identity documents, verification, retention and consent.
+- Attendance device/protocol and statutory payroll/tax calculations.
+- Payment provider/gateway, OTA/channel manager, communications and recording vendors.
+
+### Readiness verdict
+
+`FRONTEND_FOUNDATION_PARTIAL — BACKEND_HANDOFF_NOT_READY`.
+
+The responsive room-register source correction is committed separately. No backend, database, authentication, migration, production data, merge or deployment is included. Do not start backend implementation until the P0 blockers above have either been closed or explicitly excluded from the pilot with an approved product decision and documented acceptance criteria.
