@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGuestService, canEscalateGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, guestServiceSlaState } from "@/fixtures/guest-services";
+import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGuestService, canEscalateGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, guestServiceSlaState } from "@/services/guest-services";
 
 describe("guest service request workflow", () => {
   it("routes catalog items to their owning operational department", () => {

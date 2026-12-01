@@ -18,7 +18,6 @@ export type GuestServiceRequest = {
   assignee?: string | undefined; assigneeEmployeeId?: string | undefined; guestNote?: string; internalNote?: string; completionEvidence?: string; escalatedAt?: string;
   operationalTaskId?: string; operationalTaskType?: "housekeeping" | "maintenance";
   events: GuestServiceEvent[];
-  events: GuestServiceEvent[];
 };
 export const GUEST_SERVICE_CATALOG = [
   { id: "towels", label: { ar: "مناشف إضافية", en: "Extra towels" }, department: "housekeeping" as const, priceType: "complimentary" as const },
