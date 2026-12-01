@@ -46,6 +46,23 @@ export const sampleFolioRecords: readonly FolioRecord[] = [
   ], payments: [{ id: "PAY-201", method: "cash", amountPiasters: 250000, payerType: "company", payerName: "Sample Corporate Payer", status: "received_preview" }], events: [{ id: "FE-3", at: "2026-11-30T15:00", action: "Sample folio opened" }] },
 ];
 
+
+/** Opens a blank preview folio for one reservation; no unapproved charges or payments are invented. */
+export function createEmptyFolioForReservation(input: {
+  propertyId: string; reservationId: string; guestName: string; arrival: string; departure: string;
+}): FolioRecord {
+  return {
+    propertyId: input.propertyId,
+    id: "FOL-" + input.reservationId,
+    reservationId: input.reservationId,
+    guestName: input.guestName,
+    stayDates: input.arrival + " → " + input.departure,
+    charges: [],
+    payments: [],
+    events: [{ id: "FE-1", at: new Date().toISOString(), action: "Folio opened for reservation — local preview" }],
+  };
+}
+
 export function calculateFolioTotals(charges: readonly FolioCharge[], payments: readonly FolioPayment[]): FolioTotals {
   const chargesPiasters = charges.reduce((total, charge) => total + charge.amountPiasters, 0);
   const collectedPiasters = payments.reduce((total, payment) => total + (payment.status === "received_preview" || payment.status === "verified_preview" ? payment.amountPiasters : 0), 0);
