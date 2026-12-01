@@ -112,9 +112,10 @@ function BookingPage() {
     if (step < 4) { setStep(step + 1); return; }
     const requestId = addRequest(mode === "stay" ? {
       kind: "stay", guestName: guestName.trim(), email: email.trim(), phone: phone.trim(), destination,
-      propertyName: property.name[locale], arrival, departure,
-      rooms: roomGuests.map((allocation) => ({ roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
-      ratePlan: ratePlan[locale], cancellationPolicy: cancellationPolicy[locale],
+      propertyId: property.id, propertyName: property.name[locale], arrival, departure,
+      rooms: roomGuests.map((allocation) => ({ roomTypeId: allocation.roomId, roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
+      ratePlanId, ratePlan: ratePlan[locale], cancellationPolicyId: cancellationPolicy.id, cancellationPolicy: cancellationPolicy[locale],
+      extraIds: [...chosenExtras],
       extras: chosenExtras.map((id) => { const extra = extras.find((item) => item.id === id); return extra ? extra[locale] : id; }),
       paymentPreference: payment, specialRequests: requests.trim(),
     } : {
