@@ -5,7 +5,7 @@ export type PayerType = "guest" | "person" | "company";
 
 export type FolioCharge = {
   id: string; description: { ar: string; en: string }; category: FolioChargeCategory;
-  amountPiasters: number; source?: string; reason?: string;
+  amountPiasters: number; source?: string; sourceReference?: string; reason?: string;
 };
 export type FolioPayment = {
   id: string; method: PaymentMethod; amountPiasters: number; payerType: PayerType;
@@ -96,4 +96,61 @@ export function getSampleFoliosForProperty(propertyId: string): FolioRecord[] {
 /** Payments visible to the active property's cashier preview; includes folio edits made in this session. */
 export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], propertyId: string): FolioPayment[] {
   return folios.filter((folio) => folio.propertyId === propertyId).flatMap((folio) => folio.payments);
+}
+
+
+export type RoomNightPostingInput = {
+  folio: FolioRecord;
+  reservation: { id: string; propertyId: string; status: "checkedIn" | "checkedOut" | string; arrival: string; departure: string };
+  nightDate: string;
+  physicalUnitId: string;
+  approvedRate: { id: string; published: boolean; nightlyRatePiasters: number };
+};
+export type ChargePostingResult =
+  | { ok: true; charge: FolioCharge }
+  | { ok: false; reason: "folio_mismatch" | "stay_not_eligible" | "invalid_night_date" | "rate_not_published" | "invalid_rate" | "duplicate_source" | "service_not_fulfilled" | "service_not_chargeable" | "price_not_approved" | "invalid_price" };
+
+function makePostingId(prefix: string, sourceReference: string): string {
+  return prefix + "-" + sourceReference.replace(/[^a-zA-Z0-9-]/g, "-");
+}
+
+/** Builds, but does not persist, one idempotent room-night charge from an explicitly published rate. */
+export function buildRoomNightCharge(input: RoomNightPostingInput): ChargePostingResult {
+  const { folio, reservation, nightDate, physicalUnitId, approvedRate } = input;
+  if (folio.propertyId !== reservation.propertyId || folio.reservationId !== reservation.id) return { ok: false, reason: "folio_mismatch" };
+  if (reservation.status !== "checkedIn" && reservation.status !== "checkedOut") return { ok: false, reason: "stay_not_eligible" };
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(nightDate) || nightDate < reservation.arrival || nightDate >= reservation.departure) return { ok: false, reason: "invalid_night_date" };
+  if (!approvedRate.id.trim() || !approvedRate.published) return { ok: false, reason: "rate_not_published" };
+  if (!Number.isSafeInteger(approvedRate.nightlyRatePiasters) || approvedRate.nightlyRatePiasters <= 0) return { ok: false, reason: "invalid_rate" };
+  const sourceReference = "room-night:" + reservation.id + ":" + nightDate + ":" + physicalUnitId;
+  if (!physicalUnitId.trim() || folio.charges.some((charge) => charge.sourceReference === sourceReference)) return { ok: false, reason: "duplicate_source" };
+  return { ok: true, charge: {
+    id: makePostingId("CH-NIGHT", sourceReference), description: { ar: "ليلة إقامة " + nightDate, en: "Room night " + nightDate },
+    category: "room", amountPiasters: approvedRate.nightlyRatePiasters, source: "Published rate plan " + approvedRate.id,
+    sourceReference,
+  } };
+}
+
+export type FulfilledServicePostingInput = {
+  folio: FolioRecord;
+  request: { id: string; propertyId: string; reservationRef: string; service: string; status: string };
+  priceType: "complimentary" | "requestOnly" | "subjectToConfirmation";
+  priceApproved: boolean;
+  approvedPricePiasters: number;
+};
+
+/** Builds a service charge only after fulfilment and explicit price approval; duplicate source refs are rejected. */
+export function buildFulfilledServiceCharge(input: FulfilledServicePostingInput): ChargePostingResult {
+  const { folio, request } = input;
+  if (folio.propertyId !== request.propertyId || folio.reservationId !== request.reservationRef) return { ok: false, reason: "folio_mismatch" };
+  if (request.status !== "completed") return { ok: false, reason: "service_not_fulfilled" };
+  if (input.priceType === "complimentary") return { ok: false, reason: "service_not_chargeable" };
+  if (!input.priceApproved) return { ok: false, reason: "price_not_approved" };
+  if (!Number.isSafeInteger(input.approvedPricePiasters) || input.approvedPricePiasters <= 0) return { ok: false, reason: "invalid_price" };
+  const sourceReference = "guest-service:" + request.id;
+  if (folio.charges.some((charge) => charge.sourceReference === sourceReference)) return { ok: false, reason: "duplicate_source" };
+  return { ok: true, charge: {
+    id: makePostingId("CH-SERVICE", sourceReference), description: { ar: request.service, en: request.service },
+    category: "services", amountPiasters: input.approvedPricePiasters, source: "Guest service " + request.id, sourceReference,
+  } };
 }
