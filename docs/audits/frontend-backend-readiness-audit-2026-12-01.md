@@ -121,3 +121,13 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Deferred and service-refused outcomes deliberately do not overwrite the unit housekeeping state. Public-area tasks and unmatched legacy room IDs do not mutate accommodation units.
 - The mapping is covered by unit tests. Occupancy, maintenance, and inventory dimensions are not changed by housekeeping transitions.
 - This remains an in-memory preview; no photos, persistence, live staff dispatch, or automatic room release are implied.
+
+
+## Progress update — reservation/stay operations use canonical accommodation units
+
+- The reservation-to-stay workspace no longer maintains an independent local copy of physical room states. It derives the operational room list from the shared property accommodation register using exact physical unit IDs and category IDs.
+- Availability selection now evaluates canonical unit identity/type and its separate occupancy, housekeeping, maintenance, and inventory dimensions; it no longer looks up the room type from a second static room fixture.
+- Check-in updates the shared physical unit occupancy to `occupied`; checkout returns occupancy to `vacant` and housekeeping to `dirty`; room moves release the previous unit as vacant/dirty and mark the replacement unit occupied.
+- Reservation status remains distinct from physical occupancy: a hold or confirmed reservation blocks date overlap in the reservation ledger but does not mark a unit occupied. Occupancy changes only at check-in/checkout/move.
+- Added adapter regression coverage against the property structure fixture. This remains in-memory preview; reservation records themselves are still local to the lifecycle workspace and are not persisted or transactionally protected.
+- Remaining: unify public website requests with the reservation ledger through an explicit review/assignment/conversion action; reconcile all reservation sample IDs with the canonical property structure; add browser E2E for create/hold/confirm/check-in/checkout and verify folio linkage before backend handoff.
