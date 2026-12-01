@@ -35,7 +35,13 @@ describe("group reservation draft", () => {
   it("rejects empty groups, invalid occupancy and duplicate guest assignment", () => {
     expect(buildGroupReservationDraft(draft({ rooms: [] }))).toEqual({ ok: false, reason: "emptyGroup" });
     expect(buildGroupReservationDraft(draft({ rooms: [{ roomTypeId: "STD", adults: 0, children: 0, assignedGuests: [], payerScope: "room", payerId: "x" }] }))).toEqual({ ok: false, reason: "invalidOccupancy" });
-    const duplicate = draft().rooms.map((room) => ({ ...room, assignedGuests: [{ draftId: "guest-1", displayName: "Guest One", occupantType: "adult" }] }));
+    const duplicate = draft().rooms.map((room) => ({
+      ...room,
+      assignedGuests: room.assignedGuests.map((guest, index) => ({
+        ...guest,
+        draftId: index === 0 ? "guest-1" : guest.draftId,
+      })),
+    }));
     expect(buildGroupReservationDraft(draft({ rooms: duplicate }))).toEqual({ ok: false, reason: "duplicateGuest" });
     const missingName = draft().rooms.map((room, index) => index === 0
       ? { ...room, assignedGuests: room.assignedGuests.map((guest, guestIndex) => guestIndex === 0 ? { ...guest, displayName: " " } : guest) }
