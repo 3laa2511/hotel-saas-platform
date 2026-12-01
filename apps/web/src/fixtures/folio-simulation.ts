@@ -119,7 +119,7 @@ export function buildRoomNightCharge(input: RoomNightPostingInput): ChargePostin
   const { folio, reservation, nightDate, physicalUnitId, approvedRate } = input;
   if (folio.propertyId !== reservation.propertyId || folio.reservationId !== reservation.id) return { ok: false, reason: "folio_mismatch" };
   if (reservation.status !== "checkedIn" && reservation.status !== "checkedOut") return { ok: false, reason: "stay_not_eligible" };
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(nightDate) || nightDate < reservation.arrival || nightDate >= reservation.departure) return { ok: false, reason: "invalid_night_date" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nightDate) || nightDate < reservation.arrival || nightDate >= reservation.departure) return { ok: false, reason: "invalid_night_date" };
   if (!approvedRate.id.trim() || !approvedRate.published) return { ok: false, reason: "rate_not_published" };
   if (!Number.isSafeInteger(approvedRate.nightlyRatePiasters) || approvedRate.nightlyRatePiasters <= 0) return { ok: false, reason: "invalid_rate" };
   const sourceReference = "room-night:" + reservation.id + ":" + nightDate + ":" + physicalUnitId;
