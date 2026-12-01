@@ -1,3 +1,5 @@
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+
 export type FolioChargeCategory = "room" | "food_beverage" | "services" | "fees" | "taxes" | "discount";
 export type PaymentMethod = "cash" | "card_pos" | "bank_transfer" | "instapay_wallet";
 export type PaymentStatus = "received_preview" | "pending_verification" | "verified_preview" | "voided_preview" | "refunded_preview";
