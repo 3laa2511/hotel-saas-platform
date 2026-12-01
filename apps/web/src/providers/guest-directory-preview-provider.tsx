@@ -1,13 +1,15 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { GuestProfilePreview } from "@/fixtures/guest-profiles";
 import { useWorkspace } from "@/providers/workspace-provider";
 interface Value { profiles: GuestProfilePreview[]; setProfiles: Dispatch<SetStateAction<GuestProfilePreview[]>> }
 const Context = createContext<Value | null>(null);
 export function GuestDirectoryPreviewProvider({ children }: { children: ReactNode }) {
   const { propertyId } = useWorkspace();
+  return <GuestDirectoryPropertyScope key={propertyId} propertyId={propertyId}>{children}</GuestDirectoryPropertyScope>;
+}
+function GuestDirectoryPropertyScope({ children, propertyId }: { children: ReactNode; propertyId: string }) {
   const [profiles, setProfiles] = useState<GuestProfilePreview[]>([]);
-  useEffect(() => { setProfiles([]); }, [propertyId]);
   const value = useMemo(() => ({ profiles, setProfiles }), [profiles]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
