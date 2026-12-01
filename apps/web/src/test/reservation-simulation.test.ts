@@ -40,10 +40,10 @@ describe("reservation availability simulation", () => {
       adults: 2,
       children: 0,
     });
-    expect(rooms.map((room) => room.id)).toEqual(["0102", "A001"]);
+    expect(rooms.map((room) => room.id)).toEqual(["A001"]);
   });
 
-  it("rejects guest counts above room-type capacity and invalid stay lengths", () => {
+  it("never offers an occupied physical unit even when no sample reservation overlaps", () => {\n    const rooms = findSampleAvailableRooms({\n      roomTypeId: "RT-DLX-T",\n      checkIn: "2026-12-05",\n      checkOut: "2026-12-06",\n      adults: 2,\n      children: 0,\n    });\n    expect(rooms.map((room) => room.id)).toEqual(["A001"]);\n    expect(rooms.some((room) => room.id === "0102")).toBe(false);\n  });\n\n  it("rejects guest counts above room-type capacity and invalid stay lengths", () => {
     expect(findSampleAvailableRooms({
       roomTypeId: "RT-STD-K",
       checkIn: "2026-12-01",
