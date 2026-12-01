@@ -10,11 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, GUEST_SERVICE_ASSIGNEES, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/fixtures/guest-services";
+import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, GUEST_SERVICE_ASSIGNEES, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/fixtures/guest-services";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
-import { createGuestComplaintFixture, type ComplaintSeverity, type GuestComplaint } from "@/fixtures/guest-complaints";
+import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
+import { type ComplaintSeverity, type GuestComplaint } from "@/fixtures/guest-complaints";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
 type View = "inbox" | "guest";
@@ -28,9 +29,9 @@ function GuestServicesPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
   const { folios } = useFolioPreview();
+  const { requests, setRequests, complaints, setComplaints } = useGuestOperationsPreview();
   const ar = locale === "ar";
-  const [requests, setRequests] = useState(() => createGuestServiceFixture(propertyId));
-  const [complaints, setComplaints] = useState(() => createGuestComplaintFixture(propertyId));
+
   const [guestPortalVerified, setGuestPortalVerified] = useState(false);
   const [view, setView] = useState<View>(workspace === "guest" ? "guest" : "inbox");
   const [selectedId, setSelectedId] = useState("GS-26045");
@@ -42,7 +43,7 @@ function GuestServicesPage() {
   const [serviceId, setServiceId] = useState<string>(GUEST_SERVICE_CATALOG[0].id);
   const [guestNote, setGuestNote] = useState("");
   const [notice, setNotice] = useState("");
-  useEffect(() => { setRequests(createGuestServiceFixture(propertyId)); setComplaints(createGuestComplaintFixture(propertyId)); setSelectedId("GS-26045"); setGuestPortalVerified(false); }, [propertyId]);
+  useEffect(() => { setSelectedId("GS-26045"); setGuestPortalVerified(false); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
   const allowed = canAccess("guestServices") && ["company", "property", "guest"].includes(workspace);
   const selected = requests.find((item) => item.id === selectedId);
