@@ -83,6 +83,7 @@ describe("strict multi-room stay quote", () => {
     const result = calculateStayQuote({
       propertyId: "demo-pilot-property",
       propertyCurrency: "EGP",
+      chargePolicyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-12",
       rooms: [
