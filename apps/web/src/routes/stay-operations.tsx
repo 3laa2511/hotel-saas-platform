@@ -136,13 +136,16 @@ function StayOperationsPage() {
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const next: StayReservation = {
       id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
-      adults: Number(guestCount), children: 0, roomTypeId, roomIds: availableSelection,
+      adults: selectedPublicRequest?.rooms?.[0]?.adults ?? Number(guestCount), children: selectedPublicRequest?.rooms?.[0]?.children ?? 0, roomTypeId, roomIds: availableSelection,
       arrival, departure, source, status, payerKind, payerName: payerName.trim(),
+      ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email, ...(selectedPublicRequest.roomRatePlans?.find((plan) => plan.roomTypeId === roomTypeId)?.ratePlanId ? { selectedRatePlanId: selectedPublicRequest.roomRatePlans.find((plan) => plan.roomTypeId === roomTypeId)!.ratePlanId } : {}) } : {}),
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
       ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
     };
     setReservations((items) => [next, ...items]);
+    if (selectedPublicRequest) updateRequestStatus(selectedPublicRequest.id, "converted");
+    setSelectedPublicRequestId(null);
     setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
     setGuestName(""); setPhone(""); setPayerName(""); setAvailableSelection([]);
   };
