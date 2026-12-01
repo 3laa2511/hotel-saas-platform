@@ -13,6 +13,10 @@ export const demoProperties: Property[] = createSamplePortfolio().map((item) => 
   name: item.name,
   location: item.city,
   totalRooms: item.rooms,
+  currency: item.currency,
+  timeZone: item.timeZone,
+  accommodationType: item.accommodationType,
+  status: item.status,
   isPilot: item.id === DEMO_PILOT_PROPERTY_ID,
   isSample: true,
 }));
