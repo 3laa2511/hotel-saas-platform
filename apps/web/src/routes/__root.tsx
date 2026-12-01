@@ -160,16 +160,16 @@ function RootComponent() {
           <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
-            <RoomOperationsPreviewProvider>
-              <StaffWorkPreviewProvider>
-                <WorkspaceProvider properties={properties}>
+            <WorkspaceProvider properties={properties}>
+              <RoomOperationsPreviewProvider>
+                <StaffWorkPreviewProvider>
                   <AppShell>
                     {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                     <Outlet />
                   </AppShell>
-                </WorkspaceProvider>
-              </StaffWorkPreviewProvider>
-            </RoomOperationsPreviewProvider>
+                </StaffWorkPreviewProvider>
+              </RoomOperationsPreviewProvider>
+            </WorkspaceProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
           </PropertyAccommodationPreviewProvider>
