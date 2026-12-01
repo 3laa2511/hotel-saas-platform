@@ -476,6 +476,25 @@ A feature is complete only when:
 - Documentation and known limitations are updated.
 - Evidence is recorded; no unrun test is reported as passing.
 
+### 10.1 Responsive and mobile acceptance gate
+
+The product is one browser-based application, not a desktop application squeezed into a phone viewport. Every functional vertical slice must be reviewed at phone, tablet and desktop widths before it can be marked complete.
+
+Minimum acceptance matrix:
+- Phone widths: 320, 360, 390 and 414 CSS px; portrait and landscape where the workflow is usable in both.
+- Tablet widths: 768 and 1024 CSS px.
+- Desktop: 1280 CSS px and above.
+- Arabic RTL and English LTR for every breakpoint.
+- iOS safe-area insets, fixed/sticky headers and bottom navigation, on-screen keyboard and focused form controls.
+- No document-level horizontal scrolling; wide datasets use responsive cards on phones or an explicitly bounded, discoverable horizontal scroller where tabular comparison is essential.
+- No content hidden behind fixed navigation, sticky headers, sheets, dialogs or the virtual keyboard.
+- Touch targets, readable text, long translations, wrapping, validation messages, loading/empty/error/permission states and screen-reader labels are checked.
+- Critical workflows must be completable on a phone without switching to desktop: employee sign-in, assigned work, housekeeping checklist, room inspection, reservation lookup, check-in/out, folio review and payment recording.
+- Automated browser viewport checks and visual screenshots are required for representative routes; CI unit tests and production build alone do not establish responsive correctness.
+- The release evidence records the device/browser, viewport, locale/direction, tested route, screenshots and any accepted limitation.
+
+Mobile-specific implementation must not hide required data or remove capabilities solely to make a layout fit. Prefer progressive disclosure, stacked cards, responsive form layouts and task-focused navigation while preserving desktop table density where appropriate.
+
 ## 11. Main risks and mitigations
 
 | Risk | Mitigation |
