@@ -80,17 +80,20 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         : room.payerMode === "guest"
           ? (ids[0] ?? "")
           : "EXTERNAL-PAYER-ROOM-" + room.id;
+      const payerName = payerScope === "group" ? groupPayerName.trim() : room.payerMode === "guest" ? (room.guests[0] ?? "").trim() : room.externalPayer.trim();
+      const payerContact = payerScope === "group" ? groupPayerContact.trim() : "";
       return {
         roomTypeId: room.roomTypeId, adults: room.adults, children: room.children,
         assignedGuestIds: ids, payerScope, payerId,
-        payerName: payerScope === "group" ? groupPayerName.trim() : room.payerMode === "guest" ? room.guests[0]?.trim() : room.externalPayer.trim(),
-        payerContact: payerScope === "group" ? groupPayerContact.trim() : undefined,
+        ...(payerName ? { payerName } : {}),
+        ...(payerContact ? { payerContact } : {}),
       };
     });
     const result = buildGroupReservationDraft({
       propertyId, groupName, arrival, departure, contactName, contactPhone,
-      payerScope, groupPayerName: payerScope === "group" ? groupPayerName.trim() : undefined,
-      groupPayerContact: payerScope === "group" ? groupPayerContact.trim() : undefined, rooms: roomDrafts, source: "direct",
+      payerScope,
+      ...(payerScope === "group" ? { groupPayerName: groupPayerName.trim(), groupPayerContact: groupPayerContact.trim() } : {}),
+      rooms: roomDrafts, source: "direct",
     });
     if (!result.ok) {
       const messages: Record<string, string> = {
@@ -102,7 +105,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         missingPayer: ar ? "حدد جهة السداد لكل الغرف." : "Assign a payer for every room.",
         invalidQuote: ar ? "بيانات السعر غير صالحة." : "The price snapshot is invalid.",
       };
-      setDraftError(messages[result.reason]);
+      setDraftError(messages[result.reason] ?? (ar ? "تعذر التحقق من المسودة." : "The draft could not be validated."));
       setReviewed(false);
       setDraftSummary(null);
       return;
