@@ -17,7 +17,7 @@ export function TopBar() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 min-w-0 shrink-0 items-center gap-1.5 border-b bg-background px-2 sm:gap-2 sm:px-3 md:gap-3 md:px-5">
-      <BrandMark className="md:hidden" />
+      <BrandMark className="lg:hidden" />
       <PropertySelector />
       <GlobalSearch />
 

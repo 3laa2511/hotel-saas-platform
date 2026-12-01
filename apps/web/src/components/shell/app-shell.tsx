@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 outline-hidden sm:px-4 sm:pt-5 md:px-6 md:pb-10 md:pt-6"
+            className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 outline-hidden sm:px-4 sm:pt-5 md:px-6 lg:pb-10 md:pt-6"
           >
             {children}
           </main>

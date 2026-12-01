@@ -39,7 +39,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label={t.nav.mobileLabel}
-        className="fixed inset-x-0 bottom-0 z-40 flex min-h-16 border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_oklch(0_0_0_/_8%)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex min-h-16 border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_oklch(0_0_0_/_8%)] lg:hidden"
       >
         {primary.map((module) => {
           const active = module.key === activeKey;

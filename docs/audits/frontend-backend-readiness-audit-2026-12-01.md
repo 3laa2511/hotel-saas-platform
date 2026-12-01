@@ -463,3 +463,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The directory starts empty and has no fictional seeded guests. Records reset on reload or property switch.
 - Company-wide canonical identity, verified contact points, audit history, durable retention, reservation/group-rooming-list linking, and backend authorization remain outstanding.
 - Narrow layouts use stacked form controls and cards. No physical-device visual QA or browser E2E claim is made.
+
+
+## Progress update — mobile room verification layout correction (2026-12-01)
+
+- The supplied iPhone screenshot is a defect capture, not a target design. It shows the room verification screen rendered with desktop navigation/table behavior and a large unused left-side area.
+- Moved the shell navigation breakpoint from `md` to `lg`: tablet and phone widths use the bottom navigation and no longer reserve the desktop sidebar rail. The main content keeps mobile bottom clearance until the desktop breakpoint.
+- Moved the physical-inventory checklist table breakpoint from `md` to `lg`, so narrower screens use stacked checklist cards instead of a wide table. The desktop table remains available at large widths.
+- This is a code-level responsive correction only. It is not yet verified against a fresh Vercel deployment or a physical iPhone screenshot; the supplied screenshot remains the visual QA baseline.

@@ -12,7 +12,7 @@ import { useVisibleModules } from "./use-visible-modules";
 
 /**
  * Desktop and tablet navigation. Sits at the inline start (right in Arabic, left in English).
- * Tablet (md) always shows the icon rail; desktop (lg) shows labels unless the user collapses it.
+ * The desktop navigation starts at the large breakpoint; narrower screens use the bottom navigation.
  */
 export function AppSidebar({
   collapsed,
@@ -34,7 +34,7 @@ export function AppSidebar({
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
         collapsed ? "w-16" : "w-16 lg:w-60",
       )}
     >

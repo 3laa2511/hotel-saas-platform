@@ -633,3 +633,8 @@ Those activities require approval after the consolidated roadmap, architecture, 
 ## Implementation progress note — Guest Directory preview
 
 A first frontend-only Guest Directory slice is now present on `feat/mvp-foundation`: property-scoped in-memory profiles, search, minimal profile creation, and explicit duplicate-name review without merge. This is not yet the company-wide canonical guest identity capability in Decision 0079. Do not begin backend identity persistence until profile, reservation-party linking, privacy/retention, duplicate-review, and authorization journeys have stable contracts and tests. Preview records reset on reload/property change.
+
+
+## Mobile room-verification correction checkpoint (2026-12-01)
+
+The iPhone screenshot identified a real responsive defect in the room verification workflow: the desktop navigation/table breakpoints were activating at widths that should use the phone/tablet experience. The shell now switches to bottom navigation below the large breakpoint, and the physical inventory checklist switches to stacked cards below that same breakpoint. Re-check the deployed preview at phone and tablet widths before marking the Rooms visual QA gate closed. This does not alter inventory behavior, room data, or backend scope.
