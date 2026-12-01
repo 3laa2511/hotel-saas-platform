@@ -26,6 +26,13 @@ export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly House
 export function canTransitionHousekeeping(from: HousekeepingStatus, to: HousekeepingStatus): boolean {
   return HOUSEKEEPING_TRANSITIONS[from].includes(to);
 }
+export function getHousekeepingStateForTaskStatus(status: HousekeepingStatus): "clean" | "dirty" | "inspection" | "inProgress" | undefined {
+  if (status === "inProgress") return "inProgress";
+  if (status === "completed" || status === "awaitingInspection") return "inspection";
+  if (status === "passed") return "clean";
+  if (status === "recleanRequired") return "dirty";
+  return undefined;
+}
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {
   return task.checklist.filter((item) => item.required).every((item) => item.done);
 }
