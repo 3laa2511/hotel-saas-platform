@@ -258,3 +258,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Property Setup now reads the selected property's name, code, location, currency, and timezone from the active workspace record. It no longer displays a second hard-coded sample profile for those values. Operating-day and check-in/check-out policies are explicitly shown as not configured rather than inferred from illustrative times.
 - Building and accommodation category counts continue to come from the shared property-scoped accommodation preview provider.
 - This is still volatile frontend preview state. Property master fields are not persisted, and currency-dependent quote/rate-plan contracts remain an open integration issue; this slice does not claim those downstream workflows are currency-safe.
+
+## Progress update — currency consistency audit
+
+- Reviewed the property portfolio/workspace currency field, property setup display, rate-plan model/editor/calculator, property tax/fee policy, booking quote selection/display, folio ledger/cashiering, cashier-shift arithmetic, and finance reports.
+- Confirmed the property master currency is configurable/displayed, while the downstream preview still hardcodes EGP and piaster arithmetic. Folio charge/payment records and cashier-shift totals do not carry an explicit currency identity.
+- Confirmed the booking quote does not currently reject a published rate plan whose currency differs from the property's accounting currency.
+- Added `docs/audits/currency-consistency-audit-2026-12-01.md` with a domain-by-domain inventory, code locations, risks, unresolved product decisions, and a proposed (not approved) v1 boundary.
+- No conversion, FX rate, alternate currency precision, payment-currency behavior, or API/database contract was invented. This slice is audit-only because a display-label change would leave the underlying two-decimal/piaster arithmetic incorrect.
+- Before implementation, approve whether each property has one accounting currency, whether tender currency must match the folio currency, whether FX is excluded from v1, and how multi-property reports handle different currencies.
