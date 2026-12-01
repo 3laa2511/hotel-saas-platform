@@ -55,3 +55,12 @@ export function findSampleAvailableRooms(input: {
     );
   });
 }
+
+export type PayerDetails = { sameAsPrimaryGuest: boolean; payerType: "individual" | "company"; payerName: string; payerContact: string };
+export function validatePayerDetails(payer: PayerDetails): string[] {
+  if (payer.sameAsPrimaryGuest) return [];
+  const errors: string[] = [];
+  if (!payer.payerName.trim()) errors.push("payer_name_required");
+  if (!payer.payerContact.trim()) errors.push("payer_contact_required");
+  return errors;
+}

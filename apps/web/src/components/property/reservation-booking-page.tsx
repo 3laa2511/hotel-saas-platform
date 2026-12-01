@@ -10,6 +10,7 @@ import {
   findSampleAvailableRooms,
   SAMPLE_NIGHTLY_RATES,
   SAMPLE_STAY_RESTRICTIONS,
+  validatePayerDetails,
 } from "@/fixtures/reservation-simulation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -41,6 +42,11 @@ export function ReservationBookingPage() {
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
+  const [payerSameAsGuest, setPayerSameAsGuest] = useState(true);
+  const [payerType, setPayerType] = useState<"individual" | "company">("individual");
+  const [payerName, setPayerName] = useState("");
+  const [payerContact, setPayerContact] = useState("");
+  const [payerErrors, setPayerErrors] = useState<string[]>([]);
   const [draftReady, setDraftReady] = useState(false);
 
   const nights = countNights(checkIn, checkOut);
@@ -89,6 +95,9 @@ export function ReservationBookingPage() {
       setDraftReady(false);
       return;
     }
+    const nextPayerErrors = validatePayerDetails({ sameAsPrimaryGuest: payerSameAsGuest, payerType, payerName, payerContact });
+    setPayerErrors(nextPayerErrors);
+    if (nextPayerErrors.length) { setDraftReady(false); return; }
     setDraftReady(true);
   };
 
@@ -184,13 +193,19 @@ export function ReservationBookingPage() {
             <label className={labelClass}>{ar ? "رقم الهاتف" : "Phone number"}<input className={inputClass} type="tel" value={guestPhone} onChange={(event) => { setGuestPhone(event.target.value); setDraftReady(false); }} placeholder="+20 ..." /></label>
             <label className={labelClass}>{ar ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}<input className={inputClass} type="email" value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setDraftReady(false); }} placeholder="guest@example.com" /></label>
           </div>
+          <div className="mx-4 mb-4 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold">{ar ? "بيانات جهة السداد" : "Payer details"}</h3><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={payerSameAsGuest} onChange={(event) => { setPayerSameAsGuest(event.target.checked); setPayerErrors([]); setDraftReady(false); }} />{ar ? "النزيل الرئيسي هو جهة السداد" : "Primary guest is the payer"}</label></div>
+            {!payerSameAsGuest && <div className="mt-3 grid gap-3 md:grid-cols-3"><label className={labelClass}>{ar ? "نوع جهة السداد" : "Payer type"}<select className={inputClass} value={payerType} onChange={(event) => setPayerType(event.target.value as "individual" | "company")}><option value="individual">{ar ? "فرد" : "Individual"}</option><option value="company">{ar ? "شركة / جهة" : "Company / organization"}</option></select></label><label className={labelClass}>{ar ? "اسم جهة السداد" : "Payer name"}<input className={inputClass} value={payerName} onChange={(event) => setPayerName(event.target.value)} /></label><label className={labelClass}>{ar ? "وسيلة التواصل" : "Payer contact"}<input className={inputClass} value={payerContact} onChange={(event) => setPayerContact(event.target.value)} placeholder={ar ? "هاتف أو بريد إلكتروني" : "Phone or email"} /></label></div>}
+            {payerErrors.length > 0 && <p role="alert" className="mt-2 text-xs text-destructive">{payerErrors.map((error) => error === "payer_name_required" ? (ar ? "اسم جهة السداد مطلوب" : "Payer name is required") : (ar ? "وسيلة تواصل جهة السداد مطلوبة" : "Payer contact is required")).join(" · ")}</p>}
+            <p className="mt-3 text-xs text-muted-foreground">{ar ? "السداد في الإصدار الأول يتم لدى الاستقبال بوسائل الدفع المعتمدة؛ لا يوجد دفع إلكتروني عن بُعد هنا." : "In the initial release, payment is collected at reception using approved methods; remote online payment is not part of this flow."}</p>
+          </div>
           <div className="mx-4 mb-4 rounded-lg border bg-muted/20 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "ملخص الإقامة والسعر التوضيحي" : "Stay & illustrative price summary"}</h3><span className="text-xs text-muted-foreground">{ar ? "غير نهائي" : "Not final"}</span></div>
             <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
               <Detail label={ar ? "الغرفة" : "Room"} value={selectedRoom.id + " · " + roomTypeLabel(selectedRoom.roomTypeId)} />
               <Detail label={ar ? "تواريخ الإقامة" : "Stay dates"} value={checkIn + " → " + checkOut} />
               <Detail label={ar ? "عدد النزلاء" : "Guests"} value={adults + children + " (" + adults + " " + (ar ? "بالغ" : "adults") + ", " + children + " " + (ar ? "طفل" : "children") + ")"} />
-              <Detail label={ar ? "السعر الليلي × الليالي" : "Nightly rate × nights"} value={formatMoney(rate) + " × " + nights} />
+              <Detail label={ar ? "السعر الليلي × الليالي" : "Nightly rate × nights"} value={formatMoney(rate) + " × " + nights} />\n              <Detail label={ar ? "جهة السداد" : "Payer"} value={payerSameAsGuest ? guestName || (ar ? "النزيل الرئيسي" : "Primary guest") : payerName || (ar ? "جهة سداد خارجية" : "Third-party payer")} />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-xs text-muted-foreground">{ar ? "الإجمالي التقديري قبل الضرائب والرسوم وأي إضافات" : "Estimated subtotal before taxes, fees and extras"}</span><strong className="text-lg tabular-nums">{formatMoney(subtotal)}</strong></div>
             <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{ar ? "السعر الليلي مثال غير معتمد. لا توجد خطة أسعار أو سياسة إلغاء أو ضرائب نهائية معرفة. يجب أن يأتي السعر النهائي من محرك الإيرادات مع توضيح الضرائب والرسوم والخصومات وشروط الدفع والإلغاء." : "The nightly amount is an unapproved example. No final rate plan, cancellation policy or taxes are configured. Final pricing must come from the revenue engine with taxes, fees, discounts, payment and cancellation terms itemized."}</p>
