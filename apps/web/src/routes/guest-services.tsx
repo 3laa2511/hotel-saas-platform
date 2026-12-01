@@ -1,27 +1,124 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { BellRing, ConciergeBell, MessageCircle, Search } from "lucide-react";
+import { BellRing, CheckCircle2, Clock3, Plus, Search, Send } from "lucide-react";
+import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
+import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, GUEST_SERVICE_ASSIGNEES, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/fixtures/guest-services";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-export const Route=createFileRoute("/guest-services")({head:()=>moduleHead("guestServices"),component:GuestServicesPage});
-const requests=[
- {id:"GR-501",guest:"Mariam Hassan",room:"108",kind:"Extra towels",channel:"Guest portal",priority:"Normal",status:"New",time:"09:42"},
- {id:"GR-502",guest:"Ahmed Mahmoud",room:"204",kind:"Airport transfer inquiry",channel:"Front desk",priority:"High",status:"Assigned",time:"10:05"},
- {id:"GR-503",guest:"Omar Ali",room:"315",kind:"Room service follow-up",channel:"Phone",priority:"Normal",status:"In progress",time:"10:18"},
- {id:"GR-504",guest:"Guest · 101",room:"101",kind:"Late checkout request",channel:"Guest portal",priority:"Normal",status:"Awaiting approval",time:"10:31"},
-];
-function GuestServicesPage(){
- const {locale}=usePreferences();const {workspace,canAccess}=useWorkspace();const ar=locale==="ar";const [q,setQ]=useState("");const [channel,setChannel]=useState("All");
- const visible=useMemo(()=>requests.filter(r=>(channel==="All"||r.channel===channel)&&(r.id+r.guest+r.room+r.kind).toLowerCase().includes(q.toLowerCase())),[q,channel]);
- if(!canAccess("guestServices"))return <div className="panel p-6"><PermissionDenied/></div>;
- if(workspace!=="property")return <div className="panel p-6">{ar?"اختر مساحة الفندق لمراجعة طلبات النزلاء.":"Select the property workspace to review guest requests."}</div>;
- return <main className="space-y-5"><header className="rounded-xl border bg-card p-5 md:p-7"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">{ar?"تجربة النزيل":"Guest experience"}</p><h1 className="mt-2 text-2xl font-semibold">{ar?"خدمات وطلبات النزلاء":"Guest services & requests"}</h1><p className="mt-2 text-sm text-muted-foreground">{ar?"استقبال الطلبات من القنوات المختلفة ومتابعة الإسناد والاستجابة.":"Collect requests from multiple channels and monitor ownership and response."}</p></div><span className="h-fit rounded-full border border-dashed px-3 py-1.5 text-xs">{ar?"بيانات تجريبية":"Sample data"}</span></div></header>
- <div className="grid gap-3 sm:grid-cols-3"><Metric icon={BellRing} label={ar?"طلبات جديدة":"New requests"} value="5"/><Metric icon={MessageCircle} label={ar?"قيد المتابعة":"In progress"} value="8"/><Metric icon={ConciergeBell} label={ar?"بانتظار موافقة":"Awaiting approval"} value="2"/></div>
- <section className="rounded-xl border bg-card p-4 md:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar?"صندوق طلبات النزلاء":"Guest request inbox"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar?"عرض تجريبي؛ لا يتم إرسال رسائل أو تغيير حالة الطلب فعليًا.":"Preview only; no messages are sent and request states are not changed."}</p></div><div className="relative"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder={ar?"بحث...":"Search..."} className="w-52 rounded-lg border bg-background py-2 ps-9 pe-3 text-sm"/></div></div>
- <div className="mt-4 flex flex-wrap gap-2">{["All","Guest portal","Front desk","Phone"].map(c=><button key={c} onClick={()=>setChannel(c)} className={`rounded-lg border px-3 py-1.5 text-xs ${channel===c?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{ar?channelLabel(c):c}</button>)}</div>
- <div className="mt-4 space-y-3">{visible.map(r=><article key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"><div><div className="font-medium">{r.kind}</div><p className="mt-1 text-xs text-muted-foreground">{r.id} · {r.guest} · {ar?"غرفة":"Room"} {r.room} · {r.channel} · {r.time}</p></div><div className="flex gap-2"><span className="rounded-full border px-2.5 py-1 text-xs">{r.priority}</span><span className="rounded-full border px-2.5 py-1 text-xs">{r.status}</span></div></article>)}</div></section></main>
+
+export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
+type View = "inbox" | "guest";
+const labels = {
+  submitted: { ar: "جديد", en: "Submitted" }, acknowledged: { ar: "تم الاستلام", en: "Acknowledged" },
+  inProgress: { ar: "قيد التنفيذ", en: "In progress" }, waitingForGuest: { ar: "بانتظار النزيل", en: "Waiting for guest" },
+  completed: { ar: "مكتمل", en: "Completed" }, declined: { ar: "مرفوض", en: "Declined" }, cancelled: { ar: "ملغي", en: "Cancelled" },
+};
+const deptLabel = (dept: GuestServiceDepartment, ar: boolean) => GUEST_SERVICE_TEAM.find((x) => x.id === dept)?.label[ar ? "ar" : "en"] ?? dept;
+function GuestServicesPage() {
+  const { locale } = usePreferences();
+  const { workspace, previewRole, canAccess } = useWorkspace();
+  const ar = locale === "ar";
+  const [requests, setRequests] = useState(createGuestServiceFixture);
+  const [view, setView] = useState<View>(workspace === "guest" ? "guest" : "inbox");
+  const [selectedId, setSelectedId] = useState("GS-26045");
+  const [filter, setFilter] = useState<"all" | GuestServiceStatus>("all");
+  const [search, setSearch] = useState("");
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [internalNote, setInternalNote] = useState("");
+  const [serviceId, setServiceId] = useState<string>(GUEST_SERVICE_CATALOG[0].id);
+  const [guestNote, setGuestNote] = useState("");
+  const [notice, setNotice] = useState("");
+  const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
+  const allowed = canAccess("guestServices") && (workspace === "property" || workspace === "guest");
+  const selected = requests.find((item) => item.id === selectedId);
+  const visible = useMemo(() => requests.filter((item) =>
+    (filter === "all" || item.status === filter) &&
+    (!search.trim() || [item.id, item.guestName, item.roomLabel, item.service, item.reservationRef].some((v) => v.toLowerCase().includes(search.toLowerCase())))
+  ), [filter, search, requests]);
+  const openCount = requests.filter((item) => !["completed", "declined", "cancelled"].includes(item.status)).length;
+  const slaUnconfiguredCount = requests.filter((item) => item.slaMinutes === undefined && !["completed", "declined", "cancelled"].includes(item.status)).length;
+  const updateRequest = (id: string, patch: Partial<GuestServiceRequest>, action: string, visibility: "internal" | "guest" = "internal") => {
+    setRequests((items) => items.map((item) => item.id === id ? {
+      ...item, ...patch,
+      events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }), actor: "Preview user", action, visibility }],
+    } : item));
+  };
+  const changeStatus = (to: GuestServiceStatus) => {
+    if (!selected || !canTransitionGuestService(selected.status, to)) return;
+    if (to === "completed" && !canCompleteGuestService(selected, evidence)) { setNotice(ar ? "سجّل دليل إتمام أو وصف الإجراء (8 أحرف على الأقل)." : "Record completion evidence or work performed (at least 8 characters)."); return; }
+    if (to === "declined" && !canDeclineGuestService(selected, reason)) { setNotice(ar ? "سبب الرفض مطلوب (8 أحرف على الأقل)." : "A decline reason is required (at least 8 characters)."); return; }
+    if (to === "waitingForGuest" && reason.trim().length < 8) { setNotice(ar ? "اكتب ما يحتاجه الفريق من النزيل." : "Explain what is needed from the guest."); return; }
+    updateRequest(selected.id, { status: to, ...(to === "completed" ? { completionEvidence: evidence.trim() } : {}) }, labels[to][ar ? "ar" : "en"], "guest");
+    setReason(""); setEvidence(""); setNotice(ar ? "تم تحديث الطلب في المعاينة المحلية." : "Request updated in local preview.");
+  };
+  const createGuestRequest = () => {
+    const service = GUEST_SERVICE_CATALOG.find((item) => item.id === serviceId);
+    if (!service) return;
+    const next: GuestServiceRequest = {
+      id: "GS-26" + String(requests.length + 46).padStart(3, "0"),
+      propertyId: "property-demo", reservationRef: "RSV-DEMO", guestName: "Demo guest", roomLabel: "108",
+      service: service.label[ar ? "ar" : "en"], department: service.department, priority: "normal", status: "submitted",
+      channel: "guestPortal", minutesOpen: 0, slaMinutes: 30, guestNote: guestNote.trim(),
+      events: [{ id: "E1", at: new Date().toLocaleTimeString(), actor: "Guest portal", action: ar ? "تم إرسال الطلب" : "Request submitted", visibility: "guest" }],
+    };
+    setRequests((items) => [next, ...items]); setSelectedId(next.id); setGuestNote("");
+    setNotice(ar ? "تم إرسال الطلب في المعاينة فقط؛ لم يصل إلى الفندق فعليًا." : "Request submitted in preview only; it was not sent to the hotel.");
+  };
+  if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
+  if (workspace === "guest") return <GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} />;
+  return <div className="space-y-5">
+    <PageHeader crumb={ar ? "تشغيل العقار" : "Property operations"} title={ar ? "خدمات وطلبات النزلاء" : "Guest services & requests"} subtitle={ar ? "صندوق موحد للطلبات، الإسناد، متابعة زمن الاستجابة والتواصل مع النزيل." : "Unified request inbox, assignment, response targets and guest-safe updates."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "بيانات تجريبية محلية. لا توجد رسائل فعلية أو إشعارات أو مزامنة مع الحجوزات والأقسام أو حفظ دائم. الصلاحيات المعروضة ليست تفويضًا من الخادم." : "Local sample data only. No live messages, notifications, reservation/department sync or persistence. Preview roles are not server authorization."}</div>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <Metric icon={BellRing} label={ar ? "طلبات مفتوحة" : "Open requests"} value={String(openCount)} />
+      <Metric icon={Clock3} label={ar ? "طلبات بلا هدف استجابة معتمد" : "Requests without an approved SLA"} value={String(slaUnconfiguredCount)} warning={slaUnconfiguredCount > 0} />
+      <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(requests.filter((item) => item.status === "completed").length)} />
+    </div>
+    <Tabs value={view} onValueChange={(value) => setView(value as View)}>
+      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger></TabsList>
+      <TabsContent value="inbox" className="space-y-4">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
+          <section className="rounded-xl border bg-card p-4 md:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "قائمة الطلبات" : "Request queue"}</h2><p className="text-xs text-muted-foreground">{ar ? "طلبات حسب الفندق والقسم والحالة." : "Requests scoped to the selected property and department."}</p></div><div className="relative w-full sm:w-56"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "بحث بالطلب أو النزيل..." : "Search requests or guests..."} className="ps-9"/></div></div>
+            <div className="mt-4 flex flex-wrap gap-2">{(["all", "submitted", "acknowledged", "inProgress", "waitingForGuest", "completed"] as const).map((value) => <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{value === "all" ? (ar ? "الكل" : "All") : labels[value][ar ? "ar" : "en"]}</Button>)}</div>
+            <div className="mt-4 space-y-2">{visible.map((item) => { const sla = guestServiceSlaState(item); return <button key={item.id} onClick={() => setSelectedId(item.id)} className={`w-full rounded-lg border p-3 text-start transition hover:bg-muted/50 ${selectedId === item.id ? "border-primary bg-primary/5" : ""}`}><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{item.service}</span><Badge variant={sla === "overdue" ? "destructive" : sla === "dueSoon" ? "secondary" : "outline"}>{sla === "unconfigured" ? (ar ? "الهدف غير معتمد" : "SLA not configured") : sla === "overdue" ? (ar ? "متأخر" : "Overdue") : sla === "dueSoon" ? (ar ? "قريب الاستحقاق" : "Due soon") : (ar ? "ضمن الهدف" : "On track")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.guestName} · {ar ? "غرفة" : "Room"} {item.roomLabel} · {deptLabel(item.department, ar)}</p><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs">{labels[item.status][ar ? "ar" : "en"]}</span><span className="text-xs text-muted-foreground">{item.assignee ?? (ar ? "غير مسند" : "Unassigned")}</span></div></button>; })}{visible.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد طلبات مطابقة." : "No matching requests."}</p>}</div>
+          </section>
+          <section className="rounded-xl border bg-card p-4 md:p-5">
+            {!selected ? <p className="text-sm text-muted-foreground">{ar ? "اختر طلبًا لعرض التفاصيل." : "Select a request to view details."}</p> : <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">{selected.id} · {selected.reservationRef}</p><h2 className="mt-1 text-lg font-semibold">{selected.service}</h2><p className="text-sm text-muted-foreground">{selected.guestName} · {ar ? "غرفة" : "Room"} {selected.roomLabel}</p></div><Badge variant="outline">{labels[selected.status][ar ? "ar" : "en"]}</Badge></div>
+              <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "القسم المسؤول" : "Responsible team"}</p><p className="mt-1 font-medium">{deptLabel(selected.department, ar)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "قناة الاستقبال" : "Intake channel"}</p><p className="mt-1 font-medium">{selected.channel === "guestPortal" ? (ar ? "بوابة النزيل" : "Guest portal") : selected.channel === "frontDesk" ? (ar ? "الاستقبال" : "Front desk") : (ar ? "الهاتف" : "Phone")}</p></div></div>
+              {selected.guestNote && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "رسالة النزيل" : "Guest message"}</p><p className="mt-1 text-sm">{selected.guestNote}</p></div>}
+              <div className="space-y-2"><label className="text-sm font-medium">{ar ? "المسؤول" : "Assignee"}</label><select value={selected.assignee ?? ""} disabled={!canManage || ["completed", "declined", "cancelled"].includes(selected.status)} onChange={(event) => updateRequest(selected.id, { assignee: event.target.value || undefined }, ar ? "تم تغيير المسؤول" : "Assignee changed")} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "غير مسند" : "Unassigned"}</option>{GUEST_SERVICE_ASSIGNEES.map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+              <div className="space-y-2"><label className="text-sm font-medium">{ar ? "سبب الإجراء / المطلوب من النزيل" : "Action reason / information needed"}</label><Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "اكتب سبب التأجيل أو الرفض أو ما يحتاجه الفريق..." : "Explain delay, decline or what the team needs..."} rows={2}/></div>
+              <div className="space-y-2"><label className="text-sm font-medium">{ar ? "دليل الإتمام / الإجراء المنفذ" : "Completion evidence / work performed"}</label><Textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder={ar ? "وصف ما تم تنفيذه (مطلوب قبل الإغلاق)..." : "Describe the work completed (required before closing)..."} rows={2}/></div>
+              <div className="flex flex-wrap gap-2">{canEscalateGuestService(selected) && <Button size="sm" variant="destructive" onClick={() => { updateRequest(selected.id, { escalatedAt: new Date().toISOString() }, ar ? "تم التصعيد للمشرف" : "Escalated to supervisor"); setNotice(ar ? "تم تصعيد الطلب في المعاينة." : "Request escalated in preview."); }}><Clock3 className="me-1 h-4 w-4"/>{ar ? "تصعيد للمشرف" : "Escalate to supervisor"}</Button>}{canTransitionGuestService(selected.status, "acknowledged") && <Button size="sm" onClick={() => changeStatus("acknowledged")}>{ar ? "تأكيد الاستلام" : "Acknowledge"}</Button>}{canTransitionGuestService(selected.status, "inProgress") && <Button size="sm" onClick={() => changeStatus("inProgress")}>{ar ? "بدء التنفيذ" : "Start work"}</Button>}{canTransitionGuestService(selected.status, "waitingForGuest") && <Button size="sm" variant="outline" onClick={() => changeStatus("waitingForGuest")}>{ar ? "انتظار رد النزيل" : "Wait for guest"}</Button>}{canTransitionGuestService(selected.status, "completed") && <Button size="sm" onClick={() => changeStatus("completed")}><CheckCircle2 className="me-1 h-4 w-4"/>{ar ? "إتمام الطلب" : "Complete"}</Button>}{canTransitionGuestService(selected.status, "declined") && <Button size="sm" variant="destructive" onClick={() => changeStatus("declined")}>{ar ? "رفض مع السبب" : "Decline with reason"}</Button>}</div>
+              <div className="space-y-2"><label className="text-sm font-medium">{ar ? "ملاحظة داخلية (لا تظهر للنزيل)" : "Internal note (not visible to guest)"}</label><div className="flex gap-2"><Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} placeholder={ar ? "ملاحظة للفريق..." : "Team-only note..."}/><Button size="icon" variant="outline" disabled={!internalNote.trim()} onClick={() => { updateRequest(selected.id, { internalNote: internalNote.trim() }, ar ? "إضافة ملاحظة داخلية" : "Internal note added"); setInternalNote(""); }}><Send className="h-4 w-4"/></Button></div></div>
+              <div><h3 className="mb-2 text-sm font-semibold">{ar ? "سجل النشاط" : "Activity history"}</h3><div className="space-y-2">{selected.events.slice().reverse().map((event) => <div key={event.id} className="flex gap-2 text-xs"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/><div><p>{event.action}</p><p className="text-muted-foreground">{event.at} · {event.actor} · {event.visibility === "guest" ? (ar ? "مرئي للنزيل" : "Guest-visible") : (ar ? "داخلي" : "Internal")}</p></div></div>)}</div></div>
+            </div>}
+          </section>
+        </div>
+      </TabsContent>
+      <TabsContent value="guest"><GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice}/></TabsContent>
+    </Tabs>
+    {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
+  </div>;
 }
-function channelLabel(channel:string){const labels:Record<string,string>={All:"الكل","Guest portal":"بوابة النزيل","Front desk":"الاستقبال",Phone:"الهاتف"};return labels[channel]??channel}
-function Metric({icon:Icon,label,value}:{icon:typeof BellRing;label:string;value:string}){return <div className="rounded-xl border bg-card p-4"><div className="flex justify-between text-xs text-muted-foreground"><span>{label}</span><Icon className="h-4 w-4"/></div><div className="mt-3 text-2xl font-semibold">{value}</div></div>}
+function GuestPortal({ ar, requests, serviceId, setServiceId, guestNote, setGuestNote, createRequest, cancelRequest, notice }: { ar: boolean; requests: GuestServiceRequest[]; serviceId: string; setServiceId: (value: string) => void; guestNote: string; setGuestNote: (value: string) => void; createRequest: () => void; cancelRequest: (id: string) => void; notice: string }) {
+  return <div className="space-y-4">
+    <div className="rounded-2xl border bg-card p-5 md:p-7"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-wider text-muted-foreground">{ar ? "مساحة النزيل" : "Guest space"}</p><h2 className="mt-2 text-2xl font-semibold">{ar ? "أهلًا بك في إقامتك" : "Welcome to your stay"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بوابة تجريبية تعرض الخدمات والطلبات المرتبطة بإقامة واحدة مصرح بها." : "Preview portal showing services and requests for one authorized stay."}</p></div><Badge variant="outline">{ar ? "إقامة تجريبية" : "Sample stay"}</Badge></div><div className="mt-5 grid gap-3 sm:grid-cols-3"><Info label={ar ? "النزيل" : "Guest"} value="Demo Guest"/><Info label={ar ? "رقم الحجز" : "Booking reference"} value="RSV-DEMO"/><Info label={ar ? "الغرفة" : "Room"} value="108"/></div></div>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"><section className="rounded-xl border bg-card p-4 md:p-5"><h3 className="font-semibold">{ar ? "الخدمات المتاحة" : "Available services"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "الخدمة المجانية أو الطلبية أو الخاضعة للتأكيد موضحة قبل الإرسال." : "Complimentary, request-only and subject-to-confirmation services are identified."}</p><div className="mt-4 space-y-2">{GUEST_SERVICE_CATALOG.map((item) => <button key={item.id} onClick={() => setServiceId(item.id)} className={`w-full rounded-lg border p-3 text-start ${serviceId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"}`}><div className="flex items-center justify-between gap-2"><span className="font-medium text-sm">{item.label[ar ? "ar" : "en"]}</span><Badge variant="outline">{item.priceType === "complimentary" ? (ar ? "مجانية" : "Complimentary") : item.priceType === "requestOnly" ? (ar ? "طلب فقط" : "Request only") : (ar ? "تأكيد مطلوب" : "Subject to confirmation")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{deptLabel(item.department, ar)}</p></button>)}</div><div className="mt-4 space-y-2"><label className="text-sm font-medium">{ar ? "تفاصيل إضافية" : "Additional details"}</label><Textarea value={guestNote} onChange={(event) => setGuestNote(event.target.value)} rows={3} placeholder={ar ? "اكتب طلبك أو أي تفاصيل تساعد الفريق..." : "Add details to help the team..."}/><Button className="w-full" onClick={createRequest}><Plus className="me-1 h-4 w-4"/>{ar ? "إرسال الطلب" : "Submit request"}</Button></div></section>
+    <section className="rounded-xl border bg-card p-4 md:p-5"><h3 className="font-semibold">{ar ? "طلباتي" : "My requests"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "الحالة والتحديثات الظاهرة للنزيل فقط." : "Only guest-visible status and updates are shown."}</p><div className="mt-4 space-y-3">{requests.length ? requests.map((item) => <article key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium text-sm">{item.service}</span><Badge variant={item.status === "completed" ? "default" : "outline"}>{labels[item.status][ar ? "ar" : "en"]}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.events.filter((event) => event.visibility === "guest").at(-1)?.at}</p><div className="mt-3 space-y-2">{item.events.filter((event) => event.visibility === "guest").map((event) => <p key={event.id} className="text-xs">{event.action} <span className="text-muted-foreground">· {event.at}</span></p>)}{canGuestCancelGuestService(item.status) && <Button size="sm" variant="outline" className="mt-2" onClick={() => cancelRequest(item.id)}>{ar ? "إلغاء الطلب" : "Cancel request"}</Button>}</div></article>) : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لم ترسل أي طلبات بعد." : "You have not submitted any requests yet."}</p>}</div></section></div>
+    {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
+    <p className="text-xs text-muted-foreground">{ar ? "تنبيه: هذه معاينة محلية وليست بوابة حقيقية. لا تدخل بيانات حجز أو معلومات شخصية فعلية." : "Preview only, not a live portal. Do not enter real booking or personal information."}</p>
+  </div>;
+}
+function Metric({ icon: Icon, label, value, warning = false }: { icon: typeof BellRing; label: string; value: string; warning?: boolean }) { return <div className="rounded-xl border bg-card p-4"><div className="flex justify-between text-xs text-muted-foreground"><span>{label}</span><Icon className={`h-4 w-4 ${warning ? "text-destructive" : ""}`}/></div><div className="mt-3 text-2xl font-semibold">{value}</div></div>; }
+function Info({ label, value }: { label: string; value: string }) { return <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-medium">{value}</p></div>; }
