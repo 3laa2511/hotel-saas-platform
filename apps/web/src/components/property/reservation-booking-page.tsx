@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldCheck, UserRound } from "lucide-react";
 
@@ -22,6 +22,7 @@ import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
 import { buildPublicBookingConversion } from "@/fixtures/booking-request-conversion";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
 
@@ -40,6 +41,8 @@ const labelClass = "block text-xs font-medium text-muted-foreground";
 export function ReservationBookingPage() {
   const { locale } = usePreferences();
   const { canAccess, property, propertyId } = useWorkspace();
+  const { profiles } = useGuestDirectoryPreview();
+  const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { ratePlans } = useRatePlanPreview();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests, updateRequestStatus } = useBookingRequestPreview();
@@ -91,6 +94,7 @@ export function ReservationBookingPage() {
   const [searchError, setSearchError] = useState("");
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [guestProfileId, setGuestProfileId] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [payerSameAsGuest, setPayerSameAsGuest] = useState(true);
@@ -99,6 +103,10 @@ export function ReservationBookingPage() {
   const [payerContact, setPayerContact] = useState("");
   const [payerErrors, setPayerErrors] = useState<string[]>([]);
   const [draftReady, setDraftReady] = useState(false);
+
+  useEffect(() => {
+    setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail(""); setDraftReady(false);
+  }, [propertyId]);
 
   const nights = countNights(checkIn, checkOut);
   const roomType = roomTypes.find((item) => item.id === roomTypeId);
@@ -269,7 +277,8 @@ export function ReservationBookingPage() {
         <section className="overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center gap-2 border-b px-4 py-3"><UserRound className="size-4 text-muted-foreground" /><h2 className="text-sm font-semibold">{ar ? "3. بيانات النزيل ومراجعة الحجز" : "3. Guest details & booking review"}</h2></div>
           <div className="grid gap-4 p-4 md:grid-cols-3">
-            <label className={labelClass}>{ar ? "اسم النزيل الرئيسي" : "Primary guest name"}<input className={inputClass} value={guestName} onChange={(event) => { setGuestName(event.target.value); setDraftReady(false); }} placeholder={ar ? "الاسم كما سيظهر في الحجز" : "Name as it should appear on the booking"} /></label>
+            <label className={labelClass}>{ar ? "ملف من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"}<select className={inputClass} value={guestProfileId} onChange={(event) => { const id = event.target.value; setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setGuestPhone(profile.phone); setGuestEmail(profile.email); } setDraftReady(false); }}><option value="">{ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"}</option>{propertyGuestProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.displayName}</option>)}</select></label>
+            <label className={labelClass}>{ar ? "اسم النزيل الرئيسي" : "Primary guest name"}<input className={inputClass} value={guestName} onChange={(event) => { setGuestName(event.target.value); if (guestProfileId) setGuestProfileId(""); setDraftReady(false); }} placeholder={ar ? "الاسم كما سيظهر في الحجز" : "Name as it should appear on the booking"} /></label>
             <label className={labelClass}>{ar ? "رقم الهاتف" : "Phone number"}<input className={inputClass} type="tel" value={guestPhone} onChange={(event) => { setGuestPhone(event.target.value); setDraftReady(false); }} placeholder="+20 ..." /></label>
             <label className={labelClass}>{ar ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}<input className={inputClass} type="email" value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setDraftReady(false); }} placeholder="guest@example.com" /></label>
           </div>
@@ -296,7 +305,7 @@ export function ReservationBookingPage() {
           </div>
           {draftReady && (
             <div role="status" className="border-t bg-muted/30 p-4">
-              <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{ar ? "اكتملت معاينة المسودة محليًا" : "Local draft preview is ready"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "تم تجميع بيانات النزيل والغرفة والتواريخ وخطة الأسعار المنشورة في حالة الواجهة فقط. لم يتم حفظ الحجز أو حجز الغرفة أو إرسال تأكيد." : "Guest, room, dates and published preview rate plan are assembled in UI state only. Nothing was persisted, no room was held and no confirmation was sent."}</p></div></div>
+              <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{ar ? "اكتملت معاينة المسودة محليًا" : "Local draft preview is ready"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "تم تجميع بيانات النزيل والغرفة والتواريخ وخطة الأسعار المنشورة في حالة الواجهة فقط. " + (guestProfileId ? "تم الاحتفاظ بمرجع ملف النزيل المختار منفصلًا عن جهة السداد. " : "لا يوجد ربط بملف نزيل. ") + "لم يتم حفظ الحجز أو حجز الغرفة أو إرسال تأكيد." : "Guest, room, dates and published preview rate plan are assembled in UI state only. " + (guestProfileId ? "The selected guest profile reference is retained separately from the payer. " : "No guest profile is linked. ") + "Nothing was persisted, no room was held and no confirmation was sent."}</p></div></div>
             </div>
           )}
         </section>
