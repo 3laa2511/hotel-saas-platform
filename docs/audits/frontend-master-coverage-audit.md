@@ -1033,3 +1033,53 @@ Important boundaries:
 - Current repository inventory: 421 tree entries; 195 frontend TS/TSX/CSS files; 26 route modules; 23 frontend test files; 131 decision records.
 
 The overall status remains `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. Public booking/authentication and the role/scope administration UX need additional states and E2E/accessibility review before the frontend can be declared complete. No backend or production authentication integration has started.
+
+
+## 33. Booking journey and access-administration frontend expansion — 2026-12-01
+
+**Implementation commit:** `791900c70f82d1c566d6c704a8f97d94b7c8d2a3`  
+**Architecture reference:** Decision 0131 and master roadmap sections 3.3, 3.5, 3.6 and 3.7.
+
+### Public booking journey expanded
+
+- Added multi-room allocation with an independent accommodation category and guest count per room.
+- Added child-age capture per room and a capacity validation gate against the selected room category.
+- Added rate-plan meal-basis choices: room only, bed & breakfast, half board and full board.
+- Added cancellation/deposit preference choices: flexible, non-refundable and deposit required.
+- Kept rate amounts, tax, fee, deposit amount and final cancellation deadlines hidden until a valid approved offer exists; no price is invented.
+- Retained standalone service booking and provider selection across spa, dining, transfers, activities, fitness and meetings/events.
+
+### Public-to-internal booking request connection
+
+Added `BookingRequestPreviewProvider` as a shared in-memory frontend bridge:
+- A public stay or service request submitted from `/book` appears in the internal `/reservations` workspace.
+- The request carries guest contact, stay/service details, room-level party allocation, selected rate/cancellation preferences, extras and payment preference.
+- Reservation staff can move the request through new, reviewing, converted or declined preview states.
+- The request is not an actual reservation, does not hold inventory, does not create a folio or payment, and is not persisted after the browser session/reload. The final conversion still requires the internal reservation workflow and later backend enforcement.
+
+### Access administration expanded
+
+- `/people-access` now includes an action-level permission editor across modules and read/create/update/delete/approve/export/manage actions, with a scope selector for self, assigned records, department, property, group, company and platform.
+- Sensitive delete/approve/manage controls remain disabled for selected operational staff role templates in the preview.
+- `/access` now includes staff invitation acceptance and company onboarding request forms.
+- Invitation acceptance is still a preview and does not validate token expiry, revocation, scope, single-use or identity verification.
+- Company onboarding remains a request-for-review preview; it does not provision a company or grant initial administrator privileges.
+
+### Verification
+
+- GitHub Actions run [46571403821](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46571403821): Lint, TypeScript, unit tests and production build passed on the public-to-internal booking bridge commit.
+- GitHub Actions run [46570973534](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46570973534): Lint, TypeScript, unit tests and production build passed on the invitation/onboarding and permission-editor commit.
+- Latest repository inventory at the implementation commit: 422 Git tree entries; 196 frontend TS/TSX/CSS files; 26 route modules; 23 frontend test files; 131 decision markdown files.
+
+### Remaining gaps after this pass
+
+1. Public property discovery still uses illustrative property records and is not yet backed by the same property catalogue, property selector or approved published rate plans used by the internal revenue/reservations workspaces.
+2. The public multi-room flow is not yet a full inventory allocation: room availability, room-level rate-plan eligibility, occupancy-based quote, taxes/fees, accepted-price snapshot and transactional holds remain incomplete.
+3. The request queue is session-local and needs a durable reservation-request state machine, duplicate handling, assignment, audit and conversion contract.
+4. Service booking still needs provider-specific catalogue items, live schedules, duration, capacity, resource/staff allocation, price and cancellation rules.
+5. Guest booking lookup/account recovery, secure guest reservation linking, password reset/OTP/passkey, MFA, active sessions/devices and verified communications remain open.
+6. Company onboarding verification/review and invitation lifecycle (expiry, revocation, resend, acceptance evidence) remain preview-only.
+7. Role/action matrix needs a product-owner-approved canonical permission catalogue, role delegation constraints, effective dates, separation-of-duties rules and access-review workflows. The current editor is illustrative only.
+8. Remaining P0 gates from sections 21 and 25 remain open: full booking-to-stay-to-folio-to-cashier E2E, authoritative room-state integration, complete finance/reporting and guest-service workflows, responsive/accessibility checks, and decision-catalogue issue (duplicate 0009/missing 0115).
+
+**Overall status remains:** `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. This pass improves the connected preview experience but does not authorize backend, database, production authentication or live hotel operations.
