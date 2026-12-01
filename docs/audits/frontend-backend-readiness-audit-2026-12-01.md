@@ -488,7 +488,7 @@ Reviewed branch head before this checkpoint: `18b042547f5988806667571c4e801edbe7
 
 - The room register previously rendered its eight-column, 900px-minimum table at every viewport and relied on horizontal scrolling on phones.
 - Replaced the narrow-screen presentation with stacked room cards that retain room identity, building/floor, category/capacity, occupancy, housekeeping and maintenance status. The dense comparison table is now large-screen-only.
-- The physical inventory checklist already uses mobile cards below the large breakpoint; the app shell uses bottom navigation below the large breakpoint.
+- The physical inventory checklist uses stacked cards below the large breakpoint; the room register now keeps stacked cards through tablet widths and switches to the dense table only at the extra-large breakpoint; the app shell uses bottom navigation below the large breakpoint.
 - Remaining acceptance: run browser viewport screenshots and interaction checks at 320/360/390/414, 768/1024 and desktop widths, in Arabic RTL and English LTR. The source change is not physical-device verification.
 
 ### P0 blockers still open before backend handoff
