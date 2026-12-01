@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { canPrepareCheckIn, getReadySampleRooms, isSampleRoomReady } from "@/fixtures/front-desk-simulation";
+import { canPrepareCheckIn, getFrontDeskQueue, getReadySampleRooms, isSampleRoomReady } from "@/fixtures/front-desk-simulation";
+import { createStayOperationsFixture } from "@/fixtures/stay-operations";
 import { sampleRooms } from "@/fixtures/property-catalog";
 
 describe("front desk preview rules", () => {
+  it("projects arrivals, in-house guests and departures from the shared reservation lifecycle", () => {
+    const { reservations } = createStayOperationsFixture();
+    expect(getFrontDeskQueue(reservations, "arrivals", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26001"]);
+    expect(getFrontDeskQueue(reservations, "in_house", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
+    expect(getFrontDeskQueue(reservations, "departures", "2026-12-01")).toEqual([]);
+    const extended = reservations.map((item) => item.id === "RSV-26003" ? { ...item, departure: "2026-12-01" } : item);
+    expect(getFrontDeskQueue(extended, "departures", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
+  });
   it("requires all three independent room states to be ready", () => {
     expect(isSampleRoomReady({ occupancy: "vacant", housekeeping: "clean", maintenance: "clear", id: "x" })).toBe(true);
     expect(isSampleRoomReady({ occupancy: "occupied", housekeeping: "clean", maintenance: "clear", id: "x" })).toBe(false);
