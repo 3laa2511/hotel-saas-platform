@@ -692,3 +692,9 @@ Single-reservation and walk-in creation now allow an explicit optional Guest Dir
 The change is covered by a model-level test and GitHub Actions runs `46712804573`, `46712913684` and `46713008466` passed the frontend quality checks.
 
 **Remaining limitation:** this is local preview data only. The guest profile and reservation relationship still require backend persistence, property-scoped authorization, audit history and an approved privacy/retention policy.
+
+### Implemented closure checkpoint — operations hub no longer shows disconnected records (2026-12-01)
+
+The `/operations` route has been converted from a static illustrative dashboard with hardcoded rooms, reservations and balances into a responsive navigation hub linking to the live shared-preview workspaces for Rooms, Reservations, Front Desk, Folios, Housekeeping and Maintenance. The duplicate sample KPIs were removed to avoid presenting a second, disconnected source of operational truth. GitHub Actions run `46713811543` passed all four frontend checks.
+
+**Remaining architecture gate:** the services README establishes a strict rule that screens/components do not import fixtures directly. Several current routes/components still violate that boundary. Continue migrating the high-impact workflows behind typed service adapters before backend integration.

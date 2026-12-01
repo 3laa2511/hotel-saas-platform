@@ -542,3 +542,12 @@ This closes one cross-screen inconsistency only. The gate is still a client-side
 - CI: run `46712804573` passed all four checks for direct reservation linking; run `46712913684` passed all four checks for property-switch reset; run `46713008466` passed Lint, Typecheck, Unit Tests and Production Build for the booking-draft profile selector.
 
 This remains preview-only: Guest Directory records and reservation profile references are in-memory and property-scoped. No persistent identity, backend validation, authorization, deduplication or cross-property identity service is implemented.
+
+### Frontend navigation cleanup — disconnected Operations dashboard
+
+- The legacy `/operations` route contained hardcoded room, reservation, arrival and folio figures that were separate from the shared room/reservation/folio preview providers.
+- Replaced those disconnected sample panels with a responsive operations hub linking to the actual Rooms, Reservations, Front Desk, Folios, Housekeeping and Maintenance workspaces.
+- Removed the misleading duplicate KPIs and sample guest/room rows; the hub now states that it is navigation only and that destination workflows may still be local previews.
+- CI run `46713811543` passed Lint, Typecheck, Unit Tests and Production Build on commit `26eabaa9c2a1ea25c3b9de5134d4d259e190d125`.
+
+The data-access boundary remains an open architecture task: `apps/web/src/services/README.md` says screens/components must not import fixtures directly, while several routes/components still do. Audit and migrate those consumers incrementally behind typed services before API integration.
