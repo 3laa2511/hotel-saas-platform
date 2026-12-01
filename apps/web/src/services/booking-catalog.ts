@@ -19,7 +19,7 @@ export function buildBookingCatalog(propertyId: string, structure: PropertyAccom
     amenities: [...category.amenities],
     sampleCount: structure.units.filter((unit) => unit.categoryId === category.id && unit.inventory === "active").length,
   })).filter((category) => category.sampleCount > 0);
-  return { property: structure.profile, buildings: structure.buildings, roomTypes, units: structure.units };
+  return { property: structure.profile, buildings: structure.buildings, roomTypes, units: structure.units.filter((unit) => unit.inventory === "active") };
 }
 
 /** Fixture adapter retained for unit tests and non-react preview consumers. */
