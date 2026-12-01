@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { createPropertyStructureFixture, type AccommodationCategory, type AccommodationKind, type BuildingRecord, type PhysicalUnit } from "@/fixtures/property-structure";
+import { createPropertyStructureFixture, type AccommodationCategory, type AccommodationKind, type BuildingRecord, type PhysicalUnit } from "@/services/property-structure";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
-import { hasOperationalPreview } from "@/fixtures/properties";
+import { hasOperationalPreview } from "@/services/properties";
 
 export const Route = createFileRoute("/accommodation-setup")({
   head: () => moduleHead("settings"),

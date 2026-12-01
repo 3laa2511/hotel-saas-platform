@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { createOrganizationFixture, DEPARTMENT_TEMPLATES, type DepartmentDeliveryModel, type DepartmentScope, type OrganizationDepartment, type SharedService } from "@/fixtures/organization-structure";
+import { createOrganizationFixture, DEPARTMENT_TEMPLATES, type DepartmentDeliveryModel, type DepartmentScope, type OrganizationDepartment, type SharedService } from "@/services/organization-structure";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
