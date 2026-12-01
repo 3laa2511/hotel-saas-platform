@@ -11,12 +11,13 @@ import { PhysicalInventoryWorkflow } from "@/components/property/physical-invent
 import { createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
 import { initialVerificationRound } from "@/fixtures/physical-inventory";
 import { evaluateRoomReleaseGate } from "@/fixtures/room-release-gate";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 type Filter = "all" | RoomOccupancy;
 
 export function RoomInventoryPage() {
   const { locale } = usePreferences();
-  const { canAccess } = useWorkspace();
+  const { canAccess, propertyId } = useWorkspace();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const ar = locale === "ar";
@@ -47,12 +48,12 @@ export function RoomInventoryPage() {
   })[value] ?? value;
 
   const term = query.trim().toLocaleLowerCase(ar ? "ar" : "en");
-  const filteredRooms = sampleRooms.filter((room) => {
+  const filteredRooms = (hasOperationalPreview(propertyId) ? sampleRooms : []).filter((room) => {
     const matchesFilter = filter === "all" || room.occupancy === filter;
     const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
     return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   });
-  const housekeepingTasks = createHousekeepingFixture().tasks;
+  const housekeepingTasks = hasOperationalPreview(propertyId) ? createHousekeepingFixture().tasks : [];
   const roomReadiness = filteredRooms.map((room) => {
     const task = housekeepingTasks.find((item) => item.roomId === room.id && (item.type === "departureClean" || item.type === "arrivalPrep"));
     const findings = initialVerificationRound.observations.filter((item) => item.roomId === room.id && !["closed", "accepted_exception"].includes(item.status));
@@ -140,7 +141,7 @@ export function RoomInventoryPage() {
         <strong className="font-semibold text-foreground">{ar ? "قاعدة مهمة: " : "Important rule: "}</strong>
         {ar ? "الإشغال يصف علاقة الغرفة بالإقامة والحجوزات، والتدبير يصف النظافة والفحص، والصيانة تصف الأعطال وأوامر العمل. لا يجوز اعتبار الغرفة جاهزة للبيع لمجرد أنها شاغرة؛ يلزم أيضًا استيفاء حالة النظافة والفحص وعدم وجود حظر صيانة." : "Occupancy describes the room's stay/reservation state; housekeeping describes cleanliness and inspection; maintenance describes faults and work orders. A vacant room is not automatically sellable: housekeeping readiness and maintenance clearance must also pass."}
       </div>
-      <PhysicalInventoryWorkflow />
+      {hasOperationalPreview(propertyId) ? <PhysicalInventoryWorkflow /> : <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{ar ? "لا توجد بيانات جرد أو غرف تشغيلية تجريبية لهذا العقار بعد." : "No sample room or inventory records are configured for this property yet."}</p>}
       <p className="text-xs text-muted-foreground">{ar ? "كل البيانات تجريبية للعرض فقط. لا يتم تعيين غرف أو حجزها أو تغيير حالتها. التنفيذ الحقيقي يتطلب قواعد اتساق ومعاملات ذرية وسجل تدقيق وصلاحيات خادمية." : "All records are illustrative. No room is assigned, reserved or changed. Production workflows require consistency rules, atomic transactions, audit trails and server-side authorization."}</p>
     </div>
   );

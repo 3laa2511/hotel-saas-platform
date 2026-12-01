@@ -8,6 +8,7 @@ import { sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { canPrepareCheckIn, getReadySampleRooms, type FrontDeskSampleStay } from "@/fixtures/front-desk-simulation";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 const sampleStays: FrontDeskSampleStay[] = [
   { id: "FD-26001", guest: { ar: "ضيف تجريبي — أحمد", en: "Sample Guest — Ahmed" }, arrival: "2026-11-30", departure: "2026-12-03", roomId: null, reservationConfirmed: true, status: "arrival", identityReviewed: false, folioBalance: 0, balanceIsIllustrative: true },
@@ -20,7 +21,7 @@ type Queue = "arrivals" | "in_house" | "departures";
 
 export function FrontDeskWorkflowPage() {
   const { locale } = usePreferences();
-  const { canAccess, property } = useWorkspace();
+  const { canAccess, property, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [queue, setQueue] = useState<Queue>("arrivals");
   const [query, setQuery] = useState("");
@@ -45,6 +46,7 @@ export function FrontDeskWorkflowPage() {
   })[value as "arrival" | "in_house"] ?? value;
 
   if (!canAccess("frontDesk")) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد بيانات استقبال تجريبية لهذا العقار" : "No front-desk sample data for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "سجل الوصول والإقامة والمغادرة مستقل لكل عقار. أضف بياناته عند إعداده بدل عرض سجلات فندق آخر." : "Arrival, in-house and departure records are property-specific. Configure this property records instead of showing another hotel sample data."}</p></div>;
 
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "الاستقبال" : "Front Desk"} title={ar ? "إدارة حركة النزلاء" : "Guest movement & front desk"} subtitle={ar ? "قوائم الوصول والإقامة والمغادرة، مع مراجعة جاهزية الغرفة والحساب." : "Arrival, in-house and departure queues with room-readiness and folio review."} meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "بيانات تجريبية" : "Sample data"}</span>} />
