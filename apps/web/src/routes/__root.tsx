@@ -19,6 +19,7 @@ import { PreferencesProvider, usePreferences } from "@/providers/preferences-pro
 import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
 import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy-provider";
+import { PropertyAccommodationPreviewProvider } from "@/providers/property-accommodation-preview-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
@@ -155,6 +156,7 @@ function RootComponent() {
       <PreferencesProvider>
         <RatePlanPreviewProvider>
           <PropertyChargePolicyProvider>
+          <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
             <RoomOperationsPreviewProvider>
@@ -167,6 +169,7 @@ function RootComponent() {
             </RoomOperationsPreviewProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
+          </PropertyAccommodationPreviewProvider>
           </PropertyChargePolicyProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
