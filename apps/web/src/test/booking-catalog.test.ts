@@ -23,7 +23,7 @@ describe("shared property and booking catalogue", () => {
     const propertyId = "property-preview-2";
     const structure = createPropertyStructureFixture();
     structure.categories.push({
-      id: "CAT-NEW", code: "CAT-NEW", name: { ar: "جناح جديد", en: "New Suite" }, kind: "suite" as never,
+      id: "CAT-NEW", code: "CAT-NEW", name: { ar: "جناح جديد", en: "New Suite" }, kind: "room",
       baseCapacity: 2, maxCapacity: 4, bedConfiguration: "2 beds", amenities: ["Wi-Fi"], accessibilityFeatures: [],
     });
     structure.units.push({
