@@ -7,7 +7,7 @@ import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation
 describe("guest folio calculations", () => {
 
   it("opens an empty folio linked to a reservation without inventing charges or payments", () => {
-    const folio = createEmptyFolioForReservation({ propertyId: "PROP-001", reservationId: "RSV-NEW", guestName: "Preview Guest", arrival: "2026-12-10", departure: "2026-12-12" });
+    const folio = createEmptyFolioForReservation({ propertyId: "PROP-001", currency: "EGP", reservationId: "RSV-NEW", guestName: "Preview Guest", arrival: "2026-12-10", departure: "2026-12-12" });
     expect(folio).toMatchObject({ propertyId: "PROP-001", id: "FOL-RSV-NEW", reservationId: "RSV-NEW", guestName: "Preview Guest", stayDates: "2026-12-10 → 2026-12-12", charges: [], payments: [] });
     expect(folio.events).toHaveLength(1);
   });
@@ -71,7 +71,7 @@ describe("idempotent folio charge posting previews", () => {
     expect(createManualChargeSourceReference("FOL-1", "CH-004")).toBe("manual-charge:FOL-1:CH-004");
     expect(createManualChargeSourceReference("FOL-2", "CH-004")).not.toBe(createManualChargeSourceReference("FOL-1", "CH-004"));
   });
-  const emptyFolio = { ...createEmptyFolioForReservation({ propertyId: "PROP-1", reservationId: "RSV-1", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-04" }) };
+  const emptyFolio = { ...createEmptyFolioForReservation({ propertyId: "PROP-1", currency: "EGP", reservationId: "RSV-1", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-04" }) };
   const reservation = { id: "RSV-1", propertyId: "PROP-1", status: "checkedIn", arrival: "2026-12-01", departure: "2026-12-04", roomIds: ["A101"] };
 
   it("builds a room-night charge only for a stayed night and a published explicit rate", () => {
@@ -126,7 +126,7 @@ describe("guest service folio linkage state", () => {
     service: "Laundry", priceType: "subjectToConfirmation", department: "housekeeping", priority: "normal",
     status: "completed", channel: "frontDesk", minutesOpen: 10, events: [],
   };
-  const matchingFolio = createEmptyFolioForReservation({ propertyId: "PROP-LINK", reservationId: "RSV-LINK", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-02" });
+  const matchingFolio = createEmptyFolioForReservation({ propertyId: "PROP-LINK", currency: "EGP", reservationId: "RSV-LINK", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-02" });
 
   it("requires an exact property and reservation folio match", () => {
     expect(getGuestServiceFolioLinkState(request, [])).toBe("no_folio");
