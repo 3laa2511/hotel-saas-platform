@@ -46,6 +46,7 @@ export interface ModuleDefinition {
 export type ModulePath =
   | "/"
   | "/reservations"
+  | "/revenue-management"
   | "/front-desk"
   | "/rooms"
   | "/housekeeping"
@@ -81,7 +82,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "procurement", icon: BookOpenCheck, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
   { key: "inventory", icon: Warehouse, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
   { key: "foodBeverage", icon: Package, group: "operations", workspaces: ["property"], status: "planned" },
-  { key: "revenueManagement", icon: BadgePercent, group: "finance", workspaces: ["company", "property"], status: "planned" },
+  { key: "revenueManagement", to: "/revenue-management", icon: BadgePercent, group: "finance", workspaces: ["company", "property"], status: "partial" },
   { key: "groupBookings", icon: Hotel, group: "operations", workspaces: ["company", "property"], status: "planned" },
   { key: "guestPortal", icon: KeyRound, group: "guest", workspaces: ["guest"], status: "planned" },
   { key: "guestMessaging", icon: Headset, group: "guest", workspaces: ["guest", "property"], status: "planned" },
