@@ -28,7 +28,7 @@ export function WorkspaceProvider({ properties, children }: { properties: Proper
   const registerProperty = useCallback((next: Property) => {
     setAvailableProperties((current) => {
       const existing = current.find((item) => item.id === next.id);
-      if (existing && existing.code === next.code && existing.totalRooms === next.totalRooms && existing.name.en === next.name.en) return current;
+      if (existing && existing.code === next.code && existing.totalRooms === next.totalRooms && existing.name.en === next.name.en && existing.location.en === next.location.en && existing.currency === next.currency && existing.timeZone === next.timeZone && existing.accommodationType === next.accommodationType && existing.status === next.status) return current;
       return existing ? current.map((item) => item.id === next.id ? next : item) : [...current, next];
     });
   }, []);
