@@ -167,12 +167,14 @@ function RootComponent() {
               <FolioPreviewProvider>
               <RoomOperationsPreviewProvider>
                 <GuestOperationsPreviewProvider>
+                  <GuestDirectoryPreviewProvider>
                   <StaffWorkPreviewProvider>
                     <AppShell>
                       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                       <Outlet />
                     </AppShell>
                   </StaffWorkPreviewProvider>
+                  </GuestDirectoryPreviewProvider>
                 </GuestOperationsPreviewProvider>
               </RoomOperationsPreviewProvider>
               </FolioPreviewProvider>
