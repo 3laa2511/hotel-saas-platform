@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
@@ -41,14 +42,16 @@ function OverviewPage() {
 
 function EmployeeOverview() {
   const { locale } = usePreferences();
-  const { propertyId, property } = useWorkspace();
+  const { propertyId, properties, setPropertyId } = useWorkspace();
   const { activeEmployeeId, setActiveEmployeeId, tasks } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const staffAccounts = PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active");
+  const staffAccounts = PROPERTY_STAFF.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
   const employee = staffAccounts.find((item) => item.employeeId === activeEmployeeId);
-  if (!employee || !property) return <div className="panel space-y-3 p-6"><h1 className="text-xl font-semibold">{ar ? "مساحة الموظف" : "Employee workspace"}</h1><p className="text-sm text-muted-foreground">{ar ? "لا يوجد حساب موظف مرتبط ونشط بالعقار الحالي في بيانات المعاينة. اربط حساب الدخول بسجل الموظف وتعيين الدور والعقار من إدارة الموظفين." : "No active employee account is linked to the current property in preview data. Link the login identity to an employee record, role assignment and property in People & Access."}</p><Link to="/my-work" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium">{ar ? "فتح مساحة المهام" : "Open My Work"}</Link></div>;
+  const employeeProperty = properties.find((item) => item.id === employee?.propertyId);
+  useEffect(() => { if (employee && propertyId !== employee.propertyId) setPropertyId(employee.propertyId); }, [employee?.propertyId, propertyId, setPropertyId]);
+  if (!employee || !employeeProperty) return <div className="panel space-y-3 p-6"><h1 className="text-xl font-semibold">{ar ? "مساحة الموظف" : "Employee workspace"}</h1><p className="text-sm text-muted-foreground">{ar ? "لا يوجد حساب موظف مرتبط ونشط بالعقار الحالي في بيانات المعاينة. اربط حساب الدخول بسجل الموظف وتعيين الدور والعقار من إدارة الموظفين." : "No active employee account is linked to the current property in preview data. Link the login identity to an employee record, role assignment and property in People & Access."}</p><Link to="/my-work" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium">{ar ? "فتح مساحة المهام" : "Open My Work"}</Link></div>;
   const department = STAFF_DEPARTMENTS.find((item) => item.id === employee.departmentId);
-  const assigned = tasks.filter((task) => task.propertyId === propertyId && task.assignedEmployeeId === employee.employeeId);
+  const assigned = tasks.filter((task) => task.propertyId === employee.propertyId && task.assignedEmployeeId === employee.employeeId);
   const active = assigned.filter((task) => !["verified", "cancelled"].includes(task.status));
   const urgent = active.filter((task) => task.priority === "urgent" || task.priority === "high");
   const recent = [...assigned].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
@@ -61,7 +64,7 @@ function EmployeeOverview() {
   return <main className="space-y-5">
     <section className="rounded-xl border bg-card p-5 md:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{ar ? "بوابة الموظف" : "Employee portal"}</p><h1 className="mt-2 text-2xl font-semibold">{ar ? "أهلاً " + employee.name.ar : "Welcome, " + employee.name.en}</h1><p className="mt-2 text-sm text-muted-foreground">{employee.jobTitle[locale]} · {department?.[locale] ?? employee.departmentId}</p></div><div className="min-w-56"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "حساب الموظف التجريبي" : "Preview employee account"}</label><select value={employee.employeeId} onChange={(event) => setActiveEmployeeId(event.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs">{staffAccounts.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]} · {item.email}</option>)}</select></div></div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "الفندق المخصص" : "Assigned property"}</p><p className="mt-1 text-sm font-semibold">{property.name[locale]}</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "حساب الدخول" : "Login identity"}</p><p className="mt-1 text-sm font-semibold">{employee.email}</p></div></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "الفندق المخصص" : "Assigned property"}</p><p className="mt-1 text-sm font-semibold">{employeeProperty.name[locale]}</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "حساب الدخول" : "Login identity"}</p><p className="mt-1 text-sm font-semibold">{employee.email}</p></div></div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">{ar ? "تعرض هذه المساحة مهام الموظف ضمن الفندق والقسم المرتبطين بحسابه فقط. اختيار الهوية تجريبي؛ التحقق الفعلي من البريد والجلسة ونطاق الفندق يتم في Backend." : "This workspace shows tasks only within the property and department linked to this employee. Identity selection is preview-only; email authentication, session issuance and property isolation must be enforced by the backend."}</p>
     </section>
     <div className="grid gap-3 sm:grid-cols-3">
