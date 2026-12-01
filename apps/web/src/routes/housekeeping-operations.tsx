@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/fixtures/housekeeping-operations";
+import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, getHousekeepingStateForTaskStatus, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/fixtures/housekeeping-operations";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -25,7 +25,7 @@ function HousekeepingOperationsPage() {
   const ar = locale === "ar";
   const [seed] = useState(createHousekeepingFixture);
   const { housekeepingTasks: tasks, setHousekeepingTasks: setTasks } = useRoomOperationsPreview();
-  const { getStructure } = usePropertyAccommodation();
+  const { getStructure, updateStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
   const roomOptions = (accommodation?.units ?? []).filter((unit) => unit.inventory === "active").map((unit) => [unit.id, unit.code] as [string, string]);
   const [defects, setDefects] = useState<HousekeepingDefect[]>(seed.defects);
@@ -70,6 +70,13 @@ function HousekeepingOperationsPage() {
   const updateTask = (id: string, patch: Partial<HousekeepingTask>, action: string, why?: string) => {
     if (!canManage && (patch.assignee !== undefined || patch.status === "passed" || patch.status === "recleanRequired")) return;
     setTasks((items) => items.map((item) => item.id === id ? addEvent({ ...item, ...patch }, action, why) : item));
+    if (patch.status !== undefined) {
+      const task = tasks.find((item) => item.id === id);
+      const nextHousekeeping = getHousekeepingStateForTaskStatus(patch.status);
+      if (task?.roomId && nextHousekeeping && accommodation?.units.some((unit) => unit.id === task.roomId)) {
+        updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === task.roomId ? { ...unit, housekeeping: nextHousekeeping } : unit) }));
+      }
+    }
   };
   const createTask = () => {
     if (taskType !== "publicArea" && !roomOptions.some(([id]) => id === roomId)) { setNotice(ar ? "اختر وحدة إقامة موجودة من سجل العقار." : "Choose an existing accommodation unit from the property register."); return; }
@@ -99,7 +106,7 @@ function HousekeepingOperationsPage() {
 
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "تشغيل العقار" : "Property operations"} title={ar ? "تشغيل التدبير والفحص" : "Housekeeping & Inspection Operations"} subtitle={ar ? "إسناد المهام وقوائم التنظيف وفحص المشرف وإعادة العمل وبلاغات العيوب." : "Assign cleaning tasks, complete checklists, inspect rooms, request re-cleaning and report defects."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "لا توجد مهام محفوظة أو صور مرفوعة أو مزامنة مع الغرف. إتمام التنظيف لا يجعل الغرفة جاهزة؛ الجاهزية تتطلب فحصًا ناجحًا وعدم وجود عيب مفتوح أو حظر صيانة." : "Tasks are not persisted, no photos are uploaded and room states are not synchronized. Cleaning completion does not make a room ready; readiness requires a passed inspection and no open defect or maintenance block."}</div>
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "المهام محلية تجريبية ولا توجد صور مرفوعة. تغييرات المهمة تحدّث بُعد التدبير للوحدة المرتبطة؛ إتمام التنظيف وحده لا يجعل الغرفة جاهزة، إذ يلزم اجتياز الفحص وعدم وجود عيب مفتوح أو حظر صيانة." : "Tasks remain local preview records and no photos are uploaded. Task transitions update the linked unit housekeeping dimension; cleaning completion alone does not make a room ready, which still requires a passed inspection and no open defect or maintenance block."}</div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={BedDouble} label={ar ? "إجمالي المهام" : "Tasks"} value={tasks.length} /><Metric icon={Sparkles} label={ar ? "قيد التنفيذ" : "In progress"} value={tasks.filter((item) => item.status === "inProgress").length} /><Metric icon={ClipboardCheck} label={ar ? "بانتظار الفحص" : "Awaiting inspection"} value={tasks.filter((item) => item.status === "awaitingInspection").length} /><Metric icon={AlertTriangle} label={ar ? "بلاغات العيوب المفتوحة" : "Open defects"} value={defects.filter((item) => item.status !== "closed").length} /></div>
     <Tabs defaultValue="tasks" dir={ar ? "rtl" : "ltr"}>
       <TabsList className="h-auto flex-wrap"><TabsTrigger value="tasks">{ar ? "لوحة المهام" : "Task board"}</TabsTrigger><TabsTrigger value="workload">{ar ? "توزيع الأحمال" : "Workload"}</TabsTrigger><TabsTrigger value="defects">{ar ? "بلاغات العيوب" : "Defects"}</TabsTrigger></TabsList>
