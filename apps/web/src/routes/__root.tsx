@@ -18,6 +18,7 @@ import { bootScript } from "@/i18n/boot-script";
 import { PreferencesProvider, usePreferences } from "@/providers/preferences-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
+import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
@@ -153,6 +154,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <RatePlanPreviewProvider>
+          <PropertyChargePolicyProvider>
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
             <RoomOperationsPreviewProvider>
@@ -165,6 +167,7 @@ function RootComponent() {
             </RoomOperationsPreviewProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
+          </PropertyChargePolicyProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
     </QueryClientProvider>
