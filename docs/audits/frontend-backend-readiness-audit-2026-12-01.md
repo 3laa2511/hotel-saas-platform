@@ -436,3 +436,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The builder's review action is now disabled until room allocation, all guest names and payer responsibility are ready. The name prompt no longer implies that identity-document data is being collected.
 - No passport, national ID, visa, document image, date of birth, biometric or medical data is collected. The approved guest identity decision requires a separately justified, restricted workflow before sensitive identity data can be introduced.
 - This remains local draft data with temporary IDs; it does not create or match canonical guest profiles. Directory lookup, duplicate candidate review, authorized profile creation and cross-property privacy controls remain future work.
+
+
+## Progress update — room-by-room group draft review (2026-12-01)
+
+- The validated group draft now opens a read-only review summary showing the group coordinator, dates, room and guest totals, each room's selected physical unit, room type, adult/child counts, guest names/roles and payer responsibility.
+- The review snapshots the allocation and payer/guest details from the validated draft so the operator can inspect the complete rooming list before any future conversion workflow.
+- The review remains a local preview only. It creates no group or room reservation records, folios, financial postings, inventory holds or durable guest profiles.
+- Mobile presentation uses a single-column room-card stack and expands to two columns at larger widths. Real-device/browser visual QA remains a separate release gate.
