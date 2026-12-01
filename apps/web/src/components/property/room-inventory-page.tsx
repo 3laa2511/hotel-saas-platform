@@ -91,7 +91,7 @@ export function RoomInventoryPage() {
   if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "مخزون الغرف غير مُعد لهذا العقار" : "Room inventory is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الغرف والجرد التجريبية تخص الفندق التجريبي فقط. أضف مخزون هذا العقار قبل تشغيل الاستقبال والحجوزات." : "Room and inventory sample data belongs to the pilot property only. Configure this property inventory before using front desk and reservations."}</p></div>;
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 max-w-full space-y-5 overflow-x-clip">
       <PageHeader
         crumb={ar ? "مخزون الغرف" : "Room inventory"}
         title={ar ? "سجل الغرف ومخزون الإقامة" : "Room register & accommodation inventory"}
@@ -100,20 +100,20 @@ export function RoomInventoryPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">{ar ? "هل تحتاج إلى إضافة مبنى أو نوع إقامة أو وحدة جديدة؟" : "Need to add a building, accommodation category or physical unit?"}</p><Link to="/accommodation-setup" className="text-sm font-medium text-primary hover:underline">{ar ? "إدارة الهيكل والمخزون" : "Manage structure & inventory"} ↗</Link></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <Summary icon={BedDouble} label={ar ? "الغرف في العينة" : "Rooms in sample"} value={counts.all} hint={ar ? "لا تمثل إجمالي الفندق" : "Not the full property inventory"} />
         <Summary icon={Building2} label={ar ? "المباني" : "Buildings"} value={buildings.length} hint={ar ? "مبنى رئيسي وملحق" : "Main and annex"} />
         <Summary icon={BedDouble} label={ar ? "شاغرة" : "Vacant"} value={counts.vacant} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
         <Summary icon={BedDouble} label={ar ? "مشغولة" : "Occupied"} value={counts.occupied} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
       </div>
 
-      <section className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
-          <label className="relative min-w-[220px] flex-1 sm:max-w-sm">
+      <section className="min-w-0 w-full max-w-full overflow-hidden rounded-xl border bg-card">
+        <div className="flex min-w-0 flex-col items-stretch justify-between gap-3 border-b p-3 sm:flex-row sm:items-center">
+          <label className="relative block min-w-0 w-full flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "ابحث برقم الغرفة أو المبنى أو النوع..." : "Search room, building or type..."} aria-label={ar ? "البحث في الغرف" : "Search rooms"} className="h-10 w-full rounded-lg border bg-background ps-9 pe-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
-          <span className="text-xs text-muted-foreground">{ar ? filteredRooms.length + " من " + rooms.length + " غرفة" : filteredRooms.length + " of " + rooms.length + " rooms"}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{ar ? filteredRooms.length + " من " + rooms.length + " غرفة" : filteredRooms.length + " of " + rooms.length + " rooms"}</span>
         </div>
         <div className="flex flex-wrap gap-2 border-b p-3" role="group" aria-label={ar ? "تصفية حسب الإشغال" : "Filter by occupancy"}>
           {(["all", "vacant", "occupied", "blocked"] as const).map((key) => (
@@ -122,7 +122,7 @@ export function RoomInventoryPage() {
             </button>
           ))}
         </div>
-        <div className="space-y-2 p-3 xl:hidden">
+        <div className="min-w-0 space-y-2 p-3 2xl:hidden">
           {filteredRooms.map((room) => (
             <article key={room.id} className="min-w-0 rounded-lg border bg-background p-3">
               <div className="flex min-w-0 items-start justify-between gap-3">
@@ -146,7 +146,7 @@ export function RoomInventoryPage() {
             </article>
           ))}
         </div>
-        <div className="hidden overflow-x-auto xl:block">
+        <div className="hidden min-w-0 max-w-full overflow-x-auto 2xl:block">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>
@@ -170,7 +170,7 @@ export function RoomInventoryPage() {
 
       <section className="rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "بوابة جاهزية الغرفة للبيع" : "Room release readiness gate"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تجميع مستقل للإشغال والنظافة والفحص والصيانة واعتماد الجرد." : "Combines occupancy, cleanliness, inspection, maintenance and physical-inventory approval."}</p></div><span className="rounded-md border px-2 py-1 text-xs">{ar ? "تقييم فقط — لا يحرر الغرف" : "Evaluation only — no room release action"}</span></div>
-        <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{roomReadiness.map(({ room, gate }) => <article key={room.id} className="rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><span className="font-semibold text-sm">{ar ? "غرفة" : "Room"} {room.id}</span><span className={"rounded-md px-2 py-1 text-xs " + (gate.releasable ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700")}>{gate.releasable ? (ar ? "مستوفية للبوابة" : "Gate passed") : (ar ? "ممنوع البيع" : "Do not sell")}</span></div>{gate.blockers.length ? <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{gate.blockers.map((code) => <li key={code}>• {blockerText(code)}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">{ar ? "كل شروط الجاهزية مستوفاة في بيانات المعاينة." : "All readiness conditions pass in the preview data."}</p>}</article>)}</div>
+        <div className="mt-3 grid min-w-0 gap-2 md:grid-cols-2 xl:grid-cols-3">{roomReadiness.map(({ room, gate }) => <article key={room.id} className="rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><span className="font-semibold text-sm">{ar ? "غرفة" : "Room"} {room.id}</span><span className={"rounded-md px-2 py-1 text-xs " + (gate.releasable ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700")}>{gate.releasable ? (ar ? "مستوفية للبوابة" : "Gate passed") : (ar ? "ممنوع البيع" : "Do not sell")}</span></div>{gate.blockers.length ? <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{gate.blockers.map((code) => <li key={code}>• {blockerText(code)}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">{ar ? "كل شروط الجاهزية مستوفاة في بيانات المعاينة." : "All readiness conditions pass in the preview data."}</p>}</article>)}</div>
       </section>
       <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">
         <strong className="font-semibold text-foreground">{ar ? "قاعدة مهمة: " : "Important rule: "}</strong>
