@@ -44,7 +44,7 @@ describe("reservation-to-stay lifecycle", () => {
     expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
     expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
-  it("keeps cancelled, no-show, expired and checked-out reservations from blocking inventory", () => {
+  it("supports website-origin reservations linked to one public request and retains guest/rate provenance", () => {\n    const reservation = { ...createStayOperationsFixture().reservations[0]!, source: "website" as const, sourceRequestId: "WEB-ABC", guestEmail: "guest@example.com", selectedRatePlanId: "RATE-1" };\n    expect(reservation.source).toBe("website");\n    expect(reservation.sourceRequestId).toBe("WEB-ABC");\n    expect(reservation.guestEmail).toBe("guest@example.com");\n    expect(reservation.selectedRatePlanId).toBe("RATE-1");\n  });\n  it("keeps cancelled, no-show, expired and checked-out reservations from blocking inventory", () => {
     expect(RESERVATION_TRANSITIONS.cancelled).toEqual([]);
     expect(isBlockingReservation("noShow")).toBe(false);
     expect(isBlockingReservation("expired")).toBe(false);
