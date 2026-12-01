@@ -568,3 +568,14 @@ This roadmap does not authorize:
 - Declaring legal, tax, safety, or regulatory compliance.
 
 Those activities require approval after the consolidated roadmap, architecture, and MVP scope are accepted.
+
+
+## Reservation delivery note — group allocation foundation (2026-12-01)
+
+- Group booking must be modeled as a parent booking/group record with explicit room-level reservation allocations; each room allocation retains its own room type, occupancy, guest assignment, rate-plan/quote snapshot, and lifecycle while sharing the group's source, dates, contact, and optional corporate account.
+- Guest party membership and payer responsibility are separate relationships. A company or individual payer may cover one room, several rooms, or an agreed group balance; do not infer split-bill or tax-recipient rules.
+- Preview allocation now has an all-or-nothing planner: it assigns distinct physical units to every requested room or returns a failure without partial allocation.
+- The current UI conversion still supports one room only. Do not represent this helper as completed group booking functionality.
+- Before enabling group conversion, complete the group header/room child records, per-room guest assignment, per-room or explicitly shared payer allocation, per-room rate selection and quote snapshots, cancellation/modification semantics, linked folio policy, and cross-screen group visibility.
+- Backend implementation must commit group, room allocations, guest relationships, folio relationships, source-request conversion and audit event in one transaction; enforce idempotency and concurrent inventory protection in the database.
+- Group/corporate blocks remain phased after core inventory correctness as specified in the release boundaries.
