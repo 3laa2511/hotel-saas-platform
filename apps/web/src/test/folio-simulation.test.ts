@@ -3,7 +3,7 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, buildManualFolioChargeDraft, getFolioTotals, getPropertyFolios, transitionFolioPayment } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getPropertyFolios, transitionFolioPayment } from "@/services/folios";
 
 describe("guest folio calculations", () => {
 
@@ -176,5 +176,37 @@ describe("folio service boundary", () => {
   const received=sampleFolioRecords[0]!.payments[0]!;
   expect(transitionFolioPayment({payment:received,action:"refund",reason:"Guest refund"})).toMatchObject({status:"refunded_preview",reason:"Guest refund"});
   expect(transitionFolioPayment({payment:received,action:"void"})).toBeNull();
+ });
+});
+
+describe("reservation snapshot and fulfilled service folio posting service", () => {
+ const reservation = {
+  id: "RSV-SNAPSHOT", guestName: "Guest", phone: "", guestCount: 2, adults: 2, children: 0,
+  roomTypeId: "RT-STD", roomIds: ["UNIT-1", "UNIT-2"], arrival: "2026-12-01", departure: "2026-12-03",
+  source: "direct" as const, status: "checkedIn" as const, payerKind: "guest" as const, payerName: "Guest",
+  paymentState: "unpaid" as const, folioBalance: 0, identityReviewed: true, events: [],
+  rateSnapshot: { version: 1 as const, propertyId: "PROP-SNAPSHOT", ratePlanId: "RATE-OLD", ratePlanName: "Winter quoted rate", currency: "EGP", roomTypeId: "RT-STD", arrival: "2026-12-01", departure: "2026-12-03", adults: 2, children: 0, baseOccupancy: 2, nightlyRates: [{ date: "2026-12-01", amountPiasters: 125000 }, { date: "2026-12-02", amountPiasters: 135000 }], subtotalPiasters: 260000, capturedAt: "2026-11-30T10:00:00.000Z" },
+ };
+ const folio = createEmptyFolioForReservation({ propertyId: "PROP-SNAPSHOT", currency: "EGP", reservationId: reservation.id, guestName: "Guest", arrival: reservation.arrival, departure: reservation.departure });
+
+ it("posts the exact historical nightly quote per assigned room, independent of later rate-plan edits", () => {
+  expect(buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: true, charge: { amountPiasters: 125000, source: "Published rate plan RATE-OLD" } });
+  expect(buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-02", physicalUnitId: "UNIT-2" })).toMatchObject({ ok: true, charge: { amountPiasters: 135000 } });
+ });
+ it("rejects missing/mismatched snapshots, wrong currency, unquoted dates and duplicate room nights", () => {
+  const withoutSnapshot = Object.fromEntries(Object.entries(reservation).filter(([key]) => key !== "rateSnapshot")) as Omit<typeof reservation, "rateSnapshot">;
+  expect(buildReservationRoomNightCharge({ folio, reservation: withoutSnapshot, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "rate_snapshot_missing" });
+  expect(buildReservationRoomNightCharge({ folio, reservation: { ...reservation, rateSnapshot: { ...reservation.rateSnapshot, roomTypeId: "OTHER" } }, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "rate_snapshot_mismatch" });
+  expect(buildReservationRoomNightCharge({ folio: { ...folio, currency: "USD" }, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "currency_mismatch" });
+  expect(buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-03", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "night_not_quoted" });
+  const posted = buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" });
+  if (posted.ok) expect(buildReservationRoomNightCharge({ folio: { ...folio, charges: [posted.charge] }, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "duplicate_source" });
+ });
+ it("posts a completed, explicitly priced service only to its exact reservation folio", () => {
+  const request = { id: "GS-POST-1", propertyId: "PROP-SNAPSHOT", reservationRef: reservation.id, guestName: "Guest", roomLabel: "UNIT-1", service: "Laundry", priceType: "subjectToConfirmation" as const, department: "housekeeping" as const, priority: "normal" as const, status: "completed" as const, channel: "frontDesk" as const, minutesOpen: 10, events: [] };
+  expect(buildGuestServiceChargeDraft({ folio, request, priceApproved: true, approvedPricePiasters: 25000 })).toMatchObject({ ok: true, charge: { amountPiasters: 25000, sourceReference: "guest-service:GS-POST-1" } });
+  expect(buildGuestServiceChargeDraft({ folio, request: { ...request, status: "inProgress" }, priceApproved: true, approvedPricePiasters: 25000 })).toMatchObject({ ok: false, reason: "service_not_fulfilled" });
+  expect(buildGuestServiceChargeDraft({ folio, request, priceApproved: false, approvedPricePiasters: 25000 })).toMatchObject({ ok: false, reason: "price_not_approved" });
+  expect(buildGuestServiceChargeDraft({ folio, request: { ...request, reservationRef: "OTHER" }, priceApproved: true, approvedPricePiasters: 25000 })).toMatchObject({ ok: false, reason: "folio_mismatch" });
  });
 });

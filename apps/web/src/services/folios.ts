@@ -1,4 +1,6 @@
-import { calculateFolioTotals as calculateTotals, canVerifyTransfer, createManualChargeSourceReference, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type FolioTotals, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import { buildFulfilledServiceCharge, buildRoomNightCharge, calculateFolioTotals as calculateTotals, canVerifyTransfer, createManualChargeSourceReference, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type FolioTotals, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import type { GuestServiceRequest } from "@/fixtures/guest-services";
+import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
 export { canVerifyTransfer };
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
@@ -27,4 +29,33 @@ export function transitionFolioPayment(input: { payment: FolioPayment; action: "
  if (input.action === "refund") return input.payment.status === "received_preview" || input.payment.status === "verified_preview" ? { ...input.payment, status: "refunded_preview", reason } : null;
  if (input.payment.status === "voided_preview" || input.payment.status === "refunded_preview") return null;
  return { ...input.payment, status: "voided_preview", reason };
+}
+
+
+export type ReservationRoomNightPostingResult =
+ | { ok: true; charge: FolioCharge }
+ | { ok: false; reason: "rate_snapshot_missing" | "rate_snapshot_mismatch" | "currency_mismatch" | "night_not_quoted" | "folio_mismatch" | "stay_not_eligible" | "unit_not_assigned" | "invalid_night_date" | "rate_not_published" | "invalid_rate" | "duplicate_source" | "service_not_fulfilled" | "service_not_chargeable" | "price_not_approved" | "invalid_price" };
+
+/** Uses the reservation's immutable quote; it never reads the current mutable rate plan. */
+export function buildReservationRoomNightCharge(input: {
+ folio: FolioRecord; reservation: StayReservation; nightDate: string; physicalUnitId: string;
+}): ReservationRoomNightPostingResult {
+ const { folio, reservation } = input;
+ const snapshot = reservation.rateSnapshot;
+ if (!snapshot) return { ok: false, reason: "rate_snapshot_missing" };
+ if (snapshot.roomTypeId !== reservation.roomTypeId || snapshot.arrival !== reservation.arrival || snapshot.departure !== reservation.departure)
+  return { ok: false, reason: "rate_snapshot_mismatch" };
+ if (folio.currency !== snapshot.currency || folio.propertyId !== snapshot.propertyId) return { ok: false, reason: "currency_mismatch" };
+ const nightlyRate = snapshot.nightlyRates.find((night) => night.date === input.nightDate);
+ if (!nightlyRate) return { ok: false, reason: "night_not_quoted" };
+ return buildRoomNightCharge({
+  folio, reservation: { id: reservation.id, propertyId: snapshot.propertyId, status: reservation.status, arrival: reservation.arrival, departure: reservation.departure, roomIds: reservation.roomIds },
+  nightDate: input.nightDate, physicalUnitId: input.physicalUnitId,
+  approvedRate: { id: snapshot.ratePlanId, published: true, nightlyRatePiasters: nightlyRate.amountPiasters },
+ });
+}
+
+/** Requires an exact reservation folio, a completed request and an explicitly approved price. */
+export function buildGuestServiceChargeDraft(input: { folio: FolioRecord; request: GuestServiceRequest; priceApproved: boolean; approvedPricePiasters: number }) {
+ return buildFulfilledServiceCharge({ folio: input.folio, request: input.request, priceType: input.request.priceType, priceApproved: input.priceApproved, approvedPricePiasters: input.approvedPricePiasters });
 }
