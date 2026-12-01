@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MODULES } from "@/config/navigation";
-import { MODULE_BLUEPRINTS, PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
+import { MODULE_BLUEPRINTS, MODULE_RELATIONSHIPS, PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
 
 describe("planned module frontend blueprints", () => {
   it("provides a blueprint for every module still marked planned", () => {
@@ -20,6 +20,16 @@ describe("planned module frontend blueprints", () => {
           expect(entry.en.length).toBeGreaterThan(0);
         }
       }
+    }
+  });
+});
+
+describe("module relationship map", () => {
+  it("links each planned module to valid modules in the shared navigation catalogue", () => {
+    const keys = new Set(MODULES.map((module) => module.key));
+    for (const key of PLANNED_MODULE_KEYS) {
+      expect(MODULE_RELATIONSHIPS[key]?.length).toBeGreaterThan(0);
+      for (const relatedKey of MODULE_RELATIONSHIPS[key] ?? []) expect(keys.has(relatedKey)).toBe(true);
     }
   });
 });
