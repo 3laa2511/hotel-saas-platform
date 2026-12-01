@@ -676,3 +676,53 @@ Verified at the implementation commit:
 8. Decision catalogue integrity remains unresolved: duplicate decision 0009 and missing 0115. Do not renumber or invent the missing decision without product-owner approval.
 
 Backend handoff remains blocked until these bounded Pilot MVP journeys, state machines, role/scope matrix, validations, failure cases and versioned API/domain contracts are reviewed and explicitly approved. No backend, production database, Supabase production integration, production deployment or live hotel operations are authorized by this frontend work.
+
+
+## 16. Reservation payer and revenue calendar update — 2026-12-01
+
+**Implementation commit:** `48582ac7d1bbd91f156e3ab1fb6d0e414109536a`  
+**CI:** [Run 46557507171 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46557507171) — Lint, TypeScript, 22 test files / 108 tests, and production build passed.
+
+### 16.1 Reservation payer context
+
+The booking review now distinguishes the primary staying guest from the person or company responsible for payment:
+- The primary guest may remain the payer, or the user may identify a third-party individual/company payer.
+- Third-party payer name and contact are required before the local booking-draft review can be prepared.
+- The UI explicitly states that the initial release collects payment at reception using approved in-person methods; no remote online payment is offered.
+- This is only a local booking review. No payer record is persisted, no payment is collected, and no reservation is confirmed.
+
+### 16.2 Rate calendar and occupancy pricing
+
+The Revenue & Rate Management screen now has a draft-only editor for:
+- Effective-dated seasonal, special-date/holiday, and weekday rate rules.
+- Weekday selection and rule validity bounded by the parent rate plan's effective dates.
+- Occupancy-specific nightly rates.
+- Extra-person and extra-bed supplements.
+- Child pricing policy: unconfigured, same as adult, complimentary, or custom.
+- Validation of date ranges, weekday selection, positive integer minor-unit rates and custom child pricing.
+- Existing rate-plan history records local rule changes.
+
+No prices are prefilled. Overlapping calendar rules are flagged for human review; no automatic precedence is assumed. Tax/service-charge/fee treatment remains unconfigured and must reference separately approved policy. Corporate contracts, promotions, channel fees, packages/entitlements, revenue KPI definitions, forecasts, scheduled activation, rollback and version diff remain open.
+
+### 16.3 Updated frontend inventory
+
+Verified at the implementation commit:
+- Git tree entries: 413
+- Frontend TS/TSX/CSS source files: 188
+- File-based routes: 24
+- Frontend unit-test files: 22
+- Automated unit tests: 108 passed
+- Decision catalogue: 130 files
+
+### 16.4 Remaining Pilot MVP frontend gate
+
+1. Finish a connected reservation quote/availability/booking-review flow with effective rate selection, occupancy/child pricing, approved tax/fee references, party/occupant records, third-party payer and a frozen accepted-terms snapshot. Current rate/calendar and availability data remain local previews.
+2. Connect room condition/physical inventory, housekeeping inspections, maintenance defects, and controlled room hold/release without affecting occupied or confirmed stays.
+3. Validate cashier/folio acceptance end to end, including split tender, transfer verification, third-party payer allocation, reversals/refunds, drawer variance and handover. Current screens cover many individual steps but are not yet one browser-tested journey.
+4. Propagate and verify active property context across every workspace and cross-property dashboard; verify role-scope and sensitive-data visibility.
+5. Complete guest portal identity verification, guest-safe messaging/conversation lifecycle, service catalogue governance, actual department handoffs, and complaint/request evidence/retention rules.
+6. Define and approve response-time/SLA targets and business-hours calendars; none are assumed in this UI.
+7. Add browser E2E, keyboard/accessibility, responsive task completion and visual regression evidence for the pilot journeys.
+8. Resolve duplicate decision 0009 and missing 0115 with product-owner approval.
+
+Frontend coverage remains partial, and backend handoff remains blocked until the above pilot journeys, states, validation/failure cases, roles/scopes and versioned API/domain contracts are reviewed and explicitly approved. No backend, production database, production integration, deployment or live operations are authorized by this work.
