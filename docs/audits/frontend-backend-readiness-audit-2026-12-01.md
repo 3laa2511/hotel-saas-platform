@@ -293,3 +293,17 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Preview state is in-memory and resets on reload. No backend, database, deployment or production data was changed.
 
 - Added a role/property-aware employee landing dashboard. The preview identity is linked to an employee record and email account, the assigned property context follows that employee, and the dashboard shows department, active/high-priority task counts, and recent assigned work. The selected preview employee is shared between the landing dashboard and the My Work inbox.
+
+
+## Progress update — operational source projections into My Work
+
+- Added stable read-through projections for the existing Housekeeping tasks and Maintenance work orders in the unified My Work inbox.
+- Projection IDs are deterministic and retain the source record reference, so refreshes do not create a second task record.
+- The projection is property-scoped to the pilot property because the existing operational fixtures are pilot-only. It does not copy those records into other hotels.
+- Existing domain status is mapped to a display status for the unified inbox. The source module remains authoritative: projected records are read-only in My Work and link back to the Housekeeping or Maintenance screen for assignment, checklist, diagnosis, work evidence, inspection and closure.
+- Legacy assignee display names are not silently mapped to real employee accounts. Until an explicit employee-ID mapping is configured, these records remain in the department queue in My Work.
+- The shared provider hierarchy now supplies workspace and operational contexts to the staff-work projection layer.
+- Added adapter tests for stable identity, property isolation and status projection.
+- Not yet integrated: Guest Services requests and complaints, housekeeping defects → maintenance work-order creation, and write-through synchronization of assignment/status changes. These require explicit mappings and lifecycle ownership rules; no duplicate task authority is being introduced.
+- Verification on the latest code commit: GitHub Actions run 46592845746 completed with Lint, Typecheck, Unit Tests (28 files / 166 tests) and Production Build all successful. Lint reports 12 warnings and 0 errors.
+- This remains frontend-only preview behavior. No backend, database, deployment or production data was changed.

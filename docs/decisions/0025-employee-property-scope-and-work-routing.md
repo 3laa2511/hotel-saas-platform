@@ -27,3 +27,11 @@
 - The current frontend demonstrates an account-scoped "My Work" screen, sample employees linked to the People & Access registry, department queues, assignment checks, and task status history.
 - The account selector is a preview-only identity switcher, not authentication. Email/password sign-in, session issuance, server-enforced tenant/property isolation, real-time notifications, durable task history and concurrency controls require the backend.
 - Existing housekeeping and maintenance operational records remain their own domain models until explicit adapters connect them to the shared task/work-order service. The new staff inbox is not a claim that every legacy work order is already synchronized.
+
+
+## Operational source integration boundary (2026-12-01)
+
+- Housekeeping tasks and Maintenance work orders are surfaced in My Work as stable read-through projections, not duplicated records.
+- Source domain modules remain authoritative for all source-record lifecycle changes. The unified inbox links to the owning module and does not expose generic status/assignment actions for projected records.
+- Do not map legacy free-text assignee names to employee accounts by guesswork. Until source records carry employee IDs, they remain unassigned in the unified inbox.
+- Guest Services requests, complaints, housekeeping defects, and cross-module write-through synchronization remain open integration work.
