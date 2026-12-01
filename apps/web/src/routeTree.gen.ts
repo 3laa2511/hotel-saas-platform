@@ -264,6 +264,7 @@ export interface FileRouteTypes {
     | '/people-access'
     | '/accommodation-setup'
     | '/stay-operations'
+    | '/housekeeping-operations'
   id:
     | '__root__'
     | '/'
