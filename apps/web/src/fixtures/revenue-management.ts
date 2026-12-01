@@ -230,6 +230,7 @@ export interface StayRoomAllocation {
 export interface StayQuoteInput {
   propertyId: string;
   propertyCurrency: string;
+  chargePolicyCurrency: string | null;
   arrival: string;
   departure: string;
   rooms: StayRoomAllocation[];
@@ -259,6 +260,7 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
   if (!input.propertyId) errors.push("property_required");
   if (!getCurrencyMetadata(input.propertyCurrency)) errors.push("unsupported_property_currency");
   if (input.rooms.length < 1) errors.push("at_least_one_room_required");
+  if ((input.taxes !== null || input.fees !== null) && input.chargePolicyCurrency !== input.propertyCurrency) errors.push("charge_policy_currency_mismatch");
 
   const roomSubtotalsPiasters: (number | null)[] = [];
   for (const room of input.rooms) {
