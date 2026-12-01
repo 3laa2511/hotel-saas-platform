@@ -41,6 +41,7 @@ export interface ModuleDefinition {
   group: NavGroupKey;
   workspaces: readonly WorkspaceKind[];
   status: ModuleStatus;
+  catalogue?: boolean;
 }
 
 export type ModulePath =
@@ -67,7 +68,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "companyPortfolio", to: "/company-lifecycle", icon: Building2, group: "company", workspaces: ["platform", "company", "owner"], status: "preview" },
   { key: "peopleAccess", to: "/people-access", icon: Users, group: "company", workspaces: ["platform", "company"], status: "preview" },
   { key: "centralDepartments", to: "/organization-structure", icon: Network, group: "company", workspaces: ["company"], status: "preview" },
-  { key: "approvals", to: "/module-catalogue", icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
+  { key: "approvals", catalogue: true, icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
   { key: "hr", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
   { key: "attendance", to: "/module-catalogue", icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
   { key: "scheduling", to: "/module-catalogue", icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
