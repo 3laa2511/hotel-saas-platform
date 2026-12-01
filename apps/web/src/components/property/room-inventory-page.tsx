@@ -122,7 +122,31 @@ export function RoomInventoryPage() {
             </button>
           ))}
         </div>
-        <div className="overflow-x-auto">
+        <div className="space-y-2 p-3 lg:hidden">
+          {filteredRooms.map((room) => (
+            <article key={room.id} className="min-w-0 rounded-lg border bg-background p-3">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="break-words text-sm font-semibold">{ar ? "غرفة " : "Room "}{room.id}</h3>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">{buildingName(room.buildingId)} · {room.floor === 0 ? (ar ? "أرضي" : "Ground") : (ar ? "الدور " : "Floor ") + room.floor}</p>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">{roomTypeName(room.roomTypeId)} · {ar ? "السعة " : "Capacity "}{room.maxOccupancy}</p>
+                </div>
+                <Status value={occupancyLabel(room.occupancy)} />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-muted-foreground">{ar ? "التدبير الفندقي" : "Housekeeping"}</p>
+                  <div className="mt-1"><Status value={housekeepingLabel(room.housekeeping)} /></div>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-muted-foreground">{ar ? "الصيانة" : "Maintenance"}</p>
+                  <div className="mt-1"><Status value={maintenanceLabel(room.maintenance)} /></div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>
@@ -140,8 +164,8 @@ export function RoomInventoryPage() {
               ))}
             </tbody>
           </table>
-          {filteredRooms.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد غرف مطابقة." : "No matching rooms."}</p>}
         </div>
+        {filteredRooms.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد غرف مطابقة." : "No matching rooms."}</p>}
       </section>
 
       <section className="rounded-xl border bg-card p-4">
