@@ -25,7 +25,7 @@ export function AppSidebar({
   const modules = useVisibleModules();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
-  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch["module"] === "string" ? routeSearch["module"] as ModuleKey : undefined);
 
   // Labels stay in the accessibility tree when the rail hides them visually.
   const label = collapsed ? "sr-only" : "sr-only lg:not-sr-only";
@@ -89,7 +89,7 @@ export function AppSidebar({
                       <Tooltip>
                         <TooltipTrigger asChild>
                           {module.status === "planned" ? (
-                            <a href={`/module-catalogue?module=${module.key}`} aria-current={active ? "page" : undefined} className={itemClass}>
+                            <a href={`/ui-states?module=${module.key}`} aria-current={active ? "page" : undefined} className={itemClass}>
                               {contents}
                             </a>
                           ) : module.to ? (
