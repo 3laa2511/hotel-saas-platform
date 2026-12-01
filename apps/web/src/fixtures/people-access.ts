@@ -1,4 +1,5 @@
 import type { Role, ScopeKind } from "@/types";
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 export type EmploymentStatus = "applicant" | "onboarding" | "active" | "onLeave" | "suspended" | "ended";
 export type AccountStatus = "invited" | "active" | "locked" | "suspended" | "revoked";
@@ -18,9 +19,9 @@ export interface PeopleEvent { id: string; employeeId: string; message: { ar: st
 export function createPeopleAccessFixture() {
   const employees: EmployeeRecord[] = [
     { id: "EMP-1001", name: { ar: "مسؤول تشغيل تجريبي", en: "Sample Operations Lead" }, jobTitle: "Operations Director", departmentId: "HQ-OPS", employmentStatus: "active", accountId: "USR-1001" },
-    { id: "EMP-1002", name: { ar: "موظف استقبال تجريبي", en: "Sample Front Desk Employee" }, jobTitle: "Front Desk Manager", departmentId: "PILOT-FRONT", propertyId: "PILOT-01", employmentStatus: "active", accountId: "USR-1002" },
-    { id: "EMP-1003", name: { ar: "مشرف تدبير تجريبي", en: "Sample Housekeeping Lead" }, jobTitle: "Housekeeping Manager", departmentId: "PILOT-HK", propertyId: "PILOT-01", employmentStatus: "onLeave" },
-    { id: "EMP-1004", name: { ar: "موظف سابق تجريبي", en: "Former Sample Employee" }, jobTitle: "Receptionist", departmentId: "PILOT-FRONT", propertyId: "PILOT-01", employmentStatus: "ended", accountId: "USR-1004" },
+    { id: "EMP-1002", name: { ar: "موظف استقبال تجريبي", en: "Sample Front Desk Employee" }, jobTitle: "Front Desk Manager", departmentId: "PILOT-FRONT", propertyId: DEMO_PILOT_PROPERTY_ID, employmentStatus: "active", accountId: "USR-1002" },
+    { id: "EMP-1003", name: { ar: "مشرف تدبير تجريبي", en: "Sample Housekeeping Lead" }, jobTitle: "Housekeeping Manager", departmentId: "PILOT-HK", propertyId: DEMO_PILOT_PROPERTY_ID, employmentStatus: "onLeave" },
+    { id: "EMP-1004", name: { ar: "موظف سابق تجريبي", en: "Former Sample Employee" }, jobTitle: "Receptionist", departmentId: "PILOT-FRONT", propertyId: DEMO_PILOT_PROPERTY_ID, employmentStatus: "ended", accountId: "USR-1004" },
   ];
   const accounts: LoginAccount[] = [
     { id: "USR-1001", identifier: "ops-demo-user", status: "active", employeeId: "EMP-1001" },
@@ -29,7 +30,7 @@ export function createPeopleAccessFixture() {
   ];
   const assignments: RoleAssignment[] = [
     { id: "ASN-1001-A", accountId: "USR-1001", role: "operationsDirector", scope: "company", scopeRef: "COMP-DEMO-001", effectiveFrom: "2026-11-01", status: "active" },
-    { id: "ASN-1001-B", accountId: "USR-1001", role: "propertyManager", scope: "property", scopeRef: "PILOT-01", effectiveFrom: "2026-11-15", status: "active" },
+    { id: "ASN-1001-B", accountId: "USR-1001", role: "propertyManager", scope: "property", scopeRef: DEMO_PILOT_PROPERTY_ID, effectiveFrom: "2026-11-15", status: "active" },
     { id: "ASN-1002-A", accountId: "USR-1002", role: "frontDeskManager", scope: "department", scopeRef: "PILOT-FRONT", effectiveFrom: "2026-11-20", status: "scheduled" },
     { id: "ASN-1004-A", accountId: "USR-1004", role: "frontDesk", scope: "department", scopeRef: "PILOT-FRONT", effectiveFrom: "2026-01-01", effectiveTo: "2026-10-31", status: "revoked" },
   ];
