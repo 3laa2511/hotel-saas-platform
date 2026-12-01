@@ -101,7 +101,7 @@ function AccessPage() {
           <>
             <form className="mt-5 space-y-4" onSubmit={submit}>
               <label className="block space-y-1.5 text-sm"><span>{copy.email}</span><input required value={identifier} onChange={(e) => setIdentifier(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3 outline-none focus:ring-2 focus:ring-ring" autoComplete="username" /></label>
-              <label className="block space-y-1.5 text-sm"><span>{copy.password}</span><input required type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3 outline-none focus:ring-2 focus:ring-ring" autoComplete="current-password" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{copy.password}</span><input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3 outline-none focus:ring-2 focus:ring-ring" autoComplete="current-password" /></label>
               <button type="submit" className="h-11 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{copy.signIn}</button>
             </form>
             <div className="mt-4 rounded-lg bg-muted/60 p-3 text-xs leading-6 text-muted-foreground">{audience === "staff" ? copy.invitation : copy.companyNote}</div>

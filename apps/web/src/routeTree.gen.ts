@@ -320,6 +320,8 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AccessRoute: typeof AccessRoute
+  BookRoute: typeof BookRoute
   IndexRoute: typeof IndexRoute
   AdministrationRoute: typeof AdministrationRoute
   CashierShiftRoute: typeof CashierShiftRoute
