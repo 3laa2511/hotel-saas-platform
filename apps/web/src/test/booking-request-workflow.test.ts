@@ -16,7 +16,7 @@ describe("property-scoped public booking request workflow", () => {
     const requests = [
       request({ id: "WEB-1", propertyId: "PROP-1" }),
       request({ id: "WEB-2", propertyId: "PROP-2" }),
-      request({ id: "WEB-3" }),
+      request({ id: "WEB-3", propertyId: "" }),
       request({ id: "WEB-4", kind: "service", propertyId: "PROP-1" }),
     ];
     expect(listPropertyStayRequests(requests, "PROP-1").map((item) => item.id)).toEqual(["WEB-1"]);
