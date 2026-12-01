@@ -1083,3 +1083,12 @@ Added `BookingRequestPreviewProvider` as a shared in-memory frontend bridge:
 8. Remaining P0 gates from sections 21 and 25 remain open: full booking-to-stay-to-folio-to-cashier E2E, authoritative room-state integration, complete finance/reporting and guest-service workflows, responsive/accessibility checks, and decision-catalogue issue (duplicate 0009/missing 0115).
 
 **Overall status remains:** `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. This pass improves the connected preview experience but does not authorize backend, database, production authentication or live hotel operations.
+
+## Progress update — planned module frontend coverage
+
+- The module catalogue still contains 38 module keys. The 22 entries previously marked `planned` now have a dedicated bilingual frontend blueprint page, reachable from desktop sidebar, mobile primary navigation and the mobile "More" catalogue.
+- Each blueprint defines purpose, work areas, proposed lifecycle, domain records/entities, and integration dependencies. This is a structured scope and data-contract preparation surface, not an operational workflow or a claim that the module is implemented.
+- Added a completeness test that compares every module marked `planned` in navigation against the blueprint catalogue and validates bilingual content for every section.
+- Planned modules remain visibly labelled "Soon" in navigation to preserve delivery status. No fake transactions, rates, approvals, attendance, stock, supplier, safety or guest records are created.
+- This closes the "disabled navigation only" gap for planned modules, but does not close their implementation gap. They still require approved policies, typed service contracts, role/scope validation, persistence, and module-specific E2E tests before being marked partial/preview.
+- The route is shared at `/module-catalogue?module=<moduleKey>`; the underlying module key remains the stable domain identifier.
