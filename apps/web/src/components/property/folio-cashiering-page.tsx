@@ -23,7 +23,7 @@ const categoryLabels: Record<FolioChargeCategory, { ar: string; en: string }> = 
   taxes: { ar: "ضرائب", en: "Taxes" }, discount: { ar: "خصم", en: "Discount" },
 };
 
-export function FolioCashieringPage() {
+export function FolioCashieringPage({ initialFolioId }: { initialFolioId?: string } = {}) {
   const { locale } = usePreferences();
   const { canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
@@ -36,7 +36,7 @@ export function FolioCashieringPage() {
       return [...current.filter((item) => item.propertyId !== propertyId), ...next];
     });
   }, [propertyId, setAllFolios]);
-  const [selectedId, setSelectedId] = useState("FOL-26031");
+  const [selectedId, setSelectedId] = useState(initialFolioId ?? "FOL-26031");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
   const [payerType, setPayerType] = useState<PayerType>("guest");
@@ -51,7 +51,7 @@ export function FolioCashieringPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"error" | "success" | null>(null);
   const firstFolioId = folios[0]?.id;
-  useEffect(() => { setSelectedId(firstFolioId ?? ""); }, [firstFolioId]);
+  useEffect(() => { setSelectedId(initialFolioId && folios.some((item) => item.id === initialFolioId) ? initialFolioId : firstFolioId ?? ""); }, [firstFolioId, folios, initialFolioId]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => calculateFolioTotals(folio.charges, folio.payments), [folio.charges, folio.payments]);
   const money = (piasters: number) => new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(piasters / 100);
