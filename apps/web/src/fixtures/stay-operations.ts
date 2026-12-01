@@ -1,4 +1,5 @@
 import { sampleRooms, type RoomHousekeeping, type RoomMaintenance, type RoomOccupancy } from "@/fixtures/property-catalog";
+import type { PhysicalUnit } from "@/fixtures/property-structure";
 import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
@@ -6,7 +7,7 @@ export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notAppl
 export type BookingSource = "direct" | "phone" | "walkIn" | "corporate" | "travelAgent";
 export type PayerKind = "guest" | "individual" | "company";
 export interface StayRoomState {
-  id: string; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
+  id: string; roomTypeId: string; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
   maintenance: RoomMaintenance; inventory: "active" | "outOfService" | "outOfOrder";
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
@@ -21,6 +22,7 @@ export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {
   const roomStates: StayRoomState[] = sampleRooms.map((room) => ({
     id: room.id,
+    roomTypeId: room.roomTypeId,
     occupancy: room.id === "A101" ? "vacant" : room.occupancy,
     housekeeping: room.id === "A101" ? "dirty" : room.housekeeping,
     maintenance: room.maintenance,
@@ -56,8 +58,7 @@ export function findAvailableStayRooms(input: {
   if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
   return input.roomStates.filter((room) => {
     if (room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
-    const sourceRoom = sampleRooms.find((sample) => sample.id === room.id);
-    if (!sourceRoom || sourceRoom.roomTypeId !== input.roomTypeId) return false;
+    if (room.roomTypeId !== input.roomTypeId) return false;
     return !input.reservations.some((reservation) =>
       reservation.id !== input.excludeReservationId &&
       isBlockingReservation(reservation.status) &&
@@ -76,4 +77,17 @@ export function hasRoomConflict(input: {
     reservation.roomIds.some((roomId) => input.roomIds.includes(roomId)) &&
     datesOverlap(input.arrival, input.departure, reservation.arrival, reservation.departure),
   );
+}
+
+
+/** Adapter from the canonical accommodation register to stay availability state. */
+export function mapPhysicalUnitsToStayRoomStates(units: readonly PhysicalUnit[]): StayRoomState[] {
+  return units.map((unit) => ({
+    id: unit.id,
+    roomTypeId: unit.categoryId,
+    occupancy: unit.occupancy === "reserved" ? "blocked" : unit.occupancy,
+    housekeeping: unit.housekeeping === "inProgress" ? "in_progress" : unit.housekeeping === "notApplicable" ? "inspection" : unit.housekeeping,
+    maintenance: unit.maintenance === "outOfOrder" ? "out_of_order" : unit.maintenance === "notApplicable" ? "reported" : unit.maintenance,
+    inventory: unit.inventory,
+  }));
 }
