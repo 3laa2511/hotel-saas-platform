@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertCircle, Plus, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -19,14 +19,18 @@ const statusOrder: StaffTaskStatus[] = ["assigned", "accepted", "inProgress", "b
 function MyWorkPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
-  const { tasks, setTasks } = useStaffWorkPreview();
+  const { tasks, setTasks, setActiveEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const staff = PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active");
+  const staff = useMemo(() => PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active"), [propertyId]);
   const manager = propertyManagers.includes(previewRole);
   const canManageDepartment = (department: StaffWorkTask["targetDepartmentId"]) => manager || Boolean(actor && ((actor.role === "housekeepingManager" && department === "PILOT-HK") || (previewRole === "frontDeskManager" && department === "PILOT-FRONT") || (previewRole === "maintenanceManager" && department === "PILOT-ENG") || (previewRole === "foodBeverageManager" && department === "PILOT-FNB")));
   const canManageTask = (task: StaffWorkTask) => canManageDepartment(task.targetDepartmentId);
   const initialStaff = staff.find((item) => item.role === previewRole) ?? staff[0];
   const [actorId, setActorId] = useState(initialStaff?.employeeId ?? "");
+  useEffect(() => {
+    const next = staff.find((item) => item.role === previewRole) ?? staff[0];
+    if (next) { setActorId(next.employeeId); setActiveEmployeeId(next.employeeId); }
+  }, [propertyId, previewRole, setActiveEmployeeId, staff]);
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -125,7 +129,7 @@ function MyWorkPage() {
     </section>
     <section className="panel space-y-3 p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-64 flex-1"><label className="mb-1 block text-xs font-medium">{ar ? "حساب الموظف التجريبي" : "Preview staff identity"}</label><select value={actorId} onChange={(e) => setActorId(e.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm" disabled={!manager}>{staff.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]} · {item.email}</option>)}</select><p className="mt-1 text-[11px] text-muted-foreground">{actor.jobTitle[locale]} · {departmentName(actor.departmentId)} · {property.name[locale]}</p></div>
+        <div className="min-w-64 flex-1"><label className="mb-1 block text-xs font-medium">{ar ? "حساب الموظف التجريبي" : "Preview staff identity"}</label><select value={actorId} onChange={(e) => { setActorId(e.target.value); setActiveEmployeeId(e.target.value); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm" disabled={!manager}>{staff.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]} · {item.email}</option>)}</select><p className="mt-1 text-[11px] text-muted-foreground">{actor.jobTitle[locale]} · {departmentName(actor.departmentId)} · {property.name[locale]}</p></div>
         <Button size="sm" onClick={() => setShowCreate((value) => !value)}><Plus className="me-1 size-4" />{ar ? "تسجيل بلاغ / طلب" : "Report an issue / request"}</Button>
       </div>
       {showCreate && <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 md:grid-cols-2 xl:grid-cols-3">
