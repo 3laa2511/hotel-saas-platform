@@ -201,3 +201,131 @@ export function ratePlanCoversStay(plan: RatePlanDraft, arrival: string, departu
   const lastNight = new Date(Date.parse(departure + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   return arrival >= plan.validFrom && lastNight <= plan.validTo;
 }
+
+
+export type QuoteChargeRule = {
+  id: string;
+  label: string;
+  kind: "percentage" | "fixedPerNight" | "fixedPerStay";
+  /** Percentage uses basis points (100 = 1%); fixed amounts use piasters. */
+  amount: number;
+};
+
+export interface StayRoomAllocation {
+  roomTypeId: string;
+  adults: number;
+  children: number;
+  childAges: number[];
+  baseOccupancy: number;
+  maxOccupancy: number;
+  ratePlan: RatePlanDraft;
+}
+
+export interface StayQuoteInput {
+  propertyId: string;
+  arrival: string;
+  departure: string;
+  rooms: StayRoomAllocation[];
+  /** null means the property has not configured its tax policy; [] means explicitly no taxes. */
+  taxes: QuoteChargeRule[] | null;
+  /** null means the property has not configured its fee policy; [] means explicitly no fees. */
+  fees: QuoteChargeRule[] | null;
+}
+
+export interface StayQuote {
+  complete: boolean;
+  currency: "EGP";
+  nights: number;
+  roomSubtotalsPiasters: (number | null)[];
+  subtotalPiasters: number | null;
+  taxesPiasters: number | null;
+  feesPiasters: number | null;
+  totalPiasters: number | null;
+  errors: string[];
+}
+
+/** Multi-room preview calculator. It never supplies defaults for missing commercial rules. */
+export function calculateStayQuote(input: StayQuoteInput): StayQuote {
+  const errors: string[] = [];
+  const nights = validNightCount(input.arrival, input.departure);
+  if (nights < 1) errors.push("invalid_dates");
+  if (!input.propertyId) errors.push("property_required");
+  if (input.rooms.length < 1) errors.push("at_least_one_room_required");
+
+  const roomSubtotalsPiasters: (number | null)[] = [];
+  for (const room of input.rooms) {
+    if (room.ratePlan.propertyId !== input.propertyId) errors.push("rate_plan_property_mismatch");
+    if (room.ratePlan.roomTypeId !== room.roomTypeId) errors.push("rate_plan_room_type_mismatch");
+    if (!Number.isInteger(room.maxOccupancy) || room.maxOccupancy < 1 ||
+        !Number.isInteger(room.baseOccupancy) || room.baseOccupancy < 1 ||
+        room.baseOccupancy > room.maxOccupancy) errors.push("invalid_room_capacity");
+    if (!Number.isInteger(room.adults) || room.adults < 1 ||
+        !Number.isInteger(room.children) || room.children < 0 ||
+        room.adults + room.children > room.maxOccupancy) errors.push("invalid_room_guest_count");
+    if (room.childAges.length !== room.children ||
+        room.childAges.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
+      errors.push("invalid_child_ages");
+    }
+    if (room.ratePlan.mealPlanId == null) errors.push("meal_plan_not_configured");
+    if (room.ratePlan.refundable === null) errors.push("cancellation_policy_not_configured");
+    if (room.ratePlan.refundable === true && room.ratePlan.cancellationDeadlineHours === null) {
+      errors.push("cancellation_deadline_not_configured");
+    }
+    if (room.ratePlan.depositPiasters === null) errors.push("deposit_policy_not_configured");
+
+    const quote = calculateRatePlanQuote(room.ratePlan, {
+      arrival: input.arrival,
+      departure: input.departure,
+      adults: room.adults,
+      children: room.children,
+      baseOccupancy: room.baseOccupancy,
+    });
+    errors.push(...quote.errors);
+    roomSubtotalsPiasters.push(quote.subtotalPiasters);
+  }
+
+  const subtotal = roomSubtotalsPiasters.every((value) => value !== null)
+    ? roomSubtotalsPiasters.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+    : null;
+
+  if (input.taxes === null) errors.push("tax_policy_not_configured");
+  if (input.fees === null) errors.push("fee_policy_not_configured");
+  const validateCharges = (charges: QuoteChargeRule[] | null, errorPrefix: string) => {
+    if (charges === null) return;
+    const ids = new Set<string>();
+    for (const charge of charges) {
+      if (!charge.id.trim() || ids.has(charge.id)) errors.push(errorPrefix + "_invalid_id");
+      ids.add(charge.id);
+      if (!charge.label.trim()) errors.push(errorPrefix + "_label_required");
+      if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) errors.push(errorPrefix + "_invalid_amount");
+      if (charge.kind === "percentage" && charge.amount > 10000) errors.push(errorPrefix + "_percentage_out_of_range");
+    }
+  };
+  validateCharges(input.taxes, "tax");
+  validateCharges(input.fees, "fee");
+
+  const calculateCharges = (charges: QuoteChargeRule[] | null): number | null => {
+    if (charges === null || subtotal === null) return null;
+    return charges.reduce((sum, charge) => {
+      if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) return sum;
+      if (charge.kind === "percentage") return sum + Math.round(subtotal * charge.amount / 10000);
+      if (charge.kind === "fixedPerNight") return sum + charge.amount * nights;
+      return sum + charge.amount;
+    }, 0);
+  };
+  const taxes = calculateCharges(input.taxes);
+  const fees = calculateCharges(input.fees);
+  const uniqueErrors = [...new Set(errors)];
+  const complete = uniqueErrors.length === 0 && subtotal !== null && taxes !== null && fees !== null;
+  return {
+    complete,
+    currency: "EGP",
+    nights,
+    roomSubtotalsPiasters,
+    subtotalPiasters: complete ? subtotal : null,
+    taxesPiasters: complete ? taxes : null,
+    feesPiasters: complete ? fees : null,
+    totalPiasters: complete ? subtotal! + taxes! + fees! : null,
+    errors: uniqueErrors,
+  };
+}
