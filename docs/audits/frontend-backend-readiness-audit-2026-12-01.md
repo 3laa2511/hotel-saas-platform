@@ -112,3 +112,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Work-order transitions update the linked unit maintenance dimension; closing/cancelling clears it only when no other open linked work order remains. This remains an in-memory preview and does not reconcile legacy sample work orders that have no unit reference.
 - Maintenance asset-only work orders remain supported and are not forced onto accommodation units.
 - Remaining: reconcile legacy sample work orders and asset locations against physical units only where identity can be verified; connect housekeeping completion/inspection transitions to the same unit housekeeping dimension; add cross-domain regression tests and browser E2E coverage.
+
+
+## Progress update — housekeeping state synchronization
+
+- Housekeeping task status now maps to the shared physical unit housekeeping dimension by exact `roomId`/unit ID match only.
+- Starting work maps the unit to `inProgress`; completion and inspection queue map it to `inspection`; a passed inspection maps it to `clean`; re-clean required maps it to `dirty`.
+- Deferred and service-refused outcomes deliberately do not overwrite the unit housekeeping state. Public-area tasks and unmatched legacy room IDs do not mutate accommodation units.
+- The mapping is covered by unit tests. Occupancy, maintenance, and inventory dimensions are not changed by housekeeping transitions.
+- This remains an in-memory preview; no photos, persistence, live staff dispatch, or automatic room release are implied.
