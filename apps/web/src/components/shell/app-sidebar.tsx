@@ -88,7 +88,11 @@ export function AppSidebar({
                     <li key={module.key}>
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          {module.to ? (
+                          {module.status === "planned" ? (
+                            <a href={`/module-catalogue?module=${module.key}`} aria-current={active ? "page" : undefined} className={itemClass}>
+                              {contents}
+                            </a>
+                          ) : module.to ? (
                             <Link to={module.to} aria-current={active ? "page" : undefined} className={itemClass}>
                               {contents}
                             </Link>
