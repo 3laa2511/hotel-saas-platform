@@ -726,3 +726,48 @@ Verified at the implementation commit:
 8. Resolve duplicate decision 0009 and missing 0115 with product-owner approval.
 
 Frontend coverage remains partial, and backend handoff remains blocked until the above pilot journeys, states, validation/failure cases, roles/scopes and versioned API/domain contracts are reviewed and explicitly approved. No backend, production database, production integration, deployment or live operations are authorized by this work.
+
+
+## 17. Room-release gate and active-property scoping — 2026-12-01
+
+**Implementation commit:** `41553b4d3253dfebb4d91043b5f1e51ee4d76c9f`  
+**CI:** [Run 46558269916 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46558269916) — Lint, TypeScript, 23 test files / 111 tests, and production build passed.
+
+### 17.1 Room-release readiness preview
+
+The room register now includes a consolidated readiness gate that evaluates independent dimensions:
+- Room occupancy (occupied and blocked rooms cannot be released).
+- Housekeeping cleanliness and a passed supervisor inspection.
+- Maintenance clearance.
+- Approved physical-inventory verification.
+- Unresolved and critical inventory findings.
+- Active Do Not Disturb state.
+
+The gate explains each blocker and never releases or sells a room. Current sample inventory round is still in progress, so the preview correctly blocks rooms that have not met all conditions. This is not yet a shared persisted room-state service and does not enforce the gate at reservation confirmation.
+
+### 17.2 Active-property scoping progress
+
+Guest service requests, complaint cases and revenue-rate drafts now initialize/reset against the selected active property context. This removes the fixed sample-property assumption in those screens. Other modules still need the same audit and propagation; portfolio views and every route are not yet proven to use the selected property consistently.
+
+### 17.3 Updated frontend inventory
+
+Verified at the implementation commit:
+- Git tree entries: 415
+- Frontend TS/TSX/CSS source files: 190
+- File-based routes: 24
+- Frontend unit-test files: 23
+- Automated unit tests: 111 passed
+- Decision catalogue: 130 files
+
+### 17.4 Remaining work before frontend MVP freeze
+
+1. Reservation quote/availability/booking review still uses illustrative availability and nightly prices. Complete effective-rate selection across date/season/weekday/occupancy/child policies, approved tax/fee references, named occupants, third-party payer, and accepted-price/terms snapshot.
+2. The room release gate is currently a read-only aggregation of sample records. It still needs a single authoritative state contract connecting reservation holds, housekeeping task generation and inspection, inventory discrepancies, maintenance work orders, room release authorization, and occupied-stay protection.
+3. Folio/cashier screens cover split/partial tenders, third-party payers, transfer verification, reversals/refunds, cash drawer variance and handover as separate previews. A complete browser-tested operational journey and state/permission failure cases remain open.
+4. Guest portal and complaints are local previews; real verified-stay access, guest-safe messaging, attachments/evidence, service-catalogue publication, departmental handoffs, persistence and privacy controls are not implemented.
+5. Active-property context still needs a platform-wide route-by-route audit, including company/portfolio reporting, all staff workspaces and sensitive case scopes.
+6. Approved SLA targets, business-hours calendars, tax/fee policy versions and financial remedy approval thresholds remain product-owner decisions; no fixed values are assumed.
+7. Browser E2E, responsive completion, keyboard/accessibility and visual-regression checks remain open.
+8. Duplicate decision 0009 and missing 0115 remain unresolved.
+
+The frontend MVP is still not declared complete. Backend handoff remains blocked pending product review and explicit approval of the connected pilot journeys, domain state machines, authorization matrix, validation/error cases and versioned API contracts. No backend, production database integration, production deployment or live hotel operation is authorized.
