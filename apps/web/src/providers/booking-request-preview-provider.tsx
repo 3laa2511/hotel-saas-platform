@@ -14,9 +14,12 @@ export interface PublicBookingRequest {
   propertyName?: string;
   arrival?: string;
   departure?: string;
-  rooms?: { roomName: string; adults: number; children: number; childAges: number[] }[];
+  rooms?: { roomTypeId: string; roomName: string; adults: number; children: number; childAges: number[] }[];
+  ratePlanId?: string;
   ratePlan?: string;
+  cancellationPolicyId?: string;
   cancellationPolicy?: string;
+  extraIds?: string[];
   extras?: string[];
   serviceName?: string;
   providerName?: string;
