@@ -8,6 +8,8 @@ export interface GroupReservationRoomDraft {
   assignedGuestIds: string[];
   payerScope: GroupPayerScope;
   payerId: string;
+  payerName?: string;
+  payerContact?: string;
   ratePlanId?: string;
   quotedAmountMinor?: number;
   currency?: string;
@@ -21,6 +23,8 @@ export interface GroupReservationDraft {
   contactEmail?: string;
   contactPhone?: string;
   payerScope: GroupPayerScope;
+  groupPayerName?: string;
+  groupPayerContact?: string;
   rooms: GroupReservationRoomDraft[];
   source: "direct" | "corporate" | "travelAgent" | "website";
 }
