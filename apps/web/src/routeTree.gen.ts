@@ -25,6 +25,7 @@ import { Route as PlatformControlRouteImport } from './routes/platform-control'
 import { Route as PropertyPortfolioRouteImport } from './routes/property-portfolio'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
+import { Route as RevenueManagementRouteImport } from './routes/revenue-management'
 import { Route as OrganizationStructureRouteImport } from './routes/organization-structure'
 import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as RoomsRouteImport } from './routes/rooms'
@@ -112,6 +113,11 @@ const ReservationsRoute = ReservationsRouteImport.update({
   path: '/reservations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RevenueManagementRoute = RevenueManagementRouteImport.update({
+  id: '/revenue-management',
+  path: '/revenue-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrganizationStructureRoute = OrganizationStructureRouteImport.update({
   id: '/organization-structure',
   path: '/organization-structure',
@@ -144,6 +150,7 @@ const UiStatesRoute = UiStatesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesByTo {
+  '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
@@ -192,6 +200,7 @@ export interface FileRoutesByTo {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesById {
+  '/revenue-management': typeof RevenueManagementRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/operations'
     | '/reports'
     | '/reservations'
+    | '/revenue-management'
     | '/rooms'
     | '/settings'
     | '/ui-states'
@@ -304,6 +314,7 @@ export interface RootRouteChildren {
   OperationsRoute: typeof OperationsRoute
   ReportsRoute: typeof ReportsRoute
   ReservationsRoute: typeof ReservationsRoute
+  RevenueManagementRoute: typeof RevenueManagementRoute
   RoomsRoute: typeof RoomsRoute
   SettingsRoute: typeof SettingsRoute
   UiStatesRoute: typeof UiStatesRoute
@@ -402,6 +413,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReservationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/revenue-management': {
+      id: '/revenue-management'
+      path: '/revenue-management'
+      fullPath: '/revenue-management'
+      preLoaderRoute: typeof RevenueManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rooms': {
       id: '/rooms'
       path: '/rooms'
@@ -488,6 +506,7 @@ const rootRouteChildren: RootRouteChildren = {
   OperationsRoute: OperationsRoute,
   ReportsRoute: ReportsRoute,
   ReservationsRoute: ReservationsRoute,
+  RevenueManagementRoute: RevenueManagementRoute,
   RoomsRoute: RoomsRoute,
   SettingsRoute: SettingsRoute,
   UiStatesRoute: UiStatesRoute,
