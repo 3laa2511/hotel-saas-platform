@@ -123,7 +123,7 @@ function BookingPage() {
       paymentPreference: payment, specialRequests: requests.trim(),
     } : {
       kind: "service", guestName: guestName.trim(), email: email.trim(), phone: phone.trim(), destination,
-      serviceName: service[locale], providerName: provider?.name[locale], serviceDate, serviceTime, participants,
+      serviceName: service[locale], ...(provider ? { providerName: provider.name[locale] } : {}), serviceDate, serviceTime, participants,
       paymentPreference: payment, specialRequests: requests.trim(),
     });
     setNotice(ar ? "تم إرسال طلب تجريبي إلى قائمة الحجوزات الداخلية. رقم الطلب: " + requestId + " — لا يوجد حجز مؤكد أو تحصيل." : "Demo request sent to the internal reservations queue. Reference: " + requestId + " — no reservation or payment was confirmed.");
