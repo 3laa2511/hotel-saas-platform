@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
 import { buildGroupReservationDraft, type GroupPayerScope } from "@/fixtures/group-reservation";
+import { findGuestNameDuplicateCandidates } from "@/fixtures/guest-identity-review";
 import { planGroupRoomAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 
 interface RoomTypeOption { id: string; label: string; maxOccupancy: number }
@@ -52,6 +53,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [reviewed, setReviewed] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
+  const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
   const roomTypeInputs = useMemo(() => roomTypes.map(({ id, maxOccupancy }) => ({ id, maxOccupancy })), [roomTypes]);
   const allocation = useMemo(() => planGroupRoomAllocation({
@@ -59,7 +61,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     arrival, departure, reservations, roomStates, roomTypes: roomTypeInputs,
   }), [rooms, arrival, departure, reservations, roomStates, roomTypeInputs]);
   const totalGuests = rooms.reduce((sum, room) => sum + room.adults + room.children, 0);
-  const invalidate = () => { setReviewed(false); setDraftSummary(null); setDraftError(""); };
+  const invalidate = () => { setReviewed(false); setDraftSummary(null); setDraftError(""); setDistinctNameConfirmations(new Set()); };
   const updateRoom = (id: number, patch: Partial<RoomLine>) => {
     setRooms((current) => current.map((room) => {
       if (room.id !== id) return room;
@@ -83,12 +85,19 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const validHeader = Boolean(groupName.trim() && contactName.trim() && propertyId && rooms.length);
   const allocationReady = validHeader && allocation.ok;
   const allGuestsNamed = rooms.every((room) => room.guests.length === room.adults + room.children && room.guests.every((name) => name.trim()));
+  const duplicateNameCandidates = useMemo(() => findGuestNameDuplicateCandidates(
+    rooms.flatMap((room, roomIndex) => room.guests.map((displayName, guestIndex) => ({
+      roomId: room.id, roomNumber: roomIndex + 1, guestIndex, displayName,
+    }))),
+  ), [rooms]);
+  const duplicateNamesReviewed = duplicateNameCandidates.every((candidate) => distinctNameConfirmations.has(candidate.key));
   const payerReady = payerScope === "group"
     ? Boolean(groupPayerName.trim() && groupPayerContact.trim())
     : rooms.every((room) => room.payerMode === "guest" ? room.guests.some((name) => name.trim()) : Boolean(room.externalPayer.trim()));
   const reviewGroup = () => {
     setDraftError("");
     if (!allGuestsNamed) { setDraftError(ar ? "أدخل أسماء جميع النزلاء أولًا." : "Enter every guest name first."); setReviewed(false); return; }
+    if (!duplicateNamesReviewed) { setDraftError(ar ? "راجع الأسماء المتشابهة وأكد أنها لأشخاص مختلفين قبل المتابعة." : "Review matching names and confirm they belong to different people before continuing."); setReviewed(false); return; }
     if (!payerReady) { setDraftError(ar ? "أكمل بيانات جهة السداد المطلوبة." : "Complete the required payer details."); setReviewed(false); return; }
     const roomDrafts = rooms.map((room) => {
       const assignedGuests = room.guests.map((displayName, index) => ({
@@ -154,7 +163,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     });
     setReviewed(true);
   };
-  const canReview = allocationReady && allGuestsNamed && payerReady;
+  const canReview = allocationReady && allGuestsNamed && payerReady && duplicateNamesReviewed;
 
   return <section className="overflow-hidden rounded-xl border bg-card">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
@@ -210,6 +219,28 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
           </label>}
         </div>}
       </article>)}
+      {duplicateNameCandidates.length > 0 && <div className="mx-4 mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+        <p className="text-xs font-semibold">{ar ? "مراجعة أسماء متشابهة" : "Matching names need review"}</p>
+        <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{ar ? "التطابق في الاسم مجرد تنبيه للمراجعة، وليس دليلًا أن النزلاء نفس الشخص. لا يتم دمج أي ملفات." : "A matching name is only a review signal, not proof that guests are the same person. No profiles are merged."}</p>
+        <div className="mt-3 space-y-3">
+          {duplicateNameCandidates.map((candidate) => <label key={candidate.key} className="flex items-start gap-2 rounded-md border bg-background p-2.5 text-xs">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={distinctNameConfirmations.has(candidate.key)} onChange={(event) => {
+              setDistinctNameConfirmations((current) => {
+                const next = new Set(current);
+                if (event.target.checked) next.add(candidate.key);
+                else next.delete(candidate.key);
+                return next;
+              });
+              setReviewed(false); setDraftSummary(null); setDraftError("");
+            }} />
+            <span className="min-w-0">
+              <strong>{candidate.displayName}</strong>
+              <span className="mt-1 block text-muted-foreground">{candidate.entries.map((entry) => (ar ? "الغرفة " : "Room ") + entry.roomNumber + " · " + (ar ? (entry.guestIndex < (rooms.find((room) => room.id === entry.roomId)?.adults ?? 0) ? "بالغ" : "طفل") : (entry.guestIndex < (rooms.find((room) => room.id === entry.roomId)?.adults ?? 0) ? "Adult" : "Child"))).join(" / ")}</span>
+              <span className="mt-1 block">{ar ? "أؤكد بعد المراجعة أن هذه أسماء لأشخاص مختلفين." : "I confirm after review that these names belong to different people."}</span>
+            </span>
+          </label>)}
+        </div>
+      </div>}
       <button type="button" onClick={addRoom} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-sm font-medium hover:bg-muted/40"><Plus className="size-4" />{ar ? "إضافة غرفة للمجموعة" : "Add room to group"}</button>
     </div>
     <div className="mx-4 mb-4 rounded-lg border p-3">
