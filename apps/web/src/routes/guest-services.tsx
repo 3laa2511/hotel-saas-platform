@@ -24,7 +24,7 @@ const labels = {
 const deptLabel = (dept: GuestServiceDepartment, ar: boolean) => GUEST_SERVICE_TEAM.find((x) => x.id === dept)?.label[ar ? "ar" : "en"] ?? dept;
 function GuestServicesPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
+  const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const [requests, setRequests] = useState(() => createGuestServiceFixture(propertyId));
   const [view, setView] = useState<View>(workspace === "guest" ? "guest" : "inbox");
@@ -39,7 +39,7 @@ function GuestServicesPage() {
   const [notice, setNotice] = useState("");
   useEffect(() => { setRequests(createGuestServiceFixture(propertyId)); setSelectedId("GS-26045"); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
-  const allowed = canAccess("guestServices") && (workspace === "property" || workspace === "guest");
+  const allowed = canAccess("guestServices") && ["company", "property", "guest"].includes(workspace);
   const selected = requests.find((item) => item.id === selectedId);
   const visible = useMemo(() => requests.filter((item) =>
     (filter === "all" || item.status === filter) &&
@@ -89,7 +89,7 @@ function GuestServicesPage() {
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "قائمة الطلبات" : "Request queue"}</h2><p className="text-xs text-muted-foreground">{ar ? "طلبات حسب الفندق والقسم والحالة." : "Requests scoped to the selected property and department."}</p></div><div className="relative w-full sm:w-56"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "بحث بالطلب أو النزيل..." : "Search requests or guests..."} className="ps-9"/></div></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "قائمة الطلبات" : "Request queue"}</h2><p className="text-xs text-muted-foreground">{ar ? "طلبات حسب الفندق والقسم والحالة." : "Requests scoped to the selected property and department."} · {property?.name[locale] ?? propertyId}</p></div><div className="relative w-full sm:w-56"><Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "بحث بالطلب أو النزيل..." : "Search requests or guests..."} className="ps-9"/></div></div>
             <div className="mt-4 flex flex-wrap gap-2">{(["all", "submitted", "acknowledged", "inProgress", "waitingForGuest", "completed"] as const).map((value) => <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{value === "all" ? (ar ? "الكل" : "All") : labels[value][ar ? "ar" : "en"]}</Button>)}</div>
             <div className="mt-4 space-y-2">{visible.map((item) => { const sla = guestServiceSlaState(item); return <button key={item.id} onClick={() => setSelectedId(item.id)} className={`w-full rounded-lg border p-3 text-start transition hover:bg-muted/50 ${selectedId === item.id ? "border-primary bg-primary/5" : ""}`}><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{item.service}</span><Badge variant={sla === "overdue" ? "destructive" : sla === "dueSoon" ? "secondary" : "outline"}>{sla === "unconfigured" ? (ar ? "الهدف غير معتمد" : "SLA not configured") : sla === "overdue" ? (ar ? "متأخر" : "Overdue") : sla === "dueSoon" ? (ar ? "قريب الاستحقاق" : "Due soon") : (ar ? "ضمن الهدف" : "On track")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.guestName} · {ar ? "غرفة" : "Room"} {item.roomLabel} · {deptLabel(item.department, ar)}</p><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs">{labels[item.status][ar ? "ar" : "en"]}</span><span className="text-xs text-muted-foreground">{item.assignee ?? (ar ? "غير مسند" : "Unassigned")}</span></div></button>; })}{visible.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد طلبات مطابقة." : "No matching requests."}</p>}</div>
           </section>
