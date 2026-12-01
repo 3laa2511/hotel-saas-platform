@@ -184,4 +184,4 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - No rate plan was activated, no sample price was treated as approved, and no service charge was inferred from the guest-service catalogue. The current pilot rate-plan sample remains draft, so no room-night charge is eligible until a published plan is explicitly configured.
 - Folio close/reopen/settlement lifecycle remains intentionally untouched because the business rules and authorization policy are not yet approved. Payment status remains separate from checkout.
 - Preview only: source-reference checks are in-memory and are not a substitute for database unique constraints or transactional idempotency.
-- GitHub Actions validation is running for this slice; record the completed run and result after it finishes.
+- GitHub Actions run 46582169234 completed successfully on commit 93d93d31acc1ad50e5434924896ca377a5dcde7a: lint, typecheck, unit tests, and production build passed.
