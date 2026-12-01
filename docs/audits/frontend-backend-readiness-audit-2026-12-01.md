@@ -307,3 +307,14 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Not yet integrated: Guest Services requests and complaints, housekeeping defects → maintenance work-order creation, and write-through synchronization of assignment/status changes. These require explicit mappings and lifecycle ownership rules; no duplicate task authority is being introduced.
 - Verification on the latest code commit: GitHub Actions run 46592845746 completed with Lint, Typecheck, Unit Tests (28 files / 166 tests) and Production Build all successful. Lint reports 12 warnings and 0 errors.
 - This remains frontend-only preview behavior. No backend, database, deployment or production data was changed.
+
+
+## Progress update — shared guest operations lifecycle preview
+
+- Added a property-scoped `GuestOperationsPreviewProvider` as the shared in-memory source for Guest Services requests and guest complaints.
+- Guest Services now reads and writes requests/complaints through that shared provider rather than route-local state. The unified My Work projections consume the same live collections, so request creation and lifecycle changes made in Guest Services are reflected in the employee inbox during the same app session.
+- The provider is scoped inside the selected workspace/property context. Changing property resets the preview collections to that property's supported fixture; the existing pilot-only data is not copied into other properties.
+- Stable source projection IDs are retained for guest requests and complaints (`SOURCE-GS-*` and `SOURCE-GC-*`). The original Guest Services module remains authoritative for status transitions, evidence, guest visibility, complaint recovery and closure.
+- My Work remains read-only for projected domain records. Staff use the source module to perform transitions; this avoids two independent status writers until explicit command/service boundaries are introduced.
+- This is same-session frontend preview synchronization only. It does not provide persistence across reloads, server authorization, multi-user real-time updates, notifications or durable audit history.
+- No backend, database, production data or deployment changes were made.
