@@ -222,3 +222,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 
 - Planned module blueprints are surfaced through the existing developer-reference route using `/ui-states?module=<moduleKey>`; this avoids introducing a second generic route and keeps the route tree generated from the existing file-route configuration.
 - The `catalogue` navigation flag identifies planned entries. They are linked from desktop sidebar, mobile navigation and global search while retaining the visible `Soon` status.
+
+## Progress update — connected planned-module navigation and CI evidence
+
+- Added explicit cross-module relationships for all 22 planned modules. Their blueprint pages now link to related modules that the current preview role can access; the links are navigation hints only and do not grant permissions.
+- Added automated coverage asserting that every planned module has a blueprint, bilingual content, and valid related-module keys.
+- Latest source validation: GitHub Actions run `46585337593` for commit `a25e8f48` completed successfully across lint, typecheck, unit tests, and production build.
+- The previous intermediate run `46585240022` failed typecheck because the related-module lookup did not narrow optional values. This was corrected with an explicit type guard; the final run above is green.
+- Remaining status: planned modules have scoped frontend blueprints and cross-links, not complete operational forms or live transactions. Backend readiness still requires the P0 vertical slices, shared service adapters/contracts, authorization, persistence, and E2E coverage.
