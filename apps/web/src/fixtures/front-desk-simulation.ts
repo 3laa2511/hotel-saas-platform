@@ -1,4 +1,5 @@
 import type { RoomMaintenance, RoomOccupancy, RoomHousekeeping } from "@/fixtures/property-catalog";
+import type { StayReservation } from "@/fixtures/stay-operations";
 
 export type FrontDeskSampleStay = {
   id: string;
@@ -30,4 +31,14 @@ export function getReadySampleRooms<T extends FrontDeskRoomState>(rooms: readonl
 
 export function canPrepareCheckIn(input: { reservationConfirmed: boolean; roomReady: boolean; identityReviewed: boolean }): boolean {
   return input.reservationConfirmed && input.roomReady && input.identityReviewed;
+}
+
+export type FrontDeskQueue = "arrivals" | "in_house" | "departures";
+export function getFrontDeskQueue(reservations: readonly StayReservation[], queue: FrontDeskQueue, today: string): StayReservation[] {
+  const rows = reservations.filter((reservation) => {
+    if (queue === "arrivals") return reservation.status === "confirmed" && reservation.arrival <= today;
+    if (queue === "in_house") return reservation.status === "checkedIn";
+    return reservation.status === "checkedIn" && reservation.departure <= today;
+  });
+  return [...rows].sort((a, b) => (queue === "departures" ? a.departure.localeCompare(b.departure) : a.arrival.localeCompare(b.arrival)) || a.id.localeCompare(b.id));
 }
