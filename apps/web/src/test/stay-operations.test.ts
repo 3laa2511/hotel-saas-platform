@@ -37,13 +37,6 @@ describe("reservation-to-stay lifecycle", () => {
     expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
     expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
-  it("adapts physical units as the source of truth for stay room states", () => {
-    const structure = createPropertyStructureFixture();
-    const mapped = mapPhysicalUnitsToStayRoomStates(structure.units);
-    expect(mapped.map((room) => room.id)).toEqual(structure.units.map((unit) => unit.id));
-    expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
-    expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
-  });
   it("rejects duplicate conversion of a website request", () => {
     const { reservations, roomStates } = createStayOperationsFixture();
     const request = { id: "WEB-1", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
