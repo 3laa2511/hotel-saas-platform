@@ -239,3 +239,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Corrected the shared engineering service eligibility reference to use the canonical property ID. Display codes remain display codes and are not interchangeable with entity IDs.
 - Added regression checks that local departments, employee property links, department links, property-scoped role assignments, and shared-service eligibility all resolve against the same fixture entity sets.
 - This is a frontend fixture-integrity correction only. Preview role assignments remain non-authoritative; no authentication, authorization enforcement, persistence, or backend contract has been introduced.
+
+
+## Progress update — property setup reads the shared accommodation source
+
+- Replaced the property setup page's direct imports of static sample buildings and room types with the active property's `PropertyAccommodationPreviewProvider` structure.
+- Property setup now derives its building list, floor details, accommodation categories, unit counts, and profile preview from the same property-scoped in-memory source used by accommodation setup and the booking catalogue.
+- The screen remains read-only. It does not imply that profile settings, currency, timezone, or operating times have been approved or persisted; those values remain illustrative pending a reviewed property-master-data workflow.
+- Properties without an operational accommodation preview continue to receive an explicit empty state rather than borrowing the pilot property's data.
+- This narrows one confirmed cross-screen duplication gap. The portfolio editor and commercial configuration still require a canonical shared property master service and are not considered unified by this change.
