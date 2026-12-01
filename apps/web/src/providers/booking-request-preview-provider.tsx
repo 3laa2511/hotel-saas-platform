@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { canTransitionPublicBookingRequest } from "@/fixtures/booking-request-workflow";
 
 export type PublicBookingRequestStatus = "new" | "reviewing" | "converted" | "declined";
 export interface PublicBookingRequest {
@@ -43,7 +44,7 @@ export function BookingRequestPreviewProvider({ children }: { children: ReactNod
       setRequests((current) => [{ ...request, id, createdAt: new Date().toISOString(), status: "new" }, ...current]);
       return id;
     },
-    updateRequestStatus: (id, status) => setRequests((current) => current.map((request) => request.id === id ? { ...request, status } : request)),
+    updateRequestStatus: (id, status) => setRequests((current) => current.map((request) => request.id === id && canTransitionPublicBookingRequest(request.status, status) ? { ...request, status } : request)),
   }), [requests]);
   return <BookingRequestContext.Provider value={value}>{children}</BookingRequestContext.Provider>;
 }
