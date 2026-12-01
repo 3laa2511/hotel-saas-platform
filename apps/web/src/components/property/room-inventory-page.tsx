@@ -8,6 +8,9 @@ import { sampleBuildings, sampleRoomTypes, sampleRooms, type RoomOccupancy } fro
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { PhysicalInventoryWorkflow } from "@/components/property/physical-inventory-workflow";
+import { createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
+import { initialVerificationRound } from "@/fixtures/physical-inventory";
+import { evaluateRoomReleaseGate } from "@/fixtures/room-release-gate";
 
 type Filter = "all" | RoomOccupancy;
 
@@ -49,6 +52,23 @@ export function RoomInventoryPage() {
     const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
     return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   });
+  const housekeepingTasks = createHousekeepingFixture().tasks;
+  const roomReadiness = filteredRooms.map((room) => {
+    const task = housekeepingTasks.find((item) => item.roomId === room.id && (item.type === "departureClean" || item.type === "arrivalPrep"));
+    const findings = initialVerificationRound.observations.filter((item) => item.roomId === room.id && !["closed", "accepted_exception"].includes(item.status));
+    const approvedInventory = ["approved", "conditionally_accepted"].includes(initialVerificationRound.status) && initialVerificationRound.rooms.includes(room.id);
+    return { room, gate: evaluateRoomReleaseGate({ occupancy: room.occupancy, housekeeping: room.housekeeping, inspectionPassed: task?.status === "passed", maintenance: room.maintenance, inventoryApproved: approvedInventory, unresolvedInventoryFindings: findings.length, criticalFindings: findings.filter((item) => item.severity === "critical").length, doNotDisturb: task?.dnd ?? false }) };
+  });
+  const blockerText = (code: string) => {
+    const labels: Record<string, string> = {
+      room_occupied: ar ? "الغرفة مشغولة" : "Room is occupied", room_blocked: ar ? "الغرفة محجوبة" : "Room is blocked",
+      housekeeping_not_clean: ar ? "النظافة غير مكتملة" : "Housekeeping is not clean", inspection_not_passed: ar ? "فحص المشرف لم يجتز" : "Supervisor inspection not passed",
+      maintenance_not_clear: ar ? "يوجد حظر صيانة" : "Maintenance is not clear", physical_inventory_not_approved: ar ? "الجرد الفعلي غير معتمد" : "Physical inventory not approved",
+      inventory_findings_unresolved: ar ? "ملاحظات الجرد لم تغلق" : "Inventory findings unresolved", critical_inventory_findings: ar ? "ملاحظة جرد حرجة" : "Critical inventory finding",
+      do_not_disturb_active: ar ? "عدم الإزعاج مفعل" : "Do not disturb is active",
+    };
+    return labels[code] ?? code;
+  };
   const counts = {
     all: sampleRooms.length,
     vacant: sampleRooms.filter((room) => room.occupancy === "vacant").length,
@@ -112,6 +132,10 @@ export function RoomInventoryPage() {
         </div>
       </section>
 
+      <section className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "بوابة جاهزية الغرفة للبيع" : "Room release readiness gate"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تجميع مستقل للإشغال والنظافة والفحص والصيانة واعتماد الجرد." : "Combines occupancy, cleanliness, inspection, maintenance and physical-inventory approval."}</p></div><span className="rounded-md border px-2 py-1 text-xs">{ar ? "تقييم فقط — لا يحرر الغرف" : "Evaluation only — no room release action"}</span></div>
+        <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{roomReadiness.map(({ room, gate }) => <article key={room.id} className="rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><span className="font-semibold text-sm">{ar ? "غرفة" : "Room"} {room.id}</span><span className={"rounded-md px-2 py-1 text-xs " + (gate.releasable ? "bg-emerald-500/10 text-emerald-700" : "bg-amber-500/10 text-amber-700")}>{gate.releasable ? (ar ? "مستوفية للبوابة" : "Gate passed") : (ar ? "ممنوع البيع" : "Do not sell")}</span></div>{gate.blockers.length ? <ul className="mt-2 space-y-1 text-xs text-muted-foreground">{gate.blockers.map((code) => <li key={code}>• {blockerText(code)}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">{ar ? "كل شروط الجاهزية مستوفاة في بيانات المعاينة." : "All readiness conditions pass in the preview data."}</p>}</article>)}</div>
+      </section>
       <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">
         <strong className="font-semibold text-foreground">{ar ? "قاعدة مهمة: " : "Important rule: "}</strong>
         {ar ? "الإشغال يصف علاقة الغرفة بالإقامة والحجوزات، والتدبير يصف النظافة والفحص، والصيانة تصف الأعطال وأوامر العمل. لا يجوز اعتبار الغرفة جاهزة للبيع لمجرد أنها شاغرة؛ يلزم أيضًا استيفاء حالة النظافة والفحص وعدم وجود حظر صيانة." : "Occupancy describes the room's stay/reservation state; housekeeping describes cleanliness and inspection; maintenance describes faults and work orders. A vacant room is not automatically sellable: housekeeping readiness and maintenance clearance must also pass."}
