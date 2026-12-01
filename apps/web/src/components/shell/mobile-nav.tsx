@@ -14,6 +14,7 @@ import { getModule, getModuleByPath, type ModuleDefinition, type ModulePath } fr
 import { cn } from "@/lib/utils";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import type { ModuleKey } from "@/types";
 
 import { useVisibleModules } from "./use-visible-modules";
 
@@ -27,7 +28,8 @@ export function MobileNav() {
   const modules = useVisibleModules();
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeKey = getModuleByPath(pathname)?.key;
+  const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/module-catalogue" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
   const primary = ROLE_MOBILE_PRIMARY[previewRole]
     .map(getModule)
     .filter((module): module is ModuleDefinition & { to: ModulePath } => module.to !== undefined);
