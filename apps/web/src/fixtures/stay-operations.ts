@@ -5,6 +5,7 @@ import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
+import type { ReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
 export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
@@ -22,7 +23,7 @@ export interface StayReservation {
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
-  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; selectedRatePlanId?: string; events: StayEvent[];
+  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {

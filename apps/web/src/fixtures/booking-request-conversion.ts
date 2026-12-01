@@ -1,6 +1,8 @@
 import { createEmptyFolioForReservation, type FolioRecord } from "@/fixtures/folio-simulation";
 import { validatePublicStayRequestAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import type { PublicBookingRequest } from "@/providers/booking-request-preview-provider";
+import type { RatePlanDraft } from "@/fixtures/revenue-management";
+import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type PublicBookingConversionResult =
   | { ok: true; reservation: StayReservation; folio: FolioRecord }
@@ -13,8 +15,8 @@ export function buildPublicBookingConversion(input: {
   currency: string;
   reservations: readonly StayReservation[];
   roomStates: readonly StayRoomState[];
-  roomTypes: readonly { id: string; maxOccupancy: number }[];
-  publishedRatePlanIds?: readonly string[];
+  roomTypes: readonly { id: string; maxOccupancy: number; baseOccupancy?: number }[];
+  ratePlans?: readonly RatePlanDraft[];
   now?: string;
 }): PublicBookingConversionResult {
   const { request, propertyId, currency, reservations, roomStates, roomTypes } = input;
@@ -35,6 +37,18 @@ export function buildPublicBookingConversion(input: {
   const guestCount = requestedRoom.adults + requestedRoom.children;
   const reservationId = "RSV-WEB-" + request.id.replace(/[^a-zA-Z0-9-]/g, "-");
   const at = input.now ?? new Date().toISOString();
+  const requestedPlan = request.roomRatePlans?.length === 1
+    ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
+    : undefined;
+  const roomType = roomTypes.find((item) => item.id === requestedRoom.roomTypeId);
+  const rateSnapshot = requestedPlan && roomType?.baseOccupancy
+    ? buildReservationRateSnapshot({
+        propertyId, propertyCurrency: currency, roomTypeId: requestedRoom.roomTypeId,
+        arrival: request.arrival!, departure: request.departure!, adults: requestedRoom.adults,
+        children: requestedRoom.children, baseOccupancy: roomType.baseOccupancy,
+        ratePlan: requestedPlan, capturedAt: at,
+      })
+    : null;
   const reservation: StayReservation = {
     id: reservationId,
     guestName: request.guestName.trim(),
@@ -55,7 +69,7 @@ export function buildPublicBookingConversion(input: {
     paymentState: "unpaid",
     folioBalance: 0,
     identityReviewed: false,
-    ...(request.roomRatePlans?.length === 1 && input.publishedRatePlanIds?.includes(request.roomRatePlans[0]!.ratePlanId) ? { selectedRatePlanId: request.roomRatePlans[0]!.ratePlanId } : {}),
+    ...(rateSnapshot ? { selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot } : {}),
     events: [{ id: "EV-" + request.id, at, action: "Public website request converted to an inquiry reservation — no confirmation or payment recorded" }],
   };
   const folio = createEmptyFolioForReservation({

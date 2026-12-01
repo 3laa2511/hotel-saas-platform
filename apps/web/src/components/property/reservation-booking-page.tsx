@@ -62,8 +62,8 @@ export function ReservationBookingPage() {
       request, propertyId, currency: property?.currency ?? "",
       reservations,
       roomStates: roomStates.filter((room) => !room.releaseBlocked),
-      roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy })),
-      publishedRatePlanIds: ratePlans.filter((plan) => plan.propertyId === propertyId && plan.status === "published" && plan.roomTypeId === request.rooms?.[0]?.roomTypeId && Boolean(request.arrival && request.departure && ratePlanCoversStay(plan, request.arrival, request.departure))).map((plan) => plan.id),
+      roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy, baseOccupancy: room.baseOccupancy })),
+      ratePlans,
     });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {

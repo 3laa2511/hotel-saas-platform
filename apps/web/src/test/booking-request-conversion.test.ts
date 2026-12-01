@@ -15,7 +15,7 @@ function request(overrides: Partial<PublicBookingRequest> = {}): PublicBookingRe
 }
 const setup = () => {
   const { reservations, roomStates } = createStayOperationsFixture();
-  return { reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] };
+  return { reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3, baseOccupancy: 2 }] };
 };
 
 describe("public booking request conversion", () => {
@@ -45,6 +45,30 @@ describe("public booking request conversion", () => {
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, reservations: linked })).toEqual({ ok: false, reason: "already_converted" });
     expect(buildPublicBookingConversion({ request: request({ rooms: [request().rooms![0]!, request().rooms![0]!] }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "multi_room" });
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "", ...state })).toEqual({ ok: false, reason: "missing_currency" });
+  });
+  it("captures dated minor-unit prices from a valid published rate plan", () => {
+    const state = setup();
+    const plan = { id: "RATE-PUB-1", propertyId: "demo-pilot-property", name: "Winter published", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "published" as const, createdBy: "revenue.manager", history: [] };
+    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id }] });
+    const result = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan], now: "2026-12-01T12:00:00.000Z" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.reservation.selectedRatePlanId).toBe(plan.id);
+    expect(result.reservation.rateSnapshot).toMatchObject({ currency: "EGP", subtotalPiasters: 250000, capturedAt: "2026-12-01T12:00:00.000Z", nightlyRates: [{ date: "2026-12-04", amountPiasters: 125000 }, { date: "2026-12-05", amountPiasters: 125000 }] });
+    const snapshot = result.reservation.rateSnapshot;
+    const revisedPlan = { ...plan, baseRatePiasters: 999999 };
+    expect(snapshot?.nightlyRates[0]?.amountPiasters).toBe(125000);
+    expect(revisedPlan.baseRatePiasters).not.toBe(snapshot?.nightlyRates[0]?.amountPiasters);
+  });
+  it("does not snapshot unpublished or wrong-currency plans", () => {
+    const state = setup();
+    const plan = { id: "RATE-DRAFT-2", propertyId: "demo-pilot-property", name: "Draft plan", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "draft" as const, createdBy: "revenue.manager", history: [] };
+    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id }] });
+    const draftResult = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan] });
+    expect(draftResult.ok && draftResult.reservation.rateSnapshot).toBeUndefined();
+    const publishedWrongCurrency = { ...plan, status: "published" as const, currency: "USD" };
+    const currencyResult = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [publishedWrongCurrency] });
+    expect(currencyResult.ok && currencyResult.reservation.rateSnapshot).toBeUndefined();
   });
   it("does not record payment merely because the guest selected a payment preference", () => {
     const state = setup();
