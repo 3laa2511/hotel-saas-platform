@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, ClipboardList, Plus, ShieldCheck, UserRound } from "lucide-react";
+import { AlertCircle, Plus, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +45,6 @@ function MyWorkPage() {
     return manager;
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [propertyTasks, filter, actorId, actor?.departmentId, manager]);
   const eligibleAssignees = staff.filter((item) => item.departmentId === departmentId);
-  const selectedDepartment = STAFF_DEPARTMENTS.find((item) => item.id === departmentId);
   const allowed = canAccess("myWork") && (workspace === "property" || workspace === "employee" || workspace === "company");
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (!actor || !property) return <div className="panel p-6"><p>{ar ? "لا يوجد حساب موظف تجريبي نشط لهذا العقار." : "No active sample staff account is configured for this property."}</p></div>;
