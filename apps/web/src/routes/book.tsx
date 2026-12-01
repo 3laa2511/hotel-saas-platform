@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
+import { listBookableProperties } from "@/services/booking-catalog";
 
 export const Route = createFileRoute("/book")({
   head: () => ({ meta: [{ title: "Discover & book · Hotel Platform" }] }),
@@ -27,12 +28,7 @@ const kinds: Record<Kind, { ar: string; en: string }> = {
   hotel: { ar: "فندق", en: "Hotel" }, resort: { ar: "منتجع", en: "Resort" },
   apartment: { ar: "شقة فندقية", en: "Serviced apartment" }, boutique: { ar: "دار ضيافة / بوتيك", en: "Boutique / guesthouse" },
 };
-const properties = [
-  { id: "p1", name: { ar: "فندق المدينة التجريبي", en: "City Hotel Demo" }, city: { ar: "القاهرة", en: "Cairo" }, kind: "hotel" as Kind, desc: { ar: "إقامة عملية بالقرب من مراكز الأعمال والخدمات", en: "A practical stay near business districts and city services" }, rooms: [{ id: "standard", ar: "غرفة قياسية", en: "Standard room", cap: 2, size: "24 m²" }, { id: "deluxe", ar: "غرفة ديلوكس", en: "Deluxe room", cap: 3, size: "32 m²" }, { id: "suite", ar: "جناح عائلي", en: "Family suite", cap: 4, size: "48 m²" }], amenities: ["Wi-Fi", "Restaurant", "Parking"] },
-  { id: "p2", name: { ar: "منتجع الواحة التجريبي", en: "Oasis Resort Demo" }, city: { ar: "العين السخنة", en: "Ain Sokhna" }, kind: "resort" as Kind, desc: { ar: "تجربة استرخاء مع مرافق ترفيهية وخيارات طعام", en: "A relaxing escape with leisure facilities and dining" }, rooms: [{ id: "garden", ar: "غرفة بإطلالة على الحديقة", en: "Garden view room", cap: 2, size: "30 m²" }, { id: "sea", ar: "غرفة بإطلالة بحرية", en: "Sea view room", cap: 3, size: "34 m²" }, { id: "villa", ar: "فيلا خاصة", en: "Private villa", cap: 6, size: "90 m²" }], amenities: ["Pool", "Spa", "Restaurant"] },
-  { id: "p3", name: { ar: "أجنحة الإقامة التجريبية", en: "Residence Suites Demo" }, city: { ar: "الإسكندرية", en: "Alexandria" }, kind: "apartment" as Kind, desc: { ar: "وحدات مجهزة للإقامات القصيرة والطويلة", en: "Equipped apartments for short and extended stays" }, rooms: [{ id: "studio", ar: "استوديو", en: "Studio", cap: 2, size: "38 m²" }, { id: "one", ar: "شقة غرفة واحدة", en: "One-bedroom apartment", cap: 3, size: "58 m²" }, { id: "two", ar: "شقة غرفتين", en: "Two-bedroom apartment", cap: 5, size: "86 m²" }], amenities: ["Wi-Fi", "Kitchen", "Laundry"] },
-  { id: "p4", name: { ar: "دار الضيافة التجريبية", en: "Boutique Guesthouse Demo" }, city: { ar: "المنصورة", en: "Mansoura" }, kind: "boutique" as Kind, desc: { ar: "إقامة صغيرة بطابع هادئ وخدمة شخصية", en: "A calm small property with a personal service style" }, rooms: [{ id: "classic", ar: "غرفة كلاسيكية", en: "Classic room", cap: 2, size: "20 m²" }, { id: "terrace", ar: "غرفة بتراس", en: "Terrace room", cap: 2, size: "26 m²" }], amenities: ["Wi-Fi", "Breakfast", "Courtyard"] },
-];
+const properties = listBookableProperties();
 const services = [
   { id: "spa", icon: Waves, ar: "سبا وعناية", en: "Spa & wellness", descAr: "جلسات مساج وعناية واسترخاء", descEn: "Massage, treatments and relaxation" },
   { id: "dining", icon: Utensils, ar: "مطاعم وحجز طاولات", en: "Dining & table reservations", descAr: "احجز وجبة أو طاولة داخل الفندق", descEn: "Reserve a meal or table at the property" },
@@ -69,10 +65,10 @@ function BookingPage() {
   const [arrival, setArrival] = useState("2026-12-10");
   const [departure, setDeparture] = useState("2026-12-12");
   const [roomCount, setRoomCount] = useState(1);
-  const [roomGuests, setRoomGuests] = useState<RoomGuestSelection[]>([{ roomId: "standard", adults: 2, children: 0, childAges: [] }]);
+  const [roomGuests, setRoomGuests] = useState<RoomGuestSelection[]>([{ roomId: "RT-STD-K", adults: 2, children: 0, childAges: [] }]);
   const [ratePlanId, setRatePlanId] = useState("roomOnly");
   const [cancellationPolicyId, setCancellationPolicyId] = useState("flexible");
-  const [propertyId, setPropertyId] = useState("p1");
+  const [propertyId, setPropertyId] = useState("demo-pilot-property");
 
   const [serviceId, setServiceId] = useState("spa");
   const [providerId, setProviderId] = useState("sp1");
