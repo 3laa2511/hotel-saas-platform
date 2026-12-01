@@ -407,3 +407,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The builder is pure and does not create inventory holds, reservations, folios, charges or payments.
 - Added tests for valid multi-room drafts, invalid parent/date/group data, occupancy, duplicate guests, missing payer, invalid quote and input immutability.
 - The booking UI still does not expose group creation or conversion; this is a domain-validation foundation only. Physical room assignment, per-room guest profile creation/matching, group-level vs room-level payer settlement rules, and backend transactional persistence remain open.
+
+
+## Progress update — responsive group reservation builder
+
+- Added a responsive multi-room group draft editor to the Reservations workspace, gated to properties with operational preview inventory.
+- The editor supports group name/contact, adding/removing room requests, per-room room type and adult/child counts, group totals, and a complete allocation preview against current property-scoped ready room inventory and existing stay reservations.
+- Allocation is all-or-nothing and reuses the shared group planner; the review action is disabled until header details and all requested rooms validate and can be allocated.
+- The UI explicitly labels itself preview-only and does not create group reservations, folios, charges, payments, or inventory holds. It does not yet collect guest identity lists or payer assignments; those require real guest/payer records and approved settlement policy.
+- Responsive layout uses single-column controls on narrow screens and expands on larger screens. Device/browser E2E and accessibility testing remain outstanding; this code change alone is not evidence of visual QA on a physical phone.
