@@ -11,13 +11,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
 import { countNights } from "@/fixtures/reservation-simulation";
-import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
+import { canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { useBookingRequestPreview, type PublicBookingRequest } from "@/providers/booking-request-preview-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
 
 export const Route = createFileRoute("/stay-operations")({
@@ -29,8 +30,8 @@ function StayOperationsPage() {
   const { locale } = usePreferences();
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
-  const [seed] = useState(createStayOperationsFixture);
-  const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
+  const { reservations, setReservations } = useStayOperationsPreview();
+  const [seed] = useState(() => ({ roomStates: [] as StayRoomState[] }));
   const { folios: allFolios, setFolios } = useFolioPreview();
   const propertyFolios = useMemo(() => allFolios.filter((folio) => folio.propertyId === propertyId), [allFolios, propertyId]);
   const { getStructure, updateStructure } = usePropertyAccommodation();
