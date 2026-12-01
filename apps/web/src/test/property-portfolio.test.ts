@@ -28,6 +28,16 @@ describe("multi-property portfolio fixtures", () => {
     expect(createGuestServiceFixture("PROP-002")).toHaveLength(0);
     expect(createGuestComplaintFixture("PROP-002")).toHaveLength(0);
   });
+  it("exposes each portfolio property master configuration to workspace records", () => {
+    const portfolio = createSamplePortfolio();
+    for (const item of portfolio) {
+      const workspaceProperty = demoProperties.find((property) => property.id === item.id);
+      expect(workspaceProperty?.currency).toBe(item.currency);
+      expect(workspaceProperty?.timeZone).toBe(item.timeZone);
+      expect(workspaceProperty?.accommodationType).toBe(item.accommodationType);
+      expect(workspaceProperty?.status).toBe(item.status);
+    }
+  });
   it("keeps property identity, status, configuration and readiness separate per record", () => {
     const properties = createSamplePortfolio();
     expect(new Set(properties.map((item) => item.code)).size).toBe(properties.length);
