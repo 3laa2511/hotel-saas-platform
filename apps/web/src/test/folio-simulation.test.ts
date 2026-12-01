@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
 
-import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
 
 describe("guest folio calculations", () => {
 
@@ -66,6 +66,10 @@ describe("guest folio calculations", () => {
 
 
 describe("idempotent folio charge posting previews", () => {
+  it("creates stable source references for manual charge audit trails", () => {
+    expect(createManualChargeSourceReference("FOL-1", "CH-004")).toBe("manual-charge:FOL-1:CH-004");
+    expect(createManualChargeSourceReference("FOL-2", "CH-004")).not.toBe(createManualChargeSourceReference("FOL-1", "CH-004"));
+  });
   const emptyFolio = { ...createEmptyFolioForReservation({ propertyId: "PROP-1", reservationId: "RSV-1", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-04" }) };
   const reservation = { id: "RSV-1", propertyId: "PROP-1", status: "checkedIn", arrival: "2026-12-01", departure: "2026-12-04", roomIds: ["A101"] };
 
