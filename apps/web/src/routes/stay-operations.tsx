@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
 import { countNights } from "@/fixtures/reservation-simulation";
-import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
+import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
@@ -106,24 +106,7 @@ function StayOperationsPage() {
     if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxOccupancy || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
     setAvailableSelection(rooms.map((room) => room.id));
   };
-  const preparePublicRequest = (request: PublicBookingRequest) => {
-    setError(""); setNotice("");
-    if (request.kind !== "stay" || !request.rooms?.length) { setError(ar ? "هذا الطلب ليس طلب إقامة مكتملًا." : "This is not a complete stay request."); return; }
-    if (request.status === "converted" || reservations.some((item) => item.sourceRequestId === request.id)) { setError(ar ? "تم تحويل هذا الطلب من قبل." : "This request has already been converted."); return; }
-    if (request.rooms.length !== 1) { setError(ar ? "المعاينة الحالية تدعم تحويل غرفة واحدة فقط لكل طلب؛ الطلب متعدد الغرف يحتاج توزيعًا ومراجعة منفصلين." : "This preview currently converts one room per request; multi-room requests need a separate allocation review."); return; }
-    const requestedRoom = request.rooms[0]!;
-    const category = roomStates.find((room) => room.roomTypeId === requestedRoom.roomTypeId);
-    const roomType = sampleRoomTypes.find((item) => item.id === requestedRoom.roomTypeId);
-    if (!category || !roomType || requestedRoom.adults < 1 || requestedRoom.adults + requestedRoom.children > roomType.maxOccupancy) { setError(ar ? "فئة الغرفة أو السعة المطلوبة غير مطابقة للمخزون." : "Requested room category or guest capacity does not match the inventory."); return; }
-    if (!request.arrival || !request.departure || countNights(request.arrival, request.departure) < 1) { setError(ar ? "تواريخ الإقامة غير مكتملة أو غير صالحة." : "Stay dates are missing or invalid."); return; }
-    const available = findAvailableStayRooms({ roomTypeId: requestedRoom.roomTypeId, arrival: request.arrival, departure: request.departure, count: 1, reservations, roomStates });
-    if (available.length !== 1) { setError(ar ? "لا توجد وحدة فعلية جاهزة ومتاحة لهذه الفترة. لم يتم تحويل الطلب." : "No ready physical unit is available for these dates. The request was not converted."); return; }
-    setSelectedPublicRequestId(request.id); setGuestName(request.guestName); setPhone(request.phone); setPayerName(request.guestName);
-    setPayerKind("guest"); setRoomTypeId(requestedRoom.roomTypeId); setRoomCount("1"); setGuestCount(String(requestedRoom.adults + requestedRoom.children));
-    setArrival(request.arrival); setDeparture(request.departure); setSource("website"); setAvailableSelection(available.map((room) => room.id));
-    setNotice(ar ? "تم تجهيز مسودة تخصيص لوحدة فعلية. راجع الوحدة ثم أنشئ حجزًا مؤقتًا يدويًا." : "A physical-unit allocation draft is ready. Review it, then explicitly create a temporary hold.");
-  };
-  const createBooking = (status: "hold" | "confirmed") => {
+  const preparePublicRequest = (request: PublicBookingRequest) => {\n    setError(""); setNotice("");\n    const allocation = validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: sampleRoomTypes });\n    if (!allocation.ok) {\n      const messages: Record<typeof allocation.reason, [string, string]> = {\n        alreadyConverted: ["تم تحويل هذا الطلب من قبل.", "This request has already been converted."],\n        notStay: ["هذا ليس طلب إقامة مكتملًا.", "This is not a complete stay request."],\n        multiRoom: ["الطلبات متعددة الغرف تحتاج مراجعة وتوزيعًا منفصلين.", "Multi-room requests need a separate allocation review."],\n        invalidDates: ["تواريخ الإقامة غير مكتملة أو غير صالحة.", "Stay dates are missing or invalid."],\n        invalidGuests: ["عدد النزلاء أو سعة فئة الغرفة غير صالح.", "Guest count or room-category capacity is invalid."],\n        categoryMismatch: ["فئة الغرفة المطلوبة غير موجودة ضمن مخزون العقار النشط.", "The requested room category is not in this property's active inventory."],\n        unavailable: ["لا توجد وحدة فعلية جاهزة وبسعة كافية لهذه الفترة.", "No ready physical unit with sufficient capacity is available for these dates."],\n      };\n      setError(messages[allocation.reason][ar ? 0 : 1]); return;\n    }\n    const requestedRoom = request.rooms![0]!;\n    setSelectedPublicRequestId(request.id); setGuestName(request.guestName); setPhone(request.phone);\n    setPayerName(request.guestName); setPayerKind("guest"); setRoomTypeId(requestedRoom.roomTypeId);\n    setRoomCount("1"); setGuestCount(String(requestedRoom.adults + requestedRoom.children));\n    setArrival(request.arrival!); setDeparture(request.departure!); setSource("website");\n    setAvailableSelection([allocation.room.id]);\n    setNotice(ar ? "تم تجهيز تخصيص لوحدة فعلية: " + allocation.room.id + ". راجع البيانات ثم أنشئ حجزًا مؤقتًا يدويًا." : "Physical unit " + allocation.room.id + " is allocated for review. Verify details, then explicitly create a temporary hold.");\n  };\n  const createBooking = (status: "hold" | "confirmed") => {
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !payerName.trim()) return;
     if (selectedPublicRequest && (selectedPublicRequest.status === "converted" || reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id))) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
