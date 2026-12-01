@@ -208,3 +208,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The status is read-only. It does not create a folio, approve a price, or post a charge. Complimentary requests never imply a charge; paid requests remain blocked until explicit pricing approval and fulfilment.
 - Added regression tests for missing folio, property mismatch, reservation mismatch, incomplete service, complimentary treatment, and an existing source reference.
 - Important remaining limitation: guest-service request state is still local to the route and is not shared with the folio posting workflow; current catalogue/portal demo reservation references do not guarantee a matching folio. This change makes that gap visible rather than pretending the workflows are connected.
+
+## Progress update — planned module frontend coverage
+
+- The module catalogue still contains 38 module keys. The 22 entries previously marked `planned` now have a dedicated bilingual frontend blueprint page, reachable from desktop sidebar, mobile primary navigation and the mobile "More" catalogue.
+- Each blueprint defines purpose, work areas, proposed lifecycle, domain records/entities, and integration dependencies. This is a structured scope and data-contract preparation surface, not an operational workflow or a claim that the module is implemented.
+- Added a completeness test that compares every module marked `planned` in navigation against the blueprint catalogue and validates bilingual content for every section.
+- Planned modules remain visibly labelled "Soon" in navigation to preserve delivery status. No fake transactions, rates, approvals, attendance, stock, supplier, safety or guest records are created.
+- This closes the "disabled navigation only" gap for planned modules, but does not close their implementation gap. They still require approved policies, typed service contracts, role/scope validation, persistence, and module-specific E2E tests before being marked partial/preview.
+- The route is shared at `/module-catalogue?module=<moduleKey>`; the underlying module key remains the stable domain identifier.
