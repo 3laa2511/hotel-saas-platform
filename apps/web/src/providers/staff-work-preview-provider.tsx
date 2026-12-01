@@ -2,8 +2,7 @@
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { createStaffWorkFixture, PROPERTY_STAFF, type StaffWorkTask } from "@/fixtures/staff-work";
 import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-source-adapters";
-import { createGuestServiceFixture } from "@/fixtures/guest-services";
-import { createGuestComplaintFixture } from "@/fixtures/guest-complaints";
+import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
@@ -20,8 +19,7 @@ export function StaffWorkPreviewProvider({ children }: { children: ReactNode }) 
   const [activeEmployeeId, setActiveEmployeeId] = useState(() => PROPERTY_STAFF[0]?.employeeId ?? "");
   const { propertyId } = useWorkspace();
   const { housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
-  const guestServiceRequests = useMemo(() => createGuestServiceFixture(propertyId), [propertyId]);
-  const guestComplaints = useMemo(() => createGuestComplaintFixture(propertyId), [propertyId]);
+  const { requests: guestServiceRequests, complaints: guestComplaints } = useGuestOperationsPreview();
   const sourceTasks = useMemo(() => createOperationalStaffTaskProjections({ propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints }), [propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints]);
   const combinedTasks = useMemo(() => [...tasks, ...sourceTasks], [tasks, sourceTasks]);
   const value = useMemo(() => ({ tasks: combinedTasks, setTasks, activeEmployeeId, setActiveEmployeeId }), [combinedTasks, activeEmployeeId]);
