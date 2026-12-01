@@ -398,3 +398,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - This is a deterministic in-memory planning helper only. The current public-request conversion and booking UI still explicitly reject multi-room requests; no group reservation records, group folios, guest-to-room membership, or multi-payer allocation have been implemented.
 - Backend handoff must persist group header, room-level reservation allocations, guest-party membership, payer responsibility, rate-plan selection per room, and folio linkage in one transaction, with idempotency and database-enforced inventory concurrency protection.
 - Browser E2E and responsive verification remain outstanding.
+
+
+## Progress update — group reservation draft domain
+
+- Added a validated group reservation draft model with a parent-level property, group identity, dates, contact and source, plus room-level occupancy, assigned guest references, payer responsibility and optional rate/quote snapshots.
+- Validates required parent details, date range, non-empty room list, occupancy values, duplicate guest assignment across rooms, payer reference, and non-negative safe-integer quote amounts with ISO currency codes.
+- The builder is pure and does not create inventory holds, reservations, folios, charges or payments.
+- Added tests for valid multi-room drafts, invalid parent/date/group data, occupancy, duplicate guests, missing payer, invalid quote and input immutability.
+- The booking UI still does not expose group creation or conversion; this is a domain-validation foundation only. Physical room assignment, per-room guest profile creation/matching, group-level vs room-level payer settlement rules, and backend transactional persistence remain open.
