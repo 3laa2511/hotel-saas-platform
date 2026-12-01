@@ -3,7 +3,7 @@
 - **Audit date:** 2026-12-01
 - **Repository:** `3laa2511/hotel-saas-platform`
 - **Audited branch:** `feat/mvp-foundation`
-- **Audited commit:** `8ff91f8ef3df2f096e7c35de7f0f22677146562b`
+- **Audited commit:** `c904bb112c00807a19e3f35c2a8e7b8421f9b782`
 - **Product baseline:** approved decision catalogue `docs/decisions/0001–0130` and `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
 - **Scope:** frontend coverage only. No backend implementation, database integration, production migration, deployment, or live hotel operation is authorized by this audit.
 
@@ -25,10 +25,10 @@ Repository inventory at the audited commit:
 
 | Evidence | Observed |
 |---|---:|
-| Total Git tree entries | 396 |
-| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 171 |
-| File-based route modules | 22 |
-| Automated frontend test files | 15 |
+| Total Git tree entries | 407 |
+| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 182 |
+| File-based route modules | 24 |
+| Automated frontend test files | 19 |
 | Decision markdown files | 130 |
 | Unique decision numbers represented | 129 |
 | Backend/API/database/migration source paths | 0 |
@@ -576,3 +576,48 @@ Limitations and deliberate boundaries:
 7. Decision catalogue integrity: duplicate 0009 and missing 0115 remain unresolved.
 
 The backend handoff remains blocked until the bounded Pilot MVP frontend and acceptance contract are reviewed and explicitly approved by the product owner. This update does not authorize backend, database, production integration or deployment.
+
+
+## 14. Verified branch delta — 2026-12-01
+
+This addendum supersedes the older route/module observations above where explicitly noted. It was checked against branch `feat/mvp-foundation` at commit `c904bb112c00807a19e3f35c2a8e7b8421f9b782`, not the earlier audited commit.
+
+### 14.1 Newly verified frontend coverage
+
+- **Physical room inventory & condition verification (decisions 0116–0118):** a dedicated room-by-room verification preview exists with a canonical catalogue reference and domain ownership, expected-versus-observed outcomes, condition grades, quantity variance, discrepancy severity/notes, departmental referral, re-verification, independent approval, and local event history. Evidence is reference-only: photo upload/storage and authoritative linked work orders/stock/linen movements are not implemented. This does not certify safety or release rooms for sale.
+- **Revenue & rate management (decision 0024):** a new `/revenue-management` route and role-aware navigation entry now provide local rate-plan authoring, accommodation category, effective dates, integer-piaster price entry, minimum/maximum stay, close-to-arrival/departure, stop-sell, refundable flag, cancellation deadline, deposit amount, independent approval and publication-preview states, and a stay-restriction simulator. No prices, taxes, fees, deposits, or cancellation policies are pre-approved or assumed. This remains a local UI preview, not a live rate service.
+- **Route registration:** TanStack route type declarations include `/revenue-management`; the route is present in desktop navigation, global module catalogue, and mobile navigation via the shared module registry.
+
+### 14.2 Current quality evidence
+
+GitHub Actions workflow run [46553661095](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46553661095) completed successfully for the exact audited commit above:
+- Lint: passed (existing warnings only).
+- TypeScript typecheck: passed.
+- Unit tests: 20 test files, 96 tests passed.
+- Production build: passed.
+
+### 14.3 Remaining rate-management gaps before API contract freeze
+
+The new screen is not full decision-0024 coverage. Still required in the frontend before the corresponding backend contract is frozen:
+- Date-by-date and seasonal rate calendar with weekday/special-date/holiday overrides.
+- Occupancy-based rates, extra-person/extra-bed supplements, child pricing, and package entitlements.
+- Versioned tax, service-charge, and fee policy display with explicit jurisdiction approval.
+- Promotions, eligibility, usage limits, combinability, discount reason codes and approval thresholds.
+- Corporate/agency account contracts, negotiated rates, blackout dates, allotments and billing terms.
+- Distribution-channel configuration and commission/fee schedules; OTA/channel manager integration remains deferred.
+- ADR, RevPAR, pickup, pace, forecast, budget comparison and their governed KPI definitions.
+- Full rate-plan change comparison, scheduled activation, rollback, approval matrix, and audit diff.
+- Guest-facing quote/booking review showing the accepted price/conditions snapshot and how it flows into the folio.
+
+### 14.4 Backend handoff remains blocked
+
+This commit improves frontend coverage but does not satisfy the master frontend gate. The platform still has no backend/API/database/migration source paths, no authenticated server authorization, and no persistent business transactions. The overall verdict remains `FRONTEND_FOUNDATION_PARTIAL — MASTER COVERAGE GAPS OPEN`.
+
+The next MVP frontend slices should connect:
+1. Reservation and rate rules into one quote/availability/booking-review journey (including taxes/fees as configurable policies, without inventing values).
+2. Housekeeping, physical inventory findings, maintenance defects and room readiness into one controlled operational journey.
+3. Guest portal request creation through departmental queues, SLA, escalation, completion evidence and guest communication.
+4. Folio/cashier acceptance across partial/split tenders, third-party payer, transfer verification, reversals, drawer variance and handover.
+5. Active-property context and role-scope behavior across every workspace, then browser E2E, responsive and accessibility verification.
+
+Do not start backend implementation until these pilot journeys, state machines, validations, error cases, role/scope matrix, and API contracts are reviewed and explicitly approved. Production migration, production database integration, deployment and live hotel operations remain separate approvals.
