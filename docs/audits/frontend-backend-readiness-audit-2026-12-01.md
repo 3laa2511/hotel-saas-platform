@@ -551,3 +551,12 @@ This remains preview-only: Guest Directory records and reservation profile refer
 - CI run `46713811543` passed Lint, Typecheck, Unit Tests and Production Build on commit `26eabaa9c2a1ea25c3b9de5134d4d259e190d125`.
 
 The data-access boundary remains an open architecture task: `apps/web/src/services/README.md` says screens/components must not import fixtures directly, while several routes/components still do. Audit and migrate those consumers incrementally behind typed services before API integration.
+
+### Service-boundary migration started — Reports
+
+- Moved report snapshot assembly behind `apps/web/src/services/reports.ts`, with typed input/output, a property/date-scoped TanStack Query key, and a fixture-backed service implementation.
+- `/reports` now consumes the service through `useQuery`, respects the reports permission before fetching, and has explicit pending/error/no-data states instead of calling fixture builders directly.
+- Added tests for pilot report snapshot output and empty results for a non-pilot property.
+- CI run `46714292563` passed Lint, Typecheck, Unit Tests and Production Build on commit `324fde11bacb2b77e1edfa6f53c49506b3cd3c52`.
+
+This is the first targeted service-boundary migration, not proof that the entire app complies. Continue auditing and moving other high-impact route/component data access behind typed services; preserve property scope and sample provenance in every adapter.

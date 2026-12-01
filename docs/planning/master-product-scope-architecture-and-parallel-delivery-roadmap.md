@@ -698,3 +698,9 @@ The change is covered by a model-level test and GitHub Actions runs `46712804573
 The `/operations` route has been converted from a static illustrative dashboard with hardcoded rooms, reservations and balances into a responsive navigation hub linking to the live shared-preview workspaces for Rooms, Reservations, Front Desk, Folios, Housekeeping and Maintenance. The duplicate sample KPIs were removed to avoid presenting a second, disconnected source of operational truth. GitHub Actions run `46713811543` passed all four frontend checks.
 
 **Remaining architecture gate:** the services README establishes a strict rule that screens/components do not import fixtures directly. Several current routes/components still violate that boundary. Continue migrating the high-impact workflows behind typed service adapters before backend integration.
+
+### Implemented closure checkpoint — Reports moved behind a typed service
+
+The Reports route now loads its property/date-scoped snapshot through `services/reports.ts` and TanStack Query. It no longer imports reporting fixture builders directly; the service owns the fixture-backed implementation and exposes a typed promise/query contract. The route respects permission state and distinguishes pending, error and no-data outcomes. Tests cover pilot output and non-pilot empty state. GitHub Actions run `46714292563` passed all four frontend checks.
+
+**Remaining service-boundary work:** this is one migrated route only. Continue moving room, reservation, cashier, housekeeping, maintenance, people and reporting consumers behind typed services before API integration.
