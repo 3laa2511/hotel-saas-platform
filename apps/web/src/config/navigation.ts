@@ -58,7 +58,8 @@ export type ModulePath =
   | "/platform-control"
   | "/company-lifecycle"
   | "/organization-structure"
-  | "/people-access";
+  | "/people-access"
+  | "/module-catalogue";
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", workspaces: ["platform", "company", "property", "employee", "guest", "owner"], status: "preview" },
@@ -66,10 +67,10 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "companyPortfolio", to: "/company-lifecycle", icon: Building2, group: "company", workspaces: ["platform", "company", "owner"], status: "preview" },
   { key: "peopleAccess", to: "/people-access", icon: Users, group: "company", workspaces: ["platform", "company"], status: "preview" },
   { key: "centralDepartments", to: "/organization-structure", icon: Network, group: "company", workspaces: ["company"], status: "preview" },
-  { key: "approvals", icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
+  { key: "approvals", to: "/module-catalogue", icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
   { key: "hr", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
-  { key: "attendance", icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
-  { key: "scheduling", icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
+  { key: "attendance", to: "/module-catalogue", icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
+  { key: "scheduling", to: "/module-catalogue", icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
   { key: "reservations", to: "/reservations", icon: CalendarRange, group: "operations", workspaces: ["company", "property", "guest"], status: "preview" },
   { key: "frontDesk", to: "/front-desk", icon: UserRoundCheck, group: "operations", workspaces: ["company", "property"], status: "preview" },
   { key: "rooms", to: "/rooms", icon: BedDouble, group: "operations", workspaces: ["company", "property"], status: "preview" },
@@ -79,26 +80,26 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", workspaces: ["company", "property", "guest"], status: "preview" },
   { key: "reports", to: "/reports", icon: Activity, group: "finance", workspaces: ["platform", "company", "property", "owner"], status: "partial" },
   { key: "settings", to: "/settings", icon: Settings2, group: "governance", workspaces: ["platform", "company", "property"], status: "partial" },
-  { key: "procurement", icon: BookOpenCheck, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
-  { key: "inventory", icon: Warehouse, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
-  { key: "foodBeverage", icon: Package, group: "operations", workspaces: ["property"], status: "planned" },
+  { key: "procurement", to: "/module-catalogue", icon: BookOpenCheck, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
+  { key: "inventory", to: "/module-catalogue", icon: Warehouse, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
+  { key: "foodBeverage", to: "/module-catalogue", icon: Package, group: "operations", workspaces: ["property"], status: "planned" },
   { key: "revenueManagement", to: "/revenue-management", icon: BadgePercent, group: "finance", workspaces: ["company", "property"], status: "partial" },
-  { key: "groupBookings", icon: Hotel, group: "operations", workspaces: ["company", "property"], status: "planned" },
-  { key: "guestPortal", icon: KeyRound, group: "guest", workspaces: ["guest"], status: "planned" },
-  { key: "guestMessaging", icon: Headset, group: "guest", workspaces: ["guest", "property"], status: "planned" },
-  { key: "loyalty", icon: BadgePercent, group: "guest", workspaces: ["guest", "company", "property"], status: "planned" },
-  { key: "ownerReports", icon: FileText, group: "finance", workspaces: ["owner"], status: "planned" },
-  { key: "auditCompliance", icon: ShieldCheck, group: "governance", workspaces: ["platform", "company"], status: "planned" },
-  { key: "integrations", icon: Network, group: "governance", workspaces: ["platform", "company"], status: "planned" },
-  { key: "analytics", icon: Gauge, group: "finance", workspaces: ["company", "property", "owner"], status: "planned" },
-  { key: "assetsFacilities", icon: Warehouse, group: "operations", workspaces: ["company", "property"], status: "planned" },
-  { key: "safety", icon: LockKeyhole, group: "governance", workspaces: ["company", "property"], status: "planned" },
-  { key: "sustainability", icon: Activity, group: "governance", workspaces: ["company", "property"], status: "planned" },
-  { key: "vendorManagement", icon: Handshake, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
-  { key: "directBooking", icon: Hotel, group: "guest", workspaces: ["company", "property"], status: "planned" },
-  { key: "contactCenter", icon: Headset, group: "guest", workspaces: ["company", "property"], status: "planned" },
-  { key: "privacy", icon: ShieldCheck, group: "governance", workspaces: ["platform", "company", "guest"], status: "planned" },
-  { key: "documents", icon: FileCheck2, group: "company", workspaces: ["company", "property", "employee", "owner"], status: "planned" },
+  { key: "groupBookings", to: "/module-catalogue", icon: Hotel, group: "operations", workspaces: ["company", "property"], status: "planned" },
+  { key: "guestPortal", to: "/module-catalogue", icon: KeyRound, group: "guest", workspaces: ["guest"], status: "planned" },
+  { key: "guestMessaging", to: "/module-catalogue", icon: Headset, group: "guest", workspaces: ["guest", "property"], status: "planned" },
+  { key: "loyalty", to: "/module-catalogue", icon: BadgePercent, group: "guest", workspaces: ["guest", "company", "property"], status: "planned" },
+  { key: "ownerReports", to: "/module-catalogue", icon: FileText, group: "finance", workspaces: ["owner"], status: "planned" },
+  { key: "auditCompliance", to: "/module-catalogue", icon: ShieldCheck, group: "governance", workspaces: ["platform", "company"], status: "planned" },
+  { key: "integrations", to: "/module-catalogue", icon: Network, group: "governance", workspaces: ["platform", "company"], status: "planned" },
+  { key: "analytics", to: "/module-catalogue", icon: Gauge, group: "finance", workspaces: ["company", "property", "owner"], status: "planned" },
+  { key: "assetsFacilities", to: "/module-catalogue", icon: Warehouse, group: "operations", workspaces: ["company", "property"], status: "planned" },
+  { key: "safety", to: "/module-catalogue", icon: LockKeyhole, group: "governance", workspaces: ["company", "property"], status: "planned" },
+  { key: "sustainability", to: "/module-catalogue", icon: Activity, group: "governance", workspaces: ["company", "property"], status: "planned" },
+  { key: "vendorManagement", to: "/module-catalogue", icon: Handshake, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
+  { key: "directBooking", to: "/module-catalogue", icon: Hotel, group: "guest", workspaces: ["company", "property"], status: "planned" },
+  { key: "contactCenter", to: "/module-catalogue", icon: Headset, group: "guest", workspaces: ["company", "property"], status: "planned" },
+  { key: "privacy", to: "/module-catalogue", icon: ShieldCheck, group: "governance", workspaces: ["platform", "company", "guest"], status: "planned" },
+  { key: "documents", to: "/module-catalogue", icon: FileCheck2, group: "company", workspaces: ["company", "property", "employee", "owner"], status: "planned" },
 ];
 
 export const NAV_GROUPS: readonly NavGroupKey[] = [
