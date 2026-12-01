@@ -1,4 +1,4 @@
-import { sampleFolioCharges, sampleFolioPayments } from "@/fixtures/folio-simulation";
+import { sampleFolioCharges, sampleFolioPayments, sampleFolioRecords } from "@/fixtures/folio-simulation";
 import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
 import { sampleRooms } from "@/fixtures/property-catalog";
 
@@ -39,6 +39,7 @@ export function buildSampleFinanceReport() {
     countedClosingCashPiasters: 350_000,
   });
   return {
+    currency: sampleFolioRecords[0]?.currency ?? "",
     chargesPiasters, collectedPiasters,
     balanceDuePiasters: Math.max(0, chargesPiasters - collectedPiasters),
     paymentMix, shift,
