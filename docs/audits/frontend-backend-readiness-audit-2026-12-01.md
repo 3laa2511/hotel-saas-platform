@@ -444,3 +444,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The review snapshots the allocation and payer/guest details from the validated draft so the operator can inspect the complete rooming list before any future conversion workflow.
 - The review remains a local preview only. It creates no group or room reservation records, folios, financial postings, inventory holds or durable guest profiles.
 - Mobile presentation uses a single-column room-card stack and expands to two columns at larger widths. Real-device/browser visual QA remains a separate release gate.
+
+
+## Progress update — group rooming-list duplicate review (2026-12-01)
+
+- Added exact normalized-name collision detection across group rooming-list slots, including case/whitespace/punctuation normalization and Arabic diacritic/tatweel normalization.
+- Collisions are displayed as review candidates with room/occupant context. Staff must explicitly confirm that matching names belong to different people before the group draft can be reviewed.
+- The matching signal is deliberately limited to exact normalized names; it does not claim identity confidence, automatically link profiles, merge records, or change guest assignments.
+- No canonical guest directory exists in the current frontend routes/models. The next separate frontend slice is the property/company-scoped Guest Directory preview and its privacy-aware selection/create journey; do not fake a directory by treating rooming-list names as canonical profiles.
