@@ -2,7 +2,7 @@
 
 Repository: 3laa2511/hotel-saas-platform  
 Branch: feat/mvp-foundation  
-Reviewed head: 93d93d31acc1ad50e5434924896ca377a5dcde7a
+Reviewed head: 4196109c31c60d983ffaff334b5265b2896ca59d
 
 Scope: frontend routes, providers, fixtures, services, P0 implementation work order, and master roadmap. This is a frontend-only review. No backend, database, authentication, payment gateway, production data, merge, or deployment was introduced.
 
@@ -179,9 +179,9 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Added a stable `sourceReference` to folio charge records so charges can be traced to the originating room-night or guest-service event.
 - Added a pure room-night charge builder. It requires a matching property/reservation folio, a checked-in or checked-out stay, a valid night inside the stay interval, a non-empty physical-unit ID, and an explicitly supplied published rate with a positive integer-piaster amount. Draft/unpublished rates are rejected.
 - Added a pure guest-service charge builder. It requires the exact property/reservation link, a completed request, a non-complimentary service, explicit price approval, and a positive integer-piaster amount.
-- Both builders reject an existing source reference, providing preview-level duplicate protection for repeated posting attempts. The caller must append the returned charge to the folio; these helpers do not persist or post automatically.
+- Both builders reject an existing source reference, providing preview-level duplicate protection for repeated posting attempts. Room-night posting also requires the charged physical unit to be assigned to the reservation. The caller must append the returned charge to the folio; these helpers do not persist or post automatically.
 - Added unit coverage for eligible/ineligible nights, unpublished rates, invalid prices, fulfilled/unfulfilled services, complimentary services, mismatched folios, and duplicate source references.
 - No rate plan was activated, no sample price was treated as approved, and no service charge was inferred from the guest-service catalogue. The current pilot rate-plan sample remains draft, so no room-night charge is eligible until a published plan is explicitly configured.
 - Folio close/reopen/settlement lifecycle remains intentionally untouched because the business rules and authorization policy are not yet approved. Payment status remains separate from checkout.
 - Preview only: source-reference checks are in-memory and are not a substitute for database unique constraints or transactional idempotency.
-- GitHub Actions run 46582169234 completed successfully on commit 93d93d31acc1ad50e5434924896ca377a5dcde7a: lint, typecheck, unit tests, and production build passed.
+- GitHub Actions run 46582402404 completed successfully on commit 4196109c31c60d983ffaff334b5265b2896ca59d: lint, typecheck, unit tests, and production build passed (146 unit tests).
