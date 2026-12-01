@@ -59,7 +59,7 @@ function HousekeepingOperationsPage() {
   const visible = useMemo(() => tasks.filter((item) =>
     (filter === "all" || item.status === filter) &&
     (!search.trim() || [item.id, item.roomId ?? "", item.area ?? "", item.assignee ?? "", typeLabel(item.type)].some((v) => v.toLowerCase().includes(search.toLowerCase())))
-  ), [filter, search, tasks, ar, typeLabel]);
+  ), [filter, search, tasks, typeLabel]);
   const workload = seed.attendants.map((person) => ({ person, count: tasks.filter((item) => item.assignee === person && !["passed", "completed", "serviceRefused"].includes(item.status)).length }));
   const addEvent = (task: HousekeepingTask, action: string, why?: string) => ({ ...task, events: [...task.events, { id: task.id + "-E" + (task.events.length + 1), at: new Date().toISOString(), actor: canManage ? "Sample Supervisor" : "Sample Attendant", action, ...(why ? { reason: why } : {}) }] });
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
