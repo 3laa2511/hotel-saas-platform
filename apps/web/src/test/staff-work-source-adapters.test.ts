@@ -24,6 +24,15 @@ describe("operational source records in the unified staff inbox", () => {
     expect(projected.find((task) => task.sourceReference === "GS-26041")?.targetDepartmentId).toBe("PILOT-HK");
     expect(projected.find((task) => task.sourceReference === "GC-26013")?.targetDepartmentId).toBe("PILOT-HK");
     expect(projected.find((task) => task.sourceReference === "GS-26045")?.status).toBe("inProgress");
+    const assignedHousekeeping = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID,
+      housekeepingTasks: housekeeping.tasks.map((task) => task.id === "HK-26001" ? { ...task, assignedEmployeeId: "EMP-1005" } : task),
+      maintenanceOrders: maintenance.orders.map((order) => order.id === "WO-1038" ? { ...order, assignedEmployeeId: "EMP-1008" } : order),
+      guestServiceRequests: createGuestServiceFixture().map((request) => request.id === "GS-26041" ? { ...request, assigneeEmployeeId: "EMP-1005" } : request),
+    });
+    expect(assignedHousekeeping.find((task) => task.sourceReference === "HK-26001")?.assignedEmployeeId).toBe("EMP-1005");
+    expect(assignedHousekeeping.find((task) => task.sourceReference === "WO-1038")?.assignedEmployeeId).toBe("EMP-1008");
+    expect(assignedHousekeeping.find((task) => task.sourceReference === "GS-26041")?.assignedEmployeeId).toBe("EMP-1005");
   });
   it("keeps source records isolated to their owning property", () => {
     expect(createOperationalStaffTaskProjections({
