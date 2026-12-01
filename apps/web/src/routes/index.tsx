@@ -17,6 +17,8 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { dashboardQueryOptions } from "@/services/dashboard";
 import { DEFAULT_PROPERTY_ID } from "@/services/properties";
 import type { WorkspaceKind } from "@/types";
+import { PROPERTY_STAFF, STAFF_DEPARTMENTS } from "@/fixtures/staff-work";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 
 export const Route = createFileRoute("/")({
   head: () => moduleHead("overview"),
@@ -32,8 +34,44 @@ function OverviewPage() {
   if (!canAccess("overview")) {
     return <div className="panel"><PermissionDenied showHomeLink={false} /></div>;
   }
+  if (workspace === "employee") return <EmployeeOverview />;
   if (workspace !== "property") return <WorkspaceLanding workspace={workspace} />;
   return <PropertyOverview />;
+}
+
+function EmployeeOverview() {
+  const { locale } = usePreferences();
+  const { propertyId, property } = useWorkspace();
+  const { activeEmployeeId, tasks } = useStaffWorkPreview();
+  const ar = locale === "ar";
+  const employee = PROPERTY_STAFF.find((item) => item.employeeId === activeEmployeeId && item.propertyId === propertyId);
+  if (!employee || !property) return <div className="panel space-y-3 p-6"><h1 className="text-xl font-semibold">{ar ? "مساحة الموظف" : "Employee workspace"}</h1><p className="text-sm text-muted-foreground">{ar ? "لا يوجد حساب موظف مرتبط ونشط بالعقار الحالي في بيانات المعاينة. اربط حساب الدخول بسجل الموظف وتعيين الدور والعقار من إدارة الموظفين." : "No active employee account is linked to the current property in preview data. Link the login identity to an employee record, role assignment and property in People & Access."}</p><Link to="/my-work" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium">{ar ? "فتح مساحة المهام" : "Open My Work"}</Link></div>;
+  const department = STAFF_DEPARTMENTS.find((item) => item.id === employee.departmentId);
+  const assigned = tasks.filter((task) => task.propertyId === propertyId && task.assignedEmployeeId === employee.employeeId);
+  const active = assigned.filter((task) => !["verified", "cancelled"].includes(task.status));
+  const urgent = active.filter((task) => task.priority === "urgent" || task.priority === "high");
+  const recent = [...assigned].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  const statusName = (status: string) => ({
+    assigned: ar ? "مسندة" : "Assigned", accepted: ar ? "تم الاستلام" : "Accepted",
+    inProgress: ar ? "قيد التنفيذ" : "In progress", blocked: ar ? "متوقفة" : "Blocked",
+    completed: ar ? "مكتملة" : "Completed", verified: ar ? "تم التحقق" : "Verified",
+    cancelled: ar ? "ملغاة" : "Cancelled",
+  })[status] ?? status;
+  return <main className="space-y-5">
+    <section className="rounded-xl border bg-card p-5 md:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{ar ? "بوابة الموظف" : "Employee portal"}</p><h1 className="mt-2 text-2xl font-semibold">{ar ? "أهلاً " + employee.name.ar : "Welcome, " + employee.name.en}</h1><p className="mt-2 text-sm text-muted-foreground">{employee.jobTitle[locale]} · {department?.[locale] ?? employee.departmentId}</p></div><span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "معاينة حساب" : "Preview identity"}</span></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "الفندق المخصص" : "Assigned property"}</p><p className="mt-1 text-sm font-semibold">{property.name[locale]}</p></div><div className="rounded-lg bg-muted/40 p-3"><p className="text-[11px] text-muted-foreground">{ar ? "حساب الدخول" : "Login identity"}</p><p className="mt-1 text-sm font-semibold">{employee.email}</p></div></div>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">{ar ? "تعرض هذه المساحة مهام الموظف ضمن الفندق والقسم المرتبطين بحسابه فقط. اختيار الهوية تجريبي؛ التحقق الفعلي من البريد والجلسة ونطاق الفندق يتم في Backend." : "This workspace shows tasks only within the property and department linked to this employee. Identity selection is preview-only; email authentication, session issuance and property isolation must be enforced by the backend."}</p>
+    </section>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <article className="panel p-4"><p className="text-xs text-muted-foreground">{ar ? "مهام نشطة" : "Active tasks"}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{active.length}</p></article>
+      <article className="panel p-4"><p className="text-xs text-muted-foreground">{ar ? "أولوية مرتفعة" : "High priority"}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{urgent.length}</p></article>
+      <article className="panel p-4"><p className="text-xs text-muted-foreground">{ar ? "مكتملة" : "Completed"}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{assigned.filter((task) => task.status === "completed" || task.status === "verified").length}</p></article>
+    </div>
+    <section className="panel space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{ar ? "أحدث المهام المسندة لي" : "My recent assigned tasks"}</h2><Link to="/my-work" className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium"><ClipboardList className="size-4" />{ar ? "فتح صندوق المهام" : "Open task inbox"}</Link></div>
+      {recent.length ? <div className="divide-y">{recent.map((task) => <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="text-sm font-medium">{task.title}</p><p className="mt-1 text-xs text-muted-foreground">{task.id} · {task.location} · {task.priority}</p></div><span className="rounded-full border px-2.5 py-1 text-[11px]">{statusName(task.status)}</span></div>)}</div> : <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">{ar ? "لا توجد مهام مسندة لهذا الحساب حاليًا." : "No tasks are assigned to this account right now."}</p>}
+    </section>
+  </main>;
 }
 
 function PropertyOverview() {
