@@ -55,7 +55,11 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
   const maintenance = room.maintenance !== "clear" ? room.maintenance : activeWorkOrder ? "reported" : "clear";
   const inVerificationRound = verificationRound.rooms.includes(room.id);
   const verification = inVerificationRound ? roomVerificationGate(verificationRound, room.id) : undefined;
-  const inventoryApproved = !inVerificationRound || (verificationRound.status === "approved" && verification?.verified === true);
+  // Only A001 has an explicitly approved baseline inventory in the sample fixture.
+  // Other rooms must belong to a reviewed round; being absent from a round is not approval.
+  const baselineVerifiedRoomIds = new Set(["A001"]);
+  const approvedRound = ["approved", "conditionally_accepted"].includes(verificationRound.status);
+  const inventoryApproved = baselineVerifiedRoomIds.has(room.id) || (inVerificationRound && approvedRound && verification?.verified === true);
   return evaluateRoomReleaseGate({
     occupancy: room.occupancy,
     housekeeping,
