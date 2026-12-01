@@ -185,3 +185,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Folio close/reopen/settlement lifecycle remains intentionally untouched because the business rules and authorization policy are not yet approved. Payment status remains separate from checkout.
 - Preview only: source-reference checks are in-memory and are not a substitute for database unique constraints or transactional idempotency.
 - GitHub Actions run 46582402404 completed successfully on commit 4196109c31c60d983ffaff334b5265b2896ca59d: lint, typecheck, unit tests, and production build passed (146 unit tests).
+
+
+## Progress update — manual folio charge traceability
+
+- Manual preview charges now receive a deterministic source reference scoped to the selected folio and generated charge ID (`manual-charge:<folioId>:<chargeId>`).
+- The folio statement displays this source reference alongside the charge ID, so staff can trace a manually entered adjustment or charge to its preview origin during review.
+- Added a regression test proving the reference is stable and isolated between folios.
+- This is an auditability improvement for the local preview only. It does not create authorization, approval workflow, immutable audit storage, or database uniqueness guarantees. Manual values remain staff-entered preview data and must not be mistaken for approved tariffs or actual financial postings.
