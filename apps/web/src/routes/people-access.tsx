@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition, ROLE_DEFINITIONS, ROLE_MODULE_ACCESS } from "@/config/access";
 import { moduleHead } from "@/config/head";
-import { createPeopleAccessFixture, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
+import { createPeopleAccessFixture, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
 import { usePreferences } from "@/providers/preferences-provider";
+import { createOrganizationFixture } from "@/services/organization-structure";
+import { DEFAULT_PROPERTY_ID } from "@/services/properties";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { ROLES, type Role, type ScopeKind } from "@/types";
 
@@ -59,6 +61,7 @@ function PeopleAccessPage() {
   const { workspace, previewRole, canAccess } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createPeopleAccessFixture);
+  const [organization] = useState(createOrganizationFixture);
   const [employees, setEmployees] = useState(seed.employees);
   const [accounts, setAccounts] = useState(seed.accounts);
   const [assignments, setAssignments] = useState(seed.assignments);
@@ -69,13 +72,13 @@ function PeopleAccessPage() {
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
   const [newJob, setNewJob] = useState("");
-  const [newDepartment, setNewDepartment] = useState("HQ-HR");
-  const [newProperty, setNewProperty] = useState("PILOT-01");
+  const [newDepartment, setNewDepartment] = useState("PILOT-HK");
+  const [newProperty, setNewProperty] = useState(DEFAULT_PROPERTY_ID);
   const [identifier, setIdentifier] = useState("");
   const [showAssignment, setShowAssignment] = useState(false);
-  const [assignmentRole, setAssignmentRole] = useState<Role>("frontDesk");
-  const [assignmentScope, setAssignmentScope] = useState<ScopeKind>("department");
-  const [assignmentScopeRef, setAssignmentScopeRef] = useState("PILOT-FRONT");
+  const [assignmentRole, setAssignmentRole] = useState<Role>("operationsDirector");
+  const [assignmentScope, setAssignmentScope] = useState<ScopeKind>("company");
+  const [assignmentScopeRef, setAssignmentScopeRef] = useState("COMP-DEMO-001");
   const [effectiveFrom, setEffectiveFrom] = useState("2026-12-01");
   const [effectiveTo, setEffectiveTo] = useState("");
   const [notice, setNotice] = useState("");
@@ -109,7 +112,13 @@ function PeopleAccessPage() {
       setNotice(ar ? "أدخل اسم الموظف ورمزًا فريدًا." : "Enter an employee name and a unique employee code.");
       return;
     }
-    const next: EmployeeRecord = { id: code, name: { ar: newName.trim(), en: newName.trim() }, jobTitle: newJob.trim() || (ar ? "غير محدد" : "Unspecified"), departmentId: newDepartment, propertyId: newProperty, employmentStatus: "onboarding" };
+    const propertyId = newProperty === "company" ? undefined : newProperty;
+    const placementError = validateEmployeePlacement(propertyId, newDepartment, organization.departments);
+    if (placementError) {
+      setNotice(ar ? "القسم لا يتبع نطاق العقار المختار. اختر قسمًا تابعًا لنفس الفندق أو الإدارة المركزية." : "The department does not belong to the selected scope. Choose a department for this property or the central office.");
+      return;
+    }
+    const next: EmployeeRecord = { id: code, name: { ar: newName.trim(), en: newName.trim() }, jobTitle: newJob.trim() || (ar ? "غير محدد" : "Unspecified"), departmentId: newDepartment, ...(propertyId ? { propertyId } : {}), employmentStatus: "onboarding" };
     setEmployees((items) => [...items, next]);
     setSelectedEmployeeId(code);
     addEvent(code, "تم إنشاء ملف موظف فقط دون حساب دخول", "Employee record created without a login account");
@@ -131,6 +140,8 @@ function PeopleAccessPage() {
   const addAssignment = () => {
     if (!selected || !account || !canManage || !assignmentScopeRef.trim()) return;
     if (effectiveTo && effectiveTo < effectiveFrom) { setNotice(ar ? "تاريخ الانتهاء يجب ألا يسبق تاريخ البداية." : "The end date cannot be earlier than the start date."); return; }
+    const placementError = validateRoleAssignmentPlacement({ scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), employee: selected, roleScope: getRoleDefinition(assignmentRole).scope, properties: organization.properties });
+    if (placementError) { setNotice(ar ? "نطاق الدور لا يطابق الموظف أو العقار أو القسم المحدد." : "The selected role scope does not match this employee, property or department."); return; }
     const next: RoleAssignment = {
       id: "ASN-" + String(assignments.length + 1001), accountId: account.id, role: assignmentRole,
       scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), effectiveFrom,
@@ -162,7 +173,7 @@ function PeopleAccessPage() {
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="employees">{ar ? "الموظفون" : "Employees"}</TabsTrigger><TabsTrigger value="accounts">{ar ? "حسابات الدخول" : "Login accounts"}</TabsTrigger><TabsTrigger value="roles">{ar ? "الأدوار" : "Roles"}</TabsTrigger><TabsTrigger value="permissions">{ar ? "محرر الصلاحيات" : "Permission editor"}</TabsTrigger></TabsList>
         <TabsContent value="employees" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "دليل الموظفين" : "Employee directory"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "إنشاء ملف موظف لا ينشئ حسابًا أو صلاحية." : "Creating an employee never creates a login or grants access."}</p></div><Button size="sm" onClick={() => setShowNewEmployee((v) => !v)} disabled={!canManage}><Plus className="me-1 size-4" />{ar ? "موظف جديد" : "New employee"}</Button></div>
-          {showNewEmployee && <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2"><Field label={ar ? "اسم الموظف" : "Employee name"} value={newName} onChange={setNewName} /><Field label={ar ? "كود الموظف" : "Employee code"} value={newCode} onChange={setNewCode} placeholder="EMP-1005" /><Field label={ar ? "المسمى الوظيفي" : "Job title"} value={newJob} onChange={setNewJob} /><Field label={ar ? "كود القسم" : "Department code"} value={newDepartment} onChange={setNewDepartment} /><Field label={ar ? "كود العقار" : "Property code"} value={newProperty} onChange={setNewProperty} /><div className="flex items-end gap-2"><Button size="sm" onClick={createEmployee}>{ar ? "إنشاء ملف فقط" : "Create employee only"}</Button><Button size="sm" variant="outline" onClick={() => setShowNewEmployee(false)}>{ar ? "إلغاء" : "Cancel"}</Button></div></div>}
+          {showNewEmployee && <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2"><Field label={ar ? "اسم الموظف" : "Employee name"} value={newName} onChange={setNewName} /><Field label={ar ? "كود الموظف" : "Employee code"} value={newCode} onChange={setNewCode} placeholder="EMP-1005" /><Field label={ar ? "المسمى الوظيفي" : "Job title"} value={newJob} onChange={setNewJob} /><label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "العقار / النطاق الوظيفي" : "Property / employment scope"}</span><select value={newProperty} onChange={(event) => { const value = event.target.value; setNewProperty(value); const firstDepartment = organization.departments.find((item) => item.status === "active" && (value === "company" ? item.scope === "central" : item.scope === "property" && item.propertyId === value)); if (firstDepartment) setNewDepartment(firstDepartment.id); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="company">{ar ? "الإدارة المركزية" : "Head Office"}</option>{organization.properties.map((item) => <option key={item.id} value={item.id}>{item.name[locale]} · {item.code}</option>)}</select></label><label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "القسم" : "Department"}</span><select value={newDepartment} onChange={(event) => setNewDepartment(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{organization.departments.filter((item) => item.status === "active" && (newProperty === "company" ? item.scope === "central" : item.scope === "property" && item.propertyId === newProperty)).map((item) => <option key={item.id} value={item.id}>{item.name[locale]} · {item.code}</option>)}</select></label><div className="flex items-end gap-2"><Button size="sm" onClick={createEmployee}>{ar ? "إنشاء ملف فقط" : "Create employee only"}</Button><Button size="sm" variant="outline" onClick={() => setShowNewEmployee(false)}>{ar ? "إلغاء" : "Cancel"}</Button></div></div>}
           <div className="relative"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "ابحث بالاسم أو الكود أو الوظيفة..." : "Search name, code or job title..."} /></div>
           <div className="grid gap-3 lg:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]"><div className="space-y-2">{visibleEmployees.map((item) => <button key={item.id} type="button" onClick={() => setSelectedEmployeeId(item.id)} aria-pressed={selected?.id === item.id} className={"w-full rounded-lg border p-3 text-start " + (selected?.id === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex items-start justify-between gap-2"><div><p className="font-medium">{t(item.name)}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {item.jobTitle}</p></div><Badge variant="outline">{employmentLabel(item.employmentStatus)}</Badge></div><p className="mt-2 text-xs text-muted-foreground">{item.departmentId} · {item.propertyId ?? "Company"}</p></button>)}</div>
             {selected && <div className="space-y-4 rounded-lg border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{t(selected.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.id} · {selected.jobTitle}</p></div><Badge variant="outline">{employmentLabel(selected.employmentStatus)}</Badge></div><div className="grid gap-2 sm:grid-cols-2"><Detail label={ar ? "القسم" : "Department"} value={selected.departmentId} /><Detail label={ar ? "العقار" : "Property"} value={selected.propertyId ?? (ar ? "الشركة" : "Company")} /><Detail label={ar ? "حساب الدخول" : "Login account"} value={account ? account.id + " · " + accountLabel(account.status) : (ar ? "لا يوجد حساب مرتبط" : "No linked account")} /><Detail label={ar ? "التعيينات" : "Role assignments"} value={String(selectedAssignments.length)} /></div><div className="space-y-2"><label className="block text-xs font-medium">{ar ? "حالة علاقة العمل" : "Employment status"}</label><select value={selected.employmentStatus} disabled={!canManage} onChange={(event) => { updateEmployee(selected.id, { employmentStatus: event.target.value as EmploymentStatus }); addEvent(selected.id, "تم تغيير حالة العمل إلى " + event.target.value + " — معاينة", "Employment status changed to " + event.target.value + " — preview"); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{employmentStatuses.map((status) => <option key={status} value={status}>{employmentLabel(status)}</option>)}</select>{selected.employmentStatus === "ended" && <p className="text-xs text-amber-700">{ar ? "راجع حساب الدخول والتعيينات يدويًا؛ تغيير حالة العمل لا يوقف الحساب تلقائيًا في هذه المعاينة." : "Review the login account and assignments; employment status does not automatically suspend the account in this preview."}</p>}</div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!canManage || Boolean(account)} onClick={() => setShowAssignment(false)}>{ar ? "لا يوجد حساب؟ أنشئه من تبويب الحسابات" : "No account? Create one in Login Accounts"}</Button></div><div><h4 className="text-sm font-semibold">{ar ? "تاريخ الموظف" : "Employee history"}</h4><div className="mt-2 space-y-2">{events.filter((event) => event.employeeId === selected.id).map((event) => <p key={event.id} className="rounded-md bg-muted/40 p-2 text-xs">{t(event.message)}</p>)}</div></div></div>}
