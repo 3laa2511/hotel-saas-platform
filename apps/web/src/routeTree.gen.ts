@@ -200,6 +200,7 @@ export interface FileRoutesByTo {
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
