@@ -31,7 +31,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
 
 const PROPERTY_LEAD: readonly ModuleKey[] = [
   "overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance",
-  "guestServices", "folios", "reports", "settings", "approvals", "hr", "attendance",
+  "guestServices", "guestDirectory", "folios", "reports", "settings", "approvals", "hr", "attendance",
   "scheduling", "procurement", "inventory", "foodBeverage", "revenueManagement",
   "groupBookings", "assetsFacilities", "safety", "sustainability", "vendorManagement",
   "documents",
@@ -44,8 +44,8 @@ const COMPANY_LEAD: readonly ModuleKey[] = [
   "privacy", "documents",
 ];
 const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
-  frontDeskManager: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestServices", "folios", "groupBookings"],
-  frontDesk: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestServices", "folios"],
+  frontDeskManager: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios", "groupBookings"],
+  frontDesk: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios"],
   housekeepingManager: ["overview", "myWork", "rooms", "housekeeping", "guestServices", "assetsFacilities"],
   housekeeping: ["overview", "myWork", "rooms", "housekeeping"],
   maintenanceManager: ["overview", "myWork", "rooms", "maintenance", "guestServices", "assetsFacilities", "safety"],
@@ -53,7 +53,7 @@ const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
   foodBeverageManager: ["overview", "myWork", "guestServices", "folios", "reports", "foodBeverage", "inventory"],
   foodBeverageStaff: ["overview", "myWork", "guestServices", "foodBeverage"],
   inventoryManager: ["overview", "reports", "settings", "inventory", "procurement", "vendorManagement"],
-  guestRelations: ["overview", "myWork", "reservations", "guestServices", "reports", "guestMessaging", "contactCenter", "loyalty"],
+  guestRelations: ["overview", "myWork", "reservations", "guestDirectory", "guestServices", "reports", "guestMessaging", "contactCenter", "loyalty"],
 };
 
 export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {

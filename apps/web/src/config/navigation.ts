@@ -51,6 +51,7 @@ export type ModulePath =
   | "/revenue-management"
   | "/front-desk"
   | "/rooms"
+  | "/guest-directory"
   | "/housekeeping"
   | "/maintenance"
   | "/guest-services"
@@ -79,6 +80,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "rooms", to: "/rooms", icon: BedDouble, group: "operations", workspaces: ["company", "property"], status: "preview" },
   { key: "housekeeping", to: "/housekeeping", icon: Sparkles, group: "operations", workspaces: ["company", "property"], status: "partial" },
   { key: "maintenance", to: "/maintenance", icon: Wrench, group: "operations", workspaces: ["company", "property"], status: "partial" },
+  { key: "guestDirectory", to: "/guest-directory", icon: Users, group: "guest", workspaces: ["company", "property"], status: "preview" },
   { key: "guestServices", to: "/guest-services", icon: ConciergeBell, group: "guest", workspaces: ["company", "property", "guest"], status: "partial" },
   { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", workspaces: ["company", "property", "guest"], status: "preview" },
   { key: "reports", to: "/reports", icon: Activity, group: "finance", workspaces: ["platform", "company", "property", "owner"], status: "partial" },

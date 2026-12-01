@@ -19,6 +19,7 @@ import { Route as CompanyLifecycleRouteImport } from './routes/company-lifecycle
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
 import { Route as GuestServicesRouteImport } from './routes/guest-services'
+import { Route as GuestDirectoryRouteImport } from './routes/guest-directory'
 import { Route as HousekeepingOperationsRouteImport } from './routes/housekeeping-operations'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
@@ -71,6 +72,11 @@ const FoliosRoute = FoliosRouteImport.update({
 const FrontDeskRoute = FrontDeskRouteImport.update({
   id: '/front-desk',
   path: '/front-desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestDirectoryRoute = GuestDirectoryRouteImport.update({
+  id: '/guest-directory',
+  path: '/guest-directory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuestServicesRoute = GuestServicesRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
+  '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
@@ -254,6 +261,7 @@ export interface FileRouteTypes {
     | '/company-lifecycle'
     | '/folios'
     | '/front-desk'
+    | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
@@ -338,6 +346,7 @@ export interface RootRouteChildren {
   CompanyLifecycleRoute: typeof CompanyLifecycleRoute
   FoliosRoute: typeof FoliosRoute
   FrontDeskRoute: typeof FrontDeskRoute
+  GuestDirectoryRoute: typeof GuestDirectoryRoute
   GuestServicesRoute: typeof GuestServicesRoute
   HousekeepingRoute: typeof HousekeepingRoute
   MaintenanceRoute: typeof MaintenanceRoute

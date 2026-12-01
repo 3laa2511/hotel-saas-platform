@@ -56,6 +56,7 @@ export const MODULE_KEYS = [
   "rooms",
   "housekeeping",
   "maintenance",
+  "guestDirectory",
   "guestServices",
   "folios",
   "reports",
