@@ -34,7 +34,7 @@ export function listBookableProperties() {
   const catalog = getBookingCatalog(DEMO_PILOT_PROPERTY_ID);
   if (!catalog) return [];
   return portfolio.filter((property) => property.status === "active" && property.id === DEMO_PILOT_PROPERTY_ID).map((property) => ({
-    id: property.id, name: property.name, city: property.city,
+    id: property.id, name: property.name, city: property.city, currency: property.currency,
     kind: kindMap[property.accommodationType] ?? "hotel",
     desc: { ar: "منشأة تجريبية ضمن محفظة الشركة — بيانات توضيحية", en: "Sample property in the operating company portfolio — illustrative data" },
     rooms: catalog.roomTypes.map((room) => ({
