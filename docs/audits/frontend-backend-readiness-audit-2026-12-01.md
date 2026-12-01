@@ -165,3 +165,10 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Folio creation is scoped to the pilot property. This remains in-memory preview and does not create a database record or a financial posting.
 - GitHub Actions run 46581241554 completed successfully on commit 152f68f038a7dfa1c48f01937e756699d068fd3a: lint, typecheck, unit tests, and production build passed.
 - Remaining: ensure the folio workspace opens the exact selected folio (rather than defaulting to the first folio); link stay night posting and fulfilled guest services to folio charges; define folio lifecycle/close/reopen and balance/settlement rules; add browser E2E across request → reservation → folio → check-in/out.
+
+
+## Progress update — direct reservation-to-folio navigation
+
+- Added a folioId search parameter to the folio workspace route and now pass the selected reservation's folio ID in the reservation detail link.
+- The folio workspace selects the requested folio when it belongs to the active property's folio set; otherwise it falls back to the first available folio. This prevents cross-property folio selection.
+- GitHub Actions run 46581510575 completed successfully on commit 15cb991aa7b00b519a67ca43cb684dda3153bb53: lint, typecheck, unit tests, and production build passed.
