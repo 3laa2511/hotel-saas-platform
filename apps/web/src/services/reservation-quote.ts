@@ -1,21 +1,5 @@
 import { calculateRatePlanQuote, type RatePlanDraft } from "@/fixtures/revenue-management";
-
-export interface ReservationRateSnapshot {
-  version: 1;
-  propertyId: string;
-  ratePlanId: string;
-  ratePlanName: string;
-  currency: string;
-  roomTypeId: string;
-  arrival: string;
-  departure: string;
-  adults: number;
-  children: number;
-  baseOccupancy: number;
-  nightlyRates: { date: string; amountPiasters: number }[];
-  subtotalPiasters: number;
-  capturedAt: string;
-}
+import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 /**
  * Captures an immutable, serializable room-rate quote for a reservation.

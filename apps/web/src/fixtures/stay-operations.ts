@@ -5,7 +5,6 @@ import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
-import type { ReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
 export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
@@ -18,6 +17,22 @@ export interface StayRoomState {
   releaseBlocked?: boolean; releaseBlockers?: string[];
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
+export interface ReservationRateSnapshot {
+  version: 1;
+  propertyId: string;
+  ratePlanId: string;
+  ratePlanName: string;
+  currency: string;
+  roomTypeId: string;
+  arrival: string;
+  departure: string;
+  adults: number;
+  children: number;
+  baseOccupancy: number;
+  nightlyRates: { date: string; amountPiasters: number }[];
+  subtotalPiasters: number;
+  capturedAt: string;
+}
 export interface StayReservation {
   id: string; guestName: string; phone: string; guestCount: number; adults: number; children: number;
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
