@@ -61,5 +61,6 @@ export function buildPublicBookingConversion(input: {
     propertyId, currency, reservationId, guestName: reservation.guestName,
     arrival: reservation.arrival, departure: reservation.departure,
   });
+  reservation.folioId = folio.id;
   return { ok: true, reservation, folio };
 }
