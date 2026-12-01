@@ -71,6 +71,8 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     : rooms.every((room) => room.payerMode === "guest" ? room.guests.some((name) => name.trim()) : Boolean(room.externalPayer.trim()));
   const reviewGroup = () => {
     setDraftError("");
+    if (!allGuestsNamed) { setDraftError(ar ? "أدخل أسماء جميع النزلاء أولًا." : "Enter every guest name first."); setReviewed(false); return; }
+    if (!payerReady) { setDraftError(ar ? "أكمل بيانات جهة السداد المطلوبة." : "Complete the required payer details."); setReviewed(false); return; }
     const roomDrafts = rooms.map((room) => {
       const ids = room.guests.map((_, index) => guestId(room.id, index));
       const payerId = payerScope === "group"
@@ -81,11 +83,14 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       return {
         roomTypeId: room.roomTypeId, adults: room.adults, children: room.children,
         assignedGuestIds: ids, payerScope, payerId,
+        payerName: payerScope === "group" ? groupPayerName.trim() : room.payerMode === "guest" ? room.guests[0]?.trim() : room.externalPayer.trim(),
+        payerContact: payerScope === "group" ? groupPayerContact.trim() : undefined,
       };
     });
     const result = buildGroupReservationDraft({
       propertyId, groupName, arrival, departure, contactName, contactPhone,
-      payerScope, rooms: roomDrafts, source: "direct",
+      payerScope, groupPayerName: payerScope === "group" ? groupPayerName.trim() : undefined,
+      groupPayerContact: payerScope === "group" ? groupPayerContact.trim() : undefined, rooms: roomDrafts, source: "direct",
     });
     if (!result.ok) {
       const messages: Record<string, string> = {
