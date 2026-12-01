@@ -10,6 +10,7 @@ export interface PublicBookingRequest {
   email: string;
   phone: string;
   destination: string;
+  propertyId?: string;
   propertyName?: string;
   arrival?: string;
   departure?: string;
