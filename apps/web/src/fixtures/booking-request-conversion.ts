@@ -14,6 +14,7 @@ export function buildPublicBookingConversion(input: {
   reservations: readonly StayReservation[];
   roomStates: readonly StayRoomState[];
   roomTypes: readonly { id: string; maxOccupancy: number }[];
+  publishedRatePlanIds?: readonly string[];
   now?: string;
 }): PublicBookingConversionResult {
   const { request, propertyId, currency, reservations, roomStates, roomTypes } = input;
@@ -54,7 +55,7 @@ export function buildPublicBookingConversion(input: {
     paymentState: "unpaid",
     folioBalance: 0,
     identityReviewed: false,
-    selectedRatePlanId: request.roomRatePlans?.length === 1 ? request.roomRatePlans[0]!.ratePlanId : undefined,
+    selectedRatePlanId: request.roomRatePlans?.length === 1 && input.publishedRatePlanIds?.includes(request.roomRatePlans[0]!.ratePlanId) ? request.roomRatePlans[0]!.ratePlanId : undefined,
     events: [{ id: "EV-" + request.id, at, action: "Public website request converted to an inquiry reservation — no confirmation or payment recorded" }],
   };
   const folio = createEmptyFolioForReservation({
