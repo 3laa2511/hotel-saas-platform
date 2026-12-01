@@ -75,6 +75,11 @@ function StayOperationsPage() {
   const [moveTo, setMoveTo] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail(""); setPayerName("");
+    setAvailableSelection([]); setSelectedPublicRequestId(null);
+  }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
@@ -160,6 +165,9 @@ function StayOperationsPage() {
   };
   const createBooking = (status: "hold" | "confirmed") => {
     const resolvedPayerName = payerKind === "guest" ? guestName.trim() : payerName.trim();
+    if (guestProfileId && !propertyGuestProfiles.some((profile) => profile.id === guestProfileId)) {
+      setGuestProfileId(""); setError(ar ? "ملف النزيل المختار لا يتبع العقار الحالي؛ اختر ملفًا آخر أو أدخل البيانات يدويًا." : "The selected guest profile does not belong to the active property; choose another profile or enter the guest manually."); return;
+    }
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !resolvedPayerName) return;
     if (selectedPublicRequest && (selectedPublicRequest.status === "converted" || reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id))) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
     const selectedUnits = availableSelection.map((id) => roomStates.find((room) => room.id === id));
