@@ -5,6 +5,7 @@ import { createMaintenanceFixture } from "@/fixtures/maintenance-operations";
 import { createGuestServiceFixture } from "@/fixtures/guest-services";
 import { createGuestComplaintFixture } from "@/fixtures/guest-complaints";
 import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-source-adapters";
+import { getAssignablePropertyStaff } from "@/fixtures/staff-work";
 
 describe("operational source records in the unified staff inbox", () => {
   it("projects housekeeping and maintenance records with stable source IDs", () => {
@@ -40,5 +41,15 @@ describe("operational source records in the unified staff inbox", () => {
     expect(projected.find((task) => task.sourceReference === "HK-26003")?.status).toBe("verified");
     expect(projected.find((task) => task.sourceReference === "WO-1040")?.status).toBe("blocked");
     expect(projected.every((task) => task.assignedEmployeeId === undefined)).toBe(true);
+  });
+});
+
+describe("property-scoped employee assignment", () => {
+  it("only returns active employees with active accounts in the requested department and property", () => {
+    const housekeeping = getAssignablePropertyStaff(DEMO_PILOT_PROPERTY_ID, "PILOT-HK");
+    expect(housekeeping.map((employee) => employee.employeeId)).toEqual(["EMP-1005", "EMP-1006"]);
+    expect(housekeeping.every((employee) => employee.employmentStatus === "active" && employee.accountStatus === "active")).toBe(true);
+    expect(getAssignablePropertyStaff("another-property", "PILOT-HK")).toEqual([]);
+    expect(getAssignablePropertyStaff(DEMO_PILOT_PROPERTY_ID, "PILOT-ENG").map((employee) => employee.employeeId)).toEqual(["EMP-1008"]);
   });
 });
