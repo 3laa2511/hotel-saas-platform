@@ -33,7 +33,6 @@ function StayOperationsPage() {
   const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
   const { folios: allFolios, setFolios } = useFolioPreview();
   const propertyFolios = useMemo(() => allFolios.filter((folio) => folio.propertyId === propertyId), [allFolios, propertyId]);
-  const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
   const { getStructure, updateStructure } = usePropertyAccommodation();
   const { requests: publicRequests, updateRequestStatus } = useBookingRequestPreview();
   const [selectedPublicRequestId, setSelectedPublicRequestId] = useState<string | null>(null);
@@ -103,7 +102,7 @@ function StayOperationsPage() {
       return [...additions, ...current];
     });
   }, [propertyId, propertyFolios, reservations, setFolios]);
-\n  const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
+  const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
   const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
   const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
