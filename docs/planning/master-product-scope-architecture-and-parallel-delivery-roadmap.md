@@ -628,3 +628,8 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - Group booking now surfaces exact normalized-name collisions across rooming-list slots for human review. Case, whitespace, punctuation and Arabic diacritic/tatweel variants are normalized.
 - A reviewer must confirm that colliding names belong to distinct people before proceeding. The signal does not establish identity, auto-link or merge profiles, or rewrite the rooming list.
 - The current frontend has no canonical guest directory route/model. Next: design and implement a separate scoped Guest Directory preview, with explicit create/select, explainable candidate matches, and no automatic merge. Canonical identity scope, permissions and persistence remain gated by the approved identity governance/security decisions and backend phase.
+
+
+## Implementation progress note — Guest Directory preview
+
+A first frontend-only Guest Directory slice is now present on `feat/mvp-foundation`: property-scoped in-memory profiles, search, minimal profile creation, and explicit duplicate-name review without merge. This is not yet the company-wide canonical guest identity capability in Decision 0079. Do not begin backend identity persistence until profile, reservation-party linking, privacy/retention, duplicate-review, and authorization journeys have stable contracts and tests. Preview records reset on reload/property change.

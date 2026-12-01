@@ -22,7 +22,7 @@ function GuestDirectoryPage() {
     setNotice(ar?"أُضيف ملف معاينة محلي، ولن يُحفظ بعد إعادة التحميل.":"Local preview profile added; it will not persist after reload.");
     setName("");setEmail("");setPhone("");setLanguage("ar");setAllowSeparate(false);
   };
-  if(!canAccess("guestServices")) return <div className="panel"><PermissionDenied/></div>;
+  if(!canAccess("guestDirectory")) return <div className="panel"><PermissionDenied/></div>;
   return <div className="min-w-0 space-y-5">
     <PageHeader crumb={ar?"الضيوف":"Guests"} title={ar?"دليل النزلاء":"Guest directory"} subtitle={ar?"ملفات تعريف تشغيلية منفصلة عن الحجوزات وحسابات الدخول وجهات السداد.":"Operational profiles separate from reservations, login accounts and payers."} meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar?"معاينة محلية فقط":"Local preview only"}</span>}/>
     <div className="grid gap-3 sm:grid-cols-2">

@@ -452,3 +452,14 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Collisions are displayed as review candidates with room/occupant context. Staff must explicitly confirm that matching names belong to different people before the group draft can be reviewed.
 - The matching signal is deliberately limited to exact normalized names; it does not claim identity confidence, automatically link profiles, merge records, or change guest assignments.
 - No canonical guest directory exists in the current frontend routes/models. The next separate frontend slice is the property/company-scoped Guest Directory preview and its privacy-aware selection/create journey; do not fake a directory by treating rooming-list names as canonical profiles.
+
+
+## Progress update — Guest Directory preview slice
+
+- Added a responsive Guest Directory route with a property-scoped, in-memory preview list, search, and minimal profile creation.
+- Profiles remain distinct from reservations, login accounts, payers, and invoice recipients. Creating a profile does not grant authentication or reservation access.
+- The form collects display name, optional email/phone, and preferred language only; it excludes identity documents, payment-card, biometric, and medical data.
+- Exact normalized-name matches are review candidates only. Staff must confirm a separate person before creating another profile; no automatic linking or merge occurs.
+- The directory starts empty and has no fictional seeded guests. Records reset on reload or property switch.
+- Company-wide canonical identity, verified contact points, audit history, durable retention, reservation/group-rooming-list linking, and backend authorization remain outstanding.
+- Narrow layouts use stacked form controls and cards. No physical-device visual QA or browser E2E claim is made.

@@ -413,6 +413,7 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrontDeskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guest-directory': { id: '/guest-directory'; path: '/guest-directory'; fullPath: '/guest-directory'; preLoaderRoute: typeof GuestDirectoryRouteImport; parentRoute: typeof rootRouteImport }
     '/guest-services': {
       id: '/guest-services'
       path: '/guest-services'
