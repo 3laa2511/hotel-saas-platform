@@ -89,7 +89,16 @@ function MyWorkPage() {
   };
   const assign = (task: StaffWorkTask, employeeId: string) => {
     if (!canManageTask(task)) return;
-    if (!employeeId) { updateTask(task.id, { assignedEmployeeId: undefined, status: "assigned" }, "Returned to department queue"); return; }
+    if (!employeeId) {
+      setTasks((items) => items.map((item) => {
+        if (item.id !== task.id) return item;
+        const next = { ...item, status: "assigned" as const };
+        delete next.assignedEmployeeId;
+        return addEvent(next, "Returned to department queue");
+      }));
+      setNotice(ar ? "أعيدت المهمة إلى قائمة القسم." : "Task returned to the department queue.");
+      return;
+    }
     const target = staff.find((item) => item.employeeId === employeeId);
     const error = validateStaffTaskAssignment(task, target);
     if (error) { setNotice(ar ? "الإسناد مرفوض: تحقق من الفندق والقسم وحالة الموظف والحساب." : "Assignment rejected: check property, department, employment and account status."); return; }
