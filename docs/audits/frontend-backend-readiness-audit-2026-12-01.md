@@ -345,3 +345,5 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Source event actors are resolved to employee IDs only on an exact match against the People & Access registry (English name, Arabic name, or login identifier). Unmatched actors remain explicitly represented as `SYSTEM`; no fuzzy name matching is used.
 - My Work assignment selectors now exclude employees on leave, ended/suspended employees, and accounts that are not active.
 - Existing source event timestamps remain the source module timestamps and are rendered in the My Work activity history. The preview still does not provide durable audit storage or server-authenticated actor attribution.
+
+- Housekeeping defect cards and Maintenance work-order details now expose cross-navigation and retain the originating defect/task identifiers, making the handoff traceable in both module screens.
