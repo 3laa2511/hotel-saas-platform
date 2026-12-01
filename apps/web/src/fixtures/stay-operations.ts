@@ -4,7 +4,7 @@ import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
 export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
-export type BookingSource = "direct" | "phone" | "walkIn" | "corporate" | "travelAgent";
+export type BookingSource = "website" | "direct" | "phone" | "walkIn" | "corporate" | "travelAgent";
 export type PayerKind = "guest" | "individual" | "company";
 export interface StayRoomState {
   id: string; roomTypeId: string; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
@@ -16,7 +16,7 @@ export interface StayReservation {
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
-  holdExpiresAt?: string; cancellationReason?: string; events: StayEvent[];
+  holdExpiresAt?: string; cancellationReason?: string; sourceRequestId?: string; guestEmail?: string; selectedRatePlanId?: string; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {
