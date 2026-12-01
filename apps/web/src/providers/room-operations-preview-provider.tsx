@@ -25,7 +25,7 @@ export function RoomOperationsPreviewProvider({ children }: { children: ReactNod
 }
 
 function PropertyRoomOperationsPreview({ propertyId, children }: { propertyId: string; children: ReactNode }) {
-  const initial = createRoomOperationsPreviewState(propertyId);
+  const [initial] = useState(() => createRoomOperationsPreviewState(propertyId));
   const [verificationRound, setVerificationRound] = useState<VerificationRound>(initial.verificationRound);
   const [housekeepingTasks, setHousekeepingTasks] = useState<HousekeepingTask[]>(initial.housekeepingTasks);
   const [maintenanceOrders, setMaintenanceOrders] = useState<WorkOrder[]>(initial.maintenanceOrders);
