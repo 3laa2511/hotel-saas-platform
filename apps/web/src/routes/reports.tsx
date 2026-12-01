@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, Banknote, BedDouble, CalendarCheck, CalendarDays, ClipboardCheck, CreditCard, DoorOpen, FileBarChart, Gauge, ReceiptText, UserX, Wrench, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -6,11 +7,9 @@ import type { LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
-import { buildSampleFinanceReport, buildSampleOperationsReport } from "@/fixtures/reporting-simulation";
-import { buildSampleReservationMovementReport } from "@/fixtures/reservation-movement-report";
+import { reportsQueryOptions } from "@/services/reports";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-import { hasOperationalPreview } from "@/fixtures/properties";
 import { formatMinorUnits } from "@/fixtures/money";
 
 export const Route = createFileRoute("/reports")({
@@ -40,15 +39,16 @@ function Metric({ label, value, icon: Icon, detail }: {
 function ReportsPage() {
   const { t, locale } = usePreferences();
   const { canAccess, workspace, propertyId, property } = useWorkspace();
+  const reportsAllowed = canAccess("reports");
   const ar = locale === "ar";
   const [fromDate, setFromDate] = useState("2026-11-30");
   const [toDate, setToDate] = useState("2026-12-03");
-  if (!canAccess("reports")) return <div className="panel"><PermissionDenied /></div>;
-  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد تقارير تشغيلية تجريبية لهذا العقار" : "No sample operational reports for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "لن نعرض أرقام الإشغال أو التحصيل الخاصة بالعقار التجريبي في سياق عقار آخر." : "Pilot occupancy and collection figures are not displayed in another property context."}</p></div>;
+  const reportsQuery = useQuery({ ...reportsQueryOptions({ propertyId, fromDate, toDate }), enabled: reportsAllowed });
+  if (!reportsAllowed) return <div className="panel"><PermissionDenied /></div>;
+  if (reportsQuery.isPending) return <div className="panel p-6 text-sm text-muted-foreground">{ar ? "جارٍ تجهيز التقارير..." : "Preparing reports..."}</div>;
+  if (reportsQuery.isError || !reportsQuery.data) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد تقارير تشغيلية لهذا العقار" : "No operational reports for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "لن نعرض أرقام الإشغال أو التحصيل الخاصة بعقار آخر." : "Reports from another property are never displayed in this property context."}</p></div>;
 
-  const operations = buildSampleOperationsReport();
-  const finance = buildSampleFinanceReport();
-  const movement = buildSampleReservationMovementReport({ fromDate, toDate });
+  const { operations, finance, movement } = reportsQuery.data;
   const financeCurrencyMatches = finance.currency === property?.currency;
   const fmt = (amount: number) => financeCurrencyMatches ? money(amount, locale, finance.currency) : "—";
   const percent = (operations.occupancyBasisPoints / 100).toLocaleString(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 1 }) + "%";
