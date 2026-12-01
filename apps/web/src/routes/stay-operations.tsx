@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
+import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
 import { countNights } from "@/fixtures/reservation-simulation";
 import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
