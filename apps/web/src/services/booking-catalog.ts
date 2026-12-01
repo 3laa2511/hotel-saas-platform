@@ -38,6 +38,7 @@ export function listBookableProperties() {
         ar: room.name.ar,
         en: room.name.en,
         cap: room.maxOccupancy,
+        baseOccupancy: room.baseOccupancy,
         size: "—",
       })),
       amenities: [...new Set(catalog.roomTypes.flatMap((room) => room.amenities))],
