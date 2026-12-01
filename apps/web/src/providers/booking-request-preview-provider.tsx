@@ -15,10 +15,7 @@ export interface PublicBookingRequest {
   arrival?: string;
   departure?: string;
   rooms?: { roomTypeId: string; roomName: string; adults: number; children: number; childAges: number[] }[];
-  ratePlanId?: string;
-  ratePlan?: string;
-  cancellationPolicyId?: string;
-  cancellationPolicy?: string;
+  roomRatePlans?: { roomTypeId: string; ratePlanId: string; mealPlanId: string; refundable: boolean | null; cancellationDeadlineHours: number | null; depositPiasters: number | null }[];
   extraIds?: string[];
   extras?: string[];
   serviceName?: string;
