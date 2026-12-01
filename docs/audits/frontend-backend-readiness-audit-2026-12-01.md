@@ -142,3 +142,14 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Multi-room website requests are deliberately not converted by this first slice; the staff UI explains that they require a separate allocation review. Public requests also do not currently collect payer identity, so the preview uses the guest as a provisional payer and requires staff review before any future confirmation.
 - This is still in-memory preview state. It does not provide cross-session durability, database idempotency, transaction-time locking, or atomic persistence. Those are backend requirements, not claims of this UI integration.
 - Next: add browser E2E for request → review → allocation → hold → confirmation and test rejection paths (unavailable unit, capacity mismatch, duplicate conversion); reconcile sample reservation IDs with canonical physical units; complete folio linkage before backend handoff.
+
+
+## Progress update — public request allocation validation and regression coverage
+
+- Extracted public stay request allocation validation into a pure domain helper shared by the staff review flow and unit tests.
+- The helper rejects already-converted/linked requests, non-stay requests, multi-room requests, invalid date ranges, invalid adult/child counts, room-category mismatches, and requests for which no physical unit is ready and available.
+- Physical-unit capacity is now carried through the stay-room adapter and checked in addition to the room-category maximum. Availability still requires active inventory, vacant occupancy, clean housekeeping, clear maintenance, exact category match, and no overlapping blocking reservation.
+- The conversion path now preserves adult/child counts separately, guest email, website source, originating request ID, and the selected rate-plan ID when present. The request status is updated to converted only after the local reservation is created.
+- Added regression cases for duplicate conversion, unavailable dates, category capacity mismatch, physical-unit capacity mismatch, and successful exact-unit allocation. Removed a duplicate accommodation-adapter test.
+- GitHub Actions run 46580806400 completed successfully on commit 5f886b272a48ef05bc041dc8df82e1a7b6c4ea1d: lint, typecheck, unit tests, and production build passed.
+- Limitations remain: one room per request; no atomic DB transaction/idempotency or concurrent inventory lock; payer identity is not collected on the public request (guest is only a provisional preview payer); no folio creation or payment capture is triggered by conversion.
