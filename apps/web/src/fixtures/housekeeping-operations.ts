@@ -12,7 +12,7 @@ export interface HousekeepingTask {
 export interface HousekeepingDefect {
   id: string; taskId: string; roomId?: string; description: string;
   severity: "critical" | "high" | "moderate" | "low" | "observation";
-  status: "reported" | "triaged" | "referred" | "closed"; owner: "maintenance" | "safety" | "quality" | "housekeeping";
+  status: "reported" | "triaged" | "referred" | "closed"; owner: "maintenance" | "safety" | "quality" | "housekeeping"; workOrderId?: string | undefined;
 }
 export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly HousekeepingStatus[]> = {
   queued: ["assigned", "deferred", "serviceRefused"],
