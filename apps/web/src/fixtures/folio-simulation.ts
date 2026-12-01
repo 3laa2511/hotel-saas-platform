@@ -110,6 +110,11 @@ export type ChargePostingResult =
   | { ok: true; charge: FolioCharge }
   | { ok: false; reason: "folio_mismatch" | "stay_not_eligible" | "unit_not_assigned" | "invalid_night_date" | "rate_not_published" | "invalid_rate" | "duplicate_source" | "service_not_fulfilled" | "service_not_chargeable" | "price_not_approved" | "invalid_price" };
 
+/** Stable trace reference for a manually entered preview charge. */
+export function createManualChargeSourceReference(folioId: string, chargeId: string): string {
+  return "manual-charge:" + folioId + ":" + chargeId;
+}
+
 function makePostingId(prefix: string, sourceReference: string): string {
   return prefix + "-" + sourceReference.replace(/[^a-zA-Z0-9-]/g, "-");
 }
