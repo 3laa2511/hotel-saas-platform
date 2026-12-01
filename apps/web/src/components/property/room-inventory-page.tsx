@@ -122,7 +122,7 @@ export function RoomInventoryPage() {
             </button>
           ))}
         </div>
-        <div className="space-y-2 p-3 lg:hidden">
+        <div className="space-y-2 p-3 xl:hidden">
           {filteredRooms.map((room) => (
             <article key={room.id} className="min-w-0 rounded-lg border bg-background p-3">
               <div className="flex min-w-0 items-start justify-between gap-3">
@@ -146,7 +146,7 @@ export function RoomInventoryPage() {
             </article>
           ))}
         </div>
-        <div className="hidden overflow-x-auto lg:block">
+        <div className="hidden overflow-x-auto xl:block">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>
