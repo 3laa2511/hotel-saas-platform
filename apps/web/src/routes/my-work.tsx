@@ -13,7 +13,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 
 export const Route = createFileRoute("/my-work")({ head: () => moduleHead("myWork"), component: MyWorkPage });
-const managers = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager"];
+const propertyManagers = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
 const priorities: StaffTaskPriority[] = ["urgent", "high", "normal", "low"];
 const statusOrder: StaffTaskStatus[] = ["assigned", "accepted", "inProgress", "blocked", "completed", "verified", "cancelled"];
 function MyWorkPage() {
@@ -22,7 +22,9 @@ function MyWorkPage() {
   const { tasks, setTasks } = useStaffWorkPreview();
   const ar = locale === "ar";
   const staff = PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active");
-  const manager = managers.includes(previewRole);
+  const manager = propertyManagers.includes(previewRole);
+  const canManageDepartment = (department: StaffWorkTask["targetDepartmentId"]) => manager || Boolean(actor && ((actor.role === "housekeepingManager" && department === "PILOT-HK") || (previewRole === "frontDeskManager" && department === "PILOT-FRONT") || (previewRole === "maintenanceManager" && department === "PILOT-ENG") || (previewRole === "foodBeverageManager" && department === "PILOT-FNB")));
+  const canManageTask = (task: StaffWorkTask) => canManageDepartment(task.targetDepartmentId);
   const initialStaff = staff.find((item) => item.role === previewRole) ?? staff[0];
   const [actorId, setActorId] = useState(initialStaff?.employeeId ?? "");
   const [showCreate, setShowCreate] = useState(false);
@@ -75,6 +77,7 @@ function MyWorkPage() {
       createdAt: new Date().toISOString(), events: [],
     };
     if (assigneeId) {
+      if (!canManageDepartment(departmentId)) { setNotice(ar ? "تعيين الموظف متاح لمدير القسم أو إدارة الفندق فقط." : "Only the department manager or property management can assign staff."); return; }
       const target = staff.find((item) => item.employeeId === assigneeId);
       const error = validateStaffTaskAssignment(base, target);
       if (error) { setNotice(ar ? "لا يمكن إسناد المهمة: الموظف غير نشط أو لا ينتمي لنفس الفندق والقسم." : "Cannot assign: employee must have an active account in this property and target department."); return; }
@@ -86,6 +89,7 @@ function MyWorkPage() {
     setNotice(ar ? "تم تسجيل البلاغ في الفندق المختار، وظهر في صندوق مهام القسم." : "Report created for this property and added to the department work queue.");
   };
   const assign = (task: StaffWorkTask, employeeId: string) => {
+    if (!canManageTask(task)) return;
     if (!employeeId) { updateTask(task.id, { assignedEmployeeId: undefined, status: "assigned" }, "Returned to department queue"); return; }
     const target = staff.find((item) => item.employeeId === employeeId);
     const error = validateStaffTaskAssignment(task, target);
@@ -94,8 +98,8 @@ function MyWorkPage() {
   };
   const transition = (task: StaffWorkTask, next: StaffTaskStatus) => {
     if (!canTransitionStaffTask(task.status, next)) return;
-    if (next === "verified" && !manager) return;
-    if (next === "completed" && task.assignedEmployeeId !== actor.employeeId && !manager) return;
+    if (next === "verified" && !canManageTask(task)) return;
+    if (next === "completed" && task.assignedEmployeeId !== actor.employeeId && !canManageTask(task)) return;
     updateTask(task.id, { status: next }, "Status changed to " + next);
   };
   const counts = {
@@ -120,7 +124,7 @@ function MyWorkPage() {
         <Field label={ar ? "عنوان المهمة" : "Task title"}><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <Field label={ar ? "الموقع / رقم الغرفة" : "Location / room"}><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Room 0101" /></Field>
         <Field label={ar ? "القسم المسؤول" : "Responsible department"}><select value={departmentId} onChange={(e) => { setDepartmentId(e.target.value as StaffWorkTask["targetDepartmentId"]); setAssigneeId(""); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{STAFF_DEPARTMENTS.map((item) => <option key={item.id} value={item.id}>{item[locale]}</option>)}</select></Field>
-        <Field label={ar ? "الموظف المسند إليه (اختياري)" : "Assign to employee (optional)"}><select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اتركها في قائمة القسم" : "Leave in department queue"}</option>{eligibleAssignees.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></Field>
+        {canManageDepartment(departmentId) && <Field label={ar ? "الموظف المسند إليه (اختياري)" : "Assign to employee (optional)"}><select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اتركها في قائمة القسم" : "Leave in department queue"}</option>{eligibleAssignees.map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></Field>}
         <Field label={ar ? "الأولوية" : "Priority"}><select value={priority} onChange={(e) => setPriority(e.target.value as StaffTaskPriority)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{priorities.map((value) => <option key={value} value={value}>{priorityName(value)}</option>)}</select></Field>
         <Field label={ar ? "مصدر البلاغ" : "Report source"}><select value={source} onChange={(e) => setSource(e.target.value as StaffWorkTask["source"])} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="frontDesk">{ar ? "الاستقبال" : "Front Desk"}</option><option value="guestRequest">{ar ? "طلب نزيل" : "Guest request"}</option><option value="housekeeping">{ar ? "التدبير الفندقي" : "Housekeeping"}</option><option value="maintenance">{ar ? "الصيانة" : "Maintenance"}</option><option value="foodBeverage">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</option><option value="general">{ar ? "بلاغ عام" : "General"}</option></select></Field>
         <div className="md:col-span-2 xl:col-span-3"><Field label={ar ? "تفاصيل البلاغ والتعليمات" : "Issue details and instructions"}><textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full rounded-lg border bg-background p-3 text-sm" /></Field></div>
@@ -136,12 +140,12 @@ function MyWorkPage() {
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{task.title}</p><p className="mt-1 text-xs text-muted-foreground">{task.id} · {task.location} · {department?.[locale]}</p></div><Badge variant={task.priority === "urgent" ? "destructive" : "outline"}>{priorityName(task.priority)}</Badge></div>
             <p className="text-sm leading-6">{task.description}</p>
             <div className="grid grid-cols-2 gap-2 text-xs"><Detail label={ar ? "المسند إليه" : "Assigned to"} value={target?.name[locale] ?? (ar ? "قائمة القسم" : "Department queue")} /><Detail label={ar ? "الحالة" : "Status"} value={statusName(task.status)} /><Detail label={ar ? "مقدم البلاغ" : "Reported by"} value={employeeName(task.reportedByEmployeeId)} /><Detail label={ar ? "وقت الإنشاء" : "Created"} value={new Date(task.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")} /></div>
-            {manager && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
+            {canManageTask(task) && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
             {canWork && <div className="flex flex-wrap gap-2 border-t pt-2">
               {task.status === "assigned" && <Button size="sm" onClick={() => transition(task, "accepted")}>{ar ? "استلام المهمة" : "Accept task"}</Button>}
               {["accepted", "blocked"].includes(task.status) && <Button size="sm" onClick={() => transition(task, "inProgress")}>{ar ? "بدء / استئناف التنفيذ" : "Start / resume"}</Button>}
               {task.status === "inProgress" && <><Button size="sm" variant="outline" onClick={() => transition(task, "blocked")}>{ar ? "تعذر التنفيذ" : "Blocked"}</Button><Button size="sm" onClick={() => transition(task, "completed")}>{ar ? "إنهاء المهمة" : "Complete"}</Button></>}
-              {task.status === "completed" && manager && <Button size="sm" onClick={() => transition(task, "verified")}><ShieldCheck className="me-1 size-4" />{ar ? "مراجعة وإغلاق" : "Verify & close"}</Button>}
+              {task.status === "completed" && canManageTask(task) && <Button size="sm" onClick={() => transition(task, "verified")}><ShieldCheck className="me-1 size-4" />{ar ? "مراجعة وإغلاق" : "Verify & close"}</Button>}
               {task.status === "completed" && manager && <Button size="sm" variant="outline" onClick={() => transition(task, "inProgress")}>{ar ? "إعادة للتنفيذ" : "Return for rework"}</Button>}
             </div>}
             <details className="border-t pt-2"><summary className="cursor-pointer text-xs font-medium">{ar ? "سجل حركة المهمة" : "Task activity history"}</summary><div className="mt-2 space-y-1">{task.events.map((event) => <p key={event.id} className="rounded bg-muted/40 p-2 text-[11px]">{event.action} · {employeeName(event.actorEmployeeId)} · {new Date(event.at).toLocaleString(ar ? "ar-EG" : "en-EG")}{event.note ? " · " + event.note : ""}</p>)}</div></details>
