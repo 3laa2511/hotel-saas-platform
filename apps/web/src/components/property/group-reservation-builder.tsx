@@ -22,6 +22,23 @@ interface RoomLine {
   payerMode: "guest" | "external";
   externalPayer: string;
 }
+interface ReviewedGroupSummary {
+  groupName: string;
+  contactName: string;
+  guestCount: number;
+  roomCount: number;
+  payerScope: GroupPayerScope;
+  groupPayerName?: string;
+  rooms: Array<{
+    requestIndex: number;
+    roomTypeId: string;
+    physicalRoomId: string;
+    adults: number;
+    children: number;
+    guests: Array<{ displayName: string; occupantType: "adult" | "child" }>;
+    payerName: string;
+  }>;
+}
 const guestId = (roomId: number, index: number) => "GROUP-ROOM-" + roomId + "-GUEST-" + (index + 1);
 
 export function GroupReservationBuilder({ propertyId, arrival, departure, roomTypes, roomStates, reservations, ar }: GroupReservationBuilderProps) {
@@ -34,7 +51,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [rooms, setRooms] = useState<RoomLine[]>([{ id: 1, roomTypeId: roomTypes[0]?.id ?? "", adults: 2, children: 0, guests: ["", ""], payerMode: "guest", externalPayer: "" }]);
   const [reviewed, setReviewed] = useState(false);
   const [draftError, setDraftError] = useState("");
-  const [draftSummary, setDraftSummary] = useState<{ guestCount: number; roomCount: number } | null>(null);
+  const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
   const roomTypeInputs = useMemo(() => roomTypes.map(({ id, maxOccupancy }) => ({ id, maxOccupancy })), [roomTypes]);
   const allocation = useMemo(() => planGroupRoomAllocation({
@@ -116,7 +133,25 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       setDraftSummary(null);
       return;
     }
-    setDraftSummary({ guestCount: result.guestCount, roomCount: result.roomCount });
+    if (!allocation.ok) return;
+    const allocationByRequest = new Map(allocation.allocations.map(({ requestIndex, room }) => [requestIndex, room.id]));
+    setDraftSummary({
+      groupName: result.draft.groupName,
+      contactName: result.draft.contactName,
+      guestCount: result.guestCount,
+      roomCount: result.roomCount,
+      payerScope: result.draft.payerScope,
+      ...(result.draft.groupPayerName ? { groupPayerName: result.draft.groupPayerName } : {}),
+      rooms: result.draft.rooms.map((room, requestIndex) => ({
+        requestIndex,
+        roomTypeId: room.roomTypeId,
+        physicalRoomId: allocationByRequest.get(requestIndex) ?? "",
+        adults: room.adults,
+        children: room.children,
+        guests: room.assignedGuests.map(({ displayName, occupantType }) => ({ displayName, occupantType })),
+        payerName: result.draft.payerScope === "group" ? result.draft.groupPayerName ?? "" : room.payerName ?? "",
+      })),
+    });
     setReviewed(true);
   };
   const canReview = allocationReady && allGuestsNamed && payerReady;
@@ -203,7 +238,27 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <p className="flex items-start gap-2 text-[11px] leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" />{ar ? "معاينة مسودة فقط. لا تنشئ حجوزات أو Folios أو تحصيلات ولا تحتفظ بالغرف." : "Draft preview only. It creates no reservations, folios or payments and does not hold inventory."}</p>
       <button type="button" disabled={!canReview} onClick={reviewGroup} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{ar ? "مراجعة المجموعة" : "Review group"}</button>
     </div>
-    {reviewed && draftSummary && <div role="status" className="border-t bg-muted/20 p-4 text-xs"><p className="font-semibold">{ar ? "مسودة المجموعة اجتازت التحقق" : "Group draft passed validation"}</p><p className="mt-1 text-muted-foreground">{groupName} · {contactName} · {draftSummary.roomCount} {ar ? "غرف" : "rooms"} · {draftSummary.guestCount} {ar ? "نزلاء" : "guests"} · {payerScope === "group" ? groupPayerName : (ar ? "دافع لكل غرفة" : "Payer per room")}</p><p className="mt-1 text-muted-foreground">{ar ? "لم يتم حفظ أي بيانات أو إنشاء حجز فعلي." : "No data has been persisted and no live reservation was created."}</p></div>}
+    {reviewed && draftSummary && <div role="status" className="space-y-3 border-t bg-muted/20 p-4 text-xs">
+      <div>
+        <p className="font-semibold">{ar ? "مراجعة تفاصيل المجموعة" : "Review group details"}</p>
+        <p className="mt-1 text-muted-foreground">{draftSummary.groupName} · {draftSummary.contactName} · {draftSummary.roomCount} {ar ? "غرف" : "rooms"} · {draftSummary.guestCount} {ar ? "نزلاء" : "guests"}</p>
+        <p className="mt-1 text-muted-foreground">{arrival} → {departure} · {draftSummary.payerScope === "group" ? (ar ? "دافع المجموعة" : "Group payer") + ": " + (draftSummary.groupPayerName ?? "") : (ar ? "دافع مستقل لكل غرفة" : "Separate payer per room")}</p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {draftSummary.rooms.map((room) => <article key={room.requestIndex} className="rounded-lg border bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+            <span>{ar ? "الغرفة المطلوبة" : "Requested room"} {room.requestIndex + 1}</span>
+            <span>{ar ? "الوحدة المخصصة" : "Allocated unit"}: {room.physicalRoomId}</span>
+          </div>
+          <p className="mt-1 text-muted-foreground">{roomTypes.find((type) => type.id === room.roomTypeId)?.label ?? room.roomTypeId} · {room.adults} {ar ? "بالغ" : "adults"} · {room.children} {ar ? "طفل" : "children"}</p>
+          <div className="mt-2 space-y-1">
+            {room.guests.map((guest, guestIndex) => <p key={guestIndex}>{guest.displayName} <span className="text-muted-foreground">({guest.occupantType === "adult" ? (ar ? "بالغ" : "Adult") : (ar ? "طفل" : "Child")})</span></p>)}
+          </div>
+          <p className="mt-2 border-t pt-2 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p>
+        </article>)}
+      </div>
+      <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no data, live reservation or inventory hold has been created."}</p>
+    </div>}
     {!allGuestsNamed && <p className="px-4 pb-3 text-[11px] text-muted-foreground">{ar ? "أكمل أسماء جميع النزلاء قبل اعتماد مراجعة المسودة." : "Enter every guest name before reviewing the draft."}</p>}
   </section>;
 }
