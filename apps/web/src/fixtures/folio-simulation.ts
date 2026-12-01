@@ -101,14 +101,14 @@ export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], prop
 
 export type RoomNightPostingInput = {
   folio: FolioRecord;
-  reservation: { id: string; propertyId: string; status: "checkedIn" | "checkedOut" | string; arrival: string; departure: string };
+  reservation: { id: string; propertyId: string; status: "checkedIn" | "checkedOut" | string; arrival: string; departure: string; roomIds: readonly string[] };
   nightDate: string;
   physicalUnitId: string;
   approvedRate: { id: string; published: boolean; nightlyRatePiasters: number };
 };
 export type ChargePostingResult =
   | { ok: true; charge: FolioCharge }
-  | { ok: false; reason: "folio_mismatch" | "stay_not_eligible" | "invalid_night_date" | "rate_not_published" | "invalid_rate" | "duplicate_source" | "service_not_fulfilled" | "service_not_chargeable" | "price_not_approved" | "invalid_price" };
+  | { ok: false; reason: "folio_mismatch" | "stay_not_eligible" | "unit_not_assigned" | "invalid_night_date" | "rate_not_published" | "invalid_rate" | "duplicate_source" | "service_not_fulfilled" | "service_not_chargeable" | "price_not_approved" | "invalid_price" };
 
 function makePostingId(prefix: string, sourceReference: string): string {
   return prefix + "-" + sourceReference.replace(/[^a-zA-Z0-9-]/g, "-");
@@ -123,7 +123,7 @@ export function buildRoomNightCharge(input: RoomNightPostingInput): ChargePostin
   if (!approvedRate.id.trim() || !approvedRate.published) return { ok: false, reason: "rate_not_published" };
   if (!Number.isSafeInteger(approvedRate.nightlyRatePiasters) || approvedRate.nightlyRatePiasters <= 0) return { ok: false, reason: "invalid_rate" };
   const sourceReference = "room-night:" + reservation.id + ":" + nightDate + ":" + physicalUnitId;
-  if (!physicalUnitId.trim() || folio.charges.some((charge) => charge.sourceReference === sourceReference)) return { ok: false, reason: "duplicate_source" };
+  if (folio.charges.some((charge) => charge.sourceReference === sourceReference)) return { ok: false, reason: "duplicate_source" };
   return { ok: true, charge: {
     id: makePostingId("CH-NIGHT", sourceReference), description: { ar: "ليلة إقامة " + nightDate, en: "Room night " + nightDate },
     category: "room", amountPiasters: approvedRate.nightlyRatePiasters, source: "Published rate plan " + approvedRate.id,
