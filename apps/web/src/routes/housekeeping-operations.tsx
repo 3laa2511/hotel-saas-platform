@@ -16,6 +16,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { getAssignablePropertyStaff } from "@/fixtures/staff-work";
+import { createMaintenanceWorkOrderFromHousekeepingDefect } from "@/fixtures/maintenance-operations";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
 const types: HousekeepingTaskType[] = ["departureClean", "stayover", "arrivalPrep", "deepClean", "inspection", "publicArea"];
@@ -25,7 +26,7 @@ function HousekeepingOperationsPage() {
   const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createHousekeepingFixture);
-  const { housekeepingTasks: tasks, setHousekeepingTasks: setTasks } = useRoomOperationsPreview();
+  const { housekeepingTasks: tasks, setHousekeepingTasks: setTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const { getStructure, updateStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
   const roomOptions = (accommodation?.units ?? []).filter((unit) => unit.inventory === "active").map((unit) => [unit.id, unit.code] as [string, string]);
@@ -101,8 +102,22 @@ function HousekeepingOperationsPage() {
   };
   const reportDefect = () => {
     if (!selected || !defectDescription.trim()) { setNotice(ar ? "اكتب وصف الملاحظة أولًا." : "Enter a defect description first."); return; }
-    const next: HousekeepingDefect = { id: "DEF-" + String(defects.length + 26002), taskId: selected.id, ...(selected.roomId ? { roomId: selected.roomId } : {}), description: defectDescription.trim(), severity: defectSeverity, status: "reported", owner: defectOwner };
-    setDefects((items) => [next, ...items]); setDefectDescription(""); setNotice(ar ? "تم تسجيل بلاغ ملاحظة تجريبي؛ لم يتم إنشاء أمر صيانة فعلي." : "Sample defect report created; no live maintenance work order was opened.");
+    let next: HousekeepingDefect = { id: "DEF-" + String(defects.length + 26002), taskId: selected.id, ...(selected.roomId ? { roomId: selected.roomId } : {}), description: defectDescription.trim(), severity: defectSeverity, status: "reported", owner: defectOwner };
+    if (defectOwner === "maintenance") {
+      const existing = maintenanceOrders.find((order) => order.originDefectId === next.id);
+      const room = accommodation?.units.find((unit) => unit.id === selected.roomId || unit.code === selected.roomId);
+      const workOrder = existing ?? createMaintenanceWorkOrderFromHousekeepingDefect({
+        defectId: next.id, taskId: selected.id, description: next.description, severity: next.severity,
+        ...(room ? { roomId: room.id, roomCode: room.code } : selected.roomId ? { roomCode: selected.roomId } : {}),
+        createdAt: new Date().toISOString(),
+      });
+      if (!existing) setMaintenanceOrders((items) => [workOrder, ...items]);
+      next = { ...next, status: "referred", workOrderId: workOrder.id };
+    }
+    setDefects((items) => [next, ...items]); setDefectDescription("");
+    setNotice(defectOwner === "maintenance"
+      ? (ar ? "تم تحويل العيب إلى أمر صيانة مرتبط بالمهمة والغرفة. لم تُغلق مهمة التدبير تلقائيًا." : "Defect referred to a linked maintenance work order. The housekeeping task remains open.")
+      : (ar ? "تم تسجيل العيب في قائمة الجهة المسؤولة بالمعاينة." : "Defect recorded in the selected department queue in preview."));
   };
   const roomReady = selected?.status === "passed" && !defects.some((item) => item.taskId === selected.id && item.status !== "closed");
 
@@ -121,7 +136,7 @@ function HousekeepingOperationsPage() {
         </div>
       </TabsContent>
       <TabsContent value="workload" className="space-y-2">{workload.map((item) => <div key={item.person} className="flex items-center justify-between rounded-lg border p-3"><div><p className="font-medium">{item.person}</p><p className="text-xs text-muted-foreground">{ar ? "مهام غير منتهية" : "Outstanding tasks"}</p></div><Badge variant="outline">{item.count}</Badge></div>)}</TabsContent>
-      <TabsContent value="defects" className="space-y-3"><div className="grid gap-3 rounded-lg border bg-muted/20 p-3 md:grid-cols-2"><Field label={ar ? "وصف العيب" : "Defect description"} value={defectDescription} onChange={setDefectDescription} /><SelectField label={ar ? "الشدة" : "Severity"} value={defectSeverity} onChange={(v) => setDefectSeverity(v as HousekeepingDefect["severity"])} options={["critical", "high", "moderate", "low", "observation"].map((v) => [v, v])} /><SelectField label={ar ? "الجهة المالكة" : "Owning department"} value={defectOwner} onChange={(v) => setDefectOwner(v as HousekeepingDefect["owner"])} options={["maintenance", "safety", "quality", "housekeeping"].map((v) => [v, v])} /><Button size="sm" onClick={reportDefect} disabled={!selected || !defectDescription.trim()}>{ar ? "تسجيل بلاغ مرتبط بالمهمة" : "Report defect from selected task"}</Button></div>{defects.map((item) => <article key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{item.id} · {item.roomId ?? "—"}</p><Badge variant="outline">{item.status}</Badge></div><p className="mt-1 text-sm">{item.description}</p><p className="mt-1 text-xs text-muted-foreground">{item.severity} · {item.owner} · {item.taskId}</p></article>)}</TabsContent>
+      <TabsContent value="defects" className="space-y-3"><div className="grid gap-3 rounded-lg border bg-muted/20 p-3 md:grid-cols-2"><Field label={ar ? "وصف العيب" : "Defect description"} value={defectDescription} onChange={setDefectDescription} /><SelectField label={ar ? "الشدة" : "Severity"} value={defectSeverity} onChange={(v) => setDefectSeverity(v as HousekeepingDefect["severity"])} options={["critical", "high", "moderate", "low", "observation"].map((v) => [v, v])} /><SelectField label={ar ? "الجهة المالكة" : "Owning department"} value={defectOwner} onChange={(v) => setDefectOwner(v as HousekeepingDefect["owner"])} options={["maintenance", "safety", "quality", "housekeeping"].map((v) => [v, v])} /><Button size="sm" onClick={reportDefect} disabled={!selected || !defectDescription.trim()}>{ar ? "تسجيل بلاغ مرتبط بالمهمة" : "Report defect from selected task"}</Button></div>{defects.map((item) => <article key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{item.id} · {item.roomId ?? "—"}</p><Badge variant="outline">{item.status}</Badge></div><p className="mt-1 text-sm">{item.description}</p><p className="mt-1 text-xs text-muted-foreground">{item.severity} · {item.owner} · {item.taskId}{item.workOrderId ? " · " + (ar ? "أمر الصيانة" : "Work order") + ": " + item.workOrderId : ""}</p></article>)}</TabsContent>
     </Tabs>
     <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" /><p>{ar ? "المهام والقوائم والإسناد والفحص وبلاغات العيوب محاكاة محلية. لا يتم تتبع موقع العامل أو رفع صور. لا يجوز للمشرف تحويل اجتياز التنظيف وحده إلى جاهزية بيع دون تحقق الصيانة والإشغال والسياسات." : "Tasks, checklists, assignments, inspections and defect reports are local simulations. No worker location is tracked and no photos are uploaded. Passing housekeeping alone cannot release a room for sale without maintenance, occupancy and policy checks."}</p></section>
   </div>;
