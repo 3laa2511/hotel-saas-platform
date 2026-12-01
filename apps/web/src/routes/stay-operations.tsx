@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
+import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
 import { countNights } from "@/fixtures/reservation-simulation";
-import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
+import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -27,7 +28,9 @@ function StayOperationsPage() {
   const ar = locale === "ar";
   const [seed] = useState(createStayOperationsFixture);
   const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
-  const [roomStates, setRoomStates] = useState<StayRoomState[]>(seed.roomStates);
+  const { getStructure, updateStructure } = usePropertyAccommodation();
+  const accommodation = getStructure(propertyId);
+  const roomStates = useMemo(() => accommodation ? mapPhysicalUnitsToStayRoomStates(accommodation.units) : seed.roomStates, [accommodation, seed.roomStates]);
   const [selectedId, setSelectedId] = useState("RSV-26001");
   const [filter, setFilter] = useState<"all" | ReservationStatus>("all");
   const [search, setSearch] = useState("");
@@ -138,13 +141,13 @@ function StayOperationsPage() {
     if (!selected || selected.status !== "confirmed" || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed) return;
     const rooms = selected.roomIds.map((id) => roomStates.find((room) => room.id === id));
     if (rooms.some((room) => !room || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "كل الوحدات يجب أن تكون شاغرة ونظيفة وخالية من حظر الصيانة." : "All units must be vacant, clean and maintenance-clear."); return; }
-    setRoomStates((items) => items.map((room) => selected.roomIds.includes(room.id) ? { ...room, occupancy: "occupied" } : room));
+    updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "occupied" } : unit) }));
     updateReservation(selected.id, { status: "checkedIn" }, "Guest checked in — local preview");
     setNotice(ar ? "تمت محاكاة تسجيل الوصول." : "Check-in simulated."); setError("");
   };
   const checkOut = () => {
     if (!selected || selected.status !== "checkedIn" || !canManage) return;
-    setRoomStates((items) => items.map((room) => selected.roomIds.includes(room.id) ? { ...room, occupancy: "vacant", housekeeping: "dirty" } : room));
+    updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit) }));
     updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — local preview");
     setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio was not settled automatically.");
   };
@@ -153,7 +156,7 @@ function StayOperationsPage() {
     if (hasRoomConflict({ roomIds: [moveTo], arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
     const target = roomStates.find((room) => room.id === moveTo);
     if (!target || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة." : "The replacement unit is not ready."); return; }
-    setRoomStates((items) => items.map((room) => room.id === moveFrom ? { ...room, occupancy: "vacant", housekeeping: "dirty" } : room.id === moveTo ? { ...room, occupancy: "occupied" } : room));
+    updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === moveFrom ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit.id === moveTo ? { ...unit, occupancy: "occupied" } : unit) }));
     updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id) }, "Room moved from " + moveFrom + " to " + moveTo, moveReason.trim());
     setMoveFrom(""); setMoveTo(""); setMoveReason(""); setNotice(ar ? "تمت محاكاة نقل الغرفة مع الاحتفاظ بسجل الحدث." : "Room move simulated and event retained.");
   };
