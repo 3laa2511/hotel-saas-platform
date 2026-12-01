@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BellRing, CheckCircle2, Clock3, Plus, Search, Send } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -24,9 +24,9 @@ const labels = {
 const deptLabel = (dept: GuestServiceDepartment, ar: boolean) => GUEST_SERVICE_TEAM.find((x) => x.id === dept)?.label[ar ? "ar" : "en"] ?? dept;
 function GuestServicesPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, canAccess } = useWorkspace();
+  const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const ar = locale === "ar";
-  const [requests, setRequests] = useState(createGuestServiceFixture);
+  const [requests, setRequests] = useState(() => createGuestServiceFixture(propertyId));
   const [view, setView] = useState<View>(workspace === "guest" ? "guest" : "inbox");
   const [selectedId, setSelectedId] = useState("GS-26045");
   const [filter, setFilter] = useState<"all" | GuestServiceStatus>("all");
@@ -37,6 +37,7 @@ function GuestServicesPage() {
   const [serviceId, setServiceId] = useState<string>(GUEST_SERVICE_CATALOG[0].id);
   const [guestNote, setGuestNote] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => { setRequests(createGuestServiceFixture(propertyId)); setSelectedId("GS-26045"); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
   const allowed = canAccess("guestServices") && (workspace === "property" || workspace === "guest");
   const selected = requests.find((item) => item.id === selectedId);
@@ -65,7 +66,7 @@ function GuestServicesPage() {
     if (!service) return;
     const next: GuestServiceRequest = {
       id: "GS-26" + String(requests.length + 46).padStart(3, "0"),
-      propertyId: "property-demo", reservationRef: "RSV-DEMO", guestName: "Demo guest", roomLabel: "108",
+      propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", roomLabel: "108",
       service: service.label[ar ? "ar" : "en"], department: service.department, priority: "normal", status: "submitted",
       channel: "guestPortal", minutesOpen: 0, slaMinutes: 30, guestNote: guestNote.trim(),
       events: [{ id: "E1", at: new Date().toLocaleTimeString(), actor: "Guest portal", action: ar ? "تم إرسال الطلب" : "Request submitted", visibility: "guest" }],
