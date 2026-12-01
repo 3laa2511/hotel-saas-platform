@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { PlannedModuleBlueprintView } from "@/components/modules/planned-module-blueprint-view";
+import { PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
+import type { ModuleKey } from "@/types";
 
 export const Route = createFileRoute("/ui-states")({
   head: () =>
