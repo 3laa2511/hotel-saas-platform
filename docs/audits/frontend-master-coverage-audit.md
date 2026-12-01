@@ -792,3 +792,32 @@ This is still client-side sample scoping, not server authorization or data isola
 - Decision catalogue: 130 files
 
 The frontend MVP remains partial. Continue with a cross-workspace property/scope audit and a connected browser acceptance journey before proposing backend handoff. No production backend or live operations are authorized.
+
+
+## 19. Guest complaint end-to-end preview — 2026-12-01
+
+**Implementation commit:** `f4e7304e17cd683bfd4080d856bb1692e4bc0a84`  
+**CI:** [Run 46559414022 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46559414022) — Lint, TypeScript, 23 test files / 112 tests, and production build passed.
+
+The guest portal preview now includes a simulated stay-verification gate, service requests and complaint submission. Guest-submitted complaints are shared with the staff complaint register in the same local preview state, so the user can inspect the complete UI journey:
+1. Guest opens a sample stay through an explicitly simulated verification step.
+2. Guest submits a service request or complaint.
+3. Staff sees the same request/case in the property queue.
+4. Staff triages, assigns, investigates, proposes non-financial recovery and records resolution.
+5. Guest sees only guest-visible updates and may acknowledge the resolution.
+6. Staff retains internal notes and separate closure controls.
+
+The simulated verification button is not authentication. The shared state is in-memory only; refresh loses it. No actual guest booking data, communications, notifications, file evidence, service execution, SLA or financial compensation is involved.
+
+### Frontend gate remains open
+
+The remaining high-priority work is still:
+- One complete reservation availability/quote/booking journey using approved rate, occupancy, child, tax/fee and guest-party policies.
+- Shared room state across booking, housekeeping, physical inventory, maintenance and authorized room hold/release.
+- One browser-tested folio/cashier workflow, not just separate previews.
+- Platform-wide active-property context and role/scope audit.
+- Real guest verification and communication integration contracts.
+- Responsive, accessibility and browser E2E evidence.
+- Product-owner resolution of duplicate decision 0009 and missing 0115.
+
+No backend or production work is authorized until explicit approval.
