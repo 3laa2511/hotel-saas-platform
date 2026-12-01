@@ -113,6 +113,7 @@ function BookingPage() {
     return calculateStayQuote({
       propertyId,
       propertyCurrency: property?.currency ?? "",
+      chargePolicyCurrency: chargePolicy?.currency ?? null,
       arrival,
       departure,
       rooms: allocations.filter((allocation): allocation is NonNullable<typeof allocation> => allocation !== null),
