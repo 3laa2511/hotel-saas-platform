@@ -4,10 +4,9 @@ import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldC
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
-import { getBookingCatalog } from "@/services/booking-catalog";
+import { buildBookingCatalog } from "@/services/booking-catalog";
 import {
   countNights,
-  findSampleAvailableRooms,
   validatePayerDetails,
 } from "@/fixtures/reservation-simulation";
 import { calculateRatePlanQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
@@ -19,6 +18,9 @@ import { hasOperationalPreview } from "@/fixtures/properties";
 import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
+import { findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -38,8 +40,12 @@ export function ReservationBookingPage() {
   const { ratePlans } = useRatePlanPreview();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests, updateRequestStatus } = useBookingRequestPreview();
+  const { reservations } = useStayOperationsPreview();
+  const { getStructure } = usePropertyAccommodation();
+  const accommodation = getStructure(propertyId);
   const ar = locale === "ar";
-  const catalog = useMemo(() => getBookingCatalog(propertyId), [propertyId]);
+  const catalog = useMemo(() => buildBookingCatalog(propertyId, accommodation), [propertyId, accommodation]);
+  const roomStates = useMemo(() => mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), [accommodation]);
   const roomTypes = catalog?.roomTypes ?? [];
   const buildings = catalog?.buildings ?? [];
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
@@ -63,11 +69,17 @@ export function ReservationBookingPage() {
   const nights = countNights(checkIn, checkOut);
   const roomType = roomTypes.find((item) => item.id === roomTypeId);
   const availableRooms = useMemo(() => {
-    if (!searched || !hasOperationalPreview(propertyId)) return [];
-    return findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }).filter((room) =>
-      evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable,
-    );
-  }, [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId, verificationRound, housekeepingTasks, maintenanceOrders]);
+    if (!searched || !hasOperationalPreview(propertyId) || !catalog) return [];
+    const available = findAvailableStayRooms({
+      roomTypeId, arrival: checkIn, departure: checkOut, count: catalog.units.length,
+      reservations, roomStates,
+    });
+    return available
+      .filter((room) => room.capacity >= adults + children)
+      .filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable)
+      .map((room) => catalog.units.find((unit) => unit.id === room.id))
+      .filter((unit): unit is NonNullable<typeof unit> => Boolean(unit));
+  }, [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId, catalog, reservations, roomStates, verificationRound, housekeepingTasks, maintenanceOrders]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
   const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
   const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
@@ -94,7 +106,7 @@ export function ReservationBookingPage() {
     event.preventDefault();
     setSelectedRoomId("");
     setDraftReady(false);
-    if (!hasOperationalPreview(propertyId)) { setSearchError(ar ? "لا توجد بيانات مخزون غرف لهذا العقار في المعاينة بعد." : "No sample room inventory is configured for this property yet."); setSearched(false); return; }
+    if (!hasOperationalPreview(propertyId) || !catalog || roomStates.length === 0) { setSearchError(ar ? "لا توجد بيانات مخزون غرف لهذا العقار في المعاينة بعد." : "No sample room inventory is configured for this property yet."); setSearched(false); return; }
     if (!checkIn || !checkOut || nights < 1) {
       setSearchError(ar ? "تأكد من أن تاريخ المغادرة بعد تاريخ الوصول." : "Departure must be later than arrival.");
       setSearched(false);
@@ -115,7 +127,13 @@ export function ReservationBookingPage() {
   };
 
   const prepareDraftPreview = () => {
-    if (!selectedRoom || !guestName.trim() || !guestPhone.trim() || !selectedRatePlan || quote.subtotalPiasters === null || quote.errors.length > 0) {
+    const currentAvailability = selectedRoom && findAvailableStayRooms({ roomTypeId, arrival: checkIn, departure: checkOut, count: catalog?.units.length ?? 0, reservations, roomStates }).some((room) => room.id === selectedRoom.id && room.capacity >= adults + children && evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable);
+    if (!selectedRoom || !currentAvailability) {
+      setSelectedRoomId(""); setDraftReady(false);
+      setSearchError(ar ? "الغرفة لم تعد متاحة أو لم تعد جاهزة؛ أعد البحث قبل المتابعة." : "This room is no longer available or ready; search again before continuing.");
+      return;
+    }
+    if (!guestName.trim() || !guestPhone.trim() || !selectedRatePlan || quote.subtotalPiasters === null || quote.errors.length > 0) {
       setDraftReady(false);
       setSearchError(ar ? "لا يمكن إعداد مسودة الحجز دون خطة أسعار منشورة وسعر صالح لهذه الإقامة." : "A booking draft requires one published rate plan and a valid price for these dates and guests.");
       return;
