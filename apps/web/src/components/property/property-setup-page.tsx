@@ -18,7 +18,6 @@ export function PropertySetupPage() {
   if (!canAccess("settings")) return <div className="panel"><PermissionDenied /></div>;
   if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
 
-  const profile = structure.profile;
   const notConfigured = ar ? "غير مُعدّ" : "Not configured";
 
   return (
@@ -32,7 +31,7 @@ export function PropertySetupPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><p className="font-semibold">{ar ? "إدارة الهيكل المادي للإقامة" : "Manage physical accommodation structure"}</p><p className="mt-1 text-sm text-muted-foreground">{ar ? "أضف المباني والفئات والوحدات وسمات الوصول." : "Add buildings, accommodation categories, physical units and accessibility features."}</p></div><Link to="/accommodation-setup" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{ar ? "فتح إعداد الإقامة" : "Open accommodation setup"} <span aria-hidden="true">↗</span></Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={text(profile.name)} />
+        <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={property?.name[locale] ?? notConfigured} />
         <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(structure.buildings.length)} hint={ar ? "من سجل هيكل الإقامة المشترك" : "From the shared accommodation register"} />
         <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(structure.categories.length)} hint={ar ? "من كتالوج الفئات المشترك" : "From the shared category catalogue"} />
         <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "معاينة" : "Preview"} hint={ar ? "من سجل العقار المختار" : "From the selected property record"} />
