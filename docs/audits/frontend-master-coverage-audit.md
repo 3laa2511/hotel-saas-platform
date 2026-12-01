@@ -985,3 +985,23 @@ Repository inventory at this commit remains:
 - Decision catalogue: 130 files
 
 The frontend remains `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. The latest changes materially connect local previews, but browser-driven E2E, responsive/accessibility validation, complete guest portal/service recovery, full reporting governance, rate-policy completeness, cashier shift attribution and the decision-catalogue exception are still open. Backend and production integrations remain unstarted and require explicit approval.
+
+
+## 31. Identity, public booking and role-based access architecture — 2026-12-01
+
+Added decision record `docs/decisions/0131-identity-authentication-and-authorization-architecture.md` as the proposed cross-cutting architecture, aligned with decisions 0005, 0045, 0053, 0079, 0080 and 0081.
+
+The record defines:
+- Public property discovery and direct booking without mandatory guest login.
+- Optional guest account creation after booking, with verified and explicit reservation linking.
+- Separate guest, staff/company and platform entry experiences on the same responsive web app.
+- Invitation-only workforce accounts; employee records do not automatically create login accounts.
+- A hybrid RBAC + scoped assignments + ABAC/policy conditions authorization model.
+- Platform/company/group/property/department/self/record scopes.
+- Company and property isolation, default-deny, per-request server authorization, RLS defense-in-depth and audited support access.
+- Role catalogue for platform administrators, company owners, head office, regional/property/department managers, operational staff, finance, HR, employees, guests and owners/investors.
+- Frontend screens and acceptance tests required before backend handoff.
+
+This is a proposed architecture record. Authentication vendor, exact MFA/session policy, final permissions matrix, company onboarding verification, and jurisdiction-specific legal controls remain open. No live authentication or backend integration is authorized by this planning document.
+
+**Frontend implementation status:** The current preview-role switcher and role-module map are demonstration controls only. They must not be presented as real login or server-enforced authorization. The next frontend scope is to implement the public/guest/staff entry and booking journeys, then a usable role/scope administration experience with explicit preview-only labelling. Backend authorization and tenant isolation remain required before production use.
