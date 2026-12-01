@@ -1114,3 +1114,13 @@ Added `BookingRequestPreviewProvider` as a shared in-memory frontend bridge:
 - Removed the Front Desk page's separate local room assignment, identity-review and checkout-preparation records. Operational mutations remain in the Stay Operations workspace, which also updates the shared property accommodation preview for check-in, checkout and room moves.
 - Added queue-projection tests for arrivals, in-house and due departures. The provider remains local/in-memory and pilot-property-only; it is not durable storage, real authentication, cross-user sync, or a server-side concurrency boundary.
 - Booking search (`/reservations`) still uses a separate sample availability service and has not yet been fully joined to this shared lifecycle collection; this is the next integration gap to close before declaring booking availability end-to-end coherent.
+
+
+## Follow-up progress — reservation search now reads shared stay inventory
+
+- Reservation Booking no longer uses the independent static reservation-block list for its availability results. It now consumes the property-scoped shared reservation collection from Stay Operations and maps the current property's accommodation units through the same physical-unit adapter used by the stay lifecycle.
+- Search results now exclude active holds, pending confirmations, confirmed reservations and in-house stays with overlapping [arrival, departure) dates; cancelled, expired, no-show and checked-out records do not block inventory. Checkout-day turnover remains non-overlapping.
+- The same physical-unit capacity, active inventory, occupancy, housekeeping, maintenance and room-release verification gate are applied before a unit is displayed. The booking catalogue now exposes a consistent roomTypeId/maxOccupancy adapter for the physical units.
+- Before preparing a booking draft, the selected room is rechecked against the latest shared reservations, physical unit state and readiness gate. If it is no longer bookable, selection is cleared and the user must search again.
+- This remains a UI preview, not a durable booking or concurrency guarantee. The database backend must repeat availability/capacity/readiness checks inside a transaction and enforce a concurrency-safe no-overlap rule. Rate-plan selection remains separate and must also be revalidated server-side.
+- Remaining frontend integration: convert the draft into an explicit shared reservation only after an approved workflow decision; ensure public website request conversion uses the same shared source and idempotency boundary; add browser E2E coverage for the complete booking-to-check-in journey.
