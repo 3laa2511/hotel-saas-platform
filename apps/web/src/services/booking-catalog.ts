@@ -57,7 +57,7 @@ export function getBookingCatalog(propertyId: string) {
     beds: { ar: category.bedConfiguration, en: category.bedConfiguration },
     amenities: [...category.amenities],
     sampleCount: structure.units.filter((unit) => unit.categoryId === category.id).length,
-  }));
+  })).filter((category) => category.sampleCount > 0);
 
   return {
     property: structure.profile,
