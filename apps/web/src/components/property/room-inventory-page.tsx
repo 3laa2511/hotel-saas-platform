@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { sampleBuildings, sampleRoomTypes, sampleRooms, type RoomOccupancy } from "@/fixtures/property-catalog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { PhysicalInventoryWorkflow } from "@/components/property/physical-inventory-workflow";
 
 type Filter = "all" | RoomOccupancy;
 
@@ -115,6 +116,7 @@ export function RoomInventoryPage() {
         <strong className="font-semibold text-foreground">{ar ? "قاعدة مهمة: " : "Important rule: "}</strong>
         {ar ? "الإشغال يصف علاقة الغرفة بالإقامة والحجوزات، والتدبير يصف النظافة والفحص، والصيانة تصف الأعطال وأوامر العمل. لا يجوز اعتبار الغرفة جاهزة للبيع لمجرد أنها شاغرة؛ يلزم أيضًا استيفاء حالة النظافة والفحص وعدم وجود حظر صيانة." : "Occupancy describes the room's stay/reservation state; housekeeping describes cleanliness and inspection; maintenance describes faults and work orders. A vacant room is not automatically sellable: housekeeping readiness and maintenance clearance must also pass."}
       </div>
+      <PhysicalInventoryWorkflow />
       <p className="text-xs text-muted-foreground">{ar ? "كل البيانات تجريبية للعرض فقط. لا يتم تعيين غرف أو حجزها أو تغيير حالتها. التنفيذ الحقيقي يتطلب قواعد اتساق ومعاملات ذرية وسجل تدقيق وصلاحيات خادمية." : "All records are illustrative. No room is assigned, reserved or changed. Production workflows require consistency rules, atomic transactions, audit trails and server-side authorization."}</p>
     </div>
   );

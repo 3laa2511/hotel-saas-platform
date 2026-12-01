@@ -541,3 +541,37 @@ Once those bounded conditions pass and the user explicitly approves the transiti
 - Maintenance/assets: workflow preview represented; not synchronized or persisted.
 - Guest services, analytics/reporting, physical room verification, rate policy and cross-workspace verification: not yet sufficient for backend handoff.
 - Production backend, database, Supabase integration, authentication, deployment and live hotel operations: not started and not authorized.
+
+
+## 24. Physical room inventory verification and condition workflow update
+
+**Implementation commit:** pending CI verification on this branch.
+
+The /rooms preview now includes a physical inventory and condition-assessment workflow aligned with decisions 0116–0118:
+- A typed sample catalogue separates durable assets, consumables, reusable linen, fixed building fixtures and room capabilities, with one authoritative owning domain per item.
+- Room-by-room verification distinguishes present, absent, damaged, inaccessible, unsafe, not applicable, unable to verify and additional items.
+- Condition vocabulary distinguishes serviceable, normal wear, cosmetic/functional defects, damage, hygiene concern, potential hazard, unusable and unable-to-assess.
+- Expected quantities can be compared with observed quantities; discrepancy notes and severity are validated.
+- Findings are referred to their owning domain and can move through a sample correction/reinspection lifecycle with append-only local event history.
+- Independent approval blocks self-approval and unresolved or critical findings.
+- Room verification gates distinguish missing required checks, unresolved discrepancies and critical hazards. A passed verification is explicitly not room readiness, safety certification or release-to-sell.
+
+Limitations and deliberate boundaries:
+- All records and transitions remain local in-memory preview data; there is no persistent round, canonical asset/stock/linen reference, API, server authorization or immutable server audit.
+- Evidence is represented only by an optional private reference field; no upload, storage, photo capture or retention controls are implemented.
+- Department referrals are references only; they do not create maintenance work orders, stock movements, linen ledger entries, facilities tickets or safety incidents.
+- The sample catalogue is not a complete property-approved canonical catalogue. Template authoring/version approval, room exceptions, scheduling/triggers, additional-item classification review, transfers/replacements and property-level reports remain incomplete.
+- The room verification gate does not mutate reservation availability or occupancy. Any operational hold/release remains an explicitly authorized Reservations/Front Office and Housekeeping process; occupied stays are not changed.
+- The initial sample roles are illustrative and are not enforced server-side. The current UI is not sufficient evidence of final permissions, segregation of duties or technical clearance.
+
+### Remaining P0 after physical verification update
+
+1. Reservation inventory calendar, rate plans/restrictions, tax/fee policy linkage, guest party/profile and group allocation rules.
+2. A connected reservation/front desk/room/housekeeping/maintenance operational journey with shared room-readiness and authorized room-hold/release dependencies.
+3. Guest browser/QR portal, verified stay context, service catalogue, department queues, SLA/escalation, completion evidence and service recovery.
+4. Company/property KPI definitions, active-property context, portfolio/property drill-through and export previews.
+5. Cross-workspace role/scope parity, Arabic/English RTL/LTR completeness, mobile-width task completion and keyboard/accessibility verification.
+6. Browser E2E for the complete pilot journey and a versioned API/domain handoff contract.
+7. Decision catalogue integrity: duplicate 0009 and missing 0115 remain unresolved.
+
+The backend handoff remains blocked until the bounded Pilot MVP frontend and acceptance contract are reviewed and explicitly approved by the product owner. This update does not authorize backend, database, production integration or deployment.
