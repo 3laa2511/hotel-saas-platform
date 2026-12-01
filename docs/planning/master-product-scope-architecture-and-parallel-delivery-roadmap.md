@@ -259,6 +259,34 @@ Use a **modular monolith** for the first production system:
 
 This is the fastest maintainable path for a small team and avoids premature infrastructure complexity.
 
+### 5.1.1 Capacity and seasonal-load planning baseline
+
+The following figures are planning inputs supplied by the product owner, not measured production traffic or a claim that all accounts are simultaneously online:
+- Approximately **2,000–3,000 guest/customer clients during a year or operating season** (the exact scope—per property, per company, or across the platform—still needs confirmation).
+- Approximately **15,000–20,000 employee records/accounts across the operation**, spanning every department and role, including housekeeping, front desk, maintenance, food and beverage, security, finance/accounting, HR and management.
+- Employee and guest totals are registered population/throughput estimates. They must not be treated as peak concurrent sessions. Peak concurrent active users, requests per second, booking burst rates, number of properties, room inventory, data-retention period and seasonal multiplier remain explicit sizing inputs to be measured or agreed.
+
+Architecture and engineering requirements:
+- Model company, property, department, employee membership, role and data scope explicitly. A large employee population must not require loading all employees/tasks into one browser view or one unbounded API response.
+- Keep web/API instances stateless and horizontally scalable behind the hosting platform's load balancer. Sessions and authorization state must not depend on one application instance's memory.
+- PostgreSQL remains the transactional source of truth. Design tenant/property-scoped indexes around real query paths (for example company/property + status + operational date, employee + assignment status + due date, reservation + room + date range). Validate indexes with query plans and representative data; do not add indexes blindly.
+- Use bounded pagination/cursor pagination, server-side filtering and aggregation, explicit query limits, and avoid N+1 query patterns. Dashboards must request aggregates rather than download every reservation, employee or task.
+- Use a managed connection pooler and explicit application pool limits. Capacity planning must account for the total connections from all horizontally scaled application instances, background workers, migrations and monitoring; never let each web instance independently exhaust PostgreSQL connections.
+- Keep slow or bursty work—notifications, bulk imports, payroll calculations, report generation, exports and integration retries—in durable background jobs with bounded concurrency, retry/backoff and idempotency. Do not block interactive requests on these tasks.
+- Use caching only for appropriate derived/read-heavy data with clear invalidation and tenant/property isolation. Cache is never authoritative for room availability, folio balances, payment state or permissions.
+- Use object storage for documents and exports rather than database blobs; deliver static assets through a CDN where supported.
+- Preserve transactional integrity for reservation allocation, check-in/out, folio postings, payments and inventory changes. Concurrency protection must live in PostgreSQL transactions/constraints or equivalent authoritative server-side mechanisms, not browser state or cache.
+- Monitor request latency, error rate, database CPU/IO, slow queries, lock waits, pool saturation, queue depth/age, worker failures and per-tenant usage. Add tenant-aware rate limits and abuse protection without allowing one large property to starve others.
+- Keep the modular monolith initially. Add read replicas, Redis, partitioning, separate worker pools or service extraction only when load tests and production telemetry identify a concrete bottleneck or isolation requirement.
+
+Required validation before production:
+- Create realistic synthetic data sets for at least the estimated 20,000 employee population and the agreed guest/reservation volume, spread across representative companies, properties and departments.
+- Define peak concurrent staff sessions, guest booking bursts and seasonal traffic with the product owner; the 2,000–3,000 and 15,000–20,000 estimates alone do not define concurrency.
+- Run load, stress, soak and burst tests against a production-like environment using realistic role-scoped list/search/dashboard, reservation availability, check-in/out and folio/payment workloads.
+- Test at the agreed peak and at **2× the agreed peak workload** as a resilience/headroom exercise; publish measured throughput, p50/p95/p99 latency, error rates, database utilization, pool saturation and queue lag. The exact pass/fail SLOs must be approved before the test, not invented after it.
+- Test noisy-neighbour behavior, cross-property isolation under load, failover/restart recovery, job retries, duplicate requests and concurrent last-room booking attempts.
+- Do not claim the platform can handle the target population until these tests pass on the selected hosting/database tier. Capacity is a release gate and may require infrastructure sizing changes based on evidence.
+
 ### 5.2 Recommended application shape
 
 The original imported plan proposes Next.js, React, TypeScript, Tailwind, shadcn/ui, PostgreSQL/Supabase, server-side operations, Vitest, Playwright, and GitHub Actions. Retain these as the baseline for evaluation, but finalize the exact repository structure and hosting/runtime choices during the architecture gate.
