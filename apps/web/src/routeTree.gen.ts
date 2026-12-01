@@ -552,6 +552,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompanyLifecycleRoute: CompanyLifecycleRoute,
   FoliosRoute: FoliosRoute,
   FrontDeskRoute: FrontDeskRoute,
+  GuestDirectoryRoute: GuestDirectoryRoute,
   GuestServicesRoute: GuestServicesRoute,
   HousekeepingRoute: HousekeepingRoute,
   MaintenanceRoute: MaintenanceRoute,
