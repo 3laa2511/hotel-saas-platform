@@ -16,7 +16,6 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
-import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -24,7 +23,7 @@ import { buildPublicBookingConversion } from "@/fixtures/booking-request-convers
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
-import { findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
+import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -52,12 +51,14 @@ export function ReservationBookingPage() {
   const accommodation = getStructure(propertyId);
   const ar = locale === "ar";
   const catalog = useMemo(() => buildBookingCatalog(propertyId, accommodation), [propertyId, accommodation]);
-  const roomStates = useMemo(() => mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), [accommodation]);
+  const roomStates = useMemo(() => applyRoomReleaseReadinessToStayRoomStates({
+    roomStates: mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), verificationRound, housekeepingTasks, maintenanceOrders,
+  }), [accommodation, verificationRound, housekeepingTasks, maintenanceOrders]);
   const convertPublicRequest = (request: (typeof propertyRequests)[number]) => {
     const result = buildPublicBookingConversion({
       request, propertyId, currency: property?.currency ?? "",
       reservations,
-      roomStates: roomStates.filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable),
+      roomStates: roomStates.filter((room) => !room.releaseBlocked),
       roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy })),
       publishedRatePlanIds: ratePlans.filter((plan) => plan.propertyId === propertyId && plan.status === "published" && plan.roomTypeId === request.rooms?.[0]?.roomTypeId && Boolean(request.arrival && request.departure && ratePlanCoversStay(plan, request.arrival, request.departure))).map((plan) => plan.id),
     });
@@ -109,7 +110,6 @@ export function ReservationBookingPage() {
     });
     return available
       .filter((room) => room.capacity >= adults + children)
-      .filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable)
       .map((room) => catalog.units.find((unit) => unit.id === room.id))
       .filter((unit): unit is NonNullable<typeof unit> => Boolean(unit));
   }, [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId, catalog, reservations, roomStates, verificationRound, housekeepingTasks, maintenanceOrders]);
@@ -160,7 +160,7 @@ export function ReservationBookingPage() {
   };
 
   const prepareDraftPreview = () => {
-    const currentAvailability = selectedRoom && findAvailableStayRooms({ roomTypeId, arrival: checkIn, departure: checkOut, count: catalog?.units.length ?? 0, reservations, roomStates }).some((room) => room.id === selectedRoom.id && room.capacity >= adults + children && evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable);
+    const currentAvailability = selectedRoom && findAvailableStayRooms({ roomTypeId, arrival: checkIn, departure: checkOut, count: catalog?.units.length ?? 0, reservations, roomStates }).some((room) => room.id === selectedRoom.id && room.capacity >= adults + children && !room.releaseBlocked);
     if (!selectedRoom || !currentAvailability) {
       setSelectedRoomId(""); setDraftReady(false);
       setSearchError(ar ? "الغرفة لم تعد متاحة أو لم تعد جاهزة؛ أعد البحث قبل المتابعة." : "This room is no longer available or ready; search again before continuing.");
@@ -308,7 +308,7 @@ export function ReservationBookingPage() {
           arrival={checkIn}
           departure={checkOut}
           roomTypes={roomTypes.map((item) => ({ id: item.id, label: item.name[locale], maxOccupancy: item.maxOccupancy }))}
-          roomStates={roomStates.filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable)}
+          roomStates={roomStates.filter((room) => !room.releaseBlocked)}
           reservations={reservations}
           ar={ar}
         />
