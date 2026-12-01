@@ -81,7 +81,7 @@ describe("strict multi-room stay quote", () => {
 
   it("prices each room against its own published plan and applies explicit taxes and fees", () => {
     const result = calculateStayQuote({
-      propertyId: "demo-pilot-property",\n      propertyCurrency: "EGP",
+      propertyId: "demo-pilot-property",
       propertyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-12",
@@ -106,7 +106,8 @@ describe("strict multi-room stay quote", () => {
 
   it("does not return any total when tax or fee configuration is missing", () => {
     const result = calculateStayQuote({
-      propertyId: "demo-pilot-property",\n      propertyCurrency: "EGP",
+      propertyId: "demo-pilot-property",
+      propertyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
@@ -121,7 +122,8 @@ describe("strict multi-room stay quote", () => {
 
   it("requires valid child ages, an explicit child policy and consistent room-plan mapping", () => {
     const result = calculateStayQuote({
-      propertyId: "demo-pilot-property",\n      propertyCurrency: "EGP",
+      propertyId: "demo-pilot-property",
+      propertyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-OTHER", adults: 2, children: 1, childAges: [22], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
@@ -136,7 +138,8 @@ describe("strict multi-room stay quote", () => {
 
   it("rejects a plan belonging to another property", () => {
     const result = calculateStayQuote({
-      propertyId: "another-property",\n      propertyCurrency: "EGP",
+      propertyId: "another-property",
+      propertyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
