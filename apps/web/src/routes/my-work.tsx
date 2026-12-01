@@ -19,18 +19,19 @@ const statusOrder: StaffTaskStatus[] = ["assigned", "accepted", "inProgress", "b
 function MyWorkPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
-  const { tasks, setTasks, setActiveEmployeeId } = useStaffWorkPreview();
+  const { tasks, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
   const staff = useMemo(() => PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active"), [propertyId]);
   const manager = propertyManagers.includes(previewRole);
   const canManageDepartment = (department: StaffWorkTask["targetDepartmentId"]) => manager || Boolean(actor && ((actor.role === "housekeepingManager" && department === "PILOT-HK") || (previewRole === "frontDeskManager" && department === "PILOT-FRONT") || (previewRole === "maintenanceManager" && department === "PILOT-ENG") || (previewRole === "foodBeverageManager" && department === "PILOT-FNB")));
   const canManageTask = (task: StaffWorkTask) => canManageDepartment(task.targetDepartmentId);
   const initialStaff = staff.find((item) => item.role === previewRole) ?? staff[0];
-  const [actorId, setActorId] = useState(initialStaff?.employeeId ?? "");
+  const [actorId, setActorId] = useState(activeEmployeeId || initialStaff?.employeeId || "");
   useEffect(() => {
+    if (staff.some((item) => item.employeeId === actorId)) return;
     const next = staff.find((item) => item.role === previewRole) ?? staff[0];
     if (next) { setActorId(next.employeeId); setActiveEmployeeId(next.employeeId); }
-  }, [propertyId, previewRole, setActiveEmployeeId, staff]);
+  }, [propertyId, previewRole, actorId, setActiveEmployeeId, staff]);
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
