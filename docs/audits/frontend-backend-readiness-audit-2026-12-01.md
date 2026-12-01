@@ -193,3 +193,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The folio statement displays this source reference alongside the charge ID, so staff can trace a manually entered adjustment or charge to its preview origin during review.
 - Added a regression test proving the reference is stable and isolated between folios.
 - This is an auditability improvement for the local preview only. It does not create authorization, approval workflow, immutable audit storage, or database uniqueness guarantees. Manual values remain staff-entered preview data and must not be mistaken for approved tariffs or actual financial postings.
+
+
+## Progress update — guest-service billing classification
+
+- Guest service requests now retain their catalogue billing classification (`complimentary`, `requestOnly`, or `subjectToConfirmation`) from request creation through the request record.
+- Existing preview requests are explicitly classified rather than relying on service-name inference. New guest-portal requests inherit the selected catalogue item's classification.
+- The team request detail now displays the billing treatment so staff can distinguish complimentary services from requests that require explicit pricing approval before any folio posting.
+- This update does not invent service prices or automatically post a charge. Actual posting remains blocked unless a matching property/reservation folio exists, the request is completed, and an explicit price is approved. Preview role labels remain non-authoritative.
