@@ -490,3 +490,54 @@ Cashier shift preview now supports opening float, cash-only receipts aggregated 
 - Guest QR/browser service portal, department queues, SLA/escalation and complaint recovery.
 - Company/property dashboards and drill-through reporting.
 - Cross-workspace Arabic/English parity, responsive/accessibility and browser E2E for the complete pilot journey.
+
+
+## 18. Housekeeping assignment, inspection and defect workflow update
+
+**Exact code commit:** 2859dbfbd8bcf8df1ed354d590bff5780a99b9cd, route typing fix: b2b910445bd74c06911b2f277cb3ef638809a0ad  
+**CI:** [Run 118 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46542938195)
+
+The /housekeeping-operations preview adds a task board for departure clean, stayover, arrival preparation, deep clean, inspection and public-area tasks; assignment and reassignment; priority, status filters and workload counts; required checklist completion; separate cleaning completion and supervisor inspection; pass or re-clean outcome; defer and DND/service-refused outcomes with reasons; defect reports linked to the originating task; event history and a room-readiness warning.
+
+Limitations: local state only; no worker scheduling/attendance, mobile task delivery, photo evidence, persistence, room-state synchronization, maintenance work-order handoff, or actual room-release enforcement. Passing housekeeping inspection is not sufficient by itself to sell a room.
+
+## 19. Asset register, maintenance requests and preventive maintenance update
+
+**Exact code commit:** 5eafeece5c767dbeaebdba1d392a7ed32a6d18dd  
+**CI:** [Run 119 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46550994582)
+
+The /maintenance preview now adds an asset register with category, location, serial/warranty details, custodian and sample history; maintenance request creation; work-order triage, approval, assignment, start, waiting-for-parts, review and closure transitions; technician assignment, diagnosis, performed-work notes and event history; parts-cost, labor-time and downtime fields; and preventive maintenance plans linked to assets with configurable sample intervals, due dates and checklists.
+
+Limitations: no QR scanning, asset transfer, supplier/warranty document repository, contractor portal, actual parts usage or stock reservation, labor costing rules, recurring scheduler, notifications, safety-system control, accounting, or central portfolio reporting. Sample plans do not generate scheduled work orders. This does not yet implement every requirement in Decision 0015.
+
+## 20. Updated frontend inventory and CI evidence
+
+At the audit refresh: 370 Git tree entries; 176 frontend source files under apps/web/src; 23 file-based routes; 18 unit-test files; 85 unit tests passed. CI run 119 passed lint, TypeScript typecheck, unit tests and production build on exact code commit 5eafeece5c767dbeaebdba1d392a7ed32a6d18dd.
+
+## 21. Revised P0 frontend gap list before backend handoff
+
+1. **Physical room inventory verification and condition:** decisions 0116–0118 require canonical physical-item taxonomy, room-by-room verification, condition/defect grading, evidence handling, review/history and controlled room-availability consequences. Current accommodation setup has unit records and basic validation; housekeeping can report sample defects, but this is not full inventory verification or condition assessment.
+2. **Reservation inventory and pricing rules:** availability is a sample date-range search, not a complete calendar. Rate plans, restrictions, taxes/fees policy linkage, occupancy-based pricing, minimum/maximum stay, stop-sell/close-to-arrival, overbooking policy, group allocations, guest party/profile linking and concurrency-safe allocation still need UI and acceptance rules. Do not invent prices.
+3. **Housekeeping integration:** tasks and inspections exist, but task creation from departure/arrival/stay events, DND scheduling, supervisor rounds, linen/amenity consumption, maintenance handoff and a shared room-readiness state across reservations/rooms/housekeeping/maintenance remain incomplete.
+4. **Maintenance completion:** asset transfers, document/warranty links, preventive-plan scheduling and generated jobs, inspections, contractor workflow, parts/labor evidence, cost approvals and central portfolio reporting remain incomplete.
+5. **Guest digital portal and service operations:** current guest services is a limited sample screen. Browser/QR guest entry, verified stay context, service catalogue, guest requests, department queues, SLA timers, escalation, assignment, completion evidence, complaint/service-recovery and guest communication remain required.
+6. **Dashboards and reporting:** current reporting is sample-level. Define KPI formulas, date/property filters, role-scoped portfolio/property views, drill-through to source records, export previews and consistent loading/empty/error/denied states.
+7. **Company and property context:** lifecycle and portfolio previews exist, but selected active-property context must propagate consistently across property-scoped routes and cross-property reporting.
+8. **Cross-workspace parity:** audit all roles across platform, company, property, employee, guest and owner workspaces for module visibility, destinations, role-scope mismatches and Arabic/English RTL/LTR completeness.
+9. **Responsive/accessibility and E2E:** no evidence yet of full browser E2E for the pilot journey, keyboard-only review, accessible names/focus/contrast audit, mobile-width task completion or visual regression coverage.
+10. **Decision catalogue integrity:** 130 decision files exist, but number 0009 is duplicated and 0115 is missing. Do not invent 0115 or silently renumber.
+
+## 22. Backend handoff recommendation
+
+Do not start the full backend merely because CI is green. The frontend is a broad preview foundation, not a finished Pilot MVP. It is also not necessary to finish all 130 product decision domains before any backend work. The correct handoff is a bounded Pilot MVP vertical slice. Before that handoff, finish and approve: physical inventory verification and room condition/defect workflow; rate/availability policy UX and guest/party allocation rules without invented rates; one connected reservation/front desk/room/housekeeping/maintenance journey; folio and cashier end-to-end acceptance including split tenders, third-party payer, transfer verification, reversals, drawer variance and handover; guest request and department queue/service-recovery journey; company/property dashboards and active-property context; pilot role/scope matrix, field definitions, state machines, validation and failure cases; decision-numbering resolution; browser E2E, accessibility and responsive checks; and a versioned API/domain contract derived from the approved journeys.
+
+Once those bounded conditions pass and the user explicitly approves the transition, backend implementation can begin for the Pilot MVP while P1/P2 domains continue on the roadmap. Backend work remains unauthorized until that approval.
+
+## 23. Current overall verdict
+
+- Platform/company/property setup and access: preview represented, not operational.
+- Reservation, folio and cashier: substantial preview coverage; policy, integration and browser E2E remain open.
+- Housekeeping: workflow preview represented; not synchronized or persisted.
+- Maintenance/assets: workflow preview represented; not synchronized or persisted.
+- Guest services, analytics/reporting, physical room verification, rate policy and cross-workspace verification: not yet sufficient for backend handoff.
+- Production backend, database, Supabase integration, authentication, deployment and live hotel operations: not started and not authorized.
