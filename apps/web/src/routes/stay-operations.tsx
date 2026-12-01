@@ -16,6 +16,7 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
+import { useBookingRequestPreview, type PublicBookingRequest } from "@/providers/booking-request-preview-provider";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -29,6 +30,8 @@ function StayOperationsPage() {
   const [seed] = useState(createStayOperationsFixture);
   const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
   const { getStructure, updateStructure } = usePropertyAccommodation();
+  const { requests: publicRequests, updateRequestStatus } = useBookingRequestPreview();
+  const [selectedPublicRequestId, setSelectedPublicRequestId] = useState<string | null>(null);
   const accommodation = getStructure(propertyId);
   const roomStates = useMemo(() => accommodation ? mapPhysicalUnitsToStayRoomStates(accommodation.units) : seed.roomStates, [accommodation, seed.roomStates]);
   const [selectedId, setSelectedId] = useState("RSV-26001");
@@ -85,6 +88,7 @@ function StayOperationsPage() {
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
   const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
+  const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
   const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
@@ -102,8 +106,26 @@ function StayOperationsPage() {
     if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxOccupancy || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
     setAvailableSelection(rooms.map((room) => room.id));
   };
+  const preparePublicRequest = (request: PublicBookingRequest) => {
+    setError(""); setNotice("");
+    if (request.kind !== "stay" || !request.rooms?.length) { setError(ar ? "هذا الطلب ليس طلب إقامة مكتملًا." : "This is not a complete stay request."); return; }
+    if (request.status === "converted" || reservations.some((item) => item.sourceRequestId === request.id)) { setError(ar ? "تم تحويل هذا الطلب من قبل." : "This request has already been converted."); return; }
+    if (request.rooms.length !== 1) { setError(ar ? "المعاينة الحالية تدعم تحويل غرفة واحدة فقط لكل طلب؛ الطلب متعدد الغرف يحتاج توزيعًا ومراجعة منفصلين." : "This preview currently converts one room per request; multi-room requests need a separate allocation review."); return; }
+    const requestedRoom = request.rooms[0]!;
+    const category = roomStates.find((room) => room.roomTypeId === requestedRoom.roomTypeId);
+    const roomType = sampleRoomTypes.find((item) => item.id === requestedRoom.roomTypeId);
+    if (!category || !roomType || requestedRoom.adults < 1 || requestedRoom.adults + requestedRoom.children > roomType.maxOccupancy) { setError(ar ? "فئة الغرفة أو السعة المطلوبة غير مطابقة للمخزون." : "Requested room category or guest capacity does not match the inventory."); return; }
+    if (!request.arrival || !request.departure || countNights(request.arrival, request.departure) < 1) { setError(ar ? "تواريخ الإقامة غير مكتملة أو غير صالحة." : "Stay dates are missing or invalid."); return; }
+    const available = findAvailableStayRooms({ roomTypeId: requestedRoom.roomTypeId, arrival: request.arrival, departure: request.departure, count: 1, reservations, roomStates });
+    if (available.length !== 1) { setError(ar ? "لا توجد وحدة فعلية جاهزة ومتاحة لهذه الفترة. لم يتم تحويل الطلب." : "No ready physical unit is available for these dates. The request was not converted."); return; }
+    setSelectedPublicRequestId(request.id); setGuestName(request.guestName); setPhone(request.phone); setPayerName(request.guestName);
+    setPayerKind("guest"); setRoomTypeId(requestedRoom.roomTypeId); setRoomCount("1"); setGuestCount(String(requestedRoom.adults + requestedRoom.children));
+    setArrival(request.arrival); setDeparture(request.departure); setSource("website"); setAvailableSelection(available.map((room) => room.id));
+    setNotice(ar ? "تم تجهيز مسودة تخصيص لوحدة فعلية. راجع الوحدة ثم أنشئ حجزًا مؤقتًا يدويًا." : "A physical-unit allocation draft is ready. Review it, then explicitly create a temporary hold.");
+  };
   const createBooking = (status: "hold" | "confirmed") => {
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !payerName.trim()) return;
+    if (selectedPublicRequest && (selectedPublicRequest.status === "converted" || reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id))) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const next: StayReservation = {
@@ -170,7 +192,7 @@ function StayOperationsPage() {
     updateReservation(selected.id, { paymentState: value }, "Illustrative payment state changed");
   };
 
-  const sourceOptions: [string, string][] = [["direct", ar ? "مباشر" : "Direct"], ["phone", ar ? "هاتف" : "Phone"], ["walkIn", ar ? "حجز فوري" : "Walk-in"], ["corporate", ar ? "شركة" : "Corporate"], ["travelAgent", ar ? "وكيل سفر" : "Travel agent"]];
+  const sourceOptions: [string, string][] = [["website", ar ? "الموقع الإلكتروني" : "Website"], ["direct", ar ? "مباشر" : "Direct"], ["phone", ar ? "هاتف" : "Phone"], ["walkIn", ar ? "حجز فوري" : "Walk-in"], ["corporate", ar ? "شركة" : "Corporate"], ["travelAgent", ar ? "وكيل سفر" : "Travel agent"]];
   const payerOptions: [string, string][] = [["guest", ar ? "النزيل" : "Guest"], ["individual", ar ? "شخص آخر" : "Other individual"], ["company", ar ? "شركة" : "Company"]];
   const labelForPayment = (value: StayReservation["paymentState"]) => ({ unpaid: ar ? "غير مدفوع" : "Unpaid", partial: ar ? "مدفوع جزئيًا" : "Partially paid", paid: ar ? "مدفوع" : "Paid", refunded: ar ? "مسترد" : "Refunded", notApplicable: ar ? "لا ينطبق" : "N/A" })[value];
 
@@ -181,6 +203,14 @@ function StayOperationsPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label={ar ? "إجمالي الحجوزات" : "Reservations"} value={reservations.length} /><Metric label={ar ? "مؤكدة" : "Confirmed"} value={reservations.filter((item) => item.status === "confirmed").length} /><Metric label={ar ? "إقامات جارية" : "In-house"} value={reservations.filter((item) => item.status === "checkedIn").length} /><Metric label={ar ? "حجوزات مؤقتة" : "Holds"} value={reservations.filter((item) => item.status === "hold").length} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {publicRequests.some((request) => request.kind === "stay" && request.status !== "declined") && <section className="space-y-3 rounded-xl border p-4">
+        <div><h2 className="font-semibold">{ar ? "طلبات الإقامة من الموقع العام" : "Public website stay requests"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "الطلب لا يصبح حجزًا تلقائيًا. راجع التفاصيل، تحقق من وحدة فعلية، ثم أنشئ حجزًا مؤقتًا يدويًا." : "Requests never become reservations automatically. Review details, validate a physical unit, then explicitly create a temporary hold."}</p></div>
+        {publicRequests.filter((request) => request.kind === "stay" && request.status !== "declined").map((request) => <article key={request.id} className="rounded-lg border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{request.guestName} · {request.id}</p><p className="mt-1 text-xs text-muted-foreground">{request.propertyName ?? request.destination} · {request.arrival ?? "—"} → {request.departure ?? "—"}</p><p className="mt-1 text-xs text-muted-foreground">{request.rooms?.map((room) => room.roomName + " · " + room.adults + " " + (ar ? "بالغ" : "adults") + " + " + room.children + " " + (ar ? "طفل" : "children")).join(" / ")}</p><p className="mt-1 text-xs text-muted-foreground">{request.email} · {request.phone}</p></div><Badge variant="outline">{request.status}</Badge></div>
+          <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={request.status === "converted"} onClick={() => updateRequestStatus(request.id, "reviewing")}>{ar ? "بدء المراجعة" : "Start review"}</Button><Button size="sm" disabled={request.status === "converted"} onClick={() => preparePublicRequest(request)}>{ar ? "مراجعة الإتاحة وتخصيص وحدة" : "Review availability & allocate unit"}</Button></div>
+          {selectedPublicRequestId === request.id && <div className="mt-3 rounded-md bg-muted/30 p-3"><p className="text-sm">{ar ? "الوحدة المختارة مبدئيًا" : "Proposed physical unit"}: <strong>{availableSelection.join(", ") || "—"}</strong></p><p className="mt-1 text-xs text-muted-foreground">{ar ? "المصدر: الموقع الإلكتروني. حالة الحجز لن تتجاوز حجزًا مؤقتًا عند الإنشاء، ولا توجد مدة انتهاء آلية." : "Source: website. Creation is limited to a temporary hold; no automatic expiry duration is configured."}</p><div className="mt-2 flex flex-wrap gap-2"><Button size="sm" disabled={availableSelection.length !== 1} onClick={() => createBooking("hold")}>{ar ? "إنشاء حجز مؤقت وربط الطلب" : "Create hold & link request"}</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedPublicRequestId(null); setAvailableSelection([]); }}>{ar ? "إلغاء المراجعة" : "Cancel review"}</Button></div></div>}
+        </article>)}
+      </section>}
       <Tabs defaultValue="reservations" dir={ar ? "rtl" : "ltr"}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="reservations">{ar ? "سجل الحجوزات" : "Reservation register"}</TabsTrigger><TabsTrigger value="create">{ar ? "حجز جديد / حجز فوري" : "New / walk-in booking"}</TabsTrigger><TabsTrigger value="frontdesk">{ar ? "تشغيل الإقامة" : "Stay operations"}</TabsTrigger></TabsList>
         <TabsContent value="reservations" className="space-y-3">
