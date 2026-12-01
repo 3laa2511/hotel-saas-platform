@@ -19,7 +19,7 @@ export function PropertySetupPage() {
   if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
 
   const profile = structure.profile;
-  const text = (value: { ar: string; en: string }) => value[locale];
+  const notConfigured = ar ? "غير مُعدّ" : "Not configured";
 
   return (
     <div className="space-y-5">
@@ -35,7 +35,7 @@ export function PropertySetupPage() {
         <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={text(profile.name)} />
         <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(structure.buildings.length)} hint={ar ? "من سجل هيكل الإقامة المشترك" : "From the shared accommodation register"} />
         <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(structure.categories.length)} hint={ar ? "من كتالوج الفئات المشترك" : "From the shared category catalogue"} />
-        <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "مسودة" : "Draft"} hint={ar ? "لم يعتمد بعد" : "Not approved"} />
+        <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "معاينة" : "Preview"} hint={ar ? "من سجل العقار المختار" : "From the selected property record"} />
       </div>
 
       <Tabs defaultValue="profile" dir={ar ? "rtl" : "ltr"}>
@@ -49,18 +49,18 @@ export function PropertySetupPage() {
           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "البيانات الأساسية" : "Property details"}</h2></div>
             <div className="grid gap-px bg-border sm:grid-cols-2">
-              <Detail label={ar ? "اسم الفندق" : "Property name"} value={text(profile.name)} />
+              <Detail label={ar ? "اسم الفندق" : "Property name"} value={property?.name[locale] ?? notConfigured} />
               <Detail label={ar ? "رمز العقار" : "Property code"} value={profile.code} />
-              <Detail label={ar ? "العنوان" : "Address"} value={text(profile.address)} />
-              <Detail label={ar ? "المنطقة الزمنية" : "Time zone"} value={profile.timeZone} />
-              <Detail label={ar ? "العملة المحاسبية" : "Accounting currency"} value={profile.currency} />
-              <Detail label={ar ? "بداية اليوم التشغيلي" : "Operating day start"} value={profile.operatingDayStart} />
-              <Detail label={ar ? "موعد الوصول المقترح" : "Illustrative check-in time"} value={profile.checkInTime} />
-              <Detail label={ar ? "موعد المغادرة المقترح" : "Illustrative check-out time"} value={profile.checkOutTime} />
+              <Detail label={ar ? "الموقع" : "Location"} value={property?.location[locale] ?? notConfigured} />
+              <Detail label={ar ? "المنطقة الزمنية" : "Time zone"} value={property?.timeZone ?? notConfigured} />
+              <Detail label={ar ? "العملة المحاسبية" : "Accounting currency"} value={property?.currency ?? notConfigured} />
+              <Detail label={ar ? "بداية اليوم التشغيلي" : "Operating day start"} value={notConfigured} />
+              <Detail label={ar ? "موعد الوصول" : "Check-in time"} value={notConfigured} />
+              <Detail label={ar ? "موعد المغادرة" : "Check-out time"} value={notConfigured} />
             </div>
             <div className="flex items-start gap-2 border-t bg-muted/20 p-4 text-xs leading-6 text-muted-foreground">
               <Clock3 className="mt-1 size-4 shrink-0" aria-hidden="true" />
-              <p>{ar ? "المنطقة الزمنية والعملة ومواعيد الوصول والمغادرة وبداية اليوم التشغيلي قيم افتراضية للعرض فقط. يجب اعتمادها من الإدارة قبل استخدامها في الحجوزات أو الحسابات أو التقارير." : "Timezone, currency, arrival/departure times and operating-day start are illustrative defaults only. Management must approve them before they affect reservations, folios or reporting."}</p>
+              <p>{ar ? "العملة والمنطقة الزمنية تُقرآن من سجل العقار المختار. تظل بداية اليوم التشغيلي ومواعيد الوصول والمغادرة غير مُعدة حتى اعتمادها صراحةً." : "Currency and timezone are read from the selected property master record. Operating-day and arrival/departure policies remain unconfigured until explicitly approved."}</p>
             </div>
           </section>
         </TabsContent>
