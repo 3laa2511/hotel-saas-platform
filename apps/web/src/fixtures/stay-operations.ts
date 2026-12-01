@@ -1,5 +1,9 @@
 import { sampleRooms, type RoomHousekeeping, type RoomMaintenance, type RoomOccupancy } from "@/fixtures/property-catalog";
 import type { PhysicalUnit } from "@/fixtures/property-structure";
+import type { VerificationRound } from "@/fixtures/physical-inventory";
+import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
+import type { WorkOrder } from "@/fixtures/maintenance-operations";
+import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
@@ -9,6 +13,8 @@ export type PayerKind = "guest" | "individual" | "company";
 export interface StayRoomState {
   id: string; roomTypeId: string; capacity: number; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
   maintenance: RoomMaintenance; inventory: "active" | "outOfService" | "outOfOrder";
+  /** Derived preview gate; the physical-unit dimensions remain the source values. */
+  releaseBlocked?: boolean; releaseBlockers?: string[];
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
 export interface StayReservation {
@@ -144,7 +150,7 @@ export function findAvailableStayRooms(input: {
 }): StayRoomState[] {
   if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
   return input.roomStates.filter((room) => {
-    if (room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
+    if (room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
     if (room.roomTypeId !== input.roomTypeId) return false;
     return !input.reservations.some((reservation) =>
       reservation.id !== input.excludeReservationId &&
@@ -166,6 +172,28 @@ export function hasRoomConflict(input: {
   );
 }
 
+
+/**
+ * Adds the same pilot room-release policy used by the room register to the
+ * reservation availability projection. This is derived preview data, not a
+ * second source of physical-unit state.
+ */
+export function applyRoomReleaseReadinessToStayRoomStates(input: {
+  roomStates: readonly StayRoomState[];
+  verificationRound: VerificationRound;
+  housekeepingTasks: readonly HousekeepingTask[];
+  maintenanceOrders: readonly WorkOrder[];
+}): StayRoomState[] {
+  return input.roomStates.map((room) => {
+    const gate = evaluateSampleRoomReadiness({
+      room: { id: room.id, occupancy: room.occupancy, housekeeping: room.housekeeping, maintenance: room.maintenance },
+      verificationRound: input.verificationRound,
+      housekeepingTasks: input.housekeepingTasks,
+      maintenanceOrders: input.maintenanceOrders,
+    });
+    return { ...room, releaseBlocked: !gate.releasable, releaseBlockers: gate.blockers };
+  });
+}
 
 /** Adapter from the canonical accommodation register to stay availability state. */
 export function mapPhysicalUnitsToStayRoomStates(units: readonly PhysicalUnit[]): StayRoomState[] {

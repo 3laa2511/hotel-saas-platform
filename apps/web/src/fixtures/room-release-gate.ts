@@ -49,7 +49,7 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
     : latestTask && ["queued", "assigned", "inProgress"].includes(latestTask.status) ? "in_progress"
     : room.housekeeping;
   const activeWorkOrder = maintenanceOrders.some((order) =>
-    order.location.toLocaleLowerCase().includes(room.id.toLocaleLowerCase()) &&
+    (order.unitId === room.id || order.location.toLocaleLowerCase().includes(room.id.toLocaleLowerCase())) &&
     !["closed", "cancelled"].includes(order.status),
   );
   const maintenance = room.maintenance !== "clear" ? room.maintenance : activeWorkOrder ? "reported" : "clear";

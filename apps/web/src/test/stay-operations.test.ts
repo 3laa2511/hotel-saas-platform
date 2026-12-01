@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createPropertyStructureFixture } from "@/fixtures/property-structure";
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import {
-  canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -37,6 +39,22 @@ describe("reservation-to-stay lifecycle", () => {
     expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
     expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
+  it("applies the room-register release gate to reservation availability", () => {
+    const structure = createPropertyStructureFixture();
+    const operations = createRoomOperationsPreviewState(DEMO_PILOT_PROPERTY_ID);
+    const roomStates = applyRoomReleaseReadinessToStayRoomStates({
+      roomStates: mapPhysicalUnitsToStayRoomStates(structure.units),
+      verificationRound: operations.verificationRound,
+      housekeepingTasks: operations.housekeepingTasks,
+      maintenanceOrders: operations.maintenanceOrders,
+    });
+    expect(roomStates.find((room) => room.id === "0101")?.releaseBlocked).toBe(true);
+    expect(roomStates.find((room) => room.id === "A001")?.releaseBlocked).toBe(false);
+    const { reservations } = createStayOperationsFixture();
+    expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-04", departure: "2026-12-06", count: 5, reservations, roomStates })).toEqual([]);
+    expect(findAvailableStayRooms({ roomTypeId: "RT-DLX-T", arrival: "2026-12-04", departure: "2026-12-06", count: 5, reservations, roomStates }).map((room) => room.id)).toContain("A001");
+  });
+
   it("rejects duplicate conversion of a website request", () => {
     const { reservations, roomStates } = createStayOperationsFixture();
     const request = { id: "WEB-1", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
