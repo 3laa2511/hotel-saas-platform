@@ -1105,3 +1105,12 @@ Added `BookingRequestPreviewProvider` as a shared in-memory frontend bridge:
 - Latest source validation: GitHub Actions run `46585337593` for commit `a25e8f48` completed successfully across lint, typecheck, unit tests, and production build.
 - The previous intermediate run `46585240022` failed typecheck because the related-module lookup did not narrow optional values. This was corrected with an explicit type guard; the final run above is green.
 - Remaining status: planned modules have scoped frontend blueprints and cross-links, not complete operational forms or live transactions. Backend readiness still requires the P0 vertical slices, shared service adapters/contracts, authorization, persistence, and E2E coverage.
+
+
+## Follow-up progress — shared reservation and front-desk source of truth
+
+- Introduced a property-scoped `StayOperationsPreviewProvider` under `WorkspaceProvider`. The reservation lifecycle and front-desk queues now read the same in-memory reservation collection; navigating between the two screens no longer shows independent duplicate sample guests.
+- Front Desk arrival, in-house and departure queues are projections of reservation statuses (`confirmed`, `checkedIn`) and the sample operating date. Queue counts and selected details derive from that same source.
+- Removed the Front Desk page's separate local room assignment, identity-review and checkout-preparation records. Operational mutations remain in the Stay Operations workspace, which also updates the shared property accommodation preview for check-in, checkout and room moves.
+- Added queue-projection tests for arrivals, in-house and due departures. The provider remains local/in-memory and pilot-property-only; it is not durable storage, real authentication, cross-user sync, or a server-side concurrency boundary.
+- Booking search (`/reservations`) still uses a separate sample availability service and has not yet been fully joined to this shared lifecycle collection; this is the next integration gap to close before declaring booking availability end-to-end coherent.
