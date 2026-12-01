@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
+import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
 
@@ -115,5 +116,30 @@ describe("idempotent folio charge posting previews", () => {
     expect(buildFulfilledServiceCharge({ ...input, request: { ...request, status: "completed" }, priceApproved: false })).toMatchObject({ ok: false, reason: "price_not_approved" });
     expect(buildFulfilledServiceCharge({ ...input, request: { ...request, status: "completed" }, priceType: "complimentary" })).toMatchObject({ ok: false, reason: "service_not_chargeable" });
     expect(buildFulfilledServiceCharge({ ...input, request: { ...request, status: "completed", reservationRef: "RSV-OTHER" } })).toMatchObject({ ok: false, reason: "folio_mismatch" });
+  });
+});
+
+
+describe("guest service folio linkage state", () => {
+  const request: GuestServiceRequest = {
+    id: "GS-LINK-1", propertyId: "PROP-LINK", reservationRef: "RSV-LINK", guestName: "Guest", roomLabel: "A1",
+    service: "Laundry", priceType: "subjectToConfirmation", department: "housekeeping", priority: "normal",
+    status: "completed", channel: "frontDesk", minutesOpen: 10, events: [],
+  };
+  const matchingFolio = createEmptyFolioForReservation({ propertyId: "PROP-LINK", reservationId: "RSV-LINK", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-02" });
+
+  it("requires an exact property and reservation folio match", () => {
+    expect(getGuestServiceFolioLinkState(request, [])).toBe("no_folio");
+    expect(getGuestServiceFolioLinkState(request, [{ ...matchingFolio, propertyId: "OTHER" }])).toBe("no_folio");
+    expect(getGuestServiceFolioLinkState(request, [{ ...matchingFolio, reservationId: "OTHER" }])).toBe("no_folio");
+  });
+  it("does not imply posting before fulfilment or price approval", () => {
+    expect(getGuestServiceFolioLinkState({ ...request, status: "inProgress" }, [matchingFolio])).toBe("not_completed");
+    expect(getGuestServiceFolioLinkState(request, [matchingFolio])).toBe("price_approval_required");
+  });
+  it("keeps complimentary services non-chargeable and recognizes an existing source reference", () => {
+    expect(getGuestServiceFolioLinkState({ ...request, priceType: "complimentary" }, [matchingFolio])).toBe("no_charge");
+    const posted = { ...matchingFolio, charges: [{ id: "CH-1", description: { ar: "خدمة", en: "Service" }, category: "services" as const, amountPiasters: 1000, sourceReference: "guest-service:GS-LINK-1" }] };
+    expect(getGuestServiceFolioLinkState(request, [posted])).toBe("posted");
   });
 });
