@@ -10,7 +10,7 @@ export function listPropertyStayRequests(
 }
 
 const REQUEST_TRANSITIONS: Record<PublicBookingRequestStatus, readonly PublicBookingRequestStatus[]> = {
-  new: ["reviewing", "ready", "declined"],
+  new: ["reviewing", "declined"],
   reviewing: ["ready", "declined"],
   ready: ["reviewing", "declined", "converted"],
   converted: [],
