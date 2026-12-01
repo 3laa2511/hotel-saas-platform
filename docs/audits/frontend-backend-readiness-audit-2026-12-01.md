@@ -608,3 +608,15 @@ This is the first targeted service-boundary migration, not proof that the entire
 - CI run 46725890848 passed Lint, Typecheck, Unit Tests and Production Build on commit e690fd3b0697c10451681b462485b8730aa02818.
 
 **Remaining limitation:** the rate-plan preview provider is still in-memory and starts with an unpriced draft. A revenue manager must publish a correctly configured plan before this workflow can create a priced manual reservation. There is no backend quote locking, persistence or concurrent inventory/rate revalidation yet.
+
+
+### Group reservation room-level guest and rate allocation — 2026-12-01
+
+- Connected the existing group reservation builder to the booking journey; this remains a draft review and does not create reservations or inventory holds.
+- Every requested room retains its own room type, adult/child counts, named guest assignments and payer reference. Rate-plan selection is also room-scoped.
+- Eligible plans are restricted to the active property, exact room type, property currency, published status and complete occupied-night date coverage. The quote is recalculated using that room's own adult/child mix and base occupancy.
+- The group review is blocked until every room has a valid quote. Each room carries its own immutable ReservationRateSnapshot, plan ID, currency and minor-unit subtotal; nightly prices are displayed independently. A plan from another room cannot silently be reused after changing room type.
+- Group draft validation now checks that each supplied snapshot matches its room type, property, dates, guest mix, currency, rate-plan reference, subtotal and night count.
+- Added regression coverage for two rooms with different rate plans and totals, and rejection of a mismatched room snapshot. GitHub Actions run 46728090926 passed Lint, Typecheck, Unit Tests and Production Build on commit 52e784ee55c1e9e9a11f3830734480d8ff5f7bdc.
+
+**Remaining limitation:** this is still local in-memory draft behavior. Group conversion/persistence, server-side rate and inventory revalidation, transactional idempotency and group folio semantics remain open. No assumption has been made about one group folio versus per-room or hybrid folios.

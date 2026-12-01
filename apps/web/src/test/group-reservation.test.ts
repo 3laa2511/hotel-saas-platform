@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtures/group-reservation";
+import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
   return {
@@ -57,6 +58,27 @@ describe("group reservation draft", () => {
     expect(buildGroupReservationDraft(draft({ rooms: noPayer }))).toEqual({ ok: false, reason: "missingPayer" });
     const invalidQuote = draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: -1 } : room);
     expect(buildGroupReservationDraft(draft({ rooms: invalidQuote }))).toEqual({ ok: false, reason: "invalidQuote" });
+  });
+  it("keeps immutable rate snapshots independent for each group room and rejects mismatches", () => {
+    const snapshot = (roomTypeId: string, ratePlanId: string, adults: number, children: number, nightly: number): ReservationRateSnapshot => ({
+      version: 1, propertyId: "property-1", ratePlanId, ratePlanName: ratePlanId, currency: "EGP", roomTypeId,
+      arrival: "2026-12-10", departure: "2026-12-12", adults, children, baseOccupancy: 2,
+      nightlyRates: [{ date: "2026-12-10", amountPiasters: nightly }, { date: "2026-12-11", amountPiasters: nightly }],
+      subtotalPiasters: nightly * 2, capturedAt: "2026-12-01T12:00:00.000Z",
+    });
+    const source = draft();
+    source.rooms[0] = { ...source.rooms[0]!, rateSnapshot: snapshot("STD", "RATE-STD", 2, 0, 25000), ratePlanId: "RATE-STD", quotedAmountMinor: 50000, currency: "EGP" };
+    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: snapshot("DLX", "RATE-DLX", 1, 1, 30000), ratePlanId: "RATE-DLX", quotedAmountMinor: 60000, currency: "EGP" };
+    const result = buildGroupReservationDraft(source);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.draft.rooms[0]?.rateSnapshot?.ratePlanId).toBe("RATE-STD");
+      expect(result.draft.rooms[0]?.rateSnapshot?.subtotalPiasters).toBe(50000);
+      expect(result.draft.rooms[1]?.rateSnapshot?.ratePlanId).toBe("RATE-DLX");
+      expect(result.draft.rooms[1]?.rateSnapshot?.subtotalPiasters).toBe(60000);
+    }
+    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, roomTypeId: "STD" } };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
   });
   it("retains a selected guest-profile reference independently from the payer", () => {
     const source = draft();

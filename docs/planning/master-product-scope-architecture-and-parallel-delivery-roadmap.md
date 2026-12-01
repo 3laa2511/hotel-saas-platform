@@ -736,3 +736,10 @@ Stay Operations manual booking now requires a valid published rate plan for the 
 **Multi-room safety boundary:** a single manual reservation is restricted to one physical room until guest allocation and rate-plan selection can be modeled per room. This prevents a single room's price from being duplicated across several rooms. Create separate reservations per room for now. The rate-plan provider remains in-memory and seeded with an unpriced draft, so a published, fully configured plan is a prerequisite.
 
 CI run 46725890848 passed all four frontend checks.
+
+
+### Implemented closure checkpoint — group reservation room-level rate capture (2026-12-01)
+
+The group booking builder now allocates guests and payer references per room and requires an independent published rate plan for each room. Every quote is resolved against the room's own type, adult/child mix, property currency and full occupied-night range, then captured as a separate immutable rate snapshot with its own nightly breakdown and minor-unit subtotal. Group review is blocked if any room has no valid quote. Draft validation rejects a snapshot whose property, room type, dates, occupancy, currency, plan reference, subtotal or nightly coverage does not match its room.
+
+The workflow remains a local draft preview only. It does not create multiple reservations, hold inventory, create folios or record payments. Group folio semantics remain undecided and are intentionally not inferred. CI run 46728090926 passed all four frontend checks on commit 52e784ee55c1e9e9a11f3830734480d8ff5f7bdc.
