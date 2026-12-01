@@ -27,7 +27,7 @@ export const Route = createFileRoute("/stay-operations")({
 
 function StayOperationsPage() {
   const { locale } = usePreferences();
-  const { canAccess, previewRole, propertyId } = useWorkspace();
+  const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createStayOperationsFixture);
   const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
@@ -98,7 +98,7 @@ function StayOperationsPage() {
     setFolios((current) => {
       const existingIds = new Set(current.filter((folio) => folio.propertyId === propertyId).map((folio) => folio.reservationId));
       const additions = missing.filter((reservation) => !existingIds.has(reservation.id)).map((reservation) =>
-        createEmptyFolioForReservation({ propertyId, reservationId: reservation.id, guestName: reservation.guestName, arrival: reservation.arrival, departure: reservation.departure }),
+        createEmptyFolioForReservation({ propertyId, currency: property?.currency ?? "", reservationId: reservation.id, guestName: reservation.guestName, arrival: reservation.arrival, departure: reservation.departure }),
       );
       return [...additions, ...current];
     });
