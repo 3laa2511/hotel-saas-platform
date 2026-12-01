@@ -863,7 +863,7 @@ Taxes, service charges, fees, discounts, promotions, package inclusions, channel
 ## 23. Active property context and sample-data isolation — 2026-12-01
 
 **Implementation commit:** `ae364f17bc89e6bc2157339e7a6a427f6a4890c2`  
-**Vercel staging verification:** [Deployment dpl_EUWjbGpghHFzTpXP7A1NLqKGPeWG](https://vercel.com/alaa-azizys-projects/hotel-saas-web/dpl_EUWjbGpghHFzTpXP7A1NLqKGPeWG) — READY.
+**Vercel staging verification:** [Staging preview](https://hotel-saas-l2f5iqlem-alaa-azizys-projects.vercel.app) — READY.
 
 - The property portfolio is now the source for the sample property selector, with three differently configured sample properties and a shared canonical pilot property ID (`demo-pilot-property`; display code `PILOT-01`).
 - Selecting a portfolio record updates the active property context used by the application shell. Creating a property adds it to the local selector state.
