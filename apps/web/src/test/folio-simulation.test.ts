@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
-import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
 
 describe("guest folio calculations", () => {
 
@@ -49,6 +49,14 @@ describe("guest folio calculations", () => {
   it("scopes sample folios to the active property", () => {
     expect(getSampleFoliosForProperty("demo-pilot-property")).toHaveLength(3);
     expect(getSampleFoliosForProperty("another-property")).toEqual([]);
+  });
+  it("initializes folio preview state only for the selected property and resets sample arrays", () => {
+    const pilot = createFolioPreviewState("demo-pilot-property");
+    const other = createFolioPreviewState("another-property");
+    expect(pilot).toHaveLength(3);
+    expect(other).toEqual([]);
+    expect(pilot[0]!.charges).not.toBe(sampleFolioRecords[0]!.charges);
+    expect(pilot[0]!.payments).not.toBe(sampleFolioRecords[0]!.payments);
   });
   it("feeds newly received folio cash payments into the active property cashier totals", () => {
     const original = sampleFolioRecords[0]!;
