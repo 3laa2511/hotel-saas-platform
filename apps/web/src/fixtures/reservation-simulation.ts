@@ -72,7 +72,7 @@ export function findSampleAvailableRooms(input: {
 
   return rooms.filter((room) => {
     if (room.roomTypeId !== input.roomTypeId) return false;
-    if (room.occupancy === "blocked" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
+    if (room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
     return !SAMPLE_RESERVATION_BLOCKS.some((block) =>
       block.roomId === room.id && datesOverlap(input.checkIn, input.checkOut, block.checkIn, block.checkOut),
     );
