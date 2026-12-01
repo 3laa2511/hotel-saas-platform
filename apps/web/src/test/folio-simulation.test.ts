@@ -99,7 +99,7 @@ describe("idempotent folio charge posting previews", () => {
   });
 
   it("posts a service charge only once after fulfilment and explicit price approval", () => {
-    const request = { id: "GS-1", propertyId: "PROP-1", reservationRef: "RSV-1", service: "Laundry", status: "completed" };
+    const request = { id: "GS-1", propertyId: "PROP-1", reservationRef: "RSV-1", service: "Laundry", status: "completed", priceType: "subjectToConfirmation" as const };
     const input = { folio: emptyFolio, request, priceType: "subjectToConfirmation" as const, priceApproved: true, approvedPricePiasters: 25000 };
     const first = buildFulfilledServiceCharge(input);
     expect(first.ok).toBe(true);
