@@ -48,6 +48,7 @@ export const MODULE_KEYS = [
   "centralDepartments",
   "approvals",
   "hr",
+  "myWork",
   "attendance",
   "scheduling",
   "reservations",
