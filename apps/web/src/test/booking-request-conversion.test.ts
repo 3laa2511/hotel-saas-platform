@@ -49,7 +49,7 @@ describe("public booking request conversion", () => {
   it("captures dated minor-unit prices from a valid published rate plan", () => {
     const state = setup();
     const plan = { id: "RATE-PUB-1", propertyId: "demo-pilot-property", name: "Winter published", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "published" as const, createdBy: "revenue.manager", history: [] };
-    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id }] });
+    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }] });
     const result = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan], now: "2026-12-01T12:00:00.000Z" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -63,7 +63,7 @@ describe("public booking request conversion", () => {
   it("does not snapshot unpublished or wrong-currency plans", () => {
     const state = setup();
     const plan = { id: "RATE-DRAFT-2", propertyId: "demo-pilot-property", name: "Draft plan", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "draft" as const, createdBy: "revenue.manager", history: [] };
-    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id }] });
+    const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }] });
     const draftResult = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan] });
     expect(draftResult.ok && draftResult.reservation.rateSnapshot).toBeUndefined();
     const publishedWrongCurrency = { ...plan, status: "published" as const, currency: "USD" };
