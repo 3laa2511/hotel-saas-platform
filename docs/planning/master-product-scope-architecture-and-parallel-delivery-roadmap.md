@@ -613,3 +613,11 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - Validation requires one named guest entry per occupancy slot and exact adult/child role counts; duplicate temporary references and blank display names are rejected. This does not establish legal identity or create a canonical guest profile.
 - Identity-document numbers/images and other sensitive identity attributes remain out of the ordinary guest profile and group draft. Any jurisdiction-required collection must be separately justified and handled through a restricted, audited workflow with an approved retention policy.
 - Next: connect guest slots to the canonical guest directory with explicit create/select behavior and safe duplicate-candidate review; keep uncertain matches unmerged. Then address payer directory references and per-room rate-plan/quote snapshots. Group conversion and folio structure remain gated by the unresolved group-versus-room folio policy.
+
+
+## Group booking review checkpoint (2026-12-01)
+
+- Added a room-by-room local review summary after group draft validation: assigned physical unit, room type, occupancy, guest names/roles and payer responsibility are visible together before any future conversion.
+- The review is an immutable local snapshot for operator inspection only; it does not reserve inventory or persist operational/financial records.
+- Next dependencies remain canonical guest directory selection/create with safe duplicate review, payer directory references, per-room rate plan/quote snapshots, and an approved group/room folio policy. Do not infer bill-splitting or financial allocation rules.
+- Responsive layout is structured as stacked room cards on phones and a two-column review grid at larger widths; automated viewport checks and device/browser screenshots remain outstanding.
