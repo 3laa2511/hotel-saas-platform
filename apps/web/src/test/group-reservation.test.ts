@@ -40,6 +40,7 @@ describe("group reservation draft", () => {
       assignedGuests: room.assignedGuests.map((guest, index) => ({
         ...guest,
         draftId: index === 0 ? "guest-1" : guest.draftId,
+        occupantType: guest.occupantType,
       })),
     }));
     expect(buildGroupReservationDraft(draft({ rooms: duplicate }))).toEqual({ ok: false, reason: "duplicateGuest" });
