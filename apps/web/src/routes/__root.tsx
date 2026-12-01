@@ -17,6 +17,7 @@ import { StateFrame } from "@/components/states";
 import { bootScript } from "@/i18n/boot-script";
 import { PreferencesProvider, usePreferences } from "@/providers/preferences-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
+import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -148,12 +149,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
-        <WorkspaceProvider properties={properties}>
+        <RatePlanPreviewProvider>
+          <WorkspaceProvider properties={properties}>
           <AppShell>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
           </AppShell>
         </WorkspaceProvider>
+          </RatePlanPreviewProvider>
       </PreferencesProvider>
     </QueryClientProvider>
   );

@@ -100,7 +100,7 @@ function isValidDate(value: string): boolean {
 
 export const sampleRatePlan: RatePlanDraft = {
   id: "RATE-DRAFT-001",
-  propertyId: "property-demo",
+  propertyId: "demo-pilot-property",
   name: "Pilot rate plan — unpriced draft",
   roomTypeId: "RT-STD-K",
   currency: "EGP",
@@ -122,3 +122,70 @@ export const sampleRatePlan: RatePlanDraft = {
   createdBy: "revenue.manager",
   history: [{ action: "draft_created", actor: "revenue.manager", at: "2026-12-01T00:00:00.000Z" }],
 };
+
+export interface RatePlanQuoteInput {
+  arrival: string;
+  departure: string;
+  adults: number;
+  children: number;
+  baseOccupancy: number;
+}
+export interface RatePlanQuote {
+  subtotalPiasters: number | null;
+  nightlyRatesPiasters: number[];
+  errors: string[];
+}
+
+/** Resolve a local preview quote from one published plan; no tax or fee is inferred. */
+export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuoteInput): RatePlanQuote {
+  const errors = evaluateRateRestrictions({
+    arrival: input.arrival, departure: input.departure,
+    stopSell: plan.stopSell, closedToArrival: plan.closedToArrival, closedToDeparture: plan.closedToDeparture,
+    minimumNights: plan.minimumNights, maximumNights: plan.maximumNights,
+  });
+  const nights = validNightCount(input.arrival, input.departure);
+  if (input.arrival < plan.validFrom || input.departure > plan.validTo) errors.push("outside_effective_dates");
+  if (plan.status !== "published") errors.push("rate_plan_not_published");
+  if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0) errors.push("invalid_guest_count");
+  if (!Number.isInteger(input.baseOccupancy) || input.baseOccupancy < 1) errors.push("invalid_base_occupancy");
+  if (errors.length || nights < 1) return { subtotalPiasters: null, nightlyRatesPiasters: [], errors: [...new Set(errors)] };
+
+  const nightlyRatesPiasters: number[] = [];
+  for (let offset = 0; offset < nights; offset += 1) {
+    const date = new Date(Date.parse(input.arrival + "T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
+    const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+    const calendarMatches = (plan.calendarRules ?? []).filter((rule) =>
+      date >= rule.validFrom && date <= rule.validTo &&
+      (rule.kind !== "weekday" || rule.weekdays.includes(weekday)),
+    );
+    if (calendarMatches.length > 1) { errors.push("ambiguous_calendar_rule"); continue; }
+    const occupancy = (plan.occupancyRates ?? []).filter((rule) => rule.occupancy === input.adults + input.children);
+    if (occupancy.length > 1) { errors.push("duplicate_occupancy_rate"); continue; }
+    const nightlyBase = calendarMatches[0]?.nightlyRatePiasters ?? plan.baseRatePiasters;
+    if (nightlyBase === null) { errors.push("nightly_rate_not_configured"); continue; }
+    if (occupancy[0]) {
+      nightlyRatesPiasters.push(occupancy[0].nightlyRatePiasters);
+      continue;
+    }
+    let total = nightlyBase;
+    const extraAdults = Math.max(0, input.adults - input.baseOccupancy);
+    if (extraAdults > 0) {
+      if (plan.supplements?.extraPersonPiasters == null) { errors.push("extra_person_rate_not_configured"); continue; }
+      total += extraAdults * plan.supplements.extraPersonPiasters;
+    }
+    if (input.children > 0) {
+      const child = plan.supplements;
+      if (!child || child.childPolicy === "unset") { errors.push("child_policy_not_configured"); continue; }
+      if (child.childPolicy === "sameAsAdult") total += input.children * nightlyBase;
+      if (child.childPolicy === "custom") {
+        if (child.childRatePiasters == null) { errors.push("child_rate_not_configured"); continue; }
+        total += input.children * child.childRatePiasters;
+      }
+    }
+    nightlyRatesPiasters.push(total);
+  }
+  const uniqueErrors = [...new Set(errors)];
+  return uniqueErrors.length || nightlyRatesPiasters.length !== nights
+    ? { subtotalPiasters: null, nightlyRatesPiasters, errors: uniqueErrors }
+    : { subtotalPiasters: nightlyRatesPiasters.reduce((sum, value) => sum + value, 0), nightlyRatesPiasters, errors: [] };
+}

@@ -8,12 +8,12 @@ import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
 import {
   countNights,
   findSampleAvailableRooms,
-  SAMPLE_NIGHTLY_RATES,
-  SAMPLE_STAY_RESTRICTIONS,
+  calculateRatePlanQuote,
   validatePayerDetails,
 } from "@/fixtures/reservation-simulation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -29,7 +29,8 @@ const labelClass = "block text-xs font-medium text-muted-foreground";
 
 export function ReservationBookingPage() {
   const { locale } = usePreferences();
-  const { canAccess, property } = useWorkspace();
+  const { canAccess, property, propertyId } = useWorkspace();
+  const { ratePlans } = useRatePlanPreview();
   const ar = locale === "ar";
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
@@ -53,8 +54,11 @@ export function ReservationBookingPage() {
   const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
   const availableRooms = useMemo(() => searched ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
-  const rate = SAMPLE_NIGHTLY_RATES[roomTypeId] ?? 0;
-  const subtotal = rate * nights;
+  const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published");
+  const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
+  const quote = selectedRatePlan ? calculateRatePlanQuote(selectedRatePlan, { arrival: checkIn, departure: checkOut, adults, children, baseOccupancy: roomType?.baseOccupancy ?? 1 }) : { subtotalPiasters: null, nightlyRatesPiasters: [], errors: matchingPlans.length > 1 ? ["multiple_published_rate_plans"] : ["published_rate_plan_not_found"] };
+  const rate = quote.subtotalPiasters === null || nights < 1 ? null : quote.subtotalPiasters / 100 / nights;
+  const subtotal = quote.subtotalPiasters === null ? null : quote.subtotalPiasters / 100;
   const formatMoney = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const dateLabel = (value: string) => value;
   const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
@@ -76,8 +80,8 @@ export function ReservationBookingPage() {
       setSearched(false);
       return;
     }
-    if (nights < SAMPLE_STAY_RESTRICTIONS.minimumNights || nights > SAMPLE_STAY_RESTRICTIONS.maximumNights) {
-      setSearchError(ar ? "مدة الإقامة خارج حدود القاعدة التجريبية (1 إلى 14 ليلة)." : "Stay length is outside the sample rule (1–14 nights).");
+    if (selectedRatePlan && calculateRatePlanQuote(selectedRatePlan, { arrival: checkIn, departure: checkOut, adults, children, baseOccupancy: roomType?.baseOccupancy ?? 1 }).errors.length) {
+      setSearchError(ar ? "فترة الإقامة لا تجتاز قيود خطة الأسعار المنشورة أو توجد بيانات تسعير ناقصة." : "The stay fails the published rate plan restrictions or required pricing is not configured.");
       setSearched(false);
       return;
     }
@@ -91,8 +95,9 @@ export function ReservationBookingPage() {
   };
 
   const prepareDraftPreview = () => {
-    if (!selectedRoom || !guestName.trim() || !guestPhone.trim()) {
+    if (!selectedRoom || !guestName.trim() || !guestPhone.trim() || !selectedRatePlan || quote.subtotalPiasters === null || quote.errors.length > 0) {
       setDraftReady(false);
+      setSearchError(ar ? "لا يمكن إعداد مسودة الحجز دون خطة أسعار منشورة وسعر صالح لهذه الإقامة." : "A booking draft requires one published rate plan and a valid price for these dates and guests.");
       return;
     }
     const nextPayerErrors = validatePayerDetails({ sameAsPrimaryGuest: payerSameAsGuest, payerType, payerName, payerContact });
@@ -174,7 +179,7 @@ export function ReservationBookingPage() {
                   <p className="mt-3 text-sm font-semibold">{roomTypeLabel(room.roomTypeId)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{buildingLabel(room.buildingId)} · {ar ? "الدور" : "Floor"} {room.floor}</p>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">{ar ? "السعة القصوى" : "Maximum occupancy"}</span><span>{room.maxOccupancy} {ar ? "نزلاء" : "guests"}</span></div>
-                  <div className="mt-3 flex items-center justify-between border-t pt-3 text-xs"><span className="text-muted-foreground">{ar ? "السعر الليلي التجريبي" : "Sample nightly rate"}</span><strong>{formatMoney(rate)}</strong></div>
+                  <div className="mt-3 flex items-center justify-between border-t pt-3 text-xs"><span className="text-muted-foreground">{ar ? "متوسط السعر الليلي من الخطة المنشورة" : "Average nightly rate from published plan"}</span><strong>{rate === null ? (ar ? "غير متاح" : "Unavailable") : formatMoney(rate)}</strong></div>
                   <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground"><CheckCircle2 className="size-3.5" />{ar ? "نظيفة ولا يوجد حظر صيانة بالعينة" : "Sample is clean with no maintenance block"}</div>
                 </button>
               ))}
@@ -205,10 +210,10 @@ export function ReservationBookingPage() {
               <Detail label={ar ? "الغرفة" : "Room"} value={selectedRoom.id + " · " + roomTypeLabel(selectedRoom.roomTypeId)} />
               <Detail label={ar ? "تواريخ الإقامة" : "Stay dates"} value={checkIn + " → " + checkOut} />
               <Detail label={ar ? "عدد النزلاء" : "Guests"} value={adults + children + " (" + adults + " " + (ar ? "بالغ" : "adults") + ", " + children + " " + (ar ? "طفل" : "children") + ")"} />
-              <Detail label={ar ? "السعر الليلي × الليالي" : "Nightly rate × nights"} value={formatMoney(rate) + " × " + nights} />\n              <Detail label={ar ? "جهة السداد" : "Payer"} value={payerSameAsGuest ? guestName || (ar ? "النزيل الرئيسي" : "Primary guest") : payerName || (ar ? "جهة سداد خارجية" : "Third-party payer")} />
+              <Detail label={ar ? "السعر الليلي × الليالي" : "Nightly rate × nights"} value={(rate === null ? (ar ? "غير متاح" : "Unavailable") : formatMoney(rate)) + " × " + nights} />\n              <Detail label={ar ? "جهة السداد" : "Payer"} value={payerSameAsGuest ? guestName || (ar ? "النزيل الرئيسي" : "Primary guest") : payerName || (ar ? "جهة سداد خارجية" : "Third-party payer")} />
             </div>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-xs text-muted-foreground">{ar ? "الإجمالي التقديري قبل الضرائب والرسوم وأي إضافات" : "Estimated subtotal before taxes, fees and extras"}</span><strong className="text-lg tabular-nums">{formatMoney(subtotal)}</strong></div>
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{ar ? "السعر الليلي مثال غير معتمد. لا توجد خطة أسعار أو سياسة إلغاء أو ضرائب نهائية معرفة. يجب أن يأتي السعر النهائي من محرك الإيرادات مع توضيح الضرائب والرسوم والخصومات وشروط الدفع والإلغاء." : "The nightly amount is an unapproved example. No final rate plan, cancellation policy or taxes are configured. Final pricing must come from the revenue engine with taxes, fees, discounts, payment and cancellation terms itemized."}</p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3"><span className="text-xs text-muted-foreground">{ar ? "إجمالي الإقامة قبل الضرائب والرسوم والإضافات غير المهيأة" : "Stay subtotal before unconfigured taxes, fees and extras"}</span><strong className="text-lg tabular-nums">{subtotal === null ? (ar ? "غير متاح" : "Unavailable") : formatMoney(subtotal)}</strong></div>
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{ar ? "السعر محسوب من خطة منشورة في المعاينة المحلية فقط. الضرائب والرسوم والخصومات غير مهيأة، ولا يمثل هذا عرض سعر نهائيًا." : "The amount is resolved from a locally published preview rate plan only. Taxes, fees and discounts are not configured; this is not a final quote."}</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4">
             <p className="flex max-w-2xl items-start gap-2 text-xs leading-5 text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" />{ar ? "التحقق النهائي يجب أن يتم مرة أخرى داخل معاملة قاعدة البيانات عند حفظ الحجز لتجنب الحجز المزدوج إذا حجز مستخدم آخر الغرفة في نفس اللحظة." : "Availability must be rechecked inside the database transaction when a booking is saved, preventing a race if another user books the room at the same time."}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
+import { calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
 
 describe("rate plan governance and restrictions", () => {
   it("does not assume an approved price in the starter plan", () => {
@@ -21,6 +21,20 @@ describe("rate plan governance and restrictions", () => {
     expect(errors.filter((error) => error === "invalid_calendar_rate")).toHaveLength(1);
     expect(errors.filter((error) => error === "invalid_occupancy")).toHaveLength(1);
     expect(errors.filter((error) => error === "invalid_occupancy_rate")).toHaveLength(1);
+  });
+  it("resolves a booking quote only from a published rate plan and its effective calendar", () => {
+    const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-31" };
+    expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 })).toEqual({ subtotalPiasters: 200000, nightlyRatesPiasters: [100000, 100000], errors: [] });
+    expect(calculateRatePlanQuote({ ...plan, status: "draft" }, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("rate_plan_not_published");
+  });
+  it("requires explicit child policy and flags ambiguous calendar matches", () => {
+    const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-31" };
+    expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-11", adults: 2, children: 1, baseOccupancy: 2 }).errors).toContain("child_policy_not_configured");
+    const overlap = { ...plan, calendarRules: [
+      { id: "A", label: "Season", kind: "season" as const, validFrom: "2026-12-01", validTo: "2026-12-31", weekdays: [], nightlyRatePiasters: 120000 },
+      { id: "B", label: "Special date", kind: "specialDate" as const, validFrom: "2026-12-10", validTo: "2026-12-10", weekdays: [], nightlyRatePiasters: 130000 },
+    ] };
+    expect(calculateRatePlanQuote(overlap, { arrival: "2026-12-10", departure: "2026-12-11", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("ambiguous_calendar_rule");
   });
   it("requires an independent approver before publication", () => {
     const approved = { ...sampleRatePlan, status: "approved" as const, approvedBy: "financeDirector" };

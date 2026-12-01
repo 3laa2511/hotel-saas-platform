@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BadgePercent, CalendarRange, CircleAlert, ClipboardCheck, History, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -9,6 +9,7 @@ import { sampleRoomTypes } from "@/fixtures/property-catalog";
 import { canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, sampleRatePlan, validateRatePlan, type RatePlanDraft, type RatePlanStatus } from "@/fixtures/revenue-management";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 
 export const Route = createFileRoute("/revenue-management")({ head: () => moduleHead("revenueManagement"), component: RevenueManagementPage });
 
@@ -16,7 +17,15 @@ function RevenueManagementPage() {
   const { locale } = usePreferences();
   const { canAccess, previewRole, property, propertyId } = useWorkspace();
   const ar = locale === "ar";
-  const [plans, setPlans] = useState<RatePlanDraft[]>(() => [{ ...sampleRatePlan, propertyId }]);
+  const { ratePlans: allRatePlans, setRatePlans: setAllRatePlans } = useRatePlanPreview();
+  const plans = useMemo(() => allRatePlans.filter((plan) => plan.propertyId === propertyId), [allRatePlans, propertyId]);
+  const setPlans = useCallback((update: React.SetStateAction<RatePlanDraft[]>) => {
+    setAllRatePlans((current) => {
+      const scoped = current.filter((plan) => plan.propertyId === propertyId);
+      const next = typeof update === "function" ? update(scoped) : update;
+      return [...current.filter((plan) => plan.propertyId !== propertyId), ...next];
+    });
+  }, [propertyId, setAllRatePlans]);
   const [selectedId, setSelectedId] = useState(sampleRatePlan.id);
   const [name, setName] = useState(sampleRatePlan.name);
   const [roomTypeId, setRoomTypeId] = useState(sampleRatePlan.roomTypeId);
@@ -37,12 +46,21 @@ function RevenueManagementPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>(["Pilot rate plan draft created locally"]);
   useEffect(() => {
-    const next = { ...sampleRatePlan, propertyId };
-    setPlans([next]); setSelectedId(next.id); setName(next.name); setRoomTypeId(next.roomTypeId);
-    setValidFrom(next.validFrom); setValidTo(next.validTo); setRate(""); setMinimumNights(""); setMaximumNights("");
-    setClosedToArrival(false); setClosedToDeparture(false); setStopSell(false); setRefundable("unset");
-    setCancellationHours(""); setDeposit(""); setErrors([]); setHistory(["Pilot rate plan draft created locally"]);
-  }, [propertyId]);
+    const next = plans[0] ?? { ...sampleRatePlan, propertyId, id: "RATE-" + propertyId + "-001" };
+    if (plans.length === 0) setPlans([next]);
+    setSelectedId(next.id); setName(next.name); setRoomTypeId(next.roomTypeId);
+    setValidFrom(next.validFrom); setValidTo(next.validTo);
+    setRate(next.baseRatePiasters === null ? "" : String(next.baseRatePiasters / 100));
+    setMinimumNights(next.minimumNights === null ? "" : String(next.minimumNights));
+    setMaximumNights(next.maximumNights === null ? "" : String(next.maximumNights));
+    setClosedToArrival(next.closedToArrival); setClosedToDeparture(next.closedToDeparture); setStopSell(next.stopSell);
+    setRefundable(next.refundable === null ? "unset" : next.refundable ? "yes" : "no");
+    setCancellationHours(next.cancellationDeadlineHours === null ? "" : String(next.cancellationDeadlineHours));
+    setDeposit(next.depositPiasters === null ? "" : String(next.depositPiasters / 100));
+    setErrors([]); setHistory(["Rate plan loaded in local preview"]);
+  // Reinitialize the editor only when the active property or its first plan changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [propertyId, plans[0]?.id]);
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
   const roomTypeName = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
   const formatPiasters = (value: number | null) => value === null ? (ar ? "غير محدد" : "Not configured") : new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP" }).format(value / 100);
@@ -53,7 +71,7 @@ function RevenueManagementPage() {
     event.preventDefault();
     const parsedRate = rate.trim() ? Math.round(Number(rate) * 100) : null;
     const plan: RatePlanDraft = {
-      id: selected?.id ?? "RATE-DRAFT-001", propertyId, name, roomTypeId, currency: "EGP",
+      id: selected?.id ?? "RATE-" + propertyId + "-001", propertyId, name, roomTypeId, currency: "EGP",
       baseRatePiasters: parsedRate, validFrom, validTo,
       minimumNights: minimumNights.trim() ? Number(minimumNights) : null,
       maximumNights: maximumNights.trim() ? Number(maximumNights) : null,
