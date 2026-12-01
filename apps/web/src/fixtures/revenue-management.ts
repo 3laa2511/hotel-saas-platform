@@ -1,3 +1,5 @@
+import { getCurrencyMetadata } from "@/fixtures/money";
+
 export type RatePlanStatus = "draft" | "pendingApproval" | "approved" | "published" | "retired";
 
 export type RateCalendarRuleKind = "season" | "specialDate" | "weekday";
@@ -10,7 +12,7 @@ export interface RatePlanDraft {
   propertyId: string;
   name: string;
   roomTypeId: string;
-  currency: "EGP";
+  currency: string;
   /** Published commercial meal basis; null/undefined blocks public quoting. */
   mealPlanId?: "roomOnly" | "breakfast" | "halfBoard" | "fullBoard" | null;
   baseRatePiasters: number | null;
@@ -51,6 +53,7 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   const errors: string[] = [];
   if (!plan.name.trim()) errors.push("name_required");
   if (!plan.roomTypeId) errors.push("room_type_required");
+  if (!getCurrencyMetadata(plan.currency)) errors.push("unsupported_currency");
   if (!isValidDate(plan.validFrom) || !isValidDate(plan.validTo) || plan.validTo < plan.validFrom) errors.push("invalid_effective_dates");
   if (plan.baseRatePiasters !== null && (!Number.isInteger(plan.baseRatePiasters) || plan.baseRatePiasters <= 0)) errors.push("invalid_base_rate");
   if (plan.minimumNights !== null && (!Number.isInteger(plan.minimumNights) || plan.minimumNights < 1)) errors.push("invalid_minimum_nights");
@@ -149,6 +152,7 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
     minimumNights: plan.minimumNights, maximumNights: plan.maximumNights,
   });
   const nights = validNightCount(input.arrival, input.departure);
+  if (!getCurrencyMetadata(plan.currency)) errors.push("unsupported_currency");
   const lastNight = nights > 0 ? new Date(Date.parse(input.departure + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10) : input.departure;
   if (input.arrival < plan.validFrom || lastNight > plan.validTo) errors.push("outside_effective_dates");
   if (plan.status !== "published") errors.push("rate_plan_not_published");
@@ -225,6 +229,7 @@ export interface StayRoomAllocation {
 
 export interface StayQuoteInput {
   propertyId: string;
+  propertyCurrency: string;
   arrival: string;
   departure: string;
   rooms: StayRoomAllocation[];
@@ -236,7 +241,7 @@ export interface StayQuoteInput {
 
 export interface StayQuote {
   complete: boolean;
-  currency: "EGP";
+  currency: string;
   nights: number;
   roomSubtotalsPiasters: (number | null)[];
   subtotalPiasters: number | null;
@@ -252,11 +257,13 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
   const nights = validNightCount(input.arrival, input.departure);
   if (nights < 1) errors.push("invalid_dates");
   if (!input.propertyId) errors.push("property_required");
+  if (!getCurrencyMetadata(input.propertyCurrency)) errors.push("unsupported_property_currency");
   if (input.rooms.length < 1) errors.push("at_least_one_room_required");
 
   const roomSubtotalsPiasters: (number | null)[] = [];
   for (const room of input.rooms) {
     if (room.ratePlan.propertyId !== input.propertyId) errors.push("rate_plan_property_mismatch");
+    if (room.ratePlan.currency !== input.propertyCurrency) errors.push("rate_plan_currency_mismatch");
     if (room.ratePlan.roomTypeId !== room.roomTypeId) errors.push("rate_plan_room_type_mismatch");
     if (!Number.isInteger(room.maxOccupancy) || room.maxOccupancy < 1 ||
         !Number.isInteger(room.baseOccupancy) || room.baseOccupancy < 1 ||
@@ -321,7 +328,7 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
   const complete = uniqueErrors.length === 0 && subtotal !== null && taxes !== null && fees !== null;
   return {
     complete,
-    currency: "EGP",
+    currency: input.propertyCurrency,
     nights,
     roomSubtotalsPiasters,
     subtotalPiasters: complete ? subtotal : null,
