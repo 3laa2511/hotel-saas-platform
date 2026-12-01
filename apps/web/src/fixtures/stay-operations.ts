@@ -16,7 +16,7 @@ export interface StayReservation {
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
-  holdExpiresAt?: string; cancellationReason?: string; sourceRequestId?: string; guestEmail?: string; selectedRatePlanId?: string; events: StayEvent[];
+  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestEmail?: string; selectedRatePlanId?: string; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {
