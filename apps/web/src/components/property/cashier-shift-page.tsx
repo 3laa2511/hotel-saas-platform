@@ -16,9 +16,13 @@ export function CashierShiftPage() {
   const { canAccess, workspace, propertyId, property } = useWorkspace();
   const { folios } = useFolioPreview();
   const ar = locale === "ar";
-  const [opening, setOpening] = useState("1000.00");
-  const [counted, setCounted] = useState("6500.00");
-  const [dropAmount, setDropAmount] = useState("500.00");
+  const currency = property?.currency ?? "";
+  const currencyMetadata = getCurrencyMetadata(currency);
+  const minorUnitExponent = currencyMetadata?.minorUnitExponent ?? 2;
+  const defaultMoney = (major: number) => major.toFixed(minorUnitExponent);
+  const [opening, setOpening] = useState(defaultMoney(1000));
+  const [counted, setCounted] = useState(defaultMoney(6500));
+  const [dropAmount, setDropAmount] = useState(defaultMoney(500));
   const [dropNote, setDropNote] = useState("Sample safe deposit");
   const [payoutAmount, setPayoutAmount] = useState("");
   const [payoutReason, setPayoutReason] = useState("");
@@ -29,15 +33,15 @@ export function CashierShiftPage() {
   const [opened, setOpened] = useState(false);
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const propertyFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId), [folios, propertyId]);
+  const folioCurrencyMismatch = propertyFolios.some((folio) => folio.currency !== currency);
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
   useEffect(() => {
     setOpened(false); setClosed(false); setCashDrops([]); setCashPayouts([]);
-    setOpening("1000.00"); setCounted("6500.00"); setDropAmount("500.00"); setDropNote("Sample safe deposit");
+    setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit");
     setPayoutAmount(""); setPayoutReason(""); setVarianceReason(""); setHandoverNote("");
     setNotice(null);
-  }, [propertyId]);
-  const currency = property?.currency ?? "";
-  const currencyMetadata = getCurrencyMetadata(currency);
+  }, [propertyId, currency]);
   const openingPiasters = parseMoneyToMinorUnits(opening, currency);
   const countedPiasters = parseMoneyToMinorUnits(counted, currency);
   const dropPiasters = parseMoneyToMinorUnits(dropAmount, currency);
@@ -65,6 +69,7 @@ export function CashierShiftPage() {
 
   function openShift() {
     if (!currencyMetadata) { setNotice(ar ? "عملة العقار غير محددة أو غير مدعومة." : "Property currency is missing or unsupported."); return; }
+    if (folioCurrencyMismatch) { setNotice(ar ? "توجد فواتير بعملة مختلفة عن عملة العقار الحالية؛ تم إيقاف فتح الوردية حتى مراجعة الأرصدة." : "Some folios use a different currency from the current property currency. Shift opening is blocked until balances are reviewed."); return; }
     if (openingPiasters === null || openingPiasters < 0) { setNotice(ar ? "أدخل رصيدًا افتتاحيًا صحيحًا." : "Enter a valid opening float."); return; }
     setOpened(true); setClosed(false); setNotice(ar ? "تم فتح الوردية في المعاينة فقط." : "Shift opened in preview only.");
   }
@@ -83,8 +88,8 @@ export function CashierShiftPage() {
     setClosed(true); setNotice(ar ? "تم إغلاق الوردية في المعاينة فقط." : "Shift closed in preview only.");
   }
   function startNextShift() {
-    setOpened(false); setClosed(false); setOpening("1000.00"); setCounted("6500.00");
-    setDropAmount("500.00"); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
+    setOpened(false); setClosed(false); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
+    setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
     setNotice(ar ? "تم تجهيز معاينة وردية جديدة." : "A new preview shift is ready.");
   }
@@ -100,14 +105,14 @@ export function CashierShiftPage() {
     </section>
     <section className="grid gap-5 lg:grid-cols-2">
       <article className="panel space-y-4 p-5"><div><h2 className="font-semibold">{ar ? "فتح الوردية والحركات النقدية" : "Shift opening & cash movements"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "البطاقة والتحويل والمحفظة لا تدخل درج النقدية." : "Card, bank transfer and wallet tender never enter the cash drawer."}</p></div>
-        <Field label={ar ? "الرصيد الافتتاحي (${currency})" : "Opening float (${currency})"}><Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} disabled={opened || closed} step={1 / 10 ** (currencyMetadata?.minorUnitExponent ?? 2)} /></Field>
+        <Field label={ar ? "الرصيد الافتتاحي (${currency})" : "Opening float (${currency})"}><Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} disabled={opened || closed || !currencyMetadata || folioCurrencyMismatch} step={1 / 10 ** minorUnitExponent} /></Field>
         {!opened && <Button onClick={openShift}>{ar ? "فتح الوردية" : "Open shift"}</Button>}
-        {opened && !closed && <div className="space-y-3 rounded-lg border p-3"><h3 className="text-sm font-semibold">{ar ? "توريد نقدي للخزنة" : "Cash deposit to safe"}</h3><Field label={ar ? "المبلغ" : "Amount"}><Input inputMode="decimal" value={dropAmount} onChange={(e) => setDropAmount(e.target.value)} step={1 / 10 ** (currencyMetadata?.minorUnitExponent ?? 2)} /></Field><Field label={ar ? "السبب / المرجع" : "Reason / reference"}><Input value={dropNote} onChange={(e) => setDropNote(e.target.value)} /></Field>{dropError && <p className="text-xs text-destructive">{dropError === "exceeds_available" ? (ar ? "المبلغ أكبر من النقدية المتاحة." : "Amount exceeds available cash.") : (ar ? "أدخل مبلغًا صحيحًا." : "Enter a valid amount.")}</p>}<Button size="sm" onClick={addDrop} disabled={!dropAmount.trim() || !dropNote.trim() || Boolean(dropError)}>{ar ? "إضافة توريد" : "Add deposit"}</Button>
+        {opened && !closed && <div className="space-y-3 rounded-lg border p-3"><h3 className="text-sm font-semibold">{ar ? "توريد نقدي للخزنة" : "Cash deposit to safe"}</h3><Field label={ar ? "المبلغ" : "Amount"}><Input inputMode="decimal" value={dropAmount} onChange={(e) => setDropAmount(e.target.value)} step={1 / 10 ** minorUnitExponent} /></Field><Field label={ar ? "السبب / المرجع" : "Reason / reference"}><Input value={dropNote} onChange={(e) => setDropNote(e.target.value)} /></Field>{dropError && <p className="text-xs text-destructive">{dropError === "exceeds_available" ? (ar ? "المبلغ أكبر من النقدية المتاحة." : "Amount exceeds available cash.") : (ar ? "أدخل مبلغًا صحيحًا." : "Enter a valid amount.")}</p>}<Button size="sm" onClick={addDrop} disabled={!dropAmount.trim() || !dropNote.trim() || Boolean(dropError)}>{ar ? "إضافة توريد" : "Add deposit"}</Button>
           <div className="border-t pt-3"><h3 className="text-sm font-semibold">{ar ? "صرف نقدي من الدرج" : "Cash payout from drawer"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يجب تسجيل سبب كل صرف؛ لا توجد حدود اعتماد مفترضة." : "Every payout needs a reason; no approval threshold is assumed."}</p><div className="mt-2 grid gap-2 sm:grid-cols-2"><Field label={ar ? "المبلغ" : "Amount"}><Input inputMode="decimal" value={payoutAmount} onChange={(e) => setPayoutAmount(e.target.value)} step={1 / 10 ** (currencyMetadata?.minorUnitExponent ?? 2)} /></Field><Field label={ar ? "سبب الصرف" : "Payout reason"}><Input value={payoutReason} onChange={(e) => setPayoutReason(e.target.value)} /></Field></div>{payoutError && <p className="mt-1 text-xs text-destructive">{payoutError === "exceeds_available" ? (ar ? "المبلغ أكبر من النقدية المتاحة." : "Amount exceeds available cash.") : (ar ? "أدخل مبلغًا صحيحًا." : "Enter a valid amount.")}</p>}<Button size="sm" variant="outline" className="mt-2" onClick={addPayout} disabled={!payoutAmount.trim() || !payoutReason.trim() || Boolean(payoutError)}>{ar ? "تسجيل الصرف" : "Record payout"}</Button></div></div>}
         <div className="rounded-lg bg-muted/40 p-3 text-xs"><p>{ar ? "التحصيل النقدي بالعينة" : "Sample cash receipts"}: <strong>{money(totals.cashReceiptsPiasters)}</strong></p><p className="mt-1">{ar ? "الاستردادات النقدية" : "Cash refunds"}: <strong>{money(totals.cashRefundsPiasters)}</strong></p></div>
       </article>
       <article className="panel space-y-4 p-5"><div><h2 className="font-semibold">{ar ? "جرد وإغلاق الوردية" : "Cash count & shift close"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "يجب تفسير أي عجز أو زيادة قبل الإغلاق." : "Any cash shortage or overage must be explained before close."}</p></div>
-        <Field label={ar ? "النقدية المعدودة (${currency})" : "Counted cash (${currency})"}><Input inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} disabled={closed} step={1 / 10 ** (currencyMetadata?.minorUnitExponent ?? 2)} /></Field>
+        <Field label={ar ? "النقدية المعدودة (${currency})" : "Counted cash (${currency})"}><Input inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} disabled={closed} step={1 / 10 ** minorUnitExponent} /></Field>
         <div className="rounded-lg border p-4"><div className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">{ar ? "المتوقع في الدرج" : "Expected in drawer"}</span><strong>{money(totals.expectedClosingCashPiasters)}</strong></div><div className="mt-3 flex justify-between gap-3 text-sm"><span className="text-muted-foreground">{ar ? "الجرد الفعلي" : "Physical count"}</span><strong>{countedPiasters === null ? "—" : money(countedPiasters)}</strong></div><div className="mt-3 border-t pt-3"><div className="flex justify-between gap-3"><span className="font-medium">{ar ? "الفرق" : "Variance"}</span><strong className={variance < 0 ? "text-destructive" : variance > 0 ? "text-emerald-700" : ""}>{totals.variancePiasters === null ? "—" : (variance > 0 ? "+" : "") + money(variance)}</strong></div><p className="mt-1 text-xs text-muted-foreground">{variance < 0 ? (ar ? "عجز نقدي" : "Cash shortage") : variance > 0 ? (ar ? "زيادة نقدية" : "Cash overage") : (ar ? "مطابق للمتوقع" : "Balanced with expected cash")}</p></div></div>
         {variance !== 0 && <Field label={ar ? "سبب فرق الجرد (مطلوب)" : "Variance explanation (required)"}><Input value={varianceReason} onChange={(e) => setVarianceReason(e.target.value)} /></Field>}
         <Field label={ar ? "ملاحظات التسليم بين أمناء الخزينة" : "Cashier handover notes"}><textarea className="min-h-20 w-full rounded-lg border bg-background px-3 py-2 text-sm" value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} disabled={closed} /></Field>
