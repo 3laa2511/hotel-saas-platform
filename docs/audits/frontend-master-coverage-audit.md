@@ -1005,3 +1005,31 @@ The record defines:
 This is a proposed architecture record. Authentication vendor, exact MFA/session policy, final permissions matrix, company onboarding verification, and jurisdiction-specific legal controls remain open. No live authentication or backend integration is authorized by this planning document.
 
 **Frontend implementation status:** The current preview-role switcher and role-module map are demonstration controls only. They must not be presented as real login or server-enforced authorization. The next frontend scope is to implement the public/guest/staff entry and booking journeys, then a usable role/scope administration experience with explicit preview-only labelling. Backend authorization and tenant isolation remain required before production use.
+
+
+## 32. Public entry, guest accounts and direct booking frontend — 2026-12-01
+
+**Implementation commit:** `ebc3a0800628ee72720452e246a0213cfcbc16d2`  
+**Related architecture:** Decision 0131, with 0005, 0045, 0053, 0079, 0080 and 0081.
+
+Added:
+- `/access`: audience-specific entry for guest, staff and company management. Guest flow includes sign-in, account creation and booking-reference lookup. Workforce and company access are sign-in only in this pass; staff accounts are invitation-provisioned and company administrators require company/initial-admin approval.
+- `/book`: public booking wizard with stay dates, party composition, accommodation category, lead-guest contact details, and an explicit sample-only confirmation state.
+- Public-page shell without the internal operations sidebar/topbar.
+- IBM Plex Sans Arabic as the primary Arabic UI font, retaining Inter for Latin text.
+
+Important boundaries:
+- Public booking is currently a UI journey only; no live inventory hold, price quote, booking confirmation, payment, email/SMS delivery, account creation or account linking occurs.
+- The displayed accommodation categories and dates are sample values. Rate prices are intentionally not invented or displayed as approved.
+- The guest booking lookup form does not yet implement the real second-factor verification, anti-enumeration, expiry or recovery backend.
+- Staff invitation acceptance, company onboarding request/review, password reset/OTP/passkey flows, MFA setup, session/device management and real sign-in remain open frontend/backend work.
+- Existing `/people-access` covers employee records, separate login-account records, invitations (local preview), scoped role assignments, suspension/revocation and role templates. It does not yet provide a full action-level custom permission editor or production access-review workflow.
+- Existing preview-role switching and module visibility remain demonstration UX, not actual authentication or authorization.
+
+**Verification**
+- GitHub Actions Web quality run: [46566658111](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46566658111) — lint, TypeScript, unit tests and production build all passed on code commit `ebc3a0800628ee72720452e246a0213cfcbc16d2`.
+- Unit tests: 23 files, 123 tests passed.
+- Vercel staging deployment: `dpl_43Q7jjVmbieSNzG71pMwadYdzST3` — READY. Routes `/access`, `/book`, `/guest-services`, `/people-access`, `/housekeeping-operations`, `/maintenance`, `/rooms`, and `/reservations` returned rendered HTML without application-error signatures.
+- Current repository inventory: 421 tree entries; 195 frontend TS/TSX/CSS files; 26 route modules; 23 frontend test files; 131 decision records.
+
+The overall status remains `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. Public booking/authentication and the role/scope administration UX need additional states and E2E/accessibility review before the frontend can be declared complete. No backend or production authentication integration has started.
