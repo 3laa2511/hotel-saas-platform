@@ -1,4 +1,5 @@
 import { hasOperationalPreview } from "@/fixtures/properties";
+import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 export type GuestStayContext = { propertyId: string; reservationRef: string; guestName: string; roomLabel: string; roomId: string; status: "inHouse"; previewOnly: true };
 
@@ -62,3 +63,16 @@ export function canEscalateGuestService(request: GuestServiceRequest): boolean {
   return guestServiceSlaState(request) === "overdue" && !request.escalatedAt && !["completed", "declined", "cancelled"].includes(request.status);
 }
 export function canGuestCancelGuestService(status: GuestServiceStatus): boolean { return status === "submitted" || status === "acknowledged"; }
+
+
+export type GuestServiceFolioLinkState = "no_folio" | "not_completed" | "no_charge" | "price_approval_required" | "posted";
+
+/** Describes exact preview linkage; it never creates a folio or posts a charge. */
+export function getGuestServiceFolioLinkState(request: GuestServiceRequest, folios: readonly FolioRecord[]): GuestServiceFolioLinkState {
+  const folio = folios.find((item) => item.propertyId === request.propertyId && item.reservationId === request.reservationRef);
+  if (!folio) return "no_folio";
+  if (request.status !== "completed") return "not_completed";
+  if (request.priceType === "complimentary") return "no_charge";
+  if (folio.charges.some((charge) => charge.sourceReference === "guest-service:" + request.id)) return "posted";
+  return "price_approval_required";
+}
