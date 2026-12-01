@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, type GroupPayerScope } from "@/fixtures/group-reservation";
-import { findGuestNameDuplicateCandidates } from "@/fixtures/guest-identity-review";
+import { buildGroupReservationDraft, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
-import { planGroupRoomAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
-import { buildReservationRateSnapshot } from "@/services/reservation-quote";
-import { ratePlanCoversStay } from "@/fixtures/revenue-management";
+import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
 
 interface RoomTypeOption { id: string; label: string; maxOccupancy: number; baseOccupancy: number }
 interface GroupReservationBuilderProps {

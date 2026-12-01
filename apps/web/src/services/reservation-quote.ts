@@ -1,4 +1,6 @@
-import { calculateRatePlanQuote, type RatePlanDraft } from "@/fixtures/revenue-management";
+import { calculateRatePlanQuote, ratePlanCoversStay, type RatePlanDraft } from "@/fixtures/revenue-management";
+
+export { ratePlanCoversStay };
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 /**
