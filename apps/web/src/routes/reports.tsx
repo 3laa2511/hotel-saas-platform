@@ -11,6 +11,7 @@ import { buildSampleReservationMovementReport } from "@/fixtures/reservation-mov
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { formatMinorUnits } from "@/fixtures/money";
 
 export const Route = createFileRoute("/reports")({
   head: () => moduleHead("reports"),
@@ -40,7 +41,7 @@ function Metric({ label, value, icon: Icon, detail }: {
 
 function ReportsPage() {
   const { t, locale } = usePreferences();
-  const { canAccess, workspace, propertyId } = useWorkspace();
+  const { canAccess, workspace, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const [fromDate, setFromDate] = useState("2026-11-30");
   const [toDate, setToDate] = useState("2026-12-03");
@@ -50,7 +51,7 @@ function ReportsPage() {
   const operations = buildSampleOperationsReport();
   const finance = buildSampleFinanceReport();
   const movement = buildSampleReservationMovementReport({ fromDate, toDate });
-  const fmt = (amount: number) => money(amount, locale);
+  const fmt = (amount: number) => money(amount, locale, property?.currency ?? "");
   const percent = (operations.occupancyBasisPoints / 100).toLocaleString(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 1 }) + "%";
   const paymentNames = ar ? ["نقدي", "بطاقة / POS", "تحويل بنكي", "إنستاباي / محفظة"] : ["Cash", "Card / POS", "Bank transfer", "Instapay / wallet"];
   const housekeepingNames = ar
