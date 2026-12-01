@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { canTransitionStaffTask, createStaffWorkFixture, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/fixtures/staff-work";
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+
+describe("property-scoped employee work routing", () => {
+  it("routes front desk reports to active housekeeping staff in the same property and department", () => {
+    const { tasks } = createStaffWorkFixture();
+    const task = tasks.find((item) => item.id === "TASK-26001")!;
+    const employee = PROPERTY_STAFF.find((item) => item.employeeId === "EMP-1005");
+    expect(task.propertyId).toBe(DEMO_PILOT_PROPERTY_ID);
+    expect(task.targetDepartmentId).toBe("PILOT-HK");
+    expect(validateStaffTaskAssignment(task, employee)).toBeNull();
+  });
+  it("rejects assigning a task across properties or departments", () => {
+    const { tasks } = createStaffWorkFixture();
+    const task = tasks[0]!;
+    expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, propertyId: "another-property" })).toBe("cross_property_assignment");
+    expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, departmentId: "PILOT-ENG" })).toBe("department_mismatch");
+  });
+  it("does not assign work to inactive employees or inactive login accounts", () => {
+    const task = createStaffWorkFixture().tasks[0]!;
+    expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, employmentStatus: "onLeave" })).toBe("employee_not_active");
+    expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, accountStatus: "suspended" })).toBe("account_not_active");
+  });
+  it("enforces an explicit task lifecycle and requires supervisor verification after completion", () => {
+    expect(canTransitionStaffTask("assigned", "accepted")).toBe(true);
+    expect(canTransitionStaffTask("accepted", "inProgress")).toBe(true);
+    expect(canTransitionStaffTask("inProgress", "completed")).toBe(true);
+    expect(canTransitionStaffTask("completed", "verified")).toBe(true);
+    expect(canTransitionStaffTask("assigned", "verified")).toBe(false);
+    expect(canTransitionStaffTask("verified", "inProgress")).toBe(false);
+  });
+});
