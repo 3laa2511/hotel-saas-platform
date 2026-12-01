@@ -23,7 +23,7 @@ const categoryLabels: Record<FolioChargeCategory, { ar: string; en: string }> = 
   taxes: { ar: "ضرائب", en: "Taxes" }, discount: { ar: "خصم", en: "Discount" },
 };
 
-export function FolioCashieringPage({ initialFolioId }: { initialFolioId?: string } = {}) {
+export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string | undefined }) {
   const { locale } = usePreferences();
   const { canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
