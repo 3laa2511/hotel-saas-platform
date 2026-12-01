@@ -90,3 +90,16 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Booking displays a total only when selected room plans and all required tax/fee/deposit/cancellation inputs are complete.
 - No tax percentage, fee amount, deposit schedule, or live price was invented.
 - No backend, database, authentication, payment gateway, merge, or production deployment was added.
+
+
+## Progress update — shared accommodation source slice
+
+- Added `PropertyAccommodationPreviewProvider` as the property-scoped shared in-memory source for the accommodation profile, buildings, categories, and physical units.
+- Accommodation Setup now reads and updates that shared source instead of keeping page-local copies. Building/category/unit edits and room status edits therefore remain visible when navigating to other connected screens in the same preview session.
+- Refactored the booking catalogue into a pure adapter that accepts the shared accommodation structure. Public booking now derives room categories and capacity from the same configured structure; only active physical units contribute to bookable sample counts and the returned bookable unit list.
+- Room Inventory now derives its room register, building/category labels, counts, and readiness input from the shared accommodation structure rather than the separate static room fixture.
+- Housekeeping task creation now selects from active physical units in the current property's accommodation register; public-area tasks remain separate. This prevents new room tasks from silently referencing arbitrary room identifiers.
+- Added a regression test proving a newly configured category and active physical unit flow through the shared booking catalogue adapter.
+- This is still a local in-memory preview. It does not reserve inventory, persist edits after reload, or connect live housekeeping/maintenance work orders.
+- Remaining in this vertical slice: make maintenance work orders reference room/unit IDs explicitly; synchronize housekeeping and maintenance state transitions back to the shared unit's separate operational dimensions; reconcile existing sample task IDs with the pilot accommodation fixture; add browser end-to-end tests for create category/unit → room register → public booking → housekeeping task.
+- GitHub Actions run 46577815702 completed successfully: lint, typecheck, unit tests, and production build passed.
