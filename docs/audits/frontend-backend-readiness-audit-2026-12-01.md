@@ -530,3 +530,15 @@ The responsive room-register source correction is committed separately. No backe
 - CI run `46711938016` passed Lint, Typecheck, Unit Tests and Production Build on commit `7915255a9e5c607b61d161d46252142d414481b8`.
 
 This closes one cross-screen inconsistency only. The gate is still a client-side preview projection; it is not a transactional inventory lock, and the backend must repeat all checks atomically.
+
+### Follow-up implementation — single-reservation guest profile linking
+
+- Added optional active-property Guest Directory selection to the direct single-reservation / walk-in creation flow and to the reservation booking draft preview.
+- Selecting a profile fills the guest name and available contact snapshot. Manually editing the guest name clears the profile reference; no name-based auto-link or merge is performed.
+- Added optional `guestProfileId` to the local `StayReservation` preview model. It is kept separate from `payerKind` and `payerName`; when the guest is the payer, the guest name is used as payer display, while third-party payer details remain independent.
+- The profile reference is checked against the active property's profile list before local reservation creation. Switching properties clears the guest form/profile selection to avoid carrying a reference across property scopes.
+- Public booking requests are not automatically linked to Guest Directory records; staff must explicitly select a profile if appropriate.
+- Added a model-level regression test for guest-profile and payer separation.
+- CI: run `46712804573` passed all four checks for direct reservation linking; run `46712913684` passed all four checks for property-switch reset; run `46713008466` passed Lint, Typecheck, Unit Tests and Production Build for the booking-draft profile selector.
+
+This remains preview-only: Guest Directory records and reservation profile references are in-memory and property-scoped. No persistent identity, backend validation, authorization, deduplication or cross-property identity service is implemented.

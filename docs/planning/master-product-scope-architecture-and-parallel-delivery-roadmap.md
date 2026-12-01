@@ -684,3 +684,11 @@ The reservation workflow now consumes the shared room-release gate used by the r
 Regression coverage confirms a blocked pilot room cannot be allocated while the explicitly baseline-cleared sample unit can still be allocated when its reservation dates permit. GitHub Actions run `46711938016` passed all four frontend checks.
 
 **Remaining limitation:** this is in-memory preview behavior. It does not provide a concurrent reservation lock or atomic backend enforcement. Continue the frontend audit and close remaining cross-module lifecycle gaps before backend handoff.
+
+### Implemented closure checkpoint — single-reservation Guest Directory linking (2026-12-01)
+
+Single-reservation and walk-in creation now allow an explicit optional Guest Directory profile selection, alongside the existing group reservation guest-slot linking. The booking-form draft preview also supports selecting a property-scoped profile. The guest profile reference is stored separately from payer identity, is cleared when staff manually changes the primary guest name, and is reset when the active property changes. Public booking requests are not auto-matched by name.
+
+The change is covered by a model-level test and GitHub Actions runs `46712804573`, `46712913684` and `46713008466` passed the frontend quality checks.
+
+**Remaining limitation:** this is local preview data only. The guest profile and reservation relationship still require backend persistence, property-scoped authorization, audit history and an approved privacy/retention policy.
