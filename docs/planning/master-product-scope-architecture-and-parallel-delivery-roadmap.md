@@ -579,3 +579,12 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - Before enabling group conversion, complete the group header/room child records, per-room guest assignment, per-room or explicitly shared payer allocation, per-room rate selection and quote snapshots, cancellation/modification semantics, linked folio policy, and cross-screen group visibility.
 - Backend implementation must commit group, room allocations, guest relationships, folio relationships, source-request conversion and audit event in one transaction; enforce idempotency and concurrent inventory protection in the database.
 - Group/corporate blocks remain phased after core inventory correctness as specified in the release boundaries.
+
+
+## Group reservation implementation checkpoint (2026-12-01)
+
+- Group reservation draft model is now represented as a parent group plus room-level records, with separate guest assignment, payer reference, and optional rate/quote snapshot per room.
+- Validation is intentionally non-financial: it does not calculate prices, apply taxes/discounts, create folios, record payments, or decide whether a group payer covers all rooms.
+- The frontend group booking workflow remains incomplete. Next implementation must connect the validated draft to all-or-nothing physical inventory planning, then expose an accessible responsive multi-room editor and review summary.
+- Backend contract must preserve tenant/property scoping and commit group header, room allocations, guest links, payer allocations, rate snapshots, linked folios, source conversion, and audit event in one transaction with idempotency and concurrency-safe inventory enforcement.
+- No schema/migration/backend work is authorized at this stage.
