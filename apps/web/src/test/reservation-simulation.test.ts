@@ -77,7 +77,13 @@ describe("reservation availability simulation", () => {
     })).toEqual([]);
   });
 
-  it("requires third-party payer identity and contact without confusing payer and guest", () => {\n    expect(validatePayerDetails({ sameAsPrimaryGuest: true, payerType: "individual", payerName: "", payerContact: "" })).toEqual([]);\n    expect(validatePayerDetails({ sameAsPrimaryGuest: false, payerType: "company", payerName: "", payerContact: "" })).toEqual(["payer_name_required", "payer_contact_required"]);\n    expect(validatePayerDetails({ sameAsPrimaryGuest: false, payerType: "individual", payerName: "Alaa", payerContact: "+201000000000" })).toEqual([]);\n  });\n\n  it("keeps sample rate and stay limits explicit", () => {
+  it("requires third-party payer identity and contact without confusing payer and guest", () => {
+    expect(validatePayerDetails({ sameAsPrimaryGuest: true, payerType: "individual", payerName: "", payerContact: "" })).toEqual([]);
+    expect(validatePayerDetails({ sameAsPrimaryGuest: false, payerType: "company", payerName: "", payerContact: "" })).toEqual(["payer_name_required", "payer_contact_required"]);
+    expect(validatePayerDetails({ sameAsPrimaryGuest: false, payerType: "individual", payerName: "Alaa", payerContact: "+201000000000" })).toEqual([]);
+  });
+
+  it("keeps sample rate and stay limits explicit", () => {
     expect(SAMPLE_NIGHTLY_RATES["RT-STD-K"]).toBeGreaterThan(0);
     expect(SAMPLE_STAY_RESTRICTIONS.minimumNights).toBe(1);
     expect(SAMPLE_STAY_RESTRICTIONS.maximumNights).toBe(14);
