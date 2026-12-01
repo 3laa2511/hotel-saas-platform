@@ -7,12 +7,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sampleBuildings, samplePropertyProfile, sampleRoomTypes } from "@/fixtures/property-catalog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export function PropertySetupPage() {
   const { locale } = usePreferences();
-  const { canAccess, property } = useWorkspace();
+  const { canAccess, property, propertyId } = useWorkspace();
   const ar = locale === "ar";
   if (!canAccess("settings")) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
 
   const profile = samplePropertyProfile;
   const text = (value: { ar: string; en: string }) => value[locale];

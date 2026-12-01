@@ -12,6 +12,7 @@ import { moduleHead } from "@/config/head";
 import { createPropertyStructureFixture, type AccommodationCategory, type AccommodationKind, type BuildingRecord, type PhysicalUnit } from "@/fixtures/property-structure";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/accommodation-setup")({
   head: () => moduleHead("settings"),
@@ -74,6 +75,7 @@ function AccommodationSetupPage() {
     return units.filter((item) => !term || [item.code, item.id, item.block ?? "", item.wing ?? "", categories.find((cat) => cat.id === item.categoryId)?.name[locale] ?? ""].some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   }, [ar, categories, locale, query, units]);
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "هيكل الإقامة غير مُعد لهذا العقار" : "Accommodation structure is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "ابدأ إعداد المباني والوحدات والفئات لهذا العقار بدل استخدام هيكل العقار التجريبي." : "Configure buildings, units and categories for this property rather than reusing the pilot property structure."}</p></div>;
 
   const updateProfile = (key: keyof typeof profile, value: string) => setProfile((current) => ({ ...current, [key]: value }));
   const unique = (value: string, existing: { code: string }[]) => !existing.some((item) => item.code.toLowerCase() === value.trim().toLowerCase());
