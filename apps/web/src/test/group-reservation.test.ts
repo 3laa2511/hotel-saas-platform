@@ -4,7 +4,7 @@ import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtur
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
   return {
     propertyId: "property-1", groupName: "Conference Team", arrival: "2026-12-10", departure: "2026-12-12",
-    contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", groupPayerName: undefined, source: "corporate",
+    contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", source: "corporate",
     rooms: [
       { roomTypeId: "STD", adults: 2, children: 0, assignedGuestIds: ["guest-1", "guest-2"], payerScope: "room", payerId: "company-1", payerName: "Conference Ltd", payerContact: "accounts@example.com", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
       { roomTypeId: "DLX", adults: 1, children: 1, assignedGuestIds: ["guest-3"], payerScope: "room", payerId: "guest-3" },
