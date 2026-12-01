@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { evaluateRoomReleaseGate } from "@/fixtures/room-release-gate";
+import { evaluateRoomReleaseGate, evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
+import { initialVerificationRound } from "@/fixtures/physical-inventory";
+import { createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
+import { createMaintenanceFixture } from "@/fixtures/maintenance-operations";
+import { sampleRooms } from "@/fixtures/property-catalog";
 
 const ready = { occupancy: "vacant" as const, housekeeping: "clean" as const, inspectionPassed: true, maintenance: "clear" as const, inventoryApproved: true, unresolvedInventoryFindings: 0, criticalFindings: 0, doNotDisturb: false };
 describe("room release readiness gate", () => {
@@ -10,6 +14,26 @@ describe("room release readiness gate", () => {
     const result = evaluateRoomReleaseGate({ ...ready, occupancy: "occupied", housekeeping: "dirty", inspectionPassed: false, maintenance: "reported" });
     expect(result.releasable).toBe(false);
     expect(result.blockers).toEqual(["room_occupied", "housekeeping_not_clean", "inspection_not_passed", "maintenance_not_clear"]);
+  });
+  it("allows only the sample room with a passed inspection and no active blockers", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: maintenance.orders })).toEqual({ releasable: true, blockers: [] });
+    const underWork = sampleRooms.find((item) => item.id === "0101")!;
+    const blocked = evaluateSampleRoomReadiness({ room: underWork, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: maintenance.orders });
+    expect(blocked.releasable).toBe(false);
+    expect(blocked.blockers).toContain("physical_inventory_not_approved");
+    expect(blocked.blockers).toContain("inspection_not_passed");
+  });
+  it("blocks a previously ready room when new housekeeping or maintenance work appears", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const reclean = housekeeping.tasks.map((task) => task.roomId === "A001" ? { ...task, status: "recleanRequired" as const } : task);
+    expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: reclean, maintenanceOrders: maintenance.orders }).blockers).toContain("housekeeping_not_clean");
+    const workOrder = { ...maintenance.orders[0]!, location: "Room A001", status: "assigned" as const };
+    expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: [workOrder] }).blockers).toContain("maintenance_not_clear");
   });
   it("blocks unapproved inventory rounds, unresolved findings, critical findings and DND", () => {
     const result = evaluateRoomReleaseGate({ ...ready, inventoryApproved: false, unresolvedInventoryFindings: 1, criticalFindings: 1, doNotDisturb: true });
