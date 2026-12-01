@@ -4,7 +4,7 @@ import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldC
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
-import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
+import { getBookingCatalog } from "@/services/booking-catalog";
 import {
   countNights,
   findSampleAvailableRooms,
@@ -38,9 +38,12 @@ export function ReservationBookingPage() {
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests, updateRequestStatus } = useBookingRequestPreview();
   const ar = locale === "ar";
+  const catalog = useMemo(() => getBookingCatalog(propertyId), [propertyId]);
+  const roomTypes = catalog?.roomTypes ?? [];
+  const buildings = catalog?.buildings ?? [];
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
-  const [roomTypeId, setRoomTypeId] = useState<string>(sampleRoomTypes[0]?.id ?? "");
+  const [roomTypeId, setRoomTypeId] = useState<string>("RT-STD-K");
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [searched, setSearched] = useState(false);
@@ -57,7 +60,7 @@ export function ReservationBookingPage() {
   const [draftReady, setDraftReady] = useState(false);
 
   const nights = countNights(checkIn, checkOut);
-  const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+  const roomType = roomTypes.find((item) => item.id === roomTypeId);
   const availableRooms = useMemo(() => {
     if (!searched || !hasOperationalPreview(propertyId)) return [];
     return findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }).filter((room) =>
@@ -72,8 +75,8 @@ export function ReservationBookingPage() {
   const subtotal = quote.subtotalPiasters === null ? null : quote.subtotalPiasters / 100;
   const formatMoney = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const dateLabel = (value: string) => value;
-  const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
-  const roomTypeLabel = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
+  const buildingLabel = (id: string) => buildings.find((item) => item.id === id)?.name[locale] ?? id;
+  const roomTypeLabel = (id: string) => roomTypes.find((item) => item.id === id)?.name[locale] ?? id;
 
   const resetResults = () => {
     setSearched(false);
@@ -158,7 +161,7 @@ export function ReservationBookingPage() {
           </label>
           <label className={labelClass}>{ar ? "نوع الغرفة" : "Room type"}
             <select className={inputClass} value={roomTypeId} onChange={(event) => { setRoomTypeId(event.target.value); resetResults(); }}>
-              {sampleRoomTypes.map((item) => <option key={item.id} value={item.id}>{item.name[locale]}</option>)}
+              {roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name[locale]}</option>)}
             </select>
           </label>
           <label className={labelClass}>{ar ? "البالغون" : "Adults"}
