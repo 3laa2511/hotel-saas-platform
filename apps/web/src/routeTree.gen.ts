@@ -238,6 +238,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/book'
     | '/access'
     | '/'
     | '/administration'
@@ -264,6 +265,7 @@ export interface FileRouteTypes {
     | '/housekeeping-operations'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/book'
     | '/access'
     | '/'
     | '/administration'
@@ -289,6 +291,7 @@ export interface FileRouteTypes {
     | '/stay-operations'
     | '/housekeeping-operations'
   id:
+    | '/book'
     | '/access'
     | '__root__'
     | '/'
@@ -344,7 +347,8 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/access': { id: '/access'; path: '/access'; fullPath: '/access'; preLoaderRoute: typeof AccessRouteImport; parentRoute: typeof rootRouteImport }
+    '/book': { id: '/book'; path: '/book'; fullPath: '/book'; preLoaderRoute: typeof BookRouteImport; parentRoute: typeof rootRouteImport }
+  '/access': { id: '/access'; path: '/access'; fullPath: '/access'; preLoaderRoute: typeof AccessRouteImport; parentRoute: typeof rootRouteImport }
     '/': {
       id: '/'
       path: '/'
@@ -512,8 +516,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   AccessRoute: AccessRoute,
-  AccessRoute: AccessRoute,
-  BookRoute: BookRoute,
   IndexRoute: IndexRoute,
   AdministrationRoute: AdministrationRoute,
   CashierShiftRoute: CashierShiftRoute,
