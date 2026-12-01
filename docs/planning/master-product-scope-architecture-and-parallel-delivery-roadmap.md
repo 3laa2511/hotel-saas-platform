@@ -711,3 +711,10 @@ The Reports route now loads its property/date-scoped snapshot through `services/
 A shared typed quote-capture service now creates a versioned, serializable rate snapshot from one published rate plan matching the reservation's property, room category and currency. It stores the date-to-nightly-minor-unit mapping, subtotal, guest mix and capture timestamp. Both public-request conversion entry points (booking conversion and Stay Operations hold creation) attach the snapshot when the selected plan is valid. Tests cover the nightly mapping, subtotal, capture time, unpublished plans and currency mismatch. CI run `46715985670` passed all four frontend checks.
 
 **Remaining limitation:** this remains local preview state. Direct manual reservation creation still lacks explicit rate-plan selection; the booking form remains a draft preview; no backend persistence or transactional re-quote exists. Taxes, fees, discounts, deposits and cancellation terms remain outside the snapshot until their policies are explicitly configured.
+
+
+### Implemented closure checkpoint — folio service boundary (2026-12-01)
+
+The guest folio/cashiering screen now calls a typed service for property-scoped folio reads, totals, payment draft validation, manual charge construction, and guarded payment transitions. Split-tender rows, third-party payer attribution, pending transfer references, manual discount reasons, duplicate manual source protection, and refund/void reason rules are covered by unit tests. CI run `46717583019` passed all four frontend checks.
+
+This is still a local in-memory preview, not a financial system. Backend persistence and authorization, provider/bank reconciliation, immutable ledger postings and reversal entries, receipt/shift reconciliation, and multi-guest split-bill semantics remain open. No automatic folio close or bank verification has been introduced.

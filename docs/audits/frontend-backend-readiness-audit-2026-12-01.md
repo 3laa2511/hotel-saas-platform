@@ -571,3 +571,15 @@ This is the first targeted service-boundary migration, not proof that the entire
 - CI run `46715985670` passed Lint, Typecheck, Unit Tests and Production Build on code commit `937dc16bfbb2523b76a4007cb492b393a17d19aa`. The earlier test-fixture correction commit `ba3b2a64903f0a1e7d2d86283d013fa052ea7d35` also passed all checks in run `46715798947`.
 
 **Remaining limitation:** the snapshot is currently attached to local in-memory preview reservations. The booking-form draft still does not persist a reservation, and direct manual reservation creation has no explicit rate-plan selection yet. Backend persistence, server-side re-quote/validation, concurrency protection and approved tax/fee/deposit policies remain required before a binding commercial quote can be issued.
+
+
+### Folio & cashiering typed service boundary — 2026-12-01
+
+- Added `apps/web/src/services/folios.ts` as the first typed service boundary for folio cashiering reads and commands. It provides property-scoped folio selection, centralized totals, payment draft validation, manual charge construction, and guarded payment state transitions.
+- Migrated `folio-cashiering-page.tsx` away from direct `fixtures/folio-simulation` imports. The UI now delegates these operations to the service while retaining the existing property-scoped in-memory preview provider.
+- Payment draft rules remain explicit: positive integer minor-unit amounts, cannot exceed the unallocated balance, third-party payer name required, bank transfer/Instapay reference required, and transfer/wallet remain pending until a manual preview verification action.
+- Manual discounts require a reason; manual charge source references reject duplicates. Refunds require a received/verified payment and a reason; verification requires a pending transfer with a reference. Preview status changes do not imply real bank confirmation, money movement, or ledger reversal.
+- Added service tests for property scope, totals, split-tender draft validation, pending transfer state, discount reason/idempotency, and payment transitions.
+- CI run `46717583019` passed Lint, Typecheck, Unit Tests and Production Build on code commit `dc9074d2196734a37812120d6e4e52f304bc0a4e`.
+
+**Remaining limitation:** state is still in-memory preview data; no persistence, authenticated server authorization, payment-provider/bank reconciliation, double-entry ledger, receipt numbering, or real refund/void integration exists. Folio split-bill allocation across multiple guests remains undecided and is intentionally not implemented.
