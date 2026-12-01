@@ -53,8 +53,8 @@ const rooms = propertyStructure.units.map((unit) => ({
   floor: unit.floor ?? 0,
   roomTypeId: unit.categoryId,
   occupancy: unit.inventory !== "active" ? "blocked" as const : unit.occupancy === "occupied" ? "occupied" as const : "vacant" as const,
-  housekeeping: unit.housekeeping === "inProgress" ? "in_progress" as const : unit.housekeeping,
-  maintenance: unit.maintenance === "outOfOrder" ? "out_of_order" as const : unit.maintenance,
+  housekeeping: unit.housekeeping === "inProgress" ? "in_progress" as const : unit.housekeeping === "notApplicable" ? "inspection" as const : unit.housekeeping,
+  maintenance: unit.maintenance === "outOfOrder" ? "out_of_order" as const : unit.maintenance === "notApplicable" ? "reported" as const : unit.maintenance,
   maxOccupancy: unit.capacity,
 }));
 
