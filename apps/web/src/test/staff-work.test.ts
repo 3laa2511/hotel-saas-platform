@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/fixtures/staff-work";
+import { canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 describe("property-scoped employee work routing", () => {

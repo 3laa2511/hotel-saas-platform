@@ -14,3 +14,40 @@ export type {
   PeopleEvent,
   RoleAssignment,
 } from "@/fixtures/people-access";
+
+import type { ScopeKind } from "@/types";
+import type { OrganizationDepartment } from "@/fixtures/organization-structure";
+
+export function validateEmployeePlacement(
+  propertyId: string | undefined,
+  departmentId: string,
+  departments: OrganizationDepartment[],
+): "department_not_found" | "central_department_requires_company" | "property_department_requires_property" | "department_property_mismatch" | null {
+  const department = departments.find((item) => item.id === departmentId && item.status === "active");
+  if (!department) return "department_not_found";
+  if (department.scope === "central" && propertyId) return "central_department_requires_company";
+  if (department.scope === "property" && !propertyId) return "property_department_requires_property";
+  if (department.scope === "property" && department.propertyId !== propertyId) return "department_property_mismatch";
+  return null;
+}
+
+export function validateRoleAssignmentPlacement(input: {
+  scope: ScopeKind;
+  scopeRef: string;
+  employee: import("@/fixtures/people-access").EmployeeRecord;
+  roleScope: ScopeKind;
+  properties: Array<{ id: string; groupName?: string }>;
+}): "role_scope_mismatch" | "department_scope_mismatch" | "property_scope_mismatch" | "group_scope_mismatch" | "self_scope_mismatch" | "company_scope_mismatch" | "platform_scope_mismatch" | "unsupported_scope" | null {
+  const { scope, scopeRef, employee, roleScope, properties } = input;
+  if (scope !== roleScope) return "role_scope_mismatch";
+  if (scope === "department") return scopeRef === employee.departmentId ? null : "department_scope_mismatch";
+  if (scope === "property") return employee.propertyId && scopeRef === employee.propertyId ? null : "property_scope_mismatch";
+  if (scope === "group") {
+    const property = properties.find((item) => item.id === employee.propertyId);
+    return property?.groupName && scopeRef === property.groupName ? null : "group_scope_mismatch";
+  }
+  if (scope === "self") return scopeRef === employee.id ? null : "self_scope_mismatch";
+  if (scope === "company") return !employee.propertyId && scopeRef === "COMP-DEMO-001" ? null : "company_scope_mismatch";
+  if (scope === "platform") return scopeRef === "PLATFORM" ? null : "platform_scope_mismatch";
+  return "unsupported_scope";
+}

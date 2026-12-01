@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { canTransitionStaffTask, getActivePropertyStaff, getAssignablePropertyStaff, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/fixtures/staff-work";
+import { canTransitionStaffTask, getActivePropertyStaff, getAssignablePropertyStaff, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
