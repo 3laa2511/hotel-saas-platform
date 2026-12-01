@@ -22,6 +22,8 @@ import { useStayOperationsPreview } from "@/providers/stay-operations-preview-pr
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
+import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
+import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -33,6 +35,7 @@ function StayOperationsPage() {
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const { reservations, setReservations } = useStayOperationsPreview();
+  const { ratePlans } = useRatePlanPreview();
   const { profiles } = useGuestDirectoryPreview();
   const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
@@ -174,12 +177,24 @@ function StayOperationsPage() {
     if (selectedUnits.some((room) => !room || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "تغيرت جاهزية إحدى الوحدات؛ أعد فحص الإتاحة." : "A selected unit is no longer cleared for release; recheck availability."); setAvailableSelection([]); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
+    const requestedRoom = selectedPublicRequest?.rooms?.[0];
+    const requestedPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
+    const requestedPlan = requestedPlanId ? ratePlans.find((plan) => plan.id === requestedPlanId && plan.propertyId === propertyId) : undefined;
+    const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+    const rateSnapshot = selectedPublicRequest && requestedRoom && requestedPlan && roomType
+      ? buildReservationRateSnapshot({
+          propertyId, propertyCurrency: property?.currency ?? "", roomTypeId,
+          arrival, departure, adults: requestedRoom.adults, children: requestedRoom.children,
+          baseOccupancy: roomType.baseOccupancy, ratePlan: requestedPlan,
+        })
+      : null;
     const next: StayReservation = {
       id, folioId: "FOL-" + id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
       ...(guestProfileId ? { guestProfileId } : {}), ...(guestEmail.trim() ? { guestEmail: guestEmail.trim() } : {}),
       adults: selectedPublicRequest?.rooms?.[0]?.adults ?? Number(guestCount), children: selectedPublicRequest?.rooms?.[0]?.children ?? 0, roomTypeId, roomIds: availableSelection,
       arrival, departure, source, status, payerKind, payerName: resolvedPayerName,
-      ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email, ...(selectedPublicRequest.roomRatePlans?.find((plan) => plan.roomTypeId === roomTypeId)?.ratePlanId ? { selectedRatePlanId: selectedPublicRequest.roomRatePlans.find((plan) => plan.roomTypeId === roomTypeId)!.ratePlanId } : {}) } : {}),
+      ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email } : {}),
+      ...(rateSnapshot ? { selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot } : {}),
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
       ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
