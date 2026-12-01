@@ -11,6 +11,8 @@ export interface RatePlanDraft {
   name: string;
   roomTypeId: string;
   currency: "EGP";
+  /** Published commercial meal basis; null/undefined blocks public quoting. */
+  mealPlanId?: "roomOnly" | "breakfast" | "halfBoard" | "fullBoard" | null;
   baseRatePiasters: number | null;
   validFrom: string;
   validTo: string;
