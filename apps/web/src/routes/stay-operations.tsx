@@ -86,17 +86,6 @@ function StayOperationsPage() {
     setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail(""); setPayerName(""); setSelectedRatePlanId("");
     setAvailableSelection([]); setSelectedPublicRequestId(null);
   }, [propertyId]);
-  useEffect(() => {
-    if (!selectedRatePlanId && requestedPublicPlanId && matchingRatePlans.some((plan) => plan.id === requestedPublicPlanId)) {
-      setSelectedRatePlanId(requestedPublicPlanId);
-      return;
-    }
-    if (selectedRatePlanId && !matchingRatePlans.some((plan) => plan.id === selectedRatePlanId)) {
-      setSelectedRatePlanId(matchingRatePlans.length === 1 ? matchingRatePlans[0]!.id : "");
-    } else if (!selectedRatePlanId && matchingRatePlans.length === 1) {
-      setSelectedRatePlanId(matchingRatePlans[0]!.id);
-    }
-  }, [matchingRatePlans, requestedPublicPlanId, selectedRatePlanId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
@@ -155,6 +144,17 @@ function StayOperationsPage() {
   const formatMinorMoney = (amountPiasters: number) => currencyMetadata && property?.currency
     ? new Intl.NumberFormat(ar ? "ar-EG" : "en", { style: "currency", currency: property.currency, minimumFractionDigits: currencyMetadata.minorUnitExponent, maximumFractionDigits: currencyMetadata.minorUnitExponent }).format(amountPiasters / (10 ** currencyMetadata.minorUnitExponent))
     : "—";
+  useEffect(() => {
+    if (!selectedRatePlanId && requestedPublicPlanId && matchingRatePlans.some((plan) => plan.id === requestedPublicPlanId)) {
+      setSelectedRatePlanId(requestedPublicPlanId);
+      return;
+    }
+    if (selectedRatePlanId && !matchingRatePlans.some((plan) => plan.id === selectedRatePlanId)) {
+      setSelectedRatePlanId(matchingRatePlans.length === 1 ? matchingRatePlans[0]!.id : "");
+    } else if (!selectedRatePlanId && matchingRatePlans.length === 1) {
+      setSelectedRatePlanId(matchingRatePlans[0]!.id);
+    }
+  }, [matchingRatePlans, requestedPublicPlanId, selectedRatePlanId]);
   const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
