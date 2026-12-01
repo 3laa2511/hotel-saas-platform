@@ -267,3 +267,27 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Added `docs/audits/currency-consistency-audit-2026-12-01.md` with a domain-by-domain inventory, code locations, risks, unresolved product decisions, and a proposed (not approved) v1 boundary.
 - No conversion, FX rate, alternate currency precision, payment-currency behavior, or API/database contract was invented. This slice is audit-only because a display-label change would leave the underlying two-decimal/piaster arithmetic incorrect.
 - Before implementation, approve whether each property has one accounting currency, whether tender currency must match the folio currency, whether FX is excluded from v1, and how multi-property reports handle different currencies.
+
+
+## Progress update — property currency and employee workspaces
+
+### Property accounting currency v1
+
+- Accepted policy: `docs/decisions/0024-property-accounting-currency-v1.md`.
+- Added shared currency metadata and precision-aware minor-unit parsing/formatting for EGP, USD, EUR, GBP, SAR, AED, JPY, KWD and BHD.
+- Rate plans, booking quotes and tax/fee policies now validate against the active property's currency.
+- New folios snapshot their currency; cashiering blocks postings when a folio currency differs from the property's current accounting currency.
+- Cashier shift and finance report displays use source/property currency and avoid silently reinterpreting totals.
+- Remaining gaps: legacy piaster field names, maintenance-cost source currency, and a controlled currency-change/financial closeout flow. No FX or backend contract has been added.
+
+### Employee property scope and task routing
+
+- Accepted design: `docs/decisions/0025-employee-property-scope-and-work-routing.md`.
+- Added active sample employee accounts (email identities), employee records, department-scoped role assignments and property links to the existing People & Access fixture.
+- The new `My Work & Requests` module is available to employee, front-desk, housekeeping, maintenance, F&B, guest-services and property/operations roles according to their scope.
+- The shared staff-work fixture derives assignees from the People & Access employee/account/role-assignment registry rather than maintaining a second employee directory.
+- Added a property-filtered task inbox with department queues, issue reporting, assignment/reassignment, acceptance, in-progress, blocked, completion, supervisor verification, and task event history.
+- Assignment validation checks same property, same target department, active employment and active login account. Department managers are restricted to their department; property/operations managers can oversee the property.
+- Current identity selector is a preview-only account switcher. Real email/password authentication, session-to-employee resolution, server-side authorization/property isolation, persistent task history, notifications and concurrency controls remain backend work.
+- Existing Housekeeping and Maintenance domain records are not yet synchronized with the new generic staff-work task model. They need explicit service adapters and mapping rules; the new inbox must not be mistaken for completed integration with every legacy work-order record.
+- Preview state is in-memory and resets on reload. No backend, database, deployment or production data was changed.
