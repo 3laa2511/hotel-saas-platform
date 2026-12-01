@@ -19,6 +19,8 @@ import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
+import { buildPublicBookingConversion } from "@/fixtures/booking-request-conversion";
+import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
@@ -42,12 +44,37 @@ export function ReservationBookingPage() {
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests, updateRequestStatus } = useBookingRequestPreview();
   const propertyRequests = useMemo(() => listPropertyStayRequests(requests, propertyId), [requests, propertyId]);
-  const { reservations } = useStayOperationsPreview();
+  const { reservations, setReservations } = useStayOperationsPreview();
+  const { setFolios } = useFolioPreview();
+  const [conversionErrors, setConversionErrors] = useState<Record<string, string>>({});
   const { getStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
   const ar = locale === "ar";
   const catalog = useMemo(() => buildBookingCatalog(propertyId, accommodation), [propertyId, accommodation]);
   const roomStates = useMemo(() => mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), [accommodation]);
+  const convertPublicRequest = (request: (typeof propertyRequests)[number]) => {
+    const result = buildPublicBookingConversion({
+      request, propertyId, currency: property?.currency ?? "",
+      reservations, roomStates, roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy })),
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        not_ready: { ar: "يجب مراجعة الطلب وتجهيزه أولًا.", en: "Review and mark the request ready first." },
+        wrong_property: { ar: "الطلب لا يتبع الفندق الحالي.", en: "This request does not belong to the active property." },
+        already_converted: { ar: "تم تحويل هذا الطلب من قبل.", en: "This request has already been converted." },
+        multi_room: { ar: "التحويل الحالي يدعم غرفة واحدة فقط؛ لم يتم إنشاء حجز جزئي.", en: "This conversion currently supports one room only; no partial reservation was created." },
+        invalid_request: { ar: "بيانات التواريخ أو النزلاء غير صالحة.", en: "The stay dates or guest details are invalid." },
+        unavailable: { ar: "لا توجد غرفة جاهزة ومتاحة لهذه الفترة.", en: "No ready room is available for these dates." },
+        missing_currency: { ar: "عملة الفندق غير محددة.", en: "The property's accounting currency is missing." },
+      };
+      setConversionErrors((current) => ({ ...current, [request.id]: messages[result.reason][ar ? "ar" : "en"] }));
+      return;
+    }
+    setReservations((current) => current.some((item) => item.sourceRequestId === request.id) ? current : [result.reservation, ...current]);
+    setFolios((current) => current.some((folio) => folio.id === result.folio.id) ? current : [result.folio, ...current]);
+    updateRequestStatus(request.id, "converted");
+    setConversionErrors((current) => ({ ...current, [request.id]: "" }));
+  };
   const roomTypes = catalog?.roomTypes ?? [];
   const buildings = catalog?.buildings ?? [];
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
@@ -152,7 +179,7 @@ export function ReservationBookingPage() {
     <div className="space-y-5">
       {propertyRequests.length > 0 && <section className="space-y-3 rounded-xl border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "طلبات الحجز القادمة من الموقع العام" : "Public website booking requests"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "طلبات محلية مشتركة بين صفحة الحجز وقائمة الاستقبال — الطلبات تخص هذا الفندق فقط ولم تتحول إلى حجوزات مؤكدة." : "Shared local requests from the public booking page — not confirmed reservations."}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{propertyRequests.length} {ar ? "طلبات" : "requests"}</span></div>
-        <div className="space-y-2">{propertyRequests.map((request) => <article key={request.id} className="rounded-lg border bg-muted/10 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{request.guestName} · {request.id}</p><p className="mt-1 text-xs text-muted-foreground">{request.kind === "stay" ? request.propertyName : request.serviceName + " · " + request.providerName} · {request.destination}</p><p className="mt-1 text-xs text-muted-foreground">{request.arrival ? request.arrival + " → " + request.departure : request.serviceDate + " · " + request.serviceTime}</p><p className="mt-1 text-xs text-muted-foreground">{request.email} · {request.phone}</p>{request.roomRatePlans && request.roomRatePlans.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{ar ? "خطط الأسعار المختارة: " : "Selected rate plans: "}{request.roomRatePlans.map((plan) => plan.ratePlanId).join(", ")}</p>}{request.kind === "stay" && (!request.roomRatePlans || request.roomRatePlans.length === 0) && <p className="mt-1 text-xs text-amber-700">{ar ? "استفسار بدون خطة سعر منشورة أو عرض سعر." : "Inquiry only — no published rate plan or priced offer."}</p>}</div><span className="rounded-full border px-2 py-1 text-xs">{({ new: ar ? "جديد" : "New", reviewing: ar ? "قيد المراجعة" : "Reviewing", ready: ar ? "جاهز للتحويل" : "Ready to convert", converted: ar ? "تم إنشاء الحجز" : "Reservation created", declined: ar ? "مرفوض" : "Declined" })[request.status]}</span></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => updateRequestStatus(request.id, "reviewing")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "بدء المراجعة" : "Start review"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "ready")} disabled={request.status !== "reviewing"} className="rounded-md border px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50">{ar ? "تجهيز للتحويل" : "Mark ready for conversion"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "declined")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "رفض الطلب" : "Decline request"}</button></div></article>)}</div>
+        <div className="space-y-2">{propertyRequests.map((request) => <article key={request.id} className="rounded-lg border bg-muted/10 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{request.guestName} · {request.id}</p><p className="mt-1 text-xs text-muted-foreground">{request.kind === "stay" ? request.propertyName : request.serviceName + " · " + request.providerName} · {request.destination}</p><p className="mt-1 text-xs text-muted-foreground">{request.arrival ? request.arrival + " → " + request.departure : request.serviceDate + " · " + request.serviceTime}</p><p className="mt-1 text-xs text-muted-foreground">{request.email} · {request.phone}</p>{request.roomRatePlans && request.roomRatePlans.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{ar ? "خطط الأسعار المختارة: " : "Selected rate plans: "}{request.roomRatePlans.map((plan) => plan.ratePlanId).join(", ")}</p>}{request.kind === "stay" && (!request.roomRatePlans || request.roomRatePlans.length === 0) && <p className="mt-1 text-xs text-amber-700">{ar ? "استفسار بدون خطة سعر منشورة أو عرض سعر." : "Inquiry only — no published rate plan or priced offer."}</p>}</div><span className="rounded-full border px-2 py-1 text-xs">{({ new: ar ? "جديد" : "New", reviewing: ar ? "قيد المراجعة" : "Reviewing", ready: ar ? "جاهز للتحويل" : "Ready to convert", converted: ar ? "تم إنشاء الحجز" : "Reservation created", declined: ar ? "مرفوض" : "Declined" })[request.status]}</span></div><div className="mt-3 flex flex-wrap gap-2">{conversionErrors[request.id] && <p role="alert" className="w-full text-xs text-destructive">{conversionErrors[request.id]}</p>}<button type="button" onClick={() => updateRequestStatus(request.id, "reviewing")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "بدء المراجعة" : "Start review"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "ready")} disabled={request.status !== "reviewing"} className="rounded-md border px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50">{ar ? "تجهيز للتحويل" : "Mark ready for conversion"}</button><button type="button" onClick={() => updateRequestStatus(request.id, "declined")} className="rounded-md border px-3 py-1.5 text-xs">{ar ? "رفض الطلب" : "Decline request"}</button>{request.status === "ready" && <button type="button" onClick={() => convertPublicRequest(request)} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">{ar ? "إنشاء حجز مبدئي" : "Create inquiry reservation"}</button>}</div></article>)}</div>
       </section>}
       <PageHeader
         crumb={ar ? "الحجوزات" : "Reservations"}
