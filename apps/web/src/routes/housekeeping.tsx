@@ -5,7 +5,7 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
-import { hasOperationalPreview } from "@/fixtures/properties";
+import { hasOperationalPreview } from "@/services/properties";
 
 export const Route = createFileRoute("/housekeeping")({ head: () => moduleHead("housekeeping"), component: HousekeepingPage });
 const tasks = [

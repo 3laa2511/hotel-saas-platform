@@ -4,7 +4,7 @@ import { AlertCircle, Search, UserRoundPlus, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { pageHead } from "@/config/head";
-import { createGuestProfilePreview, findGuestProfileNameMatches, type GuestPreferredLanguage } from "@/fixtures/guest-profiles";
+import { createGuestProfilePreview, findGuestProfileNameMatches, type GuestPreferredLanguage } from "@/services/guest-profiles";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
