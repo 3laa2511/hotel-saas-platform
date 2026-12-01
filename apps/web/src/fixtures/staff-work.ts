@@ -59,6 +59,15 @@ export function createStaffWorkFixture() {
   ];
   return { staff: [...PROPERTY_STAFF], tasks };
 }
+export function resolvePropertyEmployeeId(propertyId: string, displayName: string): string | undefined {
+  const normalized = displayName.trim().toLocaleLowerCase();
+  if (!normalized) return undefined;
+  const matches = PROPERTY_STAFF.filter((employee) =>
+    employee.propertyId === propertyId &&
+    (employee.name.en.trim().toLocaleLowerCase() === normalized || employee.name.ar.trim().toLocaleLowerCase() === normalized || employee.email.trim().toLocaleLowerCase() === normalized)
+  );
+  return matches.length === 1 ? matches[0]!.employeeId : undefined;
+}
 export function getAssignablePropertyStaff(propertyId: string, departmentId: StaffDepartmentId): PropertyStaffMember[] {
   return PROPERTY_STAFF.filter((employee) =>
     employee.propertyId === propertyId &&
