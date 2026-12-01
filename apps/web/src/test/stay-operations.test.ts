@@ -44,7 +44,34 @@ describe("reservation-to-stay lifecycle", () => {
     expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
     expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
-  it("rejects duplicate conversion of a website request", () => {\n    const { reservations, roomStates } = createStayOperationsFixture();\n    const request = { id: "WEB-1", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };\n    expect(validatePublicStayRequestAllocation({ request: { ...request, status: "converted" }, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "alreadyConverted" });\n    const linked = [...reservations, { ...reservations[0]!, sourceRequestId: "WEB-1" }];\n    expect(validatePublicStayRequestAllocation({ request, reservations: linked, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "alreadyConverted" });\n  });\n  it("rejects an unavailable physical unit for the requested dates", () => {\n    const { reservations, roomStates } = createStayOperationsFixture();\n    const request = { id: "WEB-2", status: "new", kind: "stay", arrival: "2026-12-02", departure: "2026-12-04", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };\n    expect(validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "unavailable" });\n  });\n  it("rejects guest capacity that exceeds the room category or the selected physical unit", () => {\n    const { reservations, roomStates } = createStayOperationsFixture();\n    const categoryMismatch = { id: "WEB-3", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 4, children: 0 }] };\n    expect(validatePublicStayRequestAllocation({ request: categoryMismatch, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "invalidGuests" });\n    const lowCapacity = roomStates.map((room) => room.id === "0101" ? { ...room, capacity: 1 } : room);\n    const request = { ...categoryMismatch, id: "WEB-4", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };\n    expect(validatePublicStayRequestAllocation({ request, reservations, roomStates: lowCapacity, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "unavailable" });\n  });\n  it("allocates a ready matching unit and preserves room identity", () => {\n    const { reservations, roomStates } = createStayOperationsFixture();\n    const request = { id: "WEB-5", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };\n    const result = validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] });\n    expect(result.ok).toBe(true);\n    if (result.ok) expect(result.room.id).toBe("0101");\n  });\n  it("supports website-origin reservations linked to one public request and retains guest/rate provenance", () => {
+  it("rejects duplicate conversion of a website request", () => {
+    const { reservations, roomStates } = createStayOperationsFixture();
+    const request = { id: "WEB-1", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
+    expect(validatePublicStayRequestAllocation({ request: { ...request, status: "converted" }, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "alreadyConverted" });
+    const linked = [...reservations, { ...reservations[0]!, sourceRequestId: "WEB-1" }];
+    expect(validatePublicStayRequestAllocation({ request, reservations: linked, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "alreadyConverted" });
+  });
+  it("rejects an unavailable physical unit for the requested dates", () => {
+    const { reservations, roomStates } = createStayOperationsFixture();
+    const request = { id: "WEB-2", status: "new", kind: "stay", arrival: "2026-12-02", departure: "2026-12-04", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
+    expect(validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "unavailable" });
+  });
+  it("rejects guest capacity that exceeds the room category or the selected physical unit", () => {
+    const { reservations, roomStates } = createStayOperationsFixture();
+    const categoryMismatch = { id: "WEB-3", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 4, children: 0 }] };
+    expect(validatePublicStayRequestAllocation({ request: categoryMismatch, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "invalidGuests" });
+    const lowCapacity = roomStates.map((room) => room.id === "0101" ? { ...room, capacity: 1 } : room);
+    const request = { ...categoryMismatch, id: "WEB-4", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
+    expect(validatePublicStayRequestAllocation({ request, reservations, roomStates: lowCapacity, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] })).toEqual({ ok: false, reason: "unavailable" });
+  });
+  it("allocates a ready matching unit and preserves room identity", () => {
+    const { reservations, roomStates } = createStayOperationsFixture();
+    const request = { id: "WEB-5", status: "new", kind: "stay", arrival: "2026-12-04", departure: "2026-12-06", rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0 }] };
+    const result = validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: [{ id: "RT-STD-K", maxOccupancy: 3 }] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.room.id).toBe("0101");
+  });
+  it("supports website-origin reservations linked to one public request and retains guest/rate provenance", () => {
     const reservation = { ...createStayOperationsFixture().reservations[0]!, source: "website" as const, sourceRequestId: "WEB-ABC", guestEmail: "guest@example.com", selectedRatePlanId: "RATE-1" };
     expect(reservation.source).toBe("website");
     expect(reservation.sourceRequestId).toBe("WEB-ABC");
