@@ -676,3 +676,11 @@ The frontend remains the active delivery focus. A green lint/typecheck/unit/buil
 Do not invent group folio structure, split-bill/tax-recipient allocation, deposit due schedules, tax rates/applicability, service prices, approval thresholds, final role delegation, identity-document requirements/retention, attendance device protocols, statutory payroll calculations or third-party providers. Keep these as configuration-not-set or decision-required states until approved.
 
 **Current status:** `FRONTEND_FOUNDATION_PARTIAL — BACKEND_HANDOFF_NOT_READY`. This checkpoint does not authorize schema work, migrations, backend implementation, production integration or deployment.
+
+### Implemented closure checkpoint — room release readiness reaches booking allocation (2026-12-01)
+
+The reservation workflow now consumes the shared room-release gate used by the room register. A room with incomplete physical verification, open inventory findings, non-passed housekeeping, an active maintenance issue, occupancy, or inventory restriction is excluded from the availability projection. The same derived blocker is rechecked before booking creation/confirmation, check-in and room moves. The physical unit's occupancy, housekeeping, maintenance and inventory fields remain independent; release readiness is a derived policy result, not a replacement status.
+
+Regression coverage confirms a blocked pilot room cannot be allocated while the explicitly baseline-cleared sample unit can still be allocated when its reservation dates permit. GitHub Actions run `46711938016` passed all four frontend checks.
+
+**Remaining limitation:** this is in-memory preview behavior. It does not provide a concurrent reservation lock or atomic backend enforcement. Continue the frontend audit and close remaining cross-module lifecycle gaps before backend handoff.

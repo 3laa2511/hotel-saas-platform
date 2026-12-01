@@ -519,3 +519,14 @@ Reviewed branch head before this checkpoint: `18b042547f5988806667571c4e801edbe7
 `FRONTEND_FOUNDATION_PARTIAL — BACKEND_HANDOFF_NOT_READY`.
 
 The responsive room-register source correction is committed separately. No backend, database, authentication, migration, production data, merge or deployment is included. Do not start backend implementation until the P0 blockers above have either been closed or explicitly excluded from the pilot with an approved product decision and documented acceptance criteria.
+
+### Follow-up implementation — shared room release gate in reservation availability
+
+- Reservation availability now applies the same `evaluateSampleRoomReadiness` policy used by the room register, instead of checking only the accommodation unit's raw occupancy/housekeeping/maintenance fields.
+- The stay-room projection carries derived `releaseBlocked` and blocker codes without overwriting the physical unit's independent dimensions.
+- The shared gate is enforced when searching/allocating rooms, creating a booking (including direct confirmation), confirming an existing reservation, checking in, and selecting a room-move target. Public-request and group allocation helpers inherit the same filter through `findAvailableStayRooms`.
+- Maintenance readiness now recognizes a linked work order by stable `unitId` as well as the legacy location label.
+- Added a regression test: room 0101 remains unavailable while its verification/housekeeping blockers are open; baseline-cleared A001 remains allocatable when its dates are free.
+- CI run `46711938016` passed Lint, Typecheck, Unit Tests and Production Build on commit `7915255a9e5c607b61d161d46252142d414481b8`.
+
+This closes one cross-screen inconsistency only. The gate is still a client-side preview projection; it is not a transactional inventory lock, and the backend must repeat all checks atomically.
