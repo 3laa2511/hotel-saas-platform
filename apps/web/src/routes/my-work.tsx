@@ -39,8 +39,9 @@ function MyWorkPage() {
   const [departmentId, setDepartmentId] = useState<StaffWorkTask["targetDepartmentId"]>("PILOT-HK");
   const [assigneeId, setAssigneeId] = useState("");
   const [priority, setPriority] = useState<StaffTaskPriority>("normal");
-  const [source, setSource] = useState<StaffWorkTask["source"]>("frontDesk");
-  const [filter, setFilter] = useState<"mine" | "department" | "all">("mine");
+  const defaultSource: StaffWorkTask["source"] = previewRole === "housekeeping" || previewRole === "housekeepingManager" ? "housekeeping" : previewRole === "maintenance" || previewRole === "maintenanceManager" ? "maintenance" : previewRole === "foodBeverageStaff" || previewRole === "foodBeverageManager" ? "foodBeverage" : previewRole === "guestRelations" ? "guestRequest" : "frontDesk";
+  const [source, setSource] = useState<StaffWorkTask["source"]>(defaultSource);
+  const [filter, setFilter] = useState<"mine" | "department" | "all">(manager ? "all" : ["frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(previewRole) ? "department" : "mine");
   const [notice, setNotice] = useState("");
   const actor = staff.find((item) => item.employeeId === actorId);
   const propertyTasks = tasks.filter((task) => task.propertyId === propertyId);
