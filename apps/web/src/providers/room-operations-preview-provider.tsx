@@ -1,9 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
-import { initialVerificationRound, type VerificationRound } from "@/fixtures/physical-inventory";
-import { createHousekeepingFixture, type HousekeepingTask } from "@/fixtures/housekeeping-operations";
-import { createMaintenanceFixture, type WorkOrder } from "@/fixtures/maintenance-operations";
+import type { VerificationRound } from "@/fixtures/physical-inventory";
+import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
+import type { WorkOrder } from "@/fixtures/maintenance-operations";
 
 interface RoomOperationsPreviewContextValue {
   verificationRound: VerificationRound;
@@ -16,16 +18,17 @@ interface RoomOperationsPreviewContextValue {
 
 const RoomOperationsPreviewContext = createContext<RoomOperationsPreviewContextValue | null>(null);
 
-/** Shared in-memory room-readiness state for the connected pilot UI journey only. */
+/** Shared in-memory room-readiness state, remounted whenever the selected property changes. */
 export function RoomOperationsPreviewProvider({ children }: { children: ReactNode }) {
-  const [verificationRound, setVerificationRound] = useState<VerificationRound>(() => ({
-    ...initialVerificationRound,
-    rooms: [...initialVerificationRound.rooms],
-    observations: initialVerificationRound.observations.map((item) => ({ ...item, history: [...item.history] })),
-    history: [...initialVerificationRound.history],
-  }));
-  const [housekeepingTasks, setHousekeepingTasks] = useState<HousekeepingTask[]>(() => createHousekeepingFixture().tasks);
-  const [maintenanceOrders, setMaintenanceOrders] = useState<WorkOrder[]>(() => createMaintenanceFixture().orders);
+  const { propertyId } = useWorkspace();
+  return <PropertyRoomOperationsPreview key={propertyId} propertyId={propertyId}>{children}</PropertyRoomOperationsPreview>;
+}
+
+function PropertyRoomOperationsPreview({ propertyId, children }: { propertyId: string; children: ReactNode }) {
+  const initial = createRoomOperationsPreviewState(propertyId);
+  const [verificationRound, setVerificationRound] = useState<VerificationRound>(initial.verificationRound);
+  const [housekeepingTasks, setHousekeepingTasks] = useState<HousekeepingTask[]>(initial.housekeepingTasks);
+  const [maintenanceOrders, setMaintenanceOrders] = useState<WorkOrder[]>(initial.maintenanceOrders);
   const value = useMemo(() => ({
     verificationRound, setVerificationRound, housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders,
   }), [verificationRound, housekeepingTasks, maintenanceOrders]);
