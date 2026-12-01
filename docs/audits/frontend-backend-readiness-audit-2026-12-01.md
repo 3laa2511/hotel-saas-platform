@@ -347,3 +347,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Existing source event timestamps remain the source module timestamps and are rendered in the My Work activity history. The preview still does not provide durable audit storage or server-authenticated actor attribution.
 
 - Housekeeping defect cards and Maintenance work-order details now expose cross-navigation and retain the originating defect/task identifiers, making the handoff traceable in both module screens.
+
+
+## Progress update — capacity planning and employee eligibility hardening
+
+- Clarified the backend capacity baseline as an aggregate platform-wide planning envelope: 2,000–3,000 guest/client records per year or busy season (scope to be confirmed), plus 15,000–20,000 employee records/accounts across all companies, hotels and branches. The employee number is not a per-property headcount and neither figure is a concurrency target.
+- Added load-test coverage requirements for the aggregate employee population, directory/search/filter operations, concurrent department workflows, multi-property isolation, and noisy-tenant fairness. Peak simultaneous sessions and request rates remain measured inputs, not invented assumptions.
+- Centralized frontend preview eligibility for operational assignment: an employee must have active employment and an active login account. Applicants, onboarding, leave, suspended/ended employment, invited/locked/suspended/revoked accounts are excluded from active staff and assignment selectors.
+- My Work now consumes the shared eligibility helpers for both the active employee identity list and department assignee list. This remains preview-only; server-side enforcement must independently repeat these checks after authentication is implemented.
+- No backend, database, authentication, deployment or production data was introduced.
