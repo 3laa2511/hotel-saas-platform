@@ -75,3 +75,8 @@ export function canVerifyTransfer(payment: FolioPayment): boolean {
 export function getSampleFoliosForProperty(propertyId: string): FolioRecord[] {
   return sampleFolioRecords.filter((folio) => folio.propertyId === propertyId);
 }
+
+/** Payments visible to the active property's cashier preview; includes folio edits made in this session. */
+export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], propertyId: string): FolioPayment[] {
+  return folios.filter((folio) => folio.propertyId === propertyId).flatMap((folio) => folio.payments);
+}

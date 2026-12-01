@@ -18,6 +18,7 @@ import { bootScript } from "@/i18n/boot-script";
 import { PreferencesProvider, usePreferences } from "@/providers/preferences-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
+import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -150,12 +151,14 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <RatePlanPreviewProvider>
-          <WorkspaceProvider properties={properties}>
+          <FolioPreviewProvider>
+            <WorkspaceProvider properties={properties}>
             <AppShell>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
             </AppShell>
           </WorkspaceProvider>
+          </FolioPreviewProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
     </QueryClientProvider>

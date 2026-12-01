@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
 
-import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, validatePaymentPreview } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview } from "@/fixtures/folio-simulation";
 
 describe("guest folio calculations", () => {
   it("calculates charges, received amounts, pending transfers and remaining balance in integer piasters", () => {
@@ -40,6 +41,15 @@ describe("guest folio calculations", () => {
   it("scopes sample folios to the active property", () => {
     expect(getSampleFoliosForProperty("demo-pilot-property")).toHaveLength(3);
     expect(getSampleFoliosForProperty("another-property")).toEqual([]);
+  });
+  it("feeds newly received folio cash payments into the active property cashier totals", () => {
+    const original = sampleFolioRecords[0]!;
+    const added = { id: "PAY-LIVE-PREVIEW", method: "cash" as const, amountPiasters: 12500, payerType: "guest" as const, payerName: original.guestName, status: "received_preview" as const };
+    const updated = { ...original, payments: [...original.payments, added] };
+    const payments = getFolioPaymentsForProperty([updated, sampleFolioRecords[1]!], "demo-pilot-property");
+    const totals = calculateCashierShiftTotals({ openingFloatPiasters: 0, payments, cashDrops: [] });
+    expect(totals.cashReceiptsPiasters).toBe(312500);
+    expect(getFolioPaymentsForProperty([updated], "PROP-002")).toEqual([]);
   });
   it("provides independent folios for multiple reservation references", () => {
     expect(sampleFolioRecords).toHaveLength(3);

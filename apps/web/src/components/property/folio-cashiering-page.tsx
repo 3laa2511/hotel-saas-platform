@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, CircleAlert, Clock3, CreditCard, Plus, ReceiptText, ShieldCheck, Wallet, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -7,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, getSampleFoliosForProperty, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import { calculateFolioTotals, canVerifyTransfer, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
 import { parseEgpToPiasters } from "@/fixtures/cashier-shift-simulation";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { useFolioPreview } from "@/providers/folio-preview-provider";
 
 const methodLabels = {
   cash: { ar: "نقدي", en: "Cash" }, card_pos: { ar: "بطاقة عبر ماكينة POS", en: "Card via POS terminal" },
@@ -26,7 +27,15 @@ export function FolioCashieringPage() {
   const { locale } = usePreferences();
   const { canAccess, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
-  const [folios, setFolios] = useState<FolioRecord[]>(() => getSampleFoliosForProperty(propertyId).map((item) => ({ ...item, charges: [...item.charges], payments: [...item.payments], events: [...item.events] })));
+  const { folios: allFolios, setFolios: setAllFolios } = useFolioPreview();
+  const folios = useMemo(() => allFolios.filter((item) => item.propertyId === propertyId), [allFolios, propertyId]);
+  const setFolios = useCallback((update: React.SetStateAction<FolioRecord[]>) => {
+    setAllFolios((current) => {
+      const scoped = current.filter((item) => item.propertyId === propertyId);
+      const next = typeof update === "function" ? update(scoped) : update;
+      return [...current.filter((item) => item.propertyId !== propertyId), ...next];
+    });
+  }, [propertyId, setAllFolios]);
   const [selectedId, setSelectedId] = useState("FOL-26031");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [amount, setAmount] = useState("");
@@ -41,7 +50,7 @@ export function FolioCashieringPage() {
   const [chargeReason, setChargeReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"error" | "success" | null>(null);
-  useEffect(() => { const scoped = getSampleFoliosForProperty(propertyId); setFolios(scoped.map((item) => ({ ...item, charges: [...item.charges], payments: [...item.payments], events: [...item.events] }))); setSelectedId(scoped[0]?.id ?? ""); }, [propertyId]);
+  useEffect(() => { setSelectedId(folios[0]?.id ?? ""); }, [propertyId, folios[0]?.id]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => calculateFolioTotals(folio.charges, folio.payments), [folio.charges, folio.payments]);
   const money = (piasters: number) => new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(piasters / 100);
