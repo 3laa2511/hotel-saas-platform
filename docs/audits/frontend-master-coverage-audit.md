@@ -904,3 +904,45 @@ The recent work closes several important integration gaps, but does not make the
 8. Product-owner resolution of duplicate decision 0009 and missing decision 0115. Do not silently renumber or invent the missing decision.
 
 The frontend remains `FRONTEND_FOUNDATION_PARTIAL — PILOT INTEGRATION GATES OPEN`. Backend work, production database integration, production deployment and live hotel operations remain unstarted and unauthorized until the connected pilot journeys, API/domain contracts and role/scope matrix are reviewed and explicitly approved.
+
+
+## 26. Folio-to-cashier connected preview — 2026-12-01
+
+**Implementation commit:** `5daffed3c6bfd8959a65b8977b72c83eb84beacf`, with lint/effect cleanup at `162067d73d1d6cc181ff2cddb1027f11b08ff7da`.
+
+A shared in-memory `FolioPreviewProvider` now holds property-scoped folios across the folio and cashier-shift routes. The cashier shift derives its property payment list from the same folio state, rather than reloading the original static fixture:
+- A cash receipt added to a folio is reflected in cashier cash receipts.
+- A cash refund is reflected as a drawer reduction.
+- Pending bank/wallet transfers remain excluded until verified; non-cash tenders remain outside physical drawer cash.
+- Switching active property filters folios/payments and resets the local cashier-shift preview so a shift state is not carried between properties.
+- An integration fixture test confirms that a newly added cash payment contributes to the expected drawer cash and that another property's payments are excluded.
+
+This is still local in-memory preview state. It is not persisted, authenticated or server-authorized. Cashier shift attribution by shift ID/business date, terminal reconciliation, safe custody, immutable financial journal, and transactional reversal/refund controls remain backend/domain-contract requirements.
+
+## 27. Latest verification after connected finance workflow
+
+**Verified implementation commit:** `162067d73d1d6cc181ff2cddb1027f11b08ff7da`  
+**Staging deployment:** [Open verified frontend preview](https://hotel-saas-iys0m7loo-alaa-azizys-projects.vercel.app) — READY.
+
+The staging build ran `bun run check`:
+- Lint: 0 errors, 8 warnings.
+- TypeScript typecheck: passed.
+- Unit tests: 23 test files, 120 tests passed.
+- Production build: passed.
+- Server-rendered route checks passed for: home, property portfolio, reservations, revenue management, folios, cashier shift, rooms, housekeeping operations, maintenance, guest services and reports. No application-error signatures were returned.
+
+Latest inventory at the verified code commit:
+- Git tree entries: 417
+- Frontend TS/TSX/CSS source files: 192
+- File-based routes: 24
+- Frontend unit-test files: 23
+- Automated unit tests: 120 passed
+- Decision catalogue: 130 files
+
+## 28. Current frontend verdict
+
+The frontend now has connected local preview flows for rate-plan-to-booking pricing, active property context and sample-data scoping, and folio-to-cashier receipt totals. The Arabic typeface/light-mode contrast pass is also in place.
+
+It is still not a complete production frontend or an approved backend handoff. The remaining pilot gates listed in section 25 remain open, especially the authoritative shared room-readiness state, full browser E2E from booking through check-in/stay/checkout/folio/cashier, guest verification/communications, role/property authorization review, responsive/accessibility verification, and product-owner decisions on the decision-catalogue numbering exception.
+
+No backend, production database, production migration, or live hotel operation has been started or authorized.
