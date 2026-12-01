@@ -4,6 +4,7 @@ import { BedDouble, CalendarDays, ClipboardCheck, CreditCard, Search, Wallet } f
 
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/operations")({ component: PropertyOperationsPage });
 
@@ -30,12 +31,13 @@ const areas: { id: Area; ar: string; en: string; icon: typeof BedDouble }[] = [
 
 function PropertyOperationsPage() {
   const { locale } = usePreferences();
-  const { workspace } = useWorkspace();
+  const { workspace, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [area, setArea] = useState<Area>("reservations");
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => reservations.filter((item) => [item.code, item.guest, item.room].join(" ").toLowerCase().includes(query.toLowerCase())), [query]);
   if (workspace !== "property") return <section className="panel p-6"><h1 className="text-xl font-semibold">{ar ? "عمليات الفندق" : "Property operations"}</h1><p className="mt-2 text-sm text-muted-foreground">{ar ? "هذه المساحة متاحة في معاينة نطاق الفندق فقط." : "This workspace is available in the property-scope preview only."}</p></section>;
+  if (!hasOperationalPreview(propertyId)) return <section className="panel p-6"><h1 className="text-xl font-semibold">{ar ? "لا توجد بيانات عمليات تجريبية لهذا العقار" : "No operational sample data for this property"}</h1><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات العمليات المعروضة تخص الفندق التجريبي فقط." : "Operational sample records belong to the pilot property only."}</p></section>;
 
   return (
     <main className="space-y-5">

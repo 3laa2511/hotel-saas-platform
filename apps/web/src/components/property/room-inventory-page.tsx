@@ -78,6 +78,7 @@ export function RoomInventoryPage() {
   };
 
   if (!canAccess("rooms")) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "مخزون الغرف غير مُعد لهذا العقار" : "Room inventory is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الغرف والجرد التجريبية تخص الفندق التجريبي فقط. أضف مخزون هذا العقار قبل تشغيل الاستقبال والحجوزات." : "Room and inventory sample data belongs to the pilot property only. Configure this property inventory before using front desk and reservations."}</p></div>;
 
   return (
     <div className="space-y-5">
