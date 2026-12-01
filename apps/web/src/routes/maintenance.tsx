@@ -12,11 +12,12 @@ import { canCloseWorkOrder, canTransitionWork, createMaintenanceFixture, mainten
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 export const Route=createFileRoute("/maintenance")({head:()=>moduleHead("maintenance"),component:MaintenancePage});
 const priorities:WorkPriority[]=["urgent","high","normal","low"];
 function MaintenancePage(){
  const {locale}=usePreferences();const {workspace,previewRole,canAccess,propertyId}=useWorkspace();const ar=locale==="ar";
- const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const [orders,setOrders]=useState<WorkOrder[]>(seed.orders);const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
+ const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const {maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
  const [selectedId,setSelectedId]=useState("WO-1038");const [q,setQ]=useState("");const [reason,setReason]=useState("");const [diagnosis,setDiagnosis]=useState("");const [workPerformed,setWorkPerformed]=useState("");const [assignee,setAssignee]=useState(seed.technicians[0]!);const [notice,setNotice]=useState("");const [newIssue,setNewIssue]=useState("");const [newLocation,setNewLocation]=useState("");const [newPriority,setNewPriority]=useState<WorkPriority>("normal");const [showNew,setShowNew]=useState(false);
  const manager=["platformSuperAdmin","companyOwner","headOfficeAdmin","operationsDirector","propertyManager","maintenanceManager"].includes(previewRole);
  const allowed=workspace==="property"&&canAccess("maintenance");const selected=orders.find(x=>x.id===selectedId);

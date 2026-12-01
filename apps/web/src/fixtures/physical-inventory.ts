@@ -22,7 +22,7 @@ export const inventoryCatalogue: CatalogueItem[] = [
 ];
 
 export const initialVerificationRound: VerificationRound = {
- id:"VR-PILOT-001", propertyId:"PILOT-01", title:"Initial room verification", templateVersion:"ROOM-BASELINE v1.0",
+ id:"VR-PILOT-001", propertyId:"demo-pilot-property", title:"Initial room verification", templateVersion:"ROOM-BASELINE v1.0",
  status:"in_progress", rooms:["0101","0102"], coordinator:"property.manager", verifier:"room.inspector", reviewer:"quality.reviewer", approver:"property.approver",
  observations:[
   {id:"OBS-001",itemId:"BED-001",roomId:"0101",outcome:"present",condition:"good",observedQuantity:1,severity:"observation",note:"",evidenceReference:"",verifier:"room.inspector",createdAt:"2026-12-01T08:00:00Z",status:"open",route:"maintenance",history:[{action:"observed",actor:"room.inspector",at:"2026-12-01T08:00:00Z",note:"Initial sample observation"}]},

@@ -14,6 +14,7 @@ import { sampleRooms } from "@/fixtures/property-catalog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
 const types: HousekeepingTaskType[] = ["departureClean", "stayover", "arrivalPrep", "deepClean", "inspection", "publicArea"];
@@ -23,7 +24,7 @@ function HousekeepingOperationsPage() {
   const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createHousekeepingFixture);
-  const [tasks, setTasks] = useState<HousekeepingTask[]>(seed.tasks);
+  const { housekeepingTasks: tasks, setHousekeepingTasks: setTasks } = useRoomOperationsPreview();
   const [defects, setDefects] = useState<HousekeepingDefect[]>(seed.defects);
   const [selectedId, setSelectedId] = useState("HK-26001");
   const [filter, setFilter] = useState<"all" | HousekeepingStatus>("all");

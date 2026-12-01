@@ -8,9 +8,8 @@ import { sampleBuildings, sampleRoomTypes, sampleRooms, type RoomOccupancy } fro
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { PhysicalInventoryWorkflow } from "@/components/property/physical-inventory-workflow";
-import { createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
-import { initialVerificationRound } from "@/fixtures/physical-inventory";
-import { evaluateRoomReleaseGate } from "@/fixtures/room-release-gate";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
 import { hasOperationalPreview } from "@/fixtures/properties";
 
 type Filter = "all" | RoomOccupancy;
@@ -18,6 +17,7 @@ type Filter = "all" | RoomOccupancy;
 export function RoomInventoryPage() {
   const { locale } = usePreferences();
   const { canAccess, propertyId } = useWorkspace();
+  const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const ar = locale === "ar";
@@ -53,12 +53,10 @@ export function RoomInventoryPage() {
     const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
     return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   });
-  const housekeepingTasks = hasOperationalPreview(propertyId) ? createHousekeepingFixture().tasks : [];
+  const scopedHousekeepingTasks = hasOperationalPreview(propertyId) ? housekeepingTasks : [];
   const roomReadiness = filteredRooms.map((room) => {
-    const task = housekeepingTasks.find((item) => item.roomId === room.id && (item.type === "departureClean" || item.type === "arrivalPrep"));
-    const findings = initialVerificationRound.observations.filter((item) => item.roomId === room.id && !["closed", "accepted_exception"].includes(item.status));
-    const approvedInventory = ["approved", "conditionally_accepted"].includes(initialVerificationRound.status) && initialVerificationRound.rooms.includes(room.id);
-    return { room, gate: evaluateRoomReleaseGate({ occupancy: room.occupancy, housekeeping: room.housekeeping, inspectionPassed: task?.status === "passed", maintenance: room.maintenance, inventoryApproved: approvedInventory, unresolvedInventoryFindings: findings.length, criticalFindings: findings.filter((item) => item.severity === "critical").length, doNotDisturb: task?.dnd ?? false }) };
+    const gate = evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks: scopedHousekeepingTasks, maintenanceOrders });
+    return { room, gate };
   });
   const blockerText = (code: string) => {
     const labels: Record<string, string> = {

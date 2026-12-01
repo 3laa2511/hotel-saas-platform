@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ClipboardCheck, History, ShieldCheck } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-import { inventoryCatalogue, initialVerificationRound, canSubmitRound, canApproveRound, roomVerificationGate, validateObservation, observationNeedsFollowUp, ownerLabel, type Observation, type InventoryObservation, type ConditionGrade, type FindingSeverity } from "@/fixtures/physical-inventory";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { inventoryCatalogue, canSubmitRound, canApproveRound, roomVerificationGate, validateObservation, observationNeedsFollowUp, ownerLabel, type Observation, type InventoryObservation, type ConditionGrade, type FindingSeverity } from "@/fixtures/physical-inventory";
 
 const outcomeOptions: InventoryObservation[] = ["present","absent","damaged","inaccessible","unsafe","not_applicable","unable_to_verify","additional"];
 const conditionOptions: ConditionGrade[] = ["good","normal_wear","cosmetic_defect","functional_defect","damaged","hygiene_concern","potential_hazard","unusable","unable_to_assess","not_applicable"];
@@ -19,7 +20,7 @@ export function PhysicalInventoryWorkflow() {
  const { locale } = usePreferences();
  const { canAccess } = useWorkspace();
  const ar = locale === "ar";
- const [round,setRound] = useState(initialVerificationRound);
+ const { verificationRound: round, setVerificationRound: setRound } = useRoomOperationsPreview();
  const [roomId,setRoomId] = useState(round.rooms[0] ?? "");
  const [itemId,setItemId] = useState(inventoryCatalogue[0]!.id);
  const [outcome,setOutcome] = useState<InventoryObservation>("present");

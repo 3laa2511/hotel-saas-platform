@@ -15,6 +15,8 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -32,6 +34,7 @@ export function ReservationBookingPage() {
   const { locale } = usePreferences();
   const { canAccess, property, propertyId } = useWorkspace();
   const { ratePlans } = useRatePlanPreview();
+  const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const ar = locale === "ar";
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
@@ -53,7 +56,12 @@ export function ReservationBookingPage() {
 
   const nights = countNights(checkIn, checkOut);
   const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
-  const availableRooms = useMemo(() => searched && hasOperationalPreview(propertyId) ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId]);
+  const availableRooms = useMemo(() => {
+    if (!searched || !hasOperationalPreview(propertyId)) return [];
+    return findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }).filter((room) =>
+      evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable,
+    );
+  }, [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId, verificationRound, housekeepingTasks, maintenanceOrders]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
   const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
   const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;

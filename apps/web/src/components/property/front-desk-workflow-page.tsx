@@ -9,6 +9,8 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { canPrepareCheckIn, getReadySampleRooms, type FrontDeskSampleStay } from "@/fixtures/front-desk-simulation";
 import { hasOperationalPreview } from "@/fixtures/properties";
+import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 
 const sampleStays: FrontDeskSampleStay[] = [
   { id: "FD-26001", guest: { ar: "ضيف تجريبي — أحمد", en: "Sample Guest — Ahmed" }, arrival: "2026-11-30", departure: "2026-12-03", roomId: null, reservationConfirmed: true, status: "arrival", identityReviewed: false, folioBalance: 0, balanceIsIllustrative: true },
@@ -22,6 +24,7 @@ type Queue = "arrivals" | "in_house" | "departures";
 export function FrontDeskWorkflowPage() {
   const { locale } = usePreferences();
   const { canAccess, property, propertyId } = useWorkspace();
+  const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const ar = locale === "ar";
   const [queue, setQueue] = useState<Queue>("arrivals");
   const [query, setQuery] = useState("");
@@ -35,9 +38,10 @@ export function FrontDeskWorkflowPage() {
   const selected = sampleStays.find((stay) => stay.id === selectedId);
   const selectedRoomId = selected ? roomChoices[selected.id] ?? selected.roomId ?? "" : "";
   const selectedRoom = sampleRooms.find((room) => room.id === selectedRoomId);
-  const roomReady = !!selectedRoom && selectedRoom.occupancy === "vacant" && selectedRoom.housekeeping === "clean" && selectedRoom.maintenance === "clear";
+  const roomReadiness = selectedRoom ? evaluateSampleRoomReadiness({ room: selectedRoom, verificationRound, housekeepingTasks, maintenanceOrders }) : undefined;
+  const roomReady = roomReadiness?.releasable ?? false;
   const roomType = selectedRoom ? sampleRoomTypes.find((item) => item.id === selectedRoom.roomTypeId) : undefined;
-  const readyRooms = getReadySampleRooms(sampleRooms).filter((room) => !sampleStays.some((stay) => stay.id !== selected?.id && stay.status === "arrival" && (roomChoices[stay.id] ?? stay.roomId) === room.id));
+  const readyRooms = getReadySampleRooms(sampleRooms).filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable && !sampleStays.some((stay) => stay.id !== selected?.id && stay.status === "arrival" && (roomChoices[stay.id] ?? stay.roomId) === room.id));
   const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const date = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value + "T12:00:00"));
   const label = (value: string) => ({

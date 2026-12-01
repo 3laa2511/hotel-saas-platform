@@ -48,7 +48,7 @@ export function createHousekeepingFixture() {
       item("amenities", "تجديد المستلزمات", "Replenish amenities"),
       item("surfaces", "تنظيف الأسطح", "Clean surfaces"),
     ]),
-    task("HK-26003", "A001", "arrivalPrep", "awaitingInspection", "Sample Attendant C", "urgent", [
+    task("HK-26003", "A001", "arrivalPrep", "passed", "Sample Attendant C", "urgent", [
       item("bed", "تجهيز السرير", "Prepare bed", true),
       item("bath", "فحص الحمام", "Inspect bathroom", true),
       item("amenities", "تجهيز المستلزمات", "Prepare amenities", true),
