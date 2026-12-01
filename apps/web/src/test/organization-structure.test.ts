@@ -18,6 +18,12 @@ describe("company organization structure", () => {
     const { departments } = createOrganizationFixture();
     expect(departments.filter((item) => item.propertyId === DEMO_PILOT_PROPERTY_ID).length).not.toBe(departments.filter((item) => item.propertyId === "PROP-003").length);
   });
+  it("uses canonical property ids for every local department and shared service", () => {
+    const { properties, departments, services } = createOrganizationFixture();
+    const propertyIds = new Set(properties.map((item) => item.id));
+    expect(departments.filter((item) => item.scope === "property").every((item) => item.propertyId && propertyIds.has(item.propertyId))).toBe(true);
+    expect(services.every((item) => item.eligiblePropertyIds.every((id) => propertyIds.has(id)))).toBe(true);
+  });
   it("keeps shared service scope explicit and leaves service hours and SLA unconfigured", () => {
     const { services } = createOrganizationFixture();
     expect(services.every((item) => item.eligiblePropertyIds.length > 0)).toBe(true);
