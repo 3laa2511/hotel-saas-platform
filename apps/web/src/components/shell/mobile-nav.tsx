@@ -44,20 +44,16 @@ export function MobileNav() {
         {primary.map((module) => {
           const active = module.key === activeKey;
           const Icon = module.icon;
-          return (
-            <Link
-              key={module.key}
-              to={module.to}
-              aria-current={active ? "page" : undefined}
-              className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}
-            >
-              <Icon
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className={cn("size-5", active && "text-brand-ink")}
-              />
+          const tab = (
+            <>
+              <Icon aria-hidden="true" strokeWidth={1.75} className={cn("size-5", active && "text-brand-ink")} />
               <span className="max-w-full truncate">{t.nav.modules[module.key]}</span>
-            </Link>
+            </>
+          );
+          return module.status === "planned" ? (
+            <a key={module.key} href={`/module-catalogue?module=${module.key}`} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</a>
+          ) : (
+            <Link key={module.key} to={module.to} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</Link>
           );
         })}
         <button
@@ -98,15 +94,10 @@ export function MobileNav() {
               );
               return (
                 <li key={module.key}>
-                  {module.to ? (
-                    <Link
-                      to={module.to}
-                      onClick={() => setOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}
-                    >
-                      {card}
-                    </Link>
+                  {module.status === "planned" ? (
+                    <a href={`/module-catalogue?module=${module.key}`} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</a>
+                  ) : module.to ? (
+                    <Link to={module.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>
                   ) : (
                     <div aria-disabled="true" className="flex h-full min-h-14 cursor-not-allowed items-center gap-2.5 rounded-md border border-dashed px-3 py-2 text-sm opacity-70">
                       {card}
