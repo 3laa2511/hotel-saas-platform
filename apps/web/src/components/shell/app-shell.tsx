@@ -41,14 +41,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {t.common.skipToContent}
       </a>
-      <div className="flex min-h-dvh w-full">
+      <div className="flex min-h-dvh w-full min-w-0 overflow-x-clip">
         <AppSidebar collapsed={collapsed} onToggle={() => setCollapsed((current) => !current)} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-5 outline-hidden md:px-6 md:pb-10 md:pt-6"
+            className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 outline-hidden sm:px-4 sm:pt-5 md:px-6 md:pb-10 md:pt-6"
           >
             {children}
           </main>
