@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms,
+  canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS,
 } from "@/fixtures/stay-operations";
 
@@ -28,6 +28,13 @@ describe("reservation-to-stay lifecycle", () => {
     const { reservations, roomStates } = createStayOperationsFixture();
     expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-01", departure: "2026-12-03", count: 1, reservations, roomStates })).toHaveLength(0);
     expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-04", departure: "2026-12-06", count: 1, reservations, roomStates }).map((room) => room.id)).toContain("0101");
+  });
+  it("adapts physical units as the source of truth for stay room states", () => {
+    const structure = createPropertyStructureFixture();
+    const mapped = mapPhysicalUnitsToStayRoomStates(structure.units);
+    expect(mapped.map((room) => room.id)).toEqual(structure.units.map((unit) => unit.id));
+    expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
+    expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
   it("keeps cancelled, no-show, expired and checked-out reservations from blocking inventory", () => {
     expect(RESERVATION_TRANSITIONS.cancelled).toEqual([]);
