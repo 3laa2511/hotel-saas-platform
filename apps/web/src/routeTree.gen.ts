@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AccessRouteImport } from './routes/access'\nimport { Route as AccessRouteImport } from './routes/access'\nimport { Route as BookRouteImport } from './routes/book'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as AccommodationSetupRouteImport } from './routes/accommodation-setup'
@@ -33,6 +34,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
+const AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)\nconst BookRoute = BookRouteImport.update({ id: '/book', path: '/book', getParentRoute: () => rootRouteImport } as any)\nconst AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -150,6 +152,7 @@ const UiStatesRoute = UiStatesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
   '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
@@ -175,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesByTo {
+  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
   '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
@@ -200,6 +204,7 @@ export interface FileRoutesByTo {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesById {
+  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
   '/revenue-management': typeof RevenueManagementRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
@@ -228,6 +233,7 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/access'
     | '/'
     | '/administration'
     | '/cashier-shift'
@@ -253,6 +259,7 @@ export interface FileRouteTypes {
     | '/housekeeping-operations'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/access'
     | '/'
     | '/administration'
     | '/cashier-shift'
@@ -277,6 +284,7 @@ export interface FileRouteTypes {
     | '/stay-operations'
     | '/housekeeping-operations'
   id:
+    | '/access'
     | '__root__'
     | '/'
     | '/administration'
@@ -331,6 +339,7 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/access': { id: '/access'; path: '/access'; fullPath: '/access'; preLoaderRoute: typeof AccessRouteImport; parentRoute: typeof rootRouteImport }
     '/': {
       id: '/'
       path: '/'
@@ -496,6 +505,7 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
+  AccessRoute: AccessRoute,\n  AccessRoute: AccessRoute,\n  BookRoute: BookRoute,
   IndexRoute: IndexRoute,
   AdministrationRoute: AdministrationRoute,
   CashierShiftRoute: CashierShiftRoute,

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -12,8 +13,25 @@ import { TopBar } from "./top-bar";
  * Layout uses logical properties only, so Arabic (RTL) and English (LTR) share one markup.
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { t } = usePreferences();
+  const { t, locale } = usePreferences();
   const [collapsed, setCollapsed] = useState(false);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isPublicEntry = pathname === "/access" || pathname === "/book";
+
+  if (isPublicEntry) {
+    return (
+      <div className="min-h-dvh bg-background">
+        <header className="border-b bg-card/80 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+            <Link to="/access" className="flex items-center gap-2 font-semibold tracking-tight"><span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">H</span><span>Hospitality<span className="text-primary">OS</span></span></Link>
+            <nav className="flex items-center gap-2 text-sm"><Link to="/book" className="rounded-md px-3 py-2 text-muted-foreground hover:bg-accent hover:text-foreground">{locale === "ar" ? "احجز إقامتك" : "Book a stay"}</Link><Link to="/access" className="rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground hover:bg-primary/90">{locale === "ar" ? "تسجيل الدخول" : "Sign in"}</Link></nav>
+          </div>
+        </header>
+        <main id="main-content" className="px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <footer className="border-t py-5 text-center text-xs text-muted-foreground">HospitalityOS · {new Date().getFullYear()}</footer>
+      </div>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={200}>
