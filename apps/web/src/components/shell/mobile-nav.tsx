@@ -19,7 +19,7 @@ import type { ModuleKey } from "@/types";
 import { useVisibleModules } from "./use-visible-modules";
 
 const TAB =
-  "flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] leading-4 transition-colors";
+  "flex min-h-16 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-0.5 py-2 text-[10px] leading-4 transition-colors";
 
 /** Phone navigation: the role's most-used modules as a bottom bar, everything else under "More". */
 export function MobileNav() {
@@ -39,7 +39,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label={t.nav.mobileLabel}
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex min-h-16 border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_oklch(0_0_0_/_8%)] md:hidden"
       >
         {primary.map((module) => {
           const active = module.key === activeKey;
