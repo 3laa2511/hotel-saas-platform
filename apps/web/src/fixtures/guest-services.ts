@@ -16,6 +16,8 @@ export type GuestServiceRequest = {
   service: string; priceType: "complimentary" | "requestOnly" | "subjectToConfirmation"; department: GuestServiceDepartment; priority: "normal" | "high" | "urgent"; status: GuestServiceStatus;
   channel: "guestPortal" | "frontDesk" | "phone"; minutesOpen: number; slaMinutes?: number;
   assignee?: string | undefined; assigneeEmployeeId?: string | undefined; guestNote?: string; internalNote?: string; completionEvidence?: string; escalatedAt?: string;
+  operationalTaskId?: string; operationalTaskType?: "housekeeping" | "maintenance";
+  events: GuestServiceEvent[];
   events: GuestServiceEvent[];
 };
 export const GUEST_SERVICE_CATALOG = [

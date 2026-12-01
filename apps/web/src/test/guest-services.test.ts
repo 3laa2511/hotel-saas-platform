@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCompleteGuestService, canDeclineGuestService, canEscalateGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, guestServiceSlaState } from "@/fixtures/guest-services";
+import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGuestService, canEscalateGuestService, canGuestCancelGuestService, canTransitionGuestService, createGuestServiceFixture, guestServiceSlaState } from "@/fixtures/guest-services";
 
 describe("guest service request workflow", () => {
   it("routes catalog items to their owning operational department", () => {
@@ -36,5 +36,47 @@ describe("guest service request workflow", () => {
     expect(canGuestCancelGuestService("acknowledged")).toBe(true);
     expect(canGuestCancelGuestService("inProgress")).toBe(false);
     expect(canGuestCancelGuestService("completed")).toBe(false);
+  });
+});
+
+
+describe("guest request department routing", () => {
+  const request = createGuestServiceFixture().find((item) => item.id === "GS-26045")!;
+
+  it("creates a maintenance work order linked to the exact room and source request", () => {
+    const result = buildGuestServiceOperationalTask({
+      request, roomId: "unit-a001", roomCode: "A001", createdAt: "2026-12-01T12:00:00Z",
+    });
+    expect(result).toMatchObject({
+      type: "maintenance",
+      task: {
+        id: "WO-GS-GS-26045", unitId: "unit-a001", location: "A001",
+        originGuestServiceRequestId: "GS-26045", reporter: "Guest Services", status: "reported",
+      },
+    });
+  });
+
+  it("creates a housekeeping task for housekeeping-owned requests", () => {
+    const housekeepingRequest = { ...request, id: "GS-HK-1", department: "housekeeping" as const, service: "Extra towels" };
+    const result = buildGuestServiceOperationalTask({
+      request: housekeepingRequest, roomId: "unit-108", roomCode: "108", createdAt: "2026-12-01T12:00:00Z",
+    });
+    expect(result).toMatchObject({
+      type: "housekeeping",
+      task: {
+        id: "HK-GS-GS-HK-1", roomId: "unit-108",
+        originGuestServiceRequestId: "GS-HK-1", type: "stayover", status: "queued",
+      },
+    });
+  });
+
+  it("does not build a task without a resolved property room or for another department", () => {
+    expect(buildGuestServiceOperationalTask({
+      request, roomId: "", roomCode: "A001", createdAt: "2026-12-01T12:00:00Z",
+    })).toBeNull();
+    expect(buildGuestServiceOperationalTask({
+      request: { ...request, department: "frontOffice" }, roomId: "unit-a001", roomCode: "A001",
+      createdAt: "2026-12-01T12:00:00Z",
+    })).toBeNull();
   });
 });

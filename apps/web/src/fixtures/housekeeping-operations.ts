@@ -4,7 +4,7 @@ export type HousekeepingStatus = "queued" | "assigned" | "inProgress" | "complet
 export interface HousekeepingChecklistItem { id: string; label: { ar: string; en: string }; required: boolean; done: boolean; }
 export interface HousekeepingEvent { id: string; action: string; reason?: string; at: string; actor: string; }
 export interface HousekeepingTask {
-  id: string; roomId?: string; area?: string; type: HousekeepingTaskType; priority: HousekeepingPriority;
+  id: string; roomId?: string; area?: string; originGuestServiceRequestId?: string; type: HousekeepingTaskType; priority: HousekeepingPriority;
   status: HousekeepingStatus; assignee?: string | undefined; assignedEmployeeId?: string | undefined; dueAt?: string; inspectionRequired: boolean;
   dnd: boolean; checklistVersion: string; checklist: HousekeepingChecklistItem[];
   notes: string; events: HousekeepingEvent[];

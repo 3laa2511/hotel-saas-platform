@@ -10,13 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/services/guest-services";
+import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/services/guest-services";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { type ComplaintSeverity, type GuestComplaint } from "@/fixtures/guest-complaints";
 import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/services/staff";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
 type View = "inbox" | "guest";
@@ -35,6 +37,9 @@ function GuestServicesPage() {
   const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
   const { folios } = useFolioPreview();
   const { requests, setRequests, complaints, setComplaints } = useGuestOperationsPreview();
+  const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
+  const { getStructure } = usePropertyAccommodation();
+  const accommodation = getStructure(propertyId);
   const ar = locale === "ar";
 
   const [guestPortalVerified, setGuestPortalVerified] = useState(false);
@@ -65,6 +70,41 @@ function GuestServicesPage() {
       ...item, ...patch,
       events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }), actor: "Preview user", action, visibility }],
     } : item));
+  };
+  const createLinkedOperationalTask = () => {
+    if (!selected || !["housekeeping", "maintenance"].includes(selected.department)) return;
+    if (selected.operationalTaskId) {
+      setNotice(ar ? "تم ربط الطلب بمهمة تشغيلية بالفعل." : "This request is already linked to an operational task.");
+      return;
+    }
+    const unit = accommodation?.units.find((item) =>
+      item.id.toLowerCase() === selected.roomLabel.trim().toLowerCase() ||
+      item.code.toLowerCase() === selected.roomLabel.trim().toLowerCase()
+    );
+    if (!unit) {
+      setNotice(ar
+        ? "لم يتم العثور على رقم الغرفة في سجل وحدات هذا الفندق. راجع ربط الغرفة قبل إنشاء المهمة."
+        : "The room could not be matched to this property's unit register. Resolve the room mapping before creating a task.");
+      return;
+    }
+    const existingHousekeeping = housekeepingTasks.find((task) => task.originGuestServiceRequestId === selected.id);
+    const existingMaintenance = maintenanceOrders.find((order) => order.originGuestServiceRequestId === selected.id);
+    if (existingHousekeeping || existingMaintenance) {
+      const task = existingHousekeeping ?? existingMaintenance!;
+      updateRequest(selected.id, { operationalTaskId: task.id, operationalTaskType: existingHousekeeping ? "housekeeping" : "maintenance" }, ar ? "تم استعادة ربط المهمة التشغيلية" : "Operational task link restored");
+      setNotice(ar ? "المهمة التشغيلية موجودة بالفعل وتم استعادة الربط." : "The operational task already exists; its link was restored.");
+      return;
+    }
+    const built = buildGuestServiceOperationalTask({
+      request: selected, roomId: unit.id, roomCode: unit.code, createdAt: new Date().toISOString(),
+    });
+    if (!built) return;
+    if (built.type === "housekeeping") setHousekeepingTasks((items) => [built.task, ...items]);
+    else setMaintenanceOrders((items) => [built.task, ...items]);
+    updateRequest(selected.id, { operationalTaskId: built.task.id, operationalTaskType: built.type }, ar ? "إنشاء مهمة تشغيلية مرتبطة" : "Linked operational task created");
+    setNotice(ar
+      ? "تم إنشاء مهمة مرتبطة بالطلب والغرفة في قائمة القسم. تحديث الحالة يظل من شاشة القسم المختص."
+      : "A room-linked task was created in the owning department queue. Its lifecycle remains managed by that department.");
   };
   const changeStatus = (to: GuestServiceStatus) => {
     if (!selected || !canTransitionGuestService(selected.status, to)) return;
@@ -120,6 +160,7 @@ function GuestServicesPage() {
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "المسؤول" : "Assignee"}</label><select value={selected.assigneeEmployeeId ?? ""} disabled={!canManage || ["completed", "declined", "cancelled"].includes(selected.status)} onChange={(event) => { const employee = assignableStaff.find((item) => item.employeeId === event.target.value); updateRequest(selected.id, { assigneeEmployeeId: employee?.employeeId, assignee: employee?.name[ar ? "ar" : "en"] }, ar ? "تم إسناد الطلب لموظف نشط" : "Request assigned to active employee"); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "غير مسند" : "Unassigned"}</option>{assignableStaff.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name[ar ? "ar" : "en"]}</option>)}</select>{selected.assignee && !selected.assigneeEmployeeId && <p className="text-xs text-amber-600">{ar ? "الإسناد القديم نصّي وغير مربوط بحساب موظف؛ راجعه وأعد إسناده." : "Legacy text assignment is not linked to an employee account; review and reassign it."}</p> }</div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "سبب الإجراء / المطلوب من النزيل" : "Action reason / information needed"}</label><Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "اكتب سبب التأجيل أو الرفض أو ما يحتاجه الفريق..." : "Explain delay, decline or what the team needs..."} rows={2}/></div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "دليل الإتمام / الإجراء المنفذ" : "Completion evidence / work performed"}</label><Textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder={ar ? "وصف ما تم تنفيذه (مطلوب قبل الإغلاق)..." : "Describe the work completed (required before closing)..."} rows={2}/></div>
+              <div className="flex flex-wrap items-center gap-2">{["housekeeping", "maintenance"].includes(selected.department) && <Button size="sm" variant="outline" disabled={!canManage || Boolean(selected.operationalTaskId)} onClick={createLinkedOperationalTask}>{selected.operationalTaskId ? (ar ? "تم ربط المهمة" : "Operational task linked") : (ar ? "إنشاء مهمة للقسم المختص" : "Create department task")}</Button>}{selected.operationalTaskId && <Badge variant="outline">{selected.operationalTaskType === "housekeeping" ? (ar ? "مهمة تدبير" : "Housekeeping task") : (ar ? "أمر صيانة" : "Maintenance work order")} · {selected.operationalTaskId}</Badge>}</div>
               <div className="flex flex-wrap gap-2">{canEscalateGuestService(selected) && <Button size="sm" variant="destructive" onClick={() => { updateRequest(selected.id, { escalatedAt: new Date().toISOString() }, ar ? "تم التصعيد للمشرف" : "Escalated to supervisor"); setNotice(ar ? "تم تصعيد الطلب في المعاينة." : "Request escalated in preview."); }}><Clock3 className="me-1 h-4 w-4"/>{ar ? "تصعيد للمشرف" : "Escalate to supervisor"}</Button>}{canTransitionGuestService(selected.status, "acknowledged") && <Button size="sm" onClick={() => changeStatus("acknowledged")}>{ar ? "تأكيد الاستلام" : "Acknowledge"}</Button>}{canTransitionGuestService(selected.status, "inProgress") && <Button size="sm" onClick={() => changeStatus("inProgress")}>{ar ? "بدء التنفيذ" : "Start work"}</Button>}{canTransitionGuestService(selected.status, "waitingForGuest") && <Button size="sm" variant="outline" onClick={() => changeStatus("waitingForGuest")}>{ar ? "انتظار رد النزيل" : "Wait for guest"}</Button>}{canTransitionGuestService(selected.status, "completed") && <Button size="sm" onClick={() => changeStatus("completed")}><CheckCircle2 className="me-1 h-4 w-4"/>{ar ? "إتمام الطلب" : "Complete"}</Button>}{canTransitionGuestService(selected.status, "declined") && <Button size="sm" variant="destructive" onClick={() => changeStatus("declined")}>{ar ? "رفض مع السبب" : "Decline with reason"}</Button>}</div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "ملاحظة داخلية (لا تظهر للنزيل)" : "Internal note (not visible to guest)"}</label><div className="flex gap-2"><Input value={internalNote} onChange={(event) => setInternalNote(event.target.value)} placeholder={ar ? "ملاحظة للفريق..." : "Team-only note..."}/><Button size="icon" variant="outline" disabled={!internalNote.trim()} onClick={() => { updateRequest(selected.id, { internalNote: internalNote.trim() }, ar ? "إضافة ملاحظة داخلية" : "Internal note added"); setInternalNote(""); }}><Send className="h-4 w-4"/></Button></div></div>
               <div><h3 className="mb-2 text-sm font-semibold">{ar ? "سجل النشاط" : "Activity history"}</h3><div className="space-y-2">{selected.events.slice().reverse().map((event) => <div key={event.id} className="flex gap-2 text-xs"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/><div><p>{event.action}</p><p className="text-muted-foreground">{event.at} · {event.actor} · {event.visibility === "guest" ? (ar ? "مرئي للنزيل" : "Guest-visible") : (ar ? "داخلي" : "Internal")}</p></div></div>)}</div></div>
