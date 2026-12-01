@@ -386,3 +386,15 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Duplicate source-request links are rejected in the conversion helper; state setters also guard duplicate insertion in the local preview.
 - Added unit tests for successful inquiry/folio linkage, property scope, ready-state gating, duplicate conversion, multi-room rejection, missing currency and the rule that a payment preference is not a received payment.
 - Critical limitation: this is still client-side, same-session preview state. The production backend must perform request consumption, reservation creation, folio creation and request status transition in one database transaction, with a unique constraint/idempotency key on the source request, property authorization, row-level concurrency protection and durable audit attribution. The UI guard is not a cross-user idempotency or security guarantee.
+
+
+## Progress update — all-or-nothing group room allocation preview
+
+- Added a pure group allocation planner that accepts one room request per requested room and returns one physical-unit assignment per request index.
+- The planner validates the full date range and every room's guest count/category capacity before returning a successful plan.
+- It excludes rooms already selected earlier in the same group plan, preventing one physical unit from being assigned twice.
+- Allocation is all-or-nothing: if any requested room cannot be allocated, the result is a failure and no partial assignment is returned or persisted.
+- Added unit coverage for successful distinct-room assignment, insufficient inventory, empty groups, invalid dates, and invalid guest counts.
+- This is a deterministic in-memory planning helper only. The current public-request conversion and booking UI still explicitly reject multi-room requests; no group reservation records, group folios, guest-to-room membership, or multi-payer allocation have been implemented.
+- Backend handoff must persist group header, room-level reservation allocations, guest-party membership, payer responsibility, rate-plan selection per room, and folio linkage in one transaction, with idempotency and database-enforced inventory concurrency protection.
+- Browser E2E and responsive verification remain outstanding.
