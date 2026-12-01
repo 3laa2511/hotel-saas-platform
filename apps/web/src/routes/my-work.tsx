@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { canTransitionStaffTask, PROPERTY_STAFF, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/fixtures/staff-work";
+import { canTransitionStaffTask, getActivePropertyStaff, getAssignablePropertyStaff, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/fixtures/staff-work";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -21,7 +21,7 @@ function MyWorkPage() {
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { tasks, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const staff = useMemo(() => PROPERTY_STAFF.filter((item) => item.propertyId === propertyId && item.employmentStatus === "active" && item.accountStatus === "active"), [propertyId]);
+  const staff = useMemo(() => getActivePropertyStaff(propertyId), [propertyId]);
   const manager = propertyManagers.includes(previewRole);
   const canManageDepartment = (department: StaffWorkTask["targetDepartmentId"]) => manager || Boolean(actor && ((actor.role === "housekeepingManager" && department === "PILOT-HK") || (previewRole === "frontDeskManager" && department === "PILOT-FRONT") || (previewRole === "maintenanceManager" && department === "PILOT-ENG") || (previewRole === "foodBeverageManager" && department === "PILOT-FNB")));
   const canManageTask = (task: StaffWorkTask) => canManageDepartment(task.targetDepartmentId);
@@ -50,7 +50,7 @@ function MyWorkPage() {
     if (filter === "department") return task.targetDepartmentId === actor?.departmentId;
     return manager;
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [propertyTasks, filter, actorId, actor?.departmentId, manager]);
-  const eligibleAssignees = staff.filter((item) => item.departmentId === departmentId && item.employmentStatus === "active" && item.accountStatus === "active");
+  const eligibleAssignees = getAssignablePropertyStaff(propertyId, departmentId);
   const allowed = canAccess("myWork") && (workspace === "property" || workspace === "employee" || workspace === "company");
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (!actor || !property) return <div className="panel p-6"><p>{ar ? "لا يوجد حساب موظف تجريبي نشط لهذا العقار." : "No active sample staff account is configured for this property."}</p></div>;
