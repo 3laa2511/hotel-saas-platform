@@ -84,6 +84,7 @@ describe("strict multi-room stay quote", () => {
       propertyId: "demo-pilot-property",
       propertyCurrency: "EGP",
       chargePolicyCurrency: "EGP",
+      chargePolicyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-12",
       rooms: [
@@ -109,6 +110,7 @@ describe("strict multi-room stay quote", () => {
     const result = calculateStayQuote({
       propertyId: "demo-pilot-property",
       propertyCurrency: "EGP",
+      chargePolicyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
@@ -125,6 +127,7 @@ describe("strict multi-room stay quote", () => {
     const result = calculateStayQuote({
       propertyId: "demo-pilot-property",
       propertyCurrency: "EGP",
+      chargePolicyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-OTHER", adults: 2, children: 1, childAges: [22], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
@@ -141,6 +144,7 @@ describe("strict multi-room stay quote", () => {
     const result = calculateStayQuote({
       propertyId: "another-property",
       propertyCurrency: "EGP",
+      chargePolicyCurrency: "EGP",
       arrival: "2026-12-10",
       departure: "2026-12-11",
       rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
