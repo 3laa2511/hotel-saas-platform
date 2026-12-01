@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
-import { MODULES } from "@/config/navigation";
+import { MODULES, type ModuleDefinition } from "@/config/navigation";
 import { MODULE_BLUEPRINTS, MODULE_RELATIONSHIPS } from "@/config/module-blueprints";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -20,7 +20,7 @@ export function PlannedModuleBlueprintView({ moduleKey }: { moduleKey: ModuleKey
   const Icon = module.icon;
   const title = t.nav.modules[moduleKey];
   const localized = (value: { ar: string; en: string }) => value[locale];
-  const relatedModules = (MODULE_RELATIONSHIPS[moduleKey] ?? []).map((key) => MODULES.find((item) => item.key === key)).filter((item) => item && canAccess(item.key));
+  const relatedModules = (MODULE_RELATIONSHIPS[moduleKey] ?? []).map((key) => MODULES.find((item) => item.key === key)).filter((item): item is ModuleDefinition => item !== undefined && canAccess(item.key));
   const sections = [
     { title: ar ? "مساحات العمل" : "Work areas", icon: Layers3, items: blueprint.workAreas },
     { title: ar ? "دورة العمل المقترحة" : "Proposed workflow", icon: GitBranch, items: blueprint.workflow },
