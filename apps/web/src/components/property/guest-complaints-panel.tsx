@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, ClipboardList, MessageCircle, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,7 @@ const recoveryText: Record<RecoveryAction, { ar: string; en: string }> = {
   apology: { ar: "اعتذار ومتابعة", en: "Apology and follow-up" }, explanation: { ar: "توضيح وشرح", en: "Explanation" },
   serviceCorrection: { ar: "تصحيح الخدمة", en: "Service correction" }, replacementService: { ar: "خدمة بديلة", en: "Replacement service" }, other: { ar: "إجراء آخر غير مالي", en: "Other non-financial action" },
 };
-export function GuestComplaintsPanel({ ar, previewRole, propertyId }: { ar: boolean; previewRole: string; propertyId: string }) {
-  const [cases, setCases] = useState(() => createGuestComplaintFixture(propertyId));
+export function GuestComplaintsPanel({ ar, previewRole, propertyId, cases, setCases }: { ar: boolean; previewRole: string; propertyId: string; cases: GuestComplaint[]; setCases: Dispatch<SetStateAction<GuestComplaint[]>> }) {
   const [selectedId, setSelectedId] = useState("GC-26012");
   const [evidence, setEvidence] = useState("");
   const [reason, setReason] = useState("");
@@ -29,7 +28,6 @@ export function GuestComplaintsPanel({ ar, previewRole, propertyId }: { ar: bool
   const [recoveryReason, setRecoveryReason] = useState("");
   const [internalNote, setInternalNote] = useState("");
   const [notice, setNotice] = useState("");
-  useEffect(() => { setCases(createGuestComplaintFixture(propertyId)); setSelectedId("GC-26012"); }, [propertyId]);
   const [showCreate, setShowCreate] = useState(false);
   const [newSummary, setNewSummary] = useState("");
   const [newDescription, setNewDescription] = useState("");
