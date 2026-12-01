@@ -155,7 +155,7 @@ const UiStatesRoute = UiStatesRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
-  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
+  '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
@@ -182,7 +182,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/book': typeof BookRoute
-  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
+  '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
@@ -209,7 +209,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   '/book': typeof BookRoute
-  '/access': typeof AccessRoute\n  '/access': typeof AccessRoute\n  '/book': typeof BookRoute
+  '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
@@ -511,7 +511,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
-  AccessRoute: AccessRoute,\n  AccessRoute: AccessRoute,\n  BookRoute: BookRoute,
+  AccessRoute: AccessRoute,
+  AccessRoute: AccessRoute,
+  BookRoute: BookRoute,
   IndexRoute: IndexRoute,
   AdministrationRoute: AdministrationRoute,
   CashierShiftRoute: CashierShiftRoute,
