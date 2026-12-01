@@ -3,7 +3,7 @@ import { createPropertyStructureFixture } from "@/fixtures/property-structure";
 
 import {
   canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
-  hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation,
+  hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
 describe("reservation-to-stay lifecycle", () => {
@@ -85,4 +85,46 @@ describe("reservation-to-stay lifecycle", () => {
     expect(thirdParty?.paymentState).toBe("partial");
     expect(thirdParty?.folioBalance).toBeGreaterThan(0);
   });
+  it("plans every room in a group without assigning one physical unit twice", () => {
+    const roomStates = ["R-101", "R-102", "R-103"].map((id) => ({
+      id, roomTypeId: "STD", capacity: 3, occupancy: "vacant" as const,
+      housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const,
+    }));
+    const result = planGroupRoomAllocation({
+      rooms: [{ roomTypeId: "STD", adults: 2, children: 0 }, { roomTypeId: "STD", adults: 1, children: 1 }],
+      arrival: "2026-12-10", departure: "2026-12-12", reservations: [], roomStates,
+      roomTypes: [{ id: "STD", maxOccupancy: 3 }],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.allocations).toHaveLength(2);
+      expect(new Set(result.allocations.map((item) => item.room.id)).size).toBe(2);
+      expect(result.allocations.map((item) => item.requestIndex)).toEqual([0, 1]);
+    }
+  });
+
+  it("rejects the entire group when every requested room cannot be allocated", () => {
+    const roomStates = [{
+      id: "ONLY-ROOM", roomTypeId: "STD", capacity: 3, occupancy: "vacant" as const,
+      housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const,
+    }];
+    const result = planGroupRoomAllocation({
+      rooms: [{ roomTypeId: "STD", adults: 2, children: 0 }, { roomTypeId: "STD", adults: 2, children: 0 }],
+      arrival: "2026-12-10", departure: "2026-12-12", reservations: [], roomStates,
+      roomTypes: [{ id: "STD", maxOccupancy: 3 }],
+    });
+    expect(result).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("rejects invalid group dates, empty groups and invalid guest counts", () => {
+    const roomStates = [{
+      id: "R-101", roomTypeId: "STD", capacity: 3, occupancy: "vacant" as const,
+      housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const,
+    }];
+    const base = { arrival: "2026-12-10", departure: "2026-12-12", reservations: [], roomStates, roomTypes: [{ id: "STD", maxOccupancy: 3 }] };
+    expect(planGroupRoomAllocation({ ...base, rooms: [] })).toEqual({ ok: false, reason: "emptyGroup" });
+    expect(planGroupRoomAllocation({ ...base, arrival: "2026-12-12", rooms: [{ roomTypeId: "STD", adults: 1, children: 0 }] })).toEqual({ ok: false, reason: "invalidDates" });
+    expect(planGroupRoomAllocation({ ...base, rooms: [{ roomTypeId: "STD", adults: 0, children: 1 }] })).toEqual({ ok: false, reason: "invalidGuests" });
+  });
+
 });
