@@ -67,7 +67,7 @@ export function createOrganizationFixture() {
     { id: "SVC-IT", name: { ar: "الدعم التقني المركزي", en: "Central IT Support" }, owner: "HQ-IT", deliveryModel: "central", eligiblePropertyIds: properties.map((item) => item.id), status: "active", serviceHours: "Not configured", sla: "Not configured" },
     { id: "SVC-HR", name: { ar: "خدمات الموارد البشرية المشتركة", en: "Shared HR Services" }, owner: "HQ-HR", deliveryModel: "shared", eligiblePropertyIds: [DEMO_PILOT_PROPERTY_ID, "PROP-002"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
     { id: "SVC-PROC", name: { ar: "دعم المشتريات والتوريد", en: "Procurement Support" }, owner: "HQ-PROC", deliveryModel: "central", eligiblePropertyIds: properties.map((item) => item.id), status: "active", serviceHours: "Not configured", sla: "Not configured" },
-    { id: "SVC-ENG", name: { ar: "فريق الهندسة المشترك", en: "Shared Engineering Team" }, owner: "HQ-OPS", deliveryModel: "shared", eligiblePropertyIds: ["PILOT-01", "PROP-003"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
+    { id: "SVC-ENG", name: { ar: "فريق الهندسة المشترك", en: "Shared Engineering Team" }, owner: "HQ-OPS", deliveryModel: "shared", eligiblePropertyIds: [DEMO_PILOT_PROPERTY_ID, "PROP-003"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
   ];
   return { properties, departments, services };
 }
