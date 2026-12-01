@@ -85,8 +85,8 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
         <input aria-label={ar ? "اسم البند" : "Charge label"} className={input} value={item.label} onChange={(event) => update(kind, item.id, { label: event.target.value })} placeholder={ar ? "اسم البند" : "Charge label"} />
         <select aria-label={ar ? "طريقة الحساب" : "Calculation method"} className={input} value={item.kind} onChange={(event) => update(kind, item.id, { kind: event.target.value as ChargeKind })}>
           <option value="percentage">{ar ? "نسبة مئوية" : "Percentage"}</option>
-          <option value="fixedPerNight">{ar ? "مبلغ لكل ليلة (قرش)" : "Fixed per night (${currency || "currency"})"}</option>
-          <option value="fixedPerStay">{ar ? "مبلغ لكل إقامة (قرش)" : "Fixed per stay (${currency || "currency"})"}</option>
+          <option value="fixedPerNight">{ar ? "مبلغ لكل ليلة (${currency || "—"})" : "Fixed per night (" + currency + ")"}</option>
+          <option value="fixedPerStay">{ar ? "مبلغ لكل إقامة (${currency || "—"})" : "Fixed per stay (" + currency + ")"}</option>
         </select>
         <input aria-label={ar ? "القيمة" : "Amount"} type="number" min="0" step={item.kind === "percentage" ? "1" : currencyStep} className={input} value={item.amount} onChange={(event) => update(kind, item.id, { amount: event.target.value })} placeholder={item.kind === "percentage" ? (ar ? "نقاط أساس: 1400 = 14%" : "Basis points: 1400 = 14%") : (ar ? "بالعملة " + currency : "Amount in " + currency)} />
         <button type="button" onClick={() => remove(kind, item.id)} className="inline-flex h-9 items-center justify-center rounded-md border px-2 text-muted-foreground hover:text-destructive" aria-label={ar ? "حذف البند" : "Remove charge"}><Trash2 className="size-4" /></button>
@@ -103,7 +103,7 @@ export function PropertyChargePolicyPanel({ propertyId }: { propertyId: string }
       <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{ar ? "حفظ سياسة العقار محليًا" : "Save property policy locally"}</button>
     </form>
     {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">{notice}</p>}
-    <p className="text-[11px] text-muted-foreground">{ar ? "عملة العقار هي ${currency || "غير محددة"}. المبالغ الثابتة تستخدم أصغر وحدة للعملة، والنسب بنقاط الأساس (100 = 1%). البيانات لا تزال داخل الذاكرة المحلية للمعاينة." : "The property currency is ${currency || "not configured"}. Fixed amounts use the currency minor unit; percentages use basis points (100 = 1%). This remains in-memory preview data."}</p>
+    <p className="text-[11px] text-muted-foreground">{ar ? "عملة العقار هي ${currency || "غير محددة"}. المبالغ الثابتة تستخدم أصغر وحدة للعملة، والنسب بنقاط الأساس (100 = 1%). البيانات لا تزال داخل الذاكرة المحلية للمعاينة." : "The property currency is " + (currency || "not configured") + ". Fixed amounts use the currency minor unit; percentages use basis points (100 = 1%). This remains in-memory preview data."}</p>
   </section>;
 }
 function toDraft(rule: QuoteChargeRule): DraftCharge { return { ...rule, amount: String(rule.amount) }; }
