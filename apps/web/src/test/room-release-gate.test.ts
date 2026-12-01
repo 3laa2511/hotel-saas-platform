@@ -26,6 +26,14 @@ describe("room release readiness gate", () => {
     expect(blocked.blockers).toContain("physical_inventory_not_approved");
     expect(blocked.blockers).toContain("inspection_not_passed");
   });
+  it("does not treat a room outside the verification round as inventory-approved by default", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const unverified = { ...sampleRooms.find((item) => item.id === "A001")!, id: "0301" };
+    const result = evaluateSampleRoomReadiness({ room: unverified, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: maintenance.orders });
+    expect(result.releasable).toBe(false);
+    expect(result.blockers).toContain("physical_inventory_not_approved");
+  });
   it("blocks a previously ready room when new housekeeping or maintenance work appears", () => {
     const housekeeping = createHousekeepingFixture();
     const maintenance = createMaintenanceFixture();
