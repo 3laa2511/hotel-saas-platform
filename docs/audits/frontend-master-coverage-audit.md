@@ -621,3 +621,58 @@ The next MVP frontend slices should connect:
 5. Active-property context and role-scope behavior across every workspace, then browser E2E, responsive and accessibility verification.
 
 Do not start backend implementation until these pilot journeys, state machines, validations, error cases, role/scope matrix, and API contracts are reviewed and explicitly approved. Production migration, production database integration, deployment and live hotel operations remain separate approvals.
+
+
+## 15. Guest services, portal and complaint workflow update — 2026-12-01
+
+**Implementation commit:** `6f5303ae6bcdaf26e14777d95b08c241904a9140`  
+**CI:** [Run 46556587874 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46556587874) — Lint, TypeScript, 22 test files / 105 tests, and production build passed.
+
+### 15.1 Guest Portal & Digital Concierge preview
+
+The existing `/guest-services` route now includes a guest-facing portal preview and staff request inbox:
+- Property-configurable catalogue preview with department ownership and explicit complimentary, request-only, and subject-to-confirmation labels.
+- Sample stay context and request submission, request reference, status and guest-visible update history.
+- Guest cancellation only while the sample request remains in submitted/acknowledged states.
+- Staff queue with search, status filters, department ownership, assignee changes, request lifecycle transitions, and append-only local event history.
+- Separate guest-visible updates and internal notes.
+- Completion evidence is required before completion; a reason is required before decline or a waiting-for-guest transition.
+- Manual supervisor escalation is available for an overdue request only when a response target has been explicitly configured.
+
+### 15.2 Guest Complaint & Service Recovery preview
+
+A dedicated complaints tab is now included in the same route:
+- Complaint intake with summary, description, category and severity.
+- Lifecycle preview covering received, triaged, assigned, investigating, awaiting information, action in progress, pending guest response, operationally resolved, closed and reopened.
+- Case owner and severity updates, restricted internal event history, guest-visible status events and manual high/critical escalation.
+- Resolution evidence and separate final closure reason.
+- Guest acknowledgement remains distinct from operational resolution and case closure.
+- Non-financial service-recovery proposals require independent approval; financial compensation, refunds, discounts and folio adjustments remain outside this screen and must use Finance/approved workflows.
+- No fixed SLA targets are assumed. Target configuration, business-hours calendars and versioning remain open policy work.
+
+### 15.3 Explicit limitations
+
+These are local UI previews with in-memory state and illustrative sample identities only. They do not verify a real booking, authenticate a guest, persist requests/cases, send messages or notifications, create authoritative Housekeeping/Maintenance/F&B/Finance records, enforce server authorization, store evidence, or synchronize CRM interaction history. The guest portal must not be used with real personal or reservation data. The local demo is not an operational guest portal.
+
+### 15.4 Updated frontend inventory
+
+Verified at the implementation commit:
+- Git tree entries: 412
+- Frontend TS/TSX/CSS source files: 187
+- File-based routes: 24
+- Frontend unit-test files: 22
+- Automated unit tests: 105 passed
+- Decision catalogue: 130 files
+
+### 15.5 Remaining Pilot MVP P0 gaps
+
+1. Reservation availability and pricing need a coherent date/season calendar, occupancy and child pricing, rate/package entitlements, approved tax/fee policy references, and a guest/party/payer-aware booking review that snapshots accepted terms into the reservation and folio. Existing rates and restrictions are sample data, not approved commercial values.
+2. Housekeeping, physical inventory findings, maintenance defects and room readiness are still separate previews. Implement one controlled end-to-end journey for room hold/release, including authority, audit, occupied-stay protection and reinspection.
+3. Folio/cashier acceptance needs one connected journey for partial and split tender, third-party payer, transfer verification, reversals, drawer variance and shift handover.
+4. Active-property context and role/scope parity must be verified across all workspaces, including portfolio/property drill-through.
+5. Guest communications remain preview-only: verified booking context, conversation ownership, channel/delivery states, secure attachments and actual integration are not implemented. No external provider is assumed.
+6. Complaint/request SLA policies, service catalogue publication, business-hours calendars, retention, evidence storage and authoritative operational handoffs remain unconfigured.
+7. Browser E2E, keyboard/accessibility, responsive task completion and visual regression evidence are still required.
+8. Decision catalogue integrity remains unresolved: duplicate decision 0009 and missing 0115. Do not renumber or invent the missing decision without product-owner approval.
+
+Backend handoff remains blocked until these bounded Pilot MVP journeys, state machines, role/scope matrix, validations, failure cases and versioned API/domain contracts are reviewed and explicitly approved. No backend, production database, Supabase production integration, production deployment or live hotel operations are authorized by this frontend work.
