@@ -7,7 +7,7 @@ export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notAppl
 export type BookingSource = "website" | "direct" | "phone" | "walkIn" | "corporate" | "travelAgent";
 export type PayerKind = "guest" | "individual" | "company";
 export interface StayRoomState {
-  id: string; roomTypeId: string; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
+  id: string; roomTypeId: string; capacity: number; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
   maintenance: RoomMaintenance; inventory: "active" | "outOfService" | "outOfOrder";
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
@@ -23,6 +23,7 @@ export function createStayOperationsFixture() {
   const roomStates: StayRoomState[] = sampleRooms.map((room) => ({
     id: room.id,
     roomTypeId: room.roomTypeId,
+    capacity: room.maxOccupancy,
     occupancy: room.id === "A101" ? "vacant" : room.occupancy,
     housekeeping: room.id === "A101" ? "dirty" : room.housekeeping,
     maintenance: room.maintenance,
@@ -112,6 +113,7 @@ export function mapPhysicalUnitsToStayRoomStates(units: readonly PhysicalUnit[])
   return units.map((unit) => ({
     id: unit.id,
     roomTypeId: unit.categoryId,
+    capacity: unit.capacity,
     occupancy: unit.occupancy === "reserved" ? "blocked" : unit.occupancy,
     housekeeping: unit.housekeeping === "inProgress" ? "in_progress" : unit.housekeeping === "notApplicable" ? "inspection" : unit.housekeeping,
     maintenance: unit.maintenance === "outOfOrder" ? "out_of_order" : unit.maintenance === "notApplicable" ? "reported" : unit.maintenance,
