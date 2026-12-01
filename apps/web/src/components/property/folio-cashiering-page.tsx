@@ -50,7 +50,8 @@ export function FolioCashieringPage() {
   const [chargeReason, setChargeReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"error" | "success" | null>(null);
-  useEffect(() => { setSelectedId(folios[0]?.id ?? ""); }, [propertyId, folios[0]?.id]);
+  const firstFolioId = folios[0]?.id;
+  useEffect(() => { setSelectedId(firstFolioId ?? ""); }, [firstFolioId]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => calculateFolioTotals(folio.charges, folio.payments), [folio.charges, folio.payments]);
   const money = (piasters: number) => new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(piasters / 100);

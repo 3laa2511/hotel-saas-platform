@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 import { sampleRatePlan, type RatePlanDraft } from "@/fixtures/revenue-management";
