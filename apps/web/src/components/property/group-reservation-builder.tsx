@@ -225,9 +225,10 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         <div className="mt-3 space-y-3">
           {duplicateNameCandidates.map((candidate) => <label key={candidate.key} className="flex items-start gap-2 rounded-md border bg-background p-2.5 text-xs">
             <input type="checkbox" className="mt-0.5 size-4 shrink-0" checked={distinctNameConfirmations.has(candidate.key)} onChange={(event) => {
+              const checked = event.target.checked;
               setDistinctNameConfirmations((current) => {
                 const next = new Set(current);
-                if (event.target.checked) next.add(candidate.key);
+                if (checked) next.add(candidate.key);
                 else next.delete(candidate.key);
                 return next;
               });
