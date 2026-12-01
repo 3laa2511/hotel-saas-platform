@@ -821,3 +821,13 @@ The remaining high-priority work is still:
 - Product-owner resolution of duplicate decision 0009 and missing 0115.
 
 No backend or production work is authorized until explicit approval.
+
+
+## 20. Company finance workspace access — 2026-12-01
+
+**Implementation commit:** `0ae02bf8587eec0c079c6d0084acdcea4840178f`  
+**CI:** [Run 46559620113 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46559620113).
+
+The cashier-shift preview now permits both property and company workspaces for users who already pass the folio module access check. Company finance users can review the currently selected property's shift without mixing sample payments across properties. Other workspace types remain blocked from cashier operations.
+
+This is a client-side workspace/access preview only. The backend must enforce the company/property scope, assigned-property permissions, cashier separation of duties and audit trail.
