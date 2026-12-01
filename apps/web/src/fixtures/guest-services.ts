@@ -15,7 +15,7 @@ export type GuestServiceRequest = {
   id: string; propertyId: string; reservationRef: string; guestName: string; roomLabel: string;
   service: string; priceType: "complimentary" | "requestOnly" | "subjectToConfirmation"; department: GuestServiceDepartment; priority: "normal" | "high" | "urgent"; status: GuestServiceStatus;
   channel: "guestPortal" | "frontDesk" | "phone"; minutesOpen: number; slaMinutes?: number;
-  assignee?: string | undefined; guestNote?: string; internalNote?: string; completionEvidence?: string; escalatedAt?: string;
+  assignee?: string | undefined; assigneeEmployeeId?: string; guestNote?: string; internalNote?: string; completionEvidence?: string; escalatedAt?: string;
   events: GuestServiceEvent[];
 };
 export const GUEST_SERVICE_CATALOG = [
