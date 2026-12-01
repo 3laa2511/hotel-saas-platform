@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
+import { calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, ratePlanCoversStay, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
 
 describe("rate plan governance and restrictions", () => {
   it("does not assume an approved price in the starter plan", () => {
@@ -27,6 +27,11 @@ describe("rate plan governance and restrictions", () => {
     expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 })).toEqual({ subtotalPiasters: 200000, nightlyRatesPiasters: [100000, 100000], errors: [] });
     expect(calculateRatePlanQuote({ ...plan, status: "draft" }, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("rate_plan_not_published");
   });
+  it("treats checkout as exclusive when checking effective rate-plan dates", () => {
+    const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-10" };
+    expect(ratePlanCoversStay(plan, "2026-12-09", "2026-12-11")).toBe(true);
+    expect(calculateRatePlanQuote(plan, { arrival: "2026-12-09", departure: "2026-12-11", adults: 2, children: 0, baseOccupancy: 2 }).errors).toEqual([]);
+  });
   it("requires explicit child policy and flags ambiguous calendar matches", () => {
     const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-31" };
     expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-11", adults: 2, children: 1, baseOccupancy: 2 }).errors).toContain("child_policy_not_configured");
@@ -39,6 +44,7 @@ describe("rate plan governance and restrictions", () => {
   it("requires an independent approver before publication", () => {
     const approved = { ...sampleRatePlan, status: "approved" as const, approvedBy: "financeDirector" };
     expect(canPublishRatePlan(approved, "revenueManager")).toBe(true);
+    expect(canPublishRatePlan(approved, "housekeepingManager")).toBe(false);
     expect(canPublishRatePlan(approved, "revenue.manager")).toBe(false);
     expect(canPublishRatePlan({ ...approved, approvedBy: approved.createdBy }, "financeDirector")).toBe(false);
   });

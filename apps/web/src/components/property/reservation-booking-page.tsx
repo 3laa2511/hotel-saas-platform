@@ -8,9 +8,9 @@ import { sampleBuildings, sampleRoomTypes } from "@/fixtures/property-catalog";
 import {
   countNights,
   findSampleAvailableRooms,
-  calculateRatePlanQuote,
   validatePayerDetails,
 } from "@/fixtures/reservation-simulation";
+import { calculateRatePlanQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
@@ -54,7 +54,7 @@ export function ReservationBookingPage() {
   const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
   const availableRooms = useMemo(() => searched ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
-  const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published");
+  const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
   const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
   const quote = selectedRatePlan ? calculateRatePlanQuote(selectedRatePlan, { arrival: checkIn, departure: checkOut, adults, children, baseOccupancy: roomType?.baseOccupancy ?? 1 }) : { subtotalPiasters: null, nightlyRatesPiasters: [], errors: matchingPlans.length > 1 ? ["multiple_published_rate_plans"] : ["published_rate_plan_not_found"] };
   const rate = quote.subtotalPiasters === null || nights < 1 ? null : quote.subtotalPiasters / 100 / nights;
@@ -113,7 +113,7 @@ export function ReservationBookingPage() {
       <PageHeader
         crumb={ar ? "الحجوزات" : "Reservations"}
         title={ar ? "إنشاء حجز — معاينة دورة الحجز" : "Create reservation — booking workflow preview"}
-        subtitle={ar ? "ابحث عن الإتاحة، راجع القيود والسعر التوضيحي، ثم اختر غرفة وراجع بيانات النزيل." : "Search availability, review illustrative restrictions and rates, select a room and review guest details."}
+        subtitle={ar ? "ابحث عن الإتاحة، وراجع خطة الأسعار المنشورة والقيود، ثم اختر غرفة وراجع بيانات النزيل." : "Search availability, review a published rate plan and its restrictions, then select a room and review guest details."}
         meta={<span className="rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground">{ar ? "محاكاة محلية" : "Local simulation"}</span>}
       />
 
@@ -205,7 +205,7 @@ export function ReservationBookingPage() {
             <p className="mt-3 text-xs text-muted-foreground">{ar ? "السداد في الإصدار الأول يتم لدى الاستقبال بوسائل الدفع المعتمدة؛ لا يوجد دفع إلكتروني عن بُعد هنا." : "In the initial release, payment is collected at reception using approved methods; remote online payment is not part of this flow."}</p>
           </div>
           <div className="mx-4 mb-4 rounded-lg border bg-muted/20 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "ملخص الإقامة والسعر التوضيحي" : "Stay & illustrative price summary"}</h3><span className="text-xs text-muted-foreground">{ar ? "غير نهائي" : "Not final"}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "ملخص الإقامة والسعر من خطة الأسعار" : "Stay & rate plan price summary"}</h3><span className="text-xs text-muted-foreground">{ar ? "غير نهائي" : "Not final"}</span></div>
             <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
               <Detail label={ar ? "الغرفة" : "Room"} value={selectedRoom.id + " · " + roomTypeLabel(selectedRoom.roomTypeId)} />
               <Detail label={ar ? "تواريخ الإقامة" : "Stay dates"} value={checkIn + " → " + checkOut} />
@@ -221,7 +221,7 @@ export function ReservationBookingPage() {
           </div>
           {draftReady && (
             <div role="status" className="border-t bg-muted/30 p-4">
-              <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{ar ? "اكتملت معاينة المسودة محليًا" : "Local draft preview is ready"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "تم تجميع بيانات النزيل والغرفة والتواريخ والسعر التوضيحي في حالة الواجهة فقط. لم يتم حفظ الحجز أو حجز الغرفة أو إرسال تأكيد." : "Guest, room, dates and sample price are assembled in UI state only. Nothing was persisted, no room was held and no confirmation was sent."}</p></div></div>
+              <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{ar ? "اكتملت معاينة المسودة محليًا" : "Local draft preview is ready"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "تم تجميع بيانات النزيل والغرفة والتواريخ وخطة الأسعار المنشورة في حالة الواجهة فقط. لم يتم حفظ الحجز أو حجز الغرفة أو إرسال تأكيد." : "Guest, room, dates and published preview rate plan are assembled in UI state only. Nothing was persisted, no room was held and no confirmation was sent."}</p></div></div>
             </div>
           )}
         </section>

@@ -58,6 +58,8 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   if (plan.depositPiasters !== null && (!Number.isInteger(plan.depositPiasters) || plan.depositPiasters < 0)) errors.push("invalid_deposit");
   for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
+  const occupancyKeys = (plan.occupancyRates ?? []).map((rule) => rule.occupancy);
+  if (new Set(occupancyKeys).size !== occupancyKeys.length) errors.push("duplicate_occupancy_rate");
   if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   return errors;
 }
@@ -67,7 +69,8 @@ export function canSubmitRatePlan(plan: RatePlanDraft): boolean {
 }
 
 export function canPublishRatePlan(plan: RatePlanDraft, actor: string): boolean {
-  return plan.status === "approved" && Boolean(plan.approvedBy) && plan.approvedBy !== plan.createdBy && actor !== plan.createdBy;
+  const authorizedPublishers = ["revenueManager", "financeDirector", "companyOwner", "headOfficeAdmin"];
+  return plan.status === "approved" && Boolean(plan.approvedBy) && plan.approvedBy !== plan.createdBy && actor !== plan.createdBy && authorizedPublishers.includes(actor);
 }
 
 export function evaluateRateRestrictions(input: {
@@ -144,7 +147,8 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
     minimumNights: plan.minimumNights, maximumNights: plan.maximumNights,
   });
   const nights = validNightCount(input.arrival, input.departure);
-  if (input.arrival < plan.validFrom || input.departure > plan.validTo) errors.push("outside_effective_dates");
+  const lastNight = nights > 0 ? new Date(Date.parse(input.departure + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10) : input.departure;
+  if (input.arrival < plan.validFrom || lastNight > plan.validTo) errors.push("outside_effective_dates");
   if (plan.status !== "published") errors.push("rate_plan_not_published");
   if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0) errors.push("invalid_guest_count");
   if (!Number.isInteger(input.baseOccupancy) || input.baseOccupancy < 1) errors.push("invalid_base_occupancy");
@@ -188,4 +192,12 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
   return uniqueErrors.length || nightlyRatesPiasters.length !== nights
     ? { subtotalPiasters: null, nightlyRatesPiasters, errors: uniqueErrors }
     : { subtotalPiasters: nightlyRatesPiasters.reduce((sum, value) => sum + value, 0), nightlyRatesPiasters, errors: [] };
+}
+
+/** Checkout is exclusive: a plan valid through the final occupied night may end on checkout-1. */
+export function ratePlanCoversStay(plan: RatePlanDraft, arrival: string, departure: string): boolean {
+  const nights = validNightCount(arrival, departure);
+  if (nights < 1) return false;
+  const lastNight = new Date(Date.parse(departure + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
+  return arrival >= plan.validFrom && lastNight <= plan.validTo;
 }

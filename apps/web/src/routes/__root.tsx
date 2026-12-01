@@ -151,11 +151,11 @@ function RootComponent() {
       <PreferencesProvider>
         <RatePlanPreviewProvider>
           <WorkspaceProvider properties={properties}>
-          <AppShell>
-            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
-          </AppShell>
-        </WorkspaceProvider>
+            <AppShell>
+              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+              <Outlet />
+            </AppShell>
+          </WorkspaceProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
     </QueryClientProvider>
