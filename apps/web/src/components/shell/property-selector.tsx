@@ -21,7 +21,7 @@ export function PropertySelector() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${t.topbar.propertyLabel}: ${property ? pick(property.name) : ""}`}
-        className="flex h-9 min-w-0 max-w-[13rem] cursor-pointer items-center gap-2 rounded-md border bg-card px-2.5 text-start text-sm shadow-xs transition-colors hover:bg-accent sm:max-w-[16rem]"
+        className="flex h-9 min-w-0 max-w-[min(13rem,42vw)] cursor-pointer items-center gap-1.5 rounded-md border bg-card px-2 text-start text-xs shadow-xs transition-colors hover:bg-accent sm:max-w-[16rem] sm:gap-2 sm:px-2.5 sm:text-sm"
       >
         <Building2 aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0 text-brand-ink" />
         <span className="min-w-0 flex-1 truncate font-medium">
