@@ -10,6 +10,7 @@ import { buildSampleFinanceReport, buildSampleOperationsReport } from "@/fixture
 import { buildSampleReservationMovementReport } from "@/fixtures/reservation-movement-report";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/reports")({
   head: () => moduleHead("reports"),
@@ -39,11 +40,12 @@ function Metric({ label, value, icon: Icon, detail }: {
 
 function ReportsPage() {
   const { t, locale } = usePreferences();
-  const { canAccess, workspace } = useWorkspace();
+  const { canAccess, workspace, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [fromDate, setFromDate] = useState("2026-11-30");
   const [toDate, setToDate] = useState("2026-12-03");
   if (!canAccess("reports")) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد تقارير تشغيلية تجريبية لهذا العقار" : "No sample operational reports for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "لن نعرض أرقام الإشغال أو التحصيل الخاصة بالعقار التجريبي في سياق عقار آخر." : "Pilot occupancy and collection figures are not displayed in another property context."}</p></div>;
 
   const operations = buildSampleOperationsReport();
   const finance = buildSampleFinanceReport();

@@ -1,3 +1,5 @@
+import { hasOperationalPreview } from "@/fixtures/properties";
+
 export type GuestServiceDepartment = "frontOffice" | "housekeeping" | "maintenance" | "foodBeverage" | "guestRelations";
 export type GuestServiceStatus = "submitted" | "acknowledged" | "inProgress" | "waitingForGuest" | "completed" | "declined" | "cancelled";
 export type GuestServiceEvent = { id: string; at: string; actor: string; action: string; visibility: "internal" | "guest" };
@@ -24,7 +26,8 @@ export const GUEST_SERVICE_TEAM = [
   { id: "guestRelations", label: { ar: "علاقات النزلاء", en: "Guest Relations" } },
 ] as const;
 export const GUEST_SERVICE_ASSIGNEES = ["Mona Hassan", "Omar Adel", "Salma Nabil", "Youssef Samir"] as const;
-export function createGuestServiceFixture(propertyId = "property-demo"): GuestServiceRequest[] {
+export function createGuestServiceFixture(propertyId = "demo-pilot-property"): GuestServiceRequest[] {
+  if (!hasOperationalPreview(propertyId)) return [];
   return [
     { id: "GS-26041", propertyId, reservationRef: "RSV-2041", guestName: "Mariam Hassan", roomLabel: "108", service: "Extra towels", department: "housekeeping", priority: "normal", status: "submitted", channel: "guestPortal", minutesOpen: 8, guestNote: "Two additional bath towels, please.", events: [{ id: "GS-26041-E1", at: "09:42", actor: "Guest portal", action: "Request submitted", visibility: "guest" }] },
     { id: "GS-26042", propertyId, reservationRef: "RSV-2042", guestName: "Ahmed Mahmoud", roomLabel: "204", service: "Airport transfer enquiry", department: "frontOffice", priority: "high", status: "acknowledged", channel: "frontDesk", minutesOpen: 42, assignee: "Mona Hassan", guestNote: "Please confirm available options.", events: [{ id: "GS-26042-E1", at: "10:05", actor: "Front desk", action: "Request received", visibility: "guest" }, { id: "GS-26042-E2", at: "10:12", actor: "Mona Hassan", action: "Acknowledged", visibility: "guest" }] },

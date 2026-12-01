@@ -14,6 +14,7 @@ import { calculateRatePlanQuote, ratePlanCoversStay } from "@/fixtures/revenue-m
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 function localDateOffset(days: number): string {
   const date = new Date();
@@ -52,7 +53,7 @@ export function ReservationBookingPage() {
 
   const nights = countNights(checkIn, checkOut);
   const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
-  const availableRooms = useMemo(() => searched ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children]);
+  const availableRooms = useMemo(() => searched && hasOperationalPreview(propertyId) ? findSampleAvailableRooms({ roomTypeId, checkIn, checkOut, adults, children }) : [], [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
   const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
   const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
@@ -75,6 +76,7 @@ export function ReservationBookingPage() {
     event.preventDefault();
     setSelectedRoomId("");
     setDraftReady(false);
+    if (!hasOperationalPreview(propertyId)) { setSearchError(ar ? "لا توجد بيانات مخزون غرف لهذا العقار في المعاينة بعد." : "No sample room inventory is configured for this property yet."); setSearched(false); return; }
     if (!checkIn || !checkOut || nights < 1) {
       setSearchError(ar ? "تأكد من أن تاريخ المغادرة بعد تاريخ الوصول." : "Departure must be later than arrival.");
       setSearched(false);
