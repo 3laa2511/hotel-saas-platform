@@ -16,6 +16,8 @@ describe("shared property and booking catalogue", () => {
     expect(catalog).not.toBeNull();
     expect(catalog?.roomTypes.map((room) => room.id)).toContain("RT-STD-K");
     expect(catalog?.units.every((unit) => catalog.roomTypes.some((room) => room.id === unit.categoryId))).toBe(true);
+    expect(catalog?.units.find((unit) => unit.id === "0101")?.maxOccupancy).toBe(2);
+    expect(catalog?.units.find((unit) => unit.id === "0101")?.roomTypeId).toBe("RT-STD-K");
     expect(catalog?.roomTypes.every((room) => room.sampleCount > 0)).toBe(true);
   });
 
