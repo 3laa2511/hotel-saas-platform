@@ -55,7 +55,10 @@ export function ReservationBookingPage() {
   const convertPublicRequest = (request: (typeof propertyRequests)[number]) => {
     const result = buildPublicBookingConversion({
       request, propertyId, currency: property?.currency ?? "",
-      reservations, roomStates, roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy })),
+      reservations,
+      roomStates: roomStates.filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable),
+      roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy })),
+      publishedRatePlanIds: ratePlans.filter((plan) => plan.propertyId === propertyId && plan.status === "published" && plan.roomTypeId === request.rooms?.[0]?.roomTypeId && Boolean(request.arrival && request.departure && ratePlanCoversStay(plan, request.arrival, request.departure))).map((plan) => plan.id),
     });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {
