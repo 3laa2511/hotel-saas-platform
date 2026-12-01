@@ -9,14 +9,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, getHousekeepingStateForTaskStatus, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/fixtures/housekeeping-operations";
+import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, getHousekeepingStateForTaskStatus, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/services/housekeeping";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
-import { hasOperationalPreview } from "@/fixtures/properties";
+import { hasOperationalPreview } from "@/services/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { getAssignablePropertyStaff } from "@/fixtures/staff-work";
-import { createMaintenanceWorkOrderFromHousekeepingDefect } from "@/fixtures/maintenance-operations";
+import { getAssignablePropertyStaff } from "@/services/staff";
+import { createMaintenanceWorkOrderFromHousekeepingDefect } from "@/services/maintenance";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
 const types: HousekeepingTaskType[] = ["departureClean", "stayover", "arrivalPrep", "deepClean", "inspection", "publicArea"];
