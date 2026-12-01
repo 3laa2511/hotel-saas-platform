@@ -73,3 +73,33 @@ This proposal still requires product approval. It must not be treated as an acce
 - No safe display-only substitution can fix the issue because the underlying amount scale is also hardcoded.
 - No exchange rates, conversion, new payment methods, or accounting rules were added.
 - Backend, database, and production work remain out of scope.
+
+
+## Approved policy and implementation progress
+
+The user approved the v1 policy recorded in `docs/decisions/0024-property-accounting-currency-v1.md`:
+
+- One accounting currency per property.
+- No foreign-currency tender or FX conversion in v1.
+- Portfolio totals stay separated by currency.
+- Currency precision comes from supported ISO currency metadata.
+- Folios snapshot currency; new postings are blocked if the folio snapshot differs from the current property currency.
+- Pilot remains EGP.
+
+Frontend implementation now includes:
+
+- `apps/web/src/fixtures/money.ts`: supported-currency metadata, precision-aware decimal parsing, minor-unit formatting and input formatting.
+- Rate-plan drafts use the active property's currency; unsupported currency and invalid precision are rejected.
+- Booking quotes reject rate plans whose currency differs from the selected property's currency; quote display uses the selected property's currency and precision.
+- Tax/fee policy stores the property currency, parses fixed charges in that currency's minor units, and rejects a policy whose currency differs from the property currency.
+- Folios snapshot their currency when created. Cashier entry uses the folio currency and blocks new entries when the folio currency no longer matches the property currency.
+- Cashier shift input precision and display use the property currency and reject opening when existing folios carry a different currency.
+- Finance reports retain their source currency and hide totals when it differs from the selected property's currency.
+
+### Remaining currency work before backend readiness
+
+- Legacy internal field names still include `Piasters` in some models, although the shared UI parser/formatter now treats their integer values as generic minor units. Rename those fields consistently before publishing DTO contracts.
+- Maintenance work-order cost samples and any additional cost/expense screens still need an explicit source currency and currency-safe reporting treatment.
+- Property currency changes need a guided closeout/migration flow for existing rate plans, charge policies, folios and cashier shifts; current preview blocks new folio postings but does not implement a migration.
+- Currency registry scope and ISO metadata should be reviewed before broad commercial use.
+- No FX, cross-currency payment, live accounting posting, backend schema or production migration was introduced.
