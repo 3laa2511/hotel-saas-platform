@@ -79,6 +79,10 @@ describe("group reservation draft", () => {
     }
     source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, roomTypeId: "STD" } };
     expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
+    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, subtotalPiasters: 70000 }, quotedAmountMinor: 70000 };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
+    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, nightlyRates: [{ date: "2026-12-11", amountPiasters: 30000 }, { date: "2026-12-12", amountPiasters: 30000 }] } };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
   });
   it("retains a selected guest-profile reference independently from the payer", () => {
     const source = draft();

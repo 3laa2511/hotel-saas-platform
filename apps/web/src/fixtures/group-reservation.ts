@@ -75,7 +75,13 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
     if (room.currency && !/^[A-Z]{3}$/.test(room.currency)) return { ok: false, reason: "invalidQuote" };
     if (room.rateSnapshot) {
       const snapshot = room.rateSnapshot;
-      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || snapshot.nightlyRates.length !== countNights(input.arrival, input.departure) || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0)) return { ok: false, reason: "invalidQuote" };
+      const expectedNights = countNights(input.arrival, input.departure);
+      const arrivalEpoch = Date.parse(input.arrival + "T00:00:00Z");
+      const nightlyTotal = snapshot.nightlyRates.reduce((sum, night) => sum + night.amountPiasters, 0);
+      const nightlyDatesMatch = snapshot.nightlyRates.every((night, index) =>
+        night.date === new Date(arrivalEpoch + index * 86_400_000).toISOString().slice(0, 10),
+      );
+      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.version !== 1 || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || !Number.isInteger(snapshot.baseOccupancy) || snapshot.baseOccupancy < 1 || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || snapshot.nightlyRates.length !== expectedNights || !nightlyDatesMatch || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0) || nightlyTotal !== snapshot.subtotalPiasters) return { ok: false, reason: "invalidQuote" };
     }
     guestCount += room.adults + room.children;
   }
