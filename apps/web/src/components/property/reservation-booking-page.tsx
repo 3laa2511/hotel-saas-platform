@@ -7,24 +7,24 @@ import { GroupReservationBuilder } from "@/components/property/group-reservation
 import { PermissionDenied } from "@/components/states";
 import { buildBookingCatalog } from "@/services/booking-catalog";
 import {
+  buildPublicBookingConversion,
+  calculateRatePlanQuote,
   countNights,
+  getCurrencyMetadata,
+  listPropertyStayRequests,
+  ratePlanCoversStay,
   validatePayerDetails,
-} from "@/fixtures/reservation-simulation";
-import { calculateRatePlanQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
-import { getCurrencyMetadata } from "@/fixtures/money";
+} from "@/services/reservation-booking";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
-import { hasOperationalPreview } from "@/fixtures/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
-import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
-import { buildPublicBookingConversion } from "@/fixtures/booking-request-conversion";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
-import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates } from "@/fixtures/stay-operations";
+import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, hasOperationalPreview, mapPhysicalUnitsToStayRoomStates } from "@/services/room-operations";
 
 function localDateOffset(days: number): string {
   const date = new Date();
