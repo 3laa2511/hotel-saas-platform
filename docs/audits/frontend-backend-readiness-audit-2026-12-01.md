@@ -1,0 +1,92 @@
+# Frontend-to-Backend Readiness Audit — 2026-12-01
+
+Repository: 3laa2511/hotel-saas-platform  
+Branch: feat/mvp-foundation  
+Reviewed head: 90b3b40051b52e7537206936d0c9a89890c0a5f5
+
+Scope: frontend routes, providers, fixtures, services, P0 implementation work order, and master roadmap. This is a frontend-only review. No backend, database, authentication, payment gateway, production data, merge, or deployment was introduced.
+
+## 1. Existing foundations
+
+- Role-aware workspace previews for platform, company/head office, property, employee, guest, and owner/investor.
+- P0 route foundations for administration, company lifecycle, portfolio, organization structure, people/access, property setup, accommodation setup, rooms, reservations, front desk, folios, housekeeping, maintenance, guest services, and reports.
+- Arabic/English foundations, RTL/LTR support, responsive shell components, reusable loading/empty/error/permission states, and shared navigation.
+- Typed preview providers for rate plans, booking requests, folios, room operations, and workspace context.
+- A documented services seam: screens should consume typed services; services may adapt fixtures now and later switch to APIs without rewriting screens.
+- Booking catalogue checks configured physical inventory and room readiness before listing bookable room categories.
+- Public booking only lists published rate plans matching property, room type, and stay dates.
+- Folio preview models charge lines, partial payments, split tender, third-party payer attribution, and pending bank-transfer verification without claiming live collection.
+
+These are foundations, not a complete operational hotel system. The P0 work order remains in progress. Browser end-to-end verification has not been completed.
+
+## 2. Current cross-screen data connections
+
+| Data | Shared source | Consumers | Boundary |
+| --- | --- | --- | --- |
+| Active property and role preview | Workspace provider | Shell and role-aware screens | Preview only; not authentication or authorization |
+| Published rate plans | Rate-plan preview provider | Revenue management and public booking | In-memory |
+| Bookable room catalogue | Booking catalog service | Public booking | Fixture-backed; not transactional availability |
+| Booking inquiries | Booking-request preview provider | Booking and reservation preview | Request only, not a confirmed reservation |
+| Folios and payments | Folio preview provider | Folio/cashiering screens | Preview ledger; no posting or collection |
+| Room operational status | Room-operations preview provider | Room/readiness/housekeeping surfaces | Not yet the same state store as accommodation setup |
+| Property tax/fee policy | Property charge-policy preview provider (added in this slice) | Revenue management and booking quote | In-memory only |
+
+## 3. Confirmed gaps before backend implementation
+
+### P0 — shared data and domain ownership
+
+1. Accommodation setup keeps buildings, categories, and units in page-local state. Those edits do not yet feed the booking catalogue, room register, housekeeping, or maintenance. One property-scoped accommodation source/service is required.
+2. Public booking creates a preview inquiry/request only. It does not create an inventory hold, confirmed reservation, physical-unit allocation, or stay. The internal workflow must distinguish inquiry, request, hold, confirmed reservation, and stay.
+3. Room state is fragmented. Physical-unit setup, room operations, housekeeping, maintenance, and booking availability need one room identity and explicit state-transition model. Occupancy, housekeeping, maintenance, and sellable inventory remain separate dimensions.
+4. Reservation-to-folio linkage is incomplete. Booking requests/reservations do not yet generate a linked guest folio or room-charge schedule.
+5. Guest extras and guest-service requests are not yet linked to a shared service catalogue, property enablement, capacity/schedule/pricing rules, fulfilment, and folio charge.
+
+### P0 — property configuration and commercial correctness
+
+6. Property master settings are fragmented across property profile, active workspace, accommodation setup, revenue management, booking catalogue, and finance preview.
+7. Currency requires an explicit decision. The quote model currently uses EGP, while property setup exposes an editable accounting currency. Either constrain the pilot to EGP with validation or define supported multi-currency behavior before API contracts. Never calculate in a different currency from the property's configured currency.
+8. Rate plans contain a fixed deposit amount or an unset value. The complete deposit lifecycle still needs approved rules for due timing, due date, partial collection, balance due, and non-payment. Do not infer a schedule.
+9. Tax/fee configuration is now editable and shared with booking quotes, but remains volatile and resets on reload. It distinguishes unconfigured from explicitly configured empty lists. No statutory percentage, tax applicability, or service fee is prefilled.
+10. Revenue management remains partial: promotions, packages, corporate/contract rates, channel restrictions, forecasting, and richer supplement/child-policy management remain gaps or later phases.
+
+### P0 — operational and enterprise journeys
+
+11. Company/portfolio, departments, people/access, and property setup need shared entity relationships and identifiers. Page-local demo records are not enough.
+12. Front desk needs one reservation/stay state machine covering arrival, verification, room assignment, check-in, in-house, room move, extension, check-out, and room release.
+13. Folio and cashiering need one preview transaction flow for charges, adjustments, payment attempts, verified transfers, refunds, cashier shifts, drawer movements, and closeout. Pending transfer is not collected money; payment is not checkout.
+14. Reports must derive KPIs from the same domain records as operations, not unrelated hardcoded sample values.
+
+### Cross-cutting
+
+15. Service-layer coverage is small relative to the module count. Implemented workflows need typed service/query boundaries instead of screen-to-fixture imports or isolated component state.
+16. Preview providers are in-memory and lose changes on reload. Keep preview provenance explicit; do not silently add browser storage as a substitute for the future source of truth.
+17. API contracts are not yet a complete integration baseline. Define DTOs, IDs, property/department scope, pagination/filter/sort, error format, concurrency/idempotency, audit metadata, and lifecycle transitions per vertical slice.
+18. CI currently checks lint, typecheck, unit tests, and production build. It does not prove complete browser journeys or responsive visual correctness.
+
+## 4. Required frontend completion order
+
+1. Property master data and accommodation inventory: one shared property configuration, building/category/physical-unit source, room identity, capacity, amenities, and operational status. Connect setup, room register, housekeeping, maintenance, and booking catalogue.
+2. Reservation lifecycle: one request-to-reservation preview workflow with explicit review, hold, confirmation, modification, cancellation, source, guest party, payer, and room allocation.
+3. Stay/front desk lifecycle: link reservations to stays, arrivals, check-in/out, room moves, extensions, readiness, and release.
+4. Guest folio/cashiering: link folio to stay; preview room-night and completed-service charges; support partial/split tender and third-party payers; connect cashier shifts.
+5. Property commercial settings: currency/timezone/business day, taxes/fees, rate plans, cancellation/deposit terms, and quote display. Require explicit configuration for every commercial value.
+6. Guest services fulfilment: shared property service catalogue and flow from request to queue, assignment, completion, and folio charge where applicable.
+7. Company, people, access, and approvals: shared company/property/department/employee/account/role entities, scoped memberships, approval policies, and audit history.
+8. Reports/dashboards: derive KPIs from shared service/query models and show sample/preview provenance.
+9. API contract/adapters: versioned request/response schemas and contract tests for each vertical slice; fixture and API adapters behind the same service interfaces.
+10. Browser acceptance: automated end-to-end journeys plus manual responsive and RTL/LTR review.
+
+## 5. Backend handoff gate
+
+Do not begin backend implementation for a vertical slice until the frontend has a demonstrable happy path and important failure/empty/loading/permission states; one shared domain model and stable identifiers across affected screens; documented state transitions and invariants; typed service interfaces with fixture adapters; validated forms and money/date/currency handling; domain and cross-screen tests; and a reviewed API contract that can replace the fixture adapter without rewriting the UI.
+
+Passing lint/typecheck/unit tests/build alone is not sufficient to declare frontend readiness.
+
+## 6. Changes in this review slice
+
+- Added a property-scoped tax/fee policy preview provider.
+- Added a Revenue Management editor with explicit Not configured versus Configured states. A configured empty list explicitly means no tax or no fee.
+- Connected the same policy to the public booking quote calculator.
+- Booking displays a total only when selected room plans and all required tax/fee/deposit/cancellation inputs are complete.
+- No tax percentage, fee amount, deposit schedule, or live price was invented.
+- No backend, database, authentication, payment gateway, merge, or production deployment was added.
