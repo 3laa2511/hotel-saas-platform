@@ -6,8 +6,8 @@ function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservation
     propertyId: "property-1", groupName: "Conference Team", arrival: "2026-12-10", departure: "2026-12-12",
     contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", source: "corporate",
     rooms: [
-      { roomTypeId: "STD", adults: 2, children: 0, assignedGuestIds: ["guest-1", "guest-2"], payerScope: "room", payerId: "company-1", payerName: "Conference Ltd", payerContact: "accounts@example.com", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
-      { roomTypeId: "DLX", adults: 1, children: 1, assignedGuestIds: ["guest-3"], payerScope: "room", payerId: "guest-3" },
+      { roomTypeId: "STD", adults: 2, children: 0, assignedGuests: [{ draftId: "guest-1", displayName: "Guest One", occupantType: "adult" }, { draftId: "guest-2", displayName: "Guest Two", occupantType: "adult" }], payerScope: "room", payerId: "company-1", payerName: "Conference Ltd", payerContact: "accounts@example.com", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
+      { roomTypeId: "DLX", adults: 1, children: 1, assignedGuests: [{ draftId: "guest-3", displayName: "Guest Three", occupantType: "adult" }, { draftId: "guest-4", displayName: "Guest Four", occupantType: "child" }], payerScope: "room", payerId: "guest-3" },
     ],
     ...overrides,
   };
@@ -24,6 +24,8 @@ describe("group reservation draft", () => {
       expect(result.draft.rooms[0]?.payerName).toBe("Conference Ltd");
       expect(result.draft.rooms[0]?.payerContact).toBe("accounts@example.com");
       expect(result.draft.rooms[1]?.payerId).toBe("guest-3");
+      expect(result.draft.rooms[0]?.assignedGuests[0]?.displayName).toBe("Guest One");
+      expect(result.draft.rooms[1]?.assignedGuests[1]?.occupantType).toBe("child");
     }
   });
   it("rejects missing property/group/contact details and invalid dates", () => {
@@ -32,9 +34,13 @@ describe("group reservation draft", () => {
   });
   it("rejects empty groups, invalid occupancy and duplicate guest assignment", () => {
     expect(buildGroupReservationDraft(draft({ rooms: [] }))).toEqual({ ok: false, reason: "emptyGroup" });
-    expect(buildGroupReservationDraft(draft({ rooms: [{ roomTypeId: "STD", adults: 0, children: 0, assignedGuestIds: [], payerScope: "room", payerId: "x" }] }))).toEqual({ ok: false, reason: "invalidOccupancy" });
-    const duplicate = draft().rooms.map((room) => ({ ...room, assignedGuestIds: ["guest-1"] }));
+    expect(buildGroupReservationDraft(draft({ rooms: [{ roomTypeId: "STD", adults: 0, children: 0, assignedGuests: [], payerScope: "room", payerId: "x" }] }))).toEqual({ ok: false, reason: "invalidOccupancy" });
+    const duplicate = draft().rooms.map((room) => ({ ...room, assignedGuests: [{ draftId: "guest-1", displayName: "Guest One", occupantType: "adult" }] }));
     expect(buildGroupReservationDraft(draft({ rooms: duplicate }))).toEqual({ ok: false, reason: "duplicateGuest" });
+    const missingName = draft().rooms.map((room, index) => index === 0
+      ? { ...room, assignedGuests: room.assignedGuests.map((guest, guestIndex) => guestIndex === 0 ? { ...guest, displayName: " " } : guest) }
+      : room);
+    expect(buildGroupReservationDraft(draft({ rooms: missingName }))).toEqual({ ok: false, reason: "missingGuestDetails" });
   });
   it("requires payer responsibility and rejects invalid monetary snapshots", () => {
     const noPayer = draft().rooms.map((room) => ({ ...room, payerId: " " }));
@@ -52,9 +58,9 @@ describe("group reservation draft", () => {
   });
   it("does not mutate the caller's room or guest arrays", () => {
     const source = draft();
-    const original = [...source.rooms[0]!.assignedGuestIds];
+    const original = source.rooms[0]!.assignedGuests.map((guest) => ({ ...guest }));
     const result = buildGroupReservationDraft(source);
     expect(result.ok).toBe(true);
-    expect(source.rooms[0]!.assignedGuestIds).toEqual(original);
+    expect(source.rooms[0]!.assignedGuests).toEqual(original);
   });
 });
