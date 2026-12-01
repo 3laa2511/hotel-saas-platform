@@ -21,6 +21,14 @@ function AccessPage() {
   const [fullName, setFullName] = useState("");
   const [bookingRef, setBookingRef] = useState("");
   const [notice, setNotice] = useState("");
+  const [staffMode, setStaffMode] = useState<"signin" | "invitation">("signin");
+  const [companyMode, setCompanyMode] = useState<"signin" | "request">("signin");
+  const [inviteToken, setInviteToken] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [companyOwner, setCompanyOwner] = useState("");
+  const [companyContact, setCompanyContact] = useState("");
+  const [firstProperty, setFirstProperty] = useState("");
+  const [propertyCount, setPropertyCount] = useState("1");
   const copy = {
     title: ar ? "أهلاً بك في عالم ضيافتنا" : "Welcome to your stay",
     subtitle: ar ? "ادخل إلى حسابك أو تابع حجزك، أو انتقل إلى بوابة فريق العمل." : "Sign in, manage a booking, or continue to the team workspace.",
@@ -38,6 +46,14 @@ function AccessPage() {
   };
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (audience === "staff" && staffMode === "invitation") {
+      if (!inviteToken.trim() || !fullName.trim() || !identifier.trim() || password.length < 10) { setNotice(ar ? "أكمل رمز الدعوة والاسم والبريد وكلمة مرور لا تقل عن 10 أحرف." : "Enter the invitation token, name, email and a password of at least 10 characters."); return; }
+      setNotice(ar ? "معاينة قبول دعوة فقط: لم يتم التحقق من الرمز أو إنشاء حساب. في النظام الفعلي ستُفحص صلاحية الدعوة ونطاقها وانتهاؤها واستخدامها السابق." : "Invitation acceptance preview only: the token was not validated and no account was created. The live flow must validate expiry, scope, revocation and single use."); return;
+    }
+    if (audience === "company" && companyMode === "request") {
+      if (!companyName.trim() || !companyOwner.trim() || !companyContact.trim() || !firstProperty.trim()) { setNotice(ar ? "أكمل بيانات الشركة والمسؤول ووسيلة التواصل وأول منشأة." : "Complete company, owner, contact and first-property details."); return; }
+      setNotice(ar ? "تم تجهيز طلب اعتماد توضيحي بحالة قيد المراجعة. لم تُنشأ شركة أو صلاحية مسؤول." : "Demo onboarding request prepared as pending review. No company or administrator privileges were created."); return;
+    }
     if (audience === "guest" && guestMode === "booking") {
       setNotice(ar ? "هذه معاينة فقط. في النسخة المتصلة سيتم التحقق من رقم الحجز وعامل تحقق إضافي دون كشف بيانات الحجز." : "Preview only. In the connected product, the booking reference and an additional verification factor will be checked without exposing booking details.");
       return;
@@ -97,6 +113,30 @@ function AccessPage() {
             </form>
             <p className="mt-4 text-xs leading-6 text-muted-foreground">{copy.guestNote}</p>
           </>
+        ) : audience === "staff" && staffMode === "invitation" ? (
+          <>
+            <div className="mt-4 flex gap-2"><button type="button" onClick={() => { setStaffMode("signin"); setNotice(""); }} className="rounded-full border px-3 py-1.5 text-xs">{ar ? "العودة لتسجيل الدخول" : "Back to sign in"}</button></div>
+            <form className="mt-5 space-y-4" onSubmit={submit}>
+              <label className="block space-y-1.5 text-sm"><span>{ar ? "رمز الدعوة" : "Invitation token"}</span><input required value={inviteToken} onChange={(e) => setInviteToken(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" autoComplete="one-time-code" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{copy.name}</span><input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" autoComplete="name" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{copy.email}</span><input required value={identifier} onChange={(e) => setIdentifier(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" autoComplete="email" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{ar ? "إنشاء كلمة مرور (10 أحرف على الأقل)" : "Create password (10+ characters)"}</span><input required minLength={10} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" autoComplete="new-password" /></label>
+              <button type="submit" className="h-11 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{ar ? "قبول الدعوة" : "Accept invitation"}</button>
+            </form>
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">{ar ? "الدعوة المفترضة مرتبطة بشركة وعقار وقسم ودور محدد، لمرة واحدة وبمدة صلاحية. لا تمنح صلاحية مدير المنصة." : "An invitation is scoped to a company, property, department and role; it is single-use and expires. It cannot grant platform-admin access."}</p>
+          </>
+        ) : audience === "company" && companyMode === "request" ? (
+          <>
+            <div className="mt-4"><button type="button" onClick={() => { setCompanyMode("signin"); setNotice(""); }} className="rounded-full border px-3 py-1.5 text-xs">{ar ? "العودة لتسجيل الدخول" : "Back to sign in"}</button></div>
+            <form className="mt-5 space-y-4" onSubmit={submit}>
+              <label className="block space-y-1.5 text-sm"><span>{ar ? "اسم الشركة / المجموعة" : "Company / group name"}</span><input required value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{ar ? "اسم المالك أو المسؤول المقترح" : "Owner / proposed administrator"}</span><input required value={companyOwner} onChange={(e) => setCompanyOwner(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label>
+              <label className="block space-y-1.5 text-sm"><span>{ar ? "بريد أو هاتف للتواصل" : "Contact email or phone"}</span><input required value={companyContact} onChange={(e) => setCompanyContact(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label>
+              <div className="grid grid-cols-2 gap-3"><label className="block space-y-1.5 text-sm"><span>{ar ? "عدد المنشآت" : "Property count"}</span><input required type="number" min="1" max="500" value={propertyCount} onChange={(e) => setPropertyCount(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label><label className="block space-y-1.5 text-sm"><span>{ar ? "أول منشأة" : "First property"}</span><input required value={firstProperty} onChange={(e) => setFirstProperty(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label></div>
+              <button type="submit" className="h-11 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{ar ? "إرسال طلب الاعتماد" : "Submit approval request"}</button>
+            </form>
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">{ar ? "الطلب لا ينشئ شركة أو حسابًا بصلاحيات إدارية. المنصة تتحقق من الشركة وتعيّن المسؤول الأول بعد الموافقة." : "The request does not create a company or privileged account. Platform verification and approval must precede initial-admin provisioning."}</p>
+          </>
         ) : (
           <>
             <form className="mt-5 space-y-4" onSubmit={submit}>
@@ -105,6 +145,8 @@ function AccessPage() {
               <button type="submit" className="h-11 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">{copy.signIn}</button>
             </form>
             <div className="mt-4 rounded-lg bg-muted/60 p-3 text-xs leading-6 text-muted-foreground">{audience === "staff" ? copy.invitation : copy.companyNote}</div>
+            {audience === "staff" && <button type="button" onClick={() => { setStaffMode("invitation"); setNotice(""); }} className="text-xs font-medium text-primary hover:underline">{ar ? "لديك دعوة؟ قبول دعوة الموظف" : "Have an invitation? Accept staff invitation"}</button>}
+            {audience === "company" && <button type="button" onClick={() => { setCompanyMode("request"); setNotice(""); }} className="text-xs font-medium text-primary hover:underline">{ar ? "تقديم طلب انضمام شركة / مجموعة فنادق" : "Request company / hotel-group onboarding"}</button>}
           </>
         )}
         {notice && <p role="status" className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm leading-6">{notice}</p>}
