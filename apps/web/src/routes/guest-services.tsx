@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BellRing, CheckCircle2, Clock3, Plus, Search, Send } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
+import { GuestComplaintsPanel } from "@/components/property/guest-complaints-panel";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ function GuestServicesPage() {
       <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(requests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger></TabsList>
+      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger></TabsList>
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
@@ -107,6 +108,7 @@ function GuestServicesPage() {
         </div>
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice}/></TabsContent>
+      <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole}/></TabsContent>
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
   </div>;
