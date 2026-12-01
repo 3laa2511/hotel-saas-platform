@@ -583,3 +583,16 @@ This is the first targeted service-boundary migration, not proof that the entire
 - CI run `46717583019` passed Lint, Typecheck, Unit Tests and Production Build on code commit `dc9074d2196734a37812120d6e4e52f304bc0a4e`.
 
 **Remaining limitation:** state is still in-memory preview data; no persistence, authenticated server authorization, payment-provider/bank reconciliation, double-entry ledger, receipt numbering, or real refund/void integration exists. Folio split-bill allocation across multiple guests remains undecided and is intentionally not implemented.
+
+
+### Folio room-night and fulfilled-service posting — 2026-12-01
+
+- Added service-level room-night posting that reads only the reservation's immutable rateSnapshot; it does not look up or recalculate from the current mutable rate plan. The snapshot must match the reservation room type and stay dates, and its property/currency must match the folio.
+- A room-night charge is created per assigned physical unit for the selected [arrival, departure) night, using the captured nightly amount in integer minor units. Missing snapshots, unquoted dates, ineligible stay states, unassigned units and duplicate source references are rejected.
+- Added a folio UI action to select a quoted night and post all assigned room units. The folio receives distinct source references per reservation/night/unit, and an event entry records the local preview action.
+- Connected completed guest-service requests to the folio screen by exact property and reservation reference. A charge requires completion, a non-complimentary service, a positive currency-precision amount and an explicit operator confirmation that the price is approved. Duplicate service source references are rejected.
+- Added one clearly marked sample completed laundry request linked to the sample reservation so the end-to-end preview is exercisable without inventing a live price; the operator must still enter and confirm the approved amount.
+- Added regression tests for historical nightly rate use, per-unit posting, missing/mismatched snapshots, currency mismatch, unquoted dates, duplicate room-night posting, exact reservation linkage, incomplete services and price approval.
+- GitHub Actions run 46723778128 passed Lint, Typecheck, Unit Tests and Production Build on code commit ddd304990cdc3ef6ab4e049813b346dcfcaca5d3.
+
+**Remaining limitation:** all changes remain in-memory preview behavior. There is no backend persistence, server authorization, transactional idempotency/concurrency control, accounting ledger, tax/fee computation, invoice/receipt issuance or automatic nightly posting. Manual reservation creation still needs explicit rate-plan selection before it can have a valid snapshot.

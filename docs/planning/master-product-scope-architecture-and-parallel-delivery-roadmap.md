@@ -718,3 +718,12 @@ A shared typed quote-capture service now creates a versioned, serializable rate 
 The guest folio/cashiering screen now calls a typed service for property-scoped folio reads, totals, payment draft validation, manual charge construction, and guarded payment transitions. Split-tender rows, third-party payer attribution, pending transfer references, manual discount reasons, duplicate manual source protection, and refund/void reason rules are covered by unit tests. CI run `46717583019` passed all four frontend checks.
 
 This is still a local in-memory preview, not a financial system. Backend persistence and authorization, provider/bank reconciliation, immutable ledger postings and reversal entries, receipt/shift reconciliation, and multi-guest split-bill semantics remain open. No automatic folio close or bank verification has been introduced.
+
+
+### Implemented closure checkpoint — room-night and fulfilled-service folio posting (2026-12-01)
+
+Folio cashiering now exposes explicit posting actions for room nights and completed guest services. Room-night amounts come only from the reservation's stored historical rate snapshot, with one charge per assigned physical unit and stable reservation/date/unit source references. The selected date must exist in the snapshot and the folio must match the snapshot property and currency. Duplicate source references, missing snapshots, unquoted dates and invalid stay/unit combinations are blocked.
+
+Completed ancillary services are filtered to the exact active property and reservation. The cashier must enter the approved amount and explicitly confirm its approval; complimentary, incomplete, mismatched and already-posted services are rejected. Both posting paths append folio event history and remain local preview actions. GitHub Actions run 46723778128 passed Lint, Typecheck, Unit Tests and Production Build.
+
+**Remaining limitation:** no persistence, backend authorization, database uniqueness/transactional posting, accounting ledger, tax/fee policy, invoice/receipt numbering or automatic night close exists. Reservations created without a valid rate snapshot cannot post room nights; direct manual rate-plan selection remains an open frontend gap.
