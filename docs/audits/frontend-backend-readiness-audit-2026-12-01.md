@@ -153,3 +153,15 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Added regression cases for duplicate conversion, unavailable dates, category capacity mismatch, physical-unit capacity mismatch, and successful exact-unit allocation. Removed a duplicate accommodation-adapter test.
 - GitHub Actions run 46580806400 completed successfully on commit 5f886b272a48ef05bc041dc8df82e1a7b6c4ea1d: lint, typecheck, unit tests, and production build passed.
 - Limitations remain: one room per request; no atomic DB transaction/idempotency or concurrent inventory lock; payer identity is not collected on the public request (guest is only a provisional preview payer); no folio creation or payment capture is triggered by conversion.
+
+
+## Progress update — reservation-to-folio preview linkage
+
+- Added a blank guest folio for each reservation in the pilot stay-operations preview when no folio already exists for that reservation.
+- Newly created reservations now receive a stable preview folio reference (folioId) and an empty folio record linked by reservation ID and property ID.
+- Existing sample folios remain intact; missing sample folios are initialized without overwriting existing charges, payments, or events.
+- The reservation detail shows a link to the guest-folio workspace when a matching folio exists.
+- The folio opens with no invented room-night charges, service charges, taxes, fees, deposits, discounts, or payments. Those require configured commercial rules and actual service/room-night posting events.
+- Folio creation is scoped to the pilot property. This remains in-memory preview and does not create a database record or a financial posting.
+- GitHub Actions run 46581241554 completed successfully on commit 152f68f038a7dfa1c48f01937e756699d068fd3a: lint, typecheck, unit tests, and production build passed.
+- Remaining: ensure the folio workspace opens the exact selected folio (rather than defaulting to the first folio); link stay night posting and fulfilled guest services to folio charges; define folio lifecycle/close/reopen and balance/settlement rules; add browser E2E across request → reservation → folio → check-in/out.
