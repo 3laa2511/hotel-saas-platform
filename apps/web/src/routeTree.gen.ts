@@ -9,8 +9,8 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AccessRouteImport } from './routes/access'
 import { Route as BookRouteImport } from './routes/book'
-import { Route as AccessRouteImport } from './routes/access'\nimport { Route as AccessRouteImport } from './routes/access'\nimport { Route as BookRouteImport } from './routes/book'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as AccommodationSetupRouteImport } from './routes/accommodation-setup'
