@@ -50,7 +50,7 @@ export function CashierShiftPage() {
   ], [cashDrops, cashPayouts]);
 
   if (!canAccess("folios")) return <div className="panel p-6"><PermissionDenied /></div>;
-  if (workspace !== "property") return <div className="panel p-6">{ar ? "اختر مساحة الفندق لمراجعة وردية الخزينة." : "Select the property workspace to review the cashier shift."}</div>;
+  if (!["property", "company"].includes(workspace)) return <div className="panel p-6">{ar ? "اختر مساحة الفندق أو الإدارة المركزية وحدد الفندق لمراجعة وردية الخزينة." : "Select the property or company workspace and an active property to review the cashier shift."}</div>;
 
   function openShift() {
     if (openingPiasters === null || openingPiasters < 0) { setNotice(ar ? "أدخل رصيدًا افتتاحيًا صحيحًا." : "Enter a valid opening float."); return; }
