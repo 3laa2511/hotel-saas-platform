@@ -22,6 +22,7 @@ import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy
 import { PropertyAccommodationPreviewProvider } from "@/providers/property-accommodation-preview-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
+import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
@@ -159,6 +160,7 @@ function RootComponent() {
           <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
+            <StaffWorkPreviewProvider>
             <RoomOperationsPreviewProvider>
               <WorkspaceProvider properties={properties}>
             <AppShell>
@@ -167,6 +169,7 @@ function RootComponent() {
             </AppShell>
           </WorkspaceProvider>
             </RoomOperationsPreviewProvider>
+            </StaffWorkPreviewProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
           </PropertyAccommodationPreviewProvider>
