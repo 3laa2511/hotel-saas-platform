@@ -545,7 +545,8 @@ Once those bounded conditions pass and the user explicitly approves the transiti
 
 ## 24. Physical room inventory verification and condition workflow update
 
-**Implementation commit:** pending CI verification on this branch.
+**Implementation commit:** `3583a5c6b8be6cf61f2ea80f3349fc1bce05fd41`  
+**CI:** [Run 120 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46552228788) — lint, TypeScript typecheck, 19 test files / 91 tests, and production build passed.
 
 The /rooms preview now includes a physical inventory and condition-assessment workflow aligned with decisions 0116–0118:
 - A typed sample catalogue separates durable assets, consumables, reusable linen, fixed building fixtures and room capabilities, with one authoritative owning domain per item.
