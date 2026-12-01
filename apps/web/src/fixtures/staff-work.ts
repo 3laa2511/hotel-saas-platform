@@ -1,5 +1,5 @@
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
-import { createPeopleAccessFixture } from "@/fixtures/people-access";
+import { createPeopleAccessFixture, type AccountStatus, type EmploymentStatus } from "@/fixtures/people-access";
 
 export type StaffDepartmentId = "PILOT-FRONT" | "PILOT-HK" | "PILOT-ENG" | "PILOT-FNB" | "PILOT-GUEST";
 export type StaffTaskPriority = "urgent" | "high" | "normal" | "low";
@@ -7,8 +7,8 @@ export type StaffTaskStatus = "assigned" | "accepted" | "inProgress" | "blocked"
 export interface PropertyStaffMember {
   employeeId: string; accountId: string; email: string; name: { ar: string; en: string };
   jobTitle: { ar: string; en: string }; role: "frontDesk" | "housekeeping" | "housekeepingManager" | "maintenance" | "foodBeverageStaff" | "guestRelations";
-  propertyId: string; departmentId: StaffDepartmentId; employmentStatus: "active" | "onLeave" | "suspended" | "ended";
-  accountStatus: "active" | "invited" | "suspended" | "revoked";
+  propertyId: string; departmentId: StaffDepartmentId; employmentStatus: EmploymentStatus;
+  accountStatus: AccountStatus;
 }
 export interface StaffTaskEvent { id: string; action: string; actorEmployeeId: string; at: string; note?: string; }
 export interface StaffWorkTask {
@@ -45,8 +45,8 @@ export const PROPERTY_STAFF: readonly PropertyStaffMember[] = peopleFixture.empl
     employeeId: employee.id, accountId: account.id, email: account.identifier, name: employee.name,
     jobTitle: roleTitles[role], role, propertyId: employee.propertyId,
     departmentId: employee.departmentId as StaffDepartmentId,
-    employmentStatus: employee.employmentStatus as PropertyStaffMember["employmentStatus"],
-    accountStatus: account.status as PropertyStaffMember["accountStatus"],
+    employmentStatus: employee.employmentStatus,
+    accountStatus: account.status,
   }];
 });
 const event = (id: string, action: string, actorEmployeeId: string, at: string, note?: string): StaffTaskEvent => ({ id, action, actorEmployeeId, at, ...(note ? { note } : {}) });
@@ -68,13 +68,14 @@ export function resolvePropertyEmployeeId(propertyId: string, displayName: strin
   );
   return matches.length === 1 ? matches[0]!.employeeId : undefined;
 }
+export function isStaffEligibleForWorkAssignment(employmentStatus: EmploymentStatus, accountStatus: AccountStatus): boolean {
+  return employmentStatus === "active" && accountStatus === "active";
+}
+export function getActivePropertyStaff(propertyId: string): PropertyStaffMember[] {
+  return PROPERTY_STAFF.filter((employee) => employee.propertyId === propertyId && isStaffEligibleForWorkAssignment(employee.employmentStatus, employee.accountStatus));
+}
 export function getAssignablePropertyStaff(propertyId: string, departmentId: StaffDepartmentId): PropertyStaffMember[] {
-  return PROPERTY_STAFF.filter((employee) =>
-    employee.propertyId === propertyId &&
-    employee.departmentId === departmentId &&
-    employee.employmentStatus === "active" &&
-    employee.accountStatus === "active"
-  );
+  return getActivePropertyStaff(propertyId).filter((employee) => employee.departmentId === departmentId);
 }
 export function validateStaffTaskAssignment(task: StaffWorkTask, employee: PropertyStaffMember | undefined): string | null {
   if (!employee) return "employee_not_found";
