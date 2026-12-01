@@ -3,7 +3,7 @@ export type WorkStatus = "reported" | "triaged" | "approved" | "assigned" | "inP
 export type WorkPriority = "urgent" | "high" | "normal" | "low";
 export interface MaintenanceEvent { id: string; action: string; actor: string; at: string; reason?: string; }
 export interface MaintenanceAsset { id: string; name: string; category: string; location: string; serial?: string; warrantyUntil?: string; status: AssetStatus; custodian: string; events: MaintenanceEvent[]; }
-export interface WorkOrder { id: string; unitId?: string; assetId?: string; location: string; issue: string; priority: WorkPriority; status: WorkStatus; reporter: string; assignee?: string; assignedEmployeeId?: string | undefined; dueDate?: string; diagnosis: string; workPerformed: string; parts: { name: string; quantity: number; unit: string; unitCost: number }[]; laborMinutes: number; contractor?: string; downtimeMinutes: number; events: MaintenanceEvent[]; }
+export interface WorkOrder { id: string; unitId?: string; assetId?: string; location: string; issue: string; priority: WorkPriority; status: WorkStatus; reporter: string; assignee?: string; assignedEmployeeId?: string | undefined; originDefectId?: string | undefined; originHousekeepingTaskId?: string | undefined; dueDate?: string; diagnosis: string; workPerformed: string; parts: { name: string; quantity: number; unit: string; unitCost: number }[]; laborMinutes: number; contractor?: string; downtimeMinutes: number; events: MaintenanceEvent[]; }
 export interface PreventivePlan { id: string; assetId: string; title: string; intervalDays: number; nextDue: string; checklist: string[]; enabled: boolean; }
 export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
  reported: ["triaged", "cancelled"], triaged: ["approved", "assigned", "cancelled"], approved: ["assigned", "cancelled"],
@@ -13,6 +13,32 @@ export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
 export function canTransitionWork(from: WorkStatus, to: WorkStatus) { return WORK_TRANSITIONS[from].includes(to); }
 export function canCloseWorkOrder(order: WorkOrder) { return order.status === "review" && order.workPerformed.trim().length > 0; }
 export function maintenanceCost(order: WorkOrder) { return order.parts.reduce((sum, part) => sum + part.quantity * part.unitCost, 0); }
+export function createMaintenanceWorkOrderFromHousekeepingDefect(input: {
+  defectId: string; taskId: string; description: string;
+  severity: "critical" | "high" | "moderate" | "low" | "observation";
+  roomId?: string; roomCode?: string; createdAt: string;
+}): WorkOrder {
+  const priority: WorkPriority = input.severity === "critical" ? "urgent"
+    : input.severity === "high" ? "high"
+    : input.severity === "moderate" ? "normal" : "low";
+  return {
+    id: "WO-HK-" + input.defectId,
+    ...(input.roomId ? { unitId: input.roomId } : {}),
+    location: input.roomCode ?? input.roomId ?? "Housekeeping report",
+    issue: input.description,
+    priority,
+    status: "reported",
+    reporter: "Housekeeping",
+    diagnosis: "",
+    workPerformed: "",
+    parts: [],
+    laborMinutes: 0,
+    downtimeMinutes: 0,
+    originDefectId: input.defectId,
+    originHousekeepingTaskId: input.taskId,
+    events: [{ id: "E1", action: "Created from housekeeping defect " + input.defectId, actor: "Housekeeping preview", at: input.createdAt }],
+  };
+}
 export function createMaintenanceFixture() {
  const assets: MaintenanceAsset[] = [
   { id:"AST-001",name:"HVAC Unit 207",category:"HVAC",location:"Building A · Floor 2 · Room 207",serial:"SAMPLE-HVAC-207",warrantyUntil:"2027-06-30",status:"underMaintenance",custodian:"Engineering",events:[{id:"AE1",action:"Asset registered — sample",actor:"Sample Engineer",at:"2026-11-01"}]},
