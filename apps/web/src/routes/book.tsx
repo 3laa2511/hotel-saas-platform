@@ -1,62 +1,139 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BedDouble, CalendarDays, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
 
 export const Route = createFileRoute("/book")({
-  head: () => ({ meta: [{ title: "Direct booking · Hotel Platform" }] }),
+  head: () => ({ meta: [{ title: "Discover & book · Hotel Platform" }] }),
   component: BookingPage,
 });
 
-const categories = [
-  { id: "standard", ar: "غرفة قياسية", en: "Standard room" },
-  { id: "deluxe", ar: "غرفة ديلوكس", en: "Deluxe room" },
-  { id: "suite", ar: "جناح", en: "Suite" },
+type Kind = "hotel" | "resort" | "apartment" | "boutique";
+type Mode = "stay" | "service";
+const kinds: Record<Kind, { ar: string; en: string }> = {
+  hotel: { ar: "فندق", en: "Hotel" }, resort: { ar: "منتجع", en: "Resort" },
+  apartment: { ar: "شقة فندقية", en: "Serviced apartment" }, boutique: { ar: "دار ضيافة / بوتيك", en: "Boutique / guesthouse" },
+};
+const properties = [
+  { id: "p1", name: { ar: "فندق المدينة التجريبي", en: "City Hotel Demo" }, city: { ar: "القاهرة", en: "Cairo" }, kind: "hotel" as Kind, desc: { ar: "إقامة عملية بالقرب من مراكز الأعمال والخدمات", en: "A practical stay near business districts and city services" }, rooms: [{ id: "standard", ar: "غرفة قياسية", en: "Standard room", cap: 2, size: "24 m²" }, { id: "deluxe", ar: "غرفة ديلوكس", en: "Deluxe room", cap: 3, size: "32 m²" }, { id: "suite", ar: "جناح عائلي", en: "Family suite", cap: 4, size: "48 m²" }], amenities: ["Wi-Fi", "Restaurant", "Parking"] },
+  { id: "p2", name: { ar: "منتجع الواحة التجريبي", en: "Oasis Resort Demo" }, city: { ar: "العين السخنة", en: "Ain Sokhna" }, kind: "resort" as Kind, desc: { ar: "تجربة استرخاء مع مرافق ترفيهية وخيارات طعام", en: "A relaxing escape with leisure facilities and dining" }, rooms: [{ id: "garden", ar: "غرفة بإطلالة على الحديقة", en: "Garden view room", cap: 2, size: "30 m²" }, { id: "sea", ar: "غرفة بإطلالة بحرية", en: "Sea view room", cap: 3, size: "34 m²" }, { id: "villa", ar: "فيلا خاصة", en: "Private villa", cap: 6, size: "90 m²" }], amenities: ["Pool", "Spa", "Restaurant"] },
+  { id: "p3", name: { ar: "أجنحة الإقامة التجريبية", en: "Residence Suites Demo" }, city: { ar: "الإسكندرية", en: "Alexandria" }, kind: "apartment" as Kind, desc: { ar: "وحدات مجهزة للإقامات القصيرة والطويلة", en: "Equipped apartments for short and extended stays" }, rooms: [{ id: "studio", ar: "استوديو", en: "Studio", cap: 2, size: "38 m²" }, { id: "one", ar: "شقة غرفة واحدة", en: "One-bedroom apartment", cap: 3, size: "58 m²" }, { id: "two", ar: "شقة غرفتين", en: "Two-bedroom apartment", cap: 5, size: "86 m²" }], amenities: ["Wi-Fi", "Kitchen", "Laundry"] },
+  { id: "p4", name: { ar: "دار الضيافة التجريبية", en: "Boutique Guesthouse Demo" }, city: { ar: "المنصورة", en: "Mansoura" }, kind: "boutique" as Kind, desc: { ar: "إقامة صغيرة بطابع هادئ وخدمة شخصية", en: "A calm small property with a personal service style" }, rooms: [{ id: "classic", ar: "غرفة كلاسيكية", en: "Classic room", cap: 2, size: "20 m²" }, { id: "terrace", ar: "غرفة بتراس", en: "Terrace room", cap: 2, size: "26 m²" }], amenities: ["Wi-Fi", "Breakfast", "Courtyard"] },
+];
+const services = [
+  { id: "spa", icon: Waves, ar: "سبا وعناية", en: "Spa & wellness", descAr: "جلسات مساج وعناية واسترخاء", descEn: "Massage, treatments and relaxation" },
+  { id: "dining", icon: Utensils, ar: "مطاعم وحجز طاولات", en: "Dining & table reservations", descAr: "احجز وجبة أو طاولة داخل الفندق", descEn: "Reserve a meal or table at the property" },
+  { id: "transfer", icon: CarFront, ar: "انتقالات ومواصلات", en: "Transfers & transport", descAr: "انتقال من وإلى المطار أو أي وجهة", descEn: "Airport pickup, drop-off or local transfer" },
+  { id: "activities", icon: PartyPopper, ar: "أنشطة وتجارب", en: "Activities & experiences", descAr: "رحلات وجولات وتجارب محلية", descEn: "Tours, trips and local experiences" },
+  { id: "fitness", icon: Dumbbell, ar: "جيم وأنشطة رياضية", en: "Gym & fitness", descAr: "جلسات تدريب أو دخول المرافق الرياضية", descEn: "Training sessions or fitness access" },
+  { id: "meeting", icon: BriefcaseBusiness, ar: "قاعات اجتماعات ومناسبات", en: "Meetings & events", descAr: "قاعات اجتماعات أو مناسبات وفعاليات", descEn: "Meeting rooms, celebrations and events" },
+];
+const extras = [
+  { id: "breakfast", icon: Coffee, ar: "إفطار يومي", en: "Daily breakfast", subAr: "عدد الأفراد والأيام يحدد لاحقًا", subEn: "Guest count and service days configured later" },
+  { id: "transfer", icon: CarFront, ar: "استقبال أو توصيل", en: "Airport transfer", subAr: "إضافة تفاصيل الرحلة وموعد الوصول", subEn: "Add flight and pickup details" },
+  { id: "spa", icon: Waves, ar: "جلسة سبا", en: "Spa session", subAr: "اختيار نوع الجلسة والموعد لاحقًا", subEn: "Choose treatment and time later" },
+  { id: "parking", icon: BedDouble, ar: "موقف سيارة", en: "Parking", subAr: "حسب التوافر وسياسة العقار", subEn: "Subject to property availability and policy" },
+  { id: "late", icon: Clock3, ar: "مغادرة متأخرة", en: "Late checkout", subAr: "تأكيد الوقت والرسوم قبل الاعتماد", subEn: "Time and fee confirmed before approval" },
 ];
 
 function BookingPage() {
   const { locale } = usePreferences();
   const ar = locale === "ar";
+  const [mode, setMode] = useState<Mode>("stay");
   const [step, setStep] = useState(1);
+  const [destination, setDestination] = useState("");
+  const [kind, setKind] = useState<Kind | "all">("all");
   const [arrival, setArrival] = useState("2026-12-10");
   const [departure, setDeparture] = useState("2026-12-12");
+  const [roomCount, setRoomCount] = useState(1);
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
-  const [category, setCategory] = useState("standard");
-  const [name, setName] = useState("");
+  const [propertyId, setPropertyId] = useState("p1");
+  const [roomId, setRoomId] = useState("standard");
+  const [serviceId, setServiceId] = useState("spa");
+  const [serviceDate, setServiceDate] = useState("2026-12-10");
+  const [serviceTime, setServiceTime] = useState("15:00");
+  const [participants, setParticipants] = useState(2);
+  const [chosenExtras, setChosenExtras] = useState<string[]>([]);
+  const [guestName, setGuestName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [payment, setPayment] = useState("property");
+  const [requests, setRequests] = useState("");
   const [notice, setNotice] = useState("");
   const nights = Math.max(0, Math.round((new Date(departure).getTime() - new Date(arrival).getTime()) / 86400000));
-  const selected = categories.find((item) => item.id === category)!;
-  const next = () => {
-    if (step === 1) {
-      if (nights < 1 || adults < 1) { setNotice(ar ? "راجع التواريخ وعدد النزلاء." : "Check dates and guest count."); return; }
-      setStep(2); setNotice(""); return;
-    }
-    if (step === 2) { setStep(3); setNotice(""); return; }
-    if (!name.trim() || !email.trim() || !phone.trim()) { setNotice(ar ? "أكمل بيانات التواصل." : "Complete contact details."); return; }
-    setNotice(ar ? "معاينة فقط: لم يتم إنشاء حجز حقيقي أو إرسال بيانات إلى الفندق." : "Preview only: no real booking was created and no data was sent to the hotel.");
+  const filtered = useMemo(() => properties.filter((p) => {
+    const q = destination.trim().toLocaleLowerCase(ar ? "ar" : "en");
+    const text = (p.name[locale] + " " + p.city[locale]).toLocaleLowerCase(ar ? "ar" : "en");
+    return (!q || text.includes(q)) && (kind === "all" || p.kind === kind);
+  }), [ar, destination, kind, locale]);
+  const property = properties.find((p) => p.id === propertyId) ?? properties[0];
+  const room = property.rooms.find((r) => r.id === roomId) ?? property.rooms[0];
+  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  const labels = ar ? ["البحث", "الاختيار", "الإضافات", "المراجعة"] : ["Search", "Choose", "Extras", "Review"];
+  const toggleExtra = (id: string) => setChosenExtras((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id]);
+  const validate = () => {
+    if (step === 1 && mode === "stay" && (nights < 1 || adults < 1 || roomCount < 1)) { setNotice(ar ? "راجع التواريخ وعدد الغرف والنزلاء." : "Check dates, rooms and guests."); return false; }
+    if (step === 2 && mode === "stay" && !filtered.some((p) => p.id === propertyId)) { setNotice(ar ? "اختر فندقًا من النتائج." : "Choose a property from the results."); return false; }
+    if (step === 4 && (!guestName.trim() || !email.trim() || !phone.trim())) { setNotice(ar ? "أكمل بيانات التواصل المطلوبة." : "Complete the required contact details."); return false; }
+    setNotice(""); return true;
   };
-  return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <Link to="/access" className="inline-flex items-center gap-2 text-sm text-muted-foreground"><ArrowLeft className="size-4" />{ar ? "بوابة الحسابات" : "Account access"}</Link>
-      <header className="rounded-2xl border bg-card p-6">
-        <p className="text-sm text-primary">{ar ? "حجوزات مباشرة" : "Direct reservations"}</p>
-        <h1 className="mt-2 text-3xl font-semibold">{ar ? "احجز إقامتك مباشرة" : "Book your stay directly"}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{ar ? "ابدأ كضيف، ويمكنك إنشاء حساب بعد الحجز وربطه بطريقة آمنة." : "Start as a guest. You can create an account after booking and securely link it."}</p>
-        <div className="mt-5 grid grid-cols-3 gap-2">{(ar ? ["التواريخ والنزلاء", "اختيار الغرفة", "بيانات النزيل"] : ["Dates & guests", "Room selection", "Guest details"]).map((label, i) => <div key={label} className={`rounded-lg border p-3 text-xs ${step === i + 1 ? "border-primary bg-primary/5" : "text-muted-foreground"}`}>{i + 1}. {label}</div>)}</div>
-      </header>
-      <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-        <section className="rounded-2xl border bg-card p-5 sm:p-7">
-          {step === 1 && <div className="space-y-4"><h2 className="font-semibold">{ar ? "تفاصيل الإقامة" : "Stay details"}</h2><div className="grid gap-3 sm:grid-cols-2"><label className="space-y-2 text-sm">{ar ? "الوصول" : "Check-in"}<input type="date" value={arrival} onChange={(e) => setArrival(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm">{ar ? "المغادرة" : "Check-out"}<input type="date" min={arrival} value={departure} onChange={(e) => setDeparture(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label></div><div className="grid grid-cols-2 gap-3"><label className="space-y-2 text-sm">{ar ? "بالغون" : "Adults"}<input type="number" min="1" max="8" value={adults} onChange={(e) => setAdults(Number(e.target.value))} className="h-11 w-full rounded-md border bg-background px-3" /></label><label className="space-y-2 text-sm">{ar ? "أطفال" : "Children"}<input type="number" min="0" max="6" value={children} onChange={(e) => setChildren(Number(e.target.value))} className="h-11 w-full rounded-md border bg-background px-3" /></label></div></div>}
-          {step === 2 && <div className="space-y-3"><h2 className="font-semibold">{ar ? "اختر نوع الإقامة" : "Choose accommodation"}</h2>{categories.map((item) => <button key={item.id} type="button" onClick={() => setCategory(item.id)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-start ${category === item.id ? "border-primary bg-primary/5" : "hover:bg-accent/40"}`}><BedDouble className="size-5" /><span className="flex-1 text-sm">{ar ? item.ar : item.en}</span><span className="text-xs text-amber-700 dark:text-amber-400">{ar ? "السعر غير معتمد" : "Rate not approved"}</span></button>)}</div>}
-          {step === 3 && <div className="space-y-4"><h2 className="font-semibold">{ar ? "بيانات النزيل الرئيسي" : "Lead guest details"}</h2>{[[ar ? "الاسم الكامل" : "Full name", name, setName, "text"], [ar ? "البريد الإلكتروني" : "Email", email, setEmail, "email"], [ar ? "رقم الهاتف" : "Phone", phone, setPhone, "tel"]].map(([label, value, setter, type]) => <label key={String(label)} className="block space-y-2 text-sm">{label as string}<input type={String(type)} value={String(value)} onChange={(e) => (setter as (v: string) => void)(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></label>)}</div>}
-          {notice && <p role="status" className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
-          <div className="mt-6 flex justify-between border-t pt-4">{step > 1 ? <button type="button" onClick={() => { setStep(step - 1); setNotice(""); }} className="rounded-md border px-4 py-2 text-sm">{ar ? "رجوع" : "Back"}</button> : <span />}<button type="button" onClick={next} className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">{step === 3 ? (ar ? "إرسال الطلب التجريبي" : "Submit sample request") : (ar ? "متابعة" : "Continue")}</button></div>
-        </section>
-        <aside className="h-fit space-y-3 rounded-2xl border bg-card p-5"><h2 className="font-semibold">{ar ? "ملخص البحث" : "Search summary"}</h2><p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="size-4" />{arrival} – {departure}</p><p className="flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" />{adults} {ar ? "بالغون" : "adults"} · {children} {ar ? "أطفال" : "children"}</p><p className="flex items-center gap-2 text-sm text-muted-foreground"><BedDouble className="size-4" />{ar ? selected.ar : selected.en}</p><p className="text-xl font-semibold">{nights} <span className="text-xs font-normal text-muted-foreground">{ar ? "ليالٍ" : "nights"}</span></p><p className="rounded-lg bg-muted p-3 text-xs leading-6 text-muted-foreground">{ar ? "الأسعار والتوافر تجريبية؛ لا يتم حجز غرفة أو تحصيل أموال." : "Rates and availability are sample-only; no room is held and no payment is collected."}</p><Link to="/access" className="text-xs text-primary">{ar ? "لديك حساب؟ تسجيل الدخول" : "Have an account? Sign in"}</Link></aside>
+  const next = () => {
+    if (!validate()) return;
+    if (step === 2 && mode === "service") { setStep(4); return; }
+    if (step < 4) { setStep(step + 1); return; }
+    setNotice(ar ? "طلب تجريبي محلي فقط: لم يتم تأكيد حجز أو حجز وحدة أو تحصيل مبلغ أو إرسال بيانات." : "Local demo only: no booking, inventory hold, payment or message was created.");
+  };
+  const back = () => { setNotice(""); setStep(step === 4 && mode === "service" ? 2 : Math.max(1, step - 1)); };
+
+  return <div className="mx-auto max-w-6xl space-y-6 pb-8">
+    <Link to="/access" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{ar ? "بوابة الحسابات" : "Account access"}</Link>
+    <header className="overflow-hidden rounded-2xl border bg-card">
+      <div className="grid gap-5 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div><p className="flex items-center gap-2 text-sm font-medium text-primary"><Sparkles className="size-4" />{ar ? "اكتشف واحجز" : "Discover & book"}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{ar ? "إقامتك وتجربتك… في مكان واحد" : "Your stay and experiences, in one place"}</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{ar ? "ابحث عن فندق أو منتجع أو شقة فندقية، أو احجز خدمة منفصلة مثل السبا والمطاعم والانتقالات والأنشطة." : "Find a hotel, resort or serviced apartment—or book standalone spa, dining, transfers and activities."}</p></div>
+        <div className="rounded-xl border bg-muted/40 p-3 text-xs leading-6 text-muted-foreground"><ShieldCheck className="mb-1 size-4 text-primary" />{ar ? "بيانات توضيحية فقط؛ لا يوجد توافر أو أسعار حقيقية متصلة." : "Illustrative demo data only; live availability and approved rates are not connected."}</div>
       </div>
+      <div className="grid grid-cols-4 gap-2 border-t bg-muted/20 px-5 py-4 sm:px-8">{labels.map((label, i) => <div key={label} className={"rounded-lg border px-1 py-2.5 text-center text-[11px] sm:text-xs " + (step === i + 1 ? "border-primary bg-primary/10 font-semibold text-primary" : step > i + 1 ? "border-primary/30 text-foreground" : "text-muted-foreground")}><span className="me-1">{step > i + 1 ? "✓" : (i + 1) + "."}</span>{label}</div>)}</div>
+    </header>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <main className="min-w-0 rounded-2xl border bg-card p-5 sm:p-7">
+        {step === 1 && <div className="space-y-5">
+          <div><h2 className="text-xl font-semibold">{ar ? "ماذا تريد أن تحجز؟" : "What would you like to book?"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "إقامة كاملة أو خدمة مستقلة." : "A complete stay or a standalone service."}</p></div>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => setMode("stay")} className={"rounded-xl border p-4 text-start " + (mode === "stay" ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-muted/40")}><BedDouble className="mb-3 size-6 text-primary" /><strong className="block text-sm">{ar ? "حجز إقامة" : "Book a stay"}</strong><span className="mt-1 block text-xs text-muted-foreground">{ar ? "فندق، منتجع، شقة فندقية أو دار ضيافة" : "Hotel, resort, serviced apartment or guesthouse"}</span></button>
+            <button type="button" onClick={() => setMode("service")} className={"rounded-xl border p-4 text-start " + (mode === "service" ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-muted/40")}><Sparkles className="mb-3 size-6 text-primary" /><strong className="block text-sm">{ar ? "حجز خدمة فقط" : "Book a service only"}</strong><span className="mt-1 block text-xs text-muted-foreground">{ar ? "سبا، مطعم، انتقالات، أنشطة أو قاعات" : "Spa, dining, transfers, activities or venues"}</span></button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "المدينة أو المنطقة" : "City or destination"} value={destination} onChange={setDestination} placeholder={ar ? "مثال: القاهرة، الإسكندرية..." : "e.g. Cairo, Alexandria..."} />
+            {mode === "stay" ? <label className="space-y-1.5 text-sm"><span>{ar ? "نوع مكان الإقامة" : "Accommodation type"}</span><select value={kind} onChange={(e) => setKind(e.target.value as Kind | "all")} className="h-11 w-full rounded-lg border bg-background px-3"><option value="all">{ar ? "كل الأنواع" : "All types"}</option>{(Object.keys(kinds) as Kind[]).map((k) => <option key={k} value={k}>{kinds[k][locale]}</option>)}</select></label> : <Field label={ar ? "تاريخ الخدمة" : "Service date"} type="date" value={serviceDate} onChange={setServiceDate} />}
+          </div>
+          {mode === "stay" ? <>
+            <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "تاريخ الوصول" : "Check-in"} type="date" value={arrival} onChange={setArrival} /><Field label={ar ? "تاريخ المغادرة" : "Check-out"} type="date" value={departure} onChange={setDeparture} min={arrival} /></div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><Counter label={ar ? "الغرف" : "Rooms"} value={roomCount} min={1} max={8} onChange={setRoomCount} /><Counter label={ar ? "البالغون" : "Adults"} value={adults} min={1} max={16} onChange={setAdults} /><Counter label={ar ? "الأطفال" : "Children"} value={children} min={0} max={12} onChange={setChildren} /><div className="flex items-end"><p className="w-full rounded-lg bg-muted/50 px-3 py-3 text-center text-xs text-muted-foreground">{nights} {ar ? "ليالٍ" : "nights"}</p></div></div>
+          </> : <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوقت المفضل" : "Preferred time"} type="time" value={serviceTime} onChange={setServiceTime} /><Counter label={ar ? "عدد المشاركين" : "Participants"} value={participants} min={1} max={30} onChange={setParticipants} /></div>}
+        </div>}
+        {step === 2 && mode === "stay" && <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-xl font-semibold">{ar ? "اختر مكان الإقامة" : "Choose your property"}</h2><p className="mt-1 text-sm text-muted-foreground">{filtered.length} {ar ? "نتائج توضيحية" : "illustrative results"}</p></div><span className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="size-4" />{destination || (ar ? "كل الوجهات" : "All destinations")}</span></div>
+          <div className="flex flex-wrap gap-2">{(["all", "hotel", "resort", "apartment", "boutique"] as const).map((k) => <button key={k} type="button" onClick={() => setKind(k)} className={"rounded-full border px-3 py-1.5 text-xs " + (kind === k ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}>{k === "all" ? (ar ? "الكل" : "All") : kinds[k][locale]}</button>)}</div>
+          {filtered.length === 0 && <div className="rounded-xl border border-dashed p-8 text-center"><Search className="mx-auto size-7 text-muted-foreground" /><p className="mt-3 font-medium">{ar ? "لا توجد نتائج في البيانات التجريبية" : "No matches in demo data"}</p><p className="mt-1 text-xs text-muted-foreground">{ar ? "جرّب مدينة أو نوع إقامة آخر." : "Try another destination or property type."}</p></div>}
+          <div className="grid gap-3">{filtered.map((p) => <button key={p.id} type="button" onClick={() => { setPropertyId(p.id); setRoomId(p.rooms[0].id); }} className={"rounded-xl border p-4 text-start " + (propertyId === p.id ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-muted/30")}><div className="flex items-start justify-between gap-3"><div><span className="text-[11px] font-medium text-primary">{kinds[p.kind][locale]}</span><h3 className="mt-1 font-semibold">{p.name[locale]}</h3><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="size-3.5" />{p.city[locale]}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{p.desc[locale]}</p></div><span className={"grid size-6 place-items-center rounded-full border " + (propertyId === p.id ? "border-primary bg-primary text-primary-foreground" : "text-transparent")}><Check className="size-4" /></span></div><div className="mt-3 flex flex-wrap gap-1.5">{p.amenities.map((a) => <span key={a} className="rounded-md bg-muted px-2 py-1 text-[10px] text-muted-foreground">{a}</span>)}</div></button>)}</div>
+          {filtered.some((p) => p.id === propertyId) && <div className="space-y-3 rounded-xl border p-4"><h3 className="font-semibold">{ar ? "اختر فئة الغرفة" : "Choose a room category"}</h3>{property.rooms.map((r) => <button key={r.id} type="button" onClick={() => setRoomId(r.id)} className={"flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-start " + (roomId === r.id ? "border-primary bg-primary/5" : "hover:bg-muted/30")}><span><strong className="block text-sm">{ar ? r.ar : r.en}</strong><span className="text-xs text-muted-foreground">{r.size} · {ar ? "حتى" : "Up to"} {r.cap} {ar ? "أفراد" : "guests"}</span></span><span className="text-xs font-medium text-primary">{roomId === r.id ? (ar ? "مختارة" : "Selected") : (ar ? "اختيار" : "Select")}</span></button>)}</div>}
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">{ar ? "خطط الأسعار والتوافر الفعلي ستظهر بعد ربط محرك الأسعار والمخزون. لن نعرض سعرًا افتراضيًا كسعر معتمد." : "Live rate plans and availability appear after pricing and inventory integration. No sample amount is shown as an approved rate."}</p>
+        </div>}
+        {step === 2 && mode === "service" && <div className="space-y-4"><div><h2 className="text-xl font-semibold">{ar ? "اختر الخدمة" : "Choose a service"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "يمكن حجز الخدمة بشكل مستقل أو ربطها بإقامة." : "Book a service standalone or attach it to a stay."}</p></div><div className="grid gap-3 sm:grid-cols-2">{services.map((s) => { const Icon = s.icon; return <button key={s.id} type="button" onClick={() => setServiceId(s.id)} className={"rounded-xl border p-4 text-start " + (serviceId === s.id ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-muted/30")}><div className="flex items-center justify-between"><span className="rounded-lg bg-primary/10 p-2 text-primary"><Icon className="size-5" /></span>{serviceId === s.id && <Check className="size-4 text-primary" />}</div><h3 className="mt-3 text-sm font-semibold">{ar ? s.ar : s.en}</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? s.descAr : s.descEn}</p></button>; })}</div><p className="rounded-lg bg-muted/50 p-3 text-xs leading-6 text-muted-foreground">{ar ? "الموعد والسعة والتسعير ستتم مراجعتها من جدول الخدمة قبل التأكيد." : "Time slots, capacity and pricing must be checked against the service schedule before confirmation."}</p></div>}
+        {step === 3 && mode === "stay" && <div className="space-y-4"><div><h2 className="text-xl font-semibold">{ar ? "أضف خدمات إلى إقامتك" : "Personalize your stay"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "اختياري — يمكنك إضافة أكثر من خدمة في نفس الحجز." : "Optional—you can add multiple extras to one reservation."}</p></div><div className="grid gap-3 sm:grid-cols-2">{extras.map((x) => { const Icon = x.icon; const active = chosenExtras.includes(x.id); return <button key={x.id} type="button" onClick={() => toggleExtra(x.id)} className={"flex items-start gap-3 rounded-xl border p-4 text-start " + (active ? "border-primary bg-primary/5" : "hover:bg-muted/30")}><span className="rounded-lg bg-muted p-2"><Icon className="size-5" /></span><span className="min-w-0 flex-1"><strong className="block text-sm">{ar ? x.ar : x.en}</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">{ar ? x.subAr : x.subEn}</span></span><span className={"grid size-5 shrink-0 place-items-center rounded border " + (active ? "border-primary bg-primary text-primary-foreground" : "")}>{active && <Check className="size-3.5" />}</span></button>; })}</div><p className="rounded-lg bg-muted/50 p-3 text-xs leading-6 text-muted-foreground">{ar ? "لكل خدمة قواعد تسعير وسعة وموعد وسياسة إلغاء مستقلة، وسيظهر الإجمالي بعد اعتماد هذه البيانات." : "Each extra has its own pricing, capacity, schedule and cancellation rules. The total appears after these are configured."}</p></div>}
+        {step === 4 && <div className="space-y-5"><div><h2 className="text-xl font-semibold">{ar ? "بيانات التواصل ومراجعة الطلب" : "Contact details & review"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "أدخل بيانات الشخص المسؤول عن الطلب." : "Enter the details of the person responsible for this request."}</p></div><div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "الاسم الكامل" : "Full name"} value={guestName} onChange={setGuestName} required /><Field label={ar ? "البريد الإلكتروني" : "Email"} type="email" value={email} onChange={setEmail} required /><Field label={ar ? "رقم الهاتف" : "Phone"} type="tel" value={phone} onChange={setPhone} required /><label className="space-y-1.5 text-sm"><span>{ar ? "تفضيل الدفع" : "Payment preference"}</span><select value={payment} onChange={(e) => setPayment(e.target.value)} className="h-11 w-full rounded-lg border bg-background px-3"><option value="property">{ar ? "الدفع في الفندق / عند تقديم الخدمة" : "Pay at property / service location"}</option><option value="link">{ar ? "طلب رابط دفع لاحقًا" : "Request a payment link later"}</option><option value="corporate">{ar ? "جهة أو شركة ستتولى الدفع" : "A company / third party will pay"}</option></select></label></div><label className="block space-y-1.5 text-sm"><span>{ar ? "طلبات أو ملاحظات خاصة (اختياري)" : "Special requests (optional)"}</span><textarea value={requests} onChange={(e) => setRequests(e.target.value)} rows={3} className="w-full rounded-lg border bg-background p-3" placeholder={ar ? "وقت الوصول، احتياجات خاصة، تفاصيل إضافية..." : "Arrival time, accessibility needs, additional details..."} /></label><div className="rounded-xl border p-4"><h3 className="font-semibold">{ar ? "مراجعة مختصرة" : "Review summary"}</h3>{mode === "stay" ? <><p className="mt-2 text-sm">{property.name[locale]} · {ar ? room.ar : room.en}</p><p className="mt-1 text-xs text-muted-foreground">{arrival} – {departure} · {nights} {ar ? "ليالٍ" : "nights"} · {roomCount} {ar ? "غرف" : "rooms"}</p><p className="mt-2 text-xs text-muted-foreground">{ar ? "الخدمات الإضافية: " : "Extras: "}{chosenExtras.length ? chosenExtras.map((id) => { const x = extras.find((e) => e.id === id); return x ? (ar ? x.ar : x.en) : id; }).join("، ") : (ar ? "لا يوجد" : "None")}</p></> : <><p className="mt-2 text-sm">{ar ? service.ar : service.en}</p><p className="mt-1 text-xs text-muted-foreground">{serviceDate} · {serviceTime} · {participants} {ar ? "مشاركين" : "participants"}</p></>}<p className="mt-3 text-xs leading-6 text-muted-foreground">{ar ? "السعر النهائي والضرائب والرسوم وسياسة الإلغاء ستظهر بعد اعتماد إعدادات العقار أو الخدمة. هذا الطلب لا يثبت حجزًا." : "Final price, taxes, fees and cancellation terms appear after property/service setup is approved. This request does not secure a booking."}</p></div></div>}
+        {notice && <p role="status" className="mt-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm leading-6">{notice}</p>}
+        <div className="mt-7 flex items-center justify-between border-t pt-5"><button type="button" onClick={back} disabled={step === 1} className="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm disabled:opacity-40"><ArrowLeft className="size-4" />{ar ? "رجوع" : "Back"}</button><button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">{step === 4 ? (ar ? "إرسال طلب تجريبي" : "Submit demo request") : (ar ? "متابعة" : "Continue")}<ArrowRight className="size-4" /></button></div>
+      </main>
+      <aside className="h-fit space-y-4 rounded-2xl border bg-card p-5 lg:sticky lg:top-5"><div><h2 className="font-semibold">{ar ? "ملخص اختيارك" : "Your selection"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "يتحدث مع كل خطوة" : "Updates as you go"}</p></div><div className="space-y-3 text-sm"><div className="flex items-start gap-2"><CalendarDays className="mt-0.5 size-4 text-muted-foreground" /><span>{mode === "stay" ? arrival + " – " + departure : serviceDate}</span></div>{mode === "stay" ? <><div className="flex items-start gap-2"><Users className="mt-0.5 size-4 text-muted-foreground" /><span>{roomCount} {ar ? "غرف" : "rooms"} · {adults} {ar ? "بالغون" : "adults"} · {children} {ar ? "أطفال" : "children"}</span></div><div className="flex items-start gap-2"><BedDouble className="mt-0.5 size-4 text-muted-foreground" /><span>{property.name[locale]}<small className="block text-xs text-muted-foreground">{ar ? room.ar : room.en}</small></span></div><div className="flex items-start gap-2"><Sparkles className="mt-0.5 size-4 text-muted-foreground" /><span>{chosenExtras.length} {ar ? "خدمات إضافية" : "extras selected"}</span></div></> : <><div className="flex items-start gap-2"><Clock3 className="mt-0.5 size-4 text-muted-foreground" /><span>{serviceTime} · {participants} {ar ? "مشاركين" : "participants"}</span></div><div className="flex items-start gap-2"><Sparkles className="mt-0.5 size-4 text-muted-foreground" /><span>{ar ? service.ar : service.en}</span></div></>}</div><div className="rounded-lg bg-muted/60 p-3"><p className="text-xs font-medium">{ar ? "السعر والإتاحة" : "Price & availability"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "بانتظار ربط الأسعار والمخزون والجداول؛ لن نعرض أرقامًا غير معتمدة." : "Awaiting approved rates, inventory and service schedules; unapproved amounts are not displayed."}</p></div><div className="border-t pt-3 text-xs leading-6 text-muted-foreground"><ShieldCheck className="mb-1 size-4 text-primary" />{ar ? "يمكنك البدء كضيف دون حساب. ربط الحجز بحساب لاحقًا يتطلب تحققًا منفصلًا." : "Start as a guest. Linking a reservation to an account later requires separate verification."}</div><Link to="/access" className="block text-xs text-primary hover:underline">{ar ? "لديك حساب؟ تسجيل الدخول" : "Have an account? Sign in"}</Link></aside>
     </div>
-  );
+    <p className="text-center text-xs text-muted-foreground">{ar ? "كل أسماء الفنادق والبيانات أمثلة توضيحية وليست منشآت أو عروضًا فعلية." : "All property names and records are illustrative demo content, not real properties or offers."}</p>
+  </div>;
+}
+
+function Field({ label, value, onChange, placeholder, type = "text", min, required }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: string; min?: string; required?: boolean }) {
+  return <label className="block space-y-1.5 text-sm"><span>{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} min={min} required={required} className="h-11 w-full rounded-lg border bg-background px-3 outline-none focus:ring-2 focus:ring-ring" /></label>;
+}
+function Counter({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return <div className="space-y-1.5"><span className="block text-sm">{label}</span><div className="flex h-11 items-center justify-between rounded-lg border px-2"><button type="button" aria-label={label + " minus"} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} className="grid size-7 place-items-center rounded-md hover:bg-muted disabled:opacity-30"><Minus className="size-3.5" /></button><span className="text-sm font-semibold tabular-nums">{value}</span><button type="button" aria-label={label + " plus"} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className="grid size-7 place-items-center rounded-md hover:bg-muted disabled:opacity-30"><Plus className="size-3.5" /></button></div></div>;
 }
