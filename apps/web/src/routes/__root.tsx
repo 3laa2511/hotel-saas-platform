@@ -161,8 +161,8 @@ function RootComponent() {
           <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
           <FolioPreviewProvider>
-            <RoomOperationsPreviewProvider>
-              <WorkspaceProvider properties={properties}>
+            <WorkspaceProvider properties={properties}>
+              <RoomOperationsPreviewProvider>
                 <GuestOperationsPreviewProvider>
                   <StaffWorkPreviewProvider>
                     <AppShell>
@@ -171,8 +171,8 @@ function RootComponent() {
                     </AppShell>
                   </StaffWorkPreviewProvider>
                 </GuestOperationsPreviewProvider>
-              </WorkspaceProvider>
-            </RoomOperationsPreviewProvider>
+              </RoomOperationsPreviewProvider>
+            </WorkspaceProvider>
           </FolioPreviewProvider>
           </BookingRequestPreviewProvider>
           </PropertyAccommodationPreviewProvider>
