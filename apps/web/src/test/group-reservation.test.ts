@@ -4,9 +4,9 @@ import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtur
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
   return {
     propertyId: "property-1", groupName: "Conference Team", arrival: "2026-12-10", departure: "2026-12-12",
-    contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", source: "corporate",
+    contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", groupPayerName: undefined, source: "corporate",
     rooms: [
-      { roomTypeId: "STD", adults: 2, children: 0, assignedGuestIds: ["guest-1", "guest-2"], payerScope: "room", payerId: "company-1", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
+      { roomTypeId: "STD", adults: 2, children: 0, assignedGuestIds: ["guest-1", "guest-2"], payerScope: "room", payerId: "company-1", payerName: "Conference Ltd", payerContact: "accounts@example.com", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
       { roomTypeId: "DLX", adults: 1, children: 1, assignedGuestIds: ["guest-3"], payerScope: "room", payerId: "guest-3" },
     ],
     ...overrides,
@@ -21,6 +21,8 @@ describe("group reservation draft", () => {
       expect(result.roomCount).toBe(2);
       expect(result.guestCount).toBe(4);
       expect(result.draft.rooms[0]?.payerId).toBe("company-1");
+      expect(result.draft.rooms[0]?.payerName).toBe("Conference Ltd");
+      expect(result.draft.rooms[0]?.payerContact).toBe("accounts@example.com");
       expect(result.draft.rooms[1]?.payerId).toBe("guest-3");
     }
   });
@@ -39,6 +41,14 @@ describe("group reservation draft", () => {
     expect(buildGroupReservationDraft(draft({ rooms: noPayer }))).toEqual({ ok: false, reason: "missingPayer" });
     const invalidQuote = draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: -1 } : room);
     expect(buildGroupReservationDraft(draft({ rooms: invalidQuote }))).toEqual({ ok: false, reason: "invalidQuote" });
+  });
+  it("retains group-level payer details as draft metadata", () => {
+    const result = buildGroupReservationDraft(draft({ payerScope: "group", groupPayerName: "Acme Group", groupPayerContact: "+201000000000" }));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.draft.groupPayerName).toBe("Acme Group");
+      expect(result.draft.groupPayerContact).toBe("+201000000000");
+    }
   });
   it("does not mutate the caller's room or guest arrays", () => {
     const source = draft();
