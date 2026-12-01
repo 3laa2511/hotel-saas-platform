@@ -1,11 +1,13 @@
-import { sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
+import { createPropertyStructureFixture } from "@/fixtures/property-structure";
+
+const propertyStructure = createPropertyStructureFixture();
 
 export const SAMPLE_RESERVATION_BLOCKS = [
   { reservationId: "RSV-SAMPLE-01", roomId: "0102", checkIn: "2026-12-01", checkOut: "2026-12-03" },
   { reservationId: "RSV-SAMPLE-02", roomId: "A101", checkIn: "2026-12-02", checkOut: "2026-12-04" },
 ] as const;
 
-/** Clearly illustrative nightly amounts; not approved commercial rates or a quote. */
+/** Illustrative nightly amounts only; the published rate-plan service is the quote source. */
 export const SAMPLE_NIGHTLY_RATES: Record<string, number> = {
   "RT-STD-K": 1800,
   "RT-DLX-T": 2200,
@@ -35,6 +37,27 @@ export function datesOverlap(
   return firstStart < secondEnd && secondStart < firstEnd;
 }
 
+const roomTypes = propertyStructure.categories.map((category) => ({
+  id: category.id,
+  name: category.name,
+  baseOccupancy: category.baseCapacity,
+  maxOccupancy: category.maxCapacity,
+  beds: { ar: category.bedConfiguration, en: category.bedConfiguration },
+  amenities: category.amenities,
+  sampleCount: propertyStructure.units.filter((unit) => unit.categoryId === category.id).length,
+}));
+
+const rooms = propertyStructure.units.map((unit) => ({
+  id: unit.code,
+  buildingId: unit.buildingId ?? "",
+  floor: unit.floor ?? 0,
+  roomTypeId: unit.categoryId,
+  occupancy: unit.inventory !== "active" ? "blocked" as const : unit.occupancy === "occupied" ? "occupied" as const : "vacant" as const,
+  housekeeping: unit.housekeeping === "inProgress" ? "in_progress" as const : unit.housekeeping,
+  maintenance: unit.maintenance === "outOfOrder" ? "out_of_order" as const : unit.maintenance,
+  maxOccupancy: unit.capacity,
+}));
+
 export function findSampleAvailableRooms(input: {
   roomTypeId: string;
   checkIn: string;
@@ -42,12 +65,12 @@ export function findSampleAvailableRooms(input: {
   adults: number;
   children: number;
 }) {
-  const roomType = sampleRoomTypes.find((item) => item.id === input.roomTypeId);
+  const roomType = roomTypes.find((item) => item.id === input.roomTypeId);
   const nights = countNights(input.checkIn, input.checkOut);
   if (!roomType || nights < SAMPLE_STAY_RESTRICTIONS.minimumNights || nights > SAMPLE_STAY_RESTRICTIONS.maximumNights) return [];
   if (input.adults < 1 || input.children < 0 || input.adults + input.children > roomType.maxOccupancy) return [];
 
-  return sampleRooms.filter((room) => {
+  return rooms.filter((room) => {
     if (room.roomTypeId !== input.roomTypeId) return false;
     if (room.occupancy === "blocked" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
     return !SAMPLE_RESERVATION_BLOCKS.some((block) =>
