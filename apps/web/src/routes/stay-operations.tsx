@@ -77,7 +77,7 @@ function StayOperationsPage() {
     cancelled: ar ? "ملغي" : "Cancelled", noShow: ar ? "لم يحضر" : "No-show", expired: ar ? "منتهي" : "Expired",
   })[status];
   const sourceLabel = (value: BookingSource) => ({
-    direct: ar ? "مباشر" : "Direct", phone: ar ? "هاتف" : "Phone",
+    website: ar ? "الموقع الإلكتروني" : "Website", direct: ar ? "مباشر" : "Direct", phone: ar ? "هاتف" : "Phone",
     walkIn: ar ? "حجز فوري" : "Walk-in", corporate: ar ? "شركة" : "Corporate",
     travelAgent: ar ? "وكيل سفر" : "Travel agent",
   })[value];
