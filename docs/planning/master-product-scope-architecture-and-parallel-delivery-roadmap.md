@@ -605,3 +605,11 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - Temporary IDs are not customer/company records and must be replaced by backend-issued IDs when real guest/payer directories are implemented.
 - No bill splitting or folio grouping policy is inferred. Group-vs-room payer responsibility is captured, while folio structure, charge allocation, split tender, partial settlement and third-party payment posting remain separate policy/workflow decisions.
 - Next frontend dependencies: guest identity document/contact fields and duplicate-profile matching; payer directory selection; rate-plan selection/quote snapshot per room; then preview conversion into linked room reservations and folios after the product decides group folio semantics. Keep backend gated until frontend journeys are reviewed and tested.
+
+
+## Group guest party contract refinement (2026-12-01)
+
+- The group reservation draft now carries structured room-level guest entries (temporary draft reference, display name and adult/child role) instead of retaining only opaque guest IDs. The names entered in the UI therefore survive pure draft validation.
+- Validation requires one named guest entry per occupancy slot and exact adult/child role counts; duplicate temporary references and blank display names are rejected. This does not establish legal identity or create a canonical guest profile.
+- Identity-document numbers/images and other sensitive identity attributes remain out of the ordinary guest profile and group draft. Any jurisdiction-required collection must be separately justified and handled through a restricted, audited workflow with an approved retention policy.
+- Next: connect guest slots to the canonical guest directory with explicit create/select behavior and safe duplicate-candidate review; keep uncertain matches unmerged. Then address payer directory references and per-room rate-plan/quote snapshots. Group conversion and folio structure remain gated by the unresolved group-versus-room folio policy.
