@@ -19,6 +19,7 @@ import { PreferencesProvider, usePreferences } from "@/providers/preferences-pro
 import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
+import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -152,12 +153,14 @@ function RootComponent() {
       <PreferencesProvider>
         <RatePlanPreviewProvider>
           <FolioPreviewProvider>
-            <WorkspaceProvider properties={properties}>
+            <RoomOperationsPreviewProvider>
+              <WorkspaceProvider properties={properties}>
             <AppShell>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
               <Outlet />
             </AppShell>
           </WorkspaceProvider>
+            </RoomOperationsPreviewProvider>
           </FolioPreviewProvider>
           </RatePlanPreviewProvider>
       </PreferencesProvider>
