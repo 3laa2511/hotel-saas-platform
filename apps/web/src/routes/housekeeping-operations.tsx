@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, BedDouble, ClipboardCheck, Plus, Search, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -44,11 +44,11 @@ function HousekeepingOperationsPage() {
   const allowed = workspace === "property" && canAccess("housekeeping");
   const selected = tasks.find((item) => item.id === selectedId);
   const text = (value: { ar: string; en: string }) => value[locale];
-  const typeLabel = (value: HousekeepingTaskType) => ({
+  const typeLabel = useCallback((value: HousekeepingTaskType) => ({
     departureClean: ar ? "تنظيف مغادرة" : "Departure clean", stayover: ar ? "خدمة أثناء الإقامة" : "Stayover service",
     arrivalPrep: ar ? "تجهيز وصول" : "Arrival preparation", deepClean: ar ? "تنظيف عميق" : "Deep clean",
     inspection: ar ? "فحص" : "Inspection", publicArea: ar ? "منطقة عامة" : "Public area",
-  })[value];
+  })[value], [ar]);
   const statusLabel = (value: HousekeepingStatus) => ({
     queued: ar ? "في قائمة الانتظار" : "Queued", assigned: ar ? "مسندة" : "Assigned",
     inProgress: ar ? "قيد التنفيذ" : "In progress", completed: ar ? "مكتملة" : "Completed",
