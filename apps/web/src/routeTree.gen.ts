@@ -176,7 +176,6 @@ export interface FileRoutesByFullPath {
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-directory': typeof GuestDirectoryRoute
-  '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
@@ -235,6 +234,7 @@ export interface FileRoutesById {
   '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
+  '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
@@ -264,7 +264,6 @@ export interface FileRouteTypes {
     | '/folios'
     | '/front-desk'
     | '/guest-directory'
-    | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
@@ -287,6 +286,7 @@ export interface FileRouteTypes {
   to:
     | '/book'
     | '/access'
+    | '/guest-directory'
     | '/'
     | '/administration'
     | '/cashier-shift'
@@ -314,6 +314,7 @@ export interface FileRouteTypes {
   id:
     | '/book'
     | '/access'
+    | '/guest-directory'
     | '__root__'
     | '/'
     | '/administration'
