@@ -51,7 +51,34 @@ export function canTransitionReservation(from: ReservationStatus, to: Reservatio
 export function isBlockingReservation(status: ReservationStatus): boolean {
   return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";
 }
-export interface PublicStayRequestForAllocation {\n  id: string; status: string; kind: string; arrival?: string; departure?: string;\n  rooms?: { roomTypeId: string; adults: number; children: number }[];\n}\nexport type PublicStayAllocationResult =\n  | { ok: true; room: StayRoomState }\n  | { ok: false; reason: "alreadyConverted" | "notStay" | "multiRoom" | "invalidDates" | "invalidGuests" | "categoryMismatch" | "unavailable" };\n\nexport function validatePublicStayRequestAllocation(input: {\n  request: PublicStayRequestForAllocation; reservations: readonly StayReservation[];\n  roomStates: readonly StayRoomState[]; roomTypes: readonly { id: string; maxOccupancy: number }[];\n}): PublicStayAllocationResult {\n  const { request, reservations, roomStates, roomTypes } = input;\n  if (request.status === "converted" || reservations.some((item) => item.sourceRequestId === request.id)) return { ok: false, reason: "alreadyConverted" };\n  if (request.kind !== "stay" || !request.rooms?.length) return { ok: false, reason: "notStay" };\n  if (request.rooms.length !== 1) return { ok: false, reason: "multiRoom" };\n  if (!request.arrival || !request.departure || countNights(request.arrival, request.departure) < 1) return { ok: false, reason: "invalidDates" };\n  const requested = request.rooms[0]!;\n  const guests = requested.adults + requested.children;\n  const type = roomTypes.find((item) => item.id === requested.roomTypeId);\n  if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children) || requested.adults < 1 || requested.children < 0 || guests > type.maxOccupancy) return { ok: false, reason: "invalidGuests" };\n  if (!roomStates.some((room) => room.roomTypeId === requested.roomTypeId && room.inventory === "active")) return { ok: false, reason: "categoryMismatch" };\n  const available = findAvailableStayRooms({ roomTypeId: requested.roomTypeId, arrival: request.arrival, departure: request.departure, count: 12, reservations, roomStates });\n  const room = available.find((candidate) => candidate.capacity >= guests);\n  return room ? { ok: true, room } : { ok: false, reason: "unavailable" };\n}\n\nexport function findAvailableStayRooms(input: {
+export interface PublicStayRequestForAllocation {
+  id: string; status: string; kind: string; arrival?: string; departure?: string;
+  rooms?: { roomTypeId: string; adults: number; children: number }[];
+}
+export type PublicStayAllocationResult =
+  | { ok: true; room: StayRoomState }
+  | { ok: false; reason: "alreadyConverted" | "notStay" | "multiRoom" | "invalidDates" | "invalidGuests" | "categoryMismatch" | "unavailable" };
+
+export function validatePublicStayRequestAllocation(input: {
+  request: PublicStayRequestForAllocation; reservations: readonly StayReservation[];
+  roomStates: readonly StayRoomState[]; roomTypes: readonly { id: string; maxOccupancy: number }[];
+}): PublicStayAllocationResult {
+  const { request, reservations, roomStates, roomTypes } = input;
+  if (request.status === "converted" || reservations.some((item) => item.sourceRequestId === request.id)) return { ok: false, reason: "alreadyConverted" };
+  if (request.kind !== "stay" || !request.rooms?.length) return { ok: false, reason: "notStay" };
+  if (request.rooms.length !== 1) return { ok: false, reason: "multiRoom" };
+  if (!request.arrival || !request.departure || countNights(request.arrival, request.departure) < 1) return { ok: false, reason: "invalidDates" };
+  const requested = request.rooms[0]!;
+  const guests = requested.adults + requested.children;
+  const type = roomTypes.find((item) => item.id === requested.roomTypeId);
+  if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children) || requested.adults < 1 || requested.children < 0 || guests > type.maxOccupancy) return { ok: false, reason: "invalidGuests" };
+  if (!roomStates.some((room) => room.roomTypeId === requested.roomTypeId && room.inventory === "active")) return { ok: false, reason: "categoryMismatch" };
+  const available = findAvailableStayRooms({ roomTypeId: requested.roomTypeId, arrival: request.arrival, departure: request.departure, count: 12, reservations, roomStates });
+  const room = available.find((candidate) => candidate.capacity >= guests);
+  return room ? { ok: true, room } : { ok: false, reason: "unavailable" };
+}
+
+export function findAvailableStayRooms(input: {
   roomTypeId: string; arrival: string; departure: string; count: number;
   reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
 }): StayRoomState[] {
