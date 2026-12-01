@@ -356,3 +356,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Centralized frontend preview eligibility for operational assignment: an employee must have active employment and an active login account. Applicants, onboarding, leave, suspended/ended employment, invited/locked/suspended/revoked accounts are excluded from active staff and assignment selectors.
 - My Work now consumes the shared eligibility helpers for both the active employee identity list and department assignee list. This remains preview-only; server-side enforcement must independently repeat these checks after authentication is implemented.
 - No backend, database, authentication, deployment or production data was introduced.
+
+
+## Progress update — property-scoped folio and cashier preview
+
+- Folio preview state now initializes from the selected property. Only the designated pilot property receives the sample folios; every other property starts with an empty folio collection.
+- The Folio provider now consumes the active Workspace property and remounts its state when the property changes, preventing local folio/payment edits from carrying across hotel switches.
+- Provider hierarchy was adjusted so Workspace context is available before the Folio provider mounts.
+- Added regression coverage for pilot sample visibility, empty non-pilot state and independent charge/payment arrays.
+- This is frontend preview isolation only. Durable tenant/property isolation, authenticated access, database constraints/RLS and cross-user concurrency must be enforced by the future backend; this change is not a security boundary.
