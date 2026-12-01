@@ -86,6 +86,7 @@ function MyWorkPage() {
     setNotice(ar ? "تم تسجيل البلاغ في الفندق المختار، وظهر في صندوق مهام القسم." : "Report created for this property and added to the department work queue.");
   };
   const assign = (task: StaffWorkTask, employeeId: string) => {
+    if (!employeeId) { updateTask(task.id, { assignedEmployeeId: undefined, status: "assigned" }, "Returned to department queue"); return; }
     const target = staff.find((item) => item.employeeId === employeeId);
     const error = validateStaffTaskAssignment(task, target);
     if (error) { setNotice(ar ? "الإسناد مرفوض: تحقق من الفندق والقسم وحالة الموظف والحساب." : "Assignment rejected: check property, department, employment and account status."); return; }
