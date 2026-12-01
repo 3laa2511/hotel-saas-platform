@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, ratePlanCoversStay, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
+import { calculateStayQuote, calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, ratePlanCoversStay, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
 
 describe("rate plan governance and restrictions", () => {
   it("does not assume an approved price in the starter plan", () => {
@@ -63,5 +63,86 @@ describe("rate plan governance and restrictions", () => {
     expect(evaluateRateRestrictions({ arrival: "2026-12-10", departure: "2026-12-11", stopSell: true, closedToArrival: false, closedToDeparture: false, minimumNights: null, maximumNights: null })).toContain("stop_sell");
     expect(evaluateRateRestrictions({ arrival: "2026-12-10", departure: "2026-12-11", stopSell: false, closedToArrival: true, closedToDeparture: false, minimumNights: 2, maximumNights: 4 })).toContain("closed_to_arrival");
     expect(evaluateRateRestrictions({ arrival: "2026-12-10", departure: "2026-12-11", stopSell: false, closedToArrival: false, closedToDeparture: false, minimumNights: 2, maximumNights: 4 })).toContain("below_minimum_stay");
+  });
+});
+
+
+describe("strict multi-room stay quote", () => {
+  const publishedPlan = {
+    ...sampleRatePlan,
+    status: "published" as const,
+    baseRatePiasters: 10000,
+    refundable: false,
+    depositPiasters: 0,
+    mealPlanId: "roomOnly" as const,
+    validFrom: "2026-12-01",
+    validTo: "2026-12-31",
+  };
+
+  it("prices each room against its own published plan and applies explicit taxes and fees", () => {
+    const result = calculateStayQuote({
+      propertyId: "demo-pilot-property",
+      arrival: "2026-12-10",
+      departure: "2026-12-12",
+      rooms: [
+        { roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan },
+        { roomTypeId: "RT-DLX-T", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: { ...publishedPlan, id: "RATE-2", roomTypeId: "RT-DLX-T", baseRatePiasters: 15000 } },
+      ],
+      taxes: [{ id: "VAT", label: "Configured tax", kind: "percentage", amount: 1400 }],
+      fees: [{ id: "SERVICE", label: "Configured nightly fee", kind: "fixedPerNight", amount: 500 }],
+    });
+    expect(result).toMatchObject({
+      complete: true,
+      nights: 2,
+      roomSubtotalsPiasters: [20000, 30000],
+      subtotalPiasters: 50000,
+      taxesPiasters: 7000,
+      feesPiasters: 1000,
+      totalPiasters: 58000,
+      errors: [],
+    });
+  });
+
+  it("does not return any total when tax or fee configuration is missing", () => {
+    const result = calculateStayQuote({
+      propertyId: "demo-pilot-property",
+      arrival: "2026-12-10",
+      departure: "2026-12-11",
+      rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
+      taxes: null,
+      fees: [],
+    });
+    expect(result.errors).toContain("tax_policy_not_configured");
+    expect(result.totalPiasters).toBeNull();
+    expect(result.subtotalPiasters).toBeNull();
+    expect(result.complete).toBe(false);
+  });
+
+  it("requires valid child ages, an explicit child policy and consistent room-plan mapping", () => {
+    const result = calculateStayQuote({
+      propertyId: "demo-pilot-property",
+      arrival: "2026-12-10",
+      departure: "2026-12-11",
+      rooms: [{ roomTypeId: "RT-OTHER", adults: 2, children: 1, childAges: [22], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
+      taxes: [],
+      fees: [],
+    });
+    expect(result.errors).toContain("invalid_child_ages");
+    expect(result.errors).toContain("rate_plan_room_type_mismatch");
+    expect(result.errors).toContain("child_policy_not_configured");
+    expect(result.totalPiasters).toBeNull();
+  });
+
+  it("rejects a plan belonging to another property", () => {
+    const result = calculateStayQuote({
+      propertyId: "another-property",
+      arrival: "2026-12-10",
+      departure: "2026-12-11",
+      rooms: [{ roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: publishedPlan }],
+      taxes: [],
+      fees: [],
+    });
+    expect(result.errors).toContain("rate_plan_property_mismatch");
+    expect(result.totalPiasters).toBeNull();
   });
 });
