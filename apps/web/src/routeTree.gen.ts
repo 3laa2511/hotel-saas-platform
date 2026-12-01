@@ -17,6 +17,7 @@ import { Route as CompanyLifecycleRouteImport } from './routes/company-lifecycle
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
 import { Route as GuestServicesRouteImport } from './routes/guest-services'
+import { Route as HousekeepingOperationsRouteImport } from './routes/housekeeping-operations'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as OperationsRouteImport } from './routes/operations'
@@ -69,6 +70,11 @@ const FrontDeskRoute = FrontDeskRouteImport.update({
 const GuestServicesRoute = GuestServicesRouteImport.update({
   id: '/guest-services',
   path: '/guest-services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HousekeepingOperationsRoute = HousekeepingOperationsRouteImport.update({
+  id: '/housekeeping-operations',
+  path: '/housekeeping-operations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HousekeepingRoute = HousekeepingRouteImport.update({
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/people-access': typeof PeopleAccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -231,6 +240,7 @@ export interface FileRouteTypes {
     | '/people-access'
     | '/accommodation-setup'
     | '/stay-operations'
+    | '/housekeeping-operations'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/people-access'
     | '/accommodation-setup'
     | '/stay-operations'
+    | '/housekeeping-operations'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -301,6 +312,7 @@ export interface RootRouteChildren {
   PeopleAccessRoute: typeof PeopleAccessRoute
   AccommodationSetupRoute: typeof AccommodationSetupRoute
   StayOperationsRoute: typeof StayOperationsRoute
+  HousekeepingOperationsRoute: typeof HousekeepingOperationsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -452,6 +464,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StayOperationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/housekeeping-operations': {
+      id: '/housekeeping-operations'
+      path: '/housekeeping-operations'
+      fullPath: '/housekeeping-operations'
+      preLoaderRoute: typeof HousekeepingOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -477,6 +496,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleAccessRoute: PeopleAccessRoute,
   AccommodationSetupRoute: AccommodationSetupRoute,
   StayOperationsRoute: StayOperationsRoute,
+  HousekeepingOperationsRoute: HousekeepingOperationsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
