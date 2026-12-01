@@ -1,5 +1,12 @@
 import { hasOperationalPreview } from "@/fixtures/properties";
 
+export type GuestStayContext = { propertyId: string; reservationRef: string; guestName: string; roomLabel: string; roomId: string; status: "inHouse"; previewOnly: true };
+
+export function getSampleGuestStayContext(propertyId: string): GuestStayContext | null {
+  if (!hasOperationalPreview(propertyId)) return null;
+  return { propertyId, reservationRef: "RSV-2045", guestName: "Guest · 220", roomLabel: "A001", roomId: "A001", status: "inHouse", previewOnly: true };
+}
+
 export type GuestServiceDepartment = "frontOffice" | "housekeeping" | "maintenance" | "foodBeverage" | "guestRelations";
 export type GuestServiceStatus = "submitted" | "acknowledged" | "inProgress" | "waitingForGuest" | "completed" | "declined" | "cancelled";
 export type GuestServiceEvent = { id: string; at: string; actor: string; action: string; visibility: "internal" | "guest" };
@@ -33,7 +40,7 @@ export function createGuestServiceFixture(propertyId = "demo-pilot-property"): G
     { id: "GS-26042", propertyId, reservationRef: "RSV-2042", guestName: "Ahmed Mahmoud", roomLabel: "204", service: "Airport transfer enquiry", department: "frontOffice", priority: "high", status: "acknowledged", channel: "frontDesk", minutesOpen: 42, assignee: "Mona Hassan", guestNote: "Please confirm available options.", events: [{ id: "GS-26042-E1", at: "10:05", actor: "Front desk", action: "Request received", visibility: "guest" }, { id: "GS-26042-E2", at: "10:12", actor: "Mona Hassan", action: "Acknowledged", visibility: "guest" }] },
     { id: "GS-26043", propertyId, reservationRef: "RSV-2043", guestName: "Omar Ali", roomLabel: "315", service: "Room-service enquiry", department: "foodBeverage", priority: "normal", status: "inProgress", channel: "phone", minutesOpen: 18, assignee: "Youssef Samir", events: [{ id: "GS-26043-E1", at: "10:18", actor: "Phone", action: "Request received", visibility: "guest" }] },
     { id: "GS-26044", propertyId, reservationRef: "RSV-2044", guestName: "Nour Adel", roomLabel: "101", service: "Late checkout request", department: "frontOffice", priority: "normal", status: "waitingForGuest", channel: "guestPortal", minutesOpen: 67, assignee: "Mona Hassan", guestNote: "Requesting a later departure.", events: [{ id: "GS-26044-E1", at: "10:31", actor: "Guest portal", action: "Request submitted", visibility: "guest" }] },
-    { id: "GS-26045", propertyId, reservationRef: "RSV-2045", guestName: "Guest · 220", roomLabel: "220", service: "In-room maintenance", department: "maintenance", priority: "urgent", status: "inProgress", channel: "frontDesk", minutesOpen: 91, assignee: "Omar Adel", events: [{ id: "GS-26045-E1", at: "10:42", actor: "Front desk", action: "Urgent request reported", visibility: "guest" }] },
+    { id: "GS-26045", propertyId, reservationRef: "RSV-2045", guestName: "Guest · 220", roomLabel: "A001", service: "In-room maintenance", department: "maintenance", priority: "urgent", status: "inProgress", channel: "frontDesk", minutesOpen: 91, assignee: "Omar Adel", events: [{ id: "GS-26045-E1", at: "10:42", actor: "Front desk", action: "Urgent request reported", visibility: "guest" }] },
   ];
 }
 const transitions: Record<GuestServiceStatus, readonly GuestServiceStatus[]> = {
