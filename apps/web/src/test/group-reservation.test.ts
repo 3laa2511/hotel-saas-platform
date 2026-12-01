@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtures/group-reservation";
+
+function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
+  return {
+    propertyId: "property-1", groupName: "Conference Team", arrival: "2026-12-10", departure: "2026-12-12",
+    contactName: "Coordinator", contactEmail: "coordinator@example.com", payerScope: "room", source: "corporate",
+    rooms: [
+      { roomTypeId: "STD", adults: 2, children: 0, assignedGuestIds: ["guest-1", "guest-2"], payerScope: "room", payerId: "company-1", ratePlanId: "RATE-A", quotedAmountMinor: 50000, currency: "EGP" },
+      { roomTypeId: "DLX", adults: 1, children: 1, assignedGuestIds: ["guest-3"], payerScope: "room", payerId: "guest-3" },
+    ],
+    ...overrides,
+  };
+}
+
+describe("group reservation draft", () => {
+  it("validates a multi-room group while keeping room-level guests, payer and rate references separate", () => {
+    const result = buildGroupReservationDraft(draft());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.roomCount).toBe(2);
+      expect(result.guestCount).toBe(4);
+      expect(result.draft.rooms[0]?.payerId).toBe("company-1");
+      expect(result.draft.rooms[1]?.payerId).toBe("guest-3");
+    }
+  });
+  it("rejects missing property/group/contact details and invalid dates", () => {
+    expect(buildGroupReservationDraft(draft({ propertyId: " " }))).toEqual({ ok: false, reason: "missingDetails" });
+    expect(buildGroupReservationDraft(draft({ arrival: "2026-12-12", departure: "2026-12-12" }))).toEqual({ ok: false, reason: "invalidDates" });
+  });
+  it("rejects empty groups, invalid occupancy and duplicate guest assignment", () => {
+    expect(buildGroupReservationDraft(draft({ rooms: [] }))).toEqual({ ok: false, reason: "emptyGroup" });
+    expect(buildGroupReservationDraft(draft({ rooms: [{ roomTypeId: "STD", adults: 0, children: 0, assignedGuestIds: [], payerScope: "room", payerId: "x" }] }))).toEqual({ ok: false, reason: "invalidOccupancy" });
+    const duplicate = draft().rooms.map((room) => ({ ...room, assignedGuestIds: ["guest-1"] }));
+    expect(buildGroupReservationDraft(draft({ rooms: duplicate }))).toEqual({ ok: false, reason: "duplicateGuest" });
+  });
+  it("requires payer responsibility and rejects invalid monetary snapshots", () => {
+    const noPayer = draft().rooms.map((room) => ({ ...room, payerId: " " }));
+    expect(buildGroupReservationDraft(draft({ rooms: noPayer }))).toEqual({ ok: false, reason: "missingPayer" });
+    const invalidQuote = draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: -1 } : room);
+    expect(buildGroupReservationDraft(draft({ rooms: invalidQuote }))).toEqual({ ok: false, reason: "invalidQuote" });
+  });
+  it("does not mutate the caller's room or guest arrays", () => {
+    const source = draft();
+    const original = [...source.rooms[0]!.assignedGuestIds];
+    const result = buildGroupReservationDraft(source);
+    expect(result.ok).toBe(true);
+    expect(source.rooms[0]!.assignedGuestIds).toEqual(original);
+  });
+});
