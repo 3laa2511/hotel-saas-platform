@@ -5,8 +5,10 @@
  * Replace this adapter with authenticated, property-scoped staff/work APIs later.
  */
 export {
+  PROPERTY_STAFF,
   STAFF_DEPARTMENTS,
   canTransitionStaffTask,
+  createStaffWorkFixture,
   getActivePropertyStaff,
   getAssignablePropertyStaff,
   isStaffEligibleForWorkAssignment,
