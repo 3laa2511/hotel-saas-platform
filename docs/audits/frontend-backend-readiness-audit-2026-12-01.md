@@ -365,3 +365,13 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Provider hierarchy was adjusted so Workspace context is available before the Folio provider mounts.
 - Added regression coverage for pilot sample visibility, empty non-pilot state and independent charge/payment arrays.
 - This is frontend preview isolation only. Durable tenant/property isolation, authenticated access, database constraints/RLS and cross-user concurrency must be enforced by the future backend; this change is not a security boundary.
+
+
+## Progress update — mobile-first responsive acceptance baseline
+
+- Added a dedicated phone checklist-card presentation for physical room verification; the four-column comparison table is now reserved for medium/desktop widths. Mobile users can read item identity, classification/owner, expected quantity and latest observation without horizontal table scrolling.
+- Hardened the application frame against child intrinsic-width overflow (`min-w-0`, horizontal clipping at the shell boundary) and increased mobile main-content bottom clearance to account for the fixed navigation and iOS safe-area inset.
+- Increased mobile navigation touch-row height, stacking priority and safe-area-aware sizing so it remains usable without obscuring the final form controls.
+- Tightened the mobile property selector width and top-bar spacing to preserve room for utility controls on narrow viewports.
+- Responsive acceptance is now a release gate, not a cosmetic follow-up: validate 320/360/390/414 CSS-pixel phones, 768/1024 tablets, and desktop; Arabic RTL and English LTR; portrait and landscape; safe-area devices; keyboard focus and touch targets; no document-level horizontal overflow; no fixed-nav overlap; long labels and empty/error/loading states.
+- Remaining: run browser/device visual acceptance across the full route inventory, not just the room checklist; CI lint/typecheck/unit/build does not prove responsive correctness. Add automated browser viewport checks and capture screenshots before frontend completion is declared.
