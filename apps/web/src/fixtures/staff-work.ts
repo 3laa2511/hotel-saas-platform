@@ -59,6 +59,14 @@ export function createStaffWorkFixture() {
   ];
   return { staff: [...PROPERTY_STAFF], tasks };
 }
+export function getAssignablePropertyStaff(propertyId: string, departmentId: StaffDepartmentId): PropertyStaffMember[] {
+  return PROPERTY_STAFF.filter((employee) =>
+    employee.propertyId === propertyId &&
+    employee.departmentId === departmentId &&
+    employee.employmentStatus === "active" &&
+    employee.accountStatus === "active"
+  );
+}
 export function validateStaffTaskAssignment(task: StaffWorkTask, employee: PropertyStaffMember | undefined): string | null {
   if (!employee) return "employee_not_found";
   if (employee.propertyId !== task.propertyId) return "cross_property_assignment";
