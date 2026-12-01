@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createOrganizationFixture, DEPARTMENT_TEMPLATES } from "@/fixtures/organization-structure";
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 describe("company organization structure", () => {
   it("provides separate central and property-level department templates", () => {
@@ -15,7 +16,7 @@ describe("company organization structure", () => {
   });
   it("does not assume every property has the same local departments", () => {
     const { departments } = createOrganizationFixture();
-    expect(departments.filter((item) => item.propertyId === "PILOT-01").length).not.toBe(departments.filter((item) => item.propertyId === "PROP-003").length);
+    expect(departments.filter((item) => item.propertyId === DEMO_PILOT_PROPERTY_ID).length).not.toBe(departments.filter((item) => item.propertyId === "PROP-003").length);
   });
   it("keeps shared service scope explicit and leaves service hours and SLA unconfigured", () => {
     const { services } = createOrganizationFixture();

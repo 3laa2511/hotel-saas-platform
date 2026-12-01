@@ -1,4 +1,5 @@
 import { createSamplePortfolio } from "@/fixtures/property-portfolio";
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 export type DepartmentScope = "central" | "property";
 export type DepartmentDeliveryModel = "central" | "shared" | "local" | "external";
@@ -53,18 +54,18 @@ export function createOrganizationFixture() {
     central("HQ-PROC", "procurement", "HQ-PROC", "Procurement Director"),
     central("HQ-IT", "it", "HQ-IT", "IT Manager"),
     central("HQ-AUDIT", "audit", "HQ-AUDIT", "Internal Audit Lead"),
-    local("PILOT-FRONT", "PILOT-01", "frontOffice", "PILOT-FRONT", "Front Office Manager", "HQ-OPS"),
-    local("PILOT-HK", "PILOT-01", "housekeeping", "PILOT-HK", "Housekeeping Manager", "HQ-OPS"),
-    local("PILOT-ENG", "PILOT-01", "engineering", "PILOT-ENG", "Engineering Manager", "HQ-OPS"),
-    local("PILOT-FNB", "PILOT-01", "foodBeverage", "PILOT-FNB", "F&B Manager"),
-    local("PILOT-GUEST", "PILOT-01", "guestServices", "PILOT-GUEST", "Guest Services Lead"),
+    local("PILOT-FRONT", DEMO_PILOT_PROPERTY_ID, "frontOffice", "PILOT-FRONT", "Front Office Manager", "HQ-OPS"),
+    local("PILOT-HK", DEMO_PILOT_PROPERTY_ID, "housekeeping", "PILOT-HK", "Housekeeping Manager", "HQ-OPS"),
+    local("PILOT-ENG", DEMO_PILOT_PROPERTY_ID, "engineering", "PILOT-ENG", "Engineering Manager", "HQ-OPS"),
+    local("PILOT-FNB", DEMO_PILOT_PROPERTY_ID, "foodBeverage", "PILOT-FNB", "F&B Manager"),
+    local("PILOT-GUEST", DEMO_PILOT_PROPERTY_ID, "guestServices", "PILOT-GUEST", "Guest Services Lead"),
     local("APT-GUEST", "PROP-002", "guestServices", "APT-GUEST", "Guest Operations Lead", "HQ-OPS"),
     local("APT-HK", "PROP-002", "housekeeping", "APT-HK", "Housekeeping Lead", "HQ-OPS"),
     local("TOUR-HK", "PROP-003", "housekeeping", "TOUR-HK", "Property Services Lead", "HQ-OPS"),
   ];
   const services: SharedService[] = [
     { id: "SVC-IT", name: { ar: "الدعم التقني المركزي", en: "Central IT Support" }, owner: "HQ-IT", deliveryModel: "central", eligiblePropertyIds: properties.map((item) => item.id), status: "active", serviceHours: "Not configured", sla: "Not configured" },
-    { id: "SVC-HR", name: { ar: "خدمات الموارد البشرية المشتركة", en: "Shared HR Services" }, owner: "HQ-HR", deliveryModel: "shared", eligiblePropertyIds: ["PILOT-01", "PROP-002"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
+    { id: "SVC-HR", name: { ar: "خدمات الموارد البشرية المشتركة", en: "Shared HR Services" }, owner: "HQ-HR", deliveryModel: "shared", eligiblePropertyIds: [DEMO_PILOT_PROPERTY_ID, "PROP-002"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
     { id: "SVC-PROC", name: { ar: "دعم المشتريات والتوريد", en: "Procurement Support" }, owner: "HQ-PROC", deliveryModel: "central", eligiblePropertyIds: properties.map((item) => item.id), status: "active", serviceHours: "Not configured", sla: "Not configured" },
     { id: "SVC-ENG", name: { ar: "فريق الهندسة المشترك", en: "Shared Engineering Team" }, owner: "HQ-OPS", deliveryModel: "shared", eligiblePropertyIds: ["PILOT-01", "PROP-003"], status: "active", serviceHours: "Not configured", sla: "Not configured" },
   ];
