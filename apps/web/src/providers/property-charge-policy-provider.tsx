@@ -4,7 +4,7 @@ import type { QuoteChargeRule } from "@/fixtures/revenue-management";
 
 export interface PropertyChargePolicy {
   propertyId: string;
-  currency: "EGP";
+  currency: string;
   taxes: QuoteChargeRule[] | null;
   fees: QuoteChargeRule[] | null;
   updatedAt: string;
