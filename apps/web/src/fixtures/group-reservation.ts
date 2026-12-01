@@ -1,4 +1,5 @@
 import { countNights } from "@/fixtures/reservation-simulation";
+import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 export type GroupPayerScope = "group" | "room";
 export interface GroupReservationGuestDraft {
@@ -20,6 +21,8 @@ export interface GroupReservationRoomDraft {
   ratePlanId?: string;
   quotedAmountMinor?: number;
   currency?: string;
+  /** Immutable room-specific rate capture; never shared across group rooms. */
+  rateSnapshot?: ReservationRateSnapshot;
 }
 export interface GroupReservationDraft {
   propertyId: string;
@@ -70,6 +73,10 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       return { ok: false, reason: "invalidQuote" };
     }
     if (room.currency && !/^[A-Z]{3}$/.test(room.currency)) return { ok: false, reason: "invalidQuote" };
+    if (room.rateSnapshot) {
+      const snapshot = room.rateSnapshot;
+      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || snapshot.nightlyRates.length !== countNights(input.arrival, input.departure) || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0)) return { ok: false, reason: "invalidQuote" };
+    }
     guestCount += room.adults + room.children;
   }
 

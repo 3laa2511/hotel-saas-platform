@@ -26,6 +26,9 @@ describe("group reservation draft", () => {
       expect(result.draft.rooms[1]?.payerId).toBe("guest-3");
       expect(result.draft.rooms[0]?.assignedGuests[0]?.displayName).toBe("Guest One");
       expect(result.draft.rooms[1]?.assignedGuests[1]?.occupantType).toBe("child");
+      expect(result.draft.rooms[0]?.ratePlanId).toBe("RATE-A");
+      expect(result.draft.rooms[0]?.quotedAmountMinor).toBe(50000);
+      expect(result.draft.rooms[1]?.ratePlanId).toBeUndefined();
     }
   });
   it("rejects missing property/group/contact details and invalid dates", () => {
