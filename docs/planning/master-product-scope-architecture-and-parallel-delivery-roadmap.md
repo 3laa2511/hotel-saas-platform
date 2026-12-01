@@ -638,3 +638,8 @@ A first frontend-only Guest Directory slice is now present on `feat/mvp-foundati
 ## Mobile room-verification correction checkpoint (2026-12-01)
 
 The iPhone screenshot identified a real responsive defect in the room verification workflow: the desktop navigation/table breakpoints were activating at widths that should use the phone/tablet experience. The shell now switches to bottom navigation below the large breakpoint, and the physical inventory checklist switches to stacked cards below that same breakpoint. Re-check the deployed preview at phone and tablet widths before marking the Rooms visual QA gate closed. This does not alter inventory behavior, room data, or backend scope.
+
+
+## Group reservation guest directory integration checkpoint (2026-12-01)
+
+The group reservation builder now allows each rooming-list slot to select an existing guest profile from the active property's in-memory Guest Directory, or use a manually entered name. Selected profile IDs travel with the room-level guest draft. Manual edits unlink the selected profile; there is no name-based auto-link or cross-property selection. Guest profile linkage remains separate from payer and primary booking contact. Preview records reset on reload/property switch; persistent identity, reservation conversion, backend authorization, and browser E2E remain deferred.

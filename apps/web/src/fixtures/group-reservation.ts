@@ -4,6 +4,7 @@ export type GroupPayerScope = "group" | "room";
 export interface GroupReservationGuestDraft {
   draftId: string;
   displayName: string;
+  profileId?: string;
   occupantType: "adult" | "child";
 }
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
 import { buildGroupReservationDraft, type GroupPayerScope } from "@/fixtures/group-reservation";
 import { findGuestNameDuplicateCandidates } from "@/fixtures/guest-identity-review";
+import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { planGroupRoomAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 
 interface RoomTypeOption { id: string; label: string; maxOccupancy: number }
@@ -20,6 +21,7 @@ interface RoomLine {
   adults: number;
   children: number;
   guests: string[];
+  guestProfileIds: Array<string | null>;
   payerMode: "guest" | "external";
   externalPayer: string;
 }
@@ -36,20 +38,22 @@ interface ReviewedGroupSummary {
     physicalRoomId: string;
     adults: number;
     children: number;
-    guests: Array<{ displayName: string; occupantType: "adult" | "child" }>;
+    guests: Array<{ displayName: string; occupantType: "adult" | "child"; profileId?: string }> ;
     payerName: string;
   }>;
 }
 const guestId = (roomId: number, index: number) => "GROUP-ROOM-" + roomId + "-GUEST-" + (index + 1);
 
 export function GroupReservationBuilder({ propertyId, arrival, departure, roomTypes, roomStates, reservations, ar }: GroupReservationBuilderProps) {
+  const { profiles } = useGuestDirectoryPreview();
+  const selectableProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const [groupName, setGroupName] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [payerScope, setPayerScope] = useState<GroupPayerScope>("room");
   const [groupPayerName, setGroupPayerName] = useState("");
   const [groupPayerContact, setGroupPayerContact] = useState("");
-  const [rooms, setRooms] = useState<RoomLine[]>([{ id: 1, roomTypeId: roomTypes[0]?.id ?? "", adults: 2, children: 0, guests: ["", ""], payerMode: "guest", externalPayer: "" }]);
+  const [rooms, setRooms] = useState<RoomLine[]>([{ id: 1, roomTypeId: roomTypes[0]?.id ?? "", adults: 2, children: 0, guests: ["", ""], guestProfileIds: [null, null], payerMode: "guest", externalPayer: "" }]);
   const [reviewed, setReviewed] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
@@ -69,13 +73,14 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       if (patch.adults !== undefined || patch.children !== undefined) {
         const count = Math.max(0, next.adults + next.children);
         next.guests = Array.from({ length: count }, (_, index) => next.guests[index] ?? "");
+        next.guestProfileIds = Array.from({ length: count }, (_, index) => next.guestProfileIds[index] ?? null);
       }
       return next;
     }));
     invalidate();
   };
   const addRoom = () => {
-    setRooms((current) => [...current, { id: nextId, roomTypeId: roomTypes[0]?.id ?? "", adults: 2, children: 0, guests: ["", ""], payerMode: "guest", externalPayer: "" }]);
+    setRooms((current) => [...current, { id: nextId, roomTypeId: roomTypes[0]?.id ?? "", adults: 2, children: 0, guests: ["", ""], guestProfileIds: [null, null], payerMode: "guest", externalPayer: "" }]);
     invalidate();
   };
   const removeRoom = (id: number) => {
@@ -103,6 +108,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       const assignedGuests = room.guests.map((displayName, index) => ({
         draftId: guestId(room.id, index),
         displayName,
+        ...(room.guestProfileIds[index] ? { profileId: room.guestProfileIds[index]! } : {}),
         occupantType: index < room.adults ? "adult" as const : "child" as const,
       }));
       const ids = assignedGuests.map((guest) => guest.draftId);
@@ -157,7 +163,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         physicalRoomId: allocationByRequest.get(requestIndex) ?? "",
         adults: room.adults,
         children: room.children,
-        guests: room.assignedGuests.map(({ displayName, occupantType }) => ({ displayName, occupantType })),
+        guests: room.assignedGuests.map(({ displayName, occupantType, profileId }) => ({ displayName, occupantType, ...(profileId ? { profileId } : {}) })),
         payerName: result.draft.payerScope === "group" ? result.draft.groupPayerName ?? "" : room.payerName ?? "",
       })),
     });
@@ -201,10 +207,27 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         </div>
         <div className="mt-4 space-y-2 border-t pt-3">
           <p className="flex items-center gap-2 text-xs font-semibold"><UserRound className="size-4" />{ar ? "بيانات النزلاء" : "Guest details"}</p>
-          {room.guests.map((name, guestIndex) => <label key={guestIndex} className="block text-xs text-muted-foreground">
-            {ar ? (guestIndex < room.adults ? "اسم البالغ" : "اسم الطفل") : (guestIndex < room.adults ? "Adult guest" : "Child guest")} {guestIndex + 1}
-            <input className="mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground" value={name} onChange={(event) => updateRoom(room.id, { guests: room.guests.map((value, i) => i === guestIndex ? event.target.value : value) })} placeholder={ar ? "الاسم الكامل" : "Full name"} />
-          </label>)}
+          {room.guests.map((name, guestIndex) => <div key={guestIndex} className="space-y-1.5">
+            <label className="block text-xs text-muted-foreground">
+              {ar ? (guestIndex < room.adults ? "اسم البالغ" : "اسم الطفل") : (guestIndex < room.adults ? "Adult guest" : "Child guest")} {guestIndex + 1}
+              <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2 text-sm text-foreground" value={room.guestProfileIds[guestIndex] ?? ""} onChange={(event) => {
+                const profileId = event.target.value || null;
+                const profile = selectableProfiles.find((candidate) => candidate.id === profileId);
+                updateRoom(room.id, {
+                  guestProfileIds: room.guestProfileIds.map((value, i) => i === guestIndex ? profileId : value),
+                  guests: room.guests.map((value, i) => i === guestIndex ? (profile?.displayName ?? value) : value),
+                });
+              }}>
+                <option value="">{ar ? "إدخال اسم يدوي / بدون ملف" : "Enter manually / no profile"}</option>
+                {selectableProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.displayName}</option>)}
+              </select>
+            </label>
+            <input className="h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground" value={name} onChange={(event) => updateRoom(room.id, {
+              guests: room.guests.map((value, i) => i === guestIndex ? event.target.value : value),
+              guestProfileIds: room.guestProfileIds.map((value, i) => i === guestIndex ? null : value),
+            })} placeholder={ar ? "الاسم الكامل" : "Full name"} />
+            {room.guestProfileIds[guestIndex] && <p className="text-[11px] text-muted-foreground">{ar ? "مرتبط بملف نزيل موجود في هذا العقار (معاينة مؤقتة)." : "Linked to an existing guest profile in this property (temporary preview)."}</p>}
+          </div>)}
           {!room.guests.length && <p className="text-xs text-destructive">{ar ? "أدخل عدد نزلاء صحيحًا." : "Enter a valid guest count."}</p>}
         </div>
         {payerScope === "room" && <div className="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2">

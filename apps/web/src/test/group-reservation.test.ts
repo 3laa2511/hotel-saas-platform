@@ -55,6 +55,16 @@ describe("group reservation draft", () => {
     const invalidQuote = draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: -1 } : room);
     expect(buildGroupReservationDraft(draft({ rooms: invalidQuote }))).toEqual({ ok: false, reason: "invalidQuote" });
   });
+  it("retains a selected guest-profile reference independently from the payer", () => {
+    const source = draft();
+    source.rooms[0]!.assignedGuests[0] = { ...source.rooms[0]!.assignedGuests[0]!, profileId: "GUEST-PREVIEW-0001" };
+    const result = buildGroupReservationDraft(source);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.draft.rooms[0]?.assignedGuests[0]?.profileId).toBe("GUEST-PREVIEW-0001");
+      expect(result.draft.rooms[0]?.payerId).toBe("company-1");
+    }
+  });
   it("retains group-level payer details as draft metadata", () => {
     const result = buildGroupReservationDraft(draft({ payerScope: "group", groupPayerName: "Acme Group", groupPayerContact: "+201000000000" }));
     expect(result.ok).toBe(true);

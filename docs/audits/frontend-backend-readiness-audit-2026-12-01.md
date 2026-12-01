@@ -471,3 +471,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Moved the shell navigation breakpoint from `md` to `lg`: tablet and phone widths use the bottom navigation and no longer reserve the desktop sidebar rail. The main content keeps mobile bottom clearance until the desktop breakpoint.
 - Moved the physical-inventory checklist table breakpoint from `md` to `lg`, so narrower screens use stacked checklist cards instead of a wide table. The desktop table remains available at large widths.
 - This is a code-level responsive correction only. It is not yet verified against a fresh Vercel deployment or a physical iPhone screenshot; the supplied screenshot remains the visual QA baseline.
+
+
+## Progress update — group reservation guest profile selection (2026-12-01)
+
+- Group reservation guest slots can select an existing profile from the active property's Guest Directory preview, or remain manually entered without a profile link.
+- Selected profile references are retained on the room-level guest draft. Editing a name manually clears its profile link.
+- The picker filters by the active property ID. It does not auto-match names, merge records, select another property's profiles, or change payer/booking-contact semantics.
+- Preview records reset on reload/property switch. Canonical identity, persistence, reservation conversion, backend authorization, and browser E2E remain outstanding.
