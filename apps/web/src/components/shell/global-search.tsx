@@ -66,7 +66,7 @@ export function GlobalSearch() {
                     <CommandItem
                       key={module.key}
                       value={`${t.nav.modules[module.key]} ${module.key}`}
-                      disabled={!module.to}
+                      disabled={!module.to && !module.catalogue}
                       onSelect={() => {
                         if (!module.to) return;
                         setOpen(false);
