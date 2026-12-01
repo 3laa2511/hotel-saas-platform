@@ -60,7 +60,7 @@ function PropertyPortfolioPage() {
   const activeCount = properties.filter((property) => property.status === "active").length;
 
   useEffect(() => {
-    properties.forEach((item) => registerProperty({ id: item.id, code: item.code, name: item.name, location: item.city, totalRooms: item.rooms, isPilot: item.id === "demo-pilot-property", isSample: true }));
+    properties.forEach((item) => registerProperty({ id: item.id, code: item.code, name: item.name, location: item.city, totalRooms: item.rooms, currency: item.currency, timeZone: item.timeZone, accommodationType: item.accommodationType, status: item.status, isPilot: item.id === "demo-pilot-property", isSample: true }));
   }, [properties, registerProperty]);
   useEffect(() => {
     if (properties.some((item) => item.id === propertyId)) setSelectedId(propertyId);
@@ -100,7 +100,7 @@ function PropertyPortfolioPage() {
         inventory: false, departments: false, manager: false, finance: false, safety: false, access: false, operations: false },
     };
     setProperties((items) => [...items, property]);
-    registerProperty({ id: property.id, code: property.code, name: property.name, location: property.city, totalRooms: property.rooms, isPilot: false, isSample: true });
+    registerProperty({ id: property.id, code: property.code, name: property.name, location: property.city, totalRooms: property.rooms, currency: property.currency, timeZone: property.timeZone, accommodationType: property.accommodationType, status: property.status, isPilot: false, isSample: true });
     setSelectedId(property.id);
     setPropertyId(property.id);
     setDraft(emptyDraft());
