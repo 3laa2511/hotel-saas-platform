@@ -1,5 +1,10 @@
 export type RatePlanStatus = "draft" | "pendingApproval" | "approved" | "published" | "retired";
 
+export type RateCalendarRuleKind = "season" | "specialDate" | "weekday";
+export interface RateCalendarRule { id: string; label: string; kind: RateCalendarRuleKind; validFrom: string; validTo: string; weekdays: number[]; nightlyRatePiasters: number; }
+export interface OccupancyRateRule { occupancy: number; nightlyRatePiasters: number; }
+export interface RateSupplements { extraPersonPiasters: number | null; extraBedPiasters: number | null; childPolicy: "unset" | "sameAsAdult" | "complimentary" | "custom"; childRatePiasters: number | null; }
+
 export interface RatePlanDraft {
   id: string;
   name: string;
@@ -16,12 +21,29 @@ export interface RatePlanDraft {
   refundable: boolean | null;
   cancellationDeadlineHours: number | null;
   depositPiasters: number | null;
+  calendarRules?: RateCalendarRule[];
+  occupancyRates?: OccupancyRateRule[];
+  supplements?: RateSupplements;
   status: RatePlanStatus;
   createdBy: string;
   approvedBy?: string;
   history: { action: string; actor: string; at: string; reason?: string }[];
 }
 
+export function validateRateCalendarRule(rule: RateCalendarRule): string[] {
+  const errors: string[] = [];
+  if (!rule.label.trim()) errors.push("calendar_label_required");
+  if (!isValidDate(rule.validFrom) || !isValidDate(rule.validTo) || rule.validTo < rule.validFrom) errors.push("invalid_calendar_dates");
+  if (rule.kind === "weekday" && rule.weekdays.length === 0) errors.push("weekday_required");
+  if (!Number.isSafeInteger(rule.nightlyRatePiasters) || rule.nightlyRatePiasters <= 0) errors.push("invalid_calendar_rate");
+  return errors;
+}
+export function validateOccupancyRate(rule: OccupancyRateRule): string[] {
+  const errors: string[] = [];
+  if (!Number.isInteger(rule.occupancy) || rule.occupancy < 1) errors.push("invalid_occupancy");
+  if (!Number.isSafeInteger(rule.nightlyRatePiasters) || rule.nightlyRatePiasters <= 0) errors.push("invalid_occupancy_rate");
+  return errors;
+}
 export function validateRatePlan(plan: RatePlanDraft): string[] {
   const errors: string[] = [];
   if (!plan.name.trim()) errors.push("name_required");
@@ -33,6 +55,12 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   if (plan.minimumNights !== null && plan.maximumNights !== null && plan.minimumNights > plan.maximumNights) errors.push("stay_range_conflict");
   if (plan.cancellationDeadlineHours !== null && (!Number.isInteger(plan.cancellationDeadlineHours) || plan.cancellationDeadlineHours < 0)) errors.push("invalid_cancellation_deadline");
   if (plan.depositPiasters !== null && (!Number.isInteger(plan.depositPiasters) || plan.depositPiasters < 0)) errors.push("invalid_deposit");
+  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
+  for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
+  if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
+  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
+  for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
+  if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   return errors;
 }
 
@@ -88,6 +116,9 @@ export const sampleRatePlan: RatePlanDraft = {
   refundable: null,
   cancellationDeadlineHours: null,
   depositPiasters: null,
+  calendarRules: [],
+  occupancyRates: [],
+  supplements: { extraPersonPiasters: null, extraBedPiasters: null, childPolicy: "unset", childRatePiasters: null },
   status: "draft",
   createdBy: "revenue.manager",
   history: [{ action: "draft_created", actor: "revenue.manager", at: "2026-12-01T00:00:00.000Z" }],

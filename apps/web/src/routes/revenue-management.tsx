@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BadgePercent, CalendarRange, CircleAlert, ClipboardCheck, History, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
+import { RateCalendarPanel } from "@/components/property/rate-calendar-panel";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
 import { sampleRoomTypes } from "@/fixtures/property-catalog";
@@ -53,6 +54,7 @@ function RevenueManagementPage() {
       refundable: refundable === "unset" ? null : refundable === "yes",
       cancellationDeadlineHours: cancellationHours.trim() ? Number(cancellationHours) : null,
       depositPiasters: deposit.trim() ? Math.round(Number(deposit) * 100) : null,
+      calendarRules: selected?.calendarRules ?? [], occupancyRates: selected?.occupancyRates ?? [], supplements: selected?.supplements ?? { extraPersonPiasters: null, extraBedPiasters: null, childPolicy: "unset", childRatePiasters: null },
       status: "draft", createdBy: previewRole, history: [...(selected?.history ?? []), { action: "draft_saved", actor: previewRole, at: new Date().toISOString() }],
     };
     const nextErrors = validateRatePlan(plan);
@@ -96,6 +98,7 @@ function RevenueManagementPage() {
         <button type="submit" className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground">{ar?"حفظ المسودة المحلية":"Save local draft"}</button>
       </form>
     </div>
+    {selected && <RateCalendarPanel plan={selected} ar={ar} formatMoney={formatPiasters} onChange={(patch) => setPlans((items) => items.map((item) => item.id === selected.id ? { ...item, ...patch } : item))} />}
     <section className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2"><CalendarRange className="size-5"/><h2 className="font-semibold">{ar?"اختبار قيود الإقامة":"Stay restriction simulator"}</h2></div><p className="mt-1 text-xs text-muted-foreground">{ar?"اختبر القواعد الحالية على فترة وصول ومغادرة دون إنشاء حجز.":"Test the selected rules against dates without creating a reservation."}</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label={ar?"الوصول":"Arrival"}><input type="date" value={arrivalTest} onChange={e=>setArrivalTest(e.target.value)} className={input}/></Field><Field label={ar?"المغادرة":"Departure"}><input type="date" value={departureTest} onChange={e=>setDepartureTest(e.target.value)} className={input}/></Field></div><p className={"mt-3 rounded-lg p-3 text-sm "+(restrictionErrors.length?"bg-destructive/10 text-destructive":"bg-muted")}>{restrictionErrors.length ? (ar?"الإقامة لا تجتاز القواعد: ":"Stay fails rules: ")+restrictionErrors.join(", ") : (ar?"لا توجد مخالفة للقواعد المحددة؛ هذا ليس تأكيد إتاحة.":"No configured restriction conflict; this is not an availability confirmation.")}</p></section>
     <section className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-center gap-2"><ClipboardCheck className="size-5"/><h2 className="font-semibold">{ar?"الاعتماد والنشر":"Approval & publication"}</h2></div><p className="mt-1 text-xs text-muted-foreground">{ar?"إنشاء الخطة واعتمادها ونشرها أدوار منفصلة. النشر هنا حالة واجهة فقط.":"Authoring, approval and publication are separate roles. Publication here is UI state only."}</p><div className="mt-3 flex flex-wrap gap-2"><button onClick={requestApproval} disabled={!selected||selected.status!=="draft"} className={action}>{ar?"طلب اعتماد":"Request approval"}</button><button onClick={approve} disabled={!selected||selected.status!=="pendingApproval"} className={action}><ShieldCheck className="me-1 inline size-4"/>{ar?"اعتماد مستقل":"Independent approval"}</button><button onClick={publish} disabled={!selected||selected.status!=="approved"} className={action}>{ar?"نشر تجريبي":"Publish preview"}</button></div><p className="mt-2 text-xs text-muted-foreground">{selected ? statusLabel(selected.status)+" · "+(selected.approvedBy??(ar?"لم يعتمد":"Not approved")) : ""}</p></section>
     <section className="rounded-xl border bg-card p-4"><h2 className="flex items-center gap-2 font-semibold"><History className="size-4"/>{ar?"سجل التغييرات المحلي":"Local change history"}</h2><ol className="mt-3 space-y-2">{history.map((entry,index)=><li key={index} className="text-xs text-muted-foreground">{entry}</li>)}</ol></section>
