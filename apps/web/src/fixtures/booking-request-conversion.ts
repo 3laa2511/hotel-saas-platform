@@ -39,7 +39,7 @@ export function buildPublicBookingConversion(input: {
     id: reservationId,
     guestName: request.guestName.trim(),
     phone: request.phone.trim(),
-    guestEmail: request.email.trim() || undefined,
+    ...(request.email.trim() ? { guestEmail: request.email.trim() } : {}),
     guestCount,
     adults: requestedRoom.adults,
     children: requestedRoom.children,
