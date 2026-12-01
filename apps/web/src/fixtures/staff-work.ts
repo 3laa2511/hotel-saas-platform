@@ -1,0 +1,59 @@
+import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+
+export type StaffDepartmentId = "PILOT-FRONT" | "PILOT-HK" | "PILOT-ENG" | "PILOT-FNB" | "PILOT-GUEST";
+export type StaffTaskPriority = "urgent" | "high" | "normal" | "low";
+export type StaffTaskStatus = "assigned" | "accepted" | "inProgress" | "blocked" | "completed" | "verified" | "cancelled";
+export interface PropertyStaffMember {
+  employeeId: string; accountId: string; email: string; name: { ar: string; en: string };
+  jobTitle: { ar: string; en: string }; role: "frontDesk" | "housekeeping" | "housekeepingManager" | "maintenance" | "foodBeverageStaff" | "guestRelations";
+  propertyId: string; departmentId: StaffDepartmentId; employmentStatus: "active" | "onLeave" | "suspended" | "ended";
+  accountStatus: "active" | "invited" | "suspended" | "revoked";
+}
+export interface StaffTaskEvent { id: string; action: string; actorEmployeeId: string; at: string; note?: string; }
+export interface StaffWorkTask {
+  id: string; propertyId: string; source: "frontDesk" | "guestRequest" | "housekeeping" | "maintenance" | "foodBeverage" | "general";
+  sourceReference?: string; title: string; description: string; location: string; priority: StaffTaskPriority;
+  targetDepartmentId: StaffDepartmentId; assignedEmployeeId?: string; reportedByEmployeeId: string;
+  status: StaffTaskStatus; dueAt?: string; createdAt: string; events: StaffTaskEvent[];
+}
+export const STAFF_DEPARTMENTS: { id: StaffDepartmentId; ar: string; en: string }[] = [
+  { id: "PILOT-FRONT", ar: "الاستقبال", en: "Front Office" },
+  { id: "PILOT-HK", ar: "التدبير الفندقي", en: "Housekeeping" },
+  { id: "PILOT-ENG", ar: "الصيانة والهندسة", en: "Maintenance & Engineering" },
+  { id: "PILOT-FNB", ar: "الأغذية والمشروبات", en: "Food & Beverage" },
+  { id: "PILOT-GUEST", ar: "خدمات الضيوف", en: "Guest Services" },
+];
+export const PROPERTY_STAFF: readonly PropertyStaffMember[] = [
+  { employeeId: "EMP-1005", accountId: "USR-1005", email: "ahmed.hk@demo.hotel", name: { ar: "أحمد علي", en: "Ahmed Ali" }, jobTitle: { ar: "عامل تدبير فندقي", en: "Room Attendant" }, role: "housekeeping", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-HK", employmentStatus: "active", accountStatus: "active" },
+  { employeeId: "EMP-1006", accountId: "USR-1006", email: "mona.hk@demo.hotel", name: { ar: "منى سمير", en: "Mona Samir" }, jobTitle: { ar: "مشرفة التدبير الفندقي", en: "Housekeeping Supervisor" }, role: "housekeepingManager", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-HK", employmentStatus: "active", accountStatus: "active" },
+  { employeeId: "EMP-1007", accountId: "USR-1007", email: "sara.frontdesk@demo.hotel", name: { ar: "سارة محمود", en: "Sara Mahmoud" }, jobTitle: { ar: "موظفة استقبال", en: "Front Desk Agent" }, role: "frontDesk", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-FRONT", employmentStatus: "active", accountStatus: "active" },
+  { employeeId: "EMP-1008", accountId: "USR-1008", email: "omar.maintenance@demo.hotel", name: { ar: "عمر حسن", en: "Omar Hassan" }, jobTitle: { ar: "فني صيانة", en: "Maintenance Technician" }, role: "maintenance", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-ENG", employmentStatus: "active", accountStatus: "active" },
+  { employeeId: "EMP-1009", accountId: "USR-1009", email: "khaled.fnb@demo.hotel", name: { ar: "خالد إبراهيم", en: "Khaled Ibrahim" }, jobTitle: { ar: "موظف أغذية ومشروبات", en: "F&B Attendant" }, role: "foodBeverageStaff", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-FNB", employmentStatus: "active", accountStatus: "active" },
+  { employeeId: "EMP-1010", accountId: "USR-1010", email: "nour.guest@demo.hotel", name: { ar: "نور أحمد", en: "Nour Ahmed" }, jobTitle: { ar: "خدمات ضيوف", en: "Guest Services Agent" }, role: "guestRelations", propertyId: DEMO_PILOT_PROPERTY_ID, departmentId: "PILOT-GUEST", employmentStatus: "active", accountStatus: "active" },
+];
+const event = (id: string, action: string, actorEmployeeId: string, at: string, note?: string): StaffTaskEvent => ({ id, action, actorEmployeeId, at, ...(note ? { note } : {}) });
+export function createStaffWorkFixture() {
+  const tasks: StaffWorkTask[] = [
+    { id: "TASK-26001", propertyId: DEMO_PILOT_PROPERTY_ID, source: "frontDesk", sourceReference: "FD-REPORT-001", title: "تنظيف الغرفة بعد مغادرة النزيل", description: "الاستقبال أبلغ عن مغادرة الغرفة ويطلب تجهيزها للنزيل التالي.", location: "Room 0101", priority: "high", targetDepartmentId: "PILOT-HK", assignedEmployeeId: "EMP-1005", reportedByEmployeeId: "EMP-1007", status: "assigned", createdAt: "2026-12-01T07:45:00.000Z", events: [event("TASK-26001-E1", "Created by Front Office and assigned to Housekeeping", "EMP-1007", "2026-12-01T07:45:00.000Z")] },
+    { id: "TASK-26002", propertyId: DEMO_PILOT_PROPERTY_ID, source: "guestRequest", title: "توصيل مناشف إضافية", description: "طلب النزيل مناشف إضافية إلى الغرفة.", location: "Room 0102", priority: "normal", targetDepartmentId: "PILOT-HK", assignedEmployeeId: "EMP-1005", reportedByEmployeeId: "EMP-1010", status: "accepted", createdAt: "2026-12-01T08:10:00.000Z", events: [event("TASK-26002-E1", "Guest request routed to Housekeeping", "EMP-1010", "2026-12-01T08:10:00.000Z"), event("TASK-26002-E2", "Accepted", "EMP-1005", "2026-12-01T08:15:00.000Z")] },
+    { id: "TASK-26003", propertyId: DEMO_PILOT_PROPERTY_ID, source: "frontDesk", sourceReference: "FD-REPORT-002", title: "التكييف لا يعمل", description: "بلاغ من الاستقبال عن عدم استجابة وحدة التكييف.", location: "Room 0202", priority: "urgent", targetDepartmentId: "PILOT-ENG", assignedEmployeeId: "EMP-1008", reportedByEmployeeId: "EMP-1007", status: "inProgress", createdAt: "2026-12-01T08:20:00.000Z", events: [event("TASK-26003-E1", "Front Desk report routed to Maintenance", "EMP-1007", "2026-12-01T08:20:00.000Z"), event("TASK-26003-E2", "Work started", "EMP-1008", "2026-12-01T08:30:00.000Z")] },
+    { id: "TASK-26004", propertyId: DEMO_PILOT_PROPERTY_ID, source: "foodBeverage", title: "تجهيز طلب خدمة الغرف", description: "طلب طعام تم تسجيله ويحتاج متابعة فريق الأغذية والمشروبات.", location: "Room 0103", priority: "normal", targetDepartmentId: "PILOT-FNB", assignedEmployeeId: "EMP-1009", reportedByEmployeeId: "EMP-1010", status: "assigned", createdAt: "2026-12-01T08:35:00.000Z", events: [event("TASK-26004-E1", "Room-service request assigned", "EMP-1010", "2026-12-01T08:35:00.000Z")] },
+  ];
+  return { staff: [...PROPERTY_STAFF], tasks };
+}
+export function validateStaffTaskAssignment(task: StaffWorkTask, employee: PropertyStaffMember | undefined): string | null {
+  if (!employee) return "employee_not_found";
+  if (employee.propertyId !== task.propertyId) return "cross_property_assignment";
+  if (employee.departmentId !== task.targetDepartmentId) return "department_mismatch";
+  if (employee.employmentStatus !== "active") return "employee_not_active";
+  if (employee.accountStatus !== "active") return "account_not_active";
+  return null;
+}
+export function canTransitionStaffTask(from: StaffTaskStatus, to: StaffTaskStatus): boolean {
+  const transitions: Record<StaffTaskStatus, readonly StaffTaskStatus[]> = {
+    assigned: ["accepted", "cancelled"], accepted: ["inProgress", "blocked", "cancelled"],
+    inProgress: ["blocked", "completed"], blocked: ["inProgress", "cancelled"],
+    completed: ["verified", "inProgress"], verified: [], cancelled: [],
+  };
+  return transitions[from].includes(to);
+}
