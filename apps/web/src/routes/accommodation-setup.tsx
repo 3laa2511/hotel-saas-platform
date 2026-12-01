@@ -12,6 +12,7 @@ import { moduleHead } from "@/config/head";
 import { createPropertyStructureFixture, type AccommodationCategory, type AccommodationKind, type BuildingRecord, type PhysicalUnit } from "@/fixtures/property-structure";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/accommodation-setup")({
@@ -24,12 +25,13 @@ function AccommodationSetupPage() {
   const { locale } = usePreferences();
   const { canAccess, property, propertyId } = useWorkspace();
   const ar = locale === "ar";
-  const [seed] = useState(createPropertyStructureFixture);
-  const [profile, setProfile] = useState(seed.profile);
-  const [buildings, setBuildings] = useState(seed.buildings);
-  const [categories, setCategories] = useState(seed.categories);
-  const [units, setUnits] = useState(seed.units);
-  const [selectedUnitId, setSelectedUnitId] = useState(seed.units[0]?.id ?? "");
+  const { getStructure, updateStructure } = usePropertyAccommodation();
+  const structure = getStructure(propertyId);
+  const profile = structure?.profile ?? createPropertyStructureFixture().profile;
+  const buildings = structure?.buildings ?? [];
+  const categories = structure?.categories ?? [];
+  const units = structure?.units ?? [];
+  const [selectedUnitId, setSelectedUnitId] = useState("");
   const [showBuildingForm, setShowBuildingForm] = useState(false);
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [showUnitForm, setShowUnitForm] = useState(false);
@@ -75,23 +77,23 @@ function AccommodationSetupPage() {
     return units.filter((item) => !term || [item.code, item.id, item.block ?? "", item.wing ?? "", categories.find((cat) => cat.id === item.categoryId)?.name[locale] ?? ""].some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   }, [ar, categories, locale, query, units]);
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
-  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "هيكل الإقامة غير مُعد لهذا العقار" : "Accommodation structure is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "ابدأ إعداد المباني والوحدات والفئات لهذا العقار بدل استخدام هيكل العقار التجريبي." : "Configure buildings, units and categories for this property rather than reusing the pilot property structure."}</p></div>;
+  if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "هيكل الإقامة غير مُعد لهذا العقار" : "Accommodation structure is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "ابدأ إعداد المباني والوحدات والفئات لهذا العقار بدل استخدام هيكل العقار التجريبي." : "Configure buildings, units and categories for this property rather than reusing the pilot property structure."}</p></div>;
 
-  const updateProfile = (key: keyof typeof profile, value: string) => setProfile((current) => ({ ...current, [key]: value }));
+  const updateProfile = (key: keyof typeof profile, value: string) => updateStructure(propertyId, (current) => ({ ...current, profile: { ...current.profile, [key]: value } }));
   const unique = (value: string, existing: { code: string }[]) => !existing.some((item) => item.code.toLowerCase() === value.trim().toLowerCase());
   const addBuilding = () => {
     const code = buildingCode.trim().toUpperCase();
     const floors = [...new Set(buildingFloors.split(",").map((v) => Number(v.trim())).filter((v) => Number.isInteger(v) && v >= 0))].sort((a, b) => a - b);
     if (!buildingName.trim() || !code || !unique(code, buildings) || !floors.length) { setError(ar ? "أدخل اسمًا ورمزًا فريدًا ومجموعة أدوار صحيحة." : "Enter a name, unique code and valid floor list."); return; }
     const next: BuildingRecord = { id: code, code, name: { ar: buildingName.trim(), en: buildingName.trim() }, floors, blocks: buildingBlocks.split(",").map((v) => v.trim()).filter(Boolean), wings: buildingWings.split(",").map((v) => v.trim()).filter(Boolean) };
-    setBuildings((items) => [...items, next]); setBuildingName(""); setBuildingCode(""); setShowBuildingForm(false); setError(""); setNotice(ar ? "تمت إضافة المبنى إلى المعاينة." : "Building added to preview.");
+    updateStructure(propertyId, (current) => ({ ...current, buildings: [...current.buildings, next] })); setBuildingName(""); setBuildingCode(""); setShowBuildingForm(false); setError(""); setNotice(ar ? "تمت إضافة المبنى إلى المعاينة." : "Building added to preview.");
   };
   const addCategory = () => {
     const code = categoryCode.trim().toUpperCase();
     const base = Number(categoryBase), max = Number(categoryMax);
     if (!categoryName.trim() || !code || !unique(code, categories) || !categoryBeds.trim() || !Number.isInteger(base) || !Number.isInteger(max) || base < 1 || max < base) { setError(ar ? "راجع الاسم والرمز والسعة وترتيب الأسرّة." : "Check the name, unique code, capacity and bed configuration."); return; }
     const next: AccommodationCategory = { id: code, code, name: { ar: categoryName.trim(), en: categoryName.trim() }, kind: categoryKind, baseCapacity: base, maxCapacity: max, bedConfiguration: categoryBeds.trim(), amenities: categoryAmenities.split(",").map((v) => v.trim()).filter(Boolean), accessibilityFeatures: categoryAccessibility.split(",").map((v) => v.trim()).filter(Boolean) };
-    setCategories((items) => [...items, next]); setCategoryName(""); setCategoryCode(""); setCategoryBeds(""); setShowCategoryForm(false); setError(""); setNotice(ar ? "تمت إضافة فئة الإقامة إلى المعاينة." : "Accommodation category added to preview.");
+    updateStructure(propertyId, (current) => ({ ...current, categories: [...current.categories, next] })); setCategoryName(""); setCategoryCode(""); setCategoryBeds(""); setShowCategoryForm(false); setError(""); setNotice(ar ? "تمت إضافة فئة الإقامة إلى المعاينة." : "Accommodation category added to preview.");
   };
   const addUnit = () => {
     const code = unitCode.trim().toUpperCase();
@@ -107,11 +109,11 @@ function AccommodationSetupPage() {
       accessibilityFeatures: unitAccessibility.split(",").map((v) => v.trim()).filter(Boolean),
       occupancy: "vacant", housekeeping: "notApplicable", maintenance: "clear", inventory: "active",
     };
-    setUnits((items) => [...items, next]); setSelectedUnitId(code); setUnitCode(""); setShowUnitForm(false); setError(""); setNotice(ar ? "تمت إضافة الوحدة إلى المعاينة." : "Accommodation unit added to preview.");
+    updateStructure(propertyId, (current) => ({ ...current, units: [...current.units, next] })); setSelectedUnitId(code); setUnitCode(""); setShowUnitForm(false); setError(""); setNotice(ar ? "تمت إضافة الوحدة إلى المعاينة." : "Accommodation unit added to preview.");
   };
   const updateUnit = (patch: Partial<PhysicalUnit>) => {
     if (!selectedUnit) return;
-    setUnits((items) => items.map((item) => item.id === selectedUnit.id ? { ...item, ...patch } : item));
+    updateStructure(propertyId, (current) => ({ ...current, units: current.units.map((item) => item.id === selectedUnit.id ? { ...item, ...patch } : item) }));
   };
   const statusLabel = (value: string) => ({
     vacant: ar ? "شاغرة" : "Vacant", reserved: ar ? "محجوزة" : "Reserved", occupied: ar ? "مشغولة" : "Occupied",
@@ -130,7 +132,7 @@ function AccommodationSetupPage() {
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       <Tabs defaultValue="profile" dir={ar ? "rtl" : "ltr"}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="profile">{ar ? "الملف" : "Profile"}</TabsTrigger><TabsTrigger value="buildings">{ar ? "المباني والأدوار" : "Buildings & floors"}</TabsTrigger><TabsTrigger value="categories">{ar ? "فئات الإقامة" : "Categories"}</TabsTrigger><TabsTrigger value="units">{ar ? "الوحدات والغرف" : "Units & rooms"}</TabsTrigger></TabsList>
-        <TabsContent value="profile" className="space-y-3"><div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2"><Field label={ar ? "اسم العقار" : "Property name"} value={profile.name[locale]} onChange={(value) => setProfile((current) => ({ ...current, name: { ...current.name, [locale]: value } }))} /><Field label={ar ? "العنوان" : "Address"} value={profile.address[locale]} onChange={(value) => setProfile((current) => ({ ...current, address: { ...current.address, [locale]: value } }))} /><Field label={ar ? "المنطقة الزمنية" : "Time zone"} value={profile.timeZone} onChange={(value) => updateProfile("timeZone", value)} /><Field label={ar ? "العملة" : "Accounting currency"} value={profile.currency} onChange={(value) => updateProfile("currency", value.toUpperCase())} /><Field label={ar ? "بداية اليوم التشغيلي" : "Business day starts"} value={profile.operatingDayStart} onChange={(value) => updateProfile("operatingDayStart", value)} type="time" /><Field label={ar ? "موعد الوصول" : "Check-in time"} value={profile.checkInTime} onChange={(value) => updateProfile("checkInTime", value)} type="time" /><Field label={ar ? "موعد المغادرة" : "Check-out time"} value={profile.checkOutTime} onChange={(value) => updateProfile("checkOutTime", value)} type="time" /><div className="flex items-end"><Badge variant="outline">{ar ? "رمز العقار" : "Property code"}: {profile.code}</Badge></div></div><p className="text-xs text-muted-foreground">{ar ? "يجب اعتماد المنطقة الزمنية والعملة وبداية اليوم التشغيلي ومواعيد الوصول والمغادرة قبل استخدامها في الحسابات والحجوزات." : "Timezone, currency, business-day start and arrival/departure times require approval before affecting reservations or financial calculations."}</p></TabsContent>
+        <TabsContent value="profile" className="space-y-3"><div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2"><Field label={ar ? "اسم العقار" : "Property name"} value={profile.name[locale]} onChange={(value) => updateStructure(propertyId, (current) => ({ ...current, profile: { ...current.profile, name: { ...current.profile.name, [locale]: value } } }))} /><Field label={ar ? "العنوان" : "Address"} value={profile.address[locale]} onChange={(value) => updateStructure(propertyId, (current) => ({ ...current, profile: { ...current.profile, address: { ...current.profile.address, [locale]: value } } }))} /><Field label={ar ? "المنطقة الزمنية" : "Time zone"} value={profile.timeZone} onChange={(value) => updateProfile("timeZone", value)} /><Field label={ar ? "العملة" : "Accounting currency"} value={profile.currency} onChange={(value) => updateProfile("currency", value.toUpperCase())} /><Field label={ar ? "بداية اليوم التشغيلي" : "Business day starts"} value={profile.operatingDayStart} onChange={(value) => updateProfile("operatingDayStart", value)} type="time" /><Field label={ar ? "موعد الوصول" : "Check-in time"} value={profile.checkInTime} onChange={(value) => updateProfile("checkInTime", value)} type="time" /><Field label={ar ? "موعد المغادرة" : "Check-out time"} value={profile.checkOutTime} onChange={(value) => updateProfile("checkOutTime", value)} type="time" /><div className="flex items-end"><Badge variant="outline">{ar ? "رمز العقار" : "Property code"}: {profile.code}</Badge></div></div><p className="text-xs text-muted-foreground">{ar ? "يجب اعتماد المنطقة الزمنية والعملة وبداية اليوم التشغيلي ومواعيد الوصول والمغادرة قبل استخدامها في الحسابات والحجوزات." : "Timezone, currency, business-day start and arrival/departure times require approval before affecting reservations or financial calculations."}</p></TabsContent>
         <TabsContent value="buildings" className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{ar ? "هيكل المباني والكتل والأجنحة والأدوار" : "Buildings, blocks, wings and floors"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يمكن للعقار أن يحتوي على أكثر من مبنى أو هيكل مستقل." : "A property may contain multiple buildings or standalone structures."}</p></div><Button size="sm" onClick={() => setShowBuildingForm((v) => !v)}><Plus className="me-1 size-4" />{ar ? "إضافة مبنى" : "Add building"}</Button></div>
           {showBuildingForm && <div className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2"><Field label={ar ? "اسم المبنى" : "Building name"} value={buildingName} onChange={setBuildingName} /><Field label={ar ? "رمز فريد" : "Unique code"} value={buildingCode} onChange={setBuildingCode} placeholder="BLD-C" /><Field label={ar ? "الأدوار (أرقام مفصولة بفاصلة)" : "Floors (comma-separated numbers)"} value={buildingFloors} onChange={setBuildingFloors} /><Field label={ar ? "الكتل / البلوكات" : "Blocks"} value={buildingBlocks} onChange={setBuildingBlocks} placeholder="A, B" /><Field label={ar ? "الأجنحة" : "Wings"} value={buildingWings} onChange={setBuildingWings} placeholder="East, West" /><div className="flex items-end gap-2"><Button size="sm" onClick={addBuilding}>{ar ? "إضافة" : "Add"}</Button><Button size="sm" variant="outline" onClick={() => setShowBuildingForm(false)}>{ar ? "إلغاء" : "Cancel"}</Button></div></div>}
           <div className="grid gap-3 md:grid-cols-2">{buildings.map((building) => <article key={building.id} className="rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><div><h4 className="font-semibold">{text(building.name)}</h4><p className="mt-1 text-xs text-muted-foreground">{building.code}</p></div><Badge variant="outline">{building.floors.length} {ar ? "أدوار" : "floors"}</Badge></div><div className="mt-3"><p className="text-[10px] text-muted-foreground">{ar ? "الأدوار" : "Floors"}</p><div className="mt-1 flex flex-wrap gap-1">{building.floors.map((floor) => <span key={floor} className="rounded border px-2 py-1 text-xs">{floor === 0 ? (ar ? "أرضي" : "Ground") : floor}</span>)}</div></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div><p className="text-muted-foreground">{ar ? "الكتل" : "Blocks"}</p><p className="mt-1">{building.blocks.join(", ") || "—"}</p></div><div><p className="text-muted-foreground">{ar ? "الأجنحة" : "Wings"}</p><p className="mt-1">{building.wings.join(", ") || "—"}</p></div></div></article>)}</div>
