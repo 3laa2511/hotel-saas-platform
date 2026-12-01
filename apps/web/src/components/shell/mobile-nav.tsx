@@ -29,7 +29,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
-  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch["module"] === "string" ? routeSearch["module"] as ModuleKey : undefined);
   const primary = ROLE_MOBILE_PRIMARY[previewRole]
     .map(getModule)
     .filter((module): module is ModuleDefinition & { to: ModulePath } => module.to !== undefined);
@@ -51,7 +51,7 @@ export function MobileNav() {
             </>
           );
           return module.status === "planned" ? (
-            <a key={module.key} href={`/module-catalogue?module=${module.key}`} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</a>
+            <a key={module.key} href={`/ui-states?module=${module.key}`} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</a>
           ) : (
             <Link key={module.key} to={module.to} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</Link>
           );
@@ -95,7 +95,7 @@ export function MobileNav() {
               return (
                 <li key={module.key}>
                   {module.status === "planned" ? (
-                    <a href={`/module-catalogue?module=${module.key}`} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</a>
+                    <a href={`/ui-states?module=${module.key}`} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</a>
                   ) : module.to ? (
                     <Link to={module.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>
                   ) : (
