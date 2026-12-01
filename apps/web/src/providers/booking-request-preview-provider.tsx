@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { canTransitionPublicBookingRequest } from "@/fixtures/booking-request-workflow";
 
-export type PublicBookingRequestStatus = "new" | "reviewing" | "converted" | "declined";
+export type PublicBookingRequestStatus = "new" | "reviewing" | "ready" | "converted" | "declined";
 export interface PublicBookingRequest {
   id: string;
   createdAt: string;
