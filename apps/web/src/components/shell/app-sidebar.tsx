@@ -25,7 +25,7 @@ export function AppSidebar({
   const modules = useVisibleModules();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
-  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/module-catalogue" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
 
   // Labels stay in the accessibility tree when the rail hides them visually.
   const label = collapsed ? "sr-only" : "sr-only lg:not-sr-only";
@@ -70,7 +70,7 @@ export function AppSidebar({
                     "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                     active
                       ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                      : module.to
+                      : (module.to || module.catalogue)
                         ? "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
                         : "cursor-not-allowed text-muted-foreground/70",
                   );
