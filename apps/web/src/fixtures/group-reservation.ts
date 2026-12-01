@@ -1,11 +1,17 @@
 import { countNights } from "@/fixtures/reservation-simulation";
 
 export type GroupPayerScope = "group" | "room";
+export interface GroupReservationGuestDraft {
+  draftId: string;
+  displayName: string;
+  occupantType: "adult" | "child";
+}
+
 export interface GroupReservationRoomDraft {
   roomTypeId: string;
   adults: number;
   children: number;
-  assignedGuestIds: string[];
+  assignedGuests: GroupReservationGuestDraft[];
   payerScope: GroupPayerScope;
   payerId: string;
   payerName?: string;
@@ -30,7 +36,7 @@ export interface GroupReservationDraft {
 }
 export type GroupReservationDraftResult =
   | { ok: true; draft: GroupReservationDraft; guestCount: number; roomCount: number }
-  | { ok: false; reason: "missingDetails" | "invalidDates" | "emptyGroup" | "invalidOccupancy" | "duplicateGuest" | "missingPayer" | "invalidQuote" };
+  | { ok: false; reason: "missingDetails" | "invalidDates" | "emptyGroup" | "invalidOccupancy" | "missingGuestDetails" | "duplicateGuest" | "missingPayer" | "invalidQuote" };
 
 /**
  * Validates a group booking draft without creating reservations, inventory holds,
@@ -47,12 +53,15 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
   let guestCount = 0;
   for (const room of input.rooms) {
     if (!room.roomTypeId.trim() || !Number.isInteger(room.adults) || !Number.isInteger(room.children)
-      || room.adults < 1 || room.children < 0 || room.assignedGuestIds.length > room.adults + room.children) {
+      || room.adults < 1 || room.children < 0 || room.assignedGuests.length !== room.adults + room.children
+      || room.assignedGuests.filter((guest) => guest.occupantType === "adult").length !== room.adults
+      || room.assignedGuests.filter((guest) => guest.occupantType === "child").length !== room.children) {
       return { ok: false, reason: "invalidOccupancy" };
     }
-    for (const guestId of room.assignedGuestIds) {
-      if (!guestId.trim() || guestIds.has(guestId)) return { ok: false, reason: "duplicateGuest" };
-      guestIds.add(guestId);
+    for (const guest of room.assignedGuests) {
+      if (!guest.draftId.trim() || guestIds.has(guest.draftId)) return { ok: false, reason: "duplicateGuest" };
+      if (!guest.displayName.trim()) return { ok: false, reason: "missingGuestDetails" };
+      guestIds.add(guest.draftId);
     }
     if (!room.payerId.trim()) return { ok: false, reason: "missingPayer" };
     if (room.quotedAmountMinor !== undefined
@@ -69,7 +78,10 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       ...input,
       groupName: input.groupName.trim(),
       contactName: input.contactName.trim(),
-      rooms: input.rooms.map((room) => ({ ...room, assignedGuestIds: [...room.assignedGuestIds] })),
+      rooms: input.rooms.map((room) => ({
+        ...room,
+        assignedGuests: room.assignedGuests.map((guest) => ({ ...guest, displayName: guest.displayName.trim() })),
+      })),
     },
     guestCount,
     roomCount: input.rooms.length,
