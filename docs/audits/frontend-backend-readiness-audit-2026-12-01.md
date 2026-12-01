@@ -103,3 +103,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - This is still a local in-memory preview. It does not reserve inventory, persist edits after reload, or connect live housekeeping/maintenance work orders.
 - Remaining in this vertical slice: make maintenance work orders reference room/unit IDs explicitly; synchronize housekeeping and maintenance state transitions back to the shared unit's separate operational dimensions; reconcile existing sample task IDs with the pilot accommodation fixture; add browser end-to-end tests for create category/unit → room register → public booking → housekeeping task.
 - GitHub Actions run 46577815702 completed successfully: lint, typecheck, unit tests, and production build passed.
+
+
+## Progress update — maintenance-to-accommodation identity
+
+- Maintenance work orders now support an explicit `unitId` reference to the property accommodation register; new room-related maintenance requests must select an existing unit rather than entering a free-text room/location.
+- Creating a linked work order updates only that unit’s `maintenance` dimension to `reported`. It does not alter occupancy, housekeeping, or sellable inventory.
+- Work-order transitions update the linked unit maintenance dimension; closing/cancelling clears it only when no other open linked work order remains. This remains an in-memory preview and does not reconcile legacy sample work orders that have no unit reference.
+- Maintenance asset-only work orders remain supported and are not forced onto accommodation units.
+- Remaining: reconcile legacy sample work orders and asset locations against physical units only where identity can be verified; connect housekeeping completion/inspection transitions to the same unit housekeeping dimension; add cross-domain regression tests and browser E2E coverage.
