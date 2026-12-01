@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { PermissionDenied } from "@/components/states";
 import { PageHeader } from "@/components/common/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { sampleBuildings, samplePropertyProfile, sampleRoomTypes } from "@/fixtures/property-catalog";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/fixtures/properties";
@@ -12,11 +12,13 @@ import { hasOperationalPreview } from "@/fixtures/properties";
 export function PropertySetupPage() {
   const { locale } = usePreferences();
   const { canAccess, property, propertyId } = useWorkspace();
+  const { getStructure } = usePropertyAccommodation();
+  const structure = getStructure(propertyId);
   const ar = locale === "ar";
   if (!canAccess("settings")) return <div className="panel"><PermissionDenied /></div>;
-  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
+  if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "بيانات إعداد العقار" : "Property setup"}</h2><p className="mt-2 text-sm">{property?.name[locale] ?? "—"}</p><p className="mt-2 text-sm text-muted-foreground">{ar ? "لا توجد بيانات مبانٍ أو غرف تجريبية لهذا العقار بعد. أكمل الإعداد من شاشة هيكل الإقامة." : "No sample building or room setup exists for this property yet. Continue from Accommodation Structure."}</p></div>;
 
-  const profile = samplePropertyProfile;
+  const profile = structure.profile;
   const text = (value: { ar: string; en: string }) => value[locale];
 
   return (
@@ -31,8 +33,8 @@ export function PropertySetupPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><div><p className="font-semibold">{ar ? "إدارة الهيكل المادي للإقامة" : "Manage physical accommodation structure"}</p><p className="mt-1 text-sm text-muted-foreground">{ar ? "أضف المباني والفئات والوحدات وسمات الوصول." : "Add buildings, accommodation categories, physical units and accessibility features."}</p></div><Link to="/accommodation-setup" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">{ar ? "فتح إعداد الإقامة" : "Open accommodation setup"} <span aria-hidden="true">↗</span></Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary icon={Building2} label={ar ? "العقار" : "Property"} value={property?.code ?? profile.code} hint={text(profile.name)} />
-        <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(sampleBuildings.length)} hint={ar ? "مبنيان توضيحيان" : "Two sample buildings"} />
-        <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(sampleRoomTypes.length)} hint={ar ? "تصنيفات أولية" : "Initial categories"} />
+        <Summary icon={MapPin} label={ar ? "المباني" : "Buildings"} value={String(structure.buildings.length)} hint={ar ? "من سجل هيكل الإقامة المشترك" : "From the shared accommodation register"} />
+        <Summary icon={Tags} label={ar ? "أنواع الغرف" : "Room types"} value={String(structure.categories.length)} hint={ar ? "من كتالوج الفئات المشترك" : "From the shared category catalogue"} />
         <Summary icon={ShieldCheck} label={ar ? "حالة الإعداد" : "Setup status"} value={ar ? "مسودة" : "Draft"} hint={ar ? "لم يعتمد بعد" : "Not approved"} />
       </div>
 
@@ -67,7 +69,7 @@ export function PropertySetupPage() {
           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "هيكل المباني والأدوار" : "Building & floor structure"}</h2></div>
             <div className="grid gap-3 p-4 lg:grid-cols-2">
-              {sampleBuildings.map((building) => (
+              {structure.buildings.map((building) => (
                 <article key={building.id} className="rounded-lg border p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><h3 className="font-semibold">{text(building.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{building.id}</p></div>
@@ -87,13 +89,13 @@ export function PropertySetupPage() {
           <section className="overflow-hidden rounded-xl border bg-card">
             <div className="border-b px-4 py-3"><h2 className="text-sm font-semibold">{ar ? "كتالوج أنواع الغرف" : "Room type catalogue"}</h2></div>
             <div className="grid gap-3 p-4 md:grid-cols-2">
-              {sampleRoomTypes.map((type) => (
+              {structure.categories.map((type) => (
                 <article key={type.id} className="rounded-lg border p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{text(type.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{type.id}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{type.sampleCount} {ar ? "غرفة" : "sample rooms"}</span></div>
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{text(type.name)}</h3><p className="mt-1 text-xs text-muted-foreground">{type.id}</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{structure.units.filter((unit) => unit.categoryId === type.id).length} {ar ? "وحدة" : "units"}</span></div>
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                     <div><p className="text-muted-foreground">{ar ? "السعة الأساسية" : "Base occupancy"}</p><p className="mt-1 font-medium">{type.baseOccupancy}</p></div>
                     <div><p className="text-muted-foreground">{ar ? "الحد الأقصى" : "Maximum occupancy"}</p><p className="mt-1 font-medium">{type.maxOccupancy}</p></div>
-                    <div className="col-span-2"><p className="text-muted-foreground">{ar ? "ترتيب الأسرّة" : "Bed configuration"}</p><p className="mt-1 font-medium">{text(type.beds)}</p></div>
+                    <div className="col-span-2"><p className="text-muted-foreground">{ar ? "ترتيب الأسرّة" : "Bed configuration"}</p><p className="mt-1 font-medium">{type.bedConfiguration}</p></div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-1.5">{type.amenities.map((amenity) => <span key={amenity} className="rounded-md border px-2 py-1 text-[10px] text-muted-foreground">{amenity}</span>)}</div>
                 </article>
@@ -104,7 +106,7 @@ export function PropertySetupPage() {
         </TabsContent>
       </Tabs>
 
-      <p className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground">{ar ? "هذه شاشة قراءة فقط ببيانات تجريبية. لا يتم إنشاء مبانٍ أو غرف أو تعديل إعدادات حقيقية. يلزم اعتماد نموذج البيانات وسياسات التشغيل وواجهات API والصلاحيات على الخادم قبل تفعيل أي تعديل." : "Read-only sample screen. No real buildings, rooms or settings are created or changed. The data model, operating policies, APIs and server-side permissions must be approved before enabling mutations."}</p>
+      <p className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground">{ar ? "هذه شاشة قراءة فقط تعرض نفس سجل هيكل الإقامة المستخدم في شاشة الإعداد والكتالوج والحصر التشغيلي. لا يتم إنشاء مبانٍ أو غرف أو تعديل إعدادات حقيقية. يلزم اعتماد نموذج البيانات وسياسات التشغيل وواجهات API والصلاحيات على الخادم قبل تفعيل أي تعديل." : "Read-only shared preview screen. No real buildings, rooms or settings are created or changed. The data model, operating policies, APIs and server-side permissions must be approved before enabling mutations."}</p>
     </div>
   );
 }
