@@ -14,6 +14,7 @@ import { countNights } from "@/fixtures/reservation-simulation";
 import { canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, hasRoomConflict, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/stay-operations")({
 
 function StayOperationsPage() {
   const { locale } = usePreferences();
-  const { canAccess, previewRole } = useWorkspace();
+  const { canAccess, previewRole, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createStayOperationsFixture);
   const [reservations, setReservations] = useState<StayReservation[]>(seed.reservations);
@@ -84,6 +85,7 @@ function StayOperationsPage() {
   const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
+  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد حجوزات أو إقامات تجريبية لهذا العقار" : "No reservation or stay sample records for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الحجوزات والغرف في المعاينة مرتبطة بالعقار التجريبي فقط." : "Reservation and room fixtures in this preview belong to the pilot property only."}</p></div>;
 
   const updateReservation = (id: string, patch: Partial<StayReservation>, action: string, reason?: string) => {
     setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: "EV-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));

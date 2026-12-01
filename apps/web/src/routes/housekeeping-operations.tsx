@@ -13,13 +13,14 @@ import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeep
 import { sampleRooms } from "@/fixtures/property-catalog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { hasOperationalPreview } from "@/fixtures/properties";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
 const types: HousekeepingTaskType[] = ["departureClean", "stayover", "arrivalPrep", "deepClean", "inspection", "publicArea"];
 const priorities: HousekeepingPriority[] = ["urgent", "high", "normal", "low"];
 function HousekeepingOperationsPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, canAccess } = useWorkspace();
+  const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const ar = locale === "ar";
   const [seed] = useState(createHousekeepingFixture);
   const [tasks, setTasks] = useState<HousekeepingTask[]>(seed.tasks);
