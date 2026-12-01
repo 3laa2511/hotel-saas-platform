@@ -25,6 +25,7 @@ import { RoomOperationsPreviewProvider } from "@/providers/room-operations-previ
 import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
 import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
+import { StayOperationsPreviewProvider } from "@/providers/stay-operations-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -161,6 +162,7 @@ function RootComponent() {
           <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
             <WorkspaceProvider properties={properties}>
+              <StayOperationsPreviewProvider>
               <FolioPreviewProvider>
               <RoomOperationsPreviewProvider>
                 <GuestOperationsPreviewProvider>
@@ -173,6 +175,7 @@ function RootComponent() {
                 </GuestOperationsPreviewProvider>
               </RoomOperationsPreviewProvider>
               </FolioPreviewProvider>
+              </StayOperationsPreviewProvider>
             </WorkspaceProvider>
           </BookingRequestPreviewProvider>
           </PropertyAccommodationPreviewProvider>
