@@ -596,3 +596,15 @@ This is the first targeted service-boundary migration, not proof that the entire
 - GitHub Actions run 46723778128 passed Lint, Typecheck, Unit Tests and Production Build on code commit ddd304990cdc3ef6ab4e049813b346dcfcaca5d3.
 
 **Remaining limitation:** all changes remain in-memory preview behavior. There is no backend persistence, server authorization, transactional idempotency/concurrency control, accounting ledger, tax/fee computation, invoice/receipt issuance or automatic nightly posting. Manual reservation creation still needs explicit rate-plan selection before it can have a valid snapshot.
+
+
+### Manual reservation rate-plan capture — 2026-12-01
+
+- The Stay Operations manual booking form now offers only published rate plans matching the active property, selected room type, property currency and the full occupied-night date range.
+- The operator sees the selected plan, per-night amounts and stay subtotal before searching/creating the reservation. Amounts are formatted using the property's currency minor-unit precision.
+- Manual booking creation now requires a valid quote and stores both selectedRatePlanId and the immutable rateSnapshot on the reservation. A missing, unpublished, out-of-range, wrong-currency or incomplete quote blocks creation.
+- A single reservation currently supports one room quote. The manual multi-unit path is blocked with an explanation rather than applying one room's rate to every room. Create separate one-room reservations until per-room guest allocation, separate rate plans and group folio semantics are implemented.
+- Website request conversion can preselect its single requested plan; when no unique requested plan exists, the operator can select a matching published plan.
+- CI run 46725890848 passed Lint, Typecheck, Unit Tests and Production Build on commit e690fd3b0697c10451681b462485b8730aa02818.
+
+**Remaining limitation:** the rate-plan preview provider is still in-memory and starts with an unpriced draft. A revenue manager must publish a correctly configured plan before this workflow can create a priced manual reservation. There is no backend quote locking, persistence or concurrent inventory/rate revalidation yet.
