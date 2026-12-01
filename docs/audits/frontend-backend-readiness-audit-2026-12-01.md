@@ -337,3 +337,11 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - The housekeeping defect moves to `referred` and stores the created work-order ID. The originating housekeeping task is not completed or closed automatically.
 - Duplicate creation is guarded by the stable `originDefectId` lookup in the shared preview order collection.
 - This is same-session in-memory integration only. It is not a durable cross-user transaction, notification, or server-side idempotency guarantee.
+
+
+## Unified staff inbox activity and assignment projection
+
+- Housekeeping, Maintenance, and Guest Services read-through projections now carry their explicit assigned employee IDs into My Work, so the employee's own-work filter can include those source records.
+- Source event actors are resolved to employee IDs only on an exact match against the People & Access registry (English name, Arabic name, or login identifier). Unmatched actors remain explicitly represented as `SYSTEM`; no fuzzy name matching is used.
+- My Work assignment selectors now exclude employees on leave, ended/suspended employees, and accounts that are not active.
+- Existing source event timestamps remain the source module timestamps and are rendered in the My Work activity history. The preview still does not provide durable audit storage or server-authenticated actor attribution.
