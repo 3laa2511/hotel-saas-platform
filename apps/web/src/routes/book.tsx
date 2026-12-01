@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
-import { listBookableProperties } from "@/services/booking-catalog";
+import { buildBookingCatalog, listBookableProperties } from "@/services/booking-catalog";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { usePropertyChargePolicies } from "@/providers/property-charge-policy-provider";
 import { calculateStayQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
@@ -51,6 +52,7 @@ function BookingPage() {
   const { addRequest } = useBookingRequestPreview();
   const { ratePlans: configuredRatePlans } = useRatePlanPreview();
   const { getPolicy } = usePropertyChargePolicies();
+  const { getStructure } = usePropertyAccommodation();
   const ar = locale === "ar";
   const [mode, setMode] = useState<Mode>("stay");
   const [step, setStep] = useState(1);
@@ -82,7 +84,12 @@ function BookingPage() {
     const text = (p.name[locale] + " " + p.city[locale]).toLocaleLowerCase(ar ? "ar" : "en");
     return (!q || text.includes(q)) && (kind === "all" || p.kind === kind);
   }), [ar, destination, kind, locale]);
-  const property = properties.find((p) => p.id === propertyId) ?? properties[0]!;
+  const livePreviewCatalog = buildBookingCatalog(propertyId, getStructure(propertyId));
+  const property = livePreviewCatalog ? {
+    ...(properties.find((p) => p.id === propertyId) ?? properties[0]!),
+    rooms: livePreviewCatalog.roomTypes.map((room) => ({ id: room.id, ar: room.name.ar, en: room.name.en, cap: room.maxOccupancy, baseOccupancy: room.baseOccupancy, size: "—" })),
+    amenities: [...new Set(livePreviewCatalog.roomTypes.flatMap((room) => room.amenities))],
+  } : (properties.find((p) => p.id === propertyId) ?? properties[0]!);
   const service = services.find((s) => s.id === serviceId) ?? services[0]!;
   const availableProviders = serviceProviders.filter((p) => p.service === serviceId && (!destination.trim() || (p.name[locale] + " " + p.city[locale]).toLocaleLowerCase(ar ? "ar" : "en").includes(destination.trim().toLocaleLowerCase(ar ? "ar" : "en"))));
   const provider = availableProviders.find((p) => p.id === providerId) ?? availableProviders[0];
