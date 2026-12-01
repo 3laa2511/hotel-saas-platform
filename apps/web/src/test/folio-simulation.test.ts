@@ -67,7 +67,7 @@ describe("guest folio calculations", () => {
 
 describe("idempotent folio charge posting previews", () => {
   const emptyFolio = { ...createEmptyFolioForReservation({ propertyId: "PROP-1", reservationId: "RSV-1", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-04" }) };
-  const reservation = { id: "RSV-1", propertyId: "PROP-1", status: "checkedIn", arrival: "2026-12-01", departure: "2026-12-04" };
+  const reservation = { id: "RSV-1", propertyId: "PROP-1", status: "checkedIn", arrival: "2026-12-01", departure: "2026-12-04", roomIds: ["A101"] };
 
   it("builds a room-night charge only for a stayed night and a published explicit rate", () => {
     const result = buildRoomNightCharge({ folio: emptyFolio, reservation, nightDate: "2026-12-02", physicalUnitId: "A101", approvedRate: { id: "RATE-PUBLISHED-1", published: true, nightlyRatePiasters: 125000 } });
@@ -80,6 +80,11 @@ describe("idempotent folio charge posting previews", () => {
     expect(buildRoomNightCharge({ folio: emptyFolio, reservation: { ...reservation, status: "confirmed" }, nightDate: "2026-12-02", physicalUnitId: "A101", approvedRate: { id: "RATE", published: true, nightlyRatePiasters: 125000 } })).toMatchObject({ ok: false, reason: "stay_not_eligible" });
     expect(buildRoomNightCharge({ folio: emptyFolio, reservation, nightDate: "2026-12-04", physicalUnitId: "A101", approvedRate: { id: "RATE", published: true, nightlyRatePiasters: 125000 } })).toMatchObject({ ok: false, reason: "invalid_night_date" });
     expect(buildRoomNightCharge({ folio: emptyFolio, reservation, nightDate: "2026-12-02", physicalUnitId: "A101", approvedRate: { id: "RATE", published: true, nightlyRatePiasters: 0 } })).toMatchObject({ ok: false, reason: "invalid_rate" });
+  });
+
+
+  it("requires the charged physical unit to belong to the reservation", () => {
+    expect(buildRoomNightCharge({ folio: emptyFolio, reservation, nightDate: "2026-12-02", physicalUnitId: "A999", approvedRate: { id: "RATE", published: true, nightlyRatePiasters: 125000 } })).toMatchObject({ ok: false, reason: "unit_not_assigned" });
   });
 
   it("blocks duplicate room-night source references", () => {
