@@ -1,12 +1,16 @@
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
+import type { GuestServiceRequest } from "@/fixtures/guest-services";
+import type { GuestComplaint } from "@/fixtures/guest-complaints";
 import type { StaffTaskPriority, StaffTaskStatus, StaffWorkTask } from "@/fixtures/staff-work";
 
 type SourceProjectionInput = {
   propertyId: string;
   housekeepingTasks: readonly HousekeepingTask[];
   maintenanceOrders: readonly WorkOrder[];
+  guestServiceRequests?: readonly GuestServiceRequest[];
+  guestComplaints?: readonly GuestComplaint[];
 };
 
 function housekeepingStatus(status: HousekeepingTask["status"]): StaffTaskStatus {
@@ -41,6 +45,49 @@ function createdAt(events: readonly { at: string }[]): string {
   if (!first) return "2026-12-01T00:00:00.000Z";
   const parsed = new Date(first);
   return Number.isNaN(parsed.getTime()) ? "2026-12-01T00:00:00.000Z" : parsed.toISOString();
+}
+
+function guestServiceStatus(status: GuestServiceRequest["status"]): StaffTaskStatus {
+  switch (status) {
+    case "submitted": return "assigned";
+    case "acknowledged": return "accepted";
+    case "inProgress": return "inProgress";
+    case "waitingForGuest": return "blocked";
+    case "completed": return "completed";
+    case "declined":
+    case "cancelled": return "cancelled";
+  }
+}
+function complaintStatus(status: GuestComplaint["status"]): StaffTaskStatus {
+  switch (status) {
+    case "received":
+    case "triaged":
+    case "assigned": return "assigned";
+    case "investigating":
+    case "reopened":
+    case "actionInProgress": return "inProgress";
+    case "awaitingInformation":
+    case "pendingGuestResponse": return "blocked";
+    case "resolved": return "completed";
+    case "closed": return "verified";
+  }
+}
+function guestDepartment(department: GuestServiceRequest["department"]): "PILOT-FRONT" | "PILOT-HK" | "PILOT-ENG" | "PILOT-FNB" | "PILOT-GUEST" {
+  switch (department) {
+    case "frontOffice": return "PILOT-FRONT";
+    case "housekeeping": return "PILOT-HK";
+    case "maintenance": return "PILOT-ENG";
+    case "foodBeverage": return "PILOT-FNB";
+    case "guestRelations": return "PILOT-GUEST";
+  }
+}
+function complaintDepartment(department: string): "PILOT-FRONT" | "PILOT-HK" | "PILOT-ENG" | "PILOT-FNB" | "PILOT-GUEST" {
+  const normalized = department.trim().toLowerCase();
+  if (normalized.includes("house")) return "PILOT-HK";
+  if (normalized.includes("maint") || normalized.includes("engineer")) return "PILOT-ENG";
+  if (normalized.includes("food") || normalized.includes("beverage") || normalized.includes("kitchen")) return "PILOT-FNB";
+  if (normalized.includes("front") || normalized.includes("finance") || normalized.includes("billing")) return "PILOT-FRONT";
+  return "PILOT-GUEST";
 }
 
 /** Stable, read-through projections. Source module records remain authoritative for lifecycle changes. */
@@ -97,5 +144,45 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
       ...(event.reason ? { note: event.reason } : {}),
     })),
   }));
-  return [...housekeeping, ...maintenance];
+  const guestRequests = (input.guestServiceRequests ?? []).map((request): StaffWorkTask => ({
+    id: "SOURCE-GS-" + request.id,
+    propertyId: request.propertyId,
+    source: "guestRequest",
+    sourceReference: request.id,
+    title: request.service,
+    description: [request.guestNote, request.internalNote].filter(Boolean).join(" · ") || "Guest service request",
+    location: "Room " + request.roomLabel,
+    priority: priority(request.priority),
+    targetDepartmentId: guestDepartment(request.department),
+    reportedByEmployeeId: "SYSTEM",
+    status: guestServiceStatus(request.status),
+    createdAt: createdAt(request.events),
+    events: request.events.map((event, index) => ({
+      id: "SOURCE-GS-" + request.id + "-E" + index,
+      action: event.action,
+      actorEmployeeId: "SYSTEM",
+      at: createdAt([event]),
+    })),
+  }));
+  const complaints = (input.guestComplaints ?? []).map((complaint): StaffWorkTask => ({
+    id: "SOURCE-GC-" + complaint.id,
+    propertyId: complaint.propertyId,
+    source: "guestRequest",
+    sourceReference: complaint.id,
+    title: complaint.summary,
+    description: complaint.description,
+    location: complaint.reservationRef + " · " + complaint.guestName,
+    priority: complaint.severity === "critical" ? "urgent" : complaint.severity === "high" ? "high" : complaint.severity === "moderate" ? "normal" : "low",
+    targetDepartmentId: complaintDepartment(complaint.department),
+    reportedByEmployeeId: "SYSTEM",
+    status: complaintStatus(complaint.status),
+    createdAt: createdAt(complaint.events),
+    events: complaint.events.map((event, index) => ({
+      id: "SOURCE-GC-" + complaint.id + "-E" + index,
+      action: event.action,
+      actorEmployeeId: "SYSTEM",
+      at: createdAt([event]),
+    })),
+  }));
+  return [...housekeeping, ...maintenance, ...guestRequests, ...complaints];
 }
