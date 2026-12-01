@@ -771,3 +771,24 @@ Verified at the implementation commit:
 8. Duplicate decision 0009 and missing 0115 remain unresolved.
 
 The frontend MVP is still not declared complete. Backend handoff remains blocked pending product review and explicit approval of the connected pilot journeys, domain state machines, authorization matrix, validation/error cases and versioned API contracts. No backend, production database integration, production deployment or live hotel operation is authorized.
+
+
+## 18. Finance property scoping — 2026-12-01
+
+**Implementation commit:** `3ddb2795ab0389534317888c100e08498405ace0`  
+**CI:** [Run 46558880640 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46558880640) — Lint, TypeScript, 23 test files / 112 tests, and production build passed.
+
+Guest folio records now carry a property identifier. The folio/cashiering and cashier-shift previews filter their sample data by the active property, and a property with no sample folios receives an explicit empty state instead of seeing another property's records. The fixture test confirms cross-property folio isolation.
+
+This is still client-side sample scoping, not server authorization or data isolation. Reservation inventory, front desk, room register, housekeeping, maintenance, dashboards and other domains still require the same route-by-route active-property audit and backend enforcement.
+
+### Current verified inventory
+
+- Git tree entries: 415
+- Frontend TS/TSX/CSS source files: 190
+- File-based routes: 24
+- Frontend unit-test files: 23
+- Automated unit tests: 112 passed
+- Decision catalogue: 130 files
+
+The frontend MVP remains partial. Continue with a cross-workspace property/scope audit and a connected browser acceptance journey before proposing backend handoff. No production backend or live operations are authorized.
