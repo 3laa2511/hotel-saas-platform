@@ -327,3 +327,13 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - New selections persist the employee ID alongside a display name in the local preview record.
 - Existing free-text sample assignees are intentionally not auto-mapped; the UI flags them for review and reassignment because their identity cannot be inferred safely.
 - This remains frontend preview state. The employee IDs are fixture identifiers, not authenticated server principals; backend authorization and durable assignment history remain pending.
+
+
+## Housekeeping defect → Maintenance work-order preview integration
+
+- A new maintenance-owned defect now creates a maintenance work order in the shared room-operations preview state.
+- The work order retains stable origin references to both the defect and its housekeeping task, plus the matching property accommodation unit when one is found.
+- Severity is translated into the existing maintenance priority scale; the work order begins in `reported` and is not auto-approved or assigned.
+- The housekeeping defect moves to `referred` and stores the created work-order ID. The originating housekeeping task is not completed or closed automatically.
+- Duplicate creation is guarded by the stable `originDefectId` lookup in the shared preview order collection.
+- This is same-session in-memory integration only. It is not a durable cross-user transaction, notification, or server-side idempotency guarantee.
