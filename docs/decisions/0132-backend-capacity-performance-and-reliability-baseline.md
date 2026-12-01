@@ -2,18 +2,19 @@
 
 **Status:** Accepted planning baseline; implementation deferred until frontend workflows are closed  
 **Date:** 2026-12-01  
-**Scope:** Multi-tenant hotel SaaS platform, per-property operational workload
+**Scope:** Multi-tenant hotel SaaS platform, aggregate platform workload across companies, properties and branches
 
 ## 1. Workload assumptions
 
 The backend and database must be designed for the following initial operating profile, not merely for a demo:
 
-- Up to **2,000–3,000 guest/client records or guest service customers per property over a year or a busy season**.
-- Approximately **15–20 staff members per property/branch**, covering the full operating team: housekeeping, front desk/reception, reservations, maintenance, food and beverage, guest services, security, supervisors, managers, and accounting/finance.
+- Up to **2,000–3,000 guest/client records or guest service customers across the platform over a year or a busy season** as the current planning estimate. Confirm whether this is a platform-wide total or a per-property figure before final sizing.
+- Approximately **15,000–20,000 employee records/accounts across the whole platform**, distributed across all companies, hotels and branches. This is an aggregate platform-wide planning envelope, **not 15–20 employees per property**. Each property may have a different headcount and department mix.
+- The employee population covers the full hotel operating team: housekeeping, front desk/reception, reservations, maintenance, food and beverage, guest services, security, supervisors, managers, accounting/finance, and other property roles.
 - Staff will use the system throughout shifts, with overlapping activity during check-in/check-out periods, room turns, service requests, cashiering, and end-of-day close.
-- The platform is multi-tenant and may host multiple properties and companies. Aggregate load therefore grows with the number of active properties; capacity must not be hard-coded around one pilot hotel.
+- The platform is multi-tenant. Aggregate workload grows with the number of active companies and properties; capacity must not be hard-coded around one pilot hotel.
 
-The 2,000–3,000 figure is currently treated as annual/seasonal guest volume, **not 2,000–3,000 simultaneous logged-in users**. The 15–20 staff figure is a per-property headcount; the actual simultaneous-active percentage must be measured during pilot operation. If the intended guest figure means simultaneous active sessions or a platform-wide total, capacity planning must be recalculated before production.
+These are **record/account population estimates**, not simultaneous-session targets. Annual/seasonal guest volume does not mean the same number of concurrent logged-in guests, and 15,000–20,000 total staff accounts does not mean all employees are online simultaneously. Peak concurrency, active-user ratios, request rates and workload mix must be measured during pilot operation and validated with load tests. If the 2,000–3,000 guest estimate is actually per property rather than platform-wide, increase the aggregate data-volume model accordingly before production.
 
 ## 2. Architecture requirements
 
@@ -57,12 +58,13 @@ The 2,000–3,000 figure is currently treated as annual/seasonal guest volume, *
 Before production, create a reproducible load-test environment with production-like schema, indexes, data distribution, and deployment configuration.
 
 Test at minimum:
-1. One property with the expected seasonal volume of 2,000–3,000 guest/client records and 15–20 staff accounts.
-2. Concurrent staff workflows across front desk, housekeeping, maintenance, guest services, reservations, and accounting.
+1. Seed production-like data for the aggregate planning envelope: 2,000–3,000 guest/client records and 15,000–20,000 employee records/accounts distributed across representative companies, properties, branches and departments.
+2. Exercise concurrent staff workflows across front desk, housekeeping, maintenance, guest services, reservations, F&B, security, supervisors and accounting.
 3. Peak check-in/check-out and cashiering activity, including concurrent folio reads and transactional postings.
-4. Multiple properties operating at the same time, with tenant isolation verified under load.
+4. Multiple properties operating at the same time, with tenant isolation and per-tenant fairness verified under load.
 5. Queue backlog, worker restart, API instance restart, database failover/restore, and transient integration failures.
-6. Large date-range reports, exports, search, and dashboards without starving interactive operations.
+6. Large date-range reports, exports, search and dashboards without starving interactive operations.
+7. Test employee directory search, property/department filtering, permission checks and bulk HR operations against the full 15,000–20,000 employee population.
 
 Record p50/p95/p99 latency, throughput, error rate, CPU/memory, database connections, lock waits, slow queries, queue lag, and recovery behavior. Establish explicit service-level targets and the tested concurrency envelope from measured pilot workflows before production approval; do not claim a capacity number without test evidence.
 
