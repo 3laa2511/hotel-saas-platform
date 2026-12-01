@@ -4,7 +4,8 @@ import { BedDouble, Building2, Search } from "lucide-react";
 
 import { PermissionDenied } from "@/components/states";
 import { PageHeader } from "@/components/common/page-header";
-import { sampleBuildings, sampleRoomTypes, sampleRooms, type RoomOccupancy } from "@/fixtures/property-catalog";
+import type { RoomOccupancy } from "@/fixtures/property-catalog";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { PhysicalInventoryWorkflow } from "@/components/property/physical-inventory-workflow";
@@ -18,16 +19,27 @@ export function RoomInventoryPage() {
   const { locale } = usePreferences();
   const { canAccess, propertyId } = useWorkspace();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const { getStructure } = usePropertyAccommodation();
+  const structure = getStructure(propertyId);
+  const buildings = structure?.buildings ?? [];
+  const categories = structure?.categories ?? [];
+  const rooms = (structure?.units ?? []).map((unit) => ({
+    id: unit.id, buildingId: unit.buildingId ?? "", floor: unit.floor ?? 0, roomTypeId: unit.categoryId,
+    occupancy: (unit.occupancy === "occupied" ? "occupied" : unit.occupancy === "reserved" ? "blocked" : unit.inventory === "active" ? "vacant" : "blocked") as RoomOccupancy,
+    housekeeping: (unit.housekeeping === "inProgress" ? "in_progress" : unit.housekeeping === "notApplicable" ? "clean" : unit.housekeeping) as "clean" | "dirty" | "inspection" | "in_progress",
+    maintenance: (unit.maintenance === "outOfOrder" || unit.inventory === "outOfOrder" || unit.inventory === "outOfService" ? "out_of_order" : unit.maintenance) as "clear" | "reported" | "out_of_order",
+    maxOccupancy: unit.capacity,
+  }));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const ar = locale === "ar";
 
   const buildingName = (id: string) => {
-    const building = sampleBuildings.find((item) => item.id === id);
+    const building = buildings.find((item) => item.id === id);
     return building ? building.name[locale] : id;
   };
   const roomTypeName = (id: string) => {
-    const type = sampleRoomTypes.find((item) => item.id === id);
+    const type = categories.find((item) => item.id === id);
     return type ? type.name[locale] : id;
   };
   const occupancyLabel = (value: RoomOccupancy) => ({
@@ -48,7 +60,7 @@ export function RoomInventoryPage() {
   })[value] ?? value;
 
   const term = query.trim().toLocaleLowerCase(ar ? "ar" : "en");
-  const filteredRooms = (hasOperationalPreview(propertyId) ? sampleRooms : []).filter((room) => {
+  const filteredRooms = (hasOperationalPreview(propertyId) ? rooms : []).filter((room) => {
     const matchesFilter = filter === "all" || room.occupancy === filter;
     const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
     return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
@@ -69,14 +81,14 @@ export function RoomInventoryPage() {
     return labels[code] ?? code;
   };
   const counts = {
-    all: sampleRooms.length,
-    vacant: sampleRooms.filter((room) => room.occupancy === "vacant").length,
-    occupied: sampleRooms.filter((room) => room.occupancy === "occupied").length,
-    blocked: sampleRooms.filter((room) => room.occupancy === "blocked").length,
+    all: rooms.length,
+    vacant: rooms.filter((room) => room.occupancy === "vacant").length,
+    occupied: rooms.filter((room) => room.occupancy === "occupied").length,
+    blocked: rooms.filter((room) => room.occupancy === "blocked").length,
   };
 
   if (!canAccess("rooms")) return <div className="panel"><PermissionDenied /></div>;
-  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "مخزون الغرف غير مُعد لهذا العقار" : "Room inventory is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الغرف والجرد التجريبية تخص الفندق التجريبي فقط. أضف مخزون هذا العقار قبل تشغيل الاستقبال والحجوزات." : "Room and inventory sample data belongs to the pilot property only. Configure this property inventory before using front desk and reservations."}</p></div>;
+  if (!hasOperationalPreview(propertyId) || !structure) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "مخزون الغرف غير مُعد لهذا العقار" : "Room inventory is not configured for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الغرف والجرد التجريبية تخص الفندق التجريبي فقط. أضف مخزون هذا العقار قبل تشغيل الاستقبال والحجوزات." : "Room and inventory sample data belongs to the pilot property only. Configure this property inventory before using front desk and reservations."}</p></div>;
 
   return (
     <div className="space-y-5">
@@ -90,7 +102,7 @@ export function RoomInventoryPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">{ar ? "هل تحتاج إلى إضافة مبنى أو نوع إقامة أو وحدة جديدة؟" : "Need to add a building, accommodation category or physical unit?"}</p><Link to="/accommodation-setup" className="text-sm font-medium text-primary hover:underline">{ar ? "إدارة الهيكل والمخزون" : "Manage structure & inventory"} ↗</Link></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary icon={BedDouble} label={ar ? "الغرف في العينة" : "Rooms in sample"} value={counts.all} hint={ar ? "لا تمثل إجمالي الفندق" : "Not the full property inventory"} />
-        <Summary icon={Building2} label={ar ? "المباني" : "Buildings"} value={sampleBuildings.length} hint={ar ? "مبنى رئيسي وملحق" : "Main and annex"} />
+        <Summary icon={Building2} label={ar ? "المباني" : "Buildings"} value={buildings.length} hint={ar ? "مبنى رئيسي وملحق" : "Main and annex"} />
         <Summary icon={BedDouble} label={ar ? "شاغرة" : "Vacant"} value={counts.vacant} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
         <Summary icon={BedDouble} label={ar ? "مشغولة" : "Occupied"} value={counts.occupied} hint={ar ? "حسب الإشغال فقط" : "Occupancy only"} />
       </div>
@@ -101,7 +113,7 @@ export function RoomInventoryPage() {
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={ar ? "ابحث برقم الغرفة أو المبنى أو النوع..." : "Search room, building or type..."} aria-label={ar ? "البحث في الغرف" : "Search rooms"} className="h-10 w-full rounded-lg border bg-background ps-9 pe-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
           </label>
-          <span className="text-xs text-muted-foreground">{ar ? filteredRooms.length + " من " + sampleRooms.length + " غرفة" : filteredRooms.length + " of " + sampleRooms.length + " rooms"}</span>
+          <span className="text-xs text-muted-foreground">{ar ? filteredRooms.length + " من " + rooms.length + " غرفة" : filteredRooms.length + " of " + rooms.length + " rooms"}</span>
         </div>
         <div className="flex flex-wrap gap-2 border-b p-3" role="group" aria-label={ar ? "تصفية حسب الإشغال" : "Filter by occupancy"}>
           {(["all", "vacant", "occupied", "blocked"] as const).map((key) => (
