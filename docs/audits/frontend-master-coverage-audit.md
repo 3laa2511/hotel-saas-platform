@@ -3,7 +3,7 @@
 - **Audit date:** 2026-12-01
 - **Repository:** `3laa2511/hotel-saas-platform`
 - **Audited branch:** `feat/mvp-foundation`
-- **Audited commit:** `f42a524f1ea16c03224ecbce471d0ce8bcdb8aa6`
+- **Audited commit:** `8ff91f8ef3df2f096e7c35de7f0f22677146562b`
 - **Product baseline:** approved decision catalogue `docs/decisions/0001–0130` and `docs/planning/master-product-scope-architecture-and-parallel-delivery-roadmap.md`
 - **Scope:** frontend coverage only. No backend implementation, database integration, production migration, deployment, or live hotel operation is authorized by this audit.
 
@@ -25,9 +25,9 @@ Repository inventory at the audited commit:
 
 | Evidence | Observed |
 |---|---:|
-| Total Git tree entries | 393 |
-| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 168 |
-| File-based route modules | 21 |
+| Total Git tree entries | 396 |
+| Frontend source files under `apps/web/src` (TS/TSX/CSS) | 171 |
+| File-based route modules | 22 |
 | Automated frontend test files | 15 |
 | Decision markdown files | 130 |
 | Unique decision numbers represented | 129 |
@@ -70,7 +70,10 @@ No frontend item in this audit is labelled **live/production complete**. That st
 | `/property-portfolio` | Present — preview | Multiple sample properties, accommodation categories, add-property simulation, per-property setup checklist and sample inventory counts | No persisted records, real group/region hierarchy, building/floor/unit/room/bed editor, property selector integration or entitlement enforcement |
 | `/organization-structure` | Present — preview (limited) | Central and property department templates, configurable local departments, optional shared-service catalogue, explicit property eligibility, and separate administrative/functional reporting lines | No persisted organization records, approval/delegation engine, actual employee memberships, effective-dated reporting history, workload/SLA execution or server-enforced scope |
 | `/people-access` | Present — preview (limited) | Separate employee records and login accounts, optional account link, multiple scoped role assignments, effective dates, employment/account status separation, and role-template visibility matrix | No actual authentication, invitation delivery, MFA/session recovery, server authorization, full employee history, sensitive HR data controls or real access audit |
+| `/folios` | Present — preview (limited) | Multiple reservation folios, manual charge posting, partial/split tender, third-party payer, pending transfer verification, void/refund simulation and event history | No persisted ledger, double-entry posting, tax/discount policy engine, actual payment evidence, guest split billing or payment integration |
+| `/cashier-shift` | Present — preview (limited) | Opening float, cash-only receipts, multiple safe deposits, reasoned cash payouts, cash refunds, physical count, variance explanation and handover preview | No physical drawer/user custody, immutable cash movement ledger, supervisor approval policy, bank/POS reconciliation or server-side close |
 | `/accommodation-setup` | Present — preview (limited) | Editable sample property profile, buildings/floors/blocks/wings, accommodation categories, physical unit register, capacity/beds/amenities/accessibility, and independent occupancy/housekeeping/maintenance/inventory states | No persistence, property-to-portfolio synchronization, full physical verification/condition workflow, advanced unit hierarchy validation or server-side inventory controls |
+| `/stay-operations` | Present — preview (limited) | Sample availability search, multi-unit holds/confirmation, walk-in source, guest and third-party payer, amendment/cancellation/no-show, check-in, room move, extension, checkout and event history | No concurrent server inventory lock, full rate/availability calendar, guest party records per room, automated hold expiry, messaging, live check-in or folio integration |
 | `/operations` | Partial | Sample room/reservation/front-desk/folio overview | Shared operational work queue and real transactional actions |
 | `/reservations` | Present — preview | Sample availability, reservation entry/review and validation simulation | Persistent booking, inventory holds, rate plans, channels, groups/corporate, amendments/cancellations and integrations |
 | `/front-desk` | Present — preview | Arrivals, in-house and departures preview, room readiness and identity review gates | Actual check-in/out, registration, room moves, key issuance, guest verification and folio posting |
@@ -124,7 +127,7 @@ The following maps the approved decision domains to the actual frontend at the a
 | 0019 | Housekeeping and room readiness | Partial | Sample task board and room readiness signals; no full operational lifecycle |
 | 0020 | Guest relations and CRM | Partial | Guest request inbox only; no guest profile, interaction timeline or CRM |
 | 0021 | Security and safety | Absent | No incident, patrol, safety inspection or emergency workflow |
-| 0022 | Reservations and front office | Partial / preview | Sample reservation and front-desk workflows plus configurable accommodation categories and physical unit register; no complete booking-to-stay lifecycle, holds, concurrency, amendments or live check-in/out |
+| 0022 | Reservations and front office | Present — preview (limited) | Availability search, multi-unit holds/confirmation, amendments, cancellation, walk-in, check-in, room moves, extensions, no-show and checkout simulations | No server inventory locking, full calendar/rate policy, automated hold expiry, guest messaging or live operational integration |
 | 0023 | Finance and accounting | Partial | Folio/cashier preview; no general ledger, journals, AP/AR, close or accounting reports |
 | 0024 | Revenue and rate management | Partial | Basic sample reservation rates only; no rate plans, restrictions, yield or forecasting |
 | 0025 | Sales and marketing | Absent | No pipeline, campaigns, leads or marketing attribution |
@@ -258,16 +261,16 @@ This is not a percentage score: decision records vary greatly in scope, and coun
 
 ## 7. Testing and validation evidence
 
-The audited commit is the exact head SHA of successful GitHub Actions run **109**:
+The audited commit is the exact head SHA of successful GitHub Actions run **116**:
 
 - Workflow: `Web quality`
-- Run: [46539563438](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46539563438)
-- Commit: `f42a524f1ea16c03224ecbce471d0ce8bcdb8aa6`
+- Run: [46542147158](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46542147158)
+- Commit: `8ff91f8ef3df2f096e7c35de7f0f22677146562b`
 - Result: **success**
-- Job evidence: frozen Bun install, lint, TypeScript typecheck, 15 test files / 67 tests, production build.
+- Job evidence: frozen Bun install, lint, TypeScript typecheck, 16 test files / 76 tests, production build.
 - Existing non-blocking React Fast Refresh lint warnings were reported in prior run notes.
 
-The fifteen test files cover access/role preview, route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, property-portfolio setup fixtures, organization structure, people/identity/access separation, physical accommodation structure, company/property lifecycle gates, sample reporting and reservation simulations/movement reporting.
+The sixteen test files cover access/role preview, route matching, cashier shift calculations, folio calculations, front-desk simulation, localization, property catalogue, property-portfolio setup fixtures, organization structure, people/identity/access separation, physical accommodation structure, company/property lifecycle gates, stay lifecycle, sample reporting and reservation simulations/movement reporting.
 
 **Not evidenced by this CI run:** browser-based end-to-end testing, accessibility audit, real authentication, backend/API/database integration, multi-user concurrency, security/RLS verification, production data, real payment collection, actual reservation persistence, or deployment. A successful frontend build is not proof of operational completeness.
 
@@ -450,3 +453,40 @@ The new /accommodation-setup page, linked from Property Settings and Room Invent
 This closes the screen-presence gap for the basic property setup structure, but it is still local sample state. Physical inventory verification (0117), condition assessment and defect workflow (0118), canonical asset classification (0116), history, approval and server-side sellable-inventory enforcement remain open.
 
 Next P0 work package: complete reservation-to-stay and front-desk journey. The existing reservation/front-desk screens are sample previews and still need a coherent lifecycle from availability and holds through confirmation, arrival, check-in, room moves, extensions and check-out.
+
+
+## 16. Reservation-to-stay frontend update
+
+**Exact code commit:** 8ff91f8ef3df2f096e7c35de7f0f22677146562b  
+**CI:** [Run 116 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46542147158)
+
+The new /stay-operations workspace is linked from the existing booking and front-desk screens. It adds:
+- Availability search by accommodation category and date range, with sample inventory readiness checks.
+- Individual and multi-unit bookings, guest count, booking source including walk-in, and separate guest / third-party payer.
+- Temporary holds, confirmation, manual expiry, amendments with reason, cancellation with reason and no-show only on/after arrival.
+- Identity-review flag and readiness gate before check-in.
+- In-house stay, room move with reason, extension with reason, and checkout.
+- Separate reservation status, payment state and folio balance.
+- Event history for status and stay changes.
+
+This remains a local simulation. Hold expiry is manual because no approved hold-duration policy or server scheduler exists. Availability is not concurrency-safe and is not a replacement for database exclusion/locking. Room types still use the current sample hotel inventory; the complete property-type inventory integration and rate calendar remain open.
+
+## 17. Folio, payment and cashier frontend update
+
+**Folio code commit:** 2406347e4cb732556ed7f7fda0b2a85824ae80da  
+**Cashier code commit:** 8ff91f8ef3df2f096e7c35de7f0f22677146562b  
+**CI:** [Run 116 — successful](https://github.com/3laa2511/hotel-saas-platform/actions/runs/46542147158)
+
+The folio preview now supports multiple reservation-linked folios, manual room/F&B/service/fee/tax/discount lines, partial and split tender, separate third-party payer, transfer/wallet pending verification, local verification simulation, and reasoned void/refund states that preserve the payment row. Pending transfers do not reduce collected balance. Taxes and fees are manual values; no rate or tax percentage is invented. Zero balance does not auto-close a folio. No remote payment gateway is enabled.
+
+Cashier shift preview now supports opening float, cash-only receipts aggregated from sample folios, multiple safe deposits, reasoned cash payouts, cash refunds, expected drawer calculation, physical count, variance explanation and handover notes. Card, bank transfer and wallet are excluded from physical drawer cash. No physical drawer, cashier custody, bank reconciliation or immutable ledger is connected.
+
+### Remaining P0 after these updates
+
+- Complete property physical verification and room condition/defect workflows.
+- Complete reservation availability calendar, rate policy and full guest/party/room allocation rules.
+- Housekeeping assignment, cleaning, inspection and room-release workflow.
+- Maintenance work orders, preventive maintenance, assets/parts and closure.
+- Guest QR/browser service portal, department queues, SLA/escalation and complaint recovery.
+- Company/property dashboards and drill-through reporting.
+- Cross-workspace Arabic/English parity, responsive/accessibility and browser E2E for the complete pilot journey.
