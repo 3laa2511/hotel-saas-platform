@@ -69,7 +69,8 @@ function StayOperationsPage() {
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
-  const selected = reservations.find((item) => item.id === selectedId);\n  const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
+  const selected = reservations.find((item) => item.id === selectedId);
+  const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
   const selectedType = sampleRoomTypes.find((item) => item.id === selected?.roomTypeId);
   const t = (value: { ar: string; en: string }) => value[locale];
   const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
