@@ -8,6 +8,11 @@ export interface Property {
   /** Free-text location label. Never assume a specific city or country in the UI. */
   location: LocalizedText;
   totalRooms: number;
+  /** Property master data shared with portfolio and setup screens. */
+  currency?: string;
+  timeZone?: string;
+  accommodationType?: string;
+  status?: string;
   isPilot: boolean;
   /** True for fixture records, so the UI can label them as sample data. */
   isSample: boolean;
