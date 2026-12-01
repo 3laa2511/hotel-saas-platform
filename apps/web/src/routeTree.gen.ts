@@ -176,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-directory': typeof GuestDirectoryRoute
+  '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
@@ -204,6 +205,7 @@ export interface FileRoutesByTo {
   '/company-lifecycle': typeof CompanyLifecycleRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
+  '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
@@ -261,6 +263,7 @@ export interface FileRouteTypes {
     | '/company-lifecycle'
     | '/folios'
     | '/front-desk'
+    | '/guest-directory'
     | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
@@ -413,6 +416,7 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrontDeskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guest-directory': { id: '/guest-directory'; path: '/guest-directory'; fullPath: '/guest-directory'; preLoaderRoute: typeof GuestDirectoryRouteImport; parentRoute: typeof rootRouteImport }
     '/guest-directory': { id: '/guest-directory'; path: '/guest-directory'; fullPath: '/guest-directory'; preLoaderRoute: typeof GuestDirectoryRouteImport; parentRoute: typeof rootRouteImport }
     '/guest-services': {
       id: '/guest-services'
