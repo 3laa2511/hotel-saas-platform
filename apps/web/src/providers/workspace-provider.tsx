@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { DEFAULT_PREVIEW_ROLE, canAccessModule, getRoleDefinition } from "@/config/access";
 import { DEFAULT_PROPERTY_ID } from "@/services/properties";
@@ -15,13 +15,22 @@ interface WorkspaceContextValue {
   propertyId: string;
   property: Property | undefined;
   setPropertyId: (id: string) => void;
+  registerProperty: (property: Property) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ properties, children }: { properties: Property[]; children: ReactNode }) {
   const [previewRole, setPreviewRole] = useState<Role>(DEFAULT_PREVIEW_ROLE);
+  const [availableProperties, setAvailableProperties] = useState(properties);
   const [propertyId, setPropertyId] = useState<string>(DEFAULT_PROPERTY_ID);
+  const registerProperty = useCallback((next: Property) => {
+    setAvailableProperties((current) => {
+      const existing = current.find((item) => item.id === next.id);
+      if (existing && existing.code === next.code && existing.totalRooms === next.totalRooms && existing.name.en === next.name.en) return current;
+      return existing ? current.map((item) => item.id === next.id ? next : item) : [...current, next];
+    });
+  }, []);
 
   const value = useMemo<WorkspaceContextValue>(() => {
     const definition = getRoleDefinition(previewRole);
@@ -31,12 +40,13 @@ export function WorkspaceProvider({ properties, children }: { properties: Proper
       workspace: definition.workspace,
       scope: definition.scope,
       canAccess: (module) => canAccessModule(previewRole, module),
-      properties,
+      properties: availableProperties,
       propertyId,
-      property: properties.find((item) => item.id === propertyId),
+      property: availableProperties.find((item) => item.id === propertyId),
       setPropertyId,
+      registerProperty,
     };
-  }, [previewRole, propertyId, properties]);
+  }, [previewRole, propertyId, availableProperties, registerProperty]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

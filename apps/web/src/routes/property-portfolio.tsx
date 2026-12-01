@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle, ArrowUpRight, BedDouble, Building2, Check, CheckCircle2, ChevronDown,
@@ -33,10 +33,10 @@ type Draft = ReturnType<typeof emptyDraft>;
 
 function PropertyPortfolioPage() {
   const { locale } = usePreferences();
-  const { workspace, canAccess, previewRole } = useWorkspace();
+  const { workspace, canAccess, previewRole, propertyId, setPropertyId, registerProperty } = useWorkspace();
   const ar = locale === "ar";
   const [properties, setProperties] = useState<PortfolioProperty[]>(createSamplePortfolio());
-  const [selectedId, setSelectedId] = useState("PILOT-01");
+  const [selectedId, setSelectedId] = useState("demo-pilot-property");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | PropertyStatus>("all");
   const [showCreate, setShowCreate] = useState(false);
@@ -58,6 +58,13 @@ function PropertyPortfolioPage() {
   const totalRooms = properties.reduce((sum, property) => sum + property.rooms, 0);
   const totalUnits = properties.reduce((sum, property) => sum + property.units, 0);
   const activeCount = properties.filter((property) => property.status === "active").length;
+
+  useEffect(() => {
+    properties.forEach((item) => registerProperty({ id: item.id, code: item.code, name: item.name, location: item.city, totalRooms: item.rooms, isPilot: item.id === "demo-pilot-property", isSample: true }));
+  }, [properties, registerProperty]);
+  useEffect(() => {
+    if (properties.some((item) => item.id === propertyId)) setSelectedId(propertyId);
+  }, [propertyId, properties]);
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
 
@@ -93,7 +100,9 @@ function PropertyPortfolioPage() {
         inventory: false, departments: false, manager: false, finance: false, safety: false, access: false, operations: false },
     };
     setProperties((items) => [...items, property]);
+    registerProperty({ id: property.id, code: property.code, name: property.name, location: property.city, totalRooms: property.rooms, isPilot: false, isSample: true });
     setSelectedId(property.id);
+    setPropertyId(property.id);
     setDraft(emptyDraft());
     setShowCreate(false);
     setFormError("");
@@ -143,7 +152,7 @@ function PropertyPortfolioPage() {
           <div className="space-y-2">{filtered.map((property) => {
             const done = PROPERTY_SETUP_ITEMS.filter((item) => property.setup[item.key]).length;
             const active = property.id === selected?.id;
-            return <button key={property.id} type="button" onClick={() => setSelectedId(property.id)} aria-pressed={active} className={"w-full rounded-lg border p-3 text-start transition-colors " + (active ? "border-primary bg-primary/5" : "hover:bg-muted/40")}>
+            return <button key={property.id} type="button" onClick={() => { setSelectedId(property.id); setPropertyId(property.id); }} aria-pressed={active} className={"w-full rounded-lg border p-3 text-start transition-colors " + (active ? "border-primary bg-primary/5" : "hover:bg-muted/40")}>
               <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{text(property.name)}</p><p className="mt-1 text-xs text-muted-foreground">{property.code} · {text(property.city)}</p></div><Badge variant={property.status === "active" ? "default" : "outline"}>{PROPERTY_STATUS_LABELS[property.status][locale]}</Badge></div>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span>{ACCOMMODATION_TYPES.find((type) => type.value === property.accommodationType)?.[locale]}</span><span>{property.rooms} {ar ? "غرفة" : "rooms"}</span><span>{property.units} {ar ? "وحدة" : "units"}</span></div>
               <div className="mt-3 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: (done / PROPERTY_SETUP_ITEMS.length * 100) + "%" }} /></div><span className="text-[10px] tabular-nums text-muted-foreground">{done}/{PROPERTY_SETUP_ITEMS.length}</span></div>

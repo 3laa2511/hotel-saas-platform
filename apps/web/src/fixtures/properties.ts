@@ -1,16 +1,18 @@
 import type { Property } from "@/types";
+import { createSamplePortfolio } from "@/fixtures/property-portfolio";
 
-/** SAMPLE DATA. One demo pilot property; the real list comes from the backend. */
 export const DEMO_PILOT_PROPERTY_ID = "demo-pilot-property";
 
-export const demoProperties: Property[] = [
-  {
-    id: DEMO_PILOT_PROPERTY_ID,
-    code: "PILOT-01",
-    name: { ar: "الفندق التجريبي", en: "Pilot Property" },
-    location: { ar: "موقع تجريبي", en: "Demo location" },
-    totalRooms: 120,
-    isPilot: true,
-    isSample: true,
-  },
-];
+export function hasOperationalPreview(propertyId: string): boolean {
+  return propertyId === DEMO_PILOT_PROPERTY_ID;
+}
+
+export const demoProperties: Property[] = createSamplePortfolio().map((item) => ({
+  id: item.id,
+  code: item.code,
+  name: item.name,
+  location: item.city,
+  totalRooms: item.rooms,
+  isPilot: item.id === DEMO_PILOT_PROPERTY_ID,
+  isSample: true,
+}));
