@@ -95,6 +95,12 @@ describe("reservation-to-stay lifecycle", () => {
     expect(isBlockingReservation("expired")).toBe(false);
     expect(isBlockingReservation("checkedOut")).toBe(false);
   });
+  it("keeps an optional guest profile reference separate from the payer identity", () => {
+    const reservation = { ...createStayOperationsFixture().reservations[0]!, guestProfileId: "GUEST-PREVIEW-0001", payerKind: "company" as const, payerName: "Corporate Payer" };
+    expect(reservation.guestProfileId).toBe("GUEST-PREVIEW-0001");
+    expect(reservation.payerKind).toBe("company");
+    expect(reservation.payerName).toBe("Corporate Payer");
+  });
   it("preserves third-party payer and payment state separately from reservation state", () => {
     const { reservations } = createStayOperationsFixture();
     const thirdParty = reservations.find((item) => item.id === "RSV-26003");

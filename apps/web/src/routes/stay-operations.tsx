@@ -19,6 +19,7 @@ import { usePropertyAccommodation } from "@/providers/property-accommodation-pre
 import { useBookingRequestPreview, type PublicBookingRequest } from "@/providers/booking-request-preview-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
 
@@ -32,6 +33,8 @@ function StayOperationsPage() {
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const { reservations, setReservations } = useStayOperationsPreview();
+  const { profiles } = useGuestDirectoryPreview();
+  const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const [seed] = useState(() => ({ roomStates: [] as StayRoomState[] }));
   const { folios: allFolios, setFolios } = useFolioPreview();
@@ -48,7 +51,9 @@ function StayOperationsPage() {
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [guestName, setGuestName] = useState("");
+  const [guestProfileId, setGuestProfileId] = useState("");
   const [phone, setPhone] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
   const [arrival, setArrival] = useState(SAMPLE_TODAY);
   const [departure, setDeparture] = useState("2026-12-03");
   const [roomTypeId, setRoomTypeId] = useState("RT-STD-K");
@@ -146,6 +151,7 @@ function StayOperationsPage() {
     }
     const requestedRoom = request.rooms![0]!;
     setSelectedPublicRequestId(request.id); setGuestName(request.guestName); setPhone(request.phone);
+    setGuestProfileId(""); setGuestEmail(request.email ?? "");
     setPayerName(request.guestName); setPayerKind("guest"); setRoomTypeId(requestedRoom.roomTypeId);
     setRoomCount("1"); setGuestCount(String(requestedRoom.adults + requestedRoom.children));
     setArrival(request.arrival!); setDeparture(request.departure!); setSource("website");
@@ -153,7 +159,8 @@ function StayOperationsPage() {
     setNotice(ar ? "تم تجهيز تخصيص لوحدة فعلية: " + allocation.room.id + ". راجع البيانات ثم أنشئ حجزًا مؤقتًا يدويًا." : "Physical unit " + allocation.room.id + " is allocated for review. Verify details, then explicitly create a temporary hold.");
   };
   const createBooking = (status: "hold" | "confirmed") => {
-    if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !payerName.trim()) return;
+    const resolvedPayerName = payerKind === "guest" ? guestName.trim() : payerName.trim();
+    if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !resolvedPayerName) return;
     if (selectedPublicRequest && (selectedPublicRequest.status === "converted" || reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id))) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
     const selectedUnits = availableSelection.map((id) => roomStates.find((room) => room.id === id));
     if (selectedUnits.some((room) => !room || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "تغيرت جاهزية إحدى الوحدات؛ أعد فحص الإتاحة." : "A selected unit is no longer cleared for release; recheck availability."); setAvailableSelection([]); return; }
@@ -161,8 +168,9 @@ function StayOperationsPage() {
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const next: StayReservation = {
       id, folioId: "FOL-" + id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
+      ...(guestProfileId ? { guestProfileId } : {}), ...(guestEmail.trim() ? { guestEmail: guestEmail.trim() } : {}),
       adults: selectedPublicRequest?.rooms?.[0]?.adults ?? Number(guestCount), children: selectedPublicRequest?.rooms?.[0]?.children ?? 0, roomTypeId, roomIds: availableSelection,
-      arrival, departure, source, status, payerKind, payerName: payerName.trim(),
+      arrival, departure, source, status, payerKind, payerName: resolvedPayerName,
       ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email, ...(selectedPublicRequest.roomRatePlans?.find((plan) => plan.roomTypeId === roomTypeId)?.ratePlanId ? { selectedRatePlanId: selectedPublicRequest.roomRatePlans.find((plan) => plan.roomTypeId === roomTypeId)!.ratePlanId } : {}) } : {}),
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
       ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
@@ -172,7 +180,7 @@ function StayOperationsPage() {
     if (selectedPublicRequest) updateRequestStatus(selectedPublicRequest.id, "converted");
     setSelectedPublicRequestId(null);
     setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
-    setGuestName(""); setPhone(""); setPayerName(""); setAvailableSelection([]);
+    setGuestName(""); setGuestProfileId(""); setPhone(""); setGuestEmail(""); setPayerName(""); setAvailableSelection([]);
   };
   const transition = (next: ReservationStatus, reason?: string) => {
     if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
@@ -260,7 +268,7 @@ function StayOperationsPage() {
         </TabsContent>
         <TabsContent value="create" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{ar ? "إنشاء حجز فردي أو متعدد الوحدات" : "Create individual or multi-unit booking"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يمكن أن يدفع النزيل أو شخص آخر أو شركة." : "The guest, another individual or a company may be the payer."}</p></div><Badge variant="outline">{ar ? "Walk-in مدعوم" : "Walk-in supported"}</Badge></div>
-          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={setGuestName} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
+          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><SelectField label={ar ? "ملف النزيل من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"} value={guestProfileId} onChange={(id) => { setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setPhone(profile.phone); setGuestEmail(profile.email); if (payerKind === "guest") setPayerName(profile.displayName); } }} options={[["", ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"], ...propertyGuestProfiles.map((profile) => [profile.id, profile.displayName] as [string, string])]} /><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={(value) => { setGuestName(value); if (guestProfileId) setGuestProfileId(""); if (payerKind === "guest") setPayerName(value); }} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><Field label={ar ? "البريد الإلكتروني" : "Email"} value={guestEmail} onChange={setGuestEmail} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
           <Button onClick={searchAvailable}><Hotel className="me-1 size-4" />{ar ? "البحث عن وحدات متاحة" : "Find available units"}</Button>
           {availableSelection.length > 0 && <div className="space-y-3 rounded-lg border bg-muted/20 p-4"><div className="flex items-center justify-between"><p className="font-semibold">{ar ? "وحدات متاحة للاختيار" : "Available units to allocate"}</p><Badge variant="outline">{availableSelection.length}/{roomCount}</Badge></div><div className="grid gap-2 sm:grid-cols-2">{newAvailable.map((room) => <label key={room.id} className="flex items-center gap-2 rounded border bg-background p-3 text-sm"><input type="checkbox" checked={availableSelection.includes(room.id)} onChange={(event) => setAvailableSelection((ids) => event.target.checked ? [...ids, room.id] : ids.filter((item) => item !== room.id))} /><span>{room.id} · {buildingLabel(sampleRooms.find((sample) => sample.id === room.id)?.buildingId ?? "")}</span></label>)}</div><div className="flex flex-wrap gap-2"><Button onClick={() => createBooking("hold")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤقت" : "Create temporary hold"}</Button><Button variant="outline" onClick={() => createBooking("confirmed")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤكد" : "Create confirmed reservation"}</Button></div><p className="text-xs text-muted-foreground">{ar ? "الحجز المؤقت لا يملك مؤقتًا آليًا في المعاينة؛ انتهاؤه يدوي حتى اعتماد سياسة مدة الحجز." : "Holds do not auto-expire in this preview; manual expiry is used until a hold-duration policy is approved."}</p></div>}
         </TabsContent>
