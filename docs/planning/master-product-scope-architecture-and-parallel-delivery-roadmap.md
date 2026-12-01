@@ -643,3 +643,36 @@ The iPhone screenshot identified a real responsive defect in the room verificati
 ## Group reservation guest directory integration checkpoint (2026-12-01)
 
 The group reservation builder now allows each rooming-list slot to select an existing guest profile from the active property's in-memory Guest Directory, or use a manually entered name. Selected profile IDs travel with the room-level guest draft. Manual edits unlink the selected profile; there is no name-based auto-link or cross-property selection. Guest profile linkage remains separate from payer and primary booking contact. Preview records reset on reload/property switch; persistent identity, reservation conversion, backend authorization, and browser E2E remain deferred.
+
+## Frontend closure gate — full route and backend-readiness review (2026-12-01)
+
+The frontend remains the active delivery focus. A green lint/typecheck/unit/build pipeline is necessary but not sufficient to authorize backend implementation.
+
+### Required closure sequence
+
+1. **Responsive shell and route acceptance:** validate every implemented route at phone, tablet and desktop widths; Arabic RTL and English LTR; iOS safe areas; fixed navigation; long content; loading/empty/error/denied states. Keep phone task flows usable without horizontal page scrolling. The room register now has mobile cards and a desktop comparison table, but this source correction still requires browser screenshots and interaction verification.
+2. **Canonical property and accommodation source:** unify property master settings and physical accommodation identity. Setup, room register, booking availability, housekeeping and maintenance must refer to the same stable physical-unit IDs while keeping occupancy, inventory restriction, cleanliness/inspection and maintenance as separate state dimensions.
+3. **Reservation and stay:** finish request → inquiry → hold → confirmed reservation → stay lifecycle, guest-party/profile assignment, payer references, room allocation, rate/quote snapshots, modification/cancellation and check-in/out/room-move/extension/release journeys. A group draft planner is not group booking conversion.
+4. **Folio and cashier:** complete linked stay folios, room-night and approved service charges, adjustments, payment attempts, transfer verification, partial/split tender, third-party payer, refund/reversal, drawer movements and cashier closeout. Preserve financial invariants and unresolved folio/split-bill policy as explicit gates.
+5. **Guest service fulfilment:** connect the property service catalogue, enablement, availability/capacity, request queue, assignment, completion evidence, approved pricing and folio charge references.
+6. **Company, workforce and access:** stabilize company/property/department/employee/account/role/membership IDs and lifecycles, invitations, approvals, audit actor references and permission scopes. Preview role selectors are not authentication or authorization.
+7. **Reports and service adapters:** derive dashboard/report data from shared domain query models; move screen data access behind typed services and fixture adapters. Define API-ready contracts without coupling components to fixture implementation.
+8. **Contract and E2E evidence:** publish versioned DTOs and error/validation conventions, pagination/filter/sort, idempotency, concurrency and audit metadata. Add browser E2E and viewport/accessibility evidence for critical pilot journeys.
+9. **Final readiness review:** reconcile all 131 decision records and module blueprints against the MVP boundary, identify policy decisions that remain unresolved, and record approved exclusions before backend work begins.
+
+### Backend handoff is blocked until
+
+- The pilot happy paths and important failure/empty/loading/permission states are demonstrable across the relevant screens.
+- Each shared entity has one stable identity and property/department ownership contract.
+- Lifecycle transitions, invariants and cross-module ownership are documented and tested.
+- Fixture and API adapters implement the same typed service boundary.
+- Currency, date, timezone, money precision and configuration semantics are consistent.
+- No unresolved policy is silently converted into a default business rule.
+- Browser E2E, responsive RTL/LTR and accessibility evidence exists for critical journeys.
+- The API contract and backend transaction/idempotency/concurrency requirements are reviewed.
+
+### Explicitly deferred or undecided
+
+Do not invent group folio structure, split-bill/tax-recipient allocation, deposit due schedules, tax rates/applicability, service prices, approval thresholds, final role delegation, identity-document requirements/retention, attendance device protocols, statutory payroll calculations or third-party providers. Keep these as configuration-not-set or decision-required states until approved.
+
+**Current status:** `FRONTEND_FOUNDATION_PARTIAL — BACKEND_HANDOFF_NOT_READY`. This checkpoint does not authorize schema work, migrations, backend implementation, production integration or deployment.
