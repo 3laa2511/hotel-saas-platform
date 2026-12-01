@@ -621,3 +621,10 @@ Those activities require approval after the consolidated roadmap, architecture, 
 - The review is an immutable local snapshot for operator inspection only; it does not reserve inventory or persist operational/financial records.
 - Next dependencies remain canonical guest directory selection/create with safe duplicate review, payer directory references, per-room rate plan/quote snapshots, and an approved group/room folio policy. Do not infer bill-splitting or financial allocation rules.
 - Responsive layout is structured as stacked room cards on phones and a two-column review grid at larger widths; automated viewport checks and device/browser screenshots remain outstanding.
+
+
+## Group guest duplicate review checkpoint (2026-12-01)
+
+- Group booking now surfaces exact normalized-name collisions across rooming-list slots for human review. Case, whitespace, punctuation and Arabic diacritic/tatweel variants are normalized.
+- A reviewer must confirm that colliding names belong to distinct people before proceeding. The signal does not establish identity, auto-link or merge profiles, or rewrite the rooming list.
+- The current frontend has no canonical guest directory route/model. Next: design and implement a separate scoped Guest Directory preview, with explicit create/select, explainable candidate matches, and no automatic merge. Canonical identity scope, permissions and persistence remain gated by the approved identity governance/security decisions and backend phase.
