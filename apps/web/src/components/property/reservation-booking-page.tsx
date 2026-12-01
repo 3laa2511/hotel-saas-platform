@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarDays, CheckCircle2, CircleAlert, Clock3, Hotel, Search, ShieldCheck, UserRound } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
+import { GroupReservationBuilder } from "@/components/property/group-reservation-builder";
 import { PermissionDenied } from "@/components/states";
 import { buildBookingCatalog } from "@/services/booking-catalog";
 import {
@@ -299,6 +300,18 @@ export function ReservationBookingPage() {
             </div>
           )}
         </section>
+      )}
+
+      {hasOperationalPreview(propertyId) && catalog && (
+        <GroupReservationBuilder
+          propertyId={propertyId}
+          arrival={checkIn}
+          departure={checkOut}
+          roomTypes={roomTypes.map((item) => ({ id: item.id, label: item.name[locale], maxOccupancy: item.maxOccupancy }))}
+          roomStates={roomStates.filter((room) => evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks, maintenanceOrders }).releasable)}
+          reservations={reservations}
+          ar={ar}
+        />
       )}
 
       <section className="rounded-xl border p-4">
