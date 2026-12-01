@@ -29,7 +29,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
-  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/module-catalogue" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
+  const activeKey = getModuleByPath(pathname)?.key ?? (pathname === "/ui-states" && typeof routeSearch.module === "string" ? routeSearch.module as ModuleKey : undefined);
   const primary = ROLE_MOBILE_PRIMARY[previewRole]
     .map(getModule)
     .filter((module): module is ModuleDefinition & { to: ModulePath } => module.to !== undefined);
