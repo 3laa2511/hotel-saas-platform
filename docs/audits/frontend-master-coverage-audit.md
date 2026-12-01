@@ -946,3 +946,42 @@ The frontend now has connected local preview flows for rate-plan-to-booking pric
 It is still not a complete production frontend or an approved backend handoff. The remaining pilot gates listed in section 25 remain open, especially the authoritative shared room-readiness state, full browser E2E from booking through check-in/stay/checkout/folio/cashier, guest verification/communications, role/property authorization review, responsive/accessibility verification, and product-owner decisions on the decision-catalogue numbering exception.
 
 No backend, production database, production migration, or live hotel operation has been started or authorized.
+
+
+## 29. Shared room-readiness gate across operational workspaces — 2026-12-01
+
+**Implementation commits:** `222613163fec2d8180556f1726c80b19e77c573f`, `9912a3fa339273d51834a776c411638d4d3fd86f`, `3d77612348a53b15e0ced3e0fbcdcd8cfe181a13`, `895427a9758205fbae19c1ab8ba9e14682679361`, `8b7c58da96f28073bb0358294815c076f87889b1`, and `e35fb61401971745ecfd8f3743cf976b08dada95`.
+
+A new `RoomOperationsPreviewProvider` shares the physical-inventory verification round, housekeeping tasks and maintenance work orders across the local preview. The same `evaluateSampleRoomReadiness` gate is now consumed by:
+- Room inventory and its room-readiness blocker list.
+- Physical inventory observations/review.
+- Housekeeping task transitions and supervisor inspection.
+- Maintenance work-order creation and closure.
+- Reservation availability results.
+- Front-desk room assignment and check-in preparation.
+
+A room is releasable only when it is vacant, housekeeping is clean, supervisor inspection passed, maintenance is clear, physical inventory is explicitly approved, no unresolved/critical inventory findings remain, and DND is not active. A room outside the active verification round is **not** assumed approved. The sample explicitly marks only A001 as baseline-inventory-verified; 0101/0102 are in the active verification round and remain blocked until the round and all other gates pass. The sample A001 supervisor inspection is passed so the UI has one demonstrably releasable room.
+
+The integration is local in-memory preview state, not an authoritative property record. It does not yet atomically hold rooms against concurrent bookings, change occupancy after check-in, release rooms after checkout, or persist room/inspection/work-order changes. A production backend must enforce the same gate transactionally and re-evaluate it on every room-state transition.
+
+## 30. Final verification after shared room-readiness integration
+
+**Verified code commit:** `e35fb61401971745ecfd8f3743cf976b08dada95`  
+**Staging preview:** [Open the latest verified frontend](https://hotel-saas-dm3dcrycv-alaa-azizys-projects.vercel.app) — READY.
+
+Vercel staging ran `bun run check` on this exact commit:
+- Lint: 0 errors, 7 warnings (remaining warnings are Fast Refresh export warnings in existing provider/UI component files).
+- TypeScript typecheck: passed.
+- Unit tests: 23 test files, 123 tests passed.
+- Production build: passed.
+- Server-rendered route checks passed for home, property portfolio, rooms, reservations, front desk, housekeeping operations, maintenance, revenue management, folios and cashier shift. No application-error signatures were returned.
+
+Repository inventory at this commit remains:
+- Git tree entries: 418
+- Frontend TS/TSX/CSS source files: 193
+- File-based routes: 24
+- Frontend unit-test files: 23
+- Automated unit tests: 123 passed
+- Decision catalogue: 130 files
+
+The frontend remains `FRONTEND_FOUNDATION_PARTIAL — PILOT ACCEPTANCE GATES OPEN`. The latest changes materially connect local previews, but browser-driven E2E, responsive/accessibility validation, complete guest portal/service recovery, full reporting governance, rate-policy completeness, cashier shift attribution and the decision-catalogue exception are still open. Backend and production integrations remain unstarted and require explicit approval.
