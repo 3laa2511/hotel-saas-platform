@@ -107,7 +107,11 @@ export function planGroupRoomAllocation(input: {
   const allocations: { requestIndex: number; room: StayRoomState }[] = [];
   const allocatedRoomIds = new Set<string>();
 
-  for (const [requestIndex, requested] of input.rooms.entries()) {
+  const orderedRequests = input.rooms
+    .map((requested, requestIndex) => ({ requested, requestIndex }))
+    .sort((a, b) => (b.requested.adults + b.requested.children) - (a.requested.adults + a.requested.children));
+
+  for (const { requested, requestIndex } of orderedRequests) {
     const type = input.roomTypes.find((item) => item.id === requested.roomTypeId);
     const guestCount = requested.adults + requested.children;
     if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children)
@@ -131,7 +135,7 @@ export function planGroupRoomAllocation(input: {
     allocations.push({ requestIndex, room });
   }
 
-  return { ok: true, allocations };
+  return { ok: true, allocations: allocations.sort((a, b) => a.requestIndex - b.requestIndex) };
 }
 
 export function findAvailableStayRooms(input: {
