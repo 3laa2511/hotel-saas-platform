@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
+import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
@@ -12,6 +12,15 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canTransitionHousekeeping("completed", "awaitingInspection")).toBe(true);
     expect(canTransitionHousekeeping("awaitingInspection", "passed")).toBe(true);
     expect(canTransitionHousekeeping("awaitingInspection", "recleanRequired")).toBe(true);
+  });
+  it("maps task transitions to housekeeping only, without changing occupancy or maintenance", () => {
+    expect(getHousekeepingStateForTaskStatus("inProgress")).toBe("inProgress");
+    expect(getHousekeepingStateForTaskStatus("completed")).toBe("inspection");
+    expect(getHousekeepingStateForTaskStatus("awaitingInspection")).toBe("inspection");
+    expect(getHousekeepingStateForTaskStatus("passed")).toBe("clean");
+    expect(getHousekeepingStateForTaskStatus("recleanRequired")).toBe("dirty");
+    expect(getHousekeepingStateForTaskStatus("deferred")).toBeUndefined();
+    expect(getHousekeepingStateForTaskStatus("serviceRefused")).toBeUndefined();
   });
   it("supports DND and deferred service as explicit outcomes", () => {
     expect(canTransitionHousekeeping("assigned", "serviceRefused")).toBe(true);
