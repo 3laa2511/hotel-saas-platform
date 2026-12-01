@@ -230,3 +230,12 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Latest source validation: GitHub Actions run `46585337593` for commit `a25e8f48` completed successfully across lint, typecheck, unit tests, and production build.
 - The previous intermediate run `46585240022` failed typecheck because the related-module lookup did not narrow optional values. This was corrected with an explicit type guard; the final run above is green.
 - Remaining status: planned modules have scoped frontend blueprints and cross-links, not complete operational forms or live transactions. Backend readiness still requires the P0 vertical slices, shared service adapters/contracts, authorization, persistence, and E2E coverage.
+
+
+## Progress update — canonical organization and access references
+
+- Audited the company organization, employee, account, role-assignment, and shared-service preview fixtures against the canonical property IDs returned by the portfolio source.
+- Corrected employee property references and property-scoped role assignments that had used the human-facing property code (`PILOT-01`) where the domain property ID (`demo-pilot-property`) is required.
+- Corrected the shared engineering service eligibility reference to use the canonical property ID. Display codes remain display codes and are not interchangeable with entity IDs.
+- Added regression checks that local departments, employee property links, department links, property-scoped role assignments, and shared-service eligibility all resolve against the same fixture entity sets.
+- This is a frontend fixture-integrity correction only. Preview role assignments remain non-authoritative; no authentication, authorization enforcement, persistence, or backend contract has been introduced.
