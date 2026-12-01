@@ -3,7 +3,7 @@ export type WorkStatus = "reported" | "triaged" | "approved" | "assigned" | "inP
 export type WorkPriority = "urgent" | "high" | "normal" | "low";
 export interface MaintenanceEvent { id: string; action: string; actor: string; at: string; reason?: string; }
 export interface MaintenanceAsset { id: string; name: string; category: string; location: string; serial?: string; warrantyUntil?: string; status: AssetStatus; custodian: string; events: MaintenanceEvent[]; }
-export interface WorkOrder { id: string; unitId?: string; assetId?: string; location: string; issue: string; priority: WorkPriority; status: WorkStatus; reporter: string; assignee?: string; dueDate?: string; diagnosis: string; workPerformed: string; parts: { name: string; quantity: number; unit: string; unitCost: number }[]; laborMinutes: number; contractor?: string; downtimeMinutes: number; events: MaintenanceEvent[]; }
+export interface WorkOrder { id: string; unitId?: string; assetId?: string; location: string; issue: string; priority: WorkPriority; status: WorkStatus; reporter: string; assignee?: string; assignedEmployeeId?: string; dueDate?: string; diagnosis: string; workPerformed: string; parts: { name: string; quantity: number; unit: string; unitCost: number }[]; laborMinutes: number; contractor?: string; downtimeMinutes: number; events: MaintenanceEvent[]; }
 export interface PreventivePlan { id: string; assetId: string; title: string; intervalDays: number; nextDue: string; checklist: string[]; enabled: boolean; }
 export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
  reported: ["triaged", "cancelled"], triaged: ["approved", "assigned", "cancelled"], approved: ["assigned", "cancelled"],
