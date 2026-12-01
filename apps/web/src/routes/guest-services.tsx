@@ -10,13 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/fixtures/guest-services";
+import { canCompleteGuestService, canDeclineGuestService, canGuestCancelGuestService, canTransitionGuestService, GUEST_SERVICE_CATALOG, GUEST_SERVICE_TEAM, guestServiceSlaState, canEscalateGuestService, getGuestServiceFolioLinkState, type GuestServiceDepartment, type GuestServiceRequest, type GuestServiceStatus } from "@/services/guest-services";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { type ComplaintSeverity, type GuestComplaint } from "@/fixtures/guest-complaints";
-import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/fixtures/staff-work";
+import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/services/staff";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
 type View = "inbox" | "guest";
