@@ -96,6 +96,18 @@ export function getSampleFoliosForProperty(propertyId: string): FolioRecord[] {
   return sampleFolioRecords.filter((folio) => folio.propertyId === propertyId);
 }
 
+/** Returns a fresh, property-scoped in-memory folio state; non-pilot properties start empty. */
+export function createFolioPreviewState(propertyId: string): FolioRecord[] {
+  return getSampleFoliosForProperty(propertyId).map((folio) => ({
+    ...folio,
+    charges: [...folio.charges],
+    payments: [...folio.payments],
+    events: [...folio.events],
+  }));
+}
+
+export const FOLIO_SAMPLE_PROPERTY_ID = DEMO_PILOT_PROPERTY_ID;
+
 /** Payments visible to the active property's cashier preview; includes folio edits made in this session. */
 export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], propertyId: string): FolioPayment[] {
   return folios.filter((folio) => folio.propertyId === propertyId).flatMap((folio) => folio.payments);
