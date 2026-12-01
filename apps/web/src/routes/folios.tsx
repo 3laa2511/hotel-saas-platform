@@ -5,7 +5,7 @@ import { moduleHead } from "@/config/head";
 
 export const Route = createFileRoute("/folios")({
   head: () => moduleHead("folios"),
-  validateSearch: (search: Record<string, unknown>) => ({ folioId: typeof search.folioId === "string" ? search.folioId : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ folioId: typeof search["folioId"] === "string" ? search["folioId"] : undefined }),
   component: FoliosRoute,
 });
 
