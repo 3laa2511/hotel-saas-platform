@@ -831,3 +831,76 @@ No backend or production work is authorized until explicit approval.
 The cashier-shift preview now permits both property and company workspaces for users who already pass the folio module access check. Company finance users can review the currently selected property's shift without mixing sample payments across properties. Other workspace types remain blocked from cashier operations.
 
 This is a client-side workspace/access preview only. The backend must enforce the company/property scope, assigned-property permissions, cashier separation of duties and audit trail.
+
+
+## 21. Design-system readability pass — 2026-12-01
+
+**Implementation branch:** `feat/mvp-foundation`
+
+- Replaced the Arabic body font with Alexandria and retained Inter for Latin text.
+- Increased light-mode foreground and muted-text contrast; strengthened borders and input boundaries.
+- Neutralized excess yellow warmth in ivory surfaces and reduced bronze accent chroma while preserving the established visual identity.
+- The change is token-based and applies across the shared application shell and component library rather than isolated screens.
+
+This is a first design-system pass. Visual review on actual desktop/mobile displays, contrast measurement for all semantic/status combinations, and visual regression remain open.
+
+## 22. Published rate-plan to reservation quote connection — 2026-12-01
+
+**Implementation commit:** `289660701d8bdb10c73a8ea51dc73b4ca6bc6fbe` plus follow-up validation fixes through `fb0d84852befa68b7ca3cdb6862382b7dac3ea1c`.
+
+The revenue-management editor and reservation booking preview now share an application-level in-memory rate-plan store. The reservation quote no longer reads a separate hard-coded nightly-rate table. It requires exactly one published rate plan for the active property, accommodation category and requested effective stay dates.
+
+The local quote resolver:
+- Applies effective-date coverage using occupied nights (checkout remains exclusive).
+- Evaluates stop-sell, close-to-arrival/departure and minimum/maximum stay restrictions.
+- Resolves one applicable calendar rule per night and refuses ambiguous overlaps rather than guessing precedence.
+- Applies configured occupancy prices or explicit extra-person and child policies.
+- Refuses a booking-draft review when no published plan or valid price exists.
+- Restricts rate publication to authorized revenue/finance/company roles and preserves independent approval.
+
+Taxes, service charges, fees, discounts, promotions, package inclusions, channel commissions, and final guest-facing legal terms are not inferred. The displayed amount is a local preview subtotal only, not a final quote. Rate plans and quote state remain in-memory and disappear on refresh; no persistence, server-side availability lock or transactional booking exists.
+
+## 23. Active property context and sample-data isolation — 2026-12-01
+
+**Implementation commit:** `ae364f17bc89e6bc2157339e7a6a427f6a4890c2`  
+**Vercel staging verification:** [Deployment dpl_EUWjbGpghHFzTpXP7A1NLqKGPeWG](https://vercel.com/alaa-azizys-projects/hotel-saas-web/dpl_EUWjbGpghHFzTpXP7A1NLqKGPeWG) — READY.
+
+- The property portfolio is now the source for the sample property selector, with three differently configured sample properties and a shared canonical pilot property ID (`demo-pilot-property`; display code `PILOT-01`).
+- Selecting a portfolio record updates the active property context used by the application shell. Creating a property adds it to the local selector state.
+- The pilot fixture dataset is not cloned into other property contexts. Dashboard, rooms/inventory, booking, front desk, housekeeping (both current and legacy route), maintenance, stay operations, reports, guest services/complaints, property setup and accommodation setup now distinguish the pilot sample from properties with no configured operational fixtures.
+- Folio/cashier property filtering remains in place.
+- Organization-department fixtures were aligned to the canonical pilot property ID after tests exposed stale `PILOT-01` property references.
+
+Property creation, selector state and operational records remain local preview state. The sample property list is not an authenticated tenant directory, and client-side scoping is not a security boundary. Server-side authorization, database row isolation, and persisted per-property setup remain backend requirements.
+
+## 24. Latest quality and inventory evidence
+
+Verified on commit `ae364f17bc89e6bc2157339e7a6a427f6a4890c2` using the Vercel staging build command `bun run check`:
+- Lint: 0 errors, 10 existing warnings.
+- TypeScript typecheck: passed.
+- Unit tests: 23 test files, 119 tests passed.
+- Production build: passed.
+- Main application and representative routes (`/`, `/property-portfolio`, `/rooms`, `/reservations`, `/revenue-management`, `/guest-services`, `/reports`) returned server-rendered HTML without application error signatures.
+
+Current repository inventory at the audited commit:
+- Git tree entries: 416
+- Frontend TS/TSX/CSS source files: 191
+- File-based routes: 24
+- Frontend unit-test files: 23
+- Automated unit tests: 119 passed
+- Decision catalogue: 130 files
+
+## 25. Remaining frontend MVP closure gates
+
+The recent work closes several important integration gaps, but does not make the full frontend complete. Remaining gates are:
+
+1. A single end-to-end browser-tested operational journey from rate/availability/booking through confirmation, check-in, occupied stay, folio, cashier close and room release. Current screens still hold separate local preview state.
+2. One authoritative room state model across reservations, housekeeping, physical inventory, maintenance and room-release approvals, including holds, out-of-order/out-of-service and occupied-stay protection.
+3. Complete revenue policy UX: seasonal/weekday/holiday calendar editing and conflict review, occupancy and child rules, tax/fee versions, promotions, corporate/agency contracts, allotments, channel settings, KPI definitions and accepted-price snapshots.
+4. Complete folio/cashier journey integration: split/partial payments, third-party payer, transfer verification, refunds/reversals, cash drawer variance and handover linked to a single reservation/folio state.
+5. Guest portal verified-stay contract, guest-safe communications, attachments/evidence, published service catalogue, SLA/business-hours decisions, departmental handoffs and service recovery.
+6. Company/portfolio dashboard definitions, date/property filters, drill-through, export and route-by-route active-property and role-scope verification.
+7. Mobile-width task completion, keyboard-only operation, accessible names/focus/contrast checks, and browser E2E/visual-regression coverage.
+8. Product-owner resolution of duplicate decision 0009 and missing decision 0115. Do not silently renumber or invent the missing decision.
+
+The frontend remains `FRONTEND_FOUNDATION_PARTIAL — PILOT INTEGRATION GATES OPEN`. Backend work, production database integration, production deployment and live hotel operations remain unstarted and unauthorized until the connected pilot journeys, API/domain contracts and role/scope matrix are reviewed and explicitly approved.
