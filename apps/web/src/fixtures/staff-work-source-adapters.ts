@@ -3,7 +3,7 @@ import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { GuestComplaint } from "@/fixtures/guest-complaints";
-import type { StaffTaskPriority, StaffTaskStatus, StaffWorkTask } from "@/fixtures/staff-work";
+import { resolvePropertyEmployeeId, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/fixtures/staff-work";
 
 type SourceProjectionInput = {
   propertyId: string;
@@ -110,6 +110,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     location: task.roomId ? "Room " + task.roomId : task.area || "Public area",
     priority: priority(task.priority),
     targetDepartmentId: "PILOT-HK",
+    ...(task.assignedEmployeeId ? { assignedEmployeeId: task.assignedEmployeeId } : {}),
     reportedByEmployeeId: "SYSTEM",
     status: housekeepingStatus(task.status),
     ...(task.dueAt ? { dueAt: task.dueAt } : {}),
@@ -117,7 +118,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     events: task.events.map((event, index) => ({
       id: "SOURCE-HK-" + task.id + "-E" + index,
       action: event.action,
-      actorEmployeeId: "SYSTEM",
+      actorEmployeeId: resolvePropertyEmployeeId(input.propertyId, event.actor) ?? "SYSTEM",
       at: createdAt([event]),
       ...(event.reason ? { note: event.reason } : {}),
     })),
@@ -132,6 +133,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     location: order.location,
     priority: priority(order.priority),
     targetDepartmentId: "PILOT-ENG",
+    ...(order.assignedEmployeeId ? { assignedEmployeeId: order.assignedEmployeeId } : {}),
     reportedByEmployeeId: "SYSTEM",
     status: maintenanceStatus(order.status),
     ...(order.dueDate ? { dueAt: order.dueDate } : {}),
@@ -139,7 +141,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     events: order.events.map((event, index) => ({
       id: "SOURCE-WO-" + order.id + "-E" + index,
       action: event.action,
-      actorEmployeeId: "SYSTEM",
+      actorEmployeeId: resolvePropertyEmployeeId(input.propertyId, event.actor) ?? "SYSTEM",
       at: createdAt([event]),
       ...(event.reason ? { note: event.reason } : {}),
     })),
@@ -154,13 +156,14 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     location: "Room " + request.roomLabel,
     priority: priority(request.priority),
     targetDepartmentId: guestDepartment(request.department),
+    ...(request.assigneeEmployeeId ? { assignedEmployeeId: request.assigneeEmployeeId } : {}),
     reportedByEmployeeId: "SYSTEM",
     status: guestServiceStatus(request.status),
     createdAt: createdAt(request.events),
     events: request.events.map((event, index) => ({
       id: "SOURCE-GS-" + request.id + "-E" + index,
       action: event.action,
-      actorEmployeeId: "SYSTEM",
+      actorEmployeeId: resolvePropertyEmployeeId(input.propertyId, event.actor) ?? "SYSTEM",
       at: createdAt([event]),
     })),
   }));
