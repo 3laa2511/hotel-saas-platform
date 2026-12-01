@@ -22,8 +22,10 @@ import { useStayOperationsPreview } from "@/providers/stay-operations-preview-pr
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
+import { getCurrencyMetadata } from "@/fixtures/money";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
+import { ratePlanCoversStay } from "@/fixtures/revenue-management";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -60,6 +62,7 @@ function StayOperationsPage() {
   const [arrival, setArrival] = useState(SAMPLE_TODAY);
   const [departure, setDeparture] = useState("2026-12-03");
   const [roomTypeId, setRoomTypeId] = useState("RT-STD-K");
+  const [selectedRatePlanId, setSelectedRatePlanId] = useState("");
   const [roomCount, setRoomCount] = useState("1");
   const [guestCount, setGuestCount] = useState("2");
   const [source, setSource] = useState<BookingSource>("direct");
@@ -80,9 +83,20 @@ function StayOperationsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail(""); setPayerName("");
+    setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail(""); setPayerName(""); setSelectedRatePlanId("");
     setAvailableSelection([]); setSelectedPublicRequestId(null);
   }, [propertyId]);
+  useEffect(() => {
+    if (!selectedRatePlanId && requestedPublicPlanId && matchingRatePlans.some((plan) => plan.id === requestedPublicPlanId)) {
+      setSelectedRatePlanId(requestedPublicPlanId);
+      return;
+    }
+    if (selectedRatePlanId && !matchingRatePlans.some((plan) => plan.id === selectedRatePlanId)) {
+      setSelectedRatePlanId(matchingRatePlans.length === 1 ? matchingRatePlans[0]!.id : "");
+    } else if (!selectedRatePlanId && matchingRatePlans.length === 1) {
+      setSelectedRatePlanId(matchingRatePlans[0]!.id);
+    }
+  }, [matchingRatePlans, requestedPublicPlanId, selectedRatePlanId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
@@ -125,6 +139,22 @@ function StayOperationsPage() {
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
   const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
   const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
+  const selectedPublicRoom = selectedPublicRequest?.rooms?.length === 1 ? selectedPublicRequest.rooms[0] : undefined;
+  const requestedPublicPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
+  const matchingRatePlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId
+    && plan.currency === (property?.currency ?? "") && plan.status === "published" && ratePlanCoversStay(plan, arrival, departure));
+  const effectiveRatePlanId = selectedRatePlanId || requestedPublicPlanId;
+  const selectedRatePlan = matchingRatePlans.find((plan) => plan.id === effectiveRatePlanId);
+  const selectedRoomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+  const quoteAdults = selectedPublicRoom?.adults ?? Number(guestCount);
+  const quoteChildren = selectedPublicRoom?.children ?? 0;
+  const rateSnapshotPreview = selectedRatePlan && selectedRoomType && Number(roomCount) === 1
+    ? buildReservationRateSnapshot({ propertyId, propertyCurrency: property?.currency ?? "", roomTypeId, arrival, departure, adults: quoteAdults, children: quoteChildren, baseOccupancy: selectedRoomType.baseOccupancy, ratePlan: selectedRatePlan })
+    : null;
+  const currencyMetadata = getCurrencyMetadata(property?.currency ?? "");
+  const formatMinorMoney = (amountPiasters: number) => currencyMetadata && property?.currency
+    ? new Intl.NumberFormat(ar ? "ar-EG" : "en", { style: "currency", currency: property.currency, minimumFractionDigits: currencyMetadata.minorUnitExponent, maximumFractionDigits: currencyMetadata.minorUnitExponent }).format(amountPiasters / (10 ** currencyMetadata.minorUnitExponent))
+    : "—";
   const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
@@ -137,6 +167,8 @@ function StayOperationsPage() {
     setError("");
     setAvailableSelection([]);
     if (!guestName.trim() || !phone.trim() || !arrival || !departure || !payerName.trim()) { setError(ar ? "أكمل بيانات النزيل والتواصل والدافع والتواريخ." : "Complete guest, contact, payer and stay dates."); return; }
+    if (Number(roomCount) !== 1) { setError(ar ? "التسعير الحالي يحفظ عرض سعر واحدًا لكل حجز. أنشئ حجزًا مستقلًا لكل غرفة حتى ندعم توزيع النزلاء وخطط الأسعار لكل غرفة داخل الحجز الجماعي." : "This booking flow captures one room quote per reservation. Create a separate reservation per room until per-room guest and rate-plan allocation is supported for group bookings."); return; }
+    if (!selectedRatePlan || !rateSnapshotPreview) { setError(ar ? "اختر خطة أسعار منشورة وصالحة لكل فترة الإقامة وبعملة الفندق، وتأكد أن التسعير مكتمل." : "Select a published rate plan valid for the full stay and property's currency, with a complete quote."); return; }
     const rooms = newAvailable;
     const type = sampleRoomTypes.find((item) => item.id === roomTypeId);
     if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxOccupancy || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
@@ -178,23 +210,24 @@ function StayOperationsPage() {
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const requestedRoom = selectedPublicRequest?.rooms?.[0];
-    const requestedPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
-    const requestedPlan = requestedPlanId ? ratePlans.find((plan) => plan.id === requestedPlanId && plan.propertyId === propertyId) : undefined;
+    const effectivePlanId = selectedRatePlanId || requestedPublicPlanId;
+    const effectivePlan = matchingRatePlans.find((plan) => plan.id === effectivePlanId);
     const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
-    const rateSnapshot = selectedPublicRequest && requestedRoom && requestedPlan && roomType
+    const rateSnapshot = effectivePlan && roomType
       ? buildReservationRateSnapshot({
           propertyId, propertyCurrency: property?.currency ?? "", roomTypeId,
-          arrival, departure, adults: requestedRoom.adults, children: requestedRoom.children,
-          baseOccupancy: roomType.baseOccupancy, ratePlan: requestedPlan,
+          arrival, departure, adults: requestedRoom?.adults ?? Number(guestCount), children: requestedRoom?.children ?? 0,
+          baseOccupancy: roomType.baseOccupancy, ratePlan: effectivePlan,
         })
       : null;
+    if (!rateSnapshot) { setError(ar ? "لم يتم إنشاء الحجز: تعذر تكوين نسخة سعر تاريخية صالحة." : "Reservation not created: a valid historical rate snapshot could not be captured."); return; }
     const next: StayReservation = {
       id, folioId: "FOL-" + id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
       ...(guestProfileId ? { guestProfileId } : {}), ...(guestEmail.trim() ? { guestEmail: guestEmail.trim() } : {}),
       adults: selectedPublicRequest?.rooms?.[0]?.adults ?? Number(guestCount), children: selectedPublicRequest?.rooms?.[0]?.children ?? 0, roomTypeId, roomIds: availableSelection,
       arrival, departure, source, status, payerKind, payerName: resolvedPayerName,
       ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email } : {}),
-      ...(rateSnapshot ? { selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot } : {}),
+      selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot,
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
       ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
@@ -203,7 +236,7 @@ function StayOperationsPage() {
     if (selectedPublicRequest) updateRequestStatus(selectedPublicRequest.id, "converted");
     setSelectedPublicRequestId(null);
     setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
-    setGuestName(""); setGuestProfileId(""); setPhone(""); setGuestEmail(""); setPayerName(""); setAvailableSelection([]);
+    setGuestName(""); setGuestProfileId(""); setPhone(""); setGuestEmail(""); setPayerName(""); setAvailableSelection([]); setSelectedRatePlanId("");
   };
   const transition = (next: ReservationStatus, reason?: string) => {
     if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
@@ -291,7 +324,7 @@ function StayOperationsPage() {
         </TabsContent>
         <TabsContent value="create" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{ar ? "إنشاء حجز فردي أو متعدد الوحدات" : "Create individual or multi-unit booking"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يمكن أن يدفع النزيل أو شخص آخر أو شركة." : "The guest, another individual or a company may be the payer."}</p></div><Badge variant="outline">{ar ? "Walk-in مدعوم" : "Walk-in supported"}</Badge></div>
-          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><SelectField label={ar ? "ملف النزيل من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"} value={guestProfileId} onChange={(id) => { setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setPhone(profile.phone); setGuestEmail(profile.email); if (payerKind === "guest") setPayerName(profile.displayName); } }} options={[["", ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"], ...propertyGuestProfiles.map((profile) => [profile.id, profile.displayName] as [string, string])]} /><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={(value) => { setGuestName(value); if (guestProfileId) setGuestProfileId(""); if (payerKind === "guest") setPayerName(value); }} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><Field label={ar ? "البريد الإلكتروني" : "Email"} value={guestEmail} onChange={setGuestEmail} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
+          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><SelectField label={ar ? "ملف النزيل من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"} value={guestProfileId} onChange={(id) => { setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setPhone(profile.phone); setGuestEmail(profile.email); if (payerKind === "guest") setPayerName(profile.displayName); } }} options={[["", ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"], ...propertyGuestProfiles.map((profile) => [profile.id, profile.displayName] as [string, string])]} /><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={(value) => { setGuestName(value); if (guestProfileId) setGuestProfileId(""); if (payerKind === "guest") setPayerName(value); }} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><Field label={ar ? "البريد الإلكتروني" : "Email"} value={guestEmail} onChange={setGuestEmail} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "خطة الأسعار المنشورة" : "Published rate plan"} value={selectedRatePlanId} onChange={(id) => { setSelectedRatePlanId(id); setAvailableSelection([]); }} options={[["", ar ? "اختر خطة أسعار" : "Select a rate plan"], ...matchingRatePlans.map((plan) => [plan.id, plan.name + " · " + plan.currency] as [string, string])]} /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
           <div className="rounded-lg border bg-muted/20 p-3 text-sm">
             {rateSnapshotPreview ? <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{ar ? "ملخص السعر التاريخي الذي سيُحفظ مع الحجز" : "Historical quote to be captured with this reservation"}</p><Badge variant="outline">{rateSnapshotPreview.ratePlanName}</Badge></div><div className="mt-2 grid gap-2 sm:grid-cols-3"><div><p className="text-xs text-muted-foreground">{ar ? "عدد الليالي" : "Nights"}</p><p className="font-semibold">{rateSnapshotPreview.nightlyRates.length}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "إجمالي الإقامة" : "Stay subtotal"}</p><p className="font-semibold">{formatMinorMoney(rateSnapshotPreview.subtotalPiasters)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "العملة" : "Currency"}</p><p className="font-semibold">{rateSnapshotPreview.currency}</p></div></div><div className="mt-2 flex flex-wrap gap-2">{rateSnapshotPreview.nightlyRates.map((night) => <span key={night.date} className="rounded-md border bg-background px-2 py-1 text-xs">{night.date}: {formatMinorMoney(night.amountPiasters)}</span>)}</div><p className="mt-2 text-[11px] text-muted-foreground">{ar ? "السعر محفوظ لكل ليلة بوحدة العملة الصغرى، ولا يشمل ضرائب أو رسومًا أو خصومات غير معرّفة." : "Each nightly amount is stored in minor units. Unconfigured taxes, fees and discounts are not inferred."}</p></> : <p className="text-xs text-muted-foreground">{matchingRatePlans.length === 0 ? (ar ? "لا توجد خطة منشورة مطابقة للفندق وفئة الغرفة والعملة وفترة الإقامة. انشر خطة صالحة أولًا." : "No published plan matches this property, room type, currency and stay dates. Publish a valid plan first.") : Number(roomCount) !== 1 ? (ar ? "الحجز متعدد الغرف يحتاج توزيعًا مستقلًا للنزلاء وخطة السعر لكل غرفة؛ لن نستخدم سعر غرفة واحدة لكل الوحدات." : "Multi-room booking needs per-room guest allocation and a rate plan for each room; one room's rate will not be copied across units.") : (ar ? "اختر خطة أسعار منشورة صالحة، أو أكمل إعداد التسعير داخل إدارة الإيرادات." : "Choose a valid published rate plan, or finish pricing setup in Revenue Management.")}</p>}
           </div>
