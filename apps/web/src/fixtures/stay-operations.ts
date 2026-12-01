@@ -1,0 +1,79 @@
+import { sampleRooms, type RoomHousekeeping, type RoomMaintenance, type RoomOccupancy } from "@/fixtures/property-catalog";
+import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
+
+export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
+export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
+export type BookingSource = "direct" | "phone" | "walkIn" | "corporate" | "travelAgent";
+export type PayerKind = "guest" | "individual" | "company";
+export interface StayRoomState {
+  id: string; occupancy: RoomOccupancy; housekeeping: RoomHousekeeping;
+  maintenance: RoomMaintenance; inventory: "active" | "outOfService" | "outOfOrder";
+}
+export interface StayEvent { id: string; at: string; action: string; reason?: string; }
+export interface StayReservation {
+  id: string; guestName: string; phone: string; guestCount: number; adults: number; children: number;
+  roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
+  source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
+  paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
+  holdExpiresAt?: string; cancellationReason?: string; events: StayEvent[];
+}
+export const SAMPLE_TODAY = "2026-12-01";
+export function createStayOperationsFixture() {
+  const roomStates: StayRoomState[] = sampleRooms.map((room) => ({
+    id: room.id,
+    occupancy: room.id === "A101" ? "vacant" : room.occupancy,
+    housekeeping: room.id === "A101" ? "dirty" : room.housekeeping,
+    maintenance: room.maintenance,
+    inventory: room.occupancy === "blocked" ? "outOfOrder" : "active",
+  }));
+  const reservations: StayReservation[] = [
+    { id: "RSV-26001", guestName: "Sample Guest One", phone: "Sample contact", guestCount: 2, adults: 2, children: 0, roomTypeId: "RT-STD-K", roomIds: ["0101"], arrival: "2026-12-01", departure: "2026-12-03", source: "direct", status: "confirmed", payerKind: "guest", payerName: "Sample Guest One", paymentState: "unpaid", folioBalance: 0, identityReviewed: false, events: [{ id: "EV-1", at: "2026-11-30T10:00", action: "Reservation confirmed — sample" }] },
+    { id: "RSV-26002", guestName: "Sample Guest Two", phone: "Sample contact", guestCount: 2, adults: 2, children: 0, roomTypeId: "RT-DLX-T", roomIds: ["A001"], arrival: "2026-12-02", departure: "2026-12-04", source: "phone", status: "hold", payerKind: "individual", payerName: "Sample third-party payer", paymentState: "unpaid", folioBalance: 0, identityReviewed: false, holdExpiresAt: "2026-12-01T23:59", events: [{ id: "EV-2", at: "2026-12-01T08:00", action: "Temporary inventory hold created — sample" }] },
+    { id: "RSV-26003", guestName: "Sample Guest Three", phone: "Sample contact", guestCount: 2, adults: 2, children: 0, roomTypeId: "RT-DLX-T", roomIds: ["0102"], arrival: "2026-11-30", departure: "2026-12-03", source: "corporate", status: "checkedIn", payerKind: "company", payerName: "Sample Corporate Payer", paymentState: "partial", folioBalance: 3450, identityReviewed: true, events: [{ id: "EV-3", at: "2026-11-30T15:00", action: "Guest checked in — sample" }] },
+    { id: "RSV-26004", guestName: "Sample Guest Four", phone: "Sample contact", guestCount: 2, adults: 2, children: 0, roomTypeId: "RT-DLX-K", roomIds: ["A101"], arrival: "2026-11-28", departure: "2026-12-01", source: "walkIn", status: "checkedOut", payerKind: "guest", payerName: "Sample Guest Four", paymentState: "unpaid", folioBalance: 1250, identityReviewed: true, events: [{ id: "EV-4", at: "2026-12-01T11:00", action: "Checked out — sample; outstanding balance retained" }] },
+    { id: "RSV-26005", guestName: "Sample Guest Five", phone: "Sample contact", guestCount: 1, adults: 1, children: 0, roomTypeId: "RT-STD-K", roomIds: [], arrival: "2026-12-02", departure: "2026-12-03", source: "direct", status: "cancelled", payerKind: "guest", payerName: "Sample Guest Five", paymentState: "refunded", folioBalance: 0, identityReviewed: false, cancellationReason: "Sample cancellation", events: [{ id: "EV-5", at: "2026-12-01T09:00", action: "Cancelled — sample", reason: "Sample cancellation" }] },
+  ];
+  return { reservations, roomStates };
+}
+export const RESERVATION_TRANSITIONS: Record<ReservationStatus, readonly ReservationStatus[]> = {
+  inquiry: ["hold", "pendingConfirmation", "cancelled"],
+  hold: ["pendingConfirmation", "confirmed", "cancelled", "expired"],
+  pendingConfirmation: ["confirmed", "cancelled", "expired"],
+  confirmed: ["checkedIn", "cancelled", "noShow"],
+  checkedIn: ["checkedOut"],
+  checkedOut: [], cancelled: [], noShow: [], expired: [],
+};
+export function canTransitionReservation(from: ReservationStatus, to: ReservationStatus): boolean {
+  return RESERVATION_TRANSITIONS[from].includes(to);
+}
+export function isBlockingReservation(status: ReservationStatus): boolean {
+  return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";
+}
+export function findAvailableStayRooms(input: {
+  roomTypeId: string; arrival: string; departure: string; count: number;
+  reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
+}): StayRoomState[] {
+  if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
+  return input.roomStates.filter((room) => {
+    if (room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
+    const sourceRoom = sampleRooms.find((sample) => sample.id === room.id);
+    if (!sourceRoom || sourceRoom.roomTypeId !== input.roomTypeId) return false;
+    return !input.reservations.some((reservation) =>
+      reservation.id !== input.excludeReservationId &&
+      isBlockingReservation(reservation.status) &&
+      reservation.roomIds.includes(room.id) &&
+      datesOverlap(input.arrival, input.departure, reservation.arrival, reservation.departure),
+    );
+  }).slice(0, input.count);
+}
+export function hasRoomConflict(input: {
+  roomIds: readonly string[]; arrival: string; departure: string;
+  reservations: readonly StayReservation[]; excludeReservationId?: string;
+}): boolean {
+  return input.reservations.some((reservation) =>
+    reservation.id !== input.excludeReservationId &&
+    isBlockingReservation(reservation.status) &&
+    reservation.roomIds.some((roomId) => input.roomIds.includes(roomId)) &&
+    datesOverlap(input.arrival, input.departure, reservation.arrival, reservation.departure),
+  );
+}
