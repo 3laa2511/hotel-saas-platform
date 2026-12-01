@@ -94,7 +94,7 @@
  */
 :root {
   --radius: 0.5rem;
-  --font-body: "Alexandria", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --background: oklch(0.965 0.004 85);
   --foreground: oklch(0.205 0.008 60);
