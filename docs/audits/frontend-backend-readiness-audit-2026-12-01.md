@@ -375,3 +375,14 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Tightened the mobile property selector width and top-bar spacing to preserve room for utility controls on narrow viewports.
 - Responsive acceptance is now a release gate, not a cosmetic follow-up: validate 320/360/390/414 CSS-pixel phones, 768/1024 tablets, and desktop; Arabic RTL and English LTR; portrait and landscape; safe-area devices; keyboard focus and touch targets; no document-level horizontal overflow; no fixed-nav overlap; long labels and empty/error/loading states.
 - Remaining: run browser/device visual acceptance across the full route inventory, not just the room checklist; CI lint/typecheck/unit/build does not prove responsive correctness. Add automated browser viewport checks and capture screenshots before frontend completion is declared.
+
+
+## Progress update — public website request to reservation and folio handoff
+
+- Added a guarded conversion path for a website stay request that has explicitly reached `ready` and belongs to the active property.
+- Conversion creates a property-scoped `website`-source inquiry reservation with the original request ID, guest contact, dates, room allocation and a traceable event. The reservation remains `inquiry`; it is not confirmed and does not block inventory as a confirmed booking.
+- A blank folio is created in the property's accounting currency and linked back through `folioId`. No room charges, deposit, payment or paid status are invented from the guest's payment preference.
+- The conversion rechecks current room availability, capacity, operational room-release readiness, property currency and current published rate-plan validity. Only one-room requests are converted in this slice; multi-room requests are rejected without creating partial records.
+- Duplicate source-request links are rejected in the conversion helper; state setters also guard duplicate insertion in the local preview.
+- Added unit tests for successful inquiry/folio linkage, property scope, ready-state gating, duplicate conversion, multi-room rejection, missing currency and the rule that a payment preference is not a received payment.
+- Critical limitation: this is still client-side, same-session preview state. The production backend must perform request consumption, reservation creation, folio creation and request status transition in one database transaction, with a unique constraint/idempotency key on the source request, property authorization, row-level concurrency protection and durable audit attribution. The UI guard is not a cross-user idempotency or security guarantee.
