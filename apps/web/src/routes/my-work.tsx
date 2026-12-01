@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertCircle, Plus, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -147,15 +147,17 @@ function MyWorkPage() {
       <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><Button size="sm" variant={filter === "mine" ? "default" : "outline"} onClick={() => setFilter("mine")}>{ar ? "مهامي وبلاغاتي" : "My tasks & reports"}</Button><Button size="sm" variant={filter === "department" ? "default" : "outline"} onClick={() => setFilter("department")}>{ar ? "قائمة قسمي" : "My department"}</Button>{manager && <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>{ar ? "كل مهام الفندق" : "All property tasks"}</Button>}</div><span className="text-xs text-muted-foreground">{visible.length} {ar ? "مهمة" : "tasks"} · {property.name[locale]}</span></div>
       <div className="grid gap-3 xl:grid-cols-2">
         {visible.map((task) => {
-          const canWork = task.assignedEmployeeId === actor.employeeId || manager;
+          const isSourceRecord = Boolean(task.sourceReference);
+          const canWork = !isSourceRecord && (task.assignedEmployeeId === actor.employeeId || manager);
           const department = STAFF_DEPARTMENTS.find((item) => item.id === task.targetDepartmentId);
           const target = staff.find((item) => item.employeeId === task.assignedEmployeeId);
           return <article key={task.id} className="space-y-3 rounded-lg border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{task.title}</p><p className="mt-1 text-xs text-muted-foreground">{task.id} · {task.location} · {department?.[locale]}</p></div><Badge variant={task.priority === "urgent" ? "destructive" : "outline"}>{priorityName(task.priority)}</Badge></div>
             <p className="text-sm leading-6">{task.description}</p>
             <div className="grid grid-cols-2 gap-2 text-xs"><Detail label={ar ? "المسند إليه" : "Assigned to"} value={target?.name[locale] ?? (ar ? "قائمة القسم" : "Department queue")} /><Detail label={ar ? "الحالة" : "Status"} value={statusName(task.status)} /><Detail label={ar ? "مقدم البلاغ" : "Reported by"} value={employeeName(task.reportedByEmployeeId)} /><Detail label={ar ? "وقت الإنشاء" : "Created"} value={new Date(task.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")} /></div>
-            {canManageTask(task) && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
-            {canWork && <div className="flex flex-wrap gap-2 border-t pt-2">
+            {isSourceRecord && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs"><span>{ar ? "سجل تشغيلي أصلي · تُدار حالته من شاشة القسم" : "Live operational record · manage its lifecycle in the source module"}</span>{task.source === "housekeeping" ? <Link to="/housekeeping-operations" className="font-medium text-primary underline">{ar ? "فتح التدبير الفندقي" : "Open Housekeeping"}</Link> : task.source === "maintenance" ? <Link to="/maintenance" className="font-medium text-primary underline">{ar ? "فتح الصيانة" : "Open Maintenance"}</Link> : null}</div>}
+            {!isSourceRecord && canManageTask(task) && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
+            {!isSourceRecord && canWork && <div className="flex flex-wrap gap-2 border-t pt-2">
               {task.status === "assigned" && <Button size="sm" onClick={() => transition(task, "accepted")}>{ar ? "استلام المهمة" : "Accept task"}</Button>}
               {["accepted", "blocked"].includes(task.status) && <Button size="sm" onClick={() => transition(task, "inProgress")}>{ar ? "بدء / استئناف التنفيذ" : "Start / resume"}</Button>}
               {task.status === "inProgress" && <><Button size="sm" variant="outline" onClick={() => transition(task, "blocked")}>{ar ? "تعذر التنفيذ" : "Blocked"}</Button><Button size="sm" onClick={() => transition(task, "completed")}>{ar ? "إنهاء المهمة" : "Complete"}</Button></>}

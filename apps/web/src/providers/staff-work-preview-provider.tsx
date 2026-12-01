@@ -1,6 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { createStaffWorkFixture, PROPERTY_STAFF, type StaffWorkTask } from "@/fixtures/staff-work";
+import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-source-adapters";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
 
 interface StaffWorkContextValue {
   tasks: StaffWorkTask[];
@@ -13,7 +16,11 @@ const Context = createContext<StaffWorkContextValue | null>(null);
 export function StaffWorkPreviewProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<StaffWorkTask[]>(() => createStaffWorkFixture().tasks);
   const [activeEmployeeId, setActiveEmployeeId] = useState(() => PROPERTY_STAFF[0]?.employeeId ?? "");
-  const value = useMemo(() => ({ tasks, setTasks, activeEmployeeId, setActiveEmployeeId }), [tasks, activeEmployeeId]);
+  const { propertyId } = useWorkspace();
+  const { housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const sourceTasks = useMemo(() => createOperationalStaffTaskProjections({ propertyId, housekeepingTasks, maintenanceOrders }), [propertyId, housekeepingTasks, maintenanceOrders]);
+  const combinedTasks = useMemo(() => [...tasks, ...sourceTasks], [tasks, sourceTasks]);
+  const value = useMemo(() => ({ tasks: combinedTasks, setTasks, activeEmployeeId, setActiveEmployeeId }), [combinedTasks, activeEmployeeId]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useStaffWorkPreview() {
