@@ -59,9 +59,6 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
   if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
-  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
-  for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
-  if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   return errors;
 }
 

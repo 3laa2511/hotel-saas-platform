@@ -13,6 +13,15 @@ describe("rate plan governance and restrictions", () => {
   it("rejects contradictory minimum and maximum stay rules", () => {
     expect(validateRatePlan({ ...sampleRatePlan, baseRatePiasters: 10000, minimumNights: 5, maximumNights: 2 })).toContain("stay_range_conflict");
   });
+  it("reports each nested calendar and occupancy validation error once", () => {
+    const plan = { ...sampleRatePlan, calendarRules: [{ id: "bad", label: "", kind: "weekday" as const, validFrom: "2026-12-10", validTo: "2026-12-01", weekdays: [], nightlyRatePiasters: 0 }], occupancyRates: [{ occupancy: 0, nightlyRatePiasters: 0 }] };
+    const errors = validateRatePlan(plan);
+    expect(errors.filter((error) => error === "invalid_calendar_dates")).toHaveLength(1);
+    expect(errors.filter((error) => error === "weekday_required")).toHaveLength(1);
+    expect(errors.filter((error) => error === "invalid_calendar_rate")).toHaveLength(1);
+    expect(errors.filter((error) => error === "invalid_occupancy")).toHaveLength(1);
+    expect(errors.filter((error) => error === "invalid_occupancy_rate")).toHaveLength(1);
+  });
   it("requires an independent approver before publication", () => {
     const approved = { ...sampleRatePlan, status: "approved" as const, approvedBy: "financeDirector" };
     expect(canPublishRatePlan(approved, "revenueManager")).toBe(true);
