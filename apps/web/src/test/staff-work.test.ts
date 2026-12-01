@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionStaffTask, createStaffWorkFixture, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/fixtures/staff-work";
+import { canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/fixtures/staff-work";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 describe("property-scoped employee work routing", () => {
@@ -21,6 +21,17 @@ describe("property-scoped employee work routing", () => {
     const task = createStaffWorkFixture().tasks[0]!;
     expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, employmentStatus: "onLeave" })).toBe("employee_not_active");
     expect(validateStaffTaskAssignment(task, { ...PROPERTY_STAFF[0]!, accountStatus: "suspended" })).toBe("account_not_active");
+  });
+  it("only exposes employees with active employment and active, unlocked login accounts", () => {
+    expect(isStaffEligibleForWorkAssignment("active", "active")).toBe(true);
+    for (const employmentStatus of ["applicant", "onboarding", "onLeave", "suspended", "ended"] as const) {
+      expect(isStaffEligibleForWorkAssignment(employmentStatus, "active")).toBe(false);
+    }
+    for (const accountStatus of ["invited", "locked", "suspended", "revoked"] as const) {
+      expect(isStaffEligibleForWorkAssignment("active", accountStatus)).toBe(false);
+    }
+    expect(getActivePropertyStaff(DEMO_PILOT_PROPERTY_ID).every((employee) => employee.employmentStatus === "active" && employee.accountStatus === "active")).toBe(true);
+    expect(getAssignablePropertyStaff(DEMO_PILOT_PROPERTY_ID, "PILOT-HK").every((employee) => employee.departmentId === "PILOT-HK")).toBe(true);
   });
   it("enforces an explicit task lifecycle and requires supervisor verification after completion", () => {
     expect(canTransitionStaffTask("assigned", "accepted")).toBe(true);
