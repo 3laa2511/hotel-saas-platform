@@ -11,6 +11,7 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { PropertyChargePolicyPanel } from "@/components/property/property-charge-policy-panel";
+import { formatMinorUnits, formatMinorUnitsAsInput, parseMoneyToMinorUnits } from "@/fixtures/money";
 
 export const Route = createFileRoute("/revenue-management")({ head: () => moduleHead("revenueManagement"), component: RevenueManagementPage });
 
@@ -47,43 +48,46 @@ function RevenueManagementPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>(["Pilot rate plan draft created locally"]);
   useEffect(() => {
-    const next = plans[0] ?? { ...sampleRatePlan, propertyId, id: "RATE-" + propertyId + "-001" };
+    const next = plans[0] ?? { ...sampleRatePlan, propertyId, currency: property?.currency ?? "", id: "RATE-" + propertyId + "-001" };
     if (plans.length === 0) setPlans([next]);
     setSelectedId(next.id); setName(next.name); setRoomTypeId(next.roomTypeId);
     setValidFrom(next.validFrom); setValidTo(next.validTo);
-    setRate(next.baseRatePiasters === null ? "" : String(next.baseRatePiasters / 100));
+    setRate(next.baseRatePiasters === null ? "" : formatMinorUnitsAsInput(next.baseRatePiasters, next.currency));
     setMinimumNights(next.minimumNights === null ? "" : String(next.minimumNights));
     setMaximumNights(next.maximumNights === null ? "" : String(next.maximumNights));
     setClosedToArrival(next.closedToArrival); setClosedToDeparture(next.closedToDeparture); setStopSell(next.stopSell);
     setRefundable(next.refundable === null ? "unset" : next.refundable ? "yes" : "no");
     setCancellationHours(next.cancellationDeadlineHours === null ? "" : String(next.cancellationDeadlineHours));
-    setDeposit(next.depositPiasters === null ? "" : String(next.depositPiasters / 100));
+    setDeposit(next.depositPiasters === null ? "" : formatMinorUnitsAsInput(next.depositPiasters, next.currency));
     setErrors([]); setHistory(["Rate plan loaded in local preview"]);
   // Reinitialize the editor only when the active property or its first plan changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propertyId, plans[0]?.id]);
+  }, [propertyId, property?.currency, plans[0]?.id]);
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
   const roomTypeName = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
-  const formatPiasters = (value: number | null) => value === null ? (ar ? "غير محدد" : "Not configured") : new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP" }).format(value / 100);
+  const formatPiasters = (value: number | null, currency = selected?.currency ?? property?.currency ?? "") => value === null ? (ar ? "غير محدد" : "Not configured") : formatMinorUnits(value, currency, locale);
   const restrictionErrors = useMemo(() => selected ? evaluateRateRestrictions({ arrival: arrivalTest, departure: departureTest, stopSell: selected.stopSell, closedToArrival: selected.closedToArrival, closedToDeparture: selected.closedToDeparture, minimumNights: selected.minimumNights, maximumNights: selected.maximumNights }) : [], [selected, arrivalTest, departureTest]);
   if (!canAccess("revenueManagement")) return <div className="panel"><PermissionDenied /></div>;
 
   const saveDraft = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const parsedRate = rate.trim() ? Math.round(Number(rate) * 100) : null;
+    const currency = property?.currency ?? "";
+    const parsedRate = rate.trim() ? parseMoneyToMinorUnits(rate, currency) : null;
+    const parsedDeposit = deposit.trim() ? parseMoneyToMinorUnits(deposit, currency) : null;
+    if (selected && selected.currency !== currency) { setNotice(ar ? "عملة خطة الأسعار لا تطابق العملة المحاسبية الحالية للعقار. أنشئ خطة جديدة أو راجع الخطة القديمة دون تحويل تلقائي." : "This rate plan currency differs from the property accounting currency. Create a new plan or review the old plan; no automatic conversion is allowed."); return; }
     const plan: RatePlanDraft = {
-      id: selected?.id ?? "RATE-" + propertyId + "-001", propertyId, name, roomTypeId, currency: "EGP",
+      id: selected?.id ?? "RATE-" + propertyId + "-001", propertyId, name, roomTypeId, currency,
       baseRatePiasters: parsedRate, validFrom, validTo,
       minimumNights: minimumNights.trim() ? Number(minimumNights) : null,
       maximumNights: maximumNights.trim() ? Number(maximumNights) : null,
       closedToArrival, closedToDeparture, stopSell,
       refundable: refundable === "unset" ? null : refundable === "yes",
       cancellationDeadlineHours: cancellationHours.trim() ? Number(cancellationHours) : null,
-      depositPiasters: deposit.trim() ? Math.round(Number(deposit) * 100) : null,
+      depositPiasters: parsedDeposit,
       calendarRules: selected?.calendarRules ?? [], occupancyRates: selected?.occupancyRates ?? [], supplements: selected?.supplements ?? { extraPersonPiasters: null, extraBedPiasters: null, childPolicy: "unset", childRatePiasters: null },
       status: "draft", createdBy: previewRole, history: [...(selected?.history ?? []), { action: "draft_saved", actor: previewRole, at: new Date().toISOString() }],
     };
-    const nextErrors = validateRatePlan(plan);
+    const nextErrors = [...validateRatePlan(plan), ...(rate.trim() && parsedRate === null ? ["invalid_rate_precision"] : []), ...(deposit.trim() && parsedDeposit === null ? ["invalid_deposit_precision"] : [])];
     setErrors(nextErrors);
     if (nextErrors.length) { setNotice(ar ? "راجع بيانات الخطة قبل الحفظ." : "Review the rate plan fields before saving."); return; }
     setPlans((items) => items.some((item) => item.id === plan.id) ? items.map((item) => item.id === plan.id ? plan : item) : [plan, ...items]);
@@ -111,16 +115,16 @@ function RevenueManagementPage() {
     <PropertyChargePolicyPanel propertyId={propertyId} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label={ar ? "خطط الأسعار" : "Rate plans"} value={plans.length} /><Metric label={ar ? "مسودات" : "Drafts"} value={plans.filter(p=>p.status==="draft").length} /><Metric label={ar ? "بانتظار الاعتماد" : "Pending approval"} value={plans.filter(p=>p.status==="pendingApproval").length} /><Metric label={ar ? "معتمدة / منشورة" : "Approved / published"} value={plans.filter(p=>["approved","published"].includes(p.status)).length} /></div>
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
-      <section className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2"><BadgePercent className="size-5"/><h2 className="font-semibold">{ar ? "خطط الأسعار" : "Rate plan register"}</h2></div><div className="mt-3 space-y-2">{plans.map(plan=><button key={plan.id} onClick={()=>{setSelectedId(plan.id);setName(plan.name);setRoomTypeId(plan.roomTypeId);setValidFrom(plan.validFrom);setValidTo(plan.validTo);setRate(plan.baseRatePiasters===null?"":String(plan.baseRatePiasters/100));setMinimumNights(plan.minimumNights===null?"":String(plan.minimumNights));setMaximumNights(plan.maximumNights===null?"":String(plan.maximumNights));setClosedToArrival(plan.closedToArrival);setClosedToDeparture(plan.closedToDeparture);setStopSell(plan.stopSell);setRefundable(plan.refundable===null?"unset":plan.refundable?"yes":"no");setCancellationHours(plan.cancellationDeadlineHours===null?"":String(plan.cancellationDeadlineHours));setDeposit(plan.depositPiasters===null?"":String(plan.depositPiasters/100));setErrors([]);}} className={"w-full rounded-lg border p-3 text-start "+(selectedId===plan.id?"border-primary bg-primary/5":"hover:bg-muted/40")}><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{plan.name}</span><span className="text-xs">{statusLabel(plan.status)}</span></div><p className="mt-1 text-xs text-muted-foreground">{roomTypeName(plan.roomTypeId)} · {plan.validFrom} → {plan.validTo} · {formatPiasters(plan.baseRatePiasters)}</p></button>)}</div><p className="mt-3 text-xs text-muted-foreground">{ar ? "العقار النشط" : "Active property"}: {property?.name[locale] ?? (ar?"غير محدد":"Not selected")}</p></section>
+      <section className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2"><BadgePercent className="size-5"/><h2 className="font-semibold">{ar ? "خطط الأسعار" : "Rate plan register"}</h2></div><div className="mt-3 space-y-2">{plans.map(plan=><button key={plan.id} onClick={()=>{setSelectedId(plan.id);setName(plan.name);setRoomTypeId(plan.roomTypeId);setValidFrom(plan.validFrom);setValidTo(plan.validTo);setRate(plan.baseRatePiasters===null?"":formatMinorUnitsAsInput(plan.baseRatePiasters,plan.currency));setMinimumNights(plan.minimumNights===null?"":String(plan.minimumNights));setMaximumNights(plan.maximumNights===null?"":String(plan.maximumNights));setClosedToArrival(plan.closedToArrival);setClosedToDeparture(plan.closedToDeparture);setStopSell(plan.stopSell);setRefundable(plan.refundable===null?"unset":plan.refundable?"yes":"no");setCancellationHours(plan.cancellationDeadlineHours===null?"":String(plan.cancellationDeadlineHours));setDeposit(plan.depositPiasters===null?"":formatMinorUnitsAsInput(plan.depositPiasters,plan.currency));setErrors([]);}} className={"w-full rounded-lg border p-3 text-start "+(selectedId===plan.id?"border-primary bg-primary/5":"hover:bg-muted/40")}><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{plan.name}</span><span className="text-xs">{statusLabel(plan.status)}</span></div><p className="mt-1 text-xs text-muted-foreground">{roomTypeName(plan.roomTypeId)} · {plan.validFrom} → {plan.validTo} · {formatPiasters(plan.baseRatePiasters)}</p></button>)}</div><p className="mt-3 text-xs text-muted-foreground">{ar ? "العقار النشط" : "Active property"}: {property?.name[locale] ?? (ar?"غير محدد":"Not selected")}</p></section>
       <form onSubmit={saveDraft} className="space-y-3 rounded-xl border bg-card p-4"><h2 className="font-semibold">{ar ? "محرر خطة السعر" : "Rate plan editor"}</h2>
         <Field label={ar?"اسم الخطة":"Plan name"}><input required value={name} onChange={e=>setName(e.target.value)} className={input}/></Field>
         <Field label={ar?"فئة الإقامة":"Accommodation category"}><select value={roomTypeId} onChange={e=>setRoomTypeId(e.target.value)} className={input}>{sampleRoomTypes.map(t=><option key={t.id} value={t.id}>{t.name[locale]}</option>)}</select></Field>
         <div className="grid grid-cols-2 gap-3"><Field label={ar?"سريان من":"Effective from"}><input type="date" value={validFrom} onChange={e=>setValidFrom(e.target.value)} className={input}/></Field><Field label={ar?"سريان إلى":"Effective to"}><input type="date" value={validTo} onChange={e=>setValidTo(e.target.value)} className={input}/></Field></div>
-        <Field label={ar?"السعر الأساسي لكل ليلة (جنيه)":"Base nightly rate (EGP)"}><input type="number" min="0.01" step="0.01" value={rate} onChange={e=>setRate(e.target.value)} placeholder={ar?"أدخل السعر المعتمد":"Enter approved rate"} className={input}/></Field>
+        <Field label={ar?"السعر الأساسي لكل ليلة (جنيه)":"Base nightly rate ({property?.currency ?? "—"})"}><input type="number" min="0.01" step="0.01" value={rate} onChange={e=>setRate(e.target.value)} placeholder={ar?"أدخل السعر المعتمد":"Enter approved rate"} className={input}/></Field>
         <div className="grid grid-cols-2 gap-3"><Field label={ar?"أقل مدة إقامة":"Minimum nights"}><input type="number" min="1" value={minimumNights} onChange={e=>setMinimumNights(e.target.value)} className={input}/></Field><Field label={ar?"أقصى مدة إقامة":"Maximum nights"}><input type="number" min="1" value={maximumNights} onChange={e=>setMaximumNights(e.target.value)} className={input}/></Field></div>
         <div className="space-y-2 text-sm"><Check checked={closedToArrival} onChange={setClosedToArrival} label={ar?"إغلاق الوصول في التواريخ المحددة":"Closed to arrival on restricted dates"}/><Check checked={closedToDeparture} onChange={setClosedToDeparture} label={ar?"إغلاق المغادرة في التواريخ المحددة":"Closed to departure on restricted dates"}/><Check checked={stopSell} onChange={setStopSell} label={ar?"إيقاف البيع":"Stop sell"}/></div>
         <Field label={ar?"قابلية الاسترداد":"Refundability"}><select value={refundable} onChange={e=>setRefundable(e.target.value)} className={input}><option value="unset">{ar?"لم تحدد":"Not set"}</option><option value="yes">{ar?"قابلة للاسترداد":"Refundable"}</option><option value="no">{ar?"غير قابلة للاسترداد":"Non-refundable"}</option></select></Field>
-        <div className="grid grid-cols-2 gap-3"><Field label={ar?"موعد الإلغاء قبل الوصول (ساعات)":"Cancellation deadline (hours)"}><input type="number" min="0" value={cancellationHours} onChange={e=>setCancellationHours(e.target.value)} className={input}/></Field><Field label={ar?"العربون (جنيه)":"Deposit (EGP)"}><input type="number" min="0" step="0.01" value={deposit} onChange={e=>setDeposit(e.target.value)} className={input}/></Field></div>
+        <div className="grid grid-cols-2 gap-3"><Field label={ar?"موعد الإلغاء قبل الوصول (ساعات)":"Cancellation deadline (hours)"}><input type="number" min="0" value={cancellationHours} onChange={e=>setCancellationHours(e.target.value)} className={input}/></Field><Field label={ar?"العربون (جنيه)":"Deposit ({property?.currency ?? "—"})"}><input type="number" min="0" step="0.01" value={deposit} onChange={e=>setDeposit(e.target.value)} className={input}/></Field></div>
         {errors.length>0&&<p role="alert" className="rounded-md border border-destructive/40 p-2 text-xs text-destructive">{errors.join(" · ")}</p>}
         <button type="submit" className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground">{ar?"حفظ المسودة المحلية":"Save local draft"}</button>
       </form>
