@@ -49,7 +49,8 @@ function ReportsPage() {
   const operations = buildSampleOperationsReport();
   const finance = buildSampleFinanceReport();
   const movement = buildSampleReservationMovementReport({ fromDate, toDate });
-  const fmt = (amount: number) => money(amount, locale, property?.currency ?? "");
+  const financeCurrencyMatches = finance.currency === property?.currency;
+  const fmt = (amount: number) => financeCurrencyMatches ? money(amount, locale, finance.currency) : "—";
   const percent = (operations.occupancyBasisPoints / 100).toLocaleString(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 1 }) + "%";
   const paymentNames = ar ? ["نقدي", "بطاقة / POS", "تحويل بنكي", "إنستاباي / محفظة"] : ["Cash", "Card / POS", "Bank transfer", "Instapay / wallet"];
   const housekeepingNames = ar
@@ -160,6 +161,7 @@ function ReportsPage() {
 
       <section className="space-y-3">
         <div className="flex items-center gap-2"><FileBarChart className="size-5" /><h2 className="text-lg font-semibold">{ar ? "ملخص المالية والتحصيل" : "Finance & collections"}</h2></div>
+        {!financeCurrencyMatches && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-xs text-destructive">{ar ? "عملة بيانات التقرير " + (finance.currency || "غير محددة") + " لا تطابق عملة العقار " + (property?.currency ?? "—") + ". تم إخفاء الإجماليات بدل إعادة تفسيرها بعملة مختلفة." : "Report source currency " + (finance.currency || "not configured") + " does not match the property currency " + (property?.currency ?? "—") + ". Totals are hidden rather than reinterpreted in another currency."}</p>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <Metric label={ar ? "إجمالي بنود الفاتورة" : "Folio charges total"} value={fmt(finance.chargesPiasters)} icon={ReceiptText} detail={ar ? "إقامة وخدمات ورسوم وضرائب وخصومات" : "Room, services, fees, taxes and discounts"} />
           <Metric label={ar ? "المبالغ المحصلة" : "Collected"} value={fmt(finance.collectedPiasters)} icon={Banknote} detail={ar ? "نقدي وبطاقة مستلمة في العينة" : "Received cash and POS in sample"} />
