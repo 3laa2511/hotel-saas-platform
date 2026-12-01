@@ -130,4 +130,15 @@ Passing lint/typecheck/unit tests/build alone is not sufficient to declare front
 - Check-in updates the shared physical unit occupancy to `occupied`; checkout returns occupancy to `vacant` and housekeeping to `dirty`; room moves release the previous unit as vacant/dirty and mark the replacement unit occupied.
 - Reservation status remains distinct from physical occupancy: a hold or confirmed reservation blocks date overlap in the reservation ledger but does not mark a unit occupied. Occupancy changes only at check-in/checkout/move.
 - Added adapter regression coverage against the property structure fixture. This remains in-memory preview; reservation records themselves are still local to the lifecycle workspace and are not persisted or transactionally protected.
-- Remaining: unify public website requests with the reservation ledger through an explicit review/assignment/conversion action; reconcile all reservation sample IDs with the canonical property structure; add browser E2E for create/hold/confirm/check-in/checkout and verify folio linkage before backend handoff.
+- Remaining: reconcile all reservation sample IDs with the canonical property structure; add browser E2E for create/hold/confirm/check-in/checkout and verify folio linkage before backend handoff.
+
+
+## Progress update — public website request conversion preview
+
+- Added a shared review queue for public stay requests inside the reservation-to-stay workspace. Requests remain inquiries until an authorized staff member explicitly reviews them.
+- The review action validates stay dates, a single requested room category, guest capacity, and an actual physical unit that is active, vacant, clean, maintenance-clear, and non-conflicting for the requested dates.
+- A successful conversion creates a manually initiated temporary hold linked to the originating website request. It does not auto-confirm, auto-expire, collect payment, or send a guest confirmation.
+- The reservation preserves website source, originating request ID, guest email, and the selected rate-plan reference when one was supplied. The request status is marked converted only after the local reservation record is created; duplicate conversion is guarded in the preview flow.
+- Multi-room website requests are deliberately not converted by this first slice; the staff UI explains that they require a separate allocation review. Public requests also do not currently collect payer identity, so the preview uses the guest as a provisional payer and requires staff review before any future confirmation.
+- This is still in-memory preview state. It does not provide cross-session durability, database idempotency, transaction-time locking, or atomic persistence. Those are backend requirements, not claims of this UI integration.
+- Next: add browser E2E for request → review → allocation → hold → confirmation and test rejection paths (unavailable unit, capacity mismatch, duplicate conversion); reconcile sample reservation IDs with canonical physical units; complete folio linkage before backend handoff.
