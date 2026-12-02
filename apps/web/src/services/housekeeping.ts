@@ -9,6 +9,7 @@ export {
   canTransitionHousekeeping,
   createHousekeepingFixture,
   getHousekeepingStateForTaskStatus,
+  filterHousekeepingTasksForEmployee,
   HOUSEKEEPING_TRANSITIONS,
 } from "@/fixtures/housekeeping-operations";
 export type {

@@ -36,6 +36,18 @@ export function getHousekeepingStateForTaskStatus(status: HousekeepingStatus): "
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {
   return task.checklist.filter((item) => item.required).every((item) => item.done);
 }
+
+/** Employee task list: only directly assigned work is visible; managers use the full property queue. */
+export function filterHousekeepingTasksForEmployee(
+  tasks: readonly HousekeepingTask[],
+  employeeId: string,
+  resolveAssigneeId?: (assignee: string | undefined) => string | undefined,
+): HousekeepingTask[] {
+  if (!employeeId) return [];
+  return tasks.filter((task) =>
+    (task.assignedEmployeeId ?? resolveAssigneeId?.(task.assignee)) === employeeId,
+  );
+}
 const item = (id: string, ar: string, en: string, done = false): HousekeepingChecklistItem => ({ id, label: { ar, en }, required: true, done });
 const task = (id: string, roomId: string, type: HousekeepingTaskType, status: HousekeepingStatus, assignee: string, priority: HousekeepingPriority, checklist: HousekeepingChecklistItem[]): HousekeepingTask => ({
   id, roomId, type, status, assignee, priority, inspectionRequired: true, dnd: false, checklistVersion: "HK-ROOM-v1",

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
+import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
     const { tasks } = createHousekeepingFixture();
     expect(canCompleteHousekeepingTask(tasks[0]!)).toBe(false);
     expect(canCompleteHousekeepingTask({ ...tasks[0]!, checklist: tasks[0]!.checklist.map((item) => ({ ...item, done: true })) })).toBe(true);
+  });
+  it("limits an employee to directly assigned housekeeping tasks", () => {
+    const { tasks } = createHousekeepingFixture();
+    const visible = filterHousekeepingTasksForEmployee(tasks, "EMP-A", (assignee) => assignee === "Sample Attendant A" ? "EMP-A" : assignee === "Sample Attendant B" ? "EMP-B" : "EMP-C");
+    expect(visible.map((task) => task.id)).toEqual(["HK-26001", "HK-26004"]);
+    expect(filterHousekeepingTasksForEmployee(tasks, "")).toEqual([]);
   });
   it("requires inspection after cleaning before a room is marked passed", () => {
     expect(canTransitionHousekeeping("inProgress", "passed")).toBe(false);
