@@ -305,7 +305,7 @@ function StayOperationsPage() {
   };
   const moveRoom = () => {
     if (!selected || selected.status !== "checkedIn" || !moveFrom || !moveTo || !moveReason.trim() || !moveEffectiveNight || !canManage) return;
-    if (!canMoveStayRoom({ assignedRoomIds: selected.roomIds, fromRoomId: moveFrom, toRoomId: moveTo })) { setError(ar ? "الغرفة المراد نقلها لم تعد ضمن هذا الحجز؛ اختر الغرف من جديد." : "The source room is no longer assigned to this stay; select the rooms again."); setMoveFrom(""); setMoveTo(""); return; }
+    if (!canMoveStayRoom({ assignedRoomIds: selected.roomIds, fromRoomId: moveFrom, toRoomId: moveTo, fromRoomTypeId: selected.roomTypeId, toRoomTypeId: roomStates.find((room) => room.id === moveTo)?.roomTypeId })) { setError(ar ? "الغرفة المراد نقلها لم تعد ضمن الحجز أو أن فئتها مختلفة؛ راجع التخصيص والتسعير أولًا." : "The source room is no longer assigned to this stay, or the replacement has a different room category. Review allocation and pricing first."); setMoveFrom(""); setMoveTo(""); return; }
     if (hasRoomConflict({ roomIds: [moveTo], arrival: moveEffectiveNight, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
     const target = roomStates.find((room) => room.id === moveTo);
     if (!target || target.capacity < selected.guestCount || target.releaseBlocked || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة أو لا تستوعب عدد النزلاء." : "The replacement unit is not ready or cannot accommodate the guest count."); return; }

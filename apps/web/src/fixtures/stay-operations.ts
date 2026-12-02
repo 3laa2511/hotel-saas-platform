@@ -102,11 +102,15 @@ export function canMoveStayRoom(input: {
   assignedRoomIds: readonly string[];
   fromRoomId: string;
   toRoomId: string;
+  /** Optional until callers can provide the current and replacement room categories. */
+  fromRoomTypeId?: string;
+  toRoomTypeId?: string;
 }): boolean {
   return Boolean(input.fromRoomId && input.toRoomId
     && input.fromRoomId !== input.toRoomId
     && input.assignedRoomIds.includes(input.fromRoomId)
-    && !input.assignedRoomIds.includes(input.toRoomId));
+    && !input.assignedRoomIds.includes(input.toRoomId)
+    && (!input.fromRoomTypeId || !input.toRoomTypeId || input.fromRoomTypeId === input.toRoomTypeId));
 }
 /**
  * Records a room move against the first night charged to the replacement unit.

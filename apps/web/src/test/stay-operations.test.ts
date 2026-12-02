@@ -47,6 +47,8 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-999", toRoomId: "ROOM-201" })).toBe(false);
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-102" })).toBe(false);
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-101" })).toBe(false);
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-201", fromRoomTypeId: "STANDARD", toRoomTypeId: "DELUXE" })).toBe(false);
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-201", fromRoomTypeId: "STANDARD", toRoomTypeId: "STANDARD" })).toBe(true);
   });
 
   it("keeps room assignment history across a move using an exclusive effective-night boundary", () => {
