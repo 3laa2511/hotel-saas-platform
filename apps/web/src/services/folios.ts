@@ -115,7 +115,7 @@ export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], prop
 
 export type CheckoutRoomNightPostingResult =
  | { ok: true; charges: FolioCharge[]; skippedAlreadyPosted: number }
- | { ok: false; reason: Extract<ReservationRoomNightPostingResult, { ok: false }>["reason"] | "invalid_stay_dates" };
+ | { ok: false; reason: Extract<ReservationRoomNightPostingResult, { ok: false }>["reason"] | "invalid_stay_dates" | "invalid_room_assignment_history" | "ambiguous_room_assignment" };
 
 /** Prepare all unposted room-night charges from the captured quote and historical unit assignments. */
 export function buildCheckoutRoomNightCharges(input: { folio: FolioRecord; reservation: StayReservation }): CheckoutRoomNightPostingResult {
@@ -132,14 +132,27 @@ export function buildCheckoutRoomNightCharges(input: { folio: FolioRecord; reser
  };
  const arrival = parseDate(reservation.arrival), departure = parseDate(reservation.departure);
  if (!arrival || !departure || departure <= arrival) return { ok: false, reason: "invalid_stay_dates" };
+ const history = reservation.roomAssignmentHistory;
+ if (history) {
+  for (const period of history) {
+   const from = parseDate(period.fromDate);
+   const to = period.toDate ? parseDate(period.toDate) : departure;
+   if (!period.physicalUnitId.trim() || !from || !to || from < arrival || from >= departure || to <= from || to > departure) {
+    return { ok: false, reason: "invalid_room_assignment_history" };
+   }
+  }
+ }
  const charges: FolioCharge[] = [];
  let skippedAlreadyPosted = 0;
  for (let night = new Date(arrival); night < departure; night.setUTCDate(night.getUTCDate() + 1)) {
   const nightDate = night.toISOString().slice(0, 10);
-  const units = reservation.roomAssignmentHistory
-   ? reservation.roomAssignmentHistory.filter((period) => period.fromDate <= nightDate && (!period.toDate || nightDate < period.toDate)).map((period) => period.physicalUnitId)
+  const units = history
+   ? history.filter((period) => period.fromDate <= nightDate && (!period.toDate || nightDate < period.toDate)).map((period) => period.physicalUnitId)
    : reservation.roomIds;
-  if (!units.length || new Set(units).size !== units.length) return { ok: false, reason: "unit_not_assigned" };
+  if (!units.length) return { ok: false, reason: "unit_not_assigned" };
+  // The current booking quote represents one room. Never silently charge multiple overlapping
+  // physical units for the same night; group-room quotes need per-room pricing before enabling this.
+  if (units.length !== 1 || new Set(units).size !== 1) return { ok: false, reason: "ambiguous_room_assignment" };
   for (const physicalUnitId of units) {
    const sourceReference = "room-night:" + reservation.id + ":" + nightDate + ":" + physicalUnitId;
    if (folio.charges.some((charge) => charge.sourceReference === sourceReference) || charges.some((charge) => charge.sourceReference === sourceReference)) {

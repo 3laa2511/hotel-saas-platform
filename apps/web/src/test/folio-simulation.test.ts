@@ -298,6 +298,26 @@ describe("checkout room-night posting", () => {
   if (!first.ok) throw new Error("Expected first night draft");
   expect(buildCheckoutRoomNightCharges({ folio: { ...folio, charges: [first.charge] }, reservation })).toMatchObject({ ok: true, skippedAlreadyPosted: 1, charges: [{ sourceReference: "room-night:RSV-CHECKOUT:2026-12-02:UNIT-2" }] });
  });
+ it("blocks checkout when room assignment history overlaps across physical units", () => {
+  const overlapping = { ...reservation, roomAssignmentHistory: [
+   { physicalUnitId: "UNIT-1", fromDate: "2026-12-01", toDate: "2026-12-03" },
+   { physicalUnitId: "UNIT-2", fromDate: "2026-12-01" },
+  ] };
+  expect(buildCheckoutRoomNightCharges({ folio, reservation: overlapping })).toMatchObject({ ok: false, reason: "ambiguous_room_assignment" });
+ });
+ it("blocks checkout when room assignment history has invalid or out-of-stay dates", () => {
+  const invalid = { ...reservation, roomAssignmentHistory: [
+   { physicalUnitId: "UNIT-1", fromDate: "2026-11-30", toDate: "2026-12-02" },
+   { physicalUnitId: "UNIT-2", fromDate: "2026-12-02" },
+  ] };
+  expect(buildCheckoutRoomNightCharges({ folio, reservation: invalid })).toMatchObject({ ok: false, reason: "invalid_room_assignment_history" });
+ });
+ it("blocks checkout when a night has no historical room assignment", () => {
+  const gap = { ...reservation, roomAssignmentHistory: [
+   { physicalUnitId: "UNIT-1", fromDate: "2026-12-01", toDate: "2026-12-02" },
+  ] };
+  expect(buildCheckoutRoomNightCharges({ folio, reservation: gap })).toMatchObject({ ok: false, reason: "unit_not_assigned" });
+ });
  it("does not invent room charges when no historical quote exists", () => {
   const { rateSnapshot: _snapshot, ...withoutSnapshot } = reservation;
   expect(buildCheckoutRoomNightCharges({ folio, reservation: withoutSnapshot })).toMatchObject({ ok: false, reason: "rate_snapshot_missing" });
