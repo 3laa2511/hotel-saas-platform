@@ -109,6 +109,18 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canTransitionHousekeeping("awaitingInspection", "passed")).toBe(true);
     expect(canTransitionHousekeeping("awaitingInspection", "recleanRequired")).toBe(true);
   });
+  it("keeps a room dirty until every housekeeping task has passed inspection", () => {
+    const { tasks } = createHousekeepingFixture();
+    const roomTasks = [
+      { ...tasks[0]!, roomId: "R-101", status: "passed" as const },
+      { ...tasks[1]!, roomId: "R-101", status: "assigned" as const },
+    ];
+    expect(getRoomHousekeepingStateFromTasks(roomTasks, "R-101")).toBe("dirty");
+    expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "passed" as const })), "R-101")).toBe("clean");
+    expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "awaitingInspection" as const })), "R-101")).toBe("inspection");
+    expect(getRoomHousekeepingStateFromTasks([], "R-101")).toBeUndefined();
+  });
+
   it("maps task transitions to housekeeping only, without changing occupancy or maintenance", () => {
     expect(getHousekeepingStateForTaskStatus("inProgress")).toBe("inProgress");
     expect(getHousekeepingStateForTaskStatus("completed")).toBe("inspection");
