@@ -14,6 +14,7 @@ export {
   filterStaffWorkTasks,
   getAssignablePropertyStaff,
   isStaffEligibleForWorkAssignment,
+  isRoleAssignmentEffectiveOn,
   resolvePropertyEmployeeId,
   validateStaffTaskAssignment,
 } from "@/fixtures/staff-work";

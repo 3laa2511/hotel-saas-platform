@@ -62,6 +62,21 @@ describe("live preview employee registry integration", () => {
     expect(getAssignablePropertyStaff(DEMO_PILOT_PROPERTY_ID, "PILOT-HK", registry).some((employee) => employee.employeeId === "EMP-NEW-HK")).toBe(true);
   });
 
+  it("excludes role grants that are not yet effective or have expired", () => {
+    const people = createPeopleAccessFixture();
+    const assignment = people.assignments.find((item) => item.id === "ASN-1005-A")!;
+    expect(buildPropertyStaffRegistry(people, "2026-11-24").some((employee) => employee.employeeId === "EMP-1005")).toBe(false);
+    assignment.effectiveTo = "2026-12-01";
+    expect(buildPropertyStaffRegistry(people, "2026-12-02").some((employee) => employee.employeeId === "EMP-1005")).toBe(false);
+    expect(buildPropertyStaffRegistry(people, "2026-12-01").some((employee) => employee.employeeId === "EMP-1005")).toBe(true);
+  });
+
+  it("does not attach an account explicitly linked to a different employee", () => {
+    const people = createPeopleAccessFixture();
+    people.accounts.find((account) => account.id === "USR-1005")!.employeeId = "EMP-1006";
+    expect(buildPropertyStaffRegistry(people).some((employee) => employee.employeeId === "EMP-1005")).toBe(false);
+  });
+
   it("removes employees from active assignment choices when their account is invited or their role scope is wrong", () => {
     const people = createPeopleAccessFixture();
     people.accounts.find((account) => account.id === "USR-1005")!.status = "invited";

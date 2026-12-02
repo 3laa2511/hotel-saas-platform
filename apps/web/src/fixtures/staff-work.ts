@@ -34,13 +34,24 @@ const roleTitles: Record<PropertyStaffMember["role"], { ar: string; en: string }
   guestRelations: { ar: "موظف خدمات الضيوف", en: "Guest Services Agent" },
 };
 /** Derive operational staff from the current employee, account and scoped-role preview records. */
-export function buildPropertyStaffRegistry(people: Pick<ReturnType<typeof createPeopleAccessFixture>, "employees" | "accounts" | "assignments"> = createPeopleAccessFixture()): PropertyStaffMember[] {
+export function isRoleAssignmentEffectiveOn(assignment: { status: string; effectiveFrom: string; effectiveTo?: string }, date: string): boolean {
+  return assignment.status === "active" &&
+    /^\\d{4}-\\d{2}-\\d{2}$/.test(assignment.effectiveFrom) &&
+    assignment.effectiveFrom <= date &&
+    (!assignment.effectiveTo || (/^\\d{4}-\\d{2}-\\d{2}$/.test(assignment.effectiveTo) && assignment.effectiveTo >= date));
+}
+
+/** Derive operational staff only from correctly linked accounts and currently effective department grants. */
+export function buildPropertyStaffRegistry(
+  people: Pick<ReturnType<typeof createPeopleAccessFixture>, "employees" | "accounts" | "assignments"> = createPeopleAccessFixture(),
+  asOfDate = new Date().toISOString().slice(0, 10),
+): PropertyStaffMember[] {
   return people.employees.flatMap((employee) => {
     if (!employee.propertyId || !STAFF_DEPARTMENTS.some((department) => department.id === employee.departmentId)) return [];
-    const account = people.accounts.find((item) => item.id === employee.accountId || item.employeeId === employee.id);
+    const account = people.accounts.find((item) => item.id === employee.accountId && item.employeeId === employee.id);
     if (!account) return [];
     const assignment = people.assignments.find((item) =>
-      item.accountId === account.id && item.status === "active" &&
+      item.accountId === account.id && isRoleAssignmentEffectiveOn(item, asOfDate) &&
       item.scope === "department" && item.scopeRef === employee.departmentId
     );
     if (!assignment || !roleIds.includes(assignment.role as PropertyStaffMember["role"])) return [];
