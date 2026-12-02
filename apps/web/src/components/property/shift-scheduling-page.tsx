@@ -6,6 +6,7 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -50,6 +51,11 @@ export function ShiftSchedulingPage() {
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState("");
   const [assignmentDate, setAssignmentDate] = useState(() => dateKey(new Date()));
   const [notice, setNotice] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<ShiftAssignment | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [editTarget, setEditTarget] = useState<ShiftAssignment | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editReason, setEditReason] = useState("");
   const [swapOwnAssignmentId, setSwapOwnAssignmentId] = useState("");
   const [swapTargetEmployeeId, setSwapTargetEmployeeId] = useState("");
   const [swapTargetAssignmentId, setSwapTargetAssignmentId] = useState("");
@@ -123,26 +129,22 @@ export function ShiftSchedulingPage() {
     setAssignments((items) => items.map((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft" ? { ...item, status: "published", publishedAt, updatedAt: publishedAt } : item));
     setNotice(ar ? "تم نشر مسودات الأسبوع في المعاينة؛ ستظهر للموظفين." : "Draft shifts for this week are published in preview and visible to employees.");
   };
-  const cancelAssignment = (assignment: ShiftAssignment) => {
-    const reason = window.prompt(ar ? "اكتب سبب إلغاء الوردية (إلزامي):" : "Enter a required reason for cancelling this shift:");
-    if (reason === null) return;
-    const result = cancelShiftAssignment({
-      assignment, reason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now(),
-    });
+  const cancelAssignment = (assignment: ShiftAssignment) => { setCancelTarget(assignment); setCancelReason(""); };
+  const confirmCancelAssignment = () => {
+    if (!cancelTarget) return;
+    const result = cancelShiftAssignment({ assignment: cancelTarget, reason: cancelReason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
     if (!result) { setNotice(ar ? "لا يمكن الإلغاء بدون سبب أو لأن الوردية ملغاة بالفعل." : "A reason is required and an already-cancelled shift cannot be cancelled again."); return; }
-    setAssignments((items) => items.map((item) => item.id === assignment.id ? result.assignment : item));
-    setHistory((items) => [result.event, ...items]);
+    setAssignments((items) => items.map((item) => item.id === cancelTarget.id ? result.assignment : item));
+    setHistory((items) => [result.event, ...items]); setCancelTarget(null); setCancelReason("");
     setNotice(ar ? "تم إلغاء الوردية وتسجيل السبب في سجل التغييرات." : "Shift cancelled and the reason was added to the change history.");
   };
-  const editAssignment = (assignment: ShiftAssignment) => {
-    const nextDate = window.prompt(ar ? "تاريخ الوردية الجديد (YYYY-MM-DD):" : "New shift date (YYYY-MM-DD):", assignment.workDate);
-    if (nextDate === null) return;
-    const reason = window.prompt(ar ? "سبب تعديل الوردية (إلزامي):" : "Reason for changing this shift (required):");
-    if (reason === null) return;
-    const template = templates.find((item) => item.id === assignment.templateId);
-    const staff = activeStaff.find((item) => item.employeeId === assignment.employeeId);
-    const next = { ...assignment, workDate: nextDate };
-    const result = updateShiftAssignment({ assignment, next, template, staff, existing: assignments, templates, reason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
+  const editAssignment = (assignment: ShiftAssignment) => { setEditTarget(assignment); setEditDate(assignment.workDate); setEditReason(""); };
+  const confirmEditAssignment = () => {
+    if (!editTarget) return;
+    const template = templates.find((item) => item.id === editTarget.templateId);
+    const staff = activeStaff.find((item) => item.employeeId === editTarget.employeeId);
+    const next = { ...editTarget, workDate: editDate };
+    const result = updateShiftAssignment({ assignment: editTarget, next, template, staff, existing: assignments, templates, reason: editReason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
     if (typeof result === "string") {
       const messages: Record<string, { ar: string; en: string }> = {
         reason_required: { ar: "سبب التعديل مطلوب.", en: "A change reason is required." },
@@ -152,16 +154,15 @@ export function ShiftSchedulingPage() {
         employee_not_eligible: { ar: "الموظف أو حسابه غير نشط.", en: "Employee or account is not active." },
         scope_mismatch: { ar: "الفندق أو القسم لا يتطابق مع الموظف والقالب.", en: "Property or department scope does not match." },
         duplicate_assignment: { ar: "يوجد تعيين مماثل بالفعل.", en: "A matching assignment already exists." },
-        overlapping_shift: { ar: "التعديل يتعارض مع وردية أخرى للموظف.", en: "The edited shift overlaps another shift." },
+        overlapping_shift: { ar: "التعديل يتعارض مع وردية أخرى للموظف.", en: "The edited shift overlaps another shift for the employee." },
         invalid_time: { ar: "وقت الوردية غير صالح.", en: "Invalid shift time." },
         invalid_duration: { ar: "مدة الوردية غير صالحة.", en: "Invalid shift duration." },
         invalid_break: { ar: "مدة الراحة غير صالحة.", en: "Invalid break duration." },
       };
-      setNotice(messages[result]?.[locale] ?? (ar ? "تعذر تعديل الوردية." : "Unable to update shift."));
-      return;
+      setNotice(messages[result]?.[locale] ?? (ar ? "تعذر تعديل الوردية." : "Unable to update shift.")); return;
     }
-    setAssignments((items) => items.map((item) => item.id === assignment.id ? result.assignment : item));
-    setHistory((items) => [result.event, ...items]);
+    setAssignments((items) => items.map((item) => item.id === editTarget.id ? result.assignment : item));
+    setHistory((items) => [result.event, ...items]); setEditTarget(null); setEditReason("");
     setNotice(ar ? "تم تعديل تاريخ الوردية وتسجيل القيم القديمة والجديدة." : "Shift date updated; previous and new values were recorded.");
   };
   const submitSwapRequest = () => {
@@ -273,5 +274,22 @@ export function ShiftSchedulingPage() {
     {!personal && swapHistory.filter((event) => event.propertyId === propertyId).length > 0 && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل مراجعة تبديل الورديات" : "Shift swap audit trail"}</h2><div className="space-y-2">{swapHistory.filter((event) => event.propertyId === propertyId).map((event) => <article key={event.id} className="rounded-lg border p-3 text-sm"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{event.action === "requested" ? (ar ? "إنشاء طلب تبديل" : "Swap requested") : event.action === "accepted" ? (ar ? "قبول الموظف" : "Employee accepted") : event.action === "declined" ? (ar ? "رفض الموظف" : "Employee declined") : event.action === "approved" ? (ar ? "اعتماد المدير" : "Manager approved") : (ar ? "رفض المدير" : "Manager rejected")}</p><p className="mt-1 text-xs text-muted-foreground">{employeeLabel(event.requesterEmployeeId)} ↔ {employeeLabel(event.targetEmployeeId)} · {event.reason}</p>{event.before && event.after && <p className="mt-1 text-xs">{ar ? "قبل" : "Before"}: {employeeLabel(event.before.requesterEmployeeId)} / {employeeLabel(event.before.targetEmployeeId)} → {ar ? "بعد" : "After"}: {employeeLabel(event.after.requesterEmployeeId)} / {employeeLabel(event.after.targetEmployeeId)}</p>}</div><time className="text-xs text-muted-foreground">{new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")}</time></div><p className="mt-1 text-[11px] text-muted-foreground">{ar ? "رقم الطلب" : "Request"}: {event.requestId}{event.actorEmployeeId ? " · " + (ar ? "بواسطة" : "by") + " " + employeeLabel(event.actorEmployeeId) : ""}</p></article>)}</div></section>}
     {!personal && history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).length > 0 && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل تغييرات الورديات" : "Shift change history"}</h2><div className="space-y-2">{history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).map((event) => <div key={event.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{event.action === "cancelled" ? (ar ? "إلغاء وردية" : "Shift cancelled") : (ar ? "تعديل وردية" : "Shift updated")} · {event.before?.workDate}</p><p className="mt-1 text-xs text-muted-foreground">{event.reason}</p>{event.action === "updated" && <p className="mt-1 text-xs">{event.before?.employeeId} · {event.before?.workDate} → {event.after?.employeeId} · {event.after?.workDate}</p>}</div><time className="text-xs text-muted-foreground">{new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")}</time></div>)}</div></section>}
     {!personal && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "قوالب الورديات" : "Shift templates"}</h2>{visibleTemplates.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لم تتم إضافة قوالب لهذا الفندق بعد." : "No templates have been created for this property yet."}</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{visibleTemplates.map((item) => <div key={item.id} className="rounded-lg border p-3"><p className="font-medium">{templateLabel(item)}</p><p className="mt-1 text-sm tabular-nums">{item.startTime}–{item.endTime} · {item.breakMinutes} {ar ? "دقيقة راحة" : "min break"}</p><p className="mt-1 text-xs text-muted-foreground">{departmentLabel(item.departmentId)} · {item.timezone}</p></div>)}</div>}</section>}
+    <Dialog open={Boolean(editTarget)} onOpenChange={(open) => { if (!open) setEditTarget(null); }}>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:w-full">
+        <DialogHeader><DialogTitle>{ar ? "تعديل الوردية" : "Edit shift"}</DialogTitle><DialogDescription>{ar ? "غيّر تاريخ الوردية واكتب سببًا واضحًا. سيتم حفظ القيم السابقة والجديدة في سجل المراجعة." : "Change the shift date and provide a reason. Before and after values will be recorded in the audit history."}</DialogDescription></DialogHeader>
+        <div className="space-y-3">
+          <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "تاريخ الوردية" : "Shift date"}</span><Input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} /></label>
+          <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "سبب التعديل (إلزامي)" : "Change reason (required)"}</span><Input value={editReason} onChange={(event) => setEditReason(event.target.value)} placeholder={ar ? "اكتب سبب التعديل" : "Explain why this shift is changing"} /></label>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={() => setEditTarget(null)}>{ar ? "رجوع" : "Back"}</Button><Button onClick={confirmEditAssignment} disabled={!editDate || !editReason.trim()}>{ar ? "حفظ التعديل" : "Save changes"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={Boolean(cancelTarget)} onOpenChange={(open) => { if (!open) setCancelTarget(null); }}>
+      <DialogContent className="w-[calc(100%-2rem)] sm:w-full">
+        <DialogHeader><DialogTitle>{ar ? "إلغاء الوردية" : "Cancel shift"}</DialogTitle><DialogDescription>{ar ? "سيتم إلغاء الوردية في المعاينة وتسجيل السبب في سجل التغييرات." : "This cancels the shift in the preview and records the reason in the change history."}</DialogDescription></DialogHeader>
+        <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "سبب الإلغاء (إلزامي)" : "Cancellation reason (required)"}</span><Input value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder={ar ? "اكتب سبب الإلغاء" : "Explain why this shift is cancelled"} /></label>
+        <DialogFooter><Button variant="outline" onClick={() => setCancelTarget(null)}>{ar ? "رجوع" : "Back"}</Button><Button variant="destructive" onClick={confirmCancelAssignment} disabled={!cancelReason.trim()}>{ar ? "تأكيد الإلغاء" : "Confirm cancellation"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </main>;
 }
