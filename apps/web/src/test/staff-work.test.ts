@@ -141,6 +141,15 @@ describe("guest request projections in My Work", () => {
     expect(tasks[0]?.description).not.toContain("internal escalation");
   });
 
+  it("routes an assigned complaint to the exact active property employee", () => {
+    const complaint = createGuestComplaintFixture().find((item) => item.id === "GC-26013")!;
+    const tasks = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID, housekeepingTasks: [], maintenanceOrders: [],
+      guestComplaints: [complaint],
+    });
+    expect(tasks[0]?.assignedEmployeeId).toBe("EMP-1006");
+  });
+
   it("does not expose guest names or reservation references in complaint task locations", () => {
     const complaint = createGuestComplaintFixture().find((item) => item.id === "GC-26013")!;
     const tasks = createOperationalStaffTaskProjections({

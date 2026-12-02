@@ -177,6 +177,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     location: "Guest complaint · " + complaint.category,
     priority: complaint.severity === "critical" ? "urgent" : complaint.severity === "high" ? "high" : complaint.severity === "moderate" ? "normal" : "low",
     targetDepartmentId: complaintDepartment(complaint.department),
+    ...(resolvePropertyEmployeeId(input.propertyId, complaint.owner) ? { assignedEmployeeId: resolvePropertyEmployeeId(input.propertyId, complaint.owner) } : {}),
     reportedByEmployeeId: "SYSTEM",
     status: complaintStatus(complaint.status),
     createdAt: createdAt(complaint.events),

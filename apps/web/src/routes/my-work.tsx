@@ -16,6 +16,7 @@ import { canCompleteHousekeepingTask, canTransitionHousekeeping, type Housekeepi
 import { canTransitionWork, type WorkOrder } from "@/services/maintenance";
 import { canCompleteGuestService, canTransitionGuestService, type GuestServiceRequest } from "@/services/guest-services";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
+import { canResolveComplaint, canTransitionComplaint, type GuestComplaint } from "@/services/guest-complaints";
 
 export const Route = createFileRoute("/my-work")({ head: () => moduleHead("myWork"), component: MyWorkPage });
 const propertyManagers = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
@@ -26,7 +27,7 @@ function MyWorkPage() {
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { tasks, staff: staffRegistry, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
   const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
-  const { requests: guestRequests, setRequests: setGuestRequests } = useGuestOperationsPreview();
+  const { requests: guestRequests, setRequests: setGuestRequests, complaints, setComplaints } = useGuestOperationsPreview();
   const ar = locale === "ar";
   const staff = useMemo(() => getActivePropertyStaff(propertyId, staffRegistry), [propertyId, staffRegistry]);
   const manager = propertyManagers.includes(previewRole);
@@ -83,6 +84,13 @@ function MyWorkPage() {
   const updateTask = (id: string, patch: Partial<StaffWorkTask>, action: string, note?: string) => {
     setTasks((items) => items.map((task) => task.id === id ? addEvent({ ...task, ...patch }, action, note) : task));
     setNotice(ar ? "تم تحديث المهمة في المعاينة المحلية." : "Task updated in local preview.");
+  };
+  const updateGuestComplaintSource = (id: string, patch: Partial<GuestComplaint>, action: string, guestVisible = false) => {
+    setComplaints((items) => items.map((item) => item.id === id ? {
+      ...item, ...patch,
+      events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toISOString(), actor: actor.name.en, action, visibility: guestVisible ? "guest" : "internal" }],
+    } : item));
+    setNotice(ar ? "تم تحديث الشكوى المسندة من مساحة الموظف." : "Assigned complaint updated from My Work.");
   };
   const updateGuestServiceSource = (id: string, patch: Partial<GuestServiceRequest>, action: string, guestVisible = false) => {
     setGuestRequests((items) => items.map((item) => item.id === id ? {
@@ -197,6 +205,7 @@ function MyWorkPage() {
           const sourceHousekeeping = task.source === "housekeeping" ? housekeepingTasks.find((item) => item.id === task.sourceReference) : undefined;
           const sourceMaintenance = task.source === "maintenance" ? maintenanceOrders.find((item) => item.id === task.sourceReference) : undefined;
           const sourceGuestRequest = task.source === "guestRequest" ? guestRequests.find((item) => item.id === task.sourceReference) : undefined;
+          const sourceGuestComplaint = task.source === "guestRequest" ? complaints.find((item) => item.id === task.sourceReference) : undefined;
           const canWorkSource = workspace === "employee" && task.assignedEmployeeId === actor.employeeId;
           const department = STAFF_DEPARTMENTS.find((item) => item.id === task.targetDepartmentId);
           const target = staff.find((item) => item.employeeId === task.assignedEmployeeId);
@@ -221,6 +230,20 @@ function MyWorkPage() {
                     {canTransitionHousekeeping(sourceHousekeeping.status, "awaitingInspection") && <Button size="sm" onClick={() => updateHousekeepingSource(sourceHousekeeping.id, { status: "awaitingInspection" }, "Submitted for supervisor inspection")}>{ar ? "إرسال للمشرف للفحص" : "Submit for inspection"}</Button>}
                   </div>
                 </div>}
+                {sourceGuestComplaint && canWorkSource && <div className="space-y-2">
+                  <p className="font-medium">{ar ? "متابعة الشكوى المسندة" : "Assigned complaint follow-up"}</p>
+                  <p className="text-muted-foreground">{sourceGuestComplaint.category} · {sourceGuestComplaint.severity}</p>
+                  {canTransitionComplaint(sourceGuestComplaint.status, "investigating") && <Button size="sm" onClick={() => updateGuestComplaintSource(sourceGuestComplaint.id, { status: "investigating" }, "Investigation started")}>{ar ? "بدء التحقيق / استئنافه" : "Start / resume investigation"}</Button>}
+                  {sourceGuestComplaint.status === "investigating" && <div className="flex flex-wrap gap-2">
+                    {canTransitionComplaint(sourceGuestComplaint.status, "awaitingInformation") && <Button size="sm" variant="outline" onClick={() => updateGuestComplaintSource(sourceGuestComplaint.id, { status: "awaitingInformation" }, "Awaiting additional information", true)}>{ar ? "طلب معلومات إضافية" : "Request more information"}</Button>}
+                    {canTransitionComplaint(sourceGuestComplaint.status, "actionInProgress") && <Button size="sm" onClick={() => updateGuestComplaintSource(sourceGuestComplaint.id, { status: "actionInProgress" }, "Corrective action started")}>{ar ? "بدء الإجراء التصحيحي" : "Start corrective action"}</Button>}
+                  </div>}
+                  {sourceGuestComplaint.status === "awaitingInformation" && canTransitionComplaint(sourceGuestComplaint.status, "investigating") && <Button size="sm" onClick={() => updateGuestComplaintSource(sourceGuestComplaint.id, { status: "investigating" }, "Additional information received")}>{ar ? "استئناف التحقيق" : "Resume investigation"}</Button>}
+                  {["actionInProgress", "pendingGuestResponse"].includes(sourceGuestComplaint.status) && <>
+                    <Field label={ar ? "دليل الحل التشغيلي (8 أحرف على الأقل)" : "Operational resolution evidence (at least 8 characters)"}><textarea value={sourceWorkNote} onChange={(event) => setSourceWorkNote(event.target.value)} rows={2} className="w-full rounded-lg border bg-background p-2 text-sm" /></Field>
+                    <Button size="sm" disabled={!canResolveComplaint(sourceGuestComplaint, sourceWorkNote)} onClick={() => { updateGuestComplaintSource(sourceGuestComplaint.id, { status: "resolved", resolutionEvidence: sourceWorkNote.trim() }, "Complaint operationally resolved: " + sourceWorkNote.trim(), true); setSourceWorkNote(""); }}>{ar ? "إرسال الحل للمراجعة / النزيل" : "Submit operational resolution"}</Button>
+                  </>}
+                </div>}
                 {sourceGuestRequest && canWorkSource && <div className="space-y-2">
                   <p className="font-medium">{ar ? "تنفيذ طلب النزيل" : "Guest request handling"}</p>
                   <p className="text-muted-foreground">{ar ? "الطلب الأصلي: " : "Original request: "}{sourceGuestRequest.service} · {ar ? "غرفة " : "Room "}{sourceGuestRequest.roomLabel}</p>
@@ -242,7 +265,7 @@ function MyWorkPage() {
                     {canTransitionWork(sourceMaintenance.status, "review") && <Button size="sm" disabled={!sourceWorkNote.trim()} onClick={() => { updateMaintenanceSource(sourceMaintenance.id, { status: "review", workPerformed: sourceWorkNote.trim() }, "Submitted for supervisor review"); setSourceWorkNote(""); }}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>}
                   </div>
                 </div>}
-                {!sourceHousekeeping && !sourceMaintenance && !sourceGuestRequest && <p className="text-muted-foreground">{ar ? "إجراءات هذا النوع من السجلات ستضاف بعد ربط دورة القسم." : "Actions for this source type will be added when its department workflow is connected."}</p>}
+                {!sourceHousekeeping && !sourceMaintenance && !sourceGuestRequest && !sourceGuestComplaint && <p className="text-muted-foreground">{ar ? "إجراءات هذا النوع من السجلات ستضاف بعد ربط دورة القسم." : "Actions for this source type will be added when its department workflow is connected."}</p>}
               </> : <>
                 <div className="flex flex-wrap items-center justify-between gap-2"><span>{ar ? "سجل تشغيلي أصلي · تُدار حالته من شاشة القسم" : "Live operational record · manage its lifecycle in the source module"}</span>{task.source === "housekeeping" ? <Link to="/housekeeping-operations" className="font-medium text-primary underline">{ar ? "فتح التدبير الفندقي" : "Open Housekeeping"}</Link> : task.source === "maintenance" ? <Link to="/maintenance" className="font-medium text-primary underline">{ar ? "فتح الصيانة" : "Open Maintenance"}</Link> : null}</div>
               </>}
