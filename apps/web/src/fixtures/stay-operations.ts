@@ -229,6 +229,26 @@ export function planGroupRoomAllocation(input: {
   return { ok: true, allocations: allocations.sort((a, b) => a.requestIndex - b.requestIndex) };
 }
 
+/** Checks whether a physical unit was assigned to a reservation during any part of a requested date range. */
+export function reservationUsesRoomDuring(input: {
+  reservation: Pick<StayReservation, "roomIds" | "arrival" | "departure" | "roomAssignmentHistory">;
+  roomId: string;
+  arrival: string;
+  departure: string;
+}): boolean {
+  if (!datesOverlap(input.arrival, input.departure, input.reservation.arrival, input.reservation.departure)) return false;
+  const assignments = input.reservation.roomAssignmentHistory?.length
+    ? input.reservation.roomAssignmentHistory
+    : input.reservation.roomIds.map((physicalUnitId) => ({ physicalUnitId, fromDate: input.reservation.arrival }));
+  return assignments.some((period) => {
+    if (period.physicalUnitId !== input.roomId) return false;
+    const assignmentStart = period.fromDate > input.reservation.arrival ? period.fromDate : input.reservation.arrival;
+    const periodEnd = period.toDate ?? input.reservation.departure;
+    const assignmentEnd = periodEnd < input.reservation.departure ? periodEnd : input.reservation.departure;
+    return assignmentStart < input.departure && input.arrival < assignmentEnd;
+  });
+}
+
 export function findAvailableStayRooms(input: {
   roomTypeId: string; arrival: string; departure: string; count: number; minCapacity?: number;
   reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
@@ -240,8 +260,7 @@ export function findAvailableStayRooms(input: {
     return !input.reservations.some((reservation) =>
       reservation.id !== input.excludeReservationId &&
       isBlockingReservation(reservation.status) &&
-      reservation.roomIds.includes(room.id) &&
-      datesOverlap(input.arrival, input.departure, reservation.arrival, reservation.departure),
+      reservationUsesRoomDuring({ reservation, roomId: room.id, arrival: input.arrival, departure: input.departure }),
     );
   }).slice(0, input.count);
 }
@@ -252,8 +271,7 @@ export function hasRoomConflict(input: {
   return input.reservations.some((reservation) =>
     reservation.id !== input.excludeReservationId &&
     isBlockingReservation(reservation.status) &&
-    reservation.roomIds.some((roomId) => input.roomIds.includes(roomId)) &&
-    datesOverlap(input.arrival, input.departure, reservation.arrival, reservation.departure),
+    input.roomIds.some((roomId) => reservationUsesRoomDuring({ reservation, roomId, arrival: input.arrival, departure: input.departure })),
   );
 }
 

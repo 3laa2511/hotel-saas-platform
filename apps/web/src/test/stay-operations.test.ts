@@ -5,7 +5,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 
 import {
   applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
-  hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
+  hasRoomConflict, isBlockingReservation, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
 describe("reservation-to-stay lifecycle", () => {
@@ -83,6 +83,44 @@ describe("reservation-to-stay lifecycle", () => {
     expect(hasRoomConflict({ roomIds: ["0101"], arrival: "2026-12-02", departure: "2026-12-04", reservations })).toBe(true);
     expect(hasRoomConflict({ roomIds: ["0101"], arrival: "2026-12-03", departure: "2026-12-05", reservations })).toBe(false);
   });
+  it("uses historical room assignments when checking reservation conflicts", () => {
+    const reservation = {
+      ...createStayOperationsFixture().reservations[0]!,
+      status: "checkedIn" as const,
+      arrival: "2026-12-01",
+      departure: "2026-12-05",
+      roomIds: ["ROOM-NEW"],
+      roomAssignmentHistory: [
+        { physicalUnitId: "ROOM-OLD", fromDate: "2026-12-01", toDate: "2026-12-03" },
+        { physicalUnitId: "ROOM-NEW", fromDate: "2026-12-03" },
+      ],
+    };
+    expect(reservationUsesRoomDuring({ reservation, roomId: "ROOM-OLD", arrival: "2026-12-01", departure: "2026-12-03" })).toBe(true);
+    expect(reservationUsesRoomDuring({ reservation, roomId: "ROOM-OLD", arrival: "2026-12-03", departure: "2026-12-05" })).toBe(false);
+    expect(reservationUsesRoomDuring({ reservation, roomId: "ROOM-NEW", arrival: "2026-12-01", departure: "2026-12-03" })).toBe(false);
+    expect(reservationUsesRoomDuring({ reservation, roomId: "ROOM-NEW", arrival: "2026-12-03", departure: "2026-12-05" })).toBe(true);
+    expect(hasRoomConflict({ roomIds: ["ROOM-NEW"], arrival: "2026-12-01", departure: "2026-12-03", reservations: [reservation] })).toBe(false);
+    expect(hasRoomConflict({ roomIds: ["ROOM-NEW"], arrival: "2026-12-03", departure: "2026-12-05", reservations: [reservation] })).toBe(true);
+    expect(hasRoomConflict({ roomIds: ["ROOM-OLD"], arrival: "2026-12-03", departure: "2026-12-05", reservations: [reservation] })).toBe(false);
+  });
+
+  it("checks historical room periods when finding available units", () => {
+    const reservation = {
+      ...createStayOperationsFixture().reservations[0]!,
+      status: "checkedIn" as const,
+      arrival: "2026-12-01",
+      departure: "2026-12-05",
+      roomIds: ["ROOM-NEW"],
+      roomAssignmentHistory: [
+        { physicalUnitId: "ROOM-OLD", fromDate: "2026-12-01", toDate: "2026-12-03" },
+        { physicalUnitId: "ROOM-NEW", fromDate: "2026-12-03" },
+      ],
+    };
+    const room = { id: "ROOM-OLD", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const };
+    expect(findAvailableStayRooms({ roomTypeId: "STD", arrival: "2026-12-03", departure: "2026-12-05", count: 1, reservations: [reservation], roomStates: [room] })).toEqual([room]);
+    expect(findAvailableStayRooms({ roomTypeId: "STD", arrival: "2026-12-01", departure: "2026-12-03", count: 1, reservations: [reservation], roomStates: [room] })).toEqual([]);
+  });
+
   it("finds ready rooms and supports multi-room allocation", () => {
     const { reservations, roomStates } = createStayOperationsFixture();
     expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-01", departure: "2026-12-03", count: 1, reservations, roomStates })).toHaveLength(0);
