@@ -4,7 +4,7 @@ import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import {
-  applyRoomReleaseReadinessToStayRoomStates, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -47,6 +47,28 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-999", toRoomId: "ROOM-201" })).toBe(false);
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-102" })).toBe(false);
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-101" })).toBe(false);
+  });
+
+  it("keeps room assignment history across a move using an exclusive effective-night boundary", () => {
+    const history = buildRoomMoveAssignmentHistory({
+      assignedRoomIds: ["ROOM-101", "ROOM-102"],
+      fromRoomId: "ROOM-101",
+      toRoomId: "ROOM-201",
+      arrival: "2026-12-01",
+      departure: "2026-12-04",
+      effectiveNight: "2026-12-03",
+    });
+    expect(history).toEqual([
+      { physicalUnitId: "ROOM-101", fromDate: "2026-12-01", toDate: "2026-12-03" },
+      { physicalUnitId: "ROOM-102", fromDate: "2026-12-01" },
+      { physicalUnitId: "ROOM-201", fromDate: "2026-12-03" },
+    ]);
+  });
+
+  it("rejects room moves outside the stay or when history has no unique source assignment", () => {
+    const input = { assignedRoomIds: ["ROOM-101"], fromRoomId: "ROOM-101", toRoomId: "ROOM-201", arrival: "2026-12-01", departure: "2026-12-04" };
+    expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-12-04" })).toBeNull();
+    expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-12-02", history: [{ physicalUnitId: "ROOM-101", fromDate: "2026-12-01", toDate: "2026-12-02" }] })).toBeNull();
   });
 
   it("treats active holds, pending confirmations, confirmed and in-house reservations as inventory blockers", () => {

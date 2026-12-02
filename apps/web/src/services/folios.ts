@@ -48,8 +48,15 @@ export function buildReservationRoomNightCharge(input: {
  if (folio.currency !== snapshot.currency || folio.propertyId !== snapshot.propertyId) return { ok: false, reason: "currency_mismatch" };
  const nightlyRate = snapshot.nightlyRates.find((night) => night.date === input.nightDate);
  if (!nightlyRate) return { ok: false, reason: "night_not_quoted" };
+ const historicalAssignment = reservation.roomAssignmentHistory
+  ? reservation.roomAssignmentHistory.filter((period) =>
+    period.physicalUnitId === input.physicalUnitId
+    && period.fromDate <= input.nightDate
+    && (!period.toDate || input.nightDate < period.toDate),
+  ).length === 1
+  : reservation.roomIds.includes(input.physicalUnitId);
  return buildRoomNightCharge({
-  folio, reservation: { id: reservation.id, propertyId: snapshot.propertyId, status: reservation.status, arrival: reservation.arrival, departure: reservation.departure, roomIds: reservation.roomIds },
+  folio, reservation: { id: reservation.id, propertyId: snapshot.propertyId, status: reservation.status, arrival: reservation.arrival, departure: reservation.departure, roomIds: historicalAssignment ? [input.physicalUnitId] : [] },
   nightDate: input.nightDate, physicalUnitId: input.physicalUnitId,
   approvedRate: { id: snapshot.ratePlanId, published: true, nightlyRatePiasters: nightlyRate.amountPiasters },
  });

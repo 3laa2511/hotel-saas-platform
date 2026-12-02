@@ -17,6 +17,7 @@ export interface StayRoomState {
   releaseBlocked?: boolean; releaseBlockers?: string[];
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
+export interface RoomAssignmentPeriod { physicalUnitId: string; fromDate: string; /** Exclusive end date; omitted for the current assignment. */ toDate?: string; }
 export interface ReservationRateSnapshot {
   version: 1;
   propertyId: string;
@@ -35,7 +36,7 @@ export interface ReservationRateSnapshot {
 }
 export interface StayReservation {
   id: string; guestName: string; phone: string; guestCount: number; adults: number; children: number;
-  roomTypeId: string; roomIds: string[]; arrival: string; departure: string;
+  roomTypeId: string; roomIds: string[]; arrival: string; departure: string; roomAssignmentHistory?: RoomAssignmentPeriod[];
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
   holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; events: StayEvent[];
@@ -106,6 +107,38 @@ export function canMoveStayRoom(input: {
     && input.fromRoomId !== input.toRoomId
     && input.assignedRoomIds.includes(input.fromRoomId)
     && !input.assignedRoomIds.includes(input.toRoomId));
+}
+/**
+ * Records a room move against the first night charged to the replacement unit.
+ * Date ranges are half-open [fromDate, toDate), so one night can belong to
+ * exactly one physical unit. Legacy stays are seeded from their current units.
+ */
+export function buildRoomMoveAssignmentHistory(input: {
+  history?: readonly RoomAssignmentPeriod[];
+  assignedRoomIds: readonly string[];
+  fromRoomId: string;
+  toRoomId: string;
+  arrival: string;
+  departure: string;
+  effectiveNight: string;
+}): RoomAssignmentPeriod[] | null {
+  const { assignedRoomIds, fromRoomId, toRoomId, arrival, departure, effectiveNight } = input;
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveNight) || effectiveNight < arrival || effectiveNight >= departure
+    || !canMoveStayRoom({ assignedRoomIds, fromRoomId, toRoomId })) return null;
+  const history = input.history
+    ? input.history.map((period) => ({ ...period }))
+    : assignedRoomIds.map((physicalUnitId) => ({ physicalUnitId, fromDate: arrival }));
+  const activeAtNight = (period: RoomAssignmentPeriod) =>
+    period.fromDate <= effectiveNight && (!period.toDate || effectiveNight < period.toDate);
+  const sourceAssignments = history.filter((period) => period.physicalUnitId === fromRoomId && activeAtNight(period));
+  const targetAlreadyAssigned = history.some((period) => period.physicalUnitId === toRoomId && activeAtNight(period));
+  if (sourceAssignments.length !== 1 || targetAlreadyAssigned) return null;
+  const next = history.flatMap((period) => {
+    if (period.physicalUnitId !== fromRoomId || !activeAtNight(period)) return [period];
+    if (period.fromDate === effectiveNight) return [];
+    return [{ ...period, toDate: effectiveNight }];
+  });
+  return [...next, { physicalUnitId: toRoomId, fromDate: effectiveNight }];
 }
 export function isBlockingReservation(status: ReservationStatus): boolean {
   return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";

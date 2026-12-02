@@ -193,6 +193,20 @@ describe("reservation snapshot and fulfilled service folio posting service", () 
   expect(buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: true, charge: { amountPiasters: 125000, source: "Published rate plan RATE-OLD" } });
   expect(buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-02", physicalUnitId: "UNIT-2" })).toMatchObject({ ok: true, charge: { amountPiasters: 135000 } });
  });
+ it("attributes room-night charges to the physical unit occupied on that night after a room move", () => {
+  const movedReservation = {
+   ...reservation,
+   roomIds: ["UNIT-2"],
+   roomAssignmentHistory: [
+    { physicalUnitId: "UNIT-1", fromDate: "2026-12-01", toDate: "2026-12-02" },
+    { physicalUnitId: "UNIT-2", fromDate: "2026-12-02" },
+   ],
+  };
+  expect(buildReservationRoomNightCharge({ folio, reservation: movedReservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: true, charge: { sourceReference: "room-night:RSV-SNAPSHOT:2026-12-01:UNIT-1" } });
+  expect(buildReservationRoomNightCharge({ folio, reservation: movedReservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-2" })).toMatchObject({ ok: false, reason: "unit_not_assigned" });
+  expect(buildReservationRoomNightCharge({ folio, reservation: movedReservation, nightDate: "2026-12-02", physicalUnitId: "UNIT-2" })).toMatchObject({ ok: true, charge: { sourceReference: "room-night:RSV-SNAPSHOT:2026-12-02:UNIT-2" } });
+  expect(buildReservationRoomNightCharge({ folio, reservation: movedReservation, nightDate: "2026-12-02", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "unit_not_assigned" });
+ });
  it("rejects missing/mismatched snapshots, wrong currency, unquoted dates and duplicate room nights", () => {
   const withoutSnapshot = Object.fromEntries(Object.entries(reservation).filter(([key]) => key !== "rateSnapshot")) as Omit<typeof reservation, "rateSnapshot">;
   expect(buildReservationRoomNightCharge({ folio, reservation: withoutSnapshot, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" })).toMatchObject({ ok: false, reason: "rate_snapshot_missing" });
