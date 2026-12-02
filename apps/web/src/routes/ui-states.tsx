@@ -36,7 +36,7 @@ function UiStatesPage() {
   const { t } = usePreferences();
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
   const requestedModule = routeSearch["module"];
-  const moduleKey = typeof requestedModule === "string" && PLANNED_MODULE_KEYS.includes(requestedModule as ModuleKey) ? requestedModule as ModuleKey : null;
+  const moduleKey = typeof requestedModule === "string" && PLANNED_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
   const copy = t.uiStates;
   if (moduleKey) return <PlannedModuleBlueprintView moduleKey={moduleKey} />;
 
