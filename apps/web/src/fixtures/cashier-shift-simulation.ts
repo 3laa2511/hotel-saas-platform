@@ -10,7 +10,7 @@ export function calculateCashierShiftTotals(input: {
   openingFloatPiasters: number; payments: readonly FolioPayment[]; cashDrops: readonly CashMovementPreview[];
   cashPayouts?: readonly CashMovementPreview[]; countedClosingCashPiasters?: number | null;
 }): CashierShiftTotals {
-  const cashReceiptsPiasters = input.payments.filter((p) => p.method === "cash" && p.status === "received_preview").reduce((sum, p) => sum + p.amountPiasters, 0);
+  const cashReceiptsPiasters = input.payments.filter((p) => p.method === "cash" && (p.status === "received_preview" || p.status === "refunded_preview")).reduce((sum, p) => sum + p.amountPiasters, 0);
   const cashRefundsPiasters = input.payments.filter((p) => p.method === "cash" && p.status === "refunded_preview").reduce((sum, p) => sum + p.amountPiasters, 0);
   const cashDropsPiasters = input.cashDrops.reduce((sum, item) => sum + item.amountPiasters, 0);
   const cashPayoutsPiasters = (input.cashPayouts ?? []).reduce((sum, item) => sum + item.amountPiasters, 0);

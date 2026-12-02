@@ -100,6 +100,20 @@ describe("guest folio calculations", () => {
     expect(totals.cashReceiptsPiasters).toBe(312500);
     expect(getFolioPaymentsForProperty([updated], "PROP-002")).toEqual([]);
   });
+  it("keeps a refunded cash payment in gross receipts and subtracts it exactly once", () => {
+    const original = sampleFolioRecords[0]!;
+    const refundedCash = { ...original.payments[0]!, status: "refunded_preview" as const };
+    const receivedCash = { id: "PAY-CURRENT", method: "cash" as const, amountPiasters: 12500, payerType: "guest" as const, payerName: original.guestName, status: "received_preview" as const };
+    const cardRefund = { ...original.payments[1]!, status: "refunded_preview" as const };
+    const totals = calculateCashierShiftTotals({
+      openingFloatPiasters: 100000,
+      payments: [refundedCash, receivedCash, cardRefund],
+      cashDrops: [],
+    });
+    expect(totals.cashReceiptsPiasters).toBe(312500);
+    expect(totals.cashRefundsPiasters).toBe(300000);
+    expect(totals.expectedClosingCashPiasters).toBe(112500);
+  });
   it("provides independent folios for multiple reservation references", () => {
     expect(sampleFolioRecords).toHaveLength(3);
     expect(new Set(sampleFolioRecords.map((item) => item.reservationId)).size).toBe(3);
