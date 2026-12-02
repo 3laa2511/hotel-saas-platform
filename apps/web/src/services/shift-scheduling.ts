@@ -158,3 +158,48 @@ export function cancelShiftAssignment(input: {
     },
   };
 }
+
+
+export function updateShiftAssignment(input: {
+  assignment: ShiftAssignment;
+  next: ShiftAssignment;
+  template: ShiftTemplate | undefined;
+  staff: PropertyStaffMember | undefined;
+  existing: readonly ShiftAssignment[];
+  templates: readonly ShiftTemplate[];
+  reason: string;
+  occurredAt: string;
+  eventId: string;
+}): { assignment: ShiftAssignment; event: ShiftScheduleAuditEvent } | ShiftValidationError | "reason_required" | "immutable_status" {
+  const reason = input.reason.trim();
+  if (!reason) return "reason_required";
+  if (input.assignment.status === "cancelled" || input.next.status !== input.assignment.status) return "immutable_status";
+  const next = { ...input.next, id: input.assignment.id, updatedAt: input.occurredAt, changeReason: reason };
+  const validation = validateShiftAssignment({
+    assignment: next,
+    template: input.template,
+    staff: input.staff,
+    existing: input.existing,
+    templates: input.templates,
+  });
+  if (validation) return validation;
+  const snapshot = (item: ShiftAssignment) => ({
+    templateId: item.templateId,
+    employeeId: item.employeeId,
+    workDate: item.workDate,
+    status: item.status,
+  });
+  return {
+    assignment: next,
+    event: {
+      id: input.eventId,
+      assignmentId: next.id,
+      propertyId: next.propertyId,
+      action: "updated",
+      occurredAt: input.occurredAt,
+      reason,
+      before: snapshot(input.assignment),
+      after: snapshot(next),
+    },
+  };
+}

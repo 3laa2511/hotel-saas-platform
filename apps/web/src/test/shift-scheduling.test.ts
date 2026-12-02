@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cancelShiftAssignment, getEmployeePublishedShifts, publishShiftAssignments, shiftDurationMinutes,
+  cancelShiftAssignment, getEmployeePublishedShifts, publishShiftAssignments, shiftDurationMinutes, updateShiftAssignment,
   validateShiftAssignment, validateShiftTemplate,
   type ShiftAssignment, type ShiftTemplate,
 } from "@/services/shift-scheduling";
@@ -60,6 +60,17 @@ describe("shift scheduling service", () => {
     expect(result?.assignment.changeReason).toBe("Employee requested leave");
     expect(result?.event).toMatchObject({ action: "cancelled", reason: "Employee requested leave", before: { status: "draft" }, after: { status: "cancelled" } });
     expect(cancelShiftAssignment({ assignment: result!.assignment, reason: "Again", occurredAt: "later", eventId: "EV-2" })).toBeNull();
+  });
+  it("updates a shift with a reason and records before/after values", () => {
+    const next = { ...assignment, workDate: "2026-12-04" };
+    const result = updateShiftAssignment({ assignment, next, template, staff, existing: [], templates: [template], reason: "Manager adjustment", occurredAt: "2026-12-02T12:00:00.000Z", eventId: "EV-2" });
+    expect(result).toMatchObject({ assignment: { workDate: "2026-12-04", changeReason: "Manager adjustment" }, event: { action: "updated", before: { workDate: "2026-12-02" }, after: { workDate: "2026-12-04" } } });
+    expect(updateShiftAssignment({ assignment, next, template, staff, existing: [], templates: [template], reason: " ", occurredAt: "now", eventId: "EV-3" })).toBe("reason_required");
+  });
+  it("rejects an edit that conflicts with another employee shift", () => {
+    const other = { ...assignment, id: "ASG-OTHER", workDate: "2026-12-04", status: "published" as const };
+    const result = updateShiftAssignment({ assignment, next: { ...assignment, workDate: "2026-12-04" }, template, staff, existing: [other], templates: [template], reason: "Move shift", occurredAt: "now", eventId: "EV-4" });
+    expect(result).toBe("overlapping_shift");
   });
   it("publishes drafts without rewriting already published or cancelled records", () => {
     const published = { ...assignment, status: "published" as const, publishedAt: "old", updatedAt: "old" };
