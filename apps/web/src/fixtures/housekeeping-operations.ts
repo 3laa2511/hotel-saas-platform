@@ -30,6 +30,19 @@ export function canEditHousekeepingChecklist(status: HousekeepingStatus): boolea
 export function canTransitionHousekeeping(from: HousekeepingStatus, to: HousekeepingStatus): boolean {
   return HOUSEKEEPING_TRANSITIONS[from].includes(to);
 }
+/** A room is clean only when every housekeeping task for that room has passed inspection. */
+export function getRoomHousekeepingStateFromTasks(
+  tasks: readonly HousekeepingTask[],
+  roomId: string,
+): "clean" | "dirty" | "inspection" | "inProgress" | undefined {
+  const roomTasks = tasks.filter((task) => task.roomId === roomId);
+  if (roomTasks.length === 0) return undefined;
+  if (roomTasks.some((task) => task.status === "recleanRequired")) return "dirty";
+  if (roomTasks.some((task) => task.status === "inProgress")) return "inProgress";
+  if (roomTasks.some((task) => task.status === "completed" || task.status === "awaitingInspection")) return "inspection";
+  return roomTasks.every((task) => task.status === "passed") ? "clean" : "dirty";
+}
+
 export function getHousekeepingStateForTaskStatus(status: HousekeepingStatus): "clean" | "dirty" | "inspection" | "inProgress" | undefined {
   if (status === "inProgress") return "inProgress";
   if (status === "completed" || status === "awaitingInspection") return "inspection";
@@ -78,7 +91,7 @@ export function buildDepartureCleaningTasks(input: {
 export function canEmployeePerformHousekeepingAction(
   task: HousekeepingTask,
   employeeId: string,
-  action: "checklist" | "start" | "complete",
+  action: "checklist" | "start" | "complete" | "submitInspection",
   resolveAssigneeId?: (assignee: string | undefined) => string | undefined,
 ): boolean {
   if (!employeeId) return false;
@@ -86,7 +99,8 @@ export function canEmployeePerformHousekeepingAction(
   if (assignedEmployeeId !== employeeId) return false;
   if (action === "checklist") return canEditHousekeepingChecklist(task.status);
   if (action === "start") return task.status === "assigned";
-  return task.status === "inProgress" && canCompleteHousekeepingTask(task);
+  if (action === "complete") return task.status === "inProgress" && canCompleteHousekeepingTask(task);
+  return task.status === "completed";
 }
 
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {

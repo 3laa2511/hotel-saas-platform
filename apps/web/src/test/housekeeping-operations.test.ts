@@ -19,10 +19,17 @@ describe("housekeeping task and inspection workflow", () => {
     const ownInProgress = tasks[0]!;
     const completedChecklist = { ...ownInProgress, checklist: ownInProgress.checklist.map((item) => ({ ...item, done: true })) };
     expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "checklist", resolve)).toBe(true);
-    expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "complete", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction(completedChecklist, "EMP-A", "complete", resolve)).toBe(true);
     expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-B", "complete", resolve)).toBe(false);
     expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-A", "start", resolve)).toBe(true);
     expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-B", "start", resolve)).toBe(false);
+  });
+
+  it("allows an attendant to submit completed work for inspection but not approve it", () => {
+    const { tasks } = createHousekeepingFixture();
+    const resolve = (assignee: string | undefined) => assignee === "Sample Attendant A" ? "EMP-A" : "EMP-B";
+    expect(canEmployeePerformHousekeepingAction({ ...tasks[0]!, status: "completed" }, "EMP-A", "submitInspection", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction({ ...tasks[0]!, status: "awaitingInspection" }, "EMP-A", "submitInspection", resolve)).toBe(false);
   });
 
   it("does not let attendants approve inspections, request recleans, defer or refuse service", () => {
@@ -109,6 +116,18 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canTransitionHousekeeping("awaitingInspection", "passed")).toBe(true);
     expect(canTransitionHousekeeping("awaitingInspection", "recleanRequired")).toBe(true);
   });
+  it("keeps a room dirty until every housekeeping task has passed inspection", () => {
+    const { tasks } = createHousekeepingFixture();
+    const roomTasks = [
+      { ...tasks[0]!, roomId: "R-101", status: "passed" as const },
+      { ...tasks[1]!, roomId: "R-101", status: "assigned" as const },
+    ];
+    expect(getRoomHousekeepingStateFromTasks(roomTasks, "R-101")).toBe("dirty");
+    expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "passed" as const })), "R-101")).toBe("clean");
+    expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "awaitingInspection" as const })), "R-101")).toBe("inspection");
+    expect(getRoomHousekeepingStateFromTasks([], "R-101")).toBeUndefined();
+  });
+
   it("maps task transitions to housekeeping only, without changing occupancy or maintenance", () => {
     expect(getHousekeepingStateForTaskStatus("inProgress")).toBe("inProgress");
     expect(getHousekeepingStateForTaskStatus("completed")).toBe("inspection");
