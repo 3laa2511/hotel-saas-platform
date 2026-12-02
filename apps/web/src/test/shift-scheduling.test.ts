@@ -166,15 +166,15 @@ describe("attendance preview service", () => {
 describe("attendance CSV import", () => {
   it("parses the standard template and quoted CSV values", async () => {
     const { parseAttendanceCsv } = await import("@/services/attendance");
-    const parsed = parseAttendanceCsv('employee_id,assignment_id,type,local_datetime,source_event_id\\nEMP-1,ASG-1,check_in,2026-12-02T09:00,"DEVICE,001"\\n');
+    const parsed = parseAttendanceCsv('employee_id,assignment_id,type,local_datetime,source_event_id\nEMP-1,ASG-1,check_in,2026-12-02T09:00,"DEVICE,001"\n');
     expect(parsed.errors).toEqual([]);
     expect(parsed.rows[0]).toMatchObject({ employeeId: "EMP-1", sourceEventId: "DEVICE,001", rowNumber: 2 });
   });
   it("rejects missing columns, malformed quoting and invalid event types", async () => {
     const { parseAttendanceCsv } = await import("@/services/attendance");
-    expect(parseAttendanceCsv("employee_id,assignment_id\\n").errors[0]?.message).toContain("Missing required columns");
-    expect(parseAttendanceCsv('employee_id,assignment_id,type,local_datetime,source_event_id\\nEMP-1,ASG-1,check_in,2026-12-02T09:00,"OPEN').errors[0]?.message).toContain("Malformed CSV");
-    expect(parseAttendanceCsv("employee_id,assignment_id,type,local_datetime,source_event_id\\nEMP-1,ASG-1,break,2026-12-02T09:00,E-1\\n").errors[0]?.message).toContain("type must");
+    expect(parseAttendanceCsv("employee_id,assignment_id\n").errors[0]?.message).toContain("Missing required columns");
+    expect(parseAttendanceCsv('employee_id,assignment_id,type,local_datetime,source_event_id\nEMP-1,ASG-1,check_in,2026-12-02T09:00,"OPEN').errors[0]?.message).toContain("Malformed CSV");
+    expect(parseAttendanceCsv("employee_id,assignment_id,type,local_datetime,source_event_id\nEMP-1,ASG-1,break,2026-12-02T09:00,E-1\n").errors[0]?.message).toContain("type must");
   });
   it("previews exact employee and assignment matches, duplicate events and punch order", async () => {
     const { buildAttendanceCsvImportPreview } = await import("@/services/attendance");
