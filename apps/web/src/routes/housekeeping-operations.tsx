@@ -32,7 +32,7 @@ function HousekeepingOperationsPage() {
   const { getStructure, updateStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
   const roomOptions = (accommodation?.units ?? []).filter((unit) => unit.inventory === "active").map((unit) => [unit.id, unit.code] as [string, string]);
-  const housekeepingStaff = getAssignablePropertyStaff(propertyId, "PILOT-HK", staffRegistry);
+  const housekeepingStaff = getAssignablePropertyStaff(propertyId, "PILOT-HK", staffRegistry).filter((employee) => employee.role === "housekeeping");
   const [defects, setDefects] = useState<HousekeepingDefect[]>(seed.defects);
   const [selectedId, setSelectedId] = useState("HK-26001");
   const [filter, setFilter] = useState<"all" | HousekeepingStatus>("all");
@@ -152,7 +152,8 @@ function HousekeepingOperationsPage() {
       ? (ar ? "تم تحويل العيب إلى أمر صيانة مرتبط بالمهمة والغرفة. لم تُغلق مهمة التدبير تلقائيًا." : "Defect referred to a linked maintenance work order. The housekeeping task remains open.")
       : (ar ? "تم تسجيل العيب في قائمة الجهة المسؤولة بالمعاينة." : "Defect recorded in the selected department queue in preview."));
   };
-  const roomReady = selected?.status === "passed" && !defects.some((item) => item.taskId === selected.id && item.status !== "closed");
+  const selectedRoomTasks = selected?.roomId ? tasks.filter((item) => item.roomId === selected.roomId) : [];
+  const roomReady = Boolean(selected?.roomId && selectedRoomTasks.length > 0 && selectedRoomTasks.every((item) => item.status === "passed") && !defects.some((item) => item.roomId === selected.roomId && item.status !== "closed"));
 
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "تشغيل العقار" : "Property operations"} title={ar ? "تشغيل التدبير والفحص" : "Housekeeping & Inspection Operations"} subtitle={ar ? "إسناد المهام وقوائم التنظيف وفحص المشرف وإعادة العمل وبلاغات العيوب." : "Assign cleaning tasks, complete checklists, inspect rooms, request re-cleaning and report defects."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
