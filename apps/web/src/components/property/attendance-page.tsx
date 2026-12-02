@@ -41,7 +41,11 @@ export function AttendancePage() {
   const [punchType, setPunchType] = useState<AttendancePunchType>("check_in");
   const [localTime, setLocalTime] = useState(() => localDateTime(new Date()));
   const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState("");\n  const [csvName, setCsvName] = useState("");\n  const [csvRows, setCsvRows] = useState<ReturnType<typeof parseAttendanceCsv>["rows"]>([]);\n  const [csvErrors, setCsvErrors] = useState<ReturnType<typeof parseAttendanceCsv>["errors"]>([]);\n  const csvPreview: AttendanceCsvImportPreviewRow[] = useMemo(() => buildAttendanceCsvImportPreview({ rows: csvRows, assignments, templates, staff, propertyId, existing: punches, createdAt: new Date().toISOString() }), [csvRows, assignments, templates, staff, propertyId, punches]);
+  const [notice, setNotice] = useState("");
+  const [csvName, setCsvName] = useState("");
+  const [csvRows, setCsvRows] = useState<ReturnType<typeof parseAttendanceCsv>["rows"]>([]);
+  const [csvErrors, setCsvErrors] = useState<ReturnType<typeof parseAttendanceCsv>["errors"]>([]);
+  const csvPreview: AttendanceCsvImportPreviewRow[] = useMemo(() => buildAttendanceCsvImportPreview({ rows: csvRows, assignments, templates, staff, propertyId, existing: punches, createdAt: new Date().toISOString() }), [csvRows, assignments, templates, staff, propertyId, punches]);
   const range = weekRange(anchor);
   const currentEmployeeId = personal ? activeEmployeeId : undefined;
   const visibleAssignments = assignments.filter((item) => item.propertyId === propertyId && item.status === "published" &&
