@@ -1,5 +1,28 @@
-import type { FolioPayment } from "@/fixtures/folio-simulation";
+import type { FolioPayment, PaymentStatus } from "@/fixtures/folio-simulation";
 export interface CashMovementPreview { id: string; amountPiasters: number; note: string; }
+/** Snapshot of payment states at the moment a preview shift opens. */
+export function getCashierShiftPaymentStatuses(payments: readonly FolioPayment[]): Record<string, PaymentStatus> {
+  return Object.fromEntries(payments.map((payment) => [payment.id, payment.status]));
+}
+
+/** Cash refunds of payments that were already received before this shift opened. */
+export function getCashierShiftRefunds(
+  payments: readonly FolioPayment[],
+  openingPaymentStatuses: Readonly<Record<string, PaymentStatus>>,
+): CashMovementPreview[] {
+  return payments
+    .filter((payment) =>
+      payment.method === "cash" &&
+      (openingPaymentStatuses[payment.id] === "received_preview" || openingPaymentStatuses[payment.id] === "verified_preview") &&
+      payment.status === "refunded_preview"
+    )
+    .map((payment) => ({
+      id: "REFUND-" + payment.id,
+      amountPiasters: payment.amountPiasters,
+      note: payment.reason?.trim() || "Cash refund for a payment received before this shift",
+    }));
+}
+
 export interface CashierShiftTotals {
   openingFloatPiasters: number; cashReceiptsPiasters: number; cashDropsPiasters: number;
   cashPayoutsPiasters: number; cashRefundsPiasters: number; expectedClosingCashPiasters: number;
@@ -14,10 +37,12 @@ export function getCashierShiftPayments(payments: readonly FolioPayment[], openi
 /** Cash-only drawer calculation. Card, bank and wallet tender never enters the drawer. */
 export function calculateCashierShiftTotals(input: {
   openingFloatPiasters: number; payments: readonly FolioPayment[]; cashDrops: readonly CashMovementPreview[];
-  cashPayouts?: readonly CashMovementPreview[]; countedClosingCashPiasters?: number | null;
+  cashPayouts?: readonly CashMovementPreview[]; cashRefunds?: readonly CashMovementPreview[]; countedClosingCashPiasters?: number | null;
 }): CashierShiftTotals {
   const cashReceiptsPiasters = input.payments.filter((p) => p.method === "cash" && (p.status === "received_preview" || p.status === "refunded_preview")).reduce((sum, p) => sum + p.amountPiasters, 0);
-  const cashRefundsPiasters = input.payments.filter((p) => p.method === "cash" && p.status === "refunded_preview").reduce((sum, p) => sum + p.amountPiasters, 0);
+  const paymentRefundsPiasters = input.payments.filter((p) => p.method === "cash" && p.status === "refunded_preview").reduce((sum, p) => sum + p.amountPiasters, 0);
+  const shiftRefundsPiasters = (input.cashRefunds ?? []).reduce((sum, item) => sum + item.amountPiasters, 0);
+  const cashRefundsPiasters = paymentRefundsPiasters + shiftRefundsPiasters;
   const cashDropsPiasters = input.cashDrops.reduce((sum, item) => sum + item.amountPiasters, 0);
   const cashPayoutsPiasters = (input.cashPayouts ?? []).reduce((sum, item) => sum + item.amountPiasters, 0);
   const expectedClosingCashPiasters = input.openingFloatPiasters + cashReceiptsPiasters - cashDropsPiasters - cashPayoutsPiasters - cashRefundsPiasters;

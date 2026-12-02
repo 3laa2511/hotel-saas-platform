@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCashierShiftTotals, getCashierShiftPayments, parseEgpToPiasters, validateCashDrop, validateShiftClose } from "@/fixtures/cashier-shift-simulation";
+import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, parseEgpToPiasters, validateCashDrop, validateShiftClose } from "@/fixtures/cashier-shift-simulation";
 import { sampleFolioRecords } from "@/fixtures/folio-simulation";
 
 describe("cashier shift preview", () => {
@@ -14,6 +14,27 @@ describe("cashier shift preview", () => {
     const afterOpening = { ...payments[0]!, id: "PAY-AFTER-OPEN", amountPiasters: 12500 };
     expect(getCashierShiftPayments([...payments, afterOpening], openingIds)).toEqual([afterOpening]);
     expect(getCashierShiftPayments(payments, openingIds)).toEqual([]);
+  });
+  it("records a cash refund during the shift even when the original payment predates opening", () => {
+    const original = sampleFolioRecords[0]!.payments[0]!;
+    const openingStatuses = getCashierShiftPaymentStatuses([original]);
+    const refunded = { ...original, status: "refunded_preview" as const, reason: "Guest cancellation" };
+    const refunds = getCashierShiftRefunds([refunded], openingStatuses);
+    expect(refunds).toEqual([{ id: "REFUND-" + original.id, amountPiasters: original.amountPiasters, note: "Guest cancellation" }]);
+    const totals = calculateCashierShiftTotals({
+      openingFloatPiasters: 400000,
+      payments: getCashierShiftPayments([refunded], [original.id]),
+      cashDrops: [],
+      cashRefunds: refunds,
+    });
+    expect(totals.cashReceiptsPiasters).toBe(0);
+    expect(totals.cashRefundsPiasters).toBe(300000);
+    expect(totals.expectedClosingCashPiasters).toBe(100000);
+  });
+  it("does not treat payments already refunded at opening as new shift refunds", () => {
+    const refunded = { ...sampleFolioRecords[0]!.payments[0]!, status: "refunded_preview" as const };
+    const openingStatuses = getCashierShiftPaymentStatuses([refunded]);
+    expect(getCashierShiftRefunds([refunded], openingStatuses)).toEqual([]);
   });
   it("keeps card and bank transfers out of physical drawer cash", () => {
     const payments = sampleFolioRecords.flatMap((folio) => folio.payments);

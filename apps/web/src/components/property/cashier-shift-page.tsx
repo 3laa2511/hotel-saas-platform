@@ -4,7 +4,7 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateCashierShiftTotals, getCashierShiftPayments, validateCashDrop, validateShiftClose, type CashMovementPreview } from "@/services/cashier-shifts";
+import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, validateCashDrop, validateShiftClose, type CashMovementPreview, type PaymentStatus } from "@/services/cashier-shifts";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { getFolioPaymentsForProperty } from "@/services/folios";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
@@ -32,13 +32,14 @@ export function CashierShiftPage() {
   const [cashPayouts, setCashPayouts] = useState<CashMovementPreview[]>([]);
   const [opened, setOpened] = useState(false);
   const [openingPaymentIds, setOpeningPaymentIds] = useState<string[]>([]);
+  const [openingPaymentStatuses, setOpeningPaymentStatuses] = useState<Record<string, PaymentStatus>>({});
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const propertyFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId), [folios, propertyId]);
   const folioCurrencyMismatch = propertyFolios.some((folio) => folio.currency !== currency);
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
   useEffect(() => {
-    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setCashDrops([]); setCashPayouts([]);
+    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setCashDrops([]); setCashPayouts([]);
     setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit");
     setPayoutAmount(""); setPayoutReason(""); setVarianceReason(""); setHandoverNote("");
     setNotice(null);
@@ -50,7 +51,8 @@ export function CashierShiftPage() {
   const totals = calculateCashierShiftTotals({
     openingFloatPiasters: opened && openingPiasters !== null ? openingPiasters : 0,
     payments: opened ? getCashierShiftPayments(payments, openingPaymentIds) : [], cashDrops: opened ? cashDrops : [],
-    cashPayouts: opened ? cashPayouts : [], countedClosingCashPiasters: countedPiasters,
+    cashPayouts: opened ? cashPayouts : [], cashRefunds: opened ? getCashierShiftRefunds(payments, openingPaymentStatuses) : [],
+    countedClosingCashPiasters: countedPiasters,
   });
   const availableCash = totals.expectedClosingCashPiasters;
   const dropError = dropAmount.trim() ? validateCashDrop({ amountPiasters: dropPiasters, availableCashPiasters: availableCash }) : null;
@@ -60,10 +62,12 @@ export function CashierShiftPage() {
   const pendingDraft = Boolean(dropAmount.trim() || payoutAmount.trim());
   const closeError = closeValidation ?? dropError ?? payoutError ?? (pendingDraft ? "pending_movement" : null) ?? (variance !== 0 && !varianceReason.trim() ? "variance_reason_required" : null);
   const money = (value: number) => formatMinorUnits(value, currency, locale);
+  const cashRefundMovements = useMemo(() => opened ? getCashierShiftRefunds(payments, openingPaymentStatuses) : [], [opened, payments, openingPaymentStatuses]);
   const movements = useMemo(() => [
     ...cashDrops.map((item) => ({ ...item, direction: "drop" as const })),
     ...cashPayouts.map((item) => ({ ...item, direction: "payout" as const })),
-  ], [cashDrops, cashPayouts]);
+    ...cashRefundMovements.map((item) => ({ ...item, direction: "refund" as const })),
+  ], [cashDrops, cashPayouts, cashRefundMovements]);
 
   if (!canAccess("folios")) return <div className="panel p-6"><PermissionDenied /></div>;
   if (!["property", "company"].includes(workspace)) return <div className="panel p-6">{ar ? "اختر مساحة الفندق أو الإدارة المركزية وحدد الفندق لمراجعة وردية الخزينة." : "Select the property or company workspace and an active property to review the cashier shift."}</div>;
@@ -73,6 +77,7 @@ export function CashierShiftPage() {
     if (folioCurrencyMismatch) { setNotice(ar ? "توجد فواتير بعملة مختلفة عن عملة العقار الحالية؛ تم إيقاف فتح الوردية حتى مراجعة الأرصدة." : "Some folios use a different currency from the current property currency. Shift opening is blocked until balances are reviewed."); return; }
     if (openingPiasters === null || openingPiasters < 0) { setNotice(ar ? "أدخل رصيدًا افتتاحيًا صحيحًا." : "Enter a valid opening float."); return; }
     setOpeningPaymentIds(payments.map((payment) => payment.id));
+    setOpeningPaymentStatuses(getCashierShiftPaymentStatuses(payments));
     setOpened(true); setClosed(false); setNotice(ar ? "تم فتح الوردية في المعاينة فقط؛ ستُحسب الدفعات الجديدة بعد الفتح فقط." : "Preview shift opened; only payments added after opening will be counted.");
   }
   function addDrop() {
@@ -90,7 +95,7 @@ export function CashierShiftPage() {
     setClosed(true); setNotice(ar ? "تم إغلاق الوردية في المعاينة فقط." : "Shift closed in preview only.");
   }
   function startNextShift() {
-    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
+    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
     setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
     setNotice(ar ? "تم تجهيز معاينة وردية جديدة." : "A new preview shift is ready.");
@@ -123,7 +128,7 @@ export function CashierShiftPage() {
         {closeError && <p className="text-xs text-destructive">{closeError === "variance_reason_required" ? (ar ? "سبب فرق الجرد مطلوب." : "A variance explanation is required.") : closeError === "pending_movement" ? (ar ? "أضف أو امسح الحركة النقدية غير المسجلة قبل الإغلاق." : "Add or clear the unposted cash movement before closing.") : ar ? "أكمل فتح الوردية والجرد والحركات النقدية أولًا." : "Complete shift opening, count and cash movements first."}</p>}
       </article>
     </section>
-    <section className="panel space-y-3 p-5"><h2 className="font-semibold">{ar ? "سجل الحركات النقدية" : "Cash movement log"}</h2>{movements.length ? <div className="divide-y">{movements.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.direction === "drop" ? (ar ? "توريد للخزنة" : "Safe deposit") : (ar ? "صرف نقدي" : "Cash payout")}</p><p className="text-xs text-muted-foreground">{item.note} · {item.id}</p></div><strong>{money(item.amountPiasters)}</strong></div>)}</div> : <p className="text-sm text-muted-foreground">{ar ? "لا توجد حركات مسجلة في هذه الوردية بعد." : "No movements have been recorded for this shift yet."}</p>}{notice && <p role="status" className="rounded-lg bg-muted p-3 text-sm">{notice}</p>}<p className="text-xs text-muted-foreground">{ar ? "ملاحظة التسليم:" : "Handover note:"} {handoverNote || (ar ? "لا توجد." : "None.")}</p></section>
+    <section className="panel space-y-3 p-5"><h2 className="font-semibold">{ar ? "سجل الحركات النقدية" : "Cash movement log"}</h2>{movements.length ? <div className="divide-y">{movements.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.direction === "drop" ? (ar ? "توريد للخزنة" : "Safe deposit") : item.direction === "refund" ? (ar ? "استرداد نقدي" : "Cash refund") : (ar ? "صرف نقدي" : "Cash payout")}</p><p className="text-xs text-muted-foreground">{item.note} · {item.id}</p></div><strong>{money(item.amountPiasters)}</strong></div>)}</div> : <p className="text-sm text-muted-foreground">{ar ? "لا توجد حركات مسجلة في هذه الوردية بعد." : "No movements have been recorded for this shift yet."}</p>}{notice && <p role="status" className="rounded-lg bg-muted p-3 text-sm">{notice}</p>}<p className="text-xs text-muted-foreground">{ar ? "ملاحظة التسليم:" : "Handover note:"} {handoverNote || (ar ? "لا توجد." : "None.")}</p></section>
     <section className="grid gap-3 sm:grid-cols-3"><Info title={ar ? "نقدي" : "Cash"} body={ar ? "يدخل الدرج عند الاستلام، وتخصم الاستردادات النقدية." : "Adds to drawer on receipt; cash refunds reduce it."} /><Info title={ar ? "بطاقة POS" : "POS card"} body={ar ? "لا تدخل درج النقدية." : "Excluded from physical drawer cash."} /><Info title={ar ? "تحويل / محفظة" : "Transfer / wallet"} body={ar ? "لا تدخل الدرج؛ تبقى معلقة حتى التحقق." : "Never enters the drawer; pending until verified."} /></section>
     <p className="text-xs text-muted-foreground">{ar ? "وردية تجريبية فقط. الإغلاق الحقيقي يحتاج ربط كل حركة نقدية بالمستخدم والدرج والحساب وسجل تدقيق خادمي." : "Preview only. A real close must link each movement to the cashier, drawer, folio and server-side audit trail."}</p>
   </main>;
