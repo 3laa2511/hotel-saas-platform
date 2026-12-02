@@ -237,9 +237,9 @@ export function reservationUsesRoomDuring(input: {
   departure: string;
 }): boolean {
   if (!datesOverlap(input.arrival, input.departure, input.reservation.arrival, input.reservation.departure)) return false;
-  const assignments = input.reservation.roomAssignmentHistory?.length
+  const assignments: readonly RoomAssignmentPeriod[] = input.reservation.roomAssignmentHistory?.length
     ? input.reservation.roomAssignmentHistory
-    : input.reservation.roomIds.map((physicalUnitId) => ({ physicalUnitId, fromDate: input.reservation.arrival }));
+    : input.reservation.roomIds.map((physicalUnitId): RoomAssignmentPeriod => ({ physicalUnitId, fromDate: input.reservation.arrival }));
   return assignments.some((period) => {
     if (period.physicalUnitId !== input.roomId) return false;
     const assignmentStart = period.fromDate > input.reservation.arrival ? period.fromDate : input.reservation.arrival;
