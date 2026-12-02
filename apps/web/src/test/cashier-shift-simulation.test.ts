@@ -17,7 +17,7 @@ describe("cashier shift preview", () => {
   it("subtracts deposits, cash payouts and cash refunds from expected drawer cash", () => {
     const payment = sampleFolioRecords[0]!.payments[0]!;
     const totals = calculateCashierShiftTotals({
-      openingFloatPiasters: 100000, payments: [payment, { ...payment, id: "R", status: "refunded_preview" }],
+      openingFloatPiasters: 100000, payments: [{ ...payment, status: "refunded_preview" }],
       cashDrops: [{ id: "D", amountPiasters: 50000, note: "Safe" }],
       cashPayouts: [{ id: "P", amountPiasters: 25000, note: "Petty cash" }],
     });
