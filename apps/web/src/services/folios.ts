@@ -34,6 +34,17 @@ export function synchronizeFolioWithReservation(
 
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
 export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments">): FolioTotals { return calculateTotals(folio.charges, folio.payments); }
+export type FolioPaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
+/** Derives the reservation-facing payment state from its folio, never from a separate editable flag. */
+export function getFolioPaymentState(folio: Pick<FolioRecord, "charges" | "payments">): FolioPaymentState {
+ const totals = getFolioTotals(folio);
+ if (totals.chargesPiasters <= 0) return "notApplicable";
+ if (totals.collectedPiasters >= totals.chargesPiasters) return "paid";
+ if (totals.collectedPiasters > 0) return "partial";
+ if (totals.refundedPiasters > 0) return "refunded";
+ return "unpaid";
+}
+
 export type FolioPaymentDraftResult = { ok: true; payment: FolioPayment } | { ok: false; reason: "invalid_amount" | "exceeds_available" | "payer_required" | "reference_required" };
 export function buildFolioPaymentDraft(input: { folio: Pick<FolioRecord, "guestName" | "payments">; id: string; method: PaymentMethod; amountPiasters: number; availablePiasters: number; payerType: PayerType; payerName: string; reference?: string }): FolioPaymentDraftResult {
  const validation = validatePaymentPreview({ amountPiasters: input.amountPiasters, availablePiasters: input.availablePiasters, payerType: input.payerType, payerName: input.payerName });

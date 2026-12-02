@@ -3,7 +3,7 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
 
 describe("guest folio calculations", () => {
 
@@ -43,6 +43,14 @@ describe("guest folio calculations", () => {
       chargesPiasters: 870000, collectedPiasters: 500000, pendingPiasters: 0,
       balanceDuePiasters: 370000, unallocatedPiasters: 370000,
     });
+  });
+  it("derives the reservation payment state from the folio ledger", () => {
+    const sample = sampleFolioRecords[0]!;
+    expect(getFolioPaymentState(sample)).toBe("partial");
+    expect(getFolioPaymentState({ charges: [], payments: [] })).toBe("notApplicable");
+    expect(getFolioPaymentState({ charges: sample.charges, payments: [{ ...sample.payments[0]!, amountPiasters: 870000 }] })).toBe("paid");
+    expect(getFolioPaymentState({ charges: sample.charges, payments: [{ ...sample.payments[0]!, status: "refunded_preview" }] })).toBe("refunded");
+    expect(getFolioPaymentState(sampleFolioRecords[1]!)).toBe("unpaid");
   });
   it("does not treat bank transfer or local wallet as collected before verification", () => {
     expect(getPaymentPreviewStatus("bank_transfer")).toBe("pending_verification");
