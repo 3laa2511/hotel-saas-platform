@@ -153,7 +153,7 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
     ...input.maintenanceOrders.filter((order) => order.originGuestServiceRequestId && order.assignedEmployeeId).map((order) => order.originGuestServiceRequestId!),
   ]);
   const guestRequests = (input.guestServiceRequests ?? [])
-    .filter((request) => !assignedLinkedRequestIds.has(request.id))
+    .filter((request) => request.propertyId === input.propertyId && !assignedLinkedRequestIds.has(request.id))
     .map((request): StaffWorkTask => ({
     id: "SOURCE-GS-" + request.id,
     propertyId: request.propertyId,
@@ -175,7 +175,9 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
       at: createdAt([event]),
     })),
   }));
-  const complaints = (input.guestComplaints ?? []).map((complaint): StaffWorkTask => ({
+  const complaints = (input.guestComplaints ?? [])
+    .filter((complaint) => complaint.propertyId === input.propertyId)
+    .map((complaint): StaffWorkTask => ({
     id: "SOURCE-GC-" + complaint.id,
     propertyId: complaint.propertyId,
     source: "guestRequest",

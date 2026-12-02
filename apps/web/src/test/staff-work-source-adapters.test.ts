@@ -57,6 +57,20 @@ describe("operational source records in the unified staff inbox", () => {
     expect(built.task).toMatchObject({ status: "reported" });
     expect(built.task.assignedEmployeeId).toBeUndefined();
   });
+
+  it("excludes guest requests and complaints owned by another property", () => {
+    const guestRequest = createGuestServiceFixture()[0]!;
+    const complaint = createGuestComplaintFixture()[0]!;
+    const projected = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID,
+      housekeepingTasks: [],
+      maintenanceOrders: [],
+      guestServiceRequests: [{ ...guestRequest, propertyId: "another-property" }],
+      guestComplaints: [{ ...complaint, propertyId: "another-property" }],
+    });
+    expect(projected).toEqual([]);
+  });
+
   it("keeps source records isolated to their owning property", () => {
     expect(createOperationalStaffTaskProjections({
       propertyId: "another-property",
