@@ -203,3 +203,124 @@ export function updateShiftAssignment(input: {
     },
   };
 }
+
+
+export type ShiftSwapStatus = "pending_target" | "pending_manager" | "approved" | "declined_by_target" | "rejected_by_manager";
+export interface ShiftSwapRequest {
+  id: string;
+  propertyId: string;
+  departmentId: PropertyStaffMember["departmentId"];
+  requesterEmployeeId: string;
+  requesterAssignmentId: string;
+  targetEmployeeId: string;
+  targetAssignmentId: string;
+  status: ShiftSwapStatus;
+  createdAt: string;
+  updatedAt: string;
+  reason: string;
+  targetResponseAt?: string;
+  managerResponseAt?: string;
+  managerReason?: string;
+}
+export type ShiftSwapError =
+  | "reason_required" | "request_not_found" | "request_not_pending_target"
+  | "request_not_pending_manager" | "actor_not_target" | "scope_mismatch"
+  | "assignment_not_found" | "assignment_not_published" | "same_employee"
+  | "employee_not_eligible" | "overlapping_shift" | "duplicate_assignment";
+
+export function createShiftSwapRequest(input: {
+  requestId: string;
+  requesterAssignment: ShiftAssignment | undefined;
+  targetAssignment: ShiftAssignment | undefined;
+  requesterStaff: PropertyStaffMember | undefined;
+  targetStaff: PropertyStaffMember | undefined;
+  reason: string;
+  occurredAt: string;
+}): ShiftSwapRequest | ShiftSwapError {
+  const reason = input.reason.trim();
+  if (!reason) return "reason_required";
+  const { requesterAssignment: own, targetAssignment: theirs, requesterStaff, targetStaff } = input;
+  if (!own || !theirs) return "assignment_not_found";
+  if (own.status !== "published" || theirs.status !== "published") return "assignment_not_published";
+  if (own.employeeId === theirs.employeeId) return "same_employee";
+  if (own.propertyId !== theirs.propertyId || own.departmentId !== theirs.departmentId ||
+      own.employeeId !== requesterStaff?.employeeId || theirs.employeeId !== targetStaff?.employeeId ||
+      requesterStaff?.propertyId !== own.propertyId || targetStaff?.propertyId !== own.propertyId ||
+      requesterStaff.departmentId !== own.departmentId || targetStaff.departmentId !== own.departmentId) return "scope_mismatch";
+  if (requesterStaff.employmentStatus !== "active" || requesterStaff.accountStatus !== "active" ||
+      targetStaff.employmentStatus !== "active" || targetStaff.accountStatus !== "active") return "employee_not_eligible";
+  return {
+    id: input.requestId, propertyId: own.propertyId, departmentId: own.departmentId,
+    requesterEmployeeId: own.employeeId, requesterAssignmentId: own.id,
+    targetEmployeeId: theirs.employeeId, targetAssignmentId: theirs.id,
+    status: "pending_target", createdAt: input.occurredAt, updatedAt: input.occurredAt, reason,
+  };
+}
+
+export function respondToShiftSwapRequest(input: {
+  request: ShiftSwapRequest | undefined;
+  actorEmployeeId: string;
+  accept: boolean;
+  occurredAt: string;
+}): ShiftSwapRequest | ShiftSwapError {
+  const request = input.request;
+  if (!request) return "request_not_found";
+  if (request.status !== "pending_target") return "request_not_pending_target";
+  if (request.targetEmployeeId !== input.actorEmployeeId) return "actor_not_target";
+  return {
+    ...request,
+    status: input.accept ? "pending_manager" : "declined_by_target",
+    targetResponseAt: input.occurredAt,
+    updatedAt: input.occurredAt,
+  };
+}
+
+export function reviewShiftSwapRequest(input: {
+  request: ShiftSwapRequest | undefined;
+  assignments: readonly ShiftAssignment[];
+  templates: readonly ShiftTemplate[];
+  staff: readonly PropertyStaffMember[];
+  managerPropertyId: string;
+  approve: boolean;
+  reason: string;
+  occurredAt: string;
+}): { request: ShiftSwapRequest; assignments: ShiftAssignment[] } | ShiftSwapError {
+  const request = input.request;
+  if (!request) return "request_not_found";
+  if (request.status !== "pending_manager") return "request_not_pending_manager";
+  if (request.propertyId !== input.managerPropertyId) return "scope_mismatch";
+  const managerReason = input.reason.trim();
+  if (!managerReason) return "reason_required";
+  if (!input.approve) return {
+    request: { ...request, status: "rejected_by_manager", managerReason, managerResponseAt: input.occurredAt, updatedAt: input.occurredAt },
+    assignments: [...input.assignments],
+  };
+  const own = input.assignments.find((item) => item.id === request.requesterAssignmentId);
+  const theirs = input.assignments.find((item) => item.id === request.targetAssignmentId);
+  if (!own || !theirs) return "assignment_not_found";
+  if (own.status !== "published" || theirs.status !== "published") return "assignment_not_published";
+  if (own.propertyId !== request.propertyId || theirs.propertyId !== request.propertyId ||
+      own.departmentId !== request.departmentId || theirs.departmentId !== request.departmentId ||
+      own.employeeId !== request.requesterEmployeeId || theirs.employeeId !== request.targetEmployeeId) return "scope_mismatch";
+  const requesterStaff = input.staff.find((item) => item.employeeId === request.requesterEmployeeId);
+  const targetStaff = input.staff.find((item) => item.employeeId === request.targetEmployeeId);
+  if (!requesterStaff || !targetStaff || requesterStaff.employmentStatus !== "active" || requesterStaff.accountStatus !== "active" ||
+      targetStaff.employmentStatus !== "active" || targetStaff.accountStatus !== "active") return "employee_not_eligible";
+  const swappedOwn = { ...own, employeeId: request.targetEmployeeId, updatedAt: input.occurredAt, changeReason: managerReason };
+  const swappedTheirs = { ...theirs, employeeId: request.requesterEmployeeId, updatedAt: input.occurredAt, changeReason: managerReason };
+  const remaining = input.assignments.filter((item) => item.id !== own.id && item.id !== theirs.id);
+  const ownTemplate = input.templates.find((item) => item.id === own.templateId);
+  const theirTemplate = input.templates.find((item) => item.id === theirs.templateId);
+  const ownValidation = validateShiftAssignment({
+    assignment: swappedOwn, template: ownTemplate, staff: targetStaff, existing: [...remaining, swappedTheirs], templates: input.templates,
+  });
+  if (ownValidation) return ownValidation;
+  const theirValidation = validateShiftAssignment({
+    assignment: swappedTheirs, template: theirTemplate, staff: requesterStaff, existing: [...remaining, swappedOwn], templates: input.templates,
+  });
+  if (theirValidation) return theirValidation;
+  return {
+    request: { ...request, status: "approved", managerReason, managerResponseAt: input.occurredAt, updatedAt: input.occurredAt },
+    assignments: input.assignments.map((item) => item.id === own.id ? swappedOwn : item.id === theirs.id ? swappedTheirs : item),
+  };
+}
