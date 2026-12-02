@@ -21,7 +21,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { createEmptyFolioForReservation } from "@/services/folios";
+import { createEmptyFolioForReservation, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -172,19 +172,13 @@ function StayOperationsPage() {
     const stayDatesChanged = Boolean(current && (patch.arrival !== undefined || patch.departure !== undefined));
     const guestNameChanged = patch.guestName !== undefined && patch.guestName !== current?.guestName;
     setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: "EV-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
-    if (stayDatesChanged || guestNameChanged) {
-      setFolios((items) => items.map((folio) => {
-        if (folio.propertyId !== propertyId || folio.reservationId !== id) return folio;
-        return {
-          ...folio,
-          ...(stayDatesChanged && nextArrival && nextDeparture ? { stayDates: nextArrival + " → " + nextDeparture } : {}),
-          ...(guestNameChanged && patch.guestName ? { guestName: patch.guestName } : {}),
-          events: [...folio.events, {
-            id: "FE-" + (folio.events.length + 1),
-            at: new Date().toISOString(),
-            action: stayDatesChanged ? "Stay dates synchronized from reservation" : "Guest name synchronized from reservation",
-          }],
-        };
+    if ((stayDatesChanged || guestNameChanged) && nextArrival && nextDeparture && (patch.guestName ?? current?.guestName)) {
+      setFolios((items) => synchronizeFolioWithReservation(items, {
+        propertyId,
+        reservationId: id,
+        guestName: patch.guestName ?? current!.guestName,
+        arrival: nextArrival,
+        departure: nextDeparture,
       }));
     }
   };

@@ -3,9 +3,33 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getPropertyFolios, transitionFolioPayment } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
 
 describe("guest folio calculations", () => {
+
+  it("synchronizes reservation identity and stay dates to only its property folio", () => {
+    const source = [
+      ...sampleFolioRecords,
+      { ...sampleFolioRecords[0]!, propertyId: "OTHER-PROPERTY", guestName: "Other property guest" },
+    ];
+    const updated = synchronizeFolioWithReservation(source, {
+      propertyId: "demo-pilot-property",
+      reservationId: "RSV-26001",
+      guestName: "Updated Guest",
+      arrival: "2026-12-02",
+      departure: "2026-12-05",
+      at: "2026-12-02T12:00:00.000Z",
+    });
+    expect(updated[0]).toMatchObject({ guestName: "Updated Guest", stayDates: "2026-12-02 → 2026-12-05" });
+    expect(updated[0]?.charges).toEqual(source[0]?.charges);
+    expect(updated[0]?.payments).toEqual(source[0]?.payments);
+    expect(updated[0]?.events.at(-1)?.action).toBe("Guest name and stay dates synchronized from reservation");
+    expect(updated[3]).toEqual(source[3]);
+    expect(synchronizeFolioWithReservation(updated, {
+      propertyId: "demo-pilot-property", reservationId: "RSV-26001",
+      guestName: "Updated Guest", arrival: "2026-12-02", departure: "2026-12-05",
+    })).toBe(updated);
+  });
 
   it("opens an empty folio linked to a reservation without inventing charges or payments", () => {
     const folio = createEmptyFolioForReservation({ propertyId: "PROP-001", currency: "EGP", reservationId: "RSV-NEW", guestName: "Preview Guest", arrival: "2026-12-10", departure: "2026-12-12" });

@@ -3,6 +3,35 @@ import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
 export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
+/** Keep the linked folio's guest and stay labels aligned with a reservation without changing financial entries. */
+export function synchronizeFolioWithReservation(
+  folios: readonly FolioRecord[],
+  input: { propertyId: string; reservationId: string; guestName: string; arrival: string; departure: string; at?: string },
+): FolioRecord[] {
+  const stayDates = input.arrival + " → " + input.departure;
+  let changed = false;
+  const next = folios.map((folio) => {
+    if (folio.propertyId !== input.propertyId || folio.reservationId !== input.reservationId) return folio;
+    const guestChanged = folio.guestName !== input.guestName;
+    const datesChanged = folio.stayDates !== stayDates;
+    if (!guestChanged && !datesChanged) return folio;
+    changed = true;
+    return {
+      ...folio,
+      guestName: input.guestName,
+      stayDates,
+      events: [...folio.events, {
+        id: "FE-" + (folio.events.length + 1),
+        at: input.at ?? new Date().toISOString(),
+        action: guestChanged && datesChanged
+          ? "Guest name and stay dates synchronized from reservation"
+          : datesChanged ? "Stay dates synchronized from reservation" : "Guest name synchronized from reservation",
+      }],
+    };
+  });
+  return changed ? next : folios as FolioRecord[];
+}
+
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
 export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments">): FolioTotals { return calculateTotals(folio.charges, folio.payments); }
 export type FolioPaymentDraftResult = { ok: true; payment: FolioPayment } | { ok: false; reason: "invalid_amount" | "exceeds_available" | "payer_required" | "reference_required" };
