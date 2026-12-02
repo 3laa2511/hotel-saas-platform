@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, useState, type Dispatch, type React
 import { useWorkspace } from "@/providers/workspace-provider";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
-import type { VerificationRound } from "@/fixtures/physical-inventory";
+import type { VerificationRound } from "@/services/physical-inventory";
 import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 

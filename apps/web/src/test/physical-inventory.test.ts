@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canApproveRound, canSubmitRound, initialVerificationRound, inventoryCatalogue, observationNeedsFollowUp, roomVerificationGate, validateObservation } from "@/fixtures/physical-inventory";
+import { canApproveRound, canSubmitRound, initialVerificationRound, inventoryCatalogue, observationNeedsFollowUp, roomVerificationGate, validateObservation } from "@/services/physical-inventory";
 
 describe("physical room inventory and condition verification", () => {
  it("keeps inventory ownership in the canonical domain", () => {

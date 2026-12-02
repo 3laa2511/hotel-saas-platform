@@ -3,7 +3,7 @@ import { AlertTriangle, ClipboardCheck, History, ShieldCheck } from "lucide-reac
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { inventoryCatalogue, canSubmitRound, canApproveRound, roomVerificationGate, validateObservation, observationNeedsFollowUp, ownerLabel, type Observation, type InventoryObservation, type ConditionGrade, type FindingSeverity } from "@/fixtures/physical-inventory";
+import { inventoryCatalogue, canSubmitRound, canApproveRound, roomVerificationGate, validateObservation, observationNeedsFollowUp, ownerLabel, type Observation, type InventoryObservation, type ConditionGrade, type FindingSeverity } from "@/services/physical-inventory";
 
 const outcomeOptions: InventoryObservation[] = ["present","absent","damaged","inaccessible","unsafe","not_applicable","unable_to_verify","additional"];
 const conditionOptions: ConditionGrade[] = ["good","normal_wear","cosmetic_defect","functional_defect","damaged","hygiene_concern","potential_hazard","unusable","unable_to_assess","not_applicable"];
