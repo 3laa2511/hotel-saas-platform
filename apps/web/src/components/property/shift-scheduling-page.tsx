@@ -207,7 +207,7 @@ export function ShiftSchedulingPage() {
     setSwapRequests((items) => items.map((item) => item.id === requestId ? result.request : item));
     setSwapHistory((items) => [createShiftSwapAuditEvent({
       eventId: "SWAP-EVT-" + Date.now(), request: result.request, action: approve ? "approved" : "rejected",
-      occurredAt, actorEmployeeId: activeEmployeeId || undefined, reason: managerSwapReason,
+      occurredAt, ...(activeEmployeeId ? { actorEmployeeId: activeEmployeeId } : {}), reason: managerSwapReason,
       ...(approve ? {
         before: { requesterEmployeeId: beforeAssignments.find((item) => item.id === request.requesterAssignmentId)!.employeeId, targetEmployeeId: beforeAssignments.find((item) => item.id === request.targetAssignmentId)!.employeeId },
         after: { requesterEmployeeId: afterAssignments.find((item) => item.id === request.requesterAssignmentId)!.employeeId, targetEmployeeId: afterAssignments.find((item) => item.id === request.targetAssignmentId)!.employeeId },
