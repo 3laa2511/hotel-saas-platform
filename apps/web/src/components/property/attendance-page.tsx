@@ -118,8 +118,8 @@ export function AttendancePage() {
       <div><h2 className="font-semibold">{ar ? "استيراد الحضور من CSV" : "Import attendance from CSV"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "استخدم القالب القياسي. يجب تحديد رقم الموظف والوردية بدقة؛ لا يتم تخمين الورديات." : "Use the standard template. Employee and shift IDs must match exactly; shifts are never guessed."}</p></div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => {
-          const csv = "employee_id,assignment_id,type,local_datetime,source_event_id\\n";
-          const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+          const csv = "employee_id,assignment_id,type,local_datetime,source_event_id\n";
+          const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
           const link = document.createElement("a"); link.href = url; link.download = "attendance-import-template.csv"; link.click(); URL.revokeObjectURL(url);
         }}>{ar ? "تحميل قالب CSV" : "Download CSV template"}</Button>
         <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">{ar ? "اختيار ملف CSV" : "Choose CSV file"}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (event) => {
