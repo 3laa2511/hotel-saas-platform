@@ -6,11 +6,13 @@
  */
 export {
   canCompleteHousekeepingTask,
+  canEmployeePerformHousekeepingAction,
   canEditHousekeepingChecklist,
   buildDepartureCleaningTasks,
   canTransitionHousekeeping,
   createHousekeepingFixture,
   getHousekeepingStateForTaskStatus,
+  getRoomHousekeepingStateFromTasks,
   filterHousekeepingTasksForEmployee,
   HOUSEKEEPING_TRANSITIONS,
 } from "@/fixtures/housekeeping-operations";
