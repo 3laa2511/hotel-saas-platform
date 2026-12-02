@@ -56,7 +56,7 @@ export function transitionFolioPayment(input: { payment: FolioPayment; action: "
  if (input.action === "verify") return canVerifyTransfer(input.payment) ? { ...input.payment, status: "verified_preview" } : null;
  if (!reason) return null;
  if (input.action === "refund") return input.payment.status === "received_preview" || input.payment.status === "verified_preview" ? { ...input.payment, status: "refunded_preview", reason } : null;
- if (input.payment.status === "voided_preview" || input.payment.status === "refunded_preview") return null;
+ if (input.payment.status !== "pending_verification") return null;
  return { ...input.payment, status: "voided_preview", reason };
 }
 

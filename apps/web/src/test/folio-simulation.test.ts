@@ -200,6 +200,8 @@ describe("folio service boundary", () => {
   const received=sampleFolioRecords[0]!.payments[0]!;
   expect(transitionFolioPayment({payment:received,action:"refund",reason:"Guest refund"})).toMatchObject({status:"refunded_preview",reason:"Guest refund"});
   expect(transitionFolioPayment({payment:received,action:"void"})).toBeNull();
+  expect(transitionFolioPayment({payment:received,action:"void",reason:"Incorrect cash entry"})).toBeNull();
+  expect(transitionFolioPayment({payment:pending,action:"void",reason:"Duplicate transfer reference"})).toMatchObject({status:"voided_preview",reason:"Duplicate transfer reference"});
  });
 });
 
