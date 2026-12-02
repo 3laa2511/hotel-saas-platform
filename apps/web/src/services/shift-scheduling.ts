@@ -355,7 +355,7 @@ export function createShiftSwapAuditEvent(input: {
     id: input.eventId,
     requestId: input.request.id,
     propertyId: input.request.propertyId,
-    actorEmployeeId: input.actorEmployeeId,
+    ...(input.actorEmployeeId ? { actorEmployeeId: input.actorEmployeeId } : {}),
     action: input.action,
     occurredAt: input.occurredAt,
     reason: input.reason.trim(),
