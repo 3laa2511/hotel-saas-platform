@@ -21,7 +21,7 @@ export function StaffWorkPreviewProvider({ children }: { children: ReactNode }) 
   const [activeEmployeeId, setActiveEmployeeId] = useState("");
   const { propertyId } = useWorkspace();
   const people = usePeopleAccessPreview();
-  const staff = useMemo(() => buildPropertyStaffRegistry(people), [people.employees, people.accounts, people.assignments]);
+  const staff = useMemo(() => buildPropertyStaffRegistry(people), [people]);
   const { housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests: guestServiceRequests, complaints: guestComplaints } = useGuestOperationsPreview();
   const sourceTasks = useMemo(() => createOperationalStaffTaskProjections({ propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints }), [propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints]);

@@ -52,3 +52,17 @@ export function validateRoleAssignmentPlacement(input: {
   if (scope === "platform") return scopeRef === "PLATFORM" ? null : "platform_scope_mismatch";
   return "unsupported_scope";
 }
+
+const loginAccountTransitions: Record<AccountStatus, readonly AccountStatus[]> = {
+  invited: ["active", "revoked"],
+  active: ["locked", "suspended", "revoked"],
+  locked: ["active", "suspended", "revoked"],
+  suspended: ["active", "locked", "revoked"],
+  revoked: [],
+};
+export function getAllowedLoginAccountTransitions(status: AccountStatus): AccountStatus[] {
+  return [...loginAccountTransitions[status]];
+}
+export function canTransitionLoginAccountStatus(from: AccountStatus, to: AccountStatus): boolean {
+  return loginAccountTransitions[from].includes(to);
+}
