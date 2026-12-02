@@ -126,7 +126,7 @@ function StayOperationsPage() {
   }, [propertyId, property?.currency, propertyFolios, reservations, setFolios]);
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
-  const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates });
+  const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates }).filter((room) => room.capacity >= Math.max(1, Number(guestCount) || 1));
   const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
   const selectedPublicRoom = selectedPublicRequest?.rooms?.length === 1 ? selectedPublicRequest.rooms[0] : undefined;
   const requestedPublicPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
@@ -172,7 +172,7 @@ function StayOperationsPage() {
     if (!selectedRatePlan || !rateSnapshotPreview) { setError(ar ? "اختر خطة أسعار منشورة وصالحة لكل فترة الإقامة وبعملة الفندق، وتأكد أن التسعير مكتمل." : "Select a published rate plan valid for the full stay and property's currency, with a complete quote."); return; }
     const rooms = newAvailable;
     const type = roomTypes.find((item) => item.id === roomTypeId);
-    if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxCapacity || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
+    if (!type || !Number.isInteger(Number(guestCount)) || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxCapacity || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
     setAvailableSelection(rooms.map((room) => room.id));
   };
   const preparePublicRequest = (request: PublicBookingRequest) => {
@@ -207,7 +207,7 @@ function StayOperationsPage() {
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !resolvedPayerName) return;
     if (selectedPublicRequest && (selectedPublicRequest.status === "converted" || reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id))) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
     const selectedUnits = availableSelection.map((id) => roomStates.find((room) => room.id === id));
-    if (selectedUnits.some((room) => !room || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "تغيرت جاهزية إحدى الوحدات؛ أعد فحص الإتاحة." : "A selected unit is no longer cleared for release; recheck availability."); setAvailableSelection([]); return; }
+    if (selectedUnits.some((room) => !room || room.capacity < Number(guestCount) || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "تغيرت جاهزية إحدى الوحدات أو لا تستوعب عدد النزلاء؛ أعد فحص الإتاحة." : "A selected unit is no longer cleared for release or cannot fit the guest count; recheck availability."); setAvailableSelection([]); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const requestedRoom = selectedPublicRequest?.rooms?.[0];
