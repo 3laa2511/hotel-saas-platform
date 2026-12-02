@@ -71,6 +71,16 @@ export const RESERVATION_TRANSITIONS: Record<ReservationStatus, readonly Reserva
 export function canTransitionReservation(from: ReservationStatus, to: ReservationStatus): boolean {
   return RESERVATION_TRANSITIONS[from].includes(to);
 }
+export function canMoveStayRoom(input: {
+  assignedRoomIds: readonly string[];
+  fromRoomId: string;
+  toRoomId: string;
+}): boolean {
+  return Boolean(input.fromRoomId && input.toRoomId
+    && input.fromRoomId !== input.toRoomId
+    && input.assignedRoomIds.includes(input.fromRoomId)
+    && !input.assignedRoomIds.includes(input.toRoomId));
+}
 export function isBlockingReservation(status: ReservationStatus): boolean {
   return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";
 }

@@ -10,6 +10,7 @@ export {
   RESERVATION_TRANSITIONS,
   applyRoomReleaseReadinessToStayRoomStates,
   canTransitionReservation,
+  canMoveStayRoom,
   createStayOperationsFixture,
   findAvailableStayRooms,
   hasRoomConflict,

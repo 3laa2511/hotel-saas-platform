@@ -4,7 +4,7 @@ import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import {
-  applyRoomReleaseReadinessToStayRoomStates, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -15,6 +15,14 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canTransitionReservation("checkedIn", "checkedOut")).toBe(true);
     expect(canTransitionReservation("checkedOut", "confirmed")).toBe(false);
   });
+  it("only permits room moves from a room assigned to the selected stay", () => {
+    const assignedRoomIds = ["ROOM-101", "ROOM-102"];
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-201" })).toBe(true);
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-999", toRoomId: "ROOM-201" })).toBe(false);
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-102" })).toBe(false);
+    expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-101" })).toBe(false);
+  });
+
   it("treats active holds, pending confirmations, confirmed and in-house reservations as inventory blockers", () => {
     expect(isBlockingReservation("hold")).toBe(true);
     expect(isBlockingReservation("pendingConfirmation")).toBe(true);
