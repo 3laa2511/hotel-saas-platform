@@ -130,7 +130,7 @@ export function buildRoomMoveAssignmentHistory(input: {
   if (![arrival, departure, effectiveNight].every(isValidCalendarDate) || countNights(arrival, departure) < 1 || effectiveNight < arrival || effectiveNight >= departure
     || !canMoveStayRoom({ assignedRoomIds, fromRoomId, toRoomId })) return null;
   if (!assignedRoomIds.length || new Set(assignedRoomIds).size !== assignedRoomIds.length) return null;
-  const history = input.history
+  const history: RoomAssignmentPeriod[] = input.history
     ? input.history.map((period) => ({ ...period }))
     : assignedRoomIds.map((physicalUnitId) => ({ physicalUnitId, fromDate: arrival }));
   if (history.length === 0 || history.some((period) =>
