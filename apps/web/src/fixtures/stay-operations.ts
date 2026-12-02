@@ -104,7 +104,7 @@ export function canMoveStayRoom(input: {
   toRoomId: string;
   /** Optional until callers can provide the current and replacement room categories. */
   fromRoomTypeId?: string;
-  toRoomTypeId?: string;
+  toRoomTypeId?: string | undefined;
 }): boolean {
   return Boolean(input.fromRoomId && input.toRoomId
     && input.fromRoomId !== input.toRoomId
