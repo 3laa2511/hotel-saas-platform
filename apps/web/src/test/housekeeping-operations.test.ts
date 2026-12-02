@@ -19,7 +19,7 @@ describe("housekeeping task and inspection workflow", () => {
     const ownInProgress = tasks[0]!;
     const completedChecklist = { ...ownInProgress, checklist: ownInProgress.checklist.map((item) => ({ ...item, done: true })) };
     expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "checklist", resolve)).toBe(true);
-    expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "complete", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction(completedChecklist, "EMP-A", "complete", resolve)).toBe(true);
     expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-B", "complete", resolve)).toBe(false);
     expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-A", "start", resolve)).toBe(true);
     expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-B", "start", resolve)).toBe(false);
