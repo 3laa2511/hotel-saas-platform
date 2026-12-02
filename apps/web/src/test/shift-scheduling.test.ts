@@ -177,6 +177,35 @@ describe("attendance preview service", () => {
 });
 
 
+
+  it("offers only published shifts that can accept the selected attendance event", async () => {
+    const { getAttendancePunchableAssignments } = await import("@/services/attendance");
+    const published = { ...assignment, status: "published" as const };
+    const checkIn = {
+      id: "P-IN", propertyId: published.propertyId, departmentId: published.departmentId,
+      assignmentId: published.id, employeeId: published.employeeId, type: "check_in" as const,
+      occurredAt: "2026-12-02T07:00:00.000Z", timezone: template.timezone, source: "manual" as const,
+      createdAt: "2026-12-02T07:00:00.000Z",
+    };
+    const checkOut = { ...checkIn, id: "P-OUT", type: "check_out" as const, occurredAt: "2026-12-02T15:00:00.000Z" };
+    expect(getAttendancePunchableAssignments({
+      assignments: [published, { ...published, id: "DRAFT", status: "draft" }, { ...published, id: "OTHER", propertyId: "PROP-2" }],
+      punches: [], propertyId: "PROP-1", type: "check_in",
+    }).map((item) => item.id)).toEqual(["ASG-1"]);
+    expect(getAttendancePunchableAssignments({
+      assignments: [published], punches: [], propertyId: "PROP-1", type: "check_out",
+    })).toEqual([]);
+    expect(getAttendancePunchableAssignments({
+      assignments: [published], punches: [checkIn], propertyId: "PROP-1", type: "check_out",
+    }).map((item) => item.id)).toEqual(["ASG-1"]);
+    expect(getAttendancePunchableAssignments({
+      assignments: [published], punches: [checkIn, checkOut], propertyId: "PROP-1", type: "check_out",
+    })).toEqual([]);
+    expect(getAttendancePunchableAssignments({
+      assignments: [published], punches: [checkIn], propertyId: "PROP-1", type: "check_in",
+    })).toEqual([]);
+  });
+
 describe("attendance CSV import", () => {
   it("parses the standard template and quoted CSV values", async () => {
     const { parseAttendanceCsv } = await import("@/services/attendance");

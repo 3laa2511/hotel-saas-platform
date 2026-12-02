@@ -241,3 +241,23 @@ export function buildAttendanceCsvImportPreview(input: {
     return { row, punch };
   });
 }
+
+
+/** Returns published shifts that can accept the selected punch without creating a duplicate or an orphan checkout. */
+export function getAttendancePunchableAssignments(input: {
+  assignments: readonly ShiftAssignment[];
+  punches: readonly AttendancePunch[];
+  propertyId: string;
+  type: AttendancePunchType;
+}): ShiftAssignment[] {
+  return input.assignments.filter((assignment) => {
+    if (assignment.propertyId !== input.propertyId || assignment.status !== "published") return false;
+    const events = input.punches.filter((punch) =>
+      punch.assignmentId === assignment.id &&
+      punch.propertyId === assignment.propertyId &&
+      punch.employeeId === assignment.employeeId
+    );
+    if (events.some((punch) => punch.type === input.type)) return false;
+    return input.type === "check_in" || events.some((punch) => punch.type === "check_in");
+  });
+}
