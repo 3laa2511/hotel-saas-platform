@@ -242,6 +242,15 @@ describe("reservation-to-stay lifecycle", () => {
     expect(reservation.guestEmail).toBe("guest@example.com");
     expect(reservation.selectedRatePlanId).toBe("RATE-1");
   });
+  it("allows cancellation from every pre-arrival booking state but never from an in-house or closed stay", () => {
+    for (const status of ["inquiry", "hold", "pendingConfirmation", "confirmed"] as const) {
+      expect(canTransitionReservation(status, "cancelled")).toBe(true);
+    }
+    expect(canTransitionReservation("checkedIn", "cancelled")).toBe(false);
+    expect(canTransitionReservation("checkedOut", "cancelled")).toBe(false);
+    expect(canTransitionReservation("confirmed", "noShow")).toBe(true);
+    expect(canTransitionReservation("hold", "noShow")).toBe(false);
+  });
   it("keeps cancelled, no-show, expired and checked-out reservations from blocking inventory", () => {
     expect(RESERVATION_TRANSITIONS.cancelled).toEqual([]);
     expect(isBlockingReservation("noShow")).toBe(false);
