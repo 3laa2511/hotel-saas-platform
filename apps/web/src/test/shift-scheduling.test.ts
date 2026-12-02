@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getEmployeePublishedShifts, publishShiftAssignments, shiftDurationMinutes,
+  cancelShiftAssignment, getEmployeePublishedShifts, publishShiftAssignments, shiftDurationMinutes,
   validateShiftAssignment, validateShiftTemplate,
   type ShiftAssignment, type ShiftTemplate,
 } from "@/services/shift-scheduling";
@@ -52,6 +52,14 @@ describe("shift scheduling service", () => {
     const published = { ...assignment, status: "published" as const };
     const rows = getEmployeePublishedShifts([published, { ...published, id: "OTHER", employeeId: "EMP-2" }], [template], "EMP-1", "PROP-1", "2026-12-01", "2026-12-05");
     expect(rows.map((row) => row.assignment.id)).toEqual(["ASG-1"]);
+  });
+  it("cancels a shift only with a reason and returns an auditable before/after event", () => {
+    expect(cancelShiftAssignment({ assignment, reason: "  ", occurredAt: "2026-12-02T12:00:00.000Z", eventId: "EV-1" })).toBeNull();
+    const result = cancelShiftAssignment({ assignment, reason: "Employee requested leave", occurredAt: "2026-12-02T12:00:00.000Z", eventId: "EV-1" });
+    expect(result?.assignment.status).toBe("cancelled");
+    expect(result?.assignment.changeReason).toBe("Employee requested leave");
+    expect(result?.event).toMatchObject({ action: "cancelled", reason: "Employee requested leave", before: { status: "draft" }, after: { status: "cancelled" } });
+    expect(cancelShiftAssignment({ assignment: result!.assignment, reason: "Again", occurredAt: "later", eventId: "EV-2" })).toBeNull();
   });
   it("publishes drafts without rewriting already published or cancelled records", () => {
     const published = { ...assignment, status: "published" as const, publishedAt: "old", updatedAt: "old" };

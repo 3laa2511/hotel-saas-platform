@@ -111,3 +111,50 @@ export function publishShiftAssignments(assignments: readonly ShiftAssignment[],
     ? { ...item, status: "published", publishedAt, updatedAt: publishedAt }
     : item);
 }
+
+
+export interface ShiftScheduleAuditEvent {
+  id: string;
+  assignmentId: string;
+  propertyId: string;
+  actorEmployeeId?: string;
+  action: "created" | "published" | "updated" | "cancelled";
+  occurredAt: string;
+  reason?: string;
+  before?: Pick<ShiftAssignment, "templateId" | "employeeId" | "workDate" | "status">;
+  after?: Pick<ShiftAssignment, "templateId" | "employeeId" | "workDate" | "status">;
+}
+export function cancelShiftAssignment(input: {
+  assignment: ShiftAssignment;
+  reason: string;
+  occurredAt: string;
+  eventId: string;
+}): { assignment: ShiftAssignment; event: ShiftScheduleAuditEvent } | null {
+  const reason = input.reason.trim();
+  if (!reason || input.assignment.status === "cancelled") return null;
+  const before = {
+    templateId: input.assignment.templateId,
+    employeeId: input.assignment.employeeId,
+    workDate: input.assignment.workDate,
+    status: input.assignment.status,
+  };
+  const assignment: ShiftAssignment = {
+    ...input.assignment,
+    status: "cancelled",
+    updatedAt: input.occurredAt,
+    changeReason: reason,
+  };
+  return {
+    assignment,
+    event: {
+      id: input.eventId,
+      assignmentId: assignment.id,
+      propertyId: assignment.propertyId,
+      action: "cancelled",
+      occurredAt: input.occurredAt,
+      reason,
+      before,
+      after: { ...before, status: "cancelled" },
+    },
+  };
+}

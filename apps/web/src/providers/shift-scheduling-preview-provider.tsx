@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
+import type { ShiftAssignment, ShiftScheduleAuditEvent, ShiftTemplate } from "@/services/shift-scheduling";
 interface ShiftSchedulingPreviewValue {
   templates: ShiftTemplate[];
   assignments: ShiftAssignment[];

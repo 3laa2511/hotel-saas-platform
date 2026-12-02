@@ -11,7 +11,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff, type StaffDepartmentId } from "@/services/staff";
-import { getEmployeePublishedShifts, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
+import { cancelShiftAssignment, getEmployeePublishedShifts, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
 function dateKey(date: Date) {
@@ -31,7 +31,7 @@ export function ShiftSchedulingPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
-  const { templates, assignments, setTemplates, setAssignments } = useShiftSchedulingPreview();
+  const { templates, assignments, setTemplates, setAssignments, history, setHistory } = useShiftSchedulingPreview();
   const ar = locale === "ar";
   const manager = managerRoles.includes(previewRole) && workspace !== "employee";
   const allowed = canAccess("scheduling") && ["company", "property", "employee"].includes(workspace);
@@ -114,6 +114,17 @@ export function ShiftSchedulingPage() {
     setAssignments((items) => items.map((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft" ? { ...item, status: "published", publishedAt, updatedAt: publishedAt } : item));
     setNotice(ar ? "تم نشر مسودات الأسبوع في المعاينة؛ ستظهر للموظفين." : "Draft shifts for this week are published in preview and visible to employees.");
   };
+  const cancelAssignment = (assignment: ShiftAssignment) => {
+    const reason = window.prompt(ar ? "اكتب سبب إلغاء الوردية (إلزامي):" : "Enter a required reason for cancelling this shift:");
+    if (reason === null) return;
+    const result = cancelShiftAssignment({
+      assignment, reason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now(),
+    });
+    if (!result) { setNotice(ar ? "لا يمكن الإلغاء بدون سبب أو لأن الوردية ملغاة بالفعل." : "A reason is required and an already-cancelled shift cannot be cancelled again."); return; }
+    setAssignments((items) => items.map((item) => item.id === assignment.id ? result.assignment : item));
+    setHistory((items) => [result.event, ...items]);
+    setNotice(ar ? "تم إلغاء الوردية وتسجيل السبب في سجل التغييرات." : "Shift cancelled and the reason was added to the change history.");
+  };
   const previousWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() - 7); setAnchor(dateKey(date)); };
   const nextWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() + 7); setAnchor(dateKey(date)); };
 
@@ -150,8 +161,9 @@ export function ShiftSchedulingPage() {
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
     </section>
     {personal ? <section className="panel space-y-3 p-4"><h2 className="font-semibold">{ar ? "جدولي المنشور" : "My published schedule"}</h2>{personalShifts.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة لك خلال هذا الأسبوع." : "No published shifts for you this week."}</p> : <div className="divide-y">{personalShifts.map(({ assignment, template }) => <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{dayLabel(assignment.workDate)} · {templateLabel(template)}</p><p className="text-xs text-muted-foreground">{departmentLabel(assignment.departmentId)} · {template.timezone}</p></div><Badge>{template.startTime}–{template.endTime}</Badge></div>)}</div>}</section> : <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {days.map((day) => <article key={day} className="panel min-w-0 p-3"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{dayLabel(day)}</h2><Badge variant="outline">{filteredAssignments.filter((item) => item.workDate === day).length}</Badge></div><div className="space-y-2">{filteredAssignments.filter((item) => item.workDate === day).map((item) => { const template = templates.find((row) => row.id === item.templateId); return <div key={item.id} className="rounded-lg border bg-muted/20 p-2.5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{employeeLabel(item.employeeId)}</p><Badge variant={item.status === "published" ? "default" : "secondary"}>{statusLabel(item.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{template ? templateLabel(template) + " · " + template.startTime + "–" + template.endTime : item.templateId}</p><p className="mt-1 text-[11px] text-muted-foreground">{departmentLabel(item.departmentId)}</p></div>; })}{filteredAssignments.every((item) => item.workDate !== day) && <p className="py-4 text-center text-xs text-muted-foreground">{ar ? "لا توجد ورديات" : "No shifts"}</p>}</div></article>)}
+      {days.map((day) => <article key={day} className="panel min-w-0 p-3"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{dayLabel(day)}</h2><Badge variant="outline">{filteredAssignments.filter((item) => item.workDate === day).length}</Badge></div><div className="space-y-2">{filteredAssignments.filter((item) => item.workDate === day).map((item) => { const template = templates.find((row) => row.id === item.templateId); return <div key={item.id} className="rounded-lg border bg-muted/20 p-2.5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{employeeLabel(item.employeeId)}</p><Badge variant={item.status === "published" ? "default" : "secondary"}>{statusLabel(item.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{template ? templateLabel(template) + " · " + template.startTime + "–" + template.endTime : item.templateId}</p><p className="mt-1 text-[11px] text-muted-foreground">{departmentLabel(item.departmentId)}</p>{manager && item.status !== "cancelled" && <Button size="xs" variant="ghost" className="mt-2 h-7 px-2 text-xs text-destructive" onClick={() => cancelAssignment(item)}>{ar ? "إلغاء الوردية" : "Cancel shift"}</Button>}</div>; })}{filteredAssignments.every((item) => item.workDate !== day) && <p className="py-4 text-center text-xs text-muted-foreground">{ar ? "لا توجد ورديات" : "No shifts"}</p>}</div></article>)}
     </section>}
+    {!personal && history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).length > 0 && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل تغييرات الورديات" : "Shift change history"}</h2><div className="space-y-2">{history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).map((event) => <div key={event.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{ar ? "إلغاء وردية" : "Shift cancelled"} · {event.before?.workDate}</p><p className="mt-1 text-xs text-muted-foreground">{event.reason}</p></div><time className="text-xs text-muted-foreground">{new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")}</time></div>)}</div></section>}
     {!personal && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "قوالب الورديات" : "Shift templates"}</h2>{visibleTemplates.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لم تتم إضافة قوالب لهذا الفندق بعد." : "No templates have been created for this property yet."}</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{visibleTemplates.map((item) => <div key={item.id} className="rounded-lg border p-3"><p className="font-medium">{templateLabel(item)}</p><p className="mt-1 text-sm tabular-nums">{item.startTime}–{item.endTime} · {item.breakMinutes} {ar ? "دقيقة راحة" : "min break"}</p><p className="mt-1 text-xs text-muted-foreground">{departmentLabel(item.departmentId)} · {item.timezone}</p></div>)}</div>}</section>}
   </main>;
 }
