@@ -276,6 +276,10 @@ function StayOperationsPage() {
   };
   const saveAmendment = () => {
     if (!selected || !canManage || !amendedArrival || !amendedDeparture || !amendmentReason.trim() || countNights(amendedArrival, amendedDeparture) < 1) { setError(ar ? "راجع تواريخ التعديل واكتب السبب." : "Check amended dates and provide a reason."); return; }
+    if (amendedArrival !== selected.arrival || amendedDeparture !== selected.departure) {
+      setError(ar ? "تعديل التواريخ يحتاج إعادة تسعير واعتماد عرض سعر جديد قبل حفظه؛ لا يمكن تغيير مدة الإقامة مع الاحتفاظ بعرض السعر القديم." : "Changing stay dates requires a newly quoted and approved rate snapshot; the stay cannot keep its old quote after the dates change.");
+      return;
+    }
     if (hasRoomConflict({ roomIds: selected.roomIds, arrival: amendedArrival, departure: amendedDeparture, reservations, excludeReservationId: selected.id })) { setError(ar ? "التواريخ تتعارض مع حجز آخر للوحدة." : "The amended dates conflict with another reservation."); return; }
     updateReservation(selected.id, { arrival: amendedArrival, departure: amendedDeparture }, "Stay dates amended", amendmentReason.trim());
     setAmendedArrival(""); setAmendedDeparture(""); setAmendmentReason("");
