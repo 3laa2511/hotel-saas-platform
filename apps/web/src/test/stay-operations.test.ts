@@ -4,7 +4,7 @@ import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import {
-  applyRoomReleaseReadinessToStayRoomStates, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -15,6 +15,32 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canTransitionReservation("checkedIn", "checkedOut")).toBe(true);
     expect(canTransitionReservation("checkedOut", "confirmed")).toBe(false);
   });
+  it("requires every check-in room to match type, guest capacity and release readiness", () => {
+    const base = [
+      { id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+      { id: "R-102", roomTypeId: "STD", capacity: 4, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+    ];
+    const input = { roomIds: ["R-102"], roomTypeId: "STD", guestCount: 3, roomStates: base };
+    expect(canCheckInStayRooms(input)).toBe(true);
+    expect(canCheckInStayRooms({ ...input, guestCount: 5 })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomTypeId: "DLX" })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomIds: ["MISSING"] })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomIds: ["R-102", "R-102"] })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomStates: base.map((room) => ({ ...room, releaseBlocked: true })) })).toBe(false);
+  });
+
+  it("allows checkout only when all unique assigned rooms exist and are occupied, regardless of housekeeping or maintenance", () => {
+    const roomStates = [
+      { id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "occupied" as const, housekeeping: "dirty" as const, maintenance: "blocked" as const, inventory: "outOfService" as const },
+      { id: "R-102", roomTypeId: "STD", capacity: 2, occupancy: "occupied" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+    ];
+    expect(canCheckOutStayRooms({ roomIds: ["R-101", "R-102"], roomStates })).toBe(true);
+    expect(canCheckOutStayRooms({ roomIds: ["R-101", "MISSING"], roomStates })).toBe(false);
+    expect(canCheckOutStayRooms({ roomIds: ["R-101", "R-101"], roomStates })).toBe(false);
+    expect(canCheckOutStayRooms({ roomIds: [], roomStates })).toBe(false);
+    expect(canCheckOutStayRooms({ roomIds: ["R-102"], roomStates: roomStates.map((room) => ({ ...room, occupancy: "vacant" as const })) })).toBe(false);
+  });
+
   it("only permits room moves from a room assigned to the selected stay", () => {
     const assignedRoomIds = ["ROOM-101", "ROOM-102"];
     expect(canMoveStayRoom({ assignedRoomIds, fromRoomId: "ROOM-101", toRoomId: "ROOM-201" })).toBe(true);

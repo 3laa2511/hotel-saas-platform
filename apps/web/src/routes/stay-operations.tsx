@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { getCurrencyMetadata } from "@/services/money";
-import { applyRoomReleaseReadinessToStayRoomStates, canMoveStayRoom, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { applyRoomReleaseReadinessToStayRoomStates, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -286,18 +286,25 @@ function StayOperationsPage() {
     setNotice(ar ? "تم تعديل التواريخ محليًا." : "Dates amended locally."); setError("");
   };
   const checkIn = () => {
-    if (!selected || selected.status !== "confirmed" || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed) return;
-    const rooms = selected.roomIds.map((id) => roomStates.find((room) => room.id === id));
-    if (rooms.some((room) => !room || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "كل الوحدات يجب أن تكون شاغرة ونظيفة وخالية من حظر الصيانة." : "All units must be vacant, clean and maintenance-clear."); return; }
+    if (!selected || !canManage || selected.status !== "confirmed" || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed) return;
+    if (!canCheckInStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) {
+      setError(ar ? "راجع تخصيص الغرف: كل غرفة يجب أن تكون من النوع الصحيح، وتستوعب عدد النزلاء، وشاغرة ونظيفة وجاهزة." : "Review room allocation: every assigned room must match the room type, fit the guest count, and be vacant, clean and ready.");
+      return;
+    }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "occupied" } : unit) }));
     updateReservation(selected.id, { status: "checkedIn" }, "Guest checked in — local preview");
     setNotice(ar ? "تمت محاكاة تسجيل الوصول." : "Check-in simulated."); setError("");
   };
   const checkOut = () => {
     if (!selected || selected.status !== "checkedIn" || !canManage) return;
+    if (!canCheckOutStayRooms({ roomIds: selected.roomIds, roomStates })) {
+      setError(ar ? "لا يمكن إتمام المغادرة: راجع الغرف المخصصة وتأكد أنها موجودة ومسجلة كمشغولة." : "Checkout cannot complete: verify every assigned room exists and is marked occupied.");
+      return;
+    }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit) }));
     updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — local preview");
-    setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio was not settled automatically.");
+    setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio balance is retained; released rooms require housekeeping.");
+    setError("");
   };
   const moveRoom = () => {
     if (!selected || selected.status !== "checkedIn" || !moveFrom || !moveTo || !moveReason.trim() || !canManage) return;

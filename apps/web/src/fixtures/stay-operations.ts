@@ -71,6 +71,32 @@ export const RESERVATION_TRANSITIONS: Record<ReservationStatus, readonly Reserva
 export function canTransitionReservation(from: ReservationStatus, to: ReservationStatus): boolean {
   return RESERVATION_TRANSITIONS[from].includes(to);
 }
+export function canCheckInStayRooms(input: {
+  roomIds: readonly string[];
+  roomTypeId: string;
+  guestCount: number;
+  roomStates: readonly StayRoomState[];
+}): boolean {
+  if (input.roomIds.length === 0 || new Set(input.roomIds).size !== input.roomIds.length
+    || !Number.isInteger(input.guestCount) || input.guestCount < 1) return false;
+  return input.roomIds.every((id) => {
+    const room = input.roomStates.find((candidate) => candidate.id === id);
+    return Boolean(room && room.roomTypeId === input.roomTypeId && room.capacity >= input.guestCount
+      && !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant"
+      && room.housekeeping === "clean" && room.maintenance === "clear");
+  });
+}
+
+export function canCheckOutStayRooms(input: {
+  roomIds: readonly string[];
+  roomStates: readonly StayRoomState[];
+}): boolean {
+  if (input.roomIds.length === 0 || new Set(input.roomIds).size !== input.roomIds.length) return false;
+  return input.roomIds.every((id) =>
+    input.roomStates.some((room) => room.id === id && room.occupancy === "occupied"),
+  );
+}
+
 export function canMoveStayRoom(input: {
   assignedRoomIds: readonly string[];
   fromRoomId: string;
