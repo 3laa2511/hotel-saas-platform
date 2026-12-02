@@ -226,7 +226,7 @@ export type ShiftSwapError =
   | "reason_required" | "request_not_found" | "request_not_pending_target"
   | "request_not_pending_manager" | "actor_not_target" | "scope_mismatch"
   | "assignment_not_found" | "assignment_not_published" | "same_employee"
-  | "employee_not_eligible" | "overlapping_shift" | "duplicate_assignment";
+  | "employee_not_eligible" | "overlapping_shift" | "duplicate_assignment" | ShiftValidationError;
 
 export function createShiftSwapRequest(input: {
   requestId: string;

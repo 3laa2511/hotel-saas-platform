@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, Send } from "lucide-react";
+import { ArrowLeftRight, Check, Plus, Send, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -11,7 +11,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff, type StaffDepartmentId } from "@/services/staff";
-import { cancelShiftAssignment, getEmployeePublishedShifts, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
+import { cancelShiftAssignment, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
 function dateKey(date: Date) {
@@ -31,7 +31,7 @@ export function ShiftSchedulingPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
-  const { templates, assignments, setTemplates, setAssignments, history, setHistory } = useShiftSchedulingPreview();
+  const { templates, assignments, setTemplates, setAssignments, history, setHistory, swapRequests, setSwapRequests } = useShiftSchedulingPreview();
   const ar = locale === "ar";
   const manager = managerRoles.includes(previewRole) && workspace !== "employee";
   const allowed = canAccess("scheduling") && ["company", "property", "employee"].includes(workspace);
@@ -49,12 +49,12 @@ export function ShiftSchedulingPage() {
   const [assignmentTemplateId, setAssignmentTemplateId] = useState("");
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState("");
   const [assignmentDate, setAssignmentDate] = useState(() => dateKey(new Date()));
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const [swapOwnAssignmentId, setSwapOwnAssignmentId] = useState("");\n  const [swapTargetEmployeeId, setSwapTargetEmployeeId] = useState("");\n  const [swapTargetAssignmentId, setSwapTargetAssignmentId] = useState("");\n  const [swapReason, setSwapReason] = useState("");\n  const [managerSwapReason, setManagerSwapReason] = useState("");
   const days = useMemo(() => weekDays(anchor), [anchor]);
   const visibleTemplates = templates.filter((item) => item.propertyId === propertyId && (departmentId === "all" || item.departmentId === departmentId));
   const personal = workspace === "employee";
   const currentEmployeeId = personal ? activeEmployeeId : employeeId;
-  const personalShifts = getEmployeePublishedShifts(assignments, templates, currentEmployeeId, propertyId, days[0]!, days[6]!);
+  const personalShifts = getEmployeePublishedShifts(assignments, templates, currentEmployeeId, propertyId, days[0]!, days[6]!);\n  const ownSwapAssignments = assignments.filter((item) => item.employeeId === currentEmployeeId && item.propertyId === propertyId && item.status === "published");\n  const targetSwapAssignments = assignments.filter((item) => item.employeeId === swapTargetEmployeeId && item.propertyId === propertyId && item.status === "published" && item.departmentId === ownSwapAssignments.find((row) => row.id === swapOwnAssignmentId)?.departmentId);\n  const incomingSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.targetEmployeeId === currentEmployeeId && item.status === "pending_target");\n  const managerSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.status === "pending_manager");
   const filteredAssignments = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) &&
     (departmentId === "all" || item.departmentId === departmentId) &&
     (!personal || (item.employeeId === currentEmployeeId && item.status === "published")));
@@ -155,6 +155,39 @@ export function ShiftSchedulingPage() {
     setHistory((items) => [result.event, ...items]);
     setNotice(ar ? "تم تعديل تاريخ الوردية وتسجيل القيم القديمة والجديدة." : "Shift date updated; previous and new values were recorded.");
   };
+  const submitSwapRequest = () => {
+    const own = assignments.find((item) => item.id === swapOwnAssignmentId);
+    const target = assignments.find((item) => item.id === swapTargetAssignmentId);
+    const result = createShiftSwapRequest({
+      requestId: "SWAP-" + Date.now(), requesterAssignment: own, targetAssignment: target,
+      requesterStaff: activeStaff.find((item) => item.employeeId === currentEmployeeId),
+      targetStaff: activeStaff.find((item) => item.employeeId === swapTargetEmployeeId),
+      reason: swapReason, occurredAt: new Date().toISOString(),
+    });
+    if (typeof result === "string") { setNotice(ar ? "تعذر إرسال طلب التبديل. راجع الوردية والموظف والسبب." : "Unable to submit swap request. Check the shifts, employee and reason."); return; }
+    setSwapRequests((items) => [result, ...items]);
+    setSwapReason(""); setSwapTargetAssignmentId("");
+    setNotice(ar ? "تم إرسال الطلب للموظف الآخر، ولن يتغير الجدول قبل موافقة المدير." : "Request sent to the other employee. The schedule will not change until manager approval.");
+  };
+  const answerSwapRequest = (requestId: string, accept: boolean) => {
+    const request = swapRequests.find((item) => item.id === requestId);
+    const result = respondToShiftSwapRequest({ request, actorEmployeeId: currentEmployeeId, accept, occurredAt: new Date().toISOString() });
+    if (typeof result === "string") { setNotice(ar ? "تعذر تحديث طلب التبديل." : "Unable to update swap request."); return; }
+    setSwapRequests((items) => items.map((item) => item.id === requestId ? result : item));
+    setNotice(accept ? (ar ? "قبلت الطلب وأُرسل للمدير للمراجعة." : "You accepted; the request is now awaiting manager review.") : (ar ? "تم رفض طلب التبديل." : "Swap request declined."));
+  };
+  const reviewSwapRequest = (requestId: string, approve: boolean) => {
+    const request = swapRequests.find((item) => item.id === requestId);
+    const result = reviewShiftSwapRequest({
+      request, assignments, templates, staff: activeStaff, managerPropertyId: propertyId,
+      approve, reason: managerSwapReason, occurredAt: new Date().toISOString(),
+    });
+    if (typeof result === "string") { setNotice(ar ? "تعذر اعتماد الطلب. راجع السبب أو أهلية الموظفين أو تعارض الورديات." : "Unable to review request. Check the reason, employee eligibility and shift conflicts."); return; }
+    setSwapRequests((items) => items.map((item) => item.id === requestId ? result.request : item));
+    if (approve) setAssignments(result.assignments);
+    setManagerSwapReason("");
+    setNotice(approve ? (ar ? "تم اعتماد التبديل وتحديث إسناد الورديتين." : "Swap approved and both shift assignments were updated.") : (ar ? "تم رفض الطلب مع الاحتفاظ بالجدول كما هو." : "Request rejected; the schedule remains unchanged."));
+  };
   const previousWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() - 7); setAnchor(dateKey(date)); };
   const nextWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() + 7); setAnchor(dateKey(date)); };
 
@@ -190,9 +223,24 @@ export function ShiftSchedulingPage() {
       </div>}
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
     </section>
-    {personal ? <section className="panel space-y-3 p-4"><h2 className="font-semibold">{ar ? "جدولي المنشور" : "My published schedule"}</h2>{personalShifts.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة لك خلال هذا الأسبوع." : "No published shifts for you this week."}</p> : <div className="divide-y">{personalShifts.map(({ assignment, template }) => <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{dayLabel(assignment.workDate)} · {templateLabel(template)}</p><p className="text-xs text-muted-foreground">{departmentLabel(assignment.departmentId)} · {template.timezone}</p></div><Badge>{template.startTime}–{template.endTime}</Badge></div>)}</div>}</section> : <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {personal ? <section className="panel space-y-3 p-4"><h2 className="font-semibold">{ar ? "جدولي المنشور" : "My published schedule"}</h2>{personalShifts.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة لك خلال هذا الأسبوع." : "No published shifts for you this week."}</p> : <div className="divide-y">{personalShifts.map(({ assignment, template }) => <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{dayLabel(assignment.workDate)} · {templateLabel(template)}</p><p className="text-xs text-muted-foreground">{departmentLabel(assignment.departmentId)} · {template.timezone}</p></div><Badge>{template.startTime}–{template.endTime}</Badge></div>)}</div>}
+      <div className="border-t pt-4 space-y-3">
+        <div className="flex items-center gap-2"><ArrowLeftRight className="size-4" /><h3 className="font-semibold">{ar ? "طلب تبديل وردية" : "Request a shift swap"}</h3></div>
+        <p className="text-xs text-muted-foreground">{ar ? "اختر ورديتك ووردية زميل من نفس الفندق والقسم. التبديل لا يتم إلا بعد قبول الزميل واعتماد المدير." : "Choose your shift and a colleague's shift in the same property and department. Both employee acceptance and manager approval are required."}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "ورديتي" : "My shift"}</span><select value={swapOwnAssignmentId} onChange={(event) => { setSwapOwnAssignmentId(event.target.value); setSwapTargetEmployeeId(""); setSwapTargetAssignmentId(""); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر وردية منشورة" : "Select a published shift"}</option>{ownSwapAssignments.map((item) => <option key={item.id} value={item.id}>{dayLabel(item.workDate)} · {templates.find((row) => row.id === item.templateId)?.name[locale] ?? item.templateId}</option>)}</select></label>
+          <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "الموظف المطلوب" : "Colleague"}</span><select value={swapTargetEmployeeId} onChange={(event) => { setSwapTargetEmployeeId(event.target.value); setSwapTargetAssignmentId(""); }} disabled={!swapOwnAssignmentId} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر موظفًا" : "Select employee"}</option>{activeStaff.filter((item) => item.employeeId !== currentEmployeeId && item.departmentId === ownSwapAssignments.find((row) => row.id === swapOwnAssignmentId)?.departmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></label>
+          <label className="text-xs sm:col-span-2"><span className="mb-1 block font-medium">{ar ? "وردية الزميل" : "Colleague's shift"}</span><select value={swapTargetAssignmentId} onChange={(event) => setSwapTargetAssignmentId(event.target.value)} disabled={!swapTargetEmployeeId} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر وردية منشورة" : "Select a published shift"}</option>{targetSwapAssignments.map((item) => <option key={item.id} value={item.id}>{dayLabel(item.workDate)} · {templates.find((row) => row.id === item.templateId)?.name[locale] ?? item.templateId}</option>)}</select></label>
+          <label className="text-xs sm:col-span-2"><span className="mb-1 block font-medium">{ar ? "سبب التبديل" : "Reason for swap"}</span><Input value={swapReason} onChange={(event) => setSwapReason(event.target.value)} placeholder={ar ? "اكتب سبب الطلب" : "Why do you need this swap?"} /></label>
+        </div>
+        <Button size="sm" onClick={submitSwapRequest} disabled={!swapOwnAssignmentId || !swapTargetEmployeeId || !swapTargetAssignmentId || !swapReason.trim()}><ArrowLeftRight className="me-1 size-4" />{ar ? "إرسال طلب التبديل" : "Send swap request"}</Button>
+      </div>
+      {incomingSwapRequests.length > 0 && <div className="border-t pt-4 space-y-2"><h3 className="font-semibold">{ar ? "طلبات واردة إليّ" : "Requests sent to me"}</h3>{incomingSwapRequests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="text-sm"><p className="font-medium">{ar ? "طلب من" : "Request from"} {employeeLabel(request.requesterEmployeeId)}</p><p className="text-xs text-muted-foreground">{request.reason}</p></div><div className="flex gap-2"><Button size="sm" onClick={() => answerSwapRequest(request.id, true)}><Check className="me-1 size-4" />{ar ? "قبول" : "Accept"}</Button><Button size="sm" variant="outline" onClick={() => answerSwapRequest(request.id, false)}><X className="me-1 size-4" />{ar ? "رفض" : "Decline"}</Button></div></div>)}</div>}
+      {swapRequests.filter((item) => item.propertyId === propertyId && (item.requesterEmployeeId === currentEmployeeId || item.targetEmployeeId === currentEmployeeId) && item.status !== "pending_target").length > 0 && <div className="border-t pt-4 space-y-2"><h3 className="font-semibold">{ar ? "متابعة طلباتي" : "My swap requests"}</h3>{swapRequests.filter((item) => item.propertyId === propertyId && (item.requesterEmployeeId === currentEmployeeId || item.targetEmployeeId === currentEmployeeId) && item.status !== "pending_target").map((request) => <div key={request.id} className="rounded-lg border p-3 text-sm"><p className="font-medium">{request.status === "pending_manager" ? (ar ? "بانتظار اعتماد المدير" : "Awaiting manager approval") : request.status === "approved" ? (ar ? "تم اعتماد التبديل" : "Swap approved") : request.status === "declined_by_target" ? (ar ? "رفض الموظف الآخر" : "Declined by colleague") : (ar ? "رفض المدير" : "Rejected by manager")}</p><p className="mt-1 text-xs text-muted-foreground">{request.reason}{request.managerReason ? " · " + request.managerReason : ""}</p></div>)}</div>}
+    </section> : <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {days.map((day) => <article key={day} className="panel min-w-0 p-3"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">{dayLabel(day)}</h2><Badge variant="outline">{filteredAssignments.filter((item) => item.workDate === day).length}</Badge></div><div className="space-y-2">{filteredAssignments.filter((item) => item.workDate === day).map((item) => { const template = templates.find((row) => row.id === item.templateId); return <div key={item.id} className="rounded-lg border bg-muted/20 p-2.5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-medium">{employeeLabel(item.employeeId)}</p><Badge variant={item.status === "published" ? "default" : "secondary"}>{statusLabel(item.status)}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{template ? templateLabel(template) + " · " + template.startTime + "–" + template.endTime : item.templateId}</p><p className="mt-1 text-[11px] text-muted-foreground">{departmentLabel(item.departmentId)}</p>{manager && item.status !== "cancelled" && <div className="mt-2 flex flex-wrap gap-1"><Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => editAssignment(item)}>{ar ? "تعديل" : "Edit"}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => cancelAssignment(item)}>{ar ? "إلغاء الوردية" : "Cancel shift"}</Button></div>}</div>; })}{filteredAssignments.every((item) => item.workDate !== day) && <p className="py-4 text-center text-xs text-muted-foreground">{ar ? "لا توجد ورديات" : "No shifts"}</p>}</div></article>)}
     </section>}
+    {!personal && managerSwapRequests.length > 0 && <section className="panel p-4 space-y-3"><h2 className="font-semibold">{ar ? "طلبات تبديل بانتظار اعتمادك" : "Shift swaps awaiting your approval"}</h2><label className="block text-xs"><span className="mb-1 block font-medium">{ar ? "سبب قرار المدير" : "Manager decision reason"}</span><Input value={managerSwapReason} onChange={(event) => setManagerSwapReason(event.target.value)} placeholder={ar ? "سبب الاعتماد أو الرفض" : "Reason for approval or rejection"} /></label>{managerSwapRequests.map((request) => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="text-sm"><p className="font-medium">{employeeLabel(request.requesterEmployeeId)} ↔ {employeeLabel(request.targetEmployeeId)}</p><p className="text-xs text-muted-foreground">{request.reason}</p><p className="text-xs text-muted-foreground">{assignments.find((item) => item.id === request.requesterAssignmentId)?.workDate} ↔ {assignments.find((item) => item.id === request.targetAssignmentId)?.workDate}</p></div><div className="flex gap-2"><Button size="sm" onClick={() => reviewSwapRequest(request.id, true)} disabled={!managerSwapReason.trim()}><Check className="me-1 size-4" />{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => reviewSwapRequest(request.id, false)} disabled={!managerSwapReason.trim()}><X className="me-1 size-4" />{ar ? "رفض" : "Reject"}</Button></div></div>)}</section>}
     {!personal && history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).length > 0 && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل تغييرات الورديات" : "Shift change history"}</h2><div className="space-y-2">{history.filter((event) => event.propertyId === propertyId && assignments.some((item) => item.id === event.assignmentId && days.includes(item.workDate))).map((event) => <div key={event.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{event.action === "cancelled" ? (ar ? "إلغاء وردية" : "Shift cancelled") : (ar ? "تعديل وردية" : "Shift updated")} · {event.before?.workDate}</p><p className="mt-1 text-xs text-muted-foreground">{event.reason}</p>{event.action === "updated" && <p className="mt-1 text-xs">{event.before?.employeeId} · {event.before?.workDate} → {event.after?.employeeId} · {event.after?.workDate}</p>}</div><time className="text-xs text-muted-foreground">{new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")}</time></div>)}</div></section>}
     {!personal && <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "قوالب الورديات" : "Shift templates"}</h2>{visibleTemplates.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لم تتم إضافة قوالب لهذا الفندق بعد." : "No templates have been created for this property yet."}</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{visibleTemplates.map((item) => <div key={item.id} className="rounded-lg border p-3"><p className="font-medium">{templateLabel(item)}</p><p className="mt-1 text-sm tabular-nums">{item.startTime}–{item.endTime} · {item.breakMinutes} {ar ? "دقيقة راحة" : "min break"}</p><p className="mt-1 text-xs text-muted-foreground">{departmentLabel(item.departmentId)} · {item.timezone}</p></div>)}</div>}</section>}
   </main>;
