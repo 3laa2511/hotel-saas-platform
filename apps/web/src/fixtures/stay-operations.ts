@@ -79,6 +79,13 @@ export function isCheckInDateAllowed(input: { arrival: string; departure: string
     && input.businessDate < input.departure;
 }
 
+/** A no-show can only be recorded during the reserved arrival-to-departure interval. */
+export function isNoShowDateAllowed(input: { arrival: string; departure: string; businessDate: string }): boolean {
+  return [input.arrival, input.departure, input.businessDate].every(isValidCalendarDate)
+    && input.arrival <= input.businessDate
+    && input.businessDate < input.departure;
+}
+
 export function canCheckInStayRooms(input: {
   roomIds: readonly string[];
   roomTypeId: string;

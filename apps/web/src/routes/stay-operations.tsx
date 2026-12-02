@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -263,7 +263,7 @@ function StayOperationsPage() {
   };
   const transition = (next: ReservationStatus, reason?: string) => {
     if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
-    if (next === "noShow" && selected.arrival > SAMPLE_TODAY) { setError(ar ? "لا يمكن تسجيل عدم الحضور قبل تاريخ الوصول." : "No-show cannot be recorded before the arrival date."); return; }
+    if (next === "noShow" && !isNoShowDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY })) { setError(ar ? "لا يمكن تسجيل عدم الحضور خارج فترة الإقامة؛ يجب أن يكون تاريخ التشغيل من يوم الوصول وحتى اليوم السابق للمغادرة." : "No-show can only be recorded during the reserved stay, from arrival through the day before departure."); return; }
     if (next === "confirmed") {
       const assigned = selected.roomIds.map((id) => roomStates.find((room) => room.id === id));
       if (!selected.roomIds.length || assigned.some((room) => !room || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "لا يمكن التأكيد قبل تخصيص وحدات جاهزة." : "Cannot confirm before assigning ready units."); return; }

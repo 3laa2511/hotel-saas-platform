@@ -5,7 +5,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 
 import {
   applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
-  hasRoomConflict, isBlockingReservation, isCheckInDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
+  hasRoomConflict, isBlockingReservation, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
 describe("check-in business-date validation", () => {
@@ -21,6 +21,22 @@ describe("check-in business-date validation", () => {
   it("rejects impossible or malformed reservation dates", () => {
     expect(isCheckInDateAllowed({ arrival: "2026-02-30", departure: "2026-03-02", businessDate: "2026-03-01" })).toBe(false);
     expect(isCheckInDateAllowed({ arrival: "2026-12-01", departure: "2026-12-01", businessDate: "2026-12-01" })).toBe(false);
+  });
+});
+
+describe("no-show business-date validation", () => {
+  it("allows no-show during the reserved stay but not before arrival or on/after departure", () => {
+    const stay = { arrival: "2026-12-01", departure: "2026-12-04" };
+    expect(isNoShowDateAllowed({ ...stay, businessDate: "2026-11-30" })).toBe(false);
+    expect(isNoShowDateAllowed({ ...stay, businessDate: "2026-12-01" })).toBe(true);
+    expect(isNoShowDateAllowed({ ...stay, businessDate: "2026-12-03" })).toBe(true);
+    expect(isNoShowDateAllowed({ ...stay, businessDate: "2026-12-04" })).toBe(false);
+    expect(isNoShowDateAllowed({ ...stay, businessDate: "2026-12-05" })).toBe(false);
+  });
+
+  it("rejects invalid calendar dates and zero-length stays", () => {
+    expect(isNoShowDateAllowed({ arrival: "2026-02-30", departure: "2026-03-02", businessDate: "2026-03-01" })).toBe(false);
+    expect(isNoShowDateAllowed({ arrival: "2026-12-01", departure: "2026-12-01", businessDate: "2026-12-01" })).toBe(false);
   });
 });
 

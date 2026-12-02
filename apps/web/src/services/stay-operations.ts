@@ -12,6 +12,7 @@ export {
   canTransitionReservation,
   canCheckInStayRooms,
   isCheckInDateAllowed,
+  isNoShowDateAllowed,
   canCheckOutStayRooms,
   canMoveStayRoom,
   buildRoomMoveAssignmentHistory,
