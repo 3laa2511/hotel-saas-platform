@@ -3,6 +3,18 @@ import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
 export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
+/** Generates a collision-free event identifier within one folio preview record. */
+function createFolioEventId(folio: Pick<FolioRecord, "events">): string {
+ const existing = new Set(folio.events.map((event) => event.id));
+ let sequence = folio.events.length + 1;
+ let candidate = "FE-" + sequence;
+ while (existing.has(candidate)) {
+  sequence += 1;
+  candidate = "FE-" + sequence;
+ }
+ return candidate;
+}
+
 /** Keep the linked folio's guest and stay labels aligned with a reservation without changing financial entries. */
 export function synchronizeFolioWithReservation(
   folios: FolioRecord[],
@@ -21,7 +33,7 @@ export function synchronizeFolioWithReservation(
       guestName: input.guestName,
       stayDates,
       events: [...folio.events, {
-        id: "FE-" + (folio.events.length + 1),
+        id: createFolioEventId(folio),
         at: input.at ?? new Date().toISOString(),
         action: guestChanged && datesChanged
           ? "Guest name and stay dates synchronized from reservation"

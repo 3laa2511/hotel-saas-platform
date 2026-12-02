@@ -44,6 +44,13 @@ describe("guest folio calculations", () => {
 
 
 
+  it("generates a non-colliding identifier when appending lifecycle events", () => {
+    const original = sampleFolioRecords[0]!;
+    const folio = { ...original, events: [{ id: "FE-2", at: "2026-12-01T00:00:00.000Z", action: "Existing event" }] };
+    const updated = appendFolioReservationEvent([folio], { propertyId: folio.propertyId, reservationId: folio.reservationId, status: "cancelled" });
+    expect(updated[0]?.events.map((event) => event.id)).toEqual(["FE-2", "FE-3"]);
+  });
+
   it("synchronizes reservation identity and stay dates to only its property folio", () => {
     const source = [
       ...sampleFolioRecords,
