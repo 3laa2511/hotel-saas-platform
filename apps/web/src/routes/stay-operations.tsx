@@ -126,7 +126,7 @@ function StayOperationsPage() {
   }, [propertyId, property?.currency, propertyFolios, reservations, setFolios]);
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
-  const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), reservations, roomStates }).filter((room) => room.capacity >= Math.max(1, Number(guestCount) || 1));
+  const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), minCapacity: Math.max(1, Number(guestCount) || 1), reservations, roomStates });
   const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
   const selectedPublicRoom = selectedPublicRequest?.rooms?.length === 1 ? selectedPublicRequest.rooms[0] : undefined;
   const requestedPublicPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;

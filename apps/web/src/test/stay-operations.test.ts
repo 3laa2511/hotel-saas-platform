@@ -32,6 +32,15 @@ describe("reservation-to-stay lifecycle", () => {
     expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-01", departure: "2026-12-03", count: 1, reservations, roomStates })).toHaveLength(0);
     expect(findAvailableStayRooms({ roomTypeId: "RT-STD-K", arrival: "2026-12-04", departure: "2026-12-06", count: 1, reservations, roomStates }).map((room) => room.id)).toContain("0101");
   });
+  it("filters available physical rooms by the requested guest capacity", () => {
+    const rooms = [
+      { id: "SMALL", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+      { id: "LARGE", roomTypeId: "STD", capacity: 4, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+    ];
+    expect(findAvailableStayRooms({ roomTypeId: "STD", arrival: "2026-12-10", departure: "2026-12-11", count: 2, minCapacity: 3, reservations: [], roomStates: rooms }).map((room) => room.id)).toEqual(["LARGE"]);
+    expect(findAvailableStayRooms({ roomTypeId: "STD", arrival: "2026-12-10", departure: "2026-12-11", count: 2, reservations: [], roomStates: rooms }).map((room) => room.id)).toEqual(["SMALL", "LARGE"]);
+  });
+
   it("adapts physical units as the source of truth for stay room states", () => {
     const structure = createPropertyStructureFixture();
     const mapped = mapPhysicalUnitsToStayRoomStates(structure.units);

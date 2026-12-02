@@ -161,13 +161,13 @@ export function planGroupRoomAllocation(input: {
 }
 
 export function findAvailableStayRooms(input: {
-  roomTypeId: string; arrival: string; departure: string; count: number;
+  roomTypeId: string; arrival: string; departure: string; count: number; minCapacity?: number;
   reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
 }): StayRoomState[] {
   if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
   return input.roomStates.filter((room) => {
     if (room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
-    if (room.roomTypeId !== input.roomTypeId) return false;
+    if (room.capacity < (input.minCapacity ?? 1) || room.roomTypeId !== input.roomTypeId) return false;
     return !input.reservations.some((reservation) =>
       reservation.id !== input.excludeReservationId &&
       isBlockingReservation(reservation.status) &&
