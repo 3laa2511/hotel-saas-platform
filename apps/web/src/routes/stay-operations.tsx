@@ -315,8 +315,8 @@ function StayOperationsPage() {
     if (hasRoomConflict({ roomIds: [moveTo], arrival: moveEffectiveNight, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
     const target = roomStates.find((room) => room.id === moveTo);
     if (!target || target.capacity < selected.guestCount || target.releaseBlocked || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة أو لا تستوعب عدد النزلاء." : "The replacement unit is not ready or cannot accommodate the guest count."); return; }
-    if (moveEffectiveNight < SAMPLE_TODAY || moveEffectiveNight < selected.arrival || moveEffectiveNight >= selected.departure) {
-      setError(ar ? "حدد أول ليلة تُحسب على الغرفة الجديدة داخل مدة الإقامة، من تاريخ اليوم وحتى الليلة السابقة للمغادرة." : "Choose the first night charged to the new room within the stay, from today through the night before departure.");
+    if (moveEffectiveNight !== SAMPLE_TODAY || moveEffectiveNight < selected.arrival || moveEffectiveNight >= selected.departure) {
+      setError(ar ? "نقل الغرفة الفوري يجب أن يسري من تاريخ تشغيل الفندق الحالي. جدولة نقل مستقبلي تحتاج إجراءً منفصلًا." : "An immediate room move must take effect on the current property business date. Scheduling a future move requires a separate workflow.");
       return;
     }
     const roomAssignmentHistory = buildRoomMoveAssignmentHistory({
@@ -333,8 +333,9 @@ function StayOperationsPage() {
       return;
     }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === moveFrom ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit.id === moveTo ? { ...unit, occupancy: "occupied" } : unit) }));
-    updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id), roomAssignmentHistory }, "Room moved from " + moveFrom + " to " + moveTo + " effective night " + moveEffectiveNight, moveReason.trim());
-    setMoveFrom(""); setMoveTo(""); setMoveReason(""); setNotice(ar ? "تم نقل الغرفة تجريبيًا وحفظ تاريخ التخصيص حسب الليالي." : "Room move simulated; nightly room assignment history was retained.");
+    setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: [moveFrom], existingTasks: items, trigger: "roomMove" })]);
+    updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id), roomAssignmentHistory }, "Room moved from " + moveFrom + " to " + moveTo + " effective night " + moveEffectiveNight + "; released room cleaning queued", moveReason.trim());
+    setMoveFrom(""); setMoveTo(""); setMoveReason(""); setNotice(ar ? "تم نقل الغرفة وحفظ سجل الليالي وإضافة مهمة تنظيف للغرفة القديمة." : "Room move simulated; nightly assignment history was retained and cleaning was queued for the released room.");
   };
   const extendStay = () => {
     if (!selected || selected.status !== "checkedIn" || !extensionDeparture || extensionDeparture <= selected.departure || !extensionReason.trim()) { setError(ar ? "حدد تاريخ مغادرة جديدًا واكتب سبب التمديد." : "Choose a new departure date and provide an extension reason."); return; }

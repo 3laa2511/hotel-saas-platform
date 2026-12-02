@@ -24,6 +24,31 @@ describe("housekeeping task and inspection workflow", () => {
     expect(buildDepartureCleaningTasks({ reservationId: "RSV-NEW", roomIds: ["R-101", "R-102"], existingTasks: created })).toEqual([]);
   });
 
+  it("queues a distinct cleaning task for a room released by a room move", () => {
+    const created = buildDepartureCleaningTasks({
+      reservationId: "RSV-MOVE",
+      roomIds: ["R-101"],
+      existingTasks: [],
+      trigger: "roomMove",
+      at: "2026-12-02T11:00:00.000Z",
+    });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      id: "HK-MOVE-RSV-MOVE-R-101",
+      roomId: "R-101",
+      type: "departureClean",
+      status: "queued",
+      notes: "Created after room move from reservation RSV-MOVE",
+    });
+    expect(created[0]?.events[0]?.action).toBe("Cleaning queued for room released by a room move");
+    expect(buildDepartureCleaningTasks({
+      reservationId: "RSV-MOVE",
+      roomIds: ["R-101"],
+      existingTasks: created,
+      trigger: "roomMove",
+    })).toEqual([]);
+  });
+
   it("does not duplicate an active departure-clean task already queued for the room", () => {
     const { tasks } = createHousekeepingFixture();
     const created = buildDepartureCleaningTasks({ reservationId: "RSV-NEW", roomIds: ["0101", "0102"], existingTasks: tasks });

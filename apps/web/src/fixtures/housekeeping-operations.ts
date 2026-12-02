@@ -39,11 +39,13 @@ export function buildDepartureCleaningTasks(input: {
   roomIds: readonly string[];
   existingTasks: readonly HousekeepingTask[];
   at?: string;
+  trigger?: "checkout" | "roomMove";
 }): HousekeepingTask[] {
   if (!input.reservationId.trim()) return [];
+  const trigger = input.trigger ?? "checkout";
   const roomIds = [...new Set(input.roomIds.filter(Boolean))];
   return roomIds.flatMap((roomId) => {
-    const id = "HK-DEP-" + input.reservationId + "-" + roomId;
+    const id = (trigger === "roomMove" ? "HK-MOVE-" : "HK-DEP-") + input.reservationId + "-" + roomId;
     const alreadyQueuedForStay = input.existingTasks.some((task) => task.id === id);
     const activeDepartureTask = input.existingTasks.some((task) =>
       task.roomId === roomId && task.type === "departureClean"
@@ -60,8 +62,8 @@ export function buildDepartureCleaningTasks(input: {
         item("amenities", "تجديد المستلزمات", "Replenish amenities"),
         item("safety", "مراجعة الملاحظات الظاهرة", "Review visible safety observations"),
       ],
-      notes: "Created after checkout of reservation " + input.reservationId,
-      events: [{ id: id + "-E1", at: input.at ?? new Date().toISOString(), actor: "Front Desk", action: "Departure cleaning queued after checkout" }],
+      notes: (trigger === "roomMove" ? "Created after room move from reservation " : "Created after checkout of reservation ") + input.reservationId,
+      events: [{ id: id + "-E1", at: input.at ?? new Date().toISOString(), actor: "Front Desk", action: trigger === "roomMove" ? "Cleaning queued for room released by a room move" : "Departure cleaning queued after checkout" }],
     }];
   });
 }
