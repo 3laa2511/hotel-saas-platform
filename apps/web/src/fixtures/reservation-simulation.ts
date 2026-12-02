@@ -20,10 +20,17 @@ export const SAMPLE_STAY_RESTRICTIONS = {
   maximumNights: 14,
 } as const;
 
+function parseCalendarDate(value: string): number | null {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  const timestamp = Date.parse(value + "T00:00:00.000Z");
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) return null;
+  return timestamp;
+}
+
 export function countNights(checkIn: string, checkOut: string): number {
-  const start = Date.parse(checkIn + "T00:00:00Z");
-  const end = Date.parse(checkOut + "T00:00:00Z");
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+  const start = parseCalendarDate(checkIn);
+  const end = parseCalendarDate(checkOut);
+  if (start === null || end === null || end <= start) return 0;
   return Math.round((end - start) / 86_400_000);
 }
 

@@ -14,6 +14,10 @@ describe("reservation availability simulation", () => {
     expect(countNights("2026-12-01", "2026-12-04")).toBe(3);
     expect(countNights("2026-12-01", "2026-12-01")).toBe(0);
     expect(countNights("2026-12-04", "2026-12-01")).toBe(0);
+    expect(countNights("2026-02-30", "2026-03-02")).toBe(0);
+    expect(countNights("2026-13-01", "2026-13-03")).toBe(0);
+    expect(countNights("2026-2-01", "2026-02-03")).toBe(0);
+    expect(countNights("2024-02-28", "2024-03-01")).toBe(2);
   });
 
   it("treats checkout and next arrival on the same date as non-overlapping", () => {
