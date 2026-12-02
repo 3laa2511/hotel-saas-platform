@@ -25,6 +25,7 @@ import { createEmptyFolioForReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
+import { buildDepartureCleaningTasks } from "@/services/housekeeping";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -39,7 +40,7 @@ function StayOperationsPage() {
   const { ratePlans } = useRatePlanPreview();
   const { profiles } = useGuestDirectoryPreview();
   const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
-  const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const { verificationRound, housekeepingTasks, setHousekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const [seed] = useState(() => ({ roomStates: [] as StayRoomState[] }));
   const { folios: allFolios, setFolios } = useFolioPreview();
   const propertyFolios = useMemo(() => allFolios.filter((folio) => folio.propertyId === propertyId), [allFolios, propertyId]);
@@ -302,7 +303,8 @@ function StayOperationsPage() {
       return;
     }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit) }));
-    updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — local preview");
+    setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: selected.roomIds, existingTasks: items })]);
+    updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — departure cleaning queued");
     setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio balance is retained; released rooms require housekeeping.");
     setError("");
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
+import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
@@ -13,6 +13,23 @@ describe("housekeeping task and inspection workflow", () => {
     expect(visible.map((task) => task.id)).toEqual(["HK-26001", "HK-26004"]);
     expect(filterHousekeepingTasksForEmployee(tasks, "")).toEqual([]);
   });
+  it("queues unassigned departure cleaning after checkout and is idempotent", () => {
+    const created = buildDepartureCleaningTasks({
+      reservationId: "RSV-NEW", roomIds: ["R-101", "R-102", "R-101"], existingTasks: [], at: "2026-12-02T10:00:00.000Z",
+    });
+    expect(created).toHaveLength(2);
+    expect(created.map((task) => task.roomId)).toEqual(["R-101", "R-102"]);
+    expect(created.every((task) => task.status === "queued" && task.assignee === undefined && task.type === "departureClean")).toBe(true);
+    expect(created[0]?.events[0]?.actor).toBe("Front Desk");
+    expect(buildDepartureCleaningTasks({ reservationId: "RSV-NEW", roomIds: ["R-101", "R-102"], existingTasks: created })).toEqual([]);
+  });
+
+  it("does not duplicate an active departure-clean task already queued for the room", () => {
+    const { tasks } = createHousekeepingFixture();
+    const created = buildDepartureCleaningTasks({ reservationId: "RSV-NEW", roomIds: ["0101", "0102"], existingTasks: tasks });
+    expect(created.map((task) => task.roomId)).toEqual(["0102"]);
+  });
+
   it("requires inspection after cleaning before a room is marked passed", () => {
     expect(canTransitionHousekeeping("inProgress", "passed")).toBe(false);
     expect(canTransitionHousekeeping("completed", "awaitingInspection")).toBe(true);

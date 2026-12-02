@@ -33,6 +33,39 @@ export function getHousekeepingStateForTaskStatus(status: HousekeepingStatus): "
   if (status === "recleanRequired") return "dirty";
   return undefined;
 }
+/** Creates one unassigned departure-clean task per checked-out room, without duplicating active room work. */
+export function buildDepartureCleaningTasks(input: {
+  reservationId: string;
+  roomIds: readonly string[];
+  existingTasks: readonly HousekeepingTask[];
+  at?: string;
+}): HousekeepingTask[] {
+  if (!input.reservationId.trim()) return [];
+  const roomIds = [...new Set(input.roomIds.filter(Boolean))];
+  return roomIds.flatMap((roomId) => {
+    const id = "HK-DEP-" + input.reservationId + "-" + roomId;
+    const alreadyQueuedForStay = input.existingTasks.some((task) => task.id === id);
+    const activeDepartureTask = input.existingTasks.some((task) =>
+      task.roomId === roomId && task.type === "departureClean"
+      && task.status !== "passed" && task.status !== "serviceRefused",
+    );
+    if (alreadyQueuedForStay || activeDepartureTask) return [];
+    return [{
+      id, roomId, type: "departureClean" as const, status: "queued" as const, assignee: undefined,
+      priority: "high" as const, inspectionRequired: true, dnd: false, checklistVersion: "HK-ROOM-v1",
+      checklist: [
+        item("bed", "تجهيز السرير والبياضات", "Bed and linen reset"),
+        item("bath", "تنظيف وتعقيم الحمام", "Clean and sanitize bathroom"),
+        item("surfaces", "تنظيف الأسطح والأرضيات", "Clean surfaces and floors"),
+        item("amenities", "تجديد المستلزمات", "Replenish amenities"),
+        item("safety", "مراجعة الملاحظات الظاهرة", "Review visible safety observations"),
+      ],
+      notes: "Created after checkout of reservation " + input.reservationId,
+      events: [{ id: id + "-E1", at: input.at ?? new Date().toISOString(), actor: "Front Desk", action: "Departure cleaning queued after checkout" }],
+    }];
+  });
+}
+
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {
   return task.checklist.filter((item) => item.required).every((item) => item.done);
 }
