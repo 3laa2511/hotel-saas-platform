@@ -10,11 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition, ROLE_DEFINITIONS, ROLE_MODULE_ACCESS } from "@/config/access";
 import { moduleHead } from "@/config/head";
-import { createPeopleAccessFixture, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
+import { validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { createOrganizationFixture } from "@/services/organization-structure";
 import { DEFAULT_PROPERTY_ID } from "@/services/properties";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { usePeopleAccessPreview } from "@/providers/people-access-preview-provider";
 import { ROLES, type Role, type ScopeKind } from "@/types";
 
 export const Route = createFileRoute("/people-access")({
@@ -60,12 +61,8 @@ function PeopleAccessPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, canAccess } = useWorkspace();
   const ar = locale === "ar";
-  const [seed] = useState(createPeopleAccessFixture);
   const [organization] = useState(createOrganizationFixture);
-  const [employees, setEmployees] = useState(seed.employees);
-  const [accounts, setAccounts] = useState(seed.accounts);
-  const [assignments, setAssignments] = useState(seed.assignments);
-  const [events, setEvents] = useState(seed.events);
+  const { employees, setEmployees, accounts, setAccounts, assignments, setAssignments, events, setEvents } = usePeopleAccessPreview();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("EMP-1001");
   const [search, setSearch] = useState("");
   const [showNewEmployee, setShowNewEmployee] = useState(false);

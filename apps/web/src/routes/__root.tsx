@@ -23,6 +23,7 @@ import { PropertyAccommodationPreviewProvider } from "@/providers/property-accom
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
+import { PeopleAccessPreviewProvider } from "@/providers/people-access-preview-provider";
 import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-preview-provider";
 import { GuestDirectoryPreviewProvider } from "@/providers/guest-directory-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
@@ -163,6 +164,7 @@ function RootComponent() {
           <PropertyAccommodationPreviewProvider>
           <BookingRequestPreviewProvider>
             <WorkspaceProvider properties={properties}>
+              <PeopleAccessPreviewProvider>
               <StayOperationsPreviewProvider>
               <FolioPreviewProvider>
               <RoomOperationsPreviewProvider>
@@ -179,6 +181,7 @@ function RootComponent() {
               </RoomOperationsPreviewProvider>
               </FolioPreviewProvider>
               </StayOperationsPreviewProvider>
+              </PeopleAccessPreviewProvider>
             </WorkspaceProvider>
           </BookingRequestPreviewProvider>
           </PropertyAccommodationPreviewProvider>
