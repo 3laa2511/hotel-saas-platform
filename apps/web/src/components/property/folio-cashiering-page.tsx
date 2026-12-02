@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
 import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
-import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/fixtures/money";
+import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";

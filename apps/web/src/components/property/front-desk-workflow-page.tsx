@@ -7,7 +7,7 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getFrontDeskQueue, getFrontDeskFolioSummary, type FrontDeskQueue } from "@/services/front-desk";
-import { SAMPLE_TODAY } from "@/fixtures/stay-operations";
+import { SAMPLE_TODAY } from "@/services/stay-operations";
 import { hasOperationalPreview } from "@/services/properties";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
