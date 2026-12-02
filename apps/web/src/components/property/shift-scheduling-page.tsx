@@ -181,19 +181,38 @@ export function ShiftSchedulingPage() {
   };
   const answerSwapRequest = (requestId: string, accept: boolean) => {
     const request = swapRequests.find((item) => item.id === requestId);
-    const result = respondToShiftSwapRequest({ request, actorEmployeeId: currentEmployeeId, accept, occurredAt: new Date().toISOString() });
+    if (!request) { setNotice(ar ? "الطلب غير موجود." : "Swap request not found."); return; }
+    const occurredAt = new Date().toISOString();
+    const result = respondToShiftSwapRequest({ request, actorEmployeeId: currentEmployeeId, accept, occurredAt });
     if (typeof result === "string") { setNotice(ar ? "تعذر تحديث طلب التبديل." : "Unable to update swap request."); return; }
     setSwapRequests((items) => items.map((item) => item.id === requestId ? result : item));
+    setSwapHistory((items) => [createShiftSwapAuditEvent({
+      eventId: "SWAP-EVT-" + Date.now(), request: result, action: accept ? "accepted" : "declined",
+      occurredAt, actorEmployeeId: currentEmployeeId,
+      reason: accept ? (ar ? "قبول الموظف المستهدف" : "Target employee accepted") : (ar ? "رفض الموظف المستهدف" : "Target employee declined"),
+    }), ...items]);
     setNotice(accept ? (ar ? "قبلت الطلب وأُرسل للمدير للمراجعة." : "You accepted; the request is now awaiting manager review.") : (ar ? "تم رفض طلب التبديل." : "Swap request declined."));
   };
   const reviewSwapRequest = (requestId: string, approve: boolean) => {
     const request = swapRequests.find((item) => item.id === requestId);
+    if (!request) { setNotice(ar ? "الطلب غير موجود." : "Swap request not found."); return; }
+    const occurredAt = new Date().toISOString();
     const result = reviewShiftSwapRequest({
       request, assignments, templates, staff: activeStaff, managerPropertyId: propertyId,
-      approve, reason: managerSwapReason, occurredAt: new Date().toISOString(),
+      approve, reason: managerSwapReason, occurredAt,
     });
     if (typeof result === "string") { setNotice(ar ? "تعذر اعتماد الطلب. راجع السبب أو أهلية الموظفين أو تعارض الورديات." : "Unable to review request. Check the reason, employee eligibility and shift conflicts."); return; }
+    const beforeAssignments = assignments.filter((item) => item.id === request.requesterAssignmentId || item.id === request.targetAssignmentId);
+    const afterAssignments = result.assignments.filter((item) => item.id === request.requesterAssignmentId || item.id === request.targetAssignmentId);
     setSwapRequests((items) => items.map((item) => item.id === requestId ? result.request : item));
+    setSwapHistory((items) => [createShiftSwapAuditEvent({
+      eventId: "SWAP-EVT-" + Date.now(), request: result.request, action: approve ? "approved" : "rejected",
+      occurredAt, actorEmployeeId: activeEmployeeId || undefined, reason: managerSwapReason,
+      ...(approve ? {
+        before: { requesterEmployeeId: beforeAssignments.find((item) => item.id === request.requesterAssignmentId)!.employeeId, targetEmployeeId: beforeAssignments.find((item) => item.id === request.targetAssignmentId)!.employeeId },
+        after: { requesterEmployeeId: afterAssignments.find((item) => item.id === request.requesterAssignmentId)!.employeeId, targetEmployeeId: afterAssignments.find((item) => item.id === request.targetAssignmentId)!.employeeId },
+      } : {}),
+    }), ...items]);
     if (approve) setAssignments(result.assignments);
     setManagerSwapReason("");
     setNotice(approve ? (ar ? "تم اعتماد التبديل وتحديث إسناد الورديتين." : "Swap approved and both shift assignments were updated.") : (ar ? "تم رفض الطلب مع الاحتفاظ بالجدول كما هو." : "Request rejected; the schedule remains unchanged."));
