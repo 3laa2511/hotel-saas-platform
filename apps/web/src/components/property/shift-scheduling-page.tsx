@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { ArrowLeftRight, Check, Plus, Send, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -260,7 +261,7 @@ export function ShiftSchedulingPage() {
       </div>}
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
     </section>
-    {personal ? <section className="panel space-y-3 p-4"><h2 className="font-semibold">{ar ? "جدولي المنشور" : "My published schedule"}</h2>{personalShifts.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة لك خلال هذا الأسبوع." : "No published shifts for you this week."}</p> : <div className="divide-y">{personalShifts.map(({ assignment, template }) => <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{dayLabel(assignment.workDate)} · {templateLabel(template)}</p><p className="text-xs text-muted-foreground">{departmentLabel(assignment.departmentId)} · {template.timezone}</p></div><Badge>{template.startTime}–{template.endTime}</Badge></div>)}</div>}
+    {personal ? <section className="panel space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{ar ? "جدولي المنشور" : "My published schedule"}</h2><Link to="/attendance" className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{ar ? "فتح سجل الحضور والانصراف" : "Open attendance"}</Link></div>{personalShifts.length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة لك خلال هذا الأسبوع." : "No published shifts for you this week."}</p> : <div className="divide-y">{personalShifts.map(({ assignment, template }) => <div key={assignment.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{dayLabel(assignment.workDate)} · {templateLabel(template)}</p><p className="text-xs text-muted-foreground">{departmentLabel(assignment.departmentId)} · {template.timezone}</p></div><Badge>{template.startTime}–{template.endTime}</Badge></div>)}</div>}
       <div className="border-t pt-4 space-y-3">
         <div className="flex items-center gap-2"><ArrowLeftRight className="size-4" /><h3 className="font-semibold">{ar ? "طلب تبديل وردية" : "Request a shift swap"}</h3></div>
         <p className="text-xs text-muted-foreground">{ar ? "اختر ورديتك ووردية زميل من نفس الفندق والقسم. التبديل لا يتم إلا بعد قبول الزميل واعتماد المدير." : "Choose your shift and a colleague's shift in the same property and department. Both employee acceptance and manager approval are required."}</p>

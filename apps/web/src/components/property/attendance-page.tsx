@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Check, Clock3 } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -96,6 +97,7 @@ export function AttendancePage() {
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   return <main className="space-y-5">
     <PageHeader crumb={ar ? "الموارد البشرية" : "Human resources"} title={ar ? "الحضور والانصراف" : "Attendance"} subtitle={ar ? "متابعة حضور الورديات المنشورة وتسجيل الاستثناءات مع الاحتفاظ بمصدر الحدث وسببه." : "Review published shifts and record attendance exceptions while preserving event source and reason."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
+    {personal && <div className="flex justify-start"><Link to="/shift-scheduling" className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{ar ? "العودة إلى جدول الورديات" : "Back to shift schedule"}</Link></div>}
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "هذه معاينة أمامية فقط. لا يوجد اتصال بأجهزة البصمة أو تحديد موقع أو تحقق من هوية الجهاز. التسجيل اليدوي لا يمحو أحداث المصدر، ولا تُحسب التأخيرات أو الإضافي أو الرواتب قبل اعتماد سياسات الفندق." : "Frontend preview only: no fingerprint-device connection, GPS or device identity verification. Manual records preserve source history; lateness, overtime and payroll are not calculated until property policies are approved."}</div>
     <section className="panel space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "ملخص الأسبوع" : "Weekly attendance"}</h2><p className="text-xs text-muted-foreground">{range.from} — {range.to}</p></div><Input type="date" value={anchor} onChange={(event) => setAnchor(event.target.value)} className="w-auto" aria-label={ar ? "تاريخ الأسبوع" : "Week date"} /></div>
