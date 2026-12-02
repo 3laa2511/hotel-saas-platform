@@ -19,9 +19,9 @@ const statusOrder: StaffTaskStatus[] = ["assigned", "accepted", "inProgress", "b
 function MyWorkPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
-  const { tasks, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
+  const { tasks, staff: staffRegistry, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const staff = useMemo(() => getActivePropertyStaff(propertyId), [propertyId]);
+  const staff = useMemo(() => getActivePropertyStaff(propertyId, staffRegistry), [propertyId, staffRegistry]);
   const manager = propertyManagers.includes(previewRole);
   const canManageDepartment = (department: StaffWorkTask["targetDepartmentId"]) => manager || Boolean(actor && ((actor.role === "housekeepingManager" && department === "PILOT-HK") || (previewRole === "frontDeskManager" && department === "PILOT-FRONT") || (previewRole === "maintenanceManager" && department === "PILOT-ENG") || (previewRole === "foodBeverageManager" && department === "PILOT-FNB")));
   const canManageTask = (task: StaffWorkTask) => canManageDepartment(task.targetDepartmentId);
@@ -50,7 +50,7 @@ function MyWorkPage() {
     if (filter === "department") return task.targetDepartmentId === actor?.departmentId;
     return manager;
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [propertyTasks, filter, actorId, actor?.departmentId, manager]);
-  const eligibleAssignees = getAssignablePropertyStaff(propertyId, departmentId);
+  const eligibleAssignees = getAssignablePropertyStaff(propertyId, departmentId, staffRegistry);
   const allowed = canAccess("myWork") && (workspace === "property" || workspace === "employee" || workspace === "company");
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (!actor || !property) return <div className="panel p-6"><p>{ar ? "لا يوجد حساب موظف تجريبي نشط لهذا العقار." : "No active sample staff account is configured for this property."}</p></div>;

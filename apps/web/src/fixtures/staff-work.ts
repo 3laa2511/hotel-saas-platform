@@ -33,22 +33,27 @@ const roleTitles: Record<PropertyStaffMember["role"], { ar: string; en: string }
   foodBeverageStaff: { ar: "موظف أغذية ومشروبات", en: "F&B Attendant" },
   guestRelations: { ar: "موظف خدمات الضيوف", en: "Guest Services Agent" },
 };
-/** Derived from the employee, account and scoped role-assignment registry; never a second employee directory. */
-const peopleFixture = createPeopleAccessFixture();
-export const PROPERTY_STAFF: readonly PropertyStaffMember[] = peopleFixture.employees.flatMap((employee) => {
-  if (!employee.propertyId) return [];
-  const account = peopleFixture.accounts.find((item) => item.id === employee.accountId);
-  const assignment = peopleFixture.assignments.find((item) => item.accountId === account?.id && item.status === "active" && item.scope === "department" && item.scopeRef === employee.departmentId);
-  if (!account || !assignment || !roleIds.includes(assignment.role as PropertyStaffMember["role"])) return [];
-  const role = assignment.role as PropertyStaffMember["role"];
-  return [{
-    employeeId: employee.id, accountId: account.id, email: account.identifier, name: employee.name,
-    jobTitle: roleTitles[role], role, propertyId: employee.propertyId,
-    departmentId: employee.departmentId as StaffDepartmentId,
-    employmentStatus: employee.employmentStatus,
-    accountStatus: account.status,
-  }];
-});
+/** Derive operational staff from the current employee, account and scoped-role preview records. */
+export function buildPropertyStaffRegistry(people: Pick<ReturnType<typeof createPeopleAccessFixture>, "employees" | "accounts" | "assignments"> = createPeopleAccessFixture()): PropertyStaffMember[] {
+  return people.employees.flatMap((employee) => {
+    if (!employee.propertyId || !STAFF_DEPARTMENTS.some((department) => department.id === employee.departmentId)) return [];
+    const account = people.accounts.find((item) => item.id === employee.accountId || item.employeeId === employee.id);
+    if (!account) return [];
+    const assignment = people.assignments.find((item) =>
+      item.accountId === account.id && item.status === "active" &&
+      item.scope === "department" && item.scopeRef === employee.departmentId
+    );
+    if (!assignment || !roleIds.includes(assignment.role as PropertyStaffMember["role"])) return [];
+    const role = assignment.role as PropertyStaffMember["role"];
+    return [{
+      employeeId: employee.id, accountId: account.id, email: account.identifier, name: employee.name,
+      jobTitle: roleTitles[role], role, propertyId: employee.propertyId,
+      departmentId: employee.departmentId as StaffDepartmentId,
+      employmentStatus: employee.employmentStatus, accountStatus: account.status,
+    }];
+  });
+}
+export const PROPERTY_STAFF: readonly PropertyStaffMember[] = buildPropertyStaffRegistry();
 const event = (id: string, action: string, actorEmployeeId: string, at: string, note?: string): StaffTaskEvent => ({ id, action, actorEmployeeId, at, ...(note ? { note } : {}) });
 export function createStaffWorkFixture() {
   const tasks: StaffWorkTask[] = [
@@ -59,10 +64,10 @@ export function createStaffWorkFixture() {
   ];
   return { staff: [...PROPERTY_STAFF], tasks };
 }
-export function resolvePropertyEmployeeId(propertyId: string, displayName: string): string | undefined {
+export function resolvePropertyEmployeeId(propertyId: string, displayName: string, registry: readonly PropertyStaffMember[] = PROPERTY_STAFF): string | undefined {
   const normalized = displayName.trim().toLocaleLowerCase();
   if (!normalized) return undefined;
-  const matches = PROPERTY_STAFF.filter((employee) =>
+  const matches = registry.filter((employee) =>
     employee.propertyId === propertyId &&
     (employee.name.en.trim().toLocaleLowerCase() === normalized || employee.name.ar.trim().toLocaleLowerCase() === normalized || employee.email.trim().toLocaleLowerCase() === normalized)
   );
@@ -71,11 +76,11 @@ export function resolvePropertyEmployeeId(propertyId: string, displayName: strin
 export function isStaffEligibleForWorkAssignment(employmentStatus: EmploymentStatus, accountStatus: AccountStatus): boolean {
   return employmentStatus === "active" && accountStatus === "active";
 }
-export function getActivePropertyStaff(propertyId: string): PropertyStaffMember[] {
-  return PROPERTY_STAFF.filter((employee) => employee.propertyId === propertyId && isStaffEligibleForWorkAssignment(employee.employmentStatus, employee.accountStatus));
+export function getActivePropertyStaff(propertyId: string, registry: readonly PropertyStaffMember[] = PROPERTY_STAFF): PropertyStaffMember[] {
+  return registry.filter((employee) => employee.propertyId === propertyId && isStaffEligibleForWorkAssignment(employee.employmentStatus, employee.accountStatus));
 }
-export function getAssignablePropertyStaff(propertyId: string, departmentId: StaffDepartmentId): PropertyStaffMember[] {
-  return getActivePropertyStaff(propertyId).filter((employee) => employee.departmentId === departmentId);
+export function getAssignablePropertyStaff(propertyId: string, departmentId: StaffDepartmentId, registry: readonly PropertyStaffMember[] = PROPERTY_STAFF): PropertyStaffMember[] {
+  return getActivePropertyStaff(propertyId, registry).filter((employee) => employee.departmentId === departmentId);
 }
 export function validateStaffTaskAssignment(task: StaffWorkTask, employee: PropertyStaffMember | undefined): string | null {
   if (!employee) return "employee_not_found";

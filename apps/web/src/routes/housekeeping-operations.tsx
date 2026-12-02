@@ -16,6 +16,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { getAssignablePropertyStaff } from "@/services/staff";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { createMaintenanceWorkOrderFromHousekeepingDefect } from "@/services/maintenance";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
@@ -25,12 +26,13 @@ function HousekeepingOperationsPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const ar = locale === "ar";
+  const { staff: staffRegistry } = useStaffWorkPreview();
   const [seed] = useState(createHousekeepingFixture);
   const { housekeepingTasks: tasks, setHousekeepingTasks: setTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const { getStructure, updateStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
   const roomOptions = (accommodation?.units ?? []).filter((unit) => unit.inventory === "active").map((unit) => [unit.id, unit.code] as [string, string]);
-  const housekeepingStaff = getAssignablePropertyStaff(propertyId, "PILOT-HK");
+  const housekeepingStaff = getAssignablePropertyStaff(propertyId, "PILOT-HK", staffRegistry);
   const [defects, setDefects] = useState<HousekeepingDefect[]>(seed.defects);
   const [selectedId, setSelectedId] = useState("HK-26001");
   const [filter, setFilter] = useState<"all" | HousekeepingStatus>("all");

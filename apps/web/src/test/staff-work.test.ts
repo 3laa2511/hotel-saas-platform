@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
+import { buildPropertyStaffRegistry, canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
+import { createPeopleAccessFixture } from "@/services/people-access";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
 describe("property-scoped employee work routing", () => {
@@ -40,5 +41,33 @@ describe("property-scoped employee work routing", () => {
     expect(canTransitionStaffTask("completed", "verified")).toBe(true);
     expect(canTransitionStaffTask("assigned", "verified")).toBe(false);
     expect(canTransitionStaffTask("verified", "inProgress")).toBe(false);
+  });
+});
+
+describe("live preview employee registry integration", () => {
+  it("projects newly created active employees into department assignment candidates", () => {
+    const people = createPeopleAccessFixture();
+    people.employees.push({
+      id: "EMP-NEW-HK", name: { ar: "موظف جديد", en: "New Housekeeper" },
+      jobTitle: "Room Attendant", departmentId: "PILOT-HK",
+      propertyId: DEMO_PILOT_PROPERTY_ID, employmentStatus: "active", accountId: "USR-NEW-HK",
+    });
+    people.accounts.push({ id: "USR-NEW-HK", identifier: "new.hk@demo.hotel", status: "active", employeeId: "EMP-NEW-HK" });
+    people.assignments.push({
+      id: "ASN-NEW-HK", accountId: "USR-NEW-HK", role: "housekeeping",
+      scope: "department", scopeRef: "PILOT-HK", effectiveFrom: "2026-12-02", status: "active",
+    });
+
+    const registry = buildPropertyStaffRegistry(people);
+    expect(getAssignablePropertyStaff(DEMO_PILOT_PROPERTY_ID, "PILOT-HK", registry).some((employee) => employee.employeeId === "EMP-NEW-HK")).toBe(true);
+  });
+
+  it("removes employees from active assignment choices when their account is invited or their role scope is wrong", () => {
+    const people = createPeopleAccessFixture();
+    people.accounts.find((account) => account.id === "USR-1005")!.status = "invited";
+    people.assignments.find((assignment) => assignment.id === "ASN-1005-A")!.scopeRef = "PILOT-ENG";
+
+    const registry = buildPropertyStaffRegistry(people);
+    expect(getActivePropertyStaff(DEMO_PILOT_PROPERTY_ID, registry).some((employee) => employee.employeeId === "EMP-1005")).toBe(false);
   });
 });

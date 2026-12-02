@@ -6,6 +6,7 @@
  */
 export {
   PROPERTY_STAFF,
+  buildPropertyStaffRegistry,
   STAFF_DEPARTMENTS,
   canTransitionStaffTask,
   createStaffWorkFixture,

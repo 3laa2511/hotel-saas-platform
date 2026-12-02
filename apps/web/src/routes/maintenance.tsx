@@ -14,12 +14,13 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { getAssignablePropertyStaff } from "@/services/staff";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 export const Route=createFileRoute("/maintenance")({head:()=>moduleHead("maintenance"),component:MaintenancePage});
 const priorities:WorkPriority[]=["urgent","high","normal","low"];
 function MaintenancePage(){
  const {locale}=usePreferences();const {workspace,previewRole,canAccess,propertyId}=useWorkspace();const ar=locale==="ar";
- const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const maintenanceStaff=getAssignablePropertyStaff(propertyId,"PILOT-ENG");const {maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
+ const {staff:staffRegistry}=useStaffWorkPreview();const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const maintenanceStaff=getAssignablePropertyStaff(propertyId,"PILOT-ENG",staffRegistry);const {maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
  const [selectedId,setSelectedId]=useState("WO-1038");const [q,setQ]=useState("");const [reason,setReason]=useState("");const [diagnosis,setDiagnosis]=useState("");const [workPerformed,setWorkPerformed]=useState("");const [notice,setNotice]=useState("");const [newIssue,setNewIssue]=useState("");const [newUnitId,setNewUnitId]=useState("");const {getStructure,updateStructure}=usePropertyAccommodation();const accommodation=getStructure(propertyId);const roomOptions=(accommodation?.units??[]).map(unit=>[unit.id,`${unit.code} · ${accommodation?.categories.find(category=>category.id===unit.categoryId)?.name[ar?"ar":"en"]??unit.categoryId}`] as [string,string]);const [newPriority,setNewPriority]=useState<WorkPriority>("normal");const [showNew,setShowNew]=useState(false);
  const manager=["platformSuperAdmin","companyOwner","headOfficeAdmin","operationsDirector","propertyManager","maintenanceManager"].includes(previewRole);
  const allowed=workspace==="property"&&canAccess("maintenance");const selected=orders.find(x=>x.id===selectedId);
