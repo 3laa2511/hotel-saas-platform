@@ -62,7 +62,8 @@ export type ModulePath =
   | "/company-lifecycle"
   | "/organization-structure"
   | "/people-access"
-  | "/my-work";
+  | "/my-work"
+  | "/shift-scheduling";
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", workspaces: ["platform", "company", "property", "employee", "guest", "owner"], status: "preview" },
@@ -74,7 +75,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "hr", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
   { key: "myWork", to: "/my-work", icon: ClipboardList, group: "people", workspaces: ["company", "property", "employee"], status: "preview" },
   { key: "attendance", catalogue: true, icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
-  { key: "scheduling", catalogue: true, icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "planned" },
+  { key: "scheduling", to: "/shift-scheduling", icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "preview" },
   { key: "reservations", to: "/reservations", icon: CalendarRange, group: "operations", workspaces: ["company", "property", "guest"], status: "preview" },
   { key: "frontDesk", to: "/front-desk", icon: UserRoundCheck, group: "operations", workspaces: ["company", "property"], status: "preview" },
   { key: "rooms", to: "/rooms", icon: BedDouble, group: "operations", workspaces: ["company", "property"], status: "preview" },

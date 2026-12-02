@@ -1,0 +1,21 @@
+import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
+interface ShiftSchedulingPreviewValue {
+  templates: ShiftTemplate[];
+  assignments: ShiftAssignment[];
+  setTemplates: Dispatch<SetStateAction<ShiftTemplate[]>>;
+  setAssignments: Dispatch<SetStateAction<ShiftAssignment[]>>;
+}
+const Context = createContext<ShiftSchedulingPreviewValue | null>(null);
+/** Volatile schedule preview shared by managers and employee self-service. */
+export function ShiftSchedulingPreviewProvider({ children }: { children: ReactNode }) {
+  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
+  const [assignments, setAssignments] = useState<ShiftAssignment[]>([]);
+  const value = useMemo(() => ({ templates, assignments, setTemplates, setAssignments }), [templates, assignments]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+export function useShiftSchedulingPreview() {
+  const value = useContext(Context);
+  if (!value) throw new Error("useShiftSchedulingPreview must be used inside ShiftSchedulingPreviewProvider");
+  return value;
+}

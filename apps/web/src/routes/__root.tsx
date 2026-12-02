@@ -23,6 +23,7 @@ import { PropertyAccommodationPreviewProvider } from "@/providers/property-accom
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
+import { ShiftSchedulingPreviewProvider } from "@/providers/shift-scheduling-preview-provider";
 import { PeopleAccessPreviewProvider } from "@/providers/people-access-preview-provider";
 import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-preview-provider";
 import { GuestDirectoryPreviewProvider } from "@/providers/guest-directory-preview-provider";
@@ -171,10 +172,12 @@ function RootComponent() {
                 <GuestOperationsPreviewProvider>
                   <GuestDirectoryPreviewProvider>
                   <StaffWorkPreviewProvider>
+                    <ShiftSchedulingPreviewProvider>
                     <AppShell>
                       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                       <Outlet />
                     </AppShell>
+                    </ShiftSchedulingPreviewProvider>
                   </StaffWorkPreviewProvider>
                   </GuestDirectoryPreviewProvider>
                 </GuestOperationsPreviewProvider>

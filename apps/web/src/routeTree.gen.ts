@@ -34,6 +34,7 @@ import { Route as OrganizationStructureRouteImport } from './routes/organization
 import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ShiftSchedulingRouteImport } from './routes/shift-scheduling'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 
@@ -154,6 +155,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShiftSchedulingRoute = ShiftSchedulingRouteImport.update({
+  id: '/shift-scheduling',
+  path: '/shift-scheduling',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StayOperationsRoute = StayOperationsRouteImport.update({
   id: '/stay-operations',
   path: '/stay-operations',
@@ -166,6 +172,7 @@ const UiStatesRoute = UiStatesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/book': typeof BookRoute
   '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
@@ -195,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesByTo {
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/book': typeof BookRoute
   '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
@@ -224,6 +232,7 @@ export interface FileRoutesByTo {
   '/housekeeping-operations': typeof HousekeepingOperationsRoute
 }
 export interface FileRoutesById {
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/book': typeof BookRoute
   '/access': typeof AccessRoute
   '/revenue-management': typeof RevenueManagementRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/accommodation-setup'
     | '/stay-operations'
     | '/housekeeping-operations'
+    | '/shift-scheduling'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/book'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/accommodation-setup'
     | '/stay-operations'
     | '/housekeeping-operations'
+    | '/shift-scheduling'
   id:
     | '/book'
     | '/access'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/accommodation-setup'
     | '/stay-operations'
     | '/housekeeping-operations'
+    | '/shift-scheduling'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -369,6 +381,7 @@ export interface RootRouteChildren {
   AccommodationSetupRoute: typeof AccommodationSetupRoute
   StayOperationsRoute: typeof StayOperationsRoute
   HousekeepingOperationsRoute: typeof HousekeepingOperationsRoute
+  ShiftSchedulingRoute: typeof ShiftSchedulingRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/my-work'
       fullPath: '/my-work'
       preLoaderRoute: typeof MyWorkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shift-scheduling': {
+      id: '/shift-scheduling'
+      path: '/shift-scheduling'
+      fullPath: '/shift-scheduling'
+      preLoaderRoute: typeof ShiftSchedulingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/operations': {
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccommodationSetupRoute: AccommodationSetupRoute,
   StayOperationsRoute: StayOperationsRoute,
   HousekeepingOperationsRoute: HousekeepingOperationsRoute,
+  ShiftSchedulingRoute: ShiftSchedulingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

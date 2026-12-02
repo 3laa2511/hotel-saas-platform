@@ -38,19 +38,19 @@ const PROPERTY_LEAD: readonly ModuleKey[] = [
 ];
 const COMPANY_LEAD: readonly ModuleKey[] = [
   "overview", "companyPortfolio", "peopleAccess", "centralDepartments", "approvals",
-  "hr", "reservations", "folios", "reports", "settings", "procurement", "inventory",
+  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory",
   "revenueManagement", "groupBookings", "guestDirectory", "loyalty", "auditCompliance", "integrations",
   "analytics", "sustainability", "vendorManagement", "directBooking", "contactCenter",
   "privacy", "documents",
 ];
 const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
-  frontDeskManager: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios", "groupBookings"],
+  frontDeskManager: ["overview", "myWork", "scheduling", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios", "groupBookings"],
   frontDesk: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios"],
-  housekeepingManager: ["overview", "myWork", "rooms", "housekeeping", "guestServices", "assetsFacilities"],
+  housekeepingManager: ["overview", "myWork", "scheduling", "rooms", "housekeeping", "guestServices", "assetsFacilities"],
   housekeeping: ["overview", "myWork", "rooms", "housekeeping"],
-  maintenanceManager: ["overview", "myWork", "rooms", "maintenance", "guestServices", "assetsFacilities", "safety"],
+  maintenanceManager: ["overview", "myWork", "scheduling", "rooms", "maintenance", "guestServices", "assetsFacilities", "safety"],
   maintenance: ["overview", "myWork", "rooms", "maintenance", "assetsFacilities"],
-  foodBeverageManager: ["overview", "myWork", "guestServices", "folios", "reports", "foodBeverage", "inventory"],
+  foodBeverageManager: ["overview", "myWork", "scheduling", "guestServices", "folios", "reports", "foodBeverage", "inventory"],
   foodBeverageStaff: ["overview", "myWork", "guestServices", "foodBeverage"],
   inventoryManager: ["overview", "reports", "settings", "inventory", "procurement", "vendorManagement"],
   guestRelations: ["overview", "myWork", "reservations", "guestDirectory", "guestServices", "reports", "guestMessaging", "contactCenter", "loyalty"],
@@ -60,7 +60,7 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
   platformSuperAdmin: ["overview", "platformControl", "companyPortfolio", "peopleAccess", "reports", "settings", "auditCompliance", "integrations", "privacy"],
   companyOwner: COMPANY_LEAD,
   headOfficeAdmin: COMPANY_LEAD,
-  operationsDirector: ["overview", "myWork", "companyPortfolio", "centralDepartments", "peopleAccess", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
+  operationsDirector: ["overview", "myWork", "companyPortfolio", "centralDepartments", "peopleAccess", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "scheduling", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
   financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "documents"],
   hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "reports"],
   revenueManager: ["overview", "reservations", "folios", "reports", "revenueManagement", "groupBookings", "directBooking", "analytics"],
