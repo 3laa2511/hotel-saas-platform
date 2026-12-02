@@ -32,6 +32,20 @@ export function synchronizeFolioWithReservation(
   return changed ? next : folios;
 }
 
+/** Generates a payment identifier unique across folios within the property-scoped preview ledger. */
+export function createFolioPaymentId(folio: Pick<FolioRecord, "id" | "propertyId" | "payments">): string {
+ const scope = (value: string) => value.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";
+ const prefix = "PAY-" + scope(folio.propertyId) + "-" + scope(folio.id) + "-";
+ let sequence = folio.payments.length + 1;
+ let candidate = prefix + String(sequence).padStart(3, "0");
+ const existing = new Set(folio.payments.map((payment) => payment.id));
+ while (existing.has(candidate)) {
+  sequence += 1;
+  candidate = prefix + String(sequence).padStart(3, "0");
+ }
+ return candidate;
+}
+
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
 export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments">): FolioTotals { return calculateTotals(folio.charges, folio.payments); }
 export type FolioPaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";

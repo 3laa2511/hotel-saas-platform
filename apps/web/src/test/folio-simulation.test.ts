@@ -3,7 +3,19 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { buildFolioPaymentDraft, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+
+describe("folio payment identifiers", () => {
+ it("keeps payment IDs distinct across folios and avoids existing IDs in the same folio", () => {
+  const first = sampleFolioRecords[0]!;
+  const second = sampleFolioRecords[1]!;
+  const firstId = createFolioPaymentId(first);
+  const secondId = createFolioPaymentId(second);
+  expect(firstId).not.toBe(secondId);
+  expect(firstId).not.toBe(first.payments[0]?.id);
+  expect(createFolioPaymentId({ ...first, payments: [...first.payments, { ...first.payments[0]!, id: firstId }] })).not.toBe(firstId);
+ });
+});
 
 describe("guest folio calculations", () => {
 

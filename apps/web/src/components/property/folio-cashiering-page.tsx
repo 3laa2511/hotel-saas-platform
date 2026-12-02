@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -84,7 +84,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     const amountPiasters = parseMoneyToMinorUnits(amount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة مختلفة عن العملة المحاسبية الحالية للعقار؛ لا يمكن تسجيل حركة جديدة قبل مراجعة التغيير." : "Folio currency differs from the current property accounting currency. New postings are blocked until the currency change is reviewed.", "error"); return; }
     const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : buildFolioPaymentDraft({
-      folio, id: "PAY-" + (folio.payments.length + 1).toString().padStart(3, "0"), method,
+      folio, id: createFolioPaymentId(folio), method,
       amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName, reference,
     });
     if (!draft.ok) {
