@@ -44,8 +44,9 @@ function MyWorkPage() {
   const [filter, setFilter] = useState<"mine" | "department" | "all">(workspace === "employee" ? "mine" : manager ? "all" : ["frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(previewRole) ? "department" : "mine");
   const [notice, setNotice] = useState("");
   const actor = staff.find((item) => item.employeeId === actorId);
+  const propertyTasks = tasks.filter((task) => task.propertyId === propertyId);
   const visible = useMemo(() => filterStaffWorkTasks(tasks, {
-    propertyId, employeeId: actorId, departmentId: actor?.departmentId, filter,
+    propertyId, employeeId: actorId, ...(actor?.departmentId ? { departmentId: actor.departmentId } : {}), filter,
     employeeWorkspace: workspace === "employee", canViewAll: manager,
   }), [tasks, propertyId, actorId, actor?.departmentId, filter, workspace, manager]);
   const eligibleAssignees = getAssignablePropertyStaff(propertyId, departmentId, staffRegistry);
