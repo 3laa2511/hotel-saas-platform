@@ -30,11 +30,12 @@ describe("housekeeping task and inspection workflow", () => {
       roomIds: ["R-101"],
       existingTasks: [],
       trigger: "roomMove",
+      triggerReference: "2026-12-02-4",
       at: "2026-12-02T11:00:00.000Z",
     });
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({
-      id: "HK-MOVE-RSV-MOVE-R-101",
+      id: "HK-MOVE-RSV-MOVE-R-101-2026-12-02-4",
       roomId: "R-101",
       type: "departureClean",
       status: "queued",
@@ -46,7 +47,16 @@ describe("housekeeping task and inspection workflow", () => {
       roomIds: ["R-101"],
       existingTasks: created,
       trigger: "roomMove",
+      triggerReference: "2026-12-02-4",
     })).toEqual([]);
+  });
+
+  it("creates a fresh room-move task for a later move after the earlier task passed", () => {
+    const first = buildDepartureCleaningTasks({ reservationId: "RSV-MOVE", roomIds: ["R-101"], existingTasks: [], trigger: "roomMove", triggerReference: "2026-12-02-4" });
+    const completed = first.map((task) => ({ ...task, status: "passed" as const }));
+    const second = buildDepartureCleaningTasks({ reservationId: "RSV-MOVE", roomIds: ["R-101"], existingTasks: completed, trigger: "roomMove", triggerReference: "2026-12-03-8" });
+    expect(second).toHaveLength(1);
+    expect(second[0]?.id).toBe("HK-MOVE-RSV-MOVE-R-101-2026-12-03-8");
   });
 
   it("does not duplicate an active departure-clean task already queued for the room", () => {

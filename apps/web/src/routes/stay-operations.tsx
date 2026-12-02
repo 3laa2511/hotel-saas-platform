@@ -333,7 +333,7 @@ function StayOperationsPage() {
       return;
     }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === moveFrom ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit.id === moveTo ? { ...unit, occupancy: "occupied" } : unit) }));
-    setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: [moveFrom], existingTasks: items, trigger: "roomMove" })]);
+    setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: [moveFrom], existingTasks: items, trigger: "roomMove", triggerReference: moveEffectiveNight + "-" + selected.events.length })]);
     updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id), roomAssignmentHistory }, "Room moved from " + moveFrom + " to " + moveTo + " effective night " + moveEffectiveNight + "; released room cleaning queued", moveReason.trim());
     setMoveFrom(""); setMoveTo(""); setMoveReason(""); setNotice(ar ? "تم نقل الغرفة وحفظ سجل الليالي وإضافة مهمة تنظيف للغرفة القديمة." : "Room move simulated; nightly assignment history was retained and cleaning was queued for the released room.");
   };

@@ -40,12 +40,14 @@ export function buildDepartureCleaningTasks(input: {
   existingTasks: readonly HousekeepingTask[];
   at?: string;
   trigger?: "checkout" | "roomMove";
+  triggerReference?: string;
 }): HousekeepingTask[] {
   if (!input.reservationId.trim()) return [];
   const trigger = input.trigger ?? "checkout";
   const roomIds = [...new Set(input.roomIds.filter(Boolean))];
   return roomIds.flatMap((roomId) => {
-    const id = (trigger === "roomMove" ? "HK-MOVE-" : "HK-DEP-") + input.reservationId + "-" + roomId;
+    const triggerSuffix = trigger === "roomMove" && input.triggerReference ? "-" + input.triggerReference.replace(/[^a-zA-Z0-9-]/g, "-") : "";
+    const id = (trigger === "roomMove" ? "HK-MOVE-" : "HK-DEP-") + input.reservationId + "-" + roomId + triggerSuffix;
     const alreadyQueuedForStay = input.existingTasks.some((task) => task.id === id);
     const activeDepartureTask = input.existingTasks.some((task) =>
       task.roomId === roomId && task.type === "departureClean"
