@@ -55,6 +55,8 @@ export function ShiftSchedulingPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [editTarget, setEditTarget] = useState<ShiftAssignment | null>(null);
   const [editDate, setEditDate] = useState("");
+  const [editTemplateId, setEditTemplateId] = useState("");
+  const [editEmployeeId, setEditEmployeeId] = useState("");
   const [editReason, setEditReason] = useState("");
   const [swapOwnAssignmentId, setSwapOwnAssignmentId] = useState("");
   const [swapTargetEmployeeId, setSwapTargetEmployeeId] = useState("");
@@ -138,12 +140,12 @@ export function ShiftSchedulingPage() {
     setHistory((items) => [result.event, ...items]); setCancelTarget(null); setCancelReason("");
     setNotice(ar ? "تم إلغاء الوردية وتسجيل السبب في سجل التغييرات." : "Shift cancelled and the reason was added to the change history.");
   };
-  const editAssignment = (assignment: ShiftAssignment) => { setEditTarget(assignment); setEditDate(assignment.workDate); setEditReason(""); };
+  const editAssignment = (assignment: ShiftAssignment) => { setEditTarget(assignment); setEditDate(assignment.workDate); setEditTemplateId(assignment.templateId); setEditEmployeeId(assignment.employeeId); setEditReason(""); };
   const confirmEditAssignment = () => {
     if (!editTarget) return;
-    const template = templates.find((item) => item.id === editTarget.templateId);
-    const staff = activeStaff.find((item) => item.employeeId === editTarget.employeeId);
-    const next = { ...editTarget, workDate: editDate };
+    const template = templates.find((item) => item.id === editTemplateId && item.propertyId === propertyId);
+    const staff = activeStaff.find((item) => item.employeeId === editEmployeeId);
+    const next = { ...editTarget, templateId: editTemplateId, departmentId: template?.departmentId ?? editTarget.departmentId, employeeId: editEmployeeId, workDate: editDate };
     const result = updateShiftAssignment({ assignment: editTarget, next, template, staff, existing: assignments, templates, reason: editReason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
     if (typeof result === "string") {
       const messages: Record<string, { ar: string; en: string }> = {
@@ -278,10 +280,12 @@ export function ShiftSchedulingPage() {
       <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto sm:w-full">
         <DialogHeader><DialogTitle>{ar ? "تعديل الوردية" : "Edit shift"}</DialogTitle><DialogDescription>{ar ? "غيّر تاريخ الوردية واكتب سببًا واضحًا. سيتم حفظ القيم السابقة والجديدة في سجل المراجعة." : "Change the shift date and provide a reason. Before and after values will be recorded in the audit history."}</DialogDescription></DialogHeader>
         <div className="space-y-3">
+          <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "قالب الوردية" : "Shift template"}</span><select value={editTemplateId} onChange={(event) => { setEditTemplateId(event.target.value); const nextTemplate = templates.find((item) => item.id === event.target.value); const eligible = activeStaff.filter((item) => item.departmentId === nextTemplate?.departmentId); if (!eligible.some((item) => item.employeeId === editEmployeeId)) setEditEmployeeId(eligible[0]?.employeeId ?? ""); }} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر قالبًا" : "Select template"}</option>{visibleTemplates.map((item) => <option key={item.id} value={item.id}>{templateLabel(item)} · {departmentLabel(item.departmentId)}</option>)}</select></label>
+          <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "الموظف" : "Employee"}</span><select value={editEmployeeId} onChange={(event) => setEditEmployeeId(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر موظفًا" : "Select employee"}</option>{activeStaff.filter((item) => item.departmentId === templates.find((row) => row.id === editTemplateId)?.departmentId).map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></label>
           <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "تاريخ الوردية" : "Shift date"}</span><Input type="date" value={editDate} onChange={(event) => setEditDate(event.target.value)} /></label>
           <label className="block space-y-1.5 text-sm"><span className="font-medium">{ar ? "سبب التعديل (إلزامي)" : "Change reason (required)"}</span><Input value={editReason} onChange={(event) => setEditReason(event.target.value)} placeholder={ar ? "اكتب سبب التعديل" : "Explain why this shift is changing"} /></label>
         </div>
-        <DialogFooter><Button variant="outline" onClick={() => setEditTarget(null)}>{ar ? "رجوع" : "Back"}</Button><Button onClick={confirmEditAssignment} disabled={!editDate || !editReason.trim()}>{ar ? "حفظ التعديل" : "Save changes"}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={() => setEditTarget(null)}>{ar ? "رجوع" : "Back"}</Button><Button onClick={confirmEditAssignment} disabled={!editDate || !editTemplateId || !editEmployeeId || !editReason.trim()}>{ar ? "حفظ التعديل" : "Save changes"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(cancelTarget)} onOpenChange={(open) => { if (!open) setCancelTarget(null); }}>
