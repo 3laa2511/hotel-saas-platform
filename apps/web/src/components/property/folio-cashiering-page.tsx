@@ -59,7 +59,8 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<"error" | "success" | null>(null);
   const firstFolioId = folios[0]?.id;
-  useEffect(() => { setSelectedId(initialFolioId && folios.some((item) => item.id === initialFolioId) ? initialFolioId : firstFolioId ?? ""); }, [firstFolioId, folios, initialFolioId]);
+  const resolvedInitialFolioId = initialFolioId && folios.some((item) => item.id === initialFolioId) ? initialFolioId : firstFolioId ?? "";
+  useEffect(() => { setSelectedId(resolvedInitialFolioId); }, [resolvedInitialFolioId]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, currency: property?.currency ?? "", id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => getFolioTotals(folio), [folio]);
   const money = (minorUnits: number) => formatMinorUnits(minorUnits, folio.currency, locale);
