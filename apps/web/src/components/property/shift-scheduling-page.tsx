@@ -128,23 +128,16 @@ export function ShiftSchedulingPage() {
   const editAssignment = (assignment: ShiftAssignment) => {
     const nextDate = window.prompt(ar ? "تاريخ الوردية الجديد (YYYY-MM-DD):" : "New shift date (YYYY-MM-DD):", assignment.workDate);
     if (nextDate === null) return;
-    const currentTemplate = templates.find((item) => item.id === assignment.templateId);
-    const eligibleTemplates = templates.filter((item) => item.propertyId === propertyId && item.departmentId === assignment.departmentId);
-    const nextTemplateId = window.prompt(ar ? "معرّف قالب الوردية (اتركه كما هو أو أدخل قالبًا من نفس القسم):" : "Shift template ID (keep current or enter a template from the same department):", assignment.templateId);
-    if (nextTemplateId === null) return;
-    const nextTemplate = eligibleTemplates.find((item) => item.id === nextTemplateId);
-    if (!nextTemplate) { setNotice(ar ? "قالب الوردية غير موجود في الفندق والقسم الحالي." : "Template not found in this property and department."); return; }
-    const nextEmployeeId = window.prompt(ar ? "معرّف الموظف الجديد:" : "New employee ID:", assignment.employeeId);
-    if (nextEmployeeId === null) return;
     const reason = window.prompt(ar ? "سبب تعديل الوردية (إلزامي):" : "Reason for changing this shift (required):");
     if (reason === null) return;
-    const nextStaff = activeStaff.find((item) => item.employeeId === nextEmployeeId);
-    const next = { ...assignment, templateId: nextTemplate.id, departmentId: nextTemplate.departmentId, employeeId: nextEmployeeId, workDate: nextDate };
-    const result = updateShiftAssignment({ assignment, next, template: nextTemplate, staff: nextStaff, existing: assignments, templates, reason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
+    const template = templates.find((item) => item.id === assignment.templateId);
+    const staff = activeStaff.find((item) => item.employeeId === assignment.employeeId);
+    const next = { ...assignment, workDate: nextDate };
+    const result = updateShiftAssignment({ assignment, next, template, staff, existing: assignments, templates, reason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
     if (typeof result === "string") {
       const messages: Record<string, { ar: string; en: string }> = {
         reason_required: { ar: "سبب التعديل مطلوب.", en: "A change reason is required." },
-        immutable_status: { ar: "لا يمكن تعديل وردية ملغاة أو تغيير حالتها من شاشة التعديل.", en: "Cancelled shifts or status changes cannot be edited here." },
+        immutable_status: { ar: "لا يمكن تعديل وردية ملغاة.", en: "Cancelled shifts cannot be edited." },
         invalid_date: { ar: "تاريخ الوردية غير صحيح.", en: "Invalid shift date." },
         template_not_effective: { ar: "قالب الوردية غير فعال في التاريخ المحدد.", en: "Template is not effective on that date." },
         employee_not_eligible: { ar: "الموظف أو حسابه غير نشط.", en: "Employee or account is not active." },
@@ -160,7 +153,7 @@ export function ShiftSchedulingPage() {
     }
     setAssignments((items) => items.map((item) => item.id === assignment.id ? result.assignment : item));
     setHistory((items) => [result.event, ...items]);
-    setNotice(ar ? "تم تعديل الوردية وتسجيل القيم القديمة والجديدة." : "Shift updated; previous and new values were recorded.");
+    setNotice(ar ? "تم تعديل تاريخ الوردية وتسجيل القيم القديمة والجديدة." : "Shift date updated; previous and new values were recorded.");
   };
   const previousWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() - 7); setAnchor(dateKey(date)); };
   const nextWeek = () => { const date = new Date(anchor + "T12:00:00"); date.setDate(date.getDate() + 7); setAnchor(dateKey(date)); };
