@@ -3,7 +3,7 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildFolioPaymentDraft, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
 
 describe("folio payment identifiers", () => {
  it("keeps payment IDs distinct across folios and avoids existing IDs in the same folio", () => {
@@ -18,6 +18,31 @@ describe("folio payment identifiers", () => {
 });
 
 describe("guest folio calculations", () => {
+  it("records reservation lifecycle changes on only the linked property folio without altering financial entries", () => {
+    const source = [
+      ...sampleFolioRecords,
+      { ...sampleFolioRecords[0]!, propertyId: "OTHER-PROPERTY", reservationId: "RSV-26001" },
+    ];
+    const original = source[0]!;
+    const updated = appendFolioReservationEvent(source, {
+      propertyId: original.propertyId,
+      reservationId: original.reservationId,
+      status: "cancelled",
+      reason: "Guest requested cancellation",
+      at: "2026-12-02T12:00:00.000Z",
+    });
+    expect(updated[0]?.events.at(-1)).toMatchObject({
+      action: "Reservation status changed to cancelled",
+      reason: "Guest requested cancellation",
+      at: "2026-12-02T12:00:00.000Z",
+    });
+    expect(updated[0]?.charges).toEqual(original.charges);
+    expect(updated[0]?.payments).toEqual(original.payments);
+    expect(updated[1]).toEqual(source[1]);
+    expect(updated[updated.length - 1]).toEqual(source[source.length - 1]);
+  });
+
+
 
   it("synchronizes reservation identity and stay dates to only its property folio", () => {
     const source = [

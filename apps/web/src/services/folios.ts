@@ -32,6 +32,28 @@ export function synchronizeFolioWithReservation(
   return changed ? next : folios;
 }
 
+/** Adds a reservation lifecycle audit event to its linked folio without changing charges or payments. */
+export function appendFolioReservationEvent(
+  folios: FolioRecord[],
+  input: { propertyId: string; reservationId: string; status: string; reason?: string; at?: string },
+): FolioRecord[] {
+  let changed = false;
+  const next = folios.map((folio) => {
+    if (folio.propertyId !== input.propertyId || folio.reservationId !== input.reservationId) return folio;
+    changed = true;
+    return {
+      ...folio,
+      events: [...folio.events, {
+        id: "FE-" + (folio.events.length + 1),
+        at: input.at ?? new Date().toISOString(),
+        action: "Reservation status changed to " + input.status,
+        ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+      }],
+    };
+  });
+  return changed ? next : folios;
+}
+
 /** Generates a payment identifier unique across folios within the property-scoped preview ledger. */
 export function createFolioPaymentId(folio: Pick<FolioRecord, "id" | "propertyId" | "payments">): string {
  const scope = (value: string) => value.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";

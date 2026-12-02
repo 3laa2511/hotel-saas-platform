@@ -21,7 +21,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { buildCheckoutRoomNightCharges, createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -175,6 +175,9 @@ function StayOperationsPage() {
     const stayDatesChanged = Boolean(current && (patch.arrival !== undefined || patch.departure !== undefined));
     const guestNameChanged = patch.guestName !== undefined && patch.guestName !== current?.guestName;
     setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: "EV-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
+    if (current && patch.status && patch.status !== current.status) {
+      setFolios((items) => appendFolioReservationEvent(items, { propertyId, reservationId: id, status: patch.status!, reason }));
+    }
     if ((stayDatesChanged || guestNameChanged) && nextArrival && nextDeparture && (patch.guestName ?? current?.guestName)) {
       setFolios((items) => synchronizeFolioWithReservation(items, {
         propertyId,
