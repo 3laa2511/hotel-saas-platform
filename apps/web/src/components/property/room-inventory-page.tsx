@@ -4,14 +4,14 @@ import { BedDouble, Building2, Search } from "lucide-react";
 
 import { PermissionDenied } from "@/components/states";
 import { PageHeader } from "@/components/common/page-header";
-import type { RoomOccupancy } from "@/fixtures/property-catalog";
+import type { RoomOccupancy } from "@/services/property-structure";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { PhysicalInventoryWorkflow } from "@/components/property/physical-inventory-workflow";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
-import { hasOperationalPreview } from "@/fixtures/properties";
+import { evaluateSampleRoomReadiness } from "@/services/room-operations";
+import { hasOperationalPreview } from "@/services/properties";
 
 type Filter = "all" | RoomOccupancy;
 

@@ -4,8 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { GUEST_SERVICE_ASSIGNEES } from "@/fixtures/guest-services";
-import { canApproveRecovery, canCloseComplaint, canEscalateComplaint, canResolveComplaint, canTransitionComplaint, type ComplaintSeverity, type ComplaintStatus, type GuestComplaint, type RecoveryAction } from "@/fixtures/guest-complaints";
+import { GUEST_SERVICE_ASSIGNEES } from "@/services/guest-services";
+import { canApproveRecovery, canCloseComplaint, canEscalateComplaint, canResolveComplaint, canTransitionComplaint, type ComplaintSeverity, type ComplaintStatus, type GuestComplaint, type RecoveryAction } from "@/services/guest-complaints";
 
 const statusText: Record<ComplaintStatus, { ar: string; en: string }> = {
   received: { ar: "مستلمة", en: "Received" }, triaged: { ar: "تم الفرز", en: "Triaged" }, assigned: { ar: "مسندة", en: "Assigned" },

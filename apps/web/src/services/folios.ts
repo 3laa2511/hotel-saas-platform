@@ -59,3 +59,8 @@ export function buildReservationRoomNightCharge(input: {
 export function buildGuestServiceChargeDraft(input: { folio: FolioRecord; request: GuestServiceRequest; priceApproved: boolean; approvedPricePiasters: number }) {
  return buildFulfilledServiceCharge({ folio: input.folio, request: input.request, priceType: input.request.priceType, priceApproved: input.priceApproved, approvedPricePiasters: input.approvedPricePiasters });
 }
+
+/** Returns only payments belonging to the requested property folios. */
+export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], propertyId: string): FolioPayment[] {
+ return getPropertyFolios(folios, propertyId).flatMap((folio) => folio.payments);
+}

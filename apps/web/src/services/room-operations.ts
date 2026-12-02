@@ -10,3 +10,5 @@ export {
   type StayReservation,
 } from "@/fixtures/stay-operations";
 export { hasOperationalPreview } from "@/fixtures/properties";
+
+export { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";

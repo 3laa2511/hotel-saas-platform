@@ -15,3 +15,5 @@ export {
   type MaintenanceState,
   type InventoryState,
 } from "@/fixtures/property-structure";
+
+export type { RoomOccupancy } from "@/fixtures/property-catalog";

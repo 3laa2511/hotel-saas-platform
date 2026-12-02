@@ -15,7 +15,7 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
-import { type ComplaintSeverity, type GuestComplaint } from "@/fixtures/guest-complaints";
+import { type ComplaintSeverity, type GuestComplaint } from "@/services/guest-complaints";
 import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/services/staff";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
