@@ -115,6 +115,7 @@ export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], prop
 
 export type CheckoutRoomNightPostingResult =
  | { ok: true; charges: FolioCharge[]; skippedAlreadyPosted: number }
+ | { ok: false; reason: Extract<ReservationRoomNightPostingResult, { ok: false }>["reason"] | "invalid_stay_dates" }; charges: FolioCharge[]; skippedAlreadyPosted: number }
  | { ok: false; reason: "folio_mismatch" | "rate_snapshot_missing" | "rate_snapshot_mismatch" | "currency_mismatch" | "invalid_stay_dates" | "night_not_quoted" | "unit_not_assigned" | "invalid_rate" | "stay_not_eligible" | "invalid_night_date" | "rate_not_published" };
 
 /** Prepare all unposted room-night charges from the captured quote and historical unit assignments. */
