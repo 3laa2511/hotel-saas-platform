@@ -156,7 +156,7 @@ function StayOperationsPage() {
       setSelectedRatePlanId(matchingRatePlans[0]!.id);
     }
   }, [matchingRatePlans, requestedPublicPlanId, selectedRatePlanId]);
-  const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
+  const moveAvailable = selected ? findAvailableStayRooms({ roomTypeId: selected.roomTypeId, arrival: selected.arrival, departure: selected.departure, count: 12, minCapacity: selected.guestCount, reservations, roomStates, excludeReservationId: selected.id }).filter((room) => !selected.roomIds.includes(room.id)) : [];
 
   if (!allowed) return <div className="panel"><PermissionDenied /></div>;
   if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد حجوزات أو إقامات تجريبية لهذا العقار" : "No reservation or stay sample records for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "بيانات الحجوزات والغرف في المعاينة مرتبطة بالعقار التجريبي فقط." : "Reservation and room fixtures in this preview belong to the pilot property only."}</p></div>;
@@ -277,7 +277,7 @@ function StayOperationsPage() {
     if (!canMoveStayRoom({ assignedRoomIds: selected.roomIds, fromRoomId: moveFrom, toRoomId: moveTo })) { setError(ar ? "الغرفة المراد نقلها لم تعد ضمن هذا الحجز؛ اختر الغرف من جديد." : "The source room is no longer assigned to this stay; select the rooms again."); setMoveFrom(""); setMoveTo(""); return; }
     if (hasRoomConflict({ roomIds: [moveTo], arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
     const target = roomStates.find((room) => room.id === moveTo);
-    if (!target || target.releaseBlocked || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة." : "The replacement unit is not ready."); return; }
+    if (!target || target.capacity < selected.guestCount || target.releaseBlocked || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة أو لا تستوعب عدد النزلاء." : "The replacement unit is not ready or cannot accommodate the guest count."); return; }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === moveFrom ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit.id === moveTo ? { ...unit, occupancy: "occupied" } : unit) }));
     updateReservation(selected.id, { roomIds: selected.roomIds.map((id) => id === moveFrom ? moveTo : id) }, "Room moved from " + moveFrom + " to " + moveTo, moveReason.trim());
     setMoveFrom(""); setMoveTo(""); setMoveReason(""); setNotice(ar ? "تمت محاكاة نقل الغرفة مع الاحتفاظ بسجل الحدث." : "Room move simulated and event retained.");
