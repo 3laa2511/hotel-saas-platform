@@ -176,7 +176,7 @@ function StayOperationsPage() {
     const guestNameChanged = patch.guestName !== undefined && patch.guestName !== current?.guestName;
     setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: "EV-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
     if (current && patch.status && patch.status !== current.status) {
-      setFolios((items) => appendFolioReservationEvent(items, { propertyId, reservationId: id, status: patch.status!, reason }));
+      setFolios((items) => appendFolioReservationEvent(items, { propertyId, reservationId: id, status: patch.status!, ...(reason !== undefined ? { reason } : {}) }));
     }
     if ((stayDatesChanged || guestNameChanged) && nextArrival && nextDeparture && (patch.guestName ?? current?.guestName)) {
       setFolios((items) => synchronizeFolioWithReservation(items, {
