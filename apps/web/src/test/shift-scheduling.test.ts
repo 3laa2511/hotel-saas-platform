@@ -136,3 +136,28 @@ describe("shift swap audit trail", () => {
     expect(approved).toMatchObject({ before: { requesterEmployeeId: "EMP-1" }, after: { requesterEmployeeId: "EMP-2" }, reason: "Coverage confirmed" });
   });
 });
+
+
+describe("attendance preview service", () => {
+  it("converts a property-local punch to an unambiguous UTC instant", async () => {
+    const { localDateTimeToInstant } = await import("@/services/attendance");
+    expect(localDateTimeToInstant("2026-12-02T09:30", "Africa/Cairo")).toMatch(/^2026-12-02T\d\d:\d\d:00\.000Z$/);
+    expect(localDateTimeToInstant("2026-12-02T09:30", "Not/A-Timezone")).toBe("invalid_timezone");
+    expect(localDateTimeToInstant("2026-02-31T09:30", "Africa/Cairo")).toBe("invalid_local_datetime");
+  });
+  it("records check-in and check-out with a required reason and preserves source", async () => {
+    const { createManualAttendancePunch, getAttendanceShiftSummaries } = await import("@/services/attendance");
+    const published = { ...assignment, status: "published" as const };
+    const input = { assignment: published, template, staff, reason: "Device unavailable", createdAt: "2026-12-02T08:00:00.000Z", existing: [] as import("@/services/attendance").AttendancePunch[] };
+    expect(createManualAttendancePunch({ ...input, punchId: "P-0", type: "check_in", localDateTime: "2026-12-02T09:00" })).toBe("reason_required".replace("reason_required", "reason_required"));
+    const checkIn = createManualAttendancePunch({ ...input, punchId: "P-1", type: "check_in", localDateTime: "2026-12-02T09:00" });
+    if (typeof checkIn === "string") throw new Error(checkIn);
+    expect(checkIn).toMatchObject({ source: "manual", type: "check_in", reason: "Device unavailable", timezone: "Africa/Cairo" });
+    expect(createManualAttendancePunch({ ...input, existing: [checkIn], punchId: "P-2", type: "check_out", localDateTime: "2026-12-02T08:30" })).toBe("check_out_before_check_in");
+    const checkOut = createManualAttendancePunch({ ...input, existing: [checkIn], punchId: "P-3", type: "check_out", localDateTime: "2026-12-02T17:00" });
+    if (typeof checkOut === "string") throw new Error(checkOut);
+    expect(createManualAttendancePunch({ ...input, existing: [checkIn], punchId: "P-4", type: "check_in", localDateTime: "2026-12-02T09:05" })).toBe("duplicate_punch");
+    const summary = getAttendanceShiftSummaries({ assignments: [published], templates: [template], punches: [checkOut, checkIn], propertyId: "PROP-1", fromDate: "2026-12-01", toDate: "2026-12-03" });
+    expect(summary[0]).toMatchObject({ status: "complete", elapsedMinutes: 480 });
+  });
+});
