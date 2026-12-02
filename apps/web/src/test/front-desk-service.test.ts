@@ -11,6 +11,7 @@ describe("front desk folio linkage", () => {
       reservationId: "RSV-26002",
     });
     expect(summary?.folio.id).toBe("FOL-26032");
+    expect(summary?.paymentState).toBe("unpaid");
     expect(summary?.totals).toMatchObject({
       chargesPiasters: 475000,
       collectedPiasters: 0,
@@ -41,6 +42,7 @@ describe("front desk folio linkage", () => {
     const summary = getFrontDeskFolioSummary({
       folios: [empty], propertyId: "demo-pilot-property", reservationId: "RSV-NEW",
     });
+    expect(summary?.paymentState).toBe("notApplicable");
     expect(summary?.totals).toMatchObject({ chargesPiasters: 0, collectedPiasters: 0, balanceDuePiasters: 0 });
   });
 });
