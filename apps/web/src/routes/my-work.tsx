@@ -138,10 +138,13 @@ function MyWorkPage() {
     if (next === "completed" && task.assignedEmployeeId !== actor.employeeId && !canManageTask(task)) return;
     updateTask(task.id, { status: next }, "Status changed to " + next);
   };
+  const scopedPropertyTasks = workspace === "employee"
+    ? propertyTasks.filter((task) => task.assignedEmployeeId === actorId)
+    : manager ? propertyTasks : propertyTasks.filter((task) => task.targetDepartmentId === actor.departmentId);
   const counts = {
-    mine: propertyTasks.filter((task) => task.assignedEmployeeId === actorId && !["verified", "cancelled"].includes(task.status)).length,
-    unassigned: propertyTasks.filter((task) => !task.assignedEmployeeId && !["verified", "cancelled"].includes(task.status)).length,
-    completed: propertyTasks.filter((task) => task.status === "completed").length,
+    mine: scopedPropertyTasks.filter((task) => task.assignedEmployeeId === actorId && !["verified", "cancelled"].includes(task.status)).length,
+    unassigned: workspace === "employee" ? 0 : scopedPropertyTasks.filter((task) => !task.assignedEmployeeId && !["verified", "cancelled"].includes(task.status)).length,
+    completed: scopedPropertyTasks.filter((task) => task.status === "completed").length,
   };
   return <main className="space-y-5">
     <PageHeader crumb={ar ? "مساحة عمل الموظفين" : "Employee workspace"} title={ar ? "مهامي وطلبات الأقسام" : "My Work & Department Queue"} subtitle={ar ? "كل موظف يرى مهامه داخل الفندق والقسم المخصصين له، ويمكن تحويل البلاغ للقسم المختص ومتابعته حتى الإغلاق." : "Staff work is scoped to the assigned property and department. Reports can be routed to the responsible team and tracked through verification."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
@@ -158,7 +161,7 @@ function MyWorkPage() {
     </nav>
     <section className="grid gap-3 sm:grid-cols-3">
       <Metric label={ar ? "مهام مسندة لي" : "Assigned to me"} value={counts.mine} />
-      <Metric label={ar ? "مهام غير مسندة" : "Unassigned queue"} value={counts.unassigned} />
+      {workspace !== "employee" && <Metric label={ar ? "مهام غير مسندة" : "Unassigned queue"} value={counts.unassigned} />}
       <Metric label={ar ? "بانتظار التحقق" : "Awaiting verification"} value={counts.completed} />
     </section>
     <section className="panel space-y-3 p-4">
