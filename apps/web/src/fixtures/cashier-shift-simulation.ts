@@ -5,6 +5,12 @@ export interface CashierShiftTotals {
   cashPayoutsPiasters: number; cashRefundsPiasters: number; expectedClosingCashPiasters: number;
   countedClosingCashPiasters: number | null; variancePiasters: number | null;
 }
+/** Excludes payments that already existed when this preview shift was opened. */
+export function getCashierShiftPayments(payments: readonly FolioPayment[], openingPaymentIds: readonly string[]): FolioPayment[] {
+  const openingIds = new Set(openingPaymentIds);
+  return payments.filter((payment) => !openingIds.has(payment.id));
+}
+
 /** Cash-only drawer calculation. Card, bank and wallet tender never enters the drawer. */
 export function calculateCashierShiftTotals(input: {
   openingFloatPiasters: number; payments: readonly FolioPayment[]; cashDrops: readonly CashMovementPreview[];

@@ -4,7 +4,7 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateCashierShiftTotals, validateCashDrop, validateShiftClose, type CashMovementPreview } from "@/services/cashier-shifts";
+import { calculateCashierShiftTotals, getCashierShiftPayments, validateCashDrop, validateShiftClose, type CashMovementPreview } from "@/services/cashier-shifts";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { getFolioPaymentsForProperty } from "@/services/folios";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
@@ -31,13 +31,14 @@ export function CashierShiftPage() {
   const [cashDrops, setCashDrops] = useState<CashMovementPreview[]>([]);
   const [cashPayouts, setCashPayouts] = useState<CashMovementPreview[]>([]);
   const [opened, setOpened] = useState(false);
+  const [openingPaymentIds, setOpeningPaymentIds] = useState<string[]>([]);
   const [closed, setClosed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const propertyFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId), [folios, propertyId]);
   const folioCurrencyMismatch = propertyFolios.some((folio) => folio.currency !== currency);
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
   useEffect(() => {
-    setOpened(false); setClosed(false); setCashDrops([]); setCashPayouts([]);
+    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setCashDrops([]); setCashPayouts([]);
     setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit");
     setPayoutAmount(""); setPayoutReason(""); setVarianceReason(""); setHandoverNote("");
     setNotice(null);
@@ -48,7 +49,7 @@ export function CashierShiftPage() {
   const payoutPiasters = parseMoneyToMinorUnits(payoutAmount, currency);
   const totals = calculateCashierShiftTotals({
     openingFloatPiasters: opened && openingPiasters !== null ? openingPiasters : 0,
-    payments: opened ? payments : [], cashDrops: opened ? cashDrops : [],
+    payments: opened ? getCashierShiftPayments(payments, openingPaymentIds) : [], cashDrops: opened ? cashDrops : [],
     cashPayouts: opened ? cashPayouts : [], countedClosingCashPiasters: countedPiasters,
   });
   const availableCash = totals.expectedClosingCashPiasters;
@@ -71,7 +72,8 @@ export function CashierShiftPage() {
     if (!currencyMetadata) { setNotice(ar ? "عملة العقار غير محددة أو غير مدعومة." : "Property currency is missing or unsupported."); return; }
     if (folioCurrencyMismatch) { setNotice(ar ? "توجد فواتير بعملة مختلفة عن عملة العقار الحالية؛ تم إيقاف فتح الوردية حتى مراجعة الأرصدة." : "Some folios use a different currency from the current property currency. Shift opening is blocked until balances are reviewed."); return; }
     if (openingPiasters === null || openingPiasters < 0) { setNotice(ar ? "أدخل رصيدًا افتتاحيًا صحيحًا." : "Enter a valid opening float."); return; }
-    setOpened(true); setClosed(false); setNotice(ar ? "تم فتح الوردية في المعاينة فقط." : "Shift opened in preview only.");
+    setOpeningPaymentIds(payments.map((payment) => payment.id));
+    setOpened(true); setClosed(false); setNotice(ar ? "تم فتح الوردية في المعاينة فقط؛ ستُحسب الدفعات الجديدة بعد الفتح فقط." : "Preview shift opened; only payments added after opening will be counted.");
   }
   function addDrop() {
     if (!opened || closed || dropError || !dropNote.trim() || dropPiasters === null) { setNotice(ar ? "راجع مبلغ التوريد وسببه." : "Check the deposit amount and note."); return; }
@@ -88,7 +90,7 @@ export function CashierShiftPage() {
     setClosed(true); setNotice(ar ? "تم إغلاق الوردية في المعاينة فقط." : "Shift closed in preview only.");
   }
   function startNextShift() {
-    setOpened(false); setClosed(false); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
+    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
     setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
     setNotice(ar ? "تم تجهيز معاينة وردية جديدة." : "A new preview shift is ready.");

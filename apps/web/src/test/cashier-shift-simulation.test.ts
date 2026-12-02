@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCashierShiftTotals, parseEgpToPiasters, validateCashDrop, validateShiftClose } from "@/fixtures/cashier-shift-simulation";
+import { calculateCashierShiftTotals, getCashierShiftPayments, parseEgpToPiasters, validateCashDrop, validateShiftClose } from "@/fixtures/cashier-shift-simulation";
 import { sampleFolioRecords } from "@/fixtures/folio-simulation";
 
 describe("cashier shift preview", () => {
@@ -7,6 +7,13 @@ describe("cashier shift preview", () => {
     expect(parseEgpToPiasters("10.25")).toBe(1025);
     expect(parseEgpToPiasters("10.257")).toBeNull();
     expect(parseEgpToPiasters("-1.00")).toBeNull();
+  });
+  it("excludes payments that existed before the shift opened", () => {
+    const payments = sampleFolioRecords.flatMap((folio) => folio.payments);
+    const openingIds = payments.map((payment) => payment.id);
+    const afterOpening = { ...payments[0]!, id: "PAY-AFTER-OPEN", amountPiasters: 12500 };
+    expect(getCashierShiftPayments([...payments, afterOpening], openingIds)).toEqual([afterOpening]);
+    expect(getCashierShiftPayments(payments, openingIds)).toEqual([]);
   });
   it("keeps card and bank transfers out of physical drawer cash", () => {
     const payments = sampleFolioRecords.flatMap((folio) => folio.payments);
