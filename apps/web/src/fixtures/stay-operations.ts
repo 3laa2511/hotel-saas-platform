@@ -4,7 +4,7 @@ import type { VerificationRound } from "@/fixtures/physical-inventory";
 import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 import { evaluateSampleRoomReadiness } from "@/fixtures/room-release-gate";
-import { countNights, datesOverlap } from "@/fixtures/reservation-simulation";
+import { countNights, datesOverlap, isValidCalendarDate } from "@/fixtures/reservation-simulation";
 
 export type ReservationStatus = "inquiry" | "hold" | "pendingConfirmation" | "confirmed" | "checkedIn" | "checkedOut" | "cancelled" | "noShow" | "expired";
 export type PaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
@@ -127,7 +127,7 @@ export function buildRoomMoveAssignmentHistory(input: {
   effectiveNight: string;
 }): RoomAssignmentPeriod[] | null {
   const { assignedRoomIds, fromRoomId, toRoomId, arrival, departure, effectiveNight } = input;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveNight) || effectiveNight < arrival || effectiveNight >= departure
+  if (![arrival, departure, effectiveNight].every(isValidCalendarDate) || countNights(arrival, departure) < 1 || effectiveNight < arrival || effectiveNight >= departure
     || !canMoveStayRoom({ assignedRoomIds, fromRoomId, toRoomId })) return null;
   const history = input.history
     ? input.history.map((period) => ({ ...period }))

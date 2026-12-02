@@ -70,6 +70,8 @@ describe("reservation-to-stay lifecycle", () => {
   it("rejects room moves outside the stay or when history has no unique source assignment", () => {
     const input = { assignedRoomIds: ["ROOM-101"], fromRoomId: "ROOM-101", toRoomId: "ROOM-201", arrival: "2026-12-01", departure: "2026-12-04" };
     expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-12-04" })).toBeNull();
+    expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-02-30" })).toBeNull();
+    expect(buildRoomMoveAssignmentHistory({ ...input, arrival: "2026-02-30", effectiveNight: "2026-03-01" })).toBeNull();
     expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-12-02", history: [{ physicalUnitId: "ROOM-101", fromDate: "2026-12-01", toDate: "2026-12-02" }] })).toBeNull();
   });
 

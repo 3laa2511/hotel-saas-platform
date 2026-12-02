@@ -23,6 +23,8 @@ describe("reservation availability simulation", () => {
   it("treats checkout and next arrival on the same date as non-overlapping", () => {
     expect(datesOverlap("2026-12-01", "2026-12-03", "2026-12-03", "2026-12-05")).toBe(false);
     expect(datesOverlap("2026-12-01", "2026-12-04", "2026-12-03", "2026-12-05")).toBe(true);
+    expect(datesOverlap("2026-02-30", "2026-03-02", "2026-03-01", "2026-03-03")).toBe(false);
+    expect(datesOverlap("2026-12-01", "2026-12-04", "2026-13-01", "2026-13-03")).toBe(false);
   });
 
   it("excludes rooms with overlapping sample reservations", () => {

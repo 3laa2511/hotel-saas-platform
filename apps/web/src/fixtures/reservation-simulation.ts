@@ -27,6 +27,10 @@ function parseCalendarDate(value: string): number | null {
   return timestamp;
 }
 
+export function isValidCalendarDate(value: string): boolean {
+  return parseCalendarDate(value) !== null;
+}
+
 export function countNights(checkIn: string, checkOut: string): number {
   const start = parseCalendarDate(checkIn);
   const end = parseCalendarDate(checkOut);
@@ -41,6 +45,7 @@ export function datesOverlap(
   secondStart: string,
   secondEnd: string,
 ): boolean {
+  if ([firstStart, firstEnd, secondStart, secondEnd].some((value) => !isValidCalendarDate(value))) return false;
   return firstStart < secondEnd && secondStart < firstEnd;
 }
 
