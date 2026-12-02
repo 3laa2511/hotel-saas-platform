@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus, getRoomHousekeepingStateFromTasks, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/services/housekeeping";
+import { canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getRoomHousekeepingStateFromTasks, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/services/housekeeping";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -88,7 +88,7 @@ function HousekeepingOperationsPage() {
       if (keys.some((key) => key !== "status" && key !== "checklist")) return;
       if (patch.checklist !== undefined && !canEmployeePerformHousekeepingAction(currentTask, currentEmployeeId, "checklist", resolveAssigneeId)) return;
       if (patch.status !== undefined) {
-        const employeeAction = patch.status === "inProgress" ? "start" : patch.status === "completed" ? "complete" : undefined;
+        const employeeAction = patch.status === "inProgress" ? "start" : patch.status === "completed" ? "complete" : patch.status === "awaitingInspection" ? "submitInspection" : undefined;
         if (!employeeAction || !canEmployeePerformHousekeepingAction(currentTask, currentEmployeeId, employeeAction, resolveAssigneeId)) return;
       }
     } else {
@@ -99,6 +99,7 @@ function HousekeepingOperationsPage() {
           ? housekeepingStaff.find((item) => item.employeeId === patch.assignedEmployeeId)
           : undefined;
         if (patch.assignedEmployeeId && !employee) return;
+        if (["completed", "awaitingInspection", "passed"].includes(currentTask.status)) return;
         if (employee && patch.status !== "assigned") return;
         if (!employee && patch.status !== "queued") return;
       }

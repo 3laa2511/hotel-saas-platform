@@ -91,7 +91,7 @@ export function buildDepartureCleaningTasks(input: {
 export function canEmployeePerformHousekeepingAction(
   task: HousekeepingTask,
   employeeId: string,
-  action: "checklist" | "start" | "complete",
+  action: "checklist" | "start" | "complete" | "submitInspection",
   resolveAssigneeId?: (assignee: string | undefined) => string | undefined,
 ): boolean {
   if (!employeeId) return false;
@@ -99,7 +99,8 @@ export function canEmployeePerformHousekeepingAction(
   if (assignedEmployeeId !== employeeId) return false;
   if (action === "checklist") return canEditHousekeepingChecklist(task.status);
   if (action === "start") return task.status === "assigned";
-  return task.status === "inProgress" && canCompleteHousekeepingTask(task);
+  if (action === "complete") return task.status === "inProgress" && canCompleteHousekeepingTask(task);
+  return task.status === "completed";
 }
 
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {

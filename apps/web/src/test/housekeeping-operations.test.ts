@@ -25,6 +25,13 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-B", "start", resolve)).toBe(false);
   });
 
+  it("allows an attendant to submit completed work for inspection but not approve it", () => {
+    const { tasks } = createHousekeepingFixture();
+    const resolve = (assignee: string | undefined) => assignee === "Sample Attendant A" ? "EMP-A" : "EMP-B";
+    expect(canEmployeePerformHousekeepingAction({ ...tasks[0]!, status: "completed" }, "EMP-A", "submitInspection", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction({ ...tasks[0]!, status: "awaitingInspection" }, "EMP-A", "submitInspection", resolve)).toBe(false);
+  });
+
   it("does not let attendants approve inspections, request recleans, defer or refuse service", () => {
     const { tasks } = createHousekeepingFixture();
     const resolve = (assignee: string | undefined) => assignee === "Sample Attendant A" ? "EMP-A" : "EMP-B";
