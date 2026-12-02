@@ -69,7 +69,7 @@ describe("shift scheduling service", () => {
   });
   it("rejects an edit that conflicts with another employee shift", () => {
     const earlyTemplate: ShiftTemplate = { ...template, id: "SHIFT-EARLY", startTime: "05:00", endTime: "09:00", breakMinutes: 0 };
-    const other = { ...assignment, id: "ASG-OTHER", templateId: earlyTemplate.id, workDate: "2026-12-04", status: "published" as const };
+    const other = { ...assignment, id: "ASG-OTHER", templateId: earlyTemplate.id, workDate: "2026-12-05", status: "published" as const };
     const result = updateShiftAssignment({ assignment, next: { ...assignment, workDate: "2026-12-04" }, template, staff, existing: [other], templates: [template, earlyTemplate], reason: "Move shift", occurredAt: "now", eventId: "EV-4" });
     expect(result).toBe("overlapping_shift");
   });
