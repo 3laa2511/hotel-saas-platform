@@ -111,3 +111,45 @@ export function buildGuestServiceChargeDraft(input: { folio: FolioRecord; reques
 export function getFolioPaymentsForProperty(folios: readonly FolioRecord[], propertyId: string): FolioPayment[] {
  return getPropertyFolios(folios, propertyId).flatMap((folio) => folio.payments);
 }
+
+
+export type CheckoutRoomNightPostingResult =
+ | { ok: true; charges: FolioCharge[]; skippedAlreadyPosted: number }
+ | { ok: false; reason: "folio_mismatch" | "rate_snapshot_missing" | "rate_snapshot_mismatch" | "currency_mismatch" | "invalid_stay_dates" | "night_not_quoted" | "unit_not_assigned" | "invalid_rate" | "stay_not_eligible" | "invalid_night_date" | "rate_not_published" };
+
+/** Prepare all unposted room-night charges from the captured quote and historical unit assignments. */
+export function buildCheckoutRoomNightCharges(input: { folio: FolioRecord; reservation: StayReservation }): CheckoutRoomNightPostingResult {
+ const { folio, reservation } = input;
+ const snapshot = reservation.rateSnapshot;
+ if (folio.reservationId !== reservation.id || (snapshot && folio.propertyId !== snapshot.propertyId)) return { ok: false, reason: "folio_mismatch" };
+ if (!snapshot) return { ok: false, reason: "rate_snapshot_missing" };
+ if (snapshot.roomTypeId !== reservation.roomTypeId || snapshot.arrival !== reservation.arrival || snapshot.departure !== reservation.departure) return { ok: false, reason: "rate_snapshot_mismatch" };
+ if (folio.currency !== snapshot.currency || folio.propertyId !== snapshot.propertyId) return { ok: false, reason: "currency_mismatch" };
+ const parseDate = (value: string) => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : parsed;
+ };
+ const arrival = parseDate(reservation.arrival), departure = parseDate(reservation.departure);
+ if (!arrival || !departure || departure <= arrival) return { ok: false, reason: "invalid_stay_dates" };
+ const charges: FolioCharge[] = [];
+ let skippedAlreadyPosted = 0;
+ for (let night = new Date(arrival); night < departure; night.setUTCDate(night.getUTCDate() + 1)) {
+  const nightDate = night.toISOString().slice(0, 10);
+  const units = reservation.roomAssignmentHistory
+   ? reservation.roomAssignmentHistory.filter((period) => period.fromDate <= nightDate && (!period.toDate || nightDate < period.toDate)).map((period) => period.physicalUnitId)
+   : reservation.roomIds;
+  if (!units.length || new Set(units).size !== units.length) return { ok: false, reason: "unit_not_assigned" };
+  for (const physicalUnitId of units) {
+   const sourceReference = "room-night:" + reservation.id + ":" + nightDate + ":" + physicalUnitId;
+   if (folio.charges.some((charge) => charge.sourceReference === sourceReference) || charges.some((charge) => charge.sourceReference === sourceReference)) {
+    skippedAlreadyPosted += 1;
+    continue;
+   }
+   const result = buildReservationRoomNightCharge({ folio, reservation, nightDate, physicalUnitId });
+   if (!result.ok) return { ok: false, reason: result.reason === "duplicate_source" ? "unit_not_assigned" : result.reason };
+   charges.push(result.charge);
+  }
+ }
+ return { ok: true, charges, skippedAlreadyPosted };
+}

@@ -21,7 +21,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
+import { buildCheckoutRoomNightCharges, createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -300,10 +300,38 @@ function StayOperationsPage() {
       setError(ar ? "لا يمكن إتمام المغادرة: راجع الغرف المخصصة وتأكد أنها موجودة ومسجلة كمشغولة." : "Checkout cannot complete: verify every assigned room exists and is marked occupied.");
       return;
     }
+    const linkedFolio = propertyFolios.find((folio) => folio.reservationId === selected.id);
+    let checkoutNote = "";
+    if (selected.rateSnapshot && linkedFolio) {
+      const posting = buildCheckoutRoomNightCharges({ folio: linkedFolio, reservation: selected });
+      if (!posting.ok) {
+        setError(ar ? "تعذر إتمام المغادرة قبل مراجعة رسوم الإقامة: " + posting.reason : "Checkout blocked because room-night charges need review: " + posting.reason);
+        return;
+      }
+      const nextFolio = posting.charges.length ? {
+        ...linkedFolio,
+        charges: [...linkedFolio.charges, ...posting.charges],
+        events: [...linkedFolio.events, {
+          id: "FE-" + (linkedFolio.events.length + 1), at: new Date().toISOString(),
+          action: "All unposted room nights posted from captured reservation quote — local preview",
+          reason: posting.charges.length + " room-night charge(s)",
+        }],
+      } : linkedFolio;
+      if (posting.charges.length) setFolios((items) => items.map((folio) => folio.id === linkedFolio.id ? nextFolio : folio));
+      const totals = getFolioTotals(nextFolio);
+      updateReservation(selected.id, {
+        status: "checkedOut", folioBalance: totals.balanceDuePiasters, paymentState: getFolioPaymentState(nextFolio),
+      }, "Guest checked out; room-night charges posted and outstanding balance retained — departure cleaning queued");
+    } else {
+      // Legacy sample stays without a captured quote keep their existing folio untouched.
+      updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; existing folio balance retained; historical room-night quote unavailable");
+      checkoutNote = !linkedFolio
+        ? (ar ? " لم يوجد حساب مرتبط؛ لم يتم إنشاء رسوم تلقائيًا." : " No linked folio existed; no charges were invented.")
+        : (ar ? " لا توجد نسخة سعر تاريخية؛ راجع الحساب يدويًا." : " No captured historical quote exists; review the folio manually.");
+    }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit) }));
     setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: selected.roomIds, existingTasks: items })]);
-    updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; folio balance retained — departure cleaning queued");
-    setNotice(ar ? "تمت محاكاة المغادرة. لم تتم تسوية الحساب تلقائيًا." : "Checkout simulated. The folio balance is retained; released rooms require housekeeping.");
+    setNotice((ar ? "تمت محاكاة المغادرة. تم ترحيل الليالي غير المسجلة من السعر التاريخي، مع الاحتفاظ بأي رصيد مستحق." : "Checkout simulated. Unposted room nights were posted from the captured quote and any outstanding balance was retained.") + checkoutNote);
     setError("");
   };
   const moveRoom = () => {

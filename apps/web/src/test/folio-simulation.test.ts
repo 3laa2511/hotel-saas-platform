@@ -272,3 +272,34 @@ describe("reservation snapshot and fulfilled service folio posting service", () 
   expect(buildGuestServiceChargeDraft({ folio, request: { ...request, reservationRef: "OTHER" }, priceApproved: true, approvedPricePiasters: 25000 })).toMatchObject({ ok: false, reason: "folio_mismatch" });
  });
 });
+
+
+describe("checkout room-night posting", () => {
+ const reservation = {
+  id: "RSV-CHECKOUT", guestName: "Guest", phone: "", guestCount: 1, adults: 1, children: 0,
+  roomTypeId: "RT-STD", roomIds: ["UNIT-2"], arrival: "2026-12-01", departure: "2026-12-03",
+  roomAssignmentHistory: [
+   { physicalUnitId: "UNIT-1", fromDate: "2026-12-01", toDate: "2026-12-02" },
+   { physicalUnitId: "UNIT-2", fromDate: "2026-12-02" },
+  ],
+  source: "direct" as const, status: "checkedIn" as const, payerKind: "guest" as const, payerName: "Guest",
+  paymentState: "partial" as const, folioBalance: 5000, identityReviewed: true, events: [],
+  rateSnapshot: { version: 1 as const, propertyId: "PROP-CHECKOUT", ratePlanId: "RATE-LOCKED", ratePlanName: "Captured quote", currency: "EGP", roomTypeId: "RT-STD", arrival: "2026-12-01", departure: "2026-12-03", adults: 1, children: 0, baseOccupancy: 1, nightlyRates: [{ date: "2026-12-01", amountPiasters: 100000 }, { date: "2026-12-02", amountPiasters: 120000 }], subtotalPiasters: 220000, capturedAt: "2026-11-30T10:00:00.000Z" },
+ };
+ const folio = createEmptyFolioForReservation({ propertyId: "PROP-CHECKOUT", currency: "EGP", reservationId: reservation.id, guestName: "Guest", arrival: reservation.arrival, departure: reservation.departure });
+ it("prepares every unposted night against the captured rate and room history", () => {
+  expect(buildCheckoutRoomNightCharges({ folio, reservation })).toMatchObject({ ok: true, charges: [
+   { amountPiasters: 100000, sourceReference: "room-night:RSV-CHECKOUT:2026-12-01:UNIT-1" },
+   { amountPiasters: 120000, sourceReference: "room-night:RSV-CHECKOUT:2026-12-02:UNIT-2" },
+  ] });
+ });
+ it("skips previously posted nights without duplicating them", () => {
+  const first = buildReservationRoomNightCharge({ folio, reservation, nightDate: "2026-12-01", physicalUnitId: "UNIT-1" });
+  if (!first.ok) throw new Error("Expected first night draft");
+  expect(buildCheckoutRoomNightCharges({ folio: { ...folio, charges: [first.charge] }, reservation })).toMatchObject({ ok: true, skippedAlreadyPosted: 1, charges: [{ sourceReference: "room-night:RSV-CHECKOUT:2026-12-02:UNIT-2" }] });
+ });
+ it("does not invent room charges when no historical quote exists", () => {
+  const { rateSnapshot: _snapshot, ...withoutSnapshot } = reservation;
+  expect(buildCheckoutRoomNightCharges({ folio, reservation: withoutSnapshot })).toMatchObject({ ok: false, reason: "rate_snapshot_missing" });
+ });
+});
