@@ -49,12 +49,21 @@ export function ShiftSchedulingPage() {
   const [assignmentTemplateId, setAssignmentTemplateId] = useState("");
   const [assignmentEmployeeId, setAssignmentEmployeeId] = useState("");
   const [assignmentDate, setAssignmentDate] = useState(() => dateKey(new Date()));
-  const [notice, setNotice] = useState("");\n  const [swapOwnAssignmentId, setSwapOwnAssignmentId] = useState("");\n  const [swapTargetEmployeeId, setSwapTargetEmployeeId] = useState("");\n  const [swapTargetAssignmentId, setSwapTargetAssignmentId] = useState("");\n  const [swapReason, setSwapReason] = useState("");\n  const [managerSwapReason, setManagerSwapReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const [swapOwnAssignmentId, setSwapOwnAssignmentId] = useState("");
+  const [swapTargetEmployeeId, setSwapTargetEmployeeId] = useState("");
+  const [swapTargetAssignmentId, setSwapTargetAssignmentId] = useState("");
+  const [swapReason, setSwapReason] = useState("");
+  const [managerSwapReason, setManagerSwapReason] = useState("");
   const days = useMemo(() => weekDays(anchor), [anchor]);
   const visibleTemplates = templates.filter((item) => item.propertyId === propertyId && (departmentId === "all" || item.departmentId === departmentId));
   const personal = workspace === "employee";
   const currentEmployeeId = personal ? activeEmployeeId : employeeId;
-  const personalShifts = getEmployeePublishedShifts(assignments, templates, currentEmployeeId, propertyId, days[0]!, days[6]!);\n  const ownSwapAssignments = assignments.filter((item) => item.employeeId === currentEmployeeId && item.propertyId === propertyId && item.status === "published");\n  const targetSwapAssignments = assignments.filter((item) => item.employeeId === swapTargetEmployeeId && item.propertyId === propertyId && item.status === "published" && item.departmentId === ownSwapAssignments.find((row) => row.id === swapOwnAssignmentId)?.departmentId);\n  const incomingSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.targetEmployeeId === currentEmployeeId && item.status === "pending_target");\n  const managerSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.status === "pending_manager");
+  const personalShifts = getEmployeePublishedShifts(assignments, templates, currentEmployeeId, propertyId, days[0]!, days[6]!);
+  const ownSwapAssignments = assignments.filter((item) => item.employeeId === currentEmployeeId && item.propertyId === propertyId && item.status === "published");
+  const targetSwapAssignments = assignments.filter((item) => item.employeeId === swapTargetEmployeeId && item.propertyId === propertyId && item.status === "published" && item.departmentId === ownSwapAssignments.find((row) => row.id === swapOwnAssignmentId)?.departmentId);
+  const incomingSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.targetEmployeeId === currentEmployeeId && item.status === "pending_target");
+  const managerSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.status === "pending_manager");
   const filteredAssignments = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) &&
     (departmentId === "all" || item.departmentId === departmentId) &&
     (!personal || (item.employeeId === currentEmployeeId && item.status === "published")));
