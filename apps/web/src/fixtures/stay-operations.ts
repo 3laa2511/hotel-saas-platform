@@ -123,7 +123,7 @@ export function buildRoomMoveAssignmentHistory(input: {
   effectiveNight: string;
 }): RoomAssignmentPeriod[] | null {
   const { assignedRoomIds, fromRoomId, toRoomId, arrival, departure, effectiveNight } = input;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveNight) || effectiveNight < arrival || effectiveNight >= departure
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveNight) || effectiveNight < arrival || effectiveNight >= departure
     || !canMoveStayRoom({ assignedRoomIds, fromRoomId, toRoomId })) return null;
   const history = input.history
     ? input.history.map((period) => ({ ...period }))
