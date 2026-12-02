@@ -45,7 +45,7 @@ describe("shift scheduling service", () => {
     expect(validateShiftAssignment({ assignment: nextDay, template: early, staff, existing: [assignment], templates: [template, early] })).toBe("overlapping_shift");
   });
   it("rejects duplicate employee/template/date assignments", () => {
-    const existing = { ...assignment, status: "published" as const };
+    const existing = { ...assignment, id: "ASG-EXISTING", status: "published" as const };
     expect(validateShiftAssignment({ assignment, template, staff, existing: [existing], templates: [template] })).toBe("duplicate_assignment");
   });
   it("returns only the employee's own published shifts in the requested property/date range", () => {
