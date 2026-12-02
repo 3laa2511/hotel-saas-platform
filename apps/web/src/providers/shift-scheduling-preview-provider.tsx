@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import type { ShiftAssignment, ShiftScheduleAuditEvent, ShiftSwapAuditEvent, ShiftSwapRequest, ShiftTemplate } from "@/services/shift-scheduling";\nimport type { AttendancePunch } from "@/services/attendance";
+import type { ShiftAssignment, ShiftScheduleAuditEvent, ShiftSwapAuditEvent, ShiftSwapRequest, ShiftTemplate } from "@/services/shift-scheduling";
+import type { AttendancePunch } from "@/services/attendance";
 interface ShiftSchedulingPreviewValue {
   templates: ShiftTemplate[];
   assignments: ShiftAssignment[];
@@ -10,7 +11,9 @@ interface ShiftSchedulingPreviewValue {
   swapRequests: ShiftSwapRequest[];
   setSwapRequests: Dispatch<SetStateAction<ShiftSwapRequest[]>>;
   swapHistory: ShiftSwapAuditEvent[];
-  setSwapHistory: Dispatch<SetStateAction<ShiftSwapAuditEvent[]>>;\n  punches: AttendancePunch[];\n  setPunches: Dispatch<SetStateAction<AttendancePunch[]>>;
+  setSwapHistory: Dispatch<SetStateAction<ShiftSwapAuditEvent[]>>;
+  punches: AttendancePunch[];
+  setPunches: Dispatch<SetStateAction<AttendancePunch[]>>;
 }
 const Context = createContext<ShiftSchedulingPreviewValue | null>(null);
 /** Volatile schedule preview shared by managers and employee self-service. */
@@ -19,7 +22,8 @@ export function ShiftSchedulingPreviewProvider({ children }: { children: ReactNo
   const [assignments, setAssignments] = useState<ShiftAssignment[]>([]);
   const [history, setHistory] = useState<ShiftScheduleAuditEvent[]>([]);
   const [swapRequests, setSwapRequests] = useState<ShiftSwapRequest[]>([]);
-  const [swapHistory, setSwapHistory] = useState<ShiftSwapAuditEvent[]>([]);\n  const [punches, setPunches] = useState<AttendancePunch[]>([]);
+  const [swapHistory, setSwapHistory] = useState<ShiftSwapAuditEvent[]>([]);
+  const [punches, setPunches] = useState<AttendancePunch[]>([]);
   const value = useMemo(() => ({ templates, assignments, setTemplates, setAssignments, history, setHistory, swapRequests, setSwapRequests, swapHistory, setSwapHistory, punches, setPunches }), [templates, assignments, history, swapRequests, swapHistory, punches]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

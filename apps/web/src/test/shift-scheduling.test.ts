@@ -149,7 +149,7 @@ describe("attendance preview service", () => {
     const { createManualAttendancePunch, getAttendanceShiftSummaries } = await import("@/services/attendance");
     const published = { ...assignment, status: "published" as const };
     const input = { assignment: published, template, staff, reason: "Device unavailable", createdAt: "2026-12-02T08:00:00.000Z", existing: [] as import("@/services/attendance").AttendancePunch[] };
-    expect(createManualAttendancePunch({ ...input, punchId: "P-0", type: "check_in", localDateTime: "2026-12-02T09:00" })).toBe("reason_required".replace("reason_required", "reason_required"));
+    expect(createManualAttendancePunch({ ...input, punchId: "P-0", type: "check_in", localDateTime: "2026-12-02T09:00" })).toBe("reason_required");
     const checkIn = createManualAttendancePunch({ ...input, punchId: "P-1", type: "check_in", localDateTime: "2026-12-02T09:00" });
     if (typeof checkIn === "string") throw new Error(checkIn);
     expect(checkIn).toMatchObject({ source: "manual", type: "check_in", reason: "Device unavailable", timezone: "Africa/Cairo" });

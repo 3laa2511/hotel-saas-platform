@@ -63,7 +63,8 @@ export type ModulePath =
   | "/organization-structure"
   | "/people-access"
   | "/my-work"
-  | "/shift-scheduling"\n  | "/attendance";
+  | "/shift-scheduling"
+  | "/attendance";
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", workspaces: ["platform", "company", "property", "employee", "guest", "owner"], status: "preview" },
