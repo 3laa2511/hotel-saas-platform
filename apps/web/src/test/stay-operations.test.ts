@@ -31,7 +31,7 @@ describe("reservation-to-stay lifecycle", () => {
 
   it("allows checkout only when all unique assigned rooms exist and are occupied, regardless of housekeeping or maintenance", () => {
     const roomStates = [
-      { id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "occupied" as const, housekeeping: "dirty" as const, maintenance: "blocked" as const, inventory: "outOfService" as const },
+      { id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "occupied" as const, housekeeping: "dirty" as const, maintenance: "out_of_order" as const, inventory: "outOfService" as const },
       { id: "R-102", roomTypeId: "STD", capacity: 2, occupancy: "occupied" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
     ];
     expect(canCheckOutStayRooms({ roomIds: ["R-101", "R-102"], roomStates })).toBe(true);
