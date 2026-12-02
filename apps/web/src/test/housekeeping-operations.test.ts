@@ -65,6 +65,12 @@ describe("housekeeping task and inspection workflow", () => {
     expect(created.map((task) => task.roomId)).toEqual(["0102"]);
   });
 
+  it("does not allow a completed room-cleaning task to bypass supervisor inspection", () => {
+    expect(canTransitionHousekeeping("completed", "passed")).toBe(false);
+    expect(canTransitionHousekeeping("completed", "awaitingInspection")).toBe(true);
+    expect(canTransitionHousekeeping("awaitingInspection", "passed")).toBe(true);
+  });
+
   it("requires inspection after cleaning before a room is marked passed", () => {
     expect(canTransitionHousekeeping("inProgress", "passed")).toBe(false);
     expect(canTransitionHousekeeping("completed", "awaitingInspection")).toBe(true);

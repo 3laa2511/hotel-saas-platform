@@ -18,7 +18,7 @@ export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly House
   queued: ["assigned", "deferred", "serviceRefused"],
   assigned: ["inProgress", "deferred", "serviceRefused"],
   inProgress: ["completed", "deferred", "serviceRefused"],
-  completed: ["awaitingInspection", "passed"],
+  completed: ["awaitingInspection"],
   awaitingInspection: ["passed", "recleanRequired"],
   passed: [], recleanRequired: ["assigned", "inProgress"],
   deferred: ["assigned", "inProgress"], serviceRefused: ["assigned"],
