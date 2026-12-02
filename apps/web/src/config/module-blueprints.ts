@@ -168,7 +168,7 @@ export const MODULE_BLUEPRINTS: Partial<Record<ModuleKey, ModuleBlueprint>> = {
   },
 };
 
-export const PLANNED_MODULE_KEYS = Object.keys(MODULE_BLUEPRINTS) as ModuleKey[];
+export const PLANNED_MODULE_KEYS = (Object.keys(MODULE_BLUEPRINTS) as ModuleKey[]).filter((key) => key !== "scheduling");
 
 /** Explicit navigation relationships between modules; these are not permission grants. */
 export const MODULE_RELATIONSHIPS: Partial<Record<ModuleKey, ModuleKey[]>> = {

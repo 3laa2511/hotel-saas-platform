@@ -28,10 +28,14 @@ function MyWorkPage() {
   const initialStaff = staff.find((item) => item.role === previewRole) ?? staff[0];
   const [actorId, setActorId] = useState(activeEmployeeId || initialStaff?.employeeId || "");
   useEffect(() => {
-    if (staff.some((item) => item.employeeId === actorId)) return;
+    const current = staff.find((item) => item.employeeId === actorId);
+    if (current) {
+      if (!activeEmployeeId) setActiveEmployeeId(current.employeeId);
+      return;
+    }
     const next = staff.find((item) => item.role === previewRole) ?? staff[0];
     if (next) { setActorId(next.employeeId); setActiveEmployeeId(next.employeeId); }
-  }, [propertyId, previewRole, actorId, setActiveEmployeeId, staff]);
+  }, [activeEmployeeId, propertyId, previewRole, actorId, setActiveEmployeeId, staff]);
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
