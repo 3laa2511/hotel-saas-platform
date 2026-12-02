@@ -3,7 +3,7 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
 
 describe("guest folio calculations", () => {
 
