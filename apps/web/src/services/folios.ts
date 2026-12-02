@@ -2,7 +2,7 @@ import { buildFulfilledServiceCharge, buildRoomNightCharge, calculateFolioTotals
 import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
-export { canVerifyTransfer };
+export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
 export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments">): FolioTotals { return calculateTotals(folio.charges, folio.payments); }
 export type FolioPaymentDraftResult = { ok: true; payment: FolioPayment } | { ok: false; reason: "invalid_amount" | "exceeds_available" | "payer_required" | "reference_required" };

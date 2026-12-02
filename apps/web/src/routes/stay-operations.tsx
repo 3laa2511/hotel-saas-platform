@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { sampleBuildings, sampleRoomTypes, sampleRooms } from "@/fixtures/property-catalog";
-import { countNights } from "@/fixtures/reservation-simulation";
+import { countNights, getCurrencyMetadata, ratePlanCoversStay } from "@/services/reservation-booking";
 import { applyRoomReleaseReadinessToStayRoomStates, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -21,11 +20,9 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
-import { getCurrencyMetadata } from "@/fixtures/money";
+import { createEmptyFolioForReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
-import { ratePlanCoversStay } from "@/fixtures/revenue-management";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -91,10 +88,12 @@ function StayOperationsPage() {
 
   const selected = reservations.find((item) => item.id === selectedId);
   const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
-  const selectedType = sampleRoomTypes.find((item) => item.id === selected?.roomTypeId);
+  const roomTypes = accommodation?.categories ?? [];
+  const buildings = accommodation?.buildings ?? [];
+  const physicalUnits = accommodation?.units ?? [];
   const t = (value: { ar: string; en: string }) => value[locale];
-  const buildingLabel = (id: string) => sampleBuildings.find((item) => item.id === id)?.name[locale] ?? id;
-  const roomTypeLabel = (id: string) => sampleRoomTypes.find((item) => item.id === id)?.name[locale] ?? id;
+  const buildingLabel = (id: string) => buildings.find((item) => item.id === id)?.name[locale] ?? id;
+  const roomTypeLabel = (id: string) => roomTypes.find((item) => item.id === id)?.name[locale] ?? id;
   const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const statusLabel = (status: ReservationStatus) => ({
     inquiry: ar ? "استفسار" : "Inquiry", hold: ar ? "حجز مؤقت" : "Temporary hold",
@@ -135,11 +134,11 @@ function StayOperationsPage() {
   [ratePlans, propertyId, roomTypeId, property?.currency, arrival, departure]);
   const effectiveRatePlanId = selectedRatePlanId || requestedPublicPlanId;
   const selectedRatePlan = matchingRatePlans.find((plan) => plan.id === effectiveRatePlanId);
-  const selectedRoomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+  const selectedRoomType = roomTypes.find((item) => item.id === roomTypeId);
   const quoteAdults = selectedPublicRoom?.adults ?? Number(guestCount);
   const quoteChildren = selectedPublicRoom?.children ?? 0;
   const rateSnapshotPreview = selectedRatePlan && selectedRoomType && Number(roomCount) === 1
-    ? buildReservationRateSnapshot({ propertyId, propertyCurrency: property?.currency ?? "", roomTypeId, arrival, departure, adults: quoteAdults, children: quoteChildren, baseOccupancy: selectedRoomType.baseOccupancy, ratePlan: selectedRatePlan })
+    ? buildReservationRateSnapshot({ propertyId, propertyCurrency: property?.currency ?? "", roomTypeId, arrival, departure, adults: quoteAdults, children: quoteChildren, baseOccupancy: selectedRoomType.baseCapacity, ratePlan: selectedRatePlan })
     : null;
   const currencyMetadata = getCurrencyMetadata(property?.currency ?? "");
   const formatMinorMoney = (amountPiasters: number) => currencyMetadata && property?.currency
@@ -171,13 +170,13 @@ function StayOperationsPage() {
     if (Number(roomCount) !== 1) { setError(ar ? "التسعير الحالي يحفظ عرض سعر واحدًا لكل حجز. أنشئ حجزًا مستقلًا لكل غرفة حتى ندعم توزيع النزلاء وخطط الأسعار لكل غرفة داخل الحجز الجماعي." : "This booking flow captures one room quote per reservation. Create a separate reservation per room until per-room guest and rate-plan allocation is supported for group bookings."); return; }
     if (!selectedRatePlan || !rateSnapshotPreview) { setError(ar ? "اختر خطة أسعار منشورة وصالحة لكل فترة الإقامة وبعملة الفندق، وتأكد أن التسعير مكتمل." : "Select a published rate plan valid for the full stay and property's currency, with a complete quote."); return; }
     const rooms = newAvailable;
-    const type = sampleRoomTypes.find((item) => item.id === roomTypeId);
-    if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxOccupancy || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
+    const type = roomTypes.find((item) => item.id === roomTypeId);
+    if (!type || Number(guestCount) < 1 || Number(guestCount) > Number(roomCount) * type.maxCapacity || rooms.length < Number(roomCount) || countNights(arrival, departure) < 1) { setError(ar ? "لا توجد وحدات كافية أو أن السعة / التواريخ غير صالحة." : "Insufficient units or invalid capacity / dates."); return; }
     setAvailableSelection(rooms.map((room) => room.id));
   };
   const preparePublicRequest = (request: PublicBookingRequest) => {
     setError(""); setNotice("");
-    const allocation = validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: sampleRoomTypes });
+    const allocation = validatePublicStayRequestAllocation({ request, reservations, roomStates, roomTypes: roomTypes.map((item) => ({ id: item.id, maxOccupancy: item.maxCapacity })) });
     if (!allocation.ok) {
       const messages: Record<typeof allocation.reason, [string, string]> = {
         alreadyConverted: ["تم تحويل هذا الطلب من قبل.", "This request has already been converted."],
@@ -213,12 +212,12 @@ function StayOperationsPage() {
     const requestedRoom = selectedPublicRequest?.rooms?.[0];
     const effectivePlanId = selectedRatePlanId || requestedPublicPlanId;
     const effectivePlan = matchingRatePlans.find((plan) => plan.id === effectivePlanId);
-    const roomType = sampleRoomTypes.find((item) => item.id === roomTypeId);
+    const roomType = roomTypes.find((item) => item.id === roomTypeId);
     const rateSnapshot = effectivePlan && roomType
       ? buildReservationRateSnapshot({
           propertyId, propertyCurrency: property?.currency ?? "", roomTypeId,
           arrival, departure, adults: requestedRoom?.adults ?? Number(guestCount), children: requestedRoom?.children ?? 0,
-          baseOccupancy: roomType.baseOccupancy, ratePlan: effectivePlan,
+          baseOccupancy: roomType.baseCapacity, ratePlan: effectivePlan,
         })
       : null;
     if (!rateSnapshot) { setError(ar ? "لم يتم إنشاء الحجز: تعذر تكوين نسخة سعر تاريخية صالحة." : "Reservation not created: a valid historical rate snapshot could not be captured."); return; }
@@ -325,12 +324,12 @@ function StayOperationsPage() {
         </TabsContent>
         <TabsContent value="create" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{ar ? "إنشاء حجز فردي أو متعدد الوحدات" : "Create individual or multi-unit booking"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "يمكن أن يدفع النزيل أو شخص آخر أو شركة." : "The guest, another individual or a company may be the payer."}</p></div><Badge variant="outline">{ar ? "Walk-in مدعوم" : "Walk-in supported"}</Badge></div>
-          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><SelectField label={ar ? "ملف النزيل من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"} value={guestProfileId} onChange={(id) => { setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setPhone(profile.phone); setGuestEmail(profile.email); if (payerKind === "guest") setPayerName(profile.displayName); } }} options={[["", ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"], ...propertyGuestProfiles.map((profile) => [profile.id, profile.displayName] as [string, string])]} /><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={(value) => { setGuestName(value); if (guestProfileId) setGuestProfileId(""); if (payerKind === "guest") setPayerName(value); }} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><Field label={ar ? "البريد الإلكتروني" : "Email"} value={guestEmail} onChange={setGuestEmail} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={sampleRoomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "خطة الأسعار المنشورة" : "Published rate plan"} value={selectedRatePlanId} onChange={(id) => { setSelectedRatePlanId(id); setAvailableSelection([]); }} options={[["", ar ? "اختر خطة أسعار" : "Select a rate plan"], ...matchingRatePlans.map((plan) => [plan.id, plan.name + " · " + plan.currency] as [string, string])]} /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
+          <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3"><SelectField label={ar ? "ملف النزيل من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"} value={guestProfileId} onChange={(id) => { setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setPhone(profile.phone); setGuestEmail(profile.email); if (payerKind === "guest") setPayerName(profile.displayName); } }} options={[["", ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"], ...propertyGuestProfiles.map((profile) => [profile.id, profile.displayName] as [string, string])]} /><Field label={ar ? "اسم النزيل الرئيسي" : "Primary guest"} value={guestName} onChange={(value) => { setGuestName(value); if (guestProfileId) setGuestProfileId(""); if (payerKind === "guest") setPayerName(value); }} /><Field label={ar ? "رقم التواصل" : "Contact"} value={phone} onChange={setPhone} /><Field label={ar ? "البريد الإلكتروني" : "Email"} value={guestEmail} onChange={setGuestEmail} /><SelectField label={ar ? "مصدر الحجز" : "Booking source"} value={source} onChange={(v) => setSource(v as BookingSource)} options={sourceOptions} /><Field label={ar ? "تاريخ الوصول" : "Arrival"} value={arrival} onChange={setArrival} type="date" /><Field label={ar ? "تاريخ المغادرة" : "Departure"} value={departure} onChange={setDeparture} type="date" /><SelectField label={ar ? "فئة الغرفة" : "Room category"} value={roomTypeId} onChange={setRoomTypeId} options={roomTypes.map((item) => [item.id, item.name[locale]])} /><Field label={ar ? "عدد الوحدات" : "Number of units"} value={roomCount} onChange={setRoomCount} type="number" /><Field label={ar ? "عدد النزلاء" : "Guest count"} value={guestCount} onChange={setGuestCount} type="number" /><SelectField label={ar ? "خطة الأسعار المنشورة" : "Published rate plan"} value={selectedRatePlanId} onChange={(id) => { setSelectedRatePlanId(id); setAvailableSelection([]); }} options={[["", ar ? "اختر خطة أسعار" : "Select a rate plan"], ...matchingRatePlans.map((plan) => [plan.id, plan.name + " · " + plan.currency] as [string, string])]} /><SelectField label={ar ? "نوع الدافع" : "Payer type"} value={payerKind} onChange={(v) => setPayerKind(v as PayerKind)} options={payerOptions} /><Field label={ar ? "اسم الدافع" : "Payer name"} value={payerName} onChange={setPayerName} placeholder={ar ? "اسم النزيل أو الشخص أو الشركة" : "Guest, individual or company name"} /></div>
           <div className="rounded-lg border bg-muted/20 p-3 text-sm">
             {rateSnapshotPreview ? <><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{ar ? "ملخص السعر التاريخي الذي سيُحفظ مع الحجز" : "Historical quote to be captured with this reservation"}</p><Badge variant="outline">{rateSnapshotPreview.ratePlanName}</Badge></div><div className="mt-2 grid gap-2 sm:grid-cols-3"><div><p className="text-xs text-muted-foreground">{ar ? "عدد الليالي" : "Nights"}</p><p className="font-semibold">{rateSnapshotPreview.nightlyRates.length}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "إجمالي الإقامة" : "Stay subtotal"}</p><p className="font-semibold">{formatMinorMoney(rateSnapshotPreview.subtotalPiasters)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "العملة" : "Currency"}</p><p className="font-semibold">{rateSnapshotPreview.currency}</p></div></div><div className="mt-2 flex flex-wrap gap-2">{rateSnapshotPreview.nightlyRates.map((night) => <span key={night.date} className="rounded-md border bg-background px-2 py-1 text-xs">{night.date}: {formatMinorMoney(night.amountPiasters)}</span>)}</div><p className="mt-2 text-[11px] text-muted-foreground">{ar ? "السعر محفوظ لكل ليلة بوحدة العملة الصغرى، ولا يشمل ضرائب أو رسومًا أو خصومات غير معرّفة." : "Each nightly amount is stored in minor units. Unconfigured taxes, fees and discounts are not inferred."}</p></> : <p className="text-xs text-muted-foreground">{matchingRatePlans.length === 0 ? (ar ? "لا توجد خطة منشورة مطابقة للفندق وفئة الغرفة والعملة وفترة الإقامة. انشر خطة صالحة أولًا." : "No published plan matches this property, room type, currency and stay dates. Publish a valid plan first.") : Number(roomCount) !== 1 ? (ar ? "الحجز متعدد الغرف يحتاج توزيعًا مستقلًا للنزلاء وخطة السعر لكل غرفة؛ لن نستخدم سعر غرفة واحدة لكل الوحدات." : "Multi-room booking needs per-room guest allocation and a rate plan for each room; one room's rate will not be copied across units.") : (ar ? "اختر خطة أسعار منشورة صالحة، أو أكمل إعداد التسعير داخل إدارة الإيرادات." : "Choose a valid published rate plan, or finish pricing setup in Revenue Management.")}</p>}
           </div>
           <Button onClick={searchAvailable}><Hotel className="me-1 size-4" />{ar ? "البحث عن وحدات متاحة" : "Find available units"}</Button>
-          {availableSelection.length > 0 && <div className="space-y-3 rounded-lg border bg-muted/20 p-4"><div className="flex items-center justify-between"><p className="font-semibold">{ar ? "وحدات متاحة للاختيار" : "Available units to allocate"}</p><Badge variant="outline">{availableSelection.length}/{roomCount}</Badge></div><div className="grid gap-2 sm:grid-cols-2">{newAvailable.map((room) => <label key={room.id} className="flex items-center gap-2 rounded border bg-background p-3 text-sm"><input type="checkbox" checked={availableSelection.includes(room.id)} onChange={(event) => setAvailableSelection((ids) => event.target.checked ? [...ids, room.id] : ids.filter((item) => item !== room.id))} /><span>{room.id} · {buildingLabel(sampleRooms.find((sample) => sample.id === room.id)?.buildingId ?? "")}</span></label>)}</div><div className="flex flex-wrap gap-2"><Button onClick={() => createBooking("hold")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤقت" : "Create temporary hold"}</Button><Button variant="outline" onClick={() => createBooking("confirmed")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤكد" : "Create confirmed reservation"}</Button></div><p className="text-xs text-muted-foreground">{ar ? "الحجز المؤقت لا يملك مؤقتًا آليًا في المعاينة؛ انتهاؤه يدوي حتى اعتماد سياسة مدة الحجز." : "Holds do not auto-expire in this preview; manual expiry is used until a hold-duration policy is approved."}</p></div>}
+          {availableSelection.length > 0 && <div className="space-y-3 rounded-lg border bg-muted/20 p-4"><div className="flex items-center justify-between"><p className="font-semibold">{ar ? "وحدات متاحة للاختيار" : "Available units to allocate"}</p><Badge variant="outline">{availableSelection.length}/{roomCount}</Badge></div><div className="grid gap-2 sm:grid-cols-2">{newAvailable.map((room) => <label key={room.id} className="flex items-center gap-2 rounded border bg-background p-3 text-sm"><input type="checkbox" checked={availableSelection.includes(room.id)} onChange={(event) => setAvailableSelection((ids) => event.target.checked ? [...ids, room.id] : ids.filter((item) => item !== room.id))} /><span>{room.id} · {buildingLabel(physicalUnits.find((unit) => unit.id === room.id)?.buildingId ?? "")}</span></label>)}</div><div className="flex flex-wrap gap-2"><Button onClick={() => createBooking("hold")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤقت" : "Create temporary hold"}</Button><Button variant="outline" onClick={() => createBooking("confirmed")} disabled={availableSelection.length !== Number(roomCount)}>{ar ? "إنشاء حجز مؤكد" : "Create confirmed reservation"}</Button></div><p className="text-xs text-muted-foreground">{ar ? "الحجز المؤقت لا يملك مؤقتًا آليًا في المعاينة؛ انتهاؤه يدوي حتى اعتماد سياسة مدة الحجز." : "Holds do not auto-expire in this preview; manual expiry is used until a hold-duration policy is approved."}</p></div>}
         </TabsContent>
         <TabsContent value="frontdesk" className="space-y-4">
           {!selected ? <p className="text-sm text-muted-foreground">{ar ? "اختر حجزًا من السجل أولًا." : "Select a reservation from the register first."}</p> : <div className="space-y-4 rounded-lg border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{selected.guestName}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.id} · {selected.arrival} → {selected.departure}</p></div><Badge variant="outline">{statusLabel(selected.status)}</Badge></div>
