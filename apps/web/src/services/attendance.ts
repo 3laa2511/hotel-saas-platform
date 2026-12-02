@@ -39,7 +39,7 @@ function zonedParts(instant: number, timezone: string) {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(new Date(instant));
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return { y: Number(value.year), m: Number(value.month), d: Number(value.day), h: Number(value.hour), min: Number(value.minute) };
+  return { y: Number(value["year"]), m: Number(value["month"]), d: Number(value["day"]), h: Number(value["hour"]), min: Number(value["minute"]) };
 }
 function sameParts(a: ReturnType<typeof localParts>, b: ReturnType<typeof zonedParts>) {
   return !!a && a.y === b.y && a.m === b.m && a.d === b.d && a.h === b.h && a.min === b.min;
@@ -129,7 +129,7 @@ export function getAttendanceShiftSummaries(input: {
       item.employeeId === assignment.employeeId).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
     const checkIn = events.find((item) => item.type === "check_in");
     const checkOut = events.find((item) => item.type === "check_out" && (!checkIn || item.occurredAt > checkIn.occurredAt));
-    const status = checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
+    const status: AttendanceShiftSummary["status"] = checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
     return [{
       assignment, template, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}),
       status, ...(checkIn && checkOut ? { elapsedMinutes: Math.round((Date.parse(checkOut.occurredAt) - Date.parse(checkIn.occurredAt)) / 60_000) } : {}),
