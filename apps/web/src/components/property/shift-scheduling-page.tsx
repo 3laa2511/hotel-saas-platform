@@ -12,7 +12,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff, type StaffDepartmentId } from "@/services/staff";
-import { cancelShiftAssignment, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
+import { cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
 function dateKey(date: Date) {
@@ -128,8 +128,13 @@ export function ShiftSchedulingPage() {
     const weekDrafts = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft");
     if (weekDrafts.length === 0) { setNotice(ar ? "لا توجد ورديات مسودة للنشر هذا الأسبوع." : "There are no draft shifts to publish this week."); return; }
     const publishedAt = new Date().toISOString();
+    const publishEvents = createShiftPublicationAuditEvents({
+      assignments: weekDrafts, ...(activeEmployeeId ? { actorEmployeeId: activeEmployeeId } : {}),
+      occurredAt: publishedAt, eventIdPrefix: "PUBLISH-" + Date.now(),
+    });
     setAssignments((items) => items.map((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft" ? { ...item, status: "published", publishedAt, updatedAt: publishedAt } : item));
-    setNotice(ar ? "تم نشر مسودات الأسبوع في المعاينة؛ ستظهر للموظفين." : "Draft shifts for this week are published in preview and visible to employees.");
+    setHistory((items) => [...publishEvents, ...items]);
+    setNotice(ar ? "تم نشر مسودات الأسبوع في المعاينة وتسجيل كل عملية نشر في سجل المراجعة." : "Draft shifts for this week are published in preview and each publication is recorded in the audit history.");
   };
   const cancelAssignment = (assignment: ShiftAssignment) => { setCancelTarget(assignment); setCancelReason(""); };
   const confirmCancelAssignment = () => {

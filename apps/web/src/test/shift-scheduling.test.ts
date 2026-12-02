@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cancelShiftAssignment, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
+  cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
   validateShiftAssignment, validateShiftTemplate,
   type ShiftAssignment, type ShiftTemplate,
 } from "@/services/shift-scheduling";
@@ -72,6 +72,20 @@ describe("shift scheduling service", () => {
     const other = { ...assignment, id: "ASG-OTHER", templateId: earlyTemplate.id, workDate: "2026-12-05", status: "published" as const };
     const result = updateShiftAssignment({ assignment, next: { ...assignment, workDate: "2026-12-04" }, template, staff, existing: [other], templates: [template, earlyTemplate], reason: "Move shift", occurredAt: "now", eventId: "EV-4" });
     expect(result).toBe("overlapping_shift");
+  });
+  it("records an audit event for each draft shift published", () => {
+    const published = { ...assignment, id: "ASG-PUBLISHED", status: "published" as const };
+    const cancelled = { ...assignment, id: "ASG-CANCELLED", status: "cancelled" as const };
+    const events = createShiftPublicationAuditEvents({
+      assignments: [assignment, published, cancelled], actorEmployeeId: "MANAGER-1",
+      occurredAt: "2026-12-02T12:00:00.000Z", eventIdPrefix: "PUB",
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      id: "PUB-1", assignmentId: assignment.id, propertyId: assignment.propertyId,
+      actorEmployeeId: "MANAGER-1", action: "published",
+      before: { status: "draft" }, after: { status: "published" },
+    });
   });
   it("publishes drafts without rewriting already published or cancelled records", () => {
     const published = { ...assignment, status: "published" as const, publishedAt: "old", updatedAt: "old" };

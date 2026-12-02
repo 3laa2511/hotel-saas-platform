@@ -124,6 +124,25 @@ export interface ShiftScheduleAuditEvent {
   before?: Pick<ShiftAssignment, "templateId" | "employeeId" | "workDate" | "status">;
   after?: Pick<ShiftAssignment, "templateId" | "employeeId" | "workDate" | "status">;
 }
+export function createShiftPublicationAuditEvents(input: {
+  assignments: readonly ShiftAssignment[];
+  actorEmployeeId?: string;
+  occurredAt: string;
+  eventIdPrefix: string;
+}): ShiftScheduleAuditEvent[] {
+  return input.assignments.filter((assignment) => assignment.status === "draft").map((assignment, index) => ({
+    id: `${input.eventIdPrefix}-${index + 1}`,
+    assignmentId: assignment.id,
+    propertyId: assignment.propertyId,
+    ...(input.actorEmployeeId ? { actorEmployeeId: input.actorEmployeeId } : {}),
+    action: "published",
+    occurredAt: input.occurredAt,
+    reason: "weekly_publish",
+    before: { templateId: assignment.templateId, employeeId: assignment.employeeId, workDate: assignment.workDate, status: assignment.status },
+    after: { templateId: assignment.templateId, employeeId: assignment.employeeId, workDate: assignment.workDate, status: "published" },
+  }));
+}
+
 export function cancelShiftAssignment(input: {
   assignment: ShiftAssignment;
   reason: string;
