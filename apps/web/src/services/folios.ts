@@ -126,7 +126,7 @@ export function buildCheckoutRoomNightCharges(input: { folio: FolioRecord; reser
  if (snapshot.roomTypeId !== reservation.roomTypeId || snapshot.arrival !== reservation.arrival || snapshot.departure !== reservation.departure) return { ok: false, reason: "rate_snapshot_mismatch" };
  if (folio.currency !== snapshot.currency || folio.propertyId !== snapshot.propertyId) return { ok: false, reason: "currency_mismatch" };
  const parseDate = (value: string) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : parsed;
  };
