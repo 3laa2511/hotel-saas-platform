@@ -53,7 +53,7 @@ export function ShiftSchedulingPage() {
   const days = useMemo(() => weekDays(anchor), [anchor]);
   const visibleTemplates = templates.filter((item) => item.propertyId === propertyId && (departmentId === "all" || item.departmentId === departmentId));
   const personal = workspace === "employee";
-  const currentEmployeeId = personal ? (activeEmployeeId || employeeId) : employeeId;
+  const currentEmployeeId = personal ? activeEmployeeId : employeeId;
   const personalShifts = getEmployeePublishedShifts(assignments, templates, currentEmployeeId, propertyId, days[0]!, days[6]!);
   const filteredAssignments = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) &&
     (departmentId === "all" || item.departmentId === departmentId) &&

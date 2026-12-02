@@ -467,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShiftSchedulingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shift-scheduling': {
+      id: '/shift-scheduling'
+      path: '/shift-scheduling'
+      fullPath: '/shift-scheduling'
+      preLoaderRoute: typeof ShiftSchedulingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/operations': {
       id: '/operations'
       path: '/operations'
