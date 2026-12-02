@@ -23,6 +23,10 @@ export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly House
   passed: [], recleanRequired: ["assigned", "inProgress"],
   deferred: ["assigned", "inProgress"], serviceRefused: ["assigned"],
 };
+/** Checklist edits are allowed only while work is assigned or actively in progress. */
+export function canEditHousekeepingChecklist(status: HousekeepingStatus): boolean {
+  return status === "assigned" || status === "inProgress";
+}
 export function canTransitionHousekeeping(from: HousekeepingStatus, to: HousekeepingStatus): boolean {
   return HOUSEKEEPING_TRANSITIONS[from].includes(to);
 }

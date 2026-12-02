@@ -71,6 +71,15 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canTransitionHousekeeping("awaitingInspection", "passed")).toBe(true);
   });
 
+  it("locks checklists after work leaves assigned or in-progress states", () => {
+    expect(canEditHousekeepingChecklist("queued")).toBe(false);
+    expect(canEditHousekeepingChecklist("assigned")).toBe(true);
+    expect(canEditHousekeepingChecklist("inProgress")).toBe(true);
+    expect(canEditHousekeepingChecklist("completed")).toBe(false);
+    expect(canEditHousekeepingChecklist("awaitingInspection")).toBe(false);
+    expect(canEditHousekeepingChecklist("passed")).toBe(false);
+  });
+
   it("requires inspection after cleaning before a room is marked passed", () => {
     expect(canTransitionHousekeeping("inProgress", "passed")).toBe(false);
     expect(canTransitionHousekeeping("completed", "awaitingInspection")).toBe(true);

@@ -6,6 +6,7 @@
  */
 export {
   canCompleteHousekeepingTask,
+  canEditHousekeepingChecklist,
   buildDepartureCleaningTasks,
   canTransitionHousekeeping,
   createHousekeepingFixture,
