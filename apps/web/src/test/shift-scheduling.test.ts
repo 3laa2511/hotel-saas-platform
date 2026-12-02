@@ -68,8 +68,9 @@ describe("shift scheduling service", () => {
     expect(updateShiftAssignment({ assignment, next, template, staff, existing: [], templates: [template], reason: " ", occurredAt: "now", eventId: "EV-3" })).toBe("reason_required");
   });
   it("rejects an edit that conflicts with another employee shift", () => {
-    const other = { ...assignment, id: "ASG-OTHER", workDate: "2026-12-04", status: "published" as const };
-    const result = updateShiftAssignment({ assignment, next: { ...assignment, workDate: "2026-12-04" }, template, staff, existing: [other], templates: [template], reason: "Move shift", occurredAt: "now", eventId: "EV-4" });
+    const earlyTemplate: ShiftTemplate = { ...template, id: "SHIFT-EARLY", startTime: "05:00", endTime: "09:00", breakMinutes: 0 };
+    const other = { ...assignment, id: "ASG-OTHER", templateId: earlyTemplate.id, workDate: "2026-12-04", status: "published" as const };
+    const result = updateShiftAssignment({ assignment, next: { ...assignment, workDate: "2026-12-04" }, template, staff, existing: [other], templates: [template, earlyTemplate], reason: "Move shift", occurredAt: "now", eventId: "EV-4" });
     expect(result).toBe("overlapping_shift");
   });
   it("publishes drafts without rewriting already published or cancelled records", () => {
