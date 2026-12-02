@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertCircle, Plus, ShieldCheck } from "lucide-react";
+import { AlertCircle, CalendarDays, ClipboardCheck, Plus, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -127,6 +127,16 @@ function MyWorkPage() {
   return <main className="space-y-5">
     <PageHeader crumb={ar ? "مساحة عمل الموظفين" : "Employee workspace"} title={ar ? "مهامي وطلبات الأقسام" : "My Work & Department Queue"} subtitle={ar ? "كل موظف يرى مهامه داخل الفندق والقسم المخصصين له، ويمكن تحويل البلاغ للقسم المختص ومتابعته حتى الإغلاق." : "Staff work is scoped to the assigned property and department. Reports can be routed to the responsible team and tracked through verification."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "هذه شاشة محاكاة لحسابات الموظفين. اختيار الحساب هنا لا يسجل دخولًا حقيقيًا؛ المصادقة، عزل البيانات، الإشعارات الفورية وسجل التدقيق النهائي ستنفذ في Backend. كل البيانات مؤقتة داخل الواجهة." : "This is an account-scoped UI simulation. Selecting an identity here is not real sign-in. Authentication, server-side data isolation, live notifications and durable audit history belong to the backend. Preview data is temporary."}</div>
+    <nav aria-label={ar ? "روابط مساحة الموظف" : "Employee workspace shortcuts"} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <Link to="/shift-scheduling" className="flex min-h-11 items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <CalendarDays className="size-4 shrink-0 text-primary" />
+        <span>{ar ? "جدول الشيفتات والورديات" : "Shift schedule"}</span>
+      </Link>
+      <Link to="/attendance" className="flex min-h-11 items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <ClipboardCheck className="size-4 shrink-0 text-primary" />
+        <span>{ar ? "سجل الحضور والانصراف" : "Attendance record"}</span>
+      </Link>
+    </nav>
     <section className="grid gap-3 sm:grid-cols-3">
       <Metric label={ar ? "مهام مسندة لي" : "Assigned to me"} value={counts.mine} />
       <Metric label={ar ? "مهام غير مسندة" : "Unassigned queue"} value={counts.unassigned} />
@@ -154,10 +164,10 @@ function MyWorkPage() {
           const canWork = !isSourceRecord && (task.assignedEmployeeId === actor.employeeId || manager);
           const department = STAFF_DEPARTMENTS.find((item) => item.id === task.targetDepartmentId);
           const target = staff.find((item) => item.employeeId === task.assignedEmployeeId);
-          return <article key={task.id} className="space-y-3 rounded-lg border p-3">
+          return <article key={task.id} className="min-w-0 space-y-3 rounded-lg border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{task.title}</p><p className="mt-1 text-xs text-muted-foreground">{task.id} · {task.location} · {department?.[locale]}</p></div><Badge variant={task.priority === "urgent" ? "destructive" : "outline"}>{priorityName(task.priority)}</Badge></div>
             <p className="text-sm leading-6">{task.description}</p>
-            <div className="grid grid-cols-2 gap-2 text-xs"><Detail label={ar ? "المسند إليه" : "Assigned to"} value={target?.name[locale] ?? (ar ? "قائمة القسم" : "Department queue")} /><Detail label={ar ? "الحالة" : "Status"} value={statusName(task.status)} /><Detail label={ar ? "مقدم البلاغ" : "Reported by"} value={employeeName(task.reportedByEmployeeId)} /><Detail label={ar ? "وقت الإنشاء" : "Created"} value={new Date(task.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")} /></div>
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2"><Detail label={ar ? "المسند إليه" : "Assigned to"} value={target?.name[locale] ?? (ar ? "قائمة القسم" : "Department queue")} /><Detail label={ar ? "الحالة" : "Status"} value={statusName(task.status)} /><Detail label={ar ? "مقدم البلاغ" : "Reported by"} value={employeeName(task.reportedByEmployeeId)} /><Detail label={ar ? "وقت الإنشاء" : "Created"} value={new Date(task.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")} /></div>
             {isSourceRecord && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs"><span>{ar ? "سجل تشغيلي أصلي · تُدار حالته من شاشة القسم" : "Live operational record · manage its lifecycle in the source module"}</span>{task.source === "housekeeping" ? <Link to="/housekeeping-operations" className="font-medium text-primary underline">{ar ? "فتح التدبير الفندقي" : "Open Housekeeping"}</Link> : task.source === "maintenance" ? <Link to="/maintenance" className="font-medium text-primary underline">{ar ? "فتح الصيانة" : "Open Maintenance"}</Link> : null}</div>}
             {!isSourceRecord && canManageTask(task) && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId && item.employmentStatus === "active" && item.accountStatus === "active").map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
             {!isSourceRecord && canWork && <div className="flex flex-wrap gap-2 border-t pt-2">
@@ -177,5 +187,5 @@ function MyWorkPage() {
   </main>;
 }
 function Metric({ label, value }: { label: string; value: number }) { return <article className="panel p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></article>; }
-function Detail({ label, value }: { label: string; value: string }) { return <div className="rounded-md bg-muted/30 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-xs font-medium">{value}</p></div>; }
+function Detail({ label, value }: { label: string; value: string }) { return <div className="rounded-md bg-muted/30 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 break-words text-xs font-medium">{value}</p></div>; }
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block min-w-0 space-y-1 text-xs font-medium text-muted-foreground">{label}{children}</label>; }
