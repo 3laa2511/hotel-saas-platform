@@ -324,3 +324,46 @@ export function reviewShiftSwapRequest(input: {
     assignments: input.assignments.map((item) => item.id === own.id ? swappedOwn : item.id === theirs.id ? swappedTheirs : item),
   };
 }
+
+
+export interface ShiftSwapAuditEvent {
+  id: string;
+  requestId: string;
+  propertyId: string;
+  actorEmployeeId?: string;
+  action: "requested" | "accepted" | "declined" | "approved" | "rejected";
+  occurredAt: string;
+  reason: string;
+  requesterEmployeeId: string;
+  targetEmployeeId: string;
+  requesterAssignmentId: string;
+  targetAssignmentId: string;
+  before?: { requesterEmployeeId: string; targetEmployeeId: string };
+  after?: { requesterEmployeeId: string; targetEmployeeId: string };
+}
+export function createShiftSwapAuditEvent(input: {
+  eventId: string;
+  request: ShiftSwapRequest;
+  action: ShiftSwapAuditEvent["action"];
+  occurredAt: string;
+  actorEmployeeId?: string;
+  reason: string;
+  before?: ShiftSwapAuditEvent["before"];
+  after?: ShiftSwapAuditEvent["after"];
+}): ShiftSwapAuditEvent {
+  return {
+    id: input.eventId,
+    requestId: input.request.id,
+    propertyId: input.request.propertyId,
+    actorEmployeeId: input.actorEmployeeId,
+    action: input.action,
+    occurredAt: input.occurredAt,
+    reason: input.reason.trim(),
+    requesterEmployeeId: input.request.requesterEmployeeId,
+    targetEmployeeId: input.request.targetEmployeeId,
+    requesterAssignmentId: input.request.requesterAssignmentId,
+    targetAssignmentId: input.request.targetAssignmentId,
+    ...(input.before ? { before: input.before } : {}),
+    ...(input.after ? { after: input.after } : {}),
+  };
+}

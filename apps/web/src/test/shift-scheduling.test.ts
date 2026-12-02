@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cancelShiftAssignment, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
+  cancelShiftAssignment, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
   validateShiftAssignment, validateShiftTemplate,
   type ShiftAssignment, type ShiftTemplate,
 } from "@/services/shift-scheduling";
@@ -121,5 +121,18 @@ describe("shift swap workflow", () => {
     expect(reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff], managerPropertyId: "PROP-2", approve: true, reason: "No", occurredAt: "final" })).toBe("scope_mismatch");
     const rejected = reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff], managerPropertyId: "PROP-1", approve: false, reason: "Operational coverage", occurredAt: "final" });
     expect(rejected).toMatchObject({ request: { status: "rejected_by_manager" }, assignments: [firstPublished, secondPublished] });
+  });
+});
+
+
+describe("shift swap audit trail", () => {
+  it("captures each workflow decision and the approved assignment exchange", () => {
+    const request = createShiftSwapRequest({ requestId: "SW-AUDIT", requesterAssignment: { ...assignment, status: "published" }, targetAssignment: { ...assignment, id: "ASG-2", employeeId: "EMP-2", workDate: "2026-12-03", status: "published" }, requesterStaff: staff, targetStaff: { ...staff, employeeId: "EMP-2", accountId: "ACC-2" }, reason: "Personal commitment", occurredAt: "created" });
+    if (typeof request === "string") throw new Error(request);
+    const requested = createShiftSwapAuditEvent({ eventId: "AUD-1", request, action: "requested", occurredAt: "created", actorEmployeeId: "EMP-1", reason: request.reason });
+    const accepted = createShiftSwapAuditEvent({ eventId: "AUD-2", request: { ...request, status: "pending_manager" }, action: "accepted", occurredAt: "accepted", actorEmployeeId: "EMP-2", reason: "Target employee accepted" });
+    const approved = createShiftSwapAuditEvent({ eventId: "AUD-3", request: { ...request, status: "approved" }, action: "approved", occurredAt: "approved", actorEmployeeId: "MANAGER-1", reason: "Coverage confirmed", before: { requesterEmployeeId: "EMP-1", targetEmployeeId: "EMP-2" }, after: { requesterEmployeeId: "EMP-2", targetEmployeeId: "EMP-1" } });
+    expect([requested.action, accepted.action, approved.action]).toEqual(["requested", "accepted", "approved"]);
+    expect(approved).toMatchObject({ before: { requesterEmployeeId: "EMP-1" }, after: { requesterEmployeeId: "EMP-2" }, reason: "Coverage confirmed" });
   });
 });
