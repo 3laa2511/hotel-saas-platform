@@ -11,6 +11,7 @@ export {
   canTransitionStaffTask,
   createStaffWorkFixture,
   getActivePropertyStaff,
+  filterStaffWorkTasks,
   getAssignablePropertyStaff,
   isStaffEligibleForWorkAssignment,
   resolvePropertyEmployeeId,
@@ -22,4 +23,5 @@ export type {
   StaffTaskPriority,
   StaffTaskStatus,
   StaffWorkTask,
+  StaffWorkViewFilter,
 } from "@/fixtures/staff-work";

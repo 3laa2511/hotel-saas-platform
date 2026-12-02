@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPropertyStaffRegistry, canTransitionStaffTask, createStaffWorkFixture, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
+import { buildPropertyStaffRegistry, canTransitionStaffTask, createStaffWorkFixture, filterStaffWorkTasks, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
 import { createPeopleAccessFixture } from "@/services/people-access";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 
@@ -69,5 +69,44 @@ describe("live preview employee registry integration", () => {
 
     const registry = buildPropertyStaffRegistry(people);
     expect(getActivePropertyStaff(DEMO_PILOT_PROPERTY_ID, registry).some((employee) => employee.employeeId === "EMP-1005")).toBe(false);
+  });
+});
+
+describe("employee workspace task visibility", () => {
+  it("shows only tasks assigned to the signed-in employee, not tasks they merely reported", () => {
+    const tasks = createStaffWorkFixture().tasks;
+    const visible = filterStaffWorkTasks(tasks, {
+      propertyId: DEMO_PILOT_PROPERTY_ID, employeeId: "EMP-1007",
+      filter: "all", employeeWorkspace: true, canViewAll: false,
+    });
+    expect(visible.map((task) => task.id)).toEqual([]);
+    const assignedToAhmed = filterStaffWorkTasks(tasks, {
+      propertyId: DEMO_PILOT_PROPERTY_ID, employeeId: "EMP-1005",
+      filter: "department", employeeWorkspace: true, canViewAll: false,
+    });
+    expect(assignedToAhmed.map((task) => task.id)).toEqual(["TASK-26002", "TASK-26001"]);
+  });
+
+  it("keeps employee work private to the selected property even if a task is assigned by ID", () => {
+    const tasks = createStaffWorkFixture().tasks;
+    const visible = filterStaffWorkTasks(tasks, {
+      propertyId: "another-property", employeeId: "EMP-1005",
+      filter: "mine", employeeWorkspace: true, canViewAll: true,
+    });
+    expect(visible).toEqual([]);
+  });
+
+  it("preserves manager department and property views outside the employee workspace", () => {
+    const tasks = createStaffWorkFixture().tasks;
+    const department = filterStaffWorkTasks(tasks, {
+      propertyId: DEMO_PILOT_PROPERTY_ID, employeeId: "EMP-1007",
+      departmentId: "PILOT-HK", filter: "department", employeeWorkspace: false, canViewAll: false,
+    });
+    expect(department.every((task) => task.targetDepartmentId === "PILOT-HK")).toBe(true);
+    const all = filterStaffWorkTasks(tasks, {
+      propertyId: DEMO_PILOT_PROPERTY_ID, employeeId: "EMP-1007",
+      filter: "all", employeeWorkspace: false, canViewAll: true,
+    });
+    expect(all).toHaveLength(tasks.length);
   });
 });

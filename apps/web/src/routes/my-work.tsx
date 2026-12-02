@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { canTransitionStaffTask, getActivePropertyStaff, getAssignablePropertyStaff, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/services/staff";
+import { canTransitionStaffTask, filterStaffWorkTasks, getActivePropertyStaff, getAssignablePropertyStaff, STAFF_DEPARTMENTS, validateStaffTaskAssignment, type StaffTaskPriority, type StaffTaskStatus, type StaffWorkTask } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -41,15 +41,13 @@ function MyWorkPage() {
   const [priority, setPriority] = useState<StaffTaskPriority>("normal");
   const defaultSource: StaffWorkTask["source"] = previewRole === "housekeeping" || previewRole === "housekeepingManager" ? "housekeeping" : previewRole === "maintenance" || previewRole === "maintenanceManager" ? "maintenance" : previewRole === "foodBeverageStaff" || previewRole === "foodBeverageManager" ? "foodBeverage" : previewRole === "guestRelations" ? "guestRequest" : "frontDesk";
   const [source, setSource] = useState<StaffWorkTask["source"]>(defaultSource);
-  const [filter, setFilter] = useState<"mine" | "department" | "all">(manager ? "all" : ["frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(previewRole) ? "department" : "mine");
+  const [filter, setFilter] = useState<"mine" | "department" | "all">(workspace === "employee" ? "mine" : manager ? "all" : ["frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(previewRole) ? "department" : "mine");
   const [notice, setNotice] = useState("");
   const actor = staff.find((item) => item.employeeId === actorId);
-  const propertyTasks = tasks.filter((task) => task.propertyId === propertyId);
-  const visible = useMemo(() => propertyTasks.filter((task) => {
-    if (filter === "mine") return task.assignedEmployeeId === actorId || task.reportedByEmployeeId === actorId;
-    if (filter === "department") return task.targetDepartmentId === actor?.departmentId;
-    return manager;
-  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [propertyTasks, filter, actorId, actor?.departmentId, manager]);
+  const visible = useMemo(() => filterStaffWorkTasks(tasks, {
+    propertyId, employeeId: actorId, departmentId: actor?.departmentId, filter,
+    employeeWorkspace: workspace === "employee", canViewAll: manager,
+  }), [tasks, propertyId, actorId, actor?.departmentId, filter, workspace, manager]);
   const eligibleAssignees = getAssignablePropertyStaff(propertyId, departmentId, staffRegistry);
   const allowed = canAccess("myWork") && (workspace === "property" || workspace === "employee" || workspace === "company");
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
@@ -144,7 +142,7 @@ function MyWorkPage() {
         <div className="md:col-span-2 xl:col-span-3"><Field label={ar ? "تفاصيل البلاغ والتعليمات" : "Issue details and instructions"}><textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="w-full rounded-lg border bg-background p-3 text-sm" /></Field></div>
         <div className="flex gap-2"><Button size="sm" onClick={createTask}>{ar ? "إرسال للقسم المختص" : "Send to department"}</Button><Button size="sm" variant="outline" onClick={() => setShowCreate(false)}>{ar ? "إلغاء" : "Cancel"}</Button></div>
       </div>}
-      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><Button size="sm" variant={filter === "mine" ? "default" : "outline"} onClick={() => setFilter("mine")}>{ar ? "مهامي وبلاغاتي" : "My tasks & reports"}</Button><Button size="sm" variant={filter === "department" ? "default" : "outline"} onClick={() => setFilter("department")}>{ar ? "قائمة قسمي" : "My department"}</Button>{manager && <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>{ar ? "كل مهام الفندق" : "All property tasks"}</Button>}</div><span className="text-xs text-muted-foreground">{visible.length} {ar ? "مهمة" : "tasks"} · {property.name[locale]}</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><Button size="sm" variant={filter === "mine" ? "default" : "outline"} onClick={() => setFilter("mine")}>{workspace === "employee" ? (ar ? "المهام المسندة لي" : "Assigned to me") : (ar ? "مهامي وبلاغاتي" : "My tasks & reports")}</Button>{workspace !== "employee" && <Button size="sm" variant={filter === "department" ? "default" : "outline"} onClick={() => setFilter("department")}>{ar ? "قائمة قسمي" : "My department"}</Button>}{manager && <Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>{ar ? "كل مهام الفندق" : "All property tasks"}</Button>}</div><span className="text-xs text-muted-foreground">{visible.length} {ar ? "مهمة" : "tasks"} · {property.name[locale]}</span></div>
       <div className="grid gap-3 xl:grid-cols-2">
         {visible.map((task) => {
           const isSourceRecord = Boolean(task.sourceReference);

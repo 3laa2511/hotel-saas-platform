@@ -98,3 +98,21 @@ export function canTransitionStaffTask(from: StaffTaskStatus, to: StaffTaskStatu
   };
   return transitions[from].includes(to);
 }
+
+export type StaffWorkViewFilter = "mine" | "department" | "all";
+export function filterStaffWorkTasks(tasks: readonly StaffWorkTask[], input: {
+  propertyId: string;
+  employeeId: string;
+  departmentId?: StaffDepartmentId;
+  filter: StaffWorkViewFilter;
+  employeeWorkspace: boolean;
+  canViewAll: boolean;
+}): StaffWorkTask[] {
+  return tasks.filter((task) => {
+    if (task.propertyId !== input.propertyId) return false;
+    if (input.employeeWorkspace) return task.assignedEmployeeId === input.employeeId;
+    if (input.filter === "mine") return task.assignedEmployeeId === input.employeeId || task.reportedByEmployeeId === input.employeeId;
+    if (input.filter === "department") return Boolean(input.departmentId) && task.targetDepartmentId === input.departmentId;
+    return input.canViewAll;
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
