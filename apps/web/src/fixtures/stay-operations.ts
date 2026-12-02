@@ -129,11 +129,41 @@ export function buildRoomMoveAssignmentHistory(input: {
   const { assignedRoomIds, fromRoomId, toRoomId, arrival, departure, effectiveNight } = input;
   if (![arrival, departure, effectiveNight].every(isValidCalendarDate) || countNights(arrival, departure) < 1 || effectiveNight < arrival || effectiveNight >= departure
     || !canMoveStayRoom({ assignedRoomIds, fromRoomId, toRoomId })) return null;
+  if (!assignedRoomIds.length || new Set(assignedRoomIds).size !== assignedRoomIds.length) return null;
   const history = input.history
     ? input.history.map((period) => ({ ...period }))
     : assignedRoomIds.map((physicalUnitId) => ({ physicalUnitId, fromDate: arrival }));
+  if (history.length === 0 || history.some((period) =>
+    !period.physicalUnitId.trim()
+    || !isValidCalendarDate(period.fromDate)
+    || period.fromDate < arrival
+    || period.fromDate >= departure
+    || (period.toDate !== undefined && (!isValidCalendarDate(period.toDate) || period.toDate <= period.fromDate || period.toDate > departure))
+  )) return null;
+
+  // A physical unit cannot be assigned to the same stay in overlapping periods.
+  const periodsByUnit = new Map<string, RoomAssignmentPeriod[]>();
+  for (const period of history) {
+    const periods = periodsByUnit.get(period.physicalUnitId) ?? [];
+    periods.push(period);
+    periodsByUnit.set(period.physicalUnitId, periods);
+  }
+  for (const periods of periodsByUnit.values()) {
+    const ordered = [...periods].sort((a, b) => a.fromDate.localeCompare(b.fromDate));
+    for (let index = 1; index < ordered.length; index += 1) {
+      const previous = ordered[index - 1]!;
+      const current = ordered[index]!;
+      if (!previous.toDate || current.fromDate < previous.toDate) return null;
+    }
+  }
+
   const activeAtNight = (period: RoomAssignmentPeriod) =>
     period.fromDate <= effectiveNight && (!period.toDate || effectiveNight < period.toDate);
+  const activeAssignments = history.filter(activeAtNight);
+  const activeRoomIds = new Set(activeAssignments.map((period) => period.physicalUnitId));
+  if (activeAssignments.length !== activeRoomIds.size
+    || activeRoomIds.size !== assignedRoomIds.length
+    || assignedRoomIds.some((id) => !activeRoomIds.has(id))) return null;
   const sourceAssignments = history.filter((period) => period.physicalUnitId === fromRoomId && activeAtNight(period));
   const targetAlreadyAssigned = history.some((period) => period.physicalUnitId === toRoomId && activeAtNight(period));
   if (sourceAssignments.length !== 1 || targetAlreadyAssigned) return null;
