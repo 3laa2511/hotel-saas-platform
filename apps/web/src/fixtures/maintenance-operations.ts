@@ -12,6 +12,18 @@ export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
 };
 export function canTransitionWork(from: WorkStatus, to: WorkStatus) { return WORK_TRANSITIONS[from].includes(to); }
 export function canCloseWorkOrder(order: WorkOrder) { return order.status === "review" && order.workPerformed.trim().length > 0; }
+
+/** Technicians only receive work orders assigned to their employee account. */
+export function filterWorkOrdersForTechnician(
+  orders: readonly WorkOrder[],
+  employeeId: string,
+  resolveAssigneeId?: (assignee: string | undefined) => string | undefined,
+): WorkOrder[] {
+  if (!employeeId) return [];
+  return orders.filter((order) =>
+    (order.assignedEmployeeId ?? resolveAssigneeId?.(order.assignee)) === employeeId,
+  );
+}
 export function maintenanceCost(order: WorkOrder) { return order.parts.reduce((sum, part) => sum + part.quantity * part.unitCost, 0); }
 export function createMaintenanceWorkOrderFromHousekeepingDefect(input: {
   defectId: string; taskId: string; description: string;

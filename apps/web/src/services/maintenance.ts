@@ -6,6 +6,7 @@
  */
 export {
   canCloseWorkOrder,
+  filterWorkOrdersForTechnician,
   canTransitionWork,
   createMaintenanceFixture,
   createMaintenanceWorkOrderFromHousekeepingDefect,
