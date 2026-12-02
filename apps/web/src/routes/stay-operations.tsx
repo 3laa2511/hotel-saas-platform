@@ -320,7 +320,7 @@ function StayOperationsPage() {
       return;
     }
     const roomAssignmentHistory = buildRoomMoveAssignmentHistory({
-      history: selected.roomAssignmentHistory,
+      ...(selected.roomAssignmentHistory ? { history: selected.roomAssignmentHistory } : {}),
       assignedRoomIds: selected.roomIds,
       fromRoomId: moveFrom,
       toRoomId: moveTo,
