@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildPropertyStaffRegistry, canTransitionStaffTask, createStaffWorkFixture, filterStaffWorkTasks, getActivePropertyStaff, getAssignablePropertyStaff, isStaffEligibleForWorkAssignment, PROPERTY_STAFF, validateStaffTaskAssignment } from "@/services/staff";
 import { createPeopleAccessFixture } from "@/services/people-access";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-source-adapters";
+import { createGuestServiceFixture } from "@/fixtures/guest-services";
+import { createGuestComplaintFixture } from "@/fixtures/guest-complaints";
 
 describe("property-scoped employee work routing", () => {
   it("routes front desk reports to active housekeeping staff in the same property and department", () => {
@@ -123,5 +126,29 @@ describe("employee workspace task visibility", () => {
       filter: "all", employeeWorkspace: false, canViewAll: true,
     });
     expect(all).toHaveLength(tasks.length);
+  });
+});
+
+
+describe("guest request projections in My Work", () => {
+  it("keeps internal guest-service notes out of employee task projections", () => {
+    const request = createGuestServiceFixture().find((item) => item.id === "GS-26045")!;
+    const tasks = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID, housekeepingTasks: [], maintenanceOrders: [],
+      guestServiceRequests: [{ ...request, guestNote: "Please check the air conditioner", internalNote: "VIP guest; do not mention internal escalation" }],
+    });
+    expect(tasks[0]?.description).toBe("Please check the air conditioner");
+    expect(tasks[0]?.description).not.toContain("internal escalation");
+  });
+
+  it("does not expose guest names or reservation references in complaint task locations", () => {
+    const complaint = createGuestComplaintFixture().find((item) => item.id === "GC-26013")!;
+    const tasks = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID, housekeepingTasks: [], maintenanceOrders: [],
+      guestComplaints: [complaint],
+    });
+    expect(tasks[0]?.location).toBe("Guest complaint · " + complaint.category);
+    expect(tasks[0]?.location).not.toContain(complaint.guestName);
+    expect(tasks[0]?.location).not.toContain(complaint.reservationRef);
   });
 });
