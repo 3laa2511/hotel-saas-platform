@@ -119,11 +119,14 @@ export function canMoveStayRoom(input: {
   /** Optional until callers can provide the current and replacement room categories. */
   fromRoomTypeId?: string;
   toRoomTypeId?: string | undefined;
+  /** When supplied, prevent moving a room that is no longer occupied by this in-house stay. */
+  fromRoomOccupancy?: StayRoomState["occupancy"];
 }): boolean {
   return Boolean(input.fromRoomId && input.toRoomId
     && input.fromRoomId !== input.toRoomId
     && input.assignedRoomIds.includes(input.fromRoomId)
     && !input.assignedRoomIds.includes(input.toRoomId)
+    && (input.fromRoomOccupancy === undefined || input.fromRoomOccupancy === "occupied")
     && (!input.fromRoomTypeId || !input.toRoomTypeId || input.fromRoomTypeId === input.toRoomTypeId));
 }
 /**
