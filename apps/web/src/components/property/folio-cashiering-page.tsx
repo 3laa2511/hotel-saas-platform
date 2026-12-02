@@ -147,7 +147,12 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
 
   const postRoomNightPreview = () => {
     if (!linkedReservation || !roomNightDate || currencyMismatch || !currencyMetadata) return;
-    const results = linkedReservation.roomIds.map((unitId) => buildReservationRoomNightCharge({ folio, reservation: linkedReservation, nightDate: roomNightDate, physicalUnitId: unitId }));
+    const roomIdsForNight = linkedReservation.roomAssignmentHistory
+      ? [...new Set(linkedReservation.roomAssignmentHistory.filter((period) =>
+        period.fromDate <= roomNightDate && (!period.toDate || roomNightDate < period.toDate),
+      ).map((period) => period.physicalUnitId))]
+      : linkedReservation.roomIds;
+    const results = roomIdsForNight.map((unitId) => buildReservationRoomNightCharge({ folio, reservation: linkedReservation, nightDate: roomNightDate, physicalUnitId: unitId }));
     const charges = results.filter((result): result is Extract<typeof result, { ok: true }> => result.ok).map((result) => result.charge);
     if (!charges.length) {
       const reason = results.find((result) => !result.ok)?.reason;
