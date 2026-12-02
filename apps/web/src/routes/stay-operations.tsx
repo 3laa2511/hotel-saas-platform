@@ -21,7 +21,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { createEmptyFolioForReservation, synchronizeFolioWithReservation } from "@/services/folios";
+import { createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -91,6 +91,7 @@ function StayOperationsPage() {
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
+  const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const selected = reservations.find((item) => item.id === selectedId);
   const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
   const selectedFolioTotals = selectedFolio ? getFolioTotals(selectedFolio) : null;
@@ -102,7 +103,6 @@ function StayOperationsPage() {
   const t = (value: { ar: string; en: string }) => value[locale];
   const buildingLabel = (id: string) => buildings.find((item) => item.id === id)?.name[locale] ?? id;
   const roomTypeLabel = (id: string) => roomTypes.find((item) => item.id === id)?.name[locale] ?? id;
-  const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const statusLabel = (status: ReservationStatus) => ({
     inquiry: ar ? "استفسار" : "Inquiry", hold: ar ? "حجز مؤقت" : "Temporary hold",
     pendingConfirmation: ar ? "بانتظار التأكيد" : "Pending confirmation", confirmed: ar ? "مؤكد" : "Confirmed",
