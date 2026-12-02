@@ -72,6 +72,13 @@ export const RESERVATION_TRANSITIONS: Record<ReservationStatus, readonly Reserva
 export function canTransitionReservation(from: ReservationStatus, to: ReservationStatus): boolean {
   return RESERVATION_TRANSITIONS[from].includes(to);
 }
+/** A check-in is valid only during the reserved half-open stay interval [arrival, departure). */
+export function isCheckInDateAllowed(input: { arrival: string; departure: string; businessDate: string }): boolean {
+  return [input.arrival, input.departure, input.businessDate].every(isValidCalendarDate)
+    && input.arrival <= input.businessDate
+    && input.businessDate < input.departure;
+}
+
 export function canCheckInStayRooms(input: {
   roomIds: readonly string[];
   roomTypeId: string;

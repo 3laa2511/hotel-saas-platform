@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -285,7 +285,11 @@ function StayOperationsPage() {
     setNotice(ar ? "تم تعديل التواريخ محليًا." : "Dates amended locally."); setError("");
   };
   const checkIn = () => {
-    if (!selected || !canManage || selected.status !== "confirmed" || selected.arrival > SAMPLE_TODAY || !selected.identityReviewed) return;
+    if (!selected || !canManage || selected.status !== "confirmed" || !selected.identityReviewed) return;
+    if (!isCheckInDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY })) {
+      setError(ar ? "لا يمكن تسجيل الوصول خارج فترة الإقامة: يجب أن يكون تاريخ تشغيل الفندق من يوم الوصول وحتى اليوم السابق للمغادرة." : "Check-in is only allowed during the reserved stay: the property business date must be on or after arrival and before departure.");
+      return;
+    }
     if (!canCheckInStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) {
       setError(ar ? "راجع تخصيص الغرف: كل غرفة يجب أن تكون من النوع الصحيح، وتستوعب عدد النزلاء، وشاغرة ونظيفة وجاهزة." : "Review room allocation: every assigned room must match the room type, fit the guest count, and be vacant, clean and ready.");
       return;

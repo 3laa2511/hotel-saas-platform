@@ -11,6 +11,7 @@ export {
   applyRoomReleaseReadinessToStayRoomStates,
   canTransitionReservation,
   canCheckInStayRooms,
+  isCheckInDateAllowed,
   canCheckOutStayRooms,
   canMoveStayRoom,
   buildRoomMoveAssignmentHistory,
