@@ -58,6 +58,6 @@ describe("shift scheduling service", () => {
     const cancelled = { ...assignment, id: "ASG-3", status: "cancelled" as const };
     const result = publishShiftAssignments([assignment, published, cancelled], "2026-12-02T12:00:00.000Z");
     expect(result.map((item) => item.status)).toEqual(["published", "published", "cancelled"]);
-    expect(result[1].publishedAt).toBe("old");
+    expect(result[1]?.publishedAt).toBe("old");
   });
 });

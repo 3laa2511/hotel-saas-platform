@@ -34,7 +34,7 @@ const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 function minutes(time: string): number {
   const [hours, mins] = time.split(":").map(Number);
-  return hours * 60 + mins;
+  return (hours ?? Number.NaN) * 60 + (mins ?? Number.NaN);
 }
 function validDate(value: string): boolean {
   if (!datePattern.test(value)) return false;
