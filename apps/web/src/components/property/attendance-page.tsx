@@ -10,7 +10,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff } from "@/services/staff";
-import { createManualAttendancePunch, getAttendanceShiftSummaries, type AttendancePunchType } from "@/services/attendance";
+import { buildAttendanceCsvImportPreview, createManualAttendancePunch, getAttendanceShiftSummaries, parseAttendanceCsv, type AttendanceCsvImportPreviewRow, type AttendancePunchType } from "@/services/attendance";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager"];
 function localDate(value: Date) {
@@ -41,7 +41,7 @@ export function AttendancePage() {
   const [punchType, setPunchType] = useState<AttendancePunchType>("check_in");
   const [localTime, setLocalTime] = useState(() => localDateTime(new Date()));
   const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const [csvName, setCsvName] = useState("");\n  const [csvRows, setCsvRows] = useState<ReturnType<typeof parseAttendanceCsv>["rows"]>([]);\n  const [csvErrors, setCsvErrors] = useState<ReturnType<typeof parseAttendanceCsv>["errors"]>([]);\n  const csvPreview: AttendanceCsvImportPreviewRow[] = useMemo(() => buildAttendanceCsvImportPreview({ rows: csvRows, assignments, templates, staff, propertyId, existing: punches, createdAt: new Date().toISOString() }), [csvRows, assignments, templates, staff, propertyId, punches]);
   const range = weekRange(anchor);
   const currentEmployeeId = personal ? activeEmployeeId : undefined;
   const visibleAssignments = assignments.filter((item) => item.propertyId === propertyId && item.status === "published" &&
@@ -108,6 +108,31 @@ export function AttendancePage() {
       <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "التاريخ والوقت (توقيت الفندق)" : "Date and time (property timezone)"}</span><Input type="datetime-local" value={localTime} onChange={(event) => setLocalTime(event.target.value)} /></label>
       <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "السبب (إلزامي)" : "Reason (required)"}</span><Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "سبب التسجيل اليدوي" : "Why is this manual?"} /></label>
     </div><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{ar ? "المنطقة الزمنية:" : "Timezone:"} {selectedAssignment ? templates.find((item) => item.id === selectedAssignment.templateId)?.timezone : property?.timeZone ?? "—"}</p><Button size="sm" onClick={submitPunch} disabled={!assignmentId || !reason.trim()}><Check className="me-1 size-4" />{ar ? "حفظ الحدث" : "Save punch"}</Button></div>{notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}</section>}
-    <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل أحداث الحضور" : "Attendance event log"}</h2>{punches.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد أحداث مسجلة لهذا الأسبوع." : "No attendance events recorded for this week."}</p> : <div className="space-y-2">{punches.filter((item) => item.propertyId === propertyId && (!currentEmployeeId || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{employeeLabel(item.employeeId)} · {punchLabel(item.type)}</p><p className="text-xs text-muted-foreground">{new Date(item.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en", { timeZone: item.timezone })} · {item.timezone} · {ar ? "يدوي" : "Manual"}</p><p className="text-xs text-muted-foreground">{item.reason}</p></div><Badge variant="outline">{item.source}</Badge></article>)}</div>}</section>
+
+    {manager && <section className="panel space-y-3 p-4">
+      <div><h2 className="font-semibold">{ar ? "استيراد الحضور من CSV" : "Import attendance from CSV"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "استخدم القالب القياسي. يجب تحديد رقم الموظف والوردية بدقة؛ لا يتم تخمين الورديات." : "Use the standard template. Employee and shift IDs must match exactly; shifts are never guessed."}</p></div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => {
+          const csv = "employee_id,assignment_id,type,local_datetime,source_event_id\\nEMP-001,SHIFT-001,check_in,2026-12-02T09:00,DEVICE-EVENT-001\\nEMP-001,SHIFT-001,check_out,2026-12-02T17:00,DEVICE-EVENT-002\\n";
+          const url = URL.createObjectURL(new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+          const link = document.createElement("a"); link.href = url; link.download = "attendance-import-template.csv"; link.click(); URL.revokeObjectURL(url);
+        }}>{ar ? "تحميل قالب CSV" : "Download CSV template"}</Button>
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">{ar ? "اختيار ملف CSV" : "Choose CSV file"}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (event) => {
+          const file = event.target.files?.[0]; if (!file) return;
+          setCsvName(file.name);
+          const parsed = parseAttendanceCsv(await file.text());
+          setCsvRows(parsed.rows); setCsvErrors(parsed.errors);
+        }} /></label>
+        {csvName && <span className="self-center text-xs text-muted-foreground">{csvName}</span>}
+      </div>
+      {csvErrors.length > 0 && <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-xs"><p className="font-semibold">{ar ? "أخطاء تنسيق الملف" : "File format errors"}</p>{csvErrors.map((item) => <p key={item.rowNumber}>{ar ? "السطر" : "Row"} {item.rowNumber}: {item.message}</p>)}</div>}
+      {csvRows.length > 0 && <><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{ar ? "معاينة" : "Preview"}: {csvPreview.filter((item) => item.punch).length} / {csvPreview.length} {ar ? "سطر صالح" : "valid rows"}</span><Button size="sm" disabled={csvErrors.length > 0 || csvPreview.length === 0 || csvPreview.some((item) => !item.punch)} onClick={() => {
+        const imported = csvPreview.flatMap((item) => item.punch ? [item.punch] : []);
+        setPunches((current) => [...imported, ...current]); setCsvRows([]); setCsvErrors([]); setCsvName("");
+        setNotice(ar ? "تم استيراد أحداث CSV إلى المعاينة المحلية." : "CSV events imported into local preview.");
+      }}>{ar ? "اعتماد الاستيراد في المعاينة" : "Import into preview"}</Button></div>
+      <div className="max-h-64 overflow-auto rounded-lg border"><table className="w-full text-start text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-2">{ar ? "السطر" : "Row"}</th><th className="p-2">{ar ? "الموظف / الوردية" : "Employee / shift"}</th><th className="p-2">{ar ? "الحدث والوقت" : "Event / time"}</th><th className="p-2">{ar ? "النتيجة" : "Result"}</th></tr></thead><tbody>{csvPreview.map((item) => <tr key={item.row.rowNumber} className="border-t"><td className="p-2">{item.row.rowNumber}</td><td className="p-2">{item.row.employeeId} / {item.row.assignmentId}</td><td className="p-2">{item.row.type}<br />{item.row.localDateTime}</td><td className="p-2">{item.punch ? <Badge variant="outline">{ar ? "صالح" : "Valid"}</Badge> : <span className="text-destructive">{item.error}</span>}</td></tr>)}</tbody></table></div></>}
+    </section>}
+\n    <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل أحداث الحضور" : "Attendance event log"}</h2>{punches.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد أحداث مسجلة لهذا الأسبوع." : "No attendance events recorded for this week."}</p> : <div className="space-y-2">{punches.filter((item) => item.propertyId === propertyId && (!currentEmployeeId || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{employeeLabel(item.employeeId)} · {punchLabel(item.type)}</p><p className="text-xs text-muted-foreground">{new Date(item.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en", { timeZone: item.timezone })} · {item.timezone} · {ar ? "يدوي" : "Manual"}</p><p className="text-xs text-muted-foreground">{item.reason}</p></div><Badge variant="outline">{item.source}</Badge></article>)}</div>}</section>
   </main>;
 }

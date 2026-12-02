@@ -136,3 +136,108 @@ export function getAttendanceShiftSummaries(input: {
     }];
   }).sort((a, b) => a.assignment.workDate.localeCompare(b.assignment.workDate) || a.template.startTime.localeCompare(b.template.startTime));
 }
+
+
+export interface AttendanceCsvRow {
+  rowNumber: number;
+  employeeId: string;
+  assignmentId: string;
+  type: AttendancePunchType;
+  localDateTime: string;
+  sourceEventId: string;
+}
+export interface AttendanceCsvParseResult {
+  rows: AttendanceCsvRow[];
+  errors: { rowNumber: number; message: string }[];
+}
+const attendanceCsvHeaders = ["employee_id", "assignment_id", "type", "local_datetime", "source_event_id"] as const;
+function parseCsvRecords(source: string): { cells: string[]; rowNumber: number }[] | "malformed_csv" {
+  const records: { cells: string[]; rowNumber: number }[] = [];
+  let cells: string[] = [], cell = "", quoted = false, rowNumber = 1, recordStart = 1;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i]!;
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell.length === 0) quoted = true;
+    else if (char === ",") { cells.push(cell.trim()); cell = ""; }
+    else if (char === "\n" || char === "\r") {
+      cells.push(cell.trim()); cell = "";
+      if (cells.some((value) => value.length > 0)) records.push({ cells, rowNumber: recordStart });
+      cells = [];
+      if (char === "\r" && source[i + 1] === "\n") i += 1;
+      rowNumber += 1; recordStart = rowNumber;
+    } else cell += char;
+  }
+  if (quoted) return "malformed_csv";
+  cells.push(cell.trim());
+  if (cells.some((value) => value.length > 0)) records.push({ cells, rowNumber: recordStart });
+  return records;
+}
+export function parseAttendanceCsv(source: string): AttendanceCsvParseResult {
+  const records = parseCsvRecords(source.replace(/^\uFEFF/, ""));
+  if (records === "malformed_csv") return { rows: [], errors: [{ rowNumber: 1, message: "Malformed CSV: an opening quote was not closed." }] };
+  if (!records.length) return { rows: [], errors: [{ rowNumber: 1, message: "The CSV file is empty." }] };
+  const headers = records[0]!.cells.map((value) => value.toLowerCase());
+  const errors: AttendanceCsvParseResult["errors"] = [];
+  const missing = attendanceCsvHeaders.filter((header) => !headers.includes(header));
+  if (missing.length) return { rows: [], errors: [{ rowNumber: records[0]!.rowNumber, message: "Missing required columns: " + missing.join(", ") }] };
+  const indexes = attendanceCsvHeaders.map((header) => headers.indexOf(header));
+  const rows: AttendanceCsvRow[] = [];
+  for (const record of records.slice(1)) {
+    if (record.cells.length !== headers.length) {
+      errors.push({ rowNumber: record.rowNumber, message: "Column count does not match the header." });
+      continue;
+    }
+    const values = indexes.map((index) => record.cells[index] ?? "");
+    const [employeeId, assignmentId, type, localDateTime, sourceEventId] = values;
+    if (!employeeId || !assignmentId || !type || !localDateTime || !sourceEventId) {
+      errors.push({ rowNumber: record.rowNumber, message: "All five fields are required." });
+      continue;
+    }
+    if (type !== "check_in" && type !== "check_out") {
+      errors.push({ rowNumber: record.rowNumber, message: "type must be check_in or check_out." });
+      continue;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(localDateTime)) {
+      errors.push({ rowNumber: record.rowNumber, message: "local_datetime must use YYYY-MM-DDTHH:mm." });
+      continue;
+    }
+    rows.push({ rowNumber: record.rowNumber, employeeId, assignmentId, type, localDateTime, sourceEventId });
+  }
+  return { rows, errors };
+}
+export interface AttendanceCsvImportPreviewRow {
+  row: AttendanceCsvRow;
+  punch?: AttendancePunch;
+  error?: string;
+}
+export function buildAttendanceCsvImportPreview(input: {
+  rows: readonly AttendanceCsvRow[];
+  assignments: readonly ShiftAssignment[];
+  templates: readonly ShiftTemplate[];
+  staff: readonly PropertyStaffMember[];
+  propertyId: string;
+  existing: readonly AttendancePunch[];
+  createdAt: string;
+}): AttendanceCsvImportPreviewRow[] {
+  const staged: AttendancePunch[] = [...input.existing];
+  const seenSourceIds = new Set(input.existing.flatMap((punch) => punch.sourceEventId ? [punch.sourceEventId] : []));
+  return input.rows.map((row) => {
+    if (seenSourceIds.has(row.sourceEventId)) return { row, error: "Duplicate source_event_id." };
+    const assignment = input.assignments.find((item) => item.id === row.assignmentId);
+    const template = input.templates.find((item) => item.id === assignment?.templateId);
+    const staff = input.staff.find((item) => item.employeeId === row.employeeId);
+    if (!assignment || assignment.propertyId !== input.propertyId || assignment.employeeId !== row.employeeId) return { row, error: "Assignment, employee or property does not match." };
+    const result = createManualAttendancePunch({
+      punchId: "CSV-" + row.sourceEventId, assignment, template, staff, type: row.type,
+      localDateTime: row.localDateTime, reason: "CSV import", createdAt: input.createdAt, existing: staged,
+    });
+    if (typeof result === "string") return { row, error: result };
+    const punch: AttendancePunch = { ...result, source: "device_import", sourceEventId: row.sourceEventId, reason: "Imported from CSV" };
+    staged.push(punch);
+    seenSourceIds.add(row.sourceEventId);
+    return { row, punch };
+  });
+}
