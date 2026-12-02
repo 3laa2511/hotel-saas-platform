@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
+import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
@@ -13,6 +13,29 @@ describe("housekeeping task and inspection workflow", () => {
     expect(visible.map((task) => task.id)).toEqual(["HK-26001", "HK-26004"]);
     expect(filterHousekeepingTasksForEmployee(tasks, "")).toEqual([]);
   });
+  it("allows an attendant to start and complete only their own assigned task", () => {
+    const { tasks } = createHousekeepingFixture();
+    const resolve = (assignee: string | undefined) => assignee === "Sample Attendant A" ? "EMP-A" : assignee === "Sample Attendant B" ? "EMP-B" : "EMP-C";
+    const ownInProgress = tasks[0]!;
+    const completedChecklist = { ...ownInProgress, checklist: ownInProgress.checklist.map((item) => ({ ...item, done: true })) };
+    expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "checklist", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-A", "complete", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction(ownInProgress, "EMP-B", "complete", resolve)).toBe(false);
+    expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-A", "start", resolve)).toBe(true);
+    expect(canEmployeePerformHousekeepingAction({ ...completedChecklist, status: "assigned" }, "EMP-B", "start", resolve)).toBe(false);
+  });
+
+  it("does not let attendants approve inspections, request recleans, defer or refuse service", () => {
+    const { tasks } = createHousekeepingFixture();
+    const resolve = (assignee: string | undefined) => assignee === "Sample Attendant A" ? "EMP-A" : "EMP-B";
+    const ownTask = tasks[0]!;
+    expect(canEmployeePerformHousekeepingAction({ ...ownTask, status: "awaitingInspection" }, "EMP-A", "complete", resolve)).toBe(false);
+    expect(canEmployeePerformHousekeepingAction({ ...ownTask, status: "recleanRequired" }, "EMP-A", "start", resolve)).toBe(false);
+    expect(canEmployeePerformHousekeepingAction({ ...ownTask, status: "deferred" }, "EMP-A", "start", resolve)).toBe(false);
+    expect(canEmployeePerformHousekeepingAction({ ...ownTask, status: "serviceRefused" }, "EMP-A", "start", resolve)).toBe(false);
+    expect(canEmployeePerformHousekeepingAction(ownTask, "", "checklist", resolve)).toBe(false);
+  });
+
   it("queues unassigned departure cleaning after checkout and is idempotent", () => {
     const created = buildDepartureCleaningTasks({
       reservationId: "RSV-NEW", roomIds: ["R-101", "R-102", "R-101"], existingTasks: [], at: "2026-12-02T10:00:00.000Z",

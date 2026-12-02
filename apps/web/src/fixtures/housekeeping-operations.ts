@@ -74,6 +74,21 @@ export function buildDepartureCleaningTasks(input: {
   });
 }
 
+/** Employee actions are restricted to their own assigned task and the attendant lifecycle. */
+export function canEmployeePerformHousekeepingAction(
+  task: HousekeepingTask,
+  employeeId: string,
+  action: "checklist" | "start" | "complete",
+  resolveAssigneeId?: (assignee: string | undefined) => string | undefined,
+): boolean {
+  if (!employeeId) return false;
+  const assignedEmployeeId = task.assignedEmployeeId ?? resolveAssigneeId?.(task.assignee);
+  if (assignedEmployeeId !== employeeId) return false;
+  if (action === "checklist") return canEditHousekeepingChecklist(task.status);
+  if (action === "start") return task.status === "assigned";
+  return task.status === "inProgress" && canCompleteHousekeepingTask(task);
+}
+
 export function canCompleteHousekeepingTask(task: HousekeepingTask): boolean {
   return task.checklist.filter((item) => item.required).every((item) => item.done);
 }
