@@ -7,6 +7,7 @@ export {
   validateCashDrop,
   validateShiftClose,
   type CashMovementPreview,
-  type PaymentStatus,
   type CashierShiftTotals,
 } from "@/fixtures/cashier-shift-simulation";
+
+export type { PaymentStatus } from "@/fixtures/folio-simulation";
