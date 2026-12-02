@@ -24,6 +24,7 @@ import { useRoomOperationsPreview } from "@/providers/room-operations-preview-pr
 import { createEmptyFolioForReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
+import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
 
 export const Route = createFileRoute("/stay-operations")({
   head: () => moduleHead("reservations"),
@@ -44,6 +45,7 @@ function StayOperationsPage() {
   const propertyFolios = useMemo(() => allFolios.filter((folio) => folio.propertyId === propertyId), [allFolios, propertyId]);
   const { getStructure, updateStructure } = usePropertyAccommodation();
   const { requests: publicRequests, updateRequestStatus } = useBookingRequestPreview();
+  const propertyStayRequests = useMemo(() => listPropertyStayRequests(publicRequests, propertyId), [publicRequests, propertyId]);
   const [selectedPublicRequestId, setSelectedPublicRequestId] = useState<string | null>(null);
   const accommodation = getStructure(propertyId);
   const roomStates = useMemo(() => accommodation ? applyRoomReleaseReadinessToStayRoomStates({
@@ -127,7 +129,7 @@ function StayOperationsPage() {
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
   const selectedRoomReady = selectedRooms.length > 0 && selectedRooms.every((room) => !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant" && room.housekeeping === "clean" && room.maintenance === "clear");
   const newAvailable = findAvailableStayRooms({ roomTypeId, arrival, departure, count: Math.max(1, Number(roomCount) || 1), minCapacity: Math.max(1, Number(guestCount) || 1), reservations, roomStates });
-  const selectedPublicRequest = publicRequests.find((request) => request.id === selectedPublicRequestId);
+  const selectedPublicRequest = propertyStayRequests.find((request) => request.id === selectedPublicRequestId);
   const selectedPublicRoom = selectedPublicRequest?.rooms?.length === 1 ? selectedPublicRequest.rooms[0] : undefined;
   const requestedPublicPlanId = selectedPublicRequest?.roomRatePlans?.length === 1 ? selectedPublicRequest.roomRatePlans[0]!.ratePlanId : undefined;
   const matchingRatePlans = useMemo(() => ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId
@@ -304,9 +306,9 @@ function StayOperationsPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label={ar ? "إجمالي الحجوزات" : "Reservations"} value={reservations.length} /><Metric label={ar ? "مؤكدة" : "Confirmed"} value={reservations.filter((item) => item.status === "confirmed").length} /><Metric label={ar ? "إقامات جارية" : "In-house"} value={reservations.filter((item) => item.status === "checkedIn").length} /><Metric label={ar ? "حجوزات مؤقتة" : "Holds"} value={reservations.filter((item) => item.status === "hold").length} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-      {publicRequests.some((request) => request.kind === "stay" && request.status !== "declined") && <section className="space-y-3 rounded-xl border p-4">
+      {propertyStayRequests.some((request) => request.status !== "declined") && <section className="space-y-3 rounded-xl border p-4">
         <div><h2 className="font-semibold">{ar ? "طلبات الإقامة من الموقع العام" : "Public website stay requests"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "الطلب لا يصبح حجزًا تلقائيًا. راجع التفاصيل، تحقق من وحدة فعلية، ثم أنشئ حجزًا مؤقتًا يدويًا." : "Requests never become reservations automatically. Review details, validate a physical unit, then explicitly create a temporary hold."}</p></div>
-        {publicRequests.filter((request) => request.kind === "stay" && request.status !== "declined").map((request) => <article key={request.id} className="rounded-lg border p-3">
+        {propertyStayRequests.filter((request) => request.status !== "declined").map((request) => <article key={request.id} className="rounded-lg border p-3">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{request.guestName} · {request.id}</p><p className="mt-1 text-xs text-muted-foreground">{request.propertyName ?? request.destination} · {request.arrival ?? "—"} → {request.departure ?? "—"}</p><p className="mt-1 text-xs text-muted-foreground">{request.rooms?.map((room) => room.roomName + " · " + room.adults + " " + (ar ? "بالغ" : "adults") + " + " + room.children + " " + (ar ? "طفل" : "children")).join(" / ")}</p><p className="mt-1 text-xs text-muted-foreground">{request.email} · {request.phone}</p></div><Badge variant="outline">{request.status}</Badge></div>
           <div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={request.status !== "new"} onClick={() => updateRequestStatus(request.id, "reviewing")}>{ar ? "بدء المراجعة" : "Start review"}</Button><Button size="sm" disabled={!["reviewing", "ready"].includes(request.status)} onClick={() => preparePublicRequest(request)}>{ar ? "مراجعة الإتاحة وتخصيص وحدة" : "Review availability & allocate unit"}</Button></div>
           {selectedPublicRequestId === request.id && <div className="mt-3 rounded-md bg-muted/30 p-3"><p className="text-sm">{ar ? "الوحدة المختارة مبدئيًا" : "Proposed physical unit"}: <strong>{availableSelection.join(", ") || "—"}</strong></p><p className="mt-1 text-xs text-muted-foreground">{ar ? "المصدر: الموقع الإلكتروني. حالة الحجز لن تتجاوز حجزًا مؤقتًا عند الإنشاء، ولا توجد مدة انتهاء آلية." : "Source: website. Creation is limited to a temporary hold; no automatic expiry duration is configured."}</p><div className="mt-2 flex flex-wrap gap-2">{request.status === "reviewing" && <Button size="sm" onClick={() => updateRequestStatus(request.id, "ready")}>{ar ? "اعتماد الطلب كجاهز" : "Mark request ready"}</Button>}<Button size="sm" disabled={request.status !== "ready" || availableSelection.length !== 1} onClick={() => createBooking("hold")}>{ar ? "إنشاء حجز مؤقت وربط الطلب" : "Create hold & link request"}</Button><Button size="sm" variant="ghost" onClick={() => { setSelectedPublicRequestId(null); setAvailableSelection([]); }}>{ar ? "إلغاء المراجعة" : "Cancel review"}</Button></div></div>}
