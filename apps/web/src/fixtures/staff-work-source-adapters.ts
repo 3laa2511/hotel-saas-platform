@@ -146,7 +146,15 @@ export function createOperationalStaffTaskProjections(input: SourceProjectionInp
       ...(event.reason ? { note: event.reason } : {}),
     })),
   }));
-  const guestRequests = (input.guestServiceRequests ?? []).map((request): StaffWorkTask => ({
+  // Once the department task is assigned, it becomes the employee's single actionable work item.
+  // Keep the guest request visible in My Work until that hand-off is complete.
+  const assignedLinkedRequestIds = new Set([
+    ...input.housekeepingTasks.filter((task) => task.originGuestServiceRequestId && task.assignedEmployeeId).map((task) => task.originGuestServiceRequestId!),
+    ...input.maintenanceOrders.filter((order) => order.originGuestServiceRequestId && order.assignedEmployeeId).map((order) => order.originGuestServiceRequestId!),
+  ]);
+  const guestRequests = (input.guestServiceRequests ?? [])
+    .filter((request) => !assignedLinkedRequestIds.has(request.id))
+    .map((request): StaffWorkTask => ({
     id: "SOURCE-GS-" + request.id,
     propertyId: request.propertyId,
     source: "guestRequest",

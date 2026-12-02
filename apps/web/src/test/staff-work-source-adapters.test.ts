@@ -5,6 +5,7 @@ import { createMaintenanceFixture } from "@/fixtures/maintenance-operations";
 import { createGuestServiceFixture } from "@/fixtures/guest-services";
 import { createGuestComplaintFixture } from "@/fixtures/guest-complaints";
 import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-source-adapters";
+import { buildGuestServiceOperationalTask } from "@/services/guest-services";
 import { getAssignablePropertyStaff } from "@/fixtures/staff-work";
 
 describe("operational source records in the unified staff inbox", () => {
@@ -33,6 +34,28 @@ describe("operational source records in the unified staff inbox", () => {
     expect(assignedHousekeeping.find((task) => task.sourceReference === "HK-26001")?.assignedEmployeeId).toBe("EMP-1005");
     expect(assignedHousekeeping.find((task) => task.sourceReference === "WO-1038")?.assignedEmployeeId).toBe("EMP-1008");
     expect(assignedHousekeeping.find((task) => task.sourceReference === "GS-26041")?.assignedEmployeeId).toBe("EMP-1005");
+  });
+  it("hands assigned housekeeping requests to one department task without duplicating My Work", () => {
+    const request = { ...createGuestServiceFixture()[0]!, assignee: "Sample Attendant A", assigneeEmployeeId: "EMP-1005" };
+    const built = buildGuestServiceOperationalTask({ request, roomId: "UNIT-108", roomCode: "108", createdAt: "2026-12-02T08:00:00.000Z" });
+    expect(built?.type).toBe("housekeeping");
+    if (built?.type !== "housekeeping") throw new Error("Expected a housekeeping task");
+    expect(built.task).toMatchObject({ status: "assigned", assignedEmployeeId: "EMP-1005", assignee: "Sample Attendant A" });
+    const projected = createOperationalStaffTaskProjections({
+      propertyId: DEMO_PILOT_PROPERTY_ID,
+      housekeepingTasks: [built.task],
+      maintenanceOrders: [],
+      guestServiceRequests: [{ ...request, operationalTaskId: built.task.id, operationalTaskType: "housekeeping" }],
+    });
+    expect(projected.map((task) => task.sourceReference)).toEqual([built.task.id]);
+  });
+  it("does not bypass maintenance triage when the guest request has a coordinator", () => {
+    const request = { ...createGuestServiceFixture()[4]!, assignee: "Sample Engineer", assigneeEmployeeId: "EMP-1008" };
+    const built = buildGuestServiceOperationalTask({ request, roomId: "UNIT-220", roomCode: "220", createdAt: "2026-12-02T08:00:00.000Z" });
+    expect(built?.type).toBe("maintenance");
+    if (built?.type !== "maintenance") throw new Error("Expected a maintenance work order");
+    expect(built.task).toMatchObject({ status: "reported" });
+    expect(built.task.assignedEmployeeId).toBeUndefined();
   });
   it("keeps source records isolated to their owning property", () => {
     expect(createOperationalStaffTaskProjections({

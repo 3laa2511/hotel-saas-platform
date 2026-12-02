@@ -52,13 +52,18 @@ export function buildGuestServiceOperationalTask(input: {
         originGuestServiceRequestId: request.id,
         type: "stayover",
         priority,
-        status: "queued",
+        status: request.assigneeEmployeeId ? "assigned" : "queued",
+        ...(request.assigneeEmployeeId ? { assignedEmployeeId: request.assigneeEmployeeId } : {}),
+        ...(request.assignee ? { assignee: request.assignee } : {}),
         inspectionRequired: false,
         dnd: false,
         checklistVersion: "HK-GUEST-SERVICE-v1",
         checklist: [{ id: "guest-request", label: { ar: "تنفيذ طلب النزيل", en: "Fulfil guest request" }, required: true, done: false }],
         notes: [request.service, request.guestNote?.trim()].filter(Boolean).join(" — "),
-        events: [{ id: "E1", at: input.createdAt, actor: "Guest Services", action: "Created from guest request " + request.id }],
+        events: [
+          { id: "E1", at: input.createdAt, actor: "Guest Services", action: "Created from guest request " + request.id },
+          ...(request.assigneeEmployeeId ? [{ id: "E2", at: input.createdAt, actor: "Guest Services", action: "Assigned to " + (request.assignee ?? request.assigneeEmployeeId) }] : []),
+        ],
       },
     };
   }
