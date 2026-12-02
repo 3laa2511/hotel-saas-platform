@@ -1,138 +1,113 @@
-import type { PropertyStaffMember } from "@/services/staff";
-import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
+import { useMemo, useState } from "react";
+import { Check, Clock3 } from "lucide-react";
+import { PageHeader } from "@/components/common/page-header";
+import { PermissionDenied } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
+import { STAFF_DEPARTMENTS, getActivePropertyStaff } from "@/services/staff";
+import { createManualAttendancePunch, getAttendanceShiftSummaries, type AttendancePunchType } from "@/services/attendance";
 
-export type AttendancePunchType = "check_in" | "check_out";
-export type AttendancePunchSource = "manual" | "device_import" | "mobile";
-export interface AttendancePunch {
-  id: string;
-  propertyId: string;
-  departmentId: PropertyStaffMember["departmentId"];
-  assignmentId: string;
-  employeeId: string;
-  type: AttendancePunchType;
-  occurredAt: string;
-  timezone: string;
-  source: AttendancePunchSource;
-  sourceEventId?: string;
-  reason?: string;
-  actorEmployeeId?: string;
-  createdAt: string;
+const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager"];
+function localDate(value: Date) {
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
 }
-export type AttendanceError =
-  | "reason_required" | "invalid_local_datetime" | "invalid_timezone" | "ambiguous_local_time"
-  | "assignment_not_found" | "assignment_not_published" | "employee_not_eligible"
-  | "scope_mismatch" | "duplicate_punch" | "check_in_required" | "check_out_before_check_in";
-
-const localDateTimePattern = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
-function localParts(value: string) {
-  const match = localDateTimePattern.exec(value);
-  if (!match) return null;
-  const [, year, month, day, hour, minute] = match;
-  const y = Number(year), m = Number(month), d = Number(day), h = Number(hour), min = Number(minute);
-  const check = new Date(Date.UTC(y, m - 1, d, h, min));
-  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
-  return { y, m, d, h, min };
+function localDateTime(value: Date) {
+  return localDate(value) + "T" + String(value.getHours()).padStart(2, "0") + ":" + String(value.getMinutes()).padStart(2, "0");
 }
-function zonedParts(instant: number, timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(instant));
-  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return { y: Number(value.year), m: Number(value.month), d: Number(value.day), h: Number(value.hour), min: Number(value.minute) };
+function weekRange(anchor: string) {
+  const date = new Date(anchor + "T12:00:00");
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  const from = localDate(date);
+  date.setDate(date.getDate() + 6);
+  return { from, to: localDate(date) };
 }
-function sameParts(a: ReturnType<typeof localParts>, b: ReturnType<typeof zonedParts>) {
-  return !!a && a.y === b.y && a.m === b.m && a.d === b.d && a.h === b.h && a.min === b.min;
-}
-export function localDateTimeToInstant(value: string, timezone: string): string | AttendanceError {
-  const wanted = localParts(value);
-  if (!wanted) return "invalid_local_datetime";
-  try {
-    const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
-    formatter.format(new Date(0));
-  } catch {
-    return "invalid_timezone";
-  }
-  const naive = Date.UTC(wanted.y, wanted.m - 1, wanted.d, wanted.h, wanted.min);
-  let candidate = naive;
-  for (let i = 0; i < 4; i += 1) {
-    const shown = zonedParts(candidate, timezone);
-    const represented = Date.UTC(shown.y, shown.m - 1, shown.d, shown.h, shown.min);
-    candidate += naive - represented;
-  }
-  if (!sameParts(wanted, zonedParts(candidate, timezone))) return "invalid_local_datetime";
-  if (sameParts(wanted, zonedParts(candidate + 60 * 60_000, timezone))) return "ambiguous_local_time";
-  return new Date(candidate).toISOString();
-}
-
-export function createManualAttendancePunch(input: {
-  punchId: string;
-  assignment: ShiftAssignment | undefined;
-  template: ShiftTemplate | undefined;
-  staff: PropertyStaffMember | undefined;
-  type: AttendancePunchType;
-  localDateTime: string;
-  reason: string;
-  actorEmployeeId?: string;
-  createdAt: string;
-  existing: readonly AttendancePunch[];
-}): AttendancePunch | AttendanceError {
-  const reason = input.reason.trim();
-  if (!reason) return "reason_required";
-  const { assignment, template, staff } = input;
-  if (!assignment || !template) return "assignment_not_found";
-  if (assignment.status !== "published") return "assignment_not_published";
-  if (assignment.propertyId !== template.propertyId || assignment.departmentId !== template.departmentId ||
-      assignment.templateId !== template.id || staff?.employeeId !== assignment.employeeId ||
-      staff.propertyId !== assignment.propertyId || staff.departmentId !== assignment.departmentId) return "scope_mismatch";
-  if (staff.employmentStatus !== "active" || staff.accountStatus !== "active") return "employee_not_eligible";
-  const occurredAt = localDateTimeToInstant(input.localDateTime, template.timezone);
-  if (occurredAt === "invalid_timezone" || occurredAt === "invalid_local_datetime" || occurredAt === "ambiguous_local_time") return occurredAt;
-  if (input.existing.some((item) => item.assignmentId === assignment.id && item.type === input.type)) return "duplicate_punch";
-  const checkIn = input.existing.find((item) => item.assignmentId === assignment.id && item.type === "check_in");
-  if (input.type === "check_out" && !checkIn) return "check_in_required";
-  if (input.type === "check_out" && checkIn && occurredAt <= checkIn.occurredAt) return "check_out_before_check_in";
-  return {
-    id: input.punchId, propertyId: assignment.propertyId, departmentId: assignment.departmentId,
-    assignmentId: assignment.id, employeeId: assignment.employeeId, type: input.type,
-    occurredAt, timezone: template.timezone, source: "manual", reason,
-    ...(input.actorEmployeeId ? { actorEmployeeId: input.actorEmployeeId } : {}),
-    createdAt: input.createdAt,
+export function AttendancePage() {
+  const { locale } = usePreferences();
+  const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
+  const { staff: registry, activeEmployeeId } = useStaffWorkPreview();
+  const { assignments, templates, punches, setPunches } = useShiftSchedulingPreview();
+  const ar = locale === "ar";
+  const manager = managerRoles.includes(previewRole) && workspace !== "employee";
+  const personal = workspace === "employee";
+  const allowed = canAccess("attendance") && ["company", "property", "employee"].includes(workspace);
+  const staff = useMemo(() => getActivePropertyStaff(propertyId, registry), [propertyId, registry]);
+  const [anchor, setAnchor] = useState(() => localDate(new Date()));
+  const [assignmentId, setAssignmentId] = useState("");
+  const [punchType, setPunchType] = useState<AttendancePunchType>("check_in");
+  const [localTime, setLocalTime] = useState(() => localDateTime(new Date()));
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState("");
+  const range = weekRange(anchor);
+  const currentEmployeeId = personal ? activeEmployeeId : undefined;
+  const visibleAssignments = assignments.filter((item) => item.propertyId === propertyId && item.status === "published" &&
+    item.workDate >= range.from && item.workDate <= range.to && (!personal || item.employeeId === currentEmployeeId));
+  const summaries = personal && !currentEmployeeId ? [] : getAttendanceShiftSummaries({ assignments, templates, punches, propertyId, ...(currentEmployeeId ? { employeeId: currentEmployeeId } : {}), fromDate: range.from, toDate: range.to });
+  const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);
+  const statusLabel = (status: string) => ({
+    not_recorded: ar ? "لم يسجل حضور" : "Not recorded",
+    checked_in: ar ? "تم تسجيل الحضور" : "Checked in",
+    complete: ar ? "حضور وانصراف مكتمل" : "Complete",
+    missing_check_in: ar ? "انصراف بدون حضور" : "Missing check-in",
+    missing_check_out: ar ? "ينتظر تسجيل الانصراف" : "Missing check-out",
+  })[status] ?? status;
+  const punchLabel = (type: AttendancePunchType) => type === "check_in" ? (ar ? "حضور" : "Check-in") : (ar ? "انصراف" : "Check-out");
+  const employeeLabel = (id: string) => staff.find((item) => item.employeeId === id)?.name[locale] ?? id;
+  const submitPunch = () => {
+    const assignment = assignments.find((item) => item.id === assignmentId);
+    const template = templates.find((item) => item.id === assignment?.templateId);
+    const employee = staff.find((item) => item.employeeId === assignment?.employeeId);
+    const occurredAt = new Date().toISOString();
+    const result = createManualAttendancePunch({
+      punchId: "PUNCH-" + Date.now(), assignment, template, staff: employee, type: punchType,
+      localDateTime: localTime, reason, ...(activeEmployeeId ? { actorEmployeeId: activeEmployeeId } : {}),
+      createdAt: occurredAt, existing: punches,
+    });
+    if (typeof result === "string") {
+      const messages: Record<string, { ar: string; en: string }> = {
+        reason_required: { ar: "سبب التسجيل اليدوي مطلوب.", en: "A reason is required for manual attendance." },
+        invalid_local_datetime: { ar: "التاريخ أو الوقت غير صالح أو غير موجود في توقيت الفندق.", en: "Invalid or nonexistent local time in the property's timezone." },
+        invalid_timezone: { ar: "المنطقة الزمنية للفندق غير صالحة.", en: "The property's timezone is invalid." },
+        ambiguous_local_time: { ar: "هذا التوقيت يتكرر بسبب تغيير التوقيت الصيفي؛ اختر وقتًا غير ملتبس.", en: "This local time is ambiguous due to a daylight-saving transition." },
+        assignment_not_found: { ar: "لم يتم العثور على الوردية.", en: "Shift assignment not found." },
+        assignment_not_published: { ar: "لا يمكن تسجيل الحضور لوردية غير منشورة.", en: "Attendance can only be recorded for a published shift." },
+        employee_not_eligible: { ar: "الموظف أو حسابه غير نشط.", en: "Employee or account is not active." },
+        scope_mismatch: { ar: "بيانات الموظف والوردية لا تتطابق.", en: "Employee and shift scope do not match." },
+        duplicate_punch: { ar: "تم تسجيل هذا النوع من البصمة لهذه الوردية بالفعل.", en: "This punch type already exists for this shift." },
+        check_in_required: { ar: "سجل الحضور أولاً قبل الانصراف.", en: "Record check-in before check-out." },
+        check_out_before_check_in: { ar: "وقت الانصراف يجب أن يكون بعد الحضور.", en: "Check-out must be after check-in." },
+      };
+      setNotice(messages[result]?.[locale] ?? (ar ? "تعذر تسجيل الحدث." : "Unable to record attendance event."));
+      return;
+    }
+    setPunches((items) => [result, ...items]);
+    setReason("");
+    setNotice(ar ? "تم تسجيل الحدث اليدوي في المعاينة مع حفظ سببه ومصدره." : "Manual attendance event recorded in preview with its reason and source.");
   };
-}
-
-export interface AttendanceShiftSummary {
-  assignment: ShiftAssignment;
-  template: ShiftTemplate;
-  checkIn?: AttendancePunch;
-  checkOut?: AttendancePunch;
-  status: "not_recorded" | "checked_in" | "complete" | "missing_check_in" | "missing_check_out";
-  elapsedMinutes?: number;
-}
-export function getAttendanceShiftSummaries(input: {
-  assignments: readonly ShiftAssignment[];
-  templates: readonly ShiftTemplate[];
-  punches: readonly AttendancePunch[];
-  propertyId: string;
-  employeeId?: string;
-  fromDate: string;
-  toDate: string;
-}): AttendanceShiftSummary[] {
-  return input.assignments.flatMap((assignment) => {
-    if (assignment.propertyId !== input.propertyId || assignment.status !== "published" ||
-        assignment.workDate < input.fromDate || assignment.workDate > input.toDate ||
-        (input.employeeId && assignment.employeeId !== input.employeeId)) return [];
-    const template = input.templates.find((item) => item.id === assignment.templateId &&
-      item.propertyId === assignment.propertyId && item.departmentId === assignment.departmentId);
-    if (!template) return [];
-    const events = input.punches.filter((item) => item.assignmentId === assignment.id && item.propertyId === assignment.propertyId &&
-      item.employeeId === assignment.employeeId).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-    const checkIn = events.find((item) => item.type === "check_in");
-    const checkOut = events.find((item) => item.type === "check_out" && (!checkIn || item.occurredAt > checkIn.occurredAt));
-    const status = checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
-    return [{
-      assignment, template, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}),
-      status, ...(checkIn && checkOut ? { elapsedMinutes: Math.round((Date.parse(checkOut.occurredAt) - Date.parse(checkIn.occurredAt)) / 60_000) } : {}),
-    }];
-  }).sort((a, b) => a.assignment.workDate.localeCompare(b.assignment.workDate) || a.template.startTime.localeCompare(b.template.startTime));
+  if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
+  return <main className="space-y-5">
+    <PageHeader crumb={ar ? "الموارد البشرية" : "Human resources"} title={ar ? "الحضور والانصراف" : "Attendance"} subtitle={ar ? "متابعة حضور الورديات المنشورة وتسجيل الاستثناءات مع الاحتفاظ بمصدر الحدث وسببه." : "Review published shifts and record attendance exceptions while preserving event source and reason."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
+    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "هذه معاينة أمامية فقط. لا يوجد اتصال بأجهزة البصمة أو تحديد موقع أو تحقق من هوية الجهاز. التسجيل اليدوي لا يمحو أحداث المصدر، ولا تُحسب التأخيرات أو الإضافي أو الرواتب قبل اعتماد سياسات الفندق." : "Frontend preview only: no fingerprint-device connection, GPS or device identity verification. Manual records preserve source history; lateness, overtime and payroll are not calculated until property policies are approved."}</div>
+    <section className="panel space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "ملخص الأسبوع" : "Weekly attendance"}</h2><p className="text-xs text-muted-foreground">{range.from} — {range.to}</p></div><Input type="date" value={anchor} onChange={(event) => setAnchor(event.target.value)} className="w-auto" aria-label={ar ? "تاريخ الأسبوع" : "Week date"} /></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{ar ? "ورديات منشورة" : "Published shifts"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaries.length}</p></article>
+        <article className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{ar ? "مكتملة" : "Complete"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaries.filter((item) => item.status === "complete").length}</p></article>
+        <article className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{ar ? "بدأت ولم تسجل الانصراف" : "Checked in, no check-out"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaries.filter((item) => item.status === "checked_in").length}</p></article>
+        <article className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{ar ? "لم تسجل بعد" : "Not recorded"}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaries.filter((item) => item.status === "not_recorded").length}</p></article>
+      </div>
+      {summaries.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد ورديات منشورة في هذا الأسبوع." : "No published shifts in this week."}</p> : <div className="space-y-2">{summaries.map((item) => <article key={item.assignment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="font-medium">{personal ? "" : employeeLabel(item.assignment.employeeId) + " · "}{ar ? item.template.name.ar : item.template.name.en}</p><p className="mt-1 text-xs text-muted-foreground">{item.assignment.workDate} · {item.template.startTime}–{item.template.endTime} · {STAFF_DEPARTMENTS.find((d) => d.id === item.assignment.departmentId)?.[locale] ?? item.assignment.departmentId}</p><p className="mt-1 text-xs text-muted-foreground">{item.checkIn ? punchLabel("check_in") + ": " + new Date(item.checkIn.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en", { timeZone: item.template.timezone }) : ""}{item.checkOut ? " · " + punchLabel("check_out") + ": " + new Date(item.checkOut.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en", { timeZone: item.template.timezone }) : ""}{item.elapsedMinutes !== undefined ? " · " + item.elapsedMinutes + " " + (ar ? "دقيقة بين الحدثين" : "elapsed minutes") : ""}</p></div><Badge variant={item.status === "complete" ? "default" : "secondary"}>{statusLabel(item.status)}</Badge></article>)}</div>}
+    </section>
+    {manager && <section className="panel space-y-3 p-4"><div className="flex items-center gap-2"><Clock3 className="size-4" /><h2 className="font-semibold">{ar ? "تسجيل حضور أو انصراف يدوي" : "Record a manual punch"}</h2></div><p className="text-xs text-muted-foreground">{ar ? "للاستثناءات فقط. اختر وردية منشورة، وحدد الحدث ووقته بتوقيت الفندق، واكتب السبب." : "For exceptions only. Select a published shift, choose the event and its property-local time, and provide a reason."}</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "الوردية والموظف" : "Shift and employee"}</span><select value={assignmentId} onChange={(event) => setAssignmentId(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="">{ar ? "اختر وردية" : "Select shift"}</option>{visibleAssignments.map((item) => <option key={item.id} value={item.id}>{employeeLabel(item.employeeId)} · {item.workDate} · {templates.find((t) => t.id === item.templateId)?.name[locale]}</option>)}</select></label>
+      <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "نوع الحدث" : "Punch type"}</span><select value={punchType} onChange={(event) => setPunchType(event.target.value as AttendancePunchType)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm"><option value="check_in">{ar ? "حضور" : "Check-in"}</option><option value="check_out">{ar ? "انصراف" : "Check-out"}</option></select></label>
+      <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "التاريخ والوقت (توقيت الفندق)" : "Date and time (property timezone)"}</span><Input type="datetime-local" value={localTime} onChange={(event) => setLocalTime(event.target.value)} /></label>
+      <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "السبب (إلزامي)" : "Reason (required)"}</span><Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "سبب التسجيل اليدوي" : "Why is this manual?"} /></label>
+    </div><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{ar ? "المنطقة الزمنية:" : "Timezone:"} {selectedAssignment ? templates.find((item) => item.id === selectedAssignment.templateId)?.timezone : property?.timeZone ?? "—"}</p><Button size="sm" onClick={submitPunch} disabled={!assignmentId || !reason.trim()}><Check className="me-1 size-4" />{ar ? "حفظ الحدث" : "Save punch"}</Button></div>{notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}</section>}
+    <section className="panel p-4"><h2 className="mb-3 font-semibold">{ar ? "سجل أحداث الحضور" : "Attendance event log"}</h2>{punches.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).length === 0 ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد أحداث مسجلة لهذا الأسبوع." : "No attendance events recorded for this week."}</p> : <div className="space-y-2">{punches.filter((item) => item.propertyId === propertyId && (!currentEmployeeId || item.employeeId === currentEmployeeId) && summaries.some((summary) => summary.assignment.id === item.assignmentId)).map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><div><p className="font-medium">{employeeLabel(item.employeeId)} · {punchLabel(item.type)}</p><p className="text-xs text-muted-foreground">{new Date(item.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en", { timeZone: item.timezone })} · {item.timezone} · {ar ? "يدوي" : "Manual"}</p><p className="text-xs text-muted-foreground">{item.reason}</p></div><Badge variant="outline">{item.source}</Badge></article>)}</div>}</section>
+  </main>;
 }
