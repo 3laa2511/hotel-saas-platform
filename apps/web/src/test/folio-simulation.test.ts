@@ -23,7 +23,7 @@ describe("guest folio calculations", () => {
     expect(updated[0]).toMatchObject({ guestName: "Updated Guest", stayDates: "2026-12-02 → 2026-12-05" });
     expect(updated[0]?.charges).toEqual(source[0]?.charges);
     expect(updated[0]?.payments).toEqual(source[0]?.payments);
-    expect(updated[0]?.events.at(-1)?.action).toBe("Guest name and stay dates synchronized from reservation");
+    expect(updated[0]?.events[updated[0].events.length - 1]?.action).toBe("Guest name and stay dates synchronized from reservation");
     expect(updated[3]).toEqual(source[3]);
     expect(synchronizeFolioWithReservation(updated, {
       propertyId: "demo-pilot-property", reservationId: "RSV-26001",

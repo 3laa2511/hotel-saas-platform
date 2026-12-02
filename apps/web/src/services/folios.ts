@@ -5,7 +5,7 @@ export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, Folio
 export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
 /** Keep the linked folio's guest and stay labels aligned with a reservation without changing financial entries. */
 export function synchronizeFolioWithReservation(
-  folios: readonly FolioRecord[],
+  folios: FolioRecord[],
   input: { propertyId: string; reservationId: string; guestName: string; arrival: string; departure: string; at?: string },
 ): FolioRecord[] {
   const stayDates = input.arrival + " → " + input.departure;
@@ -29,7 +29,7 @@ export function synchronizeFolioWithReservation(
       }],
     };
   });
-  return changed ? next : folios as FolioRecord[];
+  return changed ? next : folios;
 }
 
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
