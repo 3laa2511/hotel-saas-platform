@@ -26,6 +26,55 @@ describe("room release readiness gate", () => {
     expect(blocked.blockers).toContain("physical_inventory_not_approved");
     expect(blocked.blockers).toContain("inspection_not_passed");
   });
+  it("does not let a newer passed task hide another unresolved task for the same room", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const olderUnresolved = {
+      ...housekeeping.tasks.find((task) => task.roomId === "A001")!,
+      id: "HK-A001-OLDER",
+      status: "inProgress" as const,
+      dnd: false,
+      events: [{ id: "E1", at: "2026-11-30T08:00:00.000Z", actor: "Attendant", action: "Started earlier task" }],
+    };
+    const newerPassed = {
+      ...olderUnresolved,
+      id: "HK-A001-NEWER",
+      status: "passed" as const,
+      events: [{ id: "E1", at: "2026-12-02T08:00:00.000Z", actor: "Inspector", action: "Passed newer task" }],
+    };
+    const result = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [olderUnresolved, newerPassed],
+      maintenanceOrders: maintenance.orders,
+    });
+    expect(result.releasable).toBe(false);
+    expect(result.blockers).toContain("housekeeping_not_clean");
+    expect(result.blockers).toContain("inspection_not_passed");
+  });
+
+  it("keeps DND blocked until every room task has been resolved", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const refused = {
+      ...housekeeping.tasks.find((task) => task.roomId === "A001")!,
+      id: "HK-A001-DND",
+      status: "serviceRefused" as const,
+      dnd: true,
+    };
+    const passed = { ...refused, id: "HK-A001-PASSED", status: "passed" as const, dnd: false };
+    const result = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [refused, passed],
+      maintenanceOrders: maintenance.orders,
+    });
+    expect(result.releasable).toBe(false);
+    expect(result.blockers).toContain("do_not_disturb_active");
+  });
+
   it("does not treat a room outside the verification round as inventory-approved by default", () => {
     const housekeeping = createHousekeepingFixture();
     const maintenance = createMaintenanceFixture();

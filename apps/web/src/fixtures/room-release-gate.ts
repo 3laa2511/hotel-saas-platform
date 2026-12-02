@@ -38,15 +38,12 @@ export interface SampleRoomReadinessInput {
 export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): RoomReleaseGateResult {
   const { room, verificationRound, housekeepingTasks, maintenanceOrders } = input;
   const roomTasks = housekeepingTasks.filter((task) => task.roomId === room.id);
-  const latestTask = [...roomTasks].sort((a, b) => {
-    const aAt = a.events[a.events.length - 1]?.at ?? "";
-    const bAt = b.events[b.events.length - 1]?.at ?? "";
-    return aAt.localeCompare(bAt);
-  }).at(-1);
-  const housekeeping = latestTask?.status === "passed" ? "clean"
-    : latestTask?.status === "recleanRequired" ? "dirty"
-    : latestTask && ["completed", "awaitingInspection"].includes(latestTask.status) ? "inspection"
-    : latestTask && ["queued", "assigned", "inProgress"].includes(latestTask.status) ? "in_progress"
+  const hasDnd = roomTasks.some((task) => task.dnd || task.status === "serviceRefused");
+  const allTasksPassed = roomTasks.length > 0 && roomTasks.every((task) => task.status === "passed");
+  const housekeeping = roomTasks.some((task) => task.status === "recleanRequired") ? "dirty"
+    : roomTasks.some((task) => ["completed", "awaitingInspection"].includes(task.status)) ? "inspection"
+    : roomTasks.some((task) => ["queued", "assigned", "inProgress", "deferred", "serviceRefused"].includes(task.status)) ? "in_progress"
+    : allTasksPassed ? "clean"
     : room.housekeeping;
   const activeWorkOrder = maintenanceOrders.some((order) =>
     (order.unitId === room.id || order.location.toLocaleLowerCase().includes(room.id.toLocaleLowerCase())) &&
@@ -63,11 +60,11 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
   return evaluateRoomReleaseGate({
     occupancy: room.occupancy,
     housekeeping,
-    inspectionPassed: latestTask?.status === "passed",
+    inspectionPassed: allTasksPassed,
     maintenance,
     inventoryApproved,
     unresolvedInventoryFindings: verification?.unresolved ? 1 : 0,
     criticalFindings: verification?.critical ? 1 : 0,
-    doNotDisturb: Boolean(latestTask?.dnd || latestTask?.status === "serviceRefused"),
+    doNotDisturb: hasDnd,
   });
 }
