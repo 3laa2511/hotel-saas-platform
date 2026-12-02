@@ -11,6 +11,9 @@ import { canTransitionStaffTask, filterStaffWorkTasks, getActivePropertyStaff, g
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { canCompleteHousekeepingTask, canTransitionHousekeeping, type HousekeepingTask } from "@/services/housekeeping";
+import { canTransitionWork, type WorkOrder } from "@/services/maintenance";
 
 export const Route = createFileRoute("/my-work")({ head: () => moduleHead("myWork"), component: MyWorkPage });
 const propertyManagers = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
@@ -20,6 +23,7 @@ function MyWorkPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { tasks, staff: staffRegistry, setTasks, activeEmployeeId, setActiveEmployeeId } = useStaffWorkPreview();
+  const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const ar = locale === "ar";
   const staff = useMemo(() => getActivePropertyStaff(propertyId, staffRegistry), [propertyId, staffRegistry]);
   const manager = propertyManagers.includes(previewRole);
@@ -47,6 +51,7 @@ function MyWorkPage() {
   const [source, setSource] = useState<StaffWorkTask["source"]>(defaultSource);
   const [filter, setFilter] = useState<"mine" | "department" | "all">(workspace === "employee" ? "mine" : manager ? "all" : ["frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(previewRole) ? "department" : "mine");
   const [notice, setNotice] = useState("");
+  const [sourceWorkNote, setSourceWorkNote] = useState("");
   const actor = staff.find((item) => item.employeeId === actorId);
   const propertyTasks = tasks.filter((task) => task.propertyId === propertyId);
   const visible = useMemo(() => filterStaffWorkTasks(tasks, {
@@ -75,6 +80,20 @@ function MyWorkPage() {
   const updateTask = (id: string, patch: Partial<StaffWorkTask>, action: string, note?: string) => {
     setTasks((items) => items.map((task) => task.id === id ? addEvent({ ...task, ...patch }, action, note) : task));
     setNotice(ar ? "تم تحديث المهمة في المعاينة المحلية." : "Task updated in local preview.");
+  };
+  const updateHousekeepingSource = (id: string, patch: Partial<HousekeepingTask>, action: string, note?: string) => {
+    setHousekeepingTasks((items) => items.map((item) => item.id === id ? {
+      ...item, ...patch,
+      events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toISOString(), actor: actor.employeeId, action, ...(note ? { reason: note } : {}) }],
+    } : item));
+    setNotice(ar ? "تم تحديث مهمة التدبير من مساحة الموظف." : "Housekeeping task updated from My Work.");
+  };
+  const updateMaintenanceSource = (id: string, patch: Partial<WorkOrder>, action: string, note?: string) => {
+    setMaintenanceOrders((items) => items.map((item) => item.id === id ? {
+      ...item, ...patch,
+      events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toISOString(), actor: actor.employeeId, action, ...(note ? { reason: note } : {}) }],
+    } : item));
+    setNotice(ar ? "تم تحديث أمر الصيانة من مساحة الموظف." : "Maintenance work order updated from My Work.");
   };
   const createTask = () => {
     if (!title.trim() || !description.trim() || !location.trim()) { setNotice(ar ? "أكمل عنوان المهمة ووصفها وموقعها." : "Enter a title, description and location."); return; }
@@ -162,13 +181,45 @@ function MyWorkPage() {
         {visible.map((task) => {
           const isSourceRecord = Boolean(task.sourceReference);
           const canWork = !isSourceRecord && (task.assignedEmployeeId === actor.employeeId || manager);
+          const sourceHousekeeping = task.source === "housekeeping" ? housekeepingTasks.find((item) => item.id === task.sourceReference) : undefined;
+          const sourceMaintenance = task.source === "maintenance" ? maintenanceOrders.find((item) => item.id === task.sourceReference) : undefined;
+          const canWorkSource = workspace === "employee" && task.assignedEmployeeId === actor.employeeId;
           const department = STAFF_DEPARTMENTS.find((item) => item.id === task.targetDepartmentId);
           const target = staff.find((item) => item.employeeId === task.assignedEmployeeId);
           return <article key={task.id} className="min-w-0 space-y-3 rounded-lg border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{task.title}</p><p className="mt-1 text-xs text-muted-foreground">{task.id} · {task.location} · {department?.[locale]}</p></div><Badge variant={task.priority === "urgent" ? "destructive" : "outline"}>{priorityName(task.priority)}</Badge></div>
             <p className="text-sm leading-6">{task.description}</p>
             <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2"><Detail label={ar ? "المسند إليه" : "Assigned to"} value={target?.name[locale] ?? (ar ? "قائمة القسم" : "Department queue")} /><Detail label={ar ? "الحالة" : "Status"} value={statusName(task.status)} /><Detail label={ar ? "مقدم البلاغ" : "Reported by"} value={employeeName(task.reportedByEmployeeId)} /><Detail label={ar ? "وقت الإنشاء" : "Created"} value={new Date(task.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")} /></div>
-            {isSourceRecord && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs"><span>{ar ? "سجل تشغيلي أصلي · تُدار حالته من شاشة القسم" : "Live operational record · manage its lifecycle in the source module"}</span>{workspace === "employee" ? <span className="text-muted-foreground">{ar ? "عرض فقط حاليًا؛ تنفيذ مهام هذا القسم من حساب الموظف قيد التجهيز." : "Read-only for now; employee-side actions for this source module are not enabled yet."}</span> : task.source === "housekeeping" ? <Link to="/housekeeping-operations" className="font-medium text-primary underline">{ar ? "فتح التدبير الفندقي" : "Open Housekeeping"}</Link> : task.source === "maintenance" ? <Link to="/maintenance" className="font-medium text-primary underline">{ar ? "فتح الصيانة" : "Open Maintenance"}</Link> : null}</div>}
+            {isSourceRecord && <div className="space-y-3 rounded-md bg-muted/40 p-3 text-xs">
+              {workspace === "employee" ? <>
+                <p className="font-medium">{ar ? "إجراءات المهمة المسندة" : "Assigned task actions"}</p>
+                {sourceHousekeeping && canWorkSource && <div className="space-y-3">
+                  <div className="space-y-2">
+                    <p className="font-medium">{ar ? "قائمة تنفيذ التنظيف" : "Cleaning checklist"}</p>
+                    {sourceHousekeeping.checklist.map((item) => <label key={item.id} className="flex items-start gap-2">
+                      <input type="checkbox" checked={item.done} disabled={sourceHousekeeping.status !== "inProgress"} onChange={(event) => updateHousekeepingSource(sourceHousekeeping.id, { checklist: sourceHousekeeping.checklist.map((entry) => entry.id === item.id ? { ...entry, done: event.target.checked } : entry) }, "Checklist item updated")} />
+                      <span className={item.done ? "text-muted-foreground line-through" : ""}>{item.label[locale]}</span>
+                    </label>)}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {canTransitionHousekeeping(sourceHousekeeping.status, "inProgress") && <Button size="sm" onClick={() => updateHousekeepingSource(sourceHousekeeping.id, { status: "inProgress" }, "Cleaning started")}>{ar ? "بدء التنظيف" : "Start cleaning"}</Button>}
+                    {canTransitionHousekeeping(sourceHousekeeping.status, "completed") && <Button size="sm" disabled={!canCompleteHousekeepingTask(sourceHousekeeping)} onClick={() => updateHousekeepingSource(sourceHousekeeping.id, { status: "completed" }, "Cleaning completed")}>{ar ? "إكمال التنظيف" : "Complete cleaning"}</Button>}
+                    {canTransitionHousekeeping(sourceHousekeeping.status, "awaitingInspection") && <Button size="sm" onClick={() => updateHousekeepingSource(sourceHousekeeping.id, { status: "awaitingInspection" }, "Submitted for supervisor inspection")}>{ar ? "إرسال للمشرف للفحص" : "Submit for inspection"}</Button>}
+                  </div>
+                </div>}
+                {sourceMaintenance && canWorkSource && <div className="space-y-2">
+                  <Field label={ar ? "تفاصيل التنفيذ / سبب انتظار القطع" : "Work performed / reason for waiting on parts"}><textarea value={sourceWorkNote} onChange={(event) => setSourceWorkNote(event.target.value)} rows={2} className="w-full rounded-lg border bg-background p-2 text-sm" /></Field>
+                  <div className="flex flex-wrap gap-2">
+                    {canTransitionWork(sourceMaintenance.status, "inProgress") && <Button size="sm" onClick={() => updateMaintenanceSource(sourceMaintenance.id, { status: "inProgress", diagnosis: sourceMaintenance.diagnosis || "Technician started work" }, "Work started")}>{ar ? "بدء التنفيذ" : "Start work"}</Button>}
+                    {canTransitionWork(sourceMaintenance.status, "waitingParts") && <Button size="sm" variant="outline" disabled={!sourceWorkNote.trim()} onClick={() => { updateMaintenanceSource(sourceMaintenance.id, { status: "waitingParts" }, "Waiting for parts", sourceWorkNote.trim()); setSourceWorkNote(""); }}>{ar ? "انتظار قطع غيار" : "Waiting for parts"}</Button>}
+                    {canTransitionWork(sourceMaintenance.status, "review") && <Button size="sm" disabled={!sourceWorkNote.trim()} onClick={() => { updateMaintenanceSource(sourceMaintenance.id, { status: "review", workPerformed: sourceWorkNote.trim() }, "Submitted for supervisor review"); setSourceWorkNote(""); }}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>}
+                  </div>
+                </div>}
+                {!sourceHousekeeping && !sourceMaintenance && <p className="text-muted-foreground">{ar ? "إجراءات هذا النوع من السجلات ستضاف بعد ربط دورة القسم." : "Actions for this source type will be added when its department workflow is connected."}</p>}
+              </> : <>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span>{ar ? "سجل تشغيلي أصلي · تُدار حالته من شاشة القسم" : "Live operational record · manage its lifecycle in the source module"}</span>{task.source === "housekeeping" ? <Link to="/housekeeping-operations" className="font-medium text-primary underline">{ar ? "فتح التدبير الفندقي" : "Open Housekeeping"}</Link> : task.source === "maintenance" ? <Link to="/maintenance" className="font-medium text-primary underline">{ar ? "فتح الصيانة" : "Open Maintenance"}</Link> : null}</div>
+              </>}
+            </div>}
             {!isSourceRecord && canManageTask(task) && <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1"><label className="mb-1 block text-[11px] text-muted-foreground">{ar ? "إسناد / إعادة إسناد" : "Assign / reassign"}</label><select value={task.assignedEmployeeId ?? ""} onChange={(e) => assign(task, e.target.value)} className="h-9 w-full rounded-lg border bg-background px-2 text-xs"><option value="">{ar ? "قائمة القسم" : "Department queue"}</option>{staff.filter((item) => item.departmentId === task.targetDepartmentId && item.employmentStatus === "active" && item.accountStatus === "active").map((item) => <option key={item.employeeId} value={item.employeeId}>{item.name[locale]}</option>)}</select></div></div>}
             {!isSourceRecord && canWork && <div className="flex flex-wrap gap-2 border-t pt-2">
               {task.status === "assigned" && <Button size="sm" onClick={() => transition(task, "accepted")}>{ar ? "استلام المهمة" : "Accept task"}</Button>}
