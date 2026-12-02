@@ -36,9 +36,9 @@ const roleTitles: Record<PropertyStaffMember["role"], { ar: string; en: string }
 /** Derive operational staff from the current employee, account and scoped-role preview records. */
 export function isRoleAssignmentEffectiveOn(assignment: { status: string; effectiveFrom: string; effectiveTo?: string }, date: string): boolean {
   return assignment.status === "active" &&
-    /^\\d{4}-\\d{2}-\\d{2}$/.test(assignment.effectiveFrom) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(assignment.effectiveFrom) &&
     assignment.effectiveFrom <= date &&
-    (!assignment.effectiveTo || (/^\\d{4}-\\d{2}-\\d{2}$/.test(assignment.effectiveTo) && assignment.effectiveTo >= date));
+    (!assignment.effectiveTo || (/^\d{4}-\d{2}-\d{2}$/.test(assignment.effectiveTo) && assignment.effectiveTo >= date));
 }
 
 /** Derive operational staff only from correctly linked accounts and currently effective department grants. */
