@@ -174,7 +174,8 @@ export function ShiftSchedulingPage() {
       reason: swapReason, occurredAt: new Date().toISOString(),
     });
     if (typeof result === "string") { setNotice(ar ? "تعذر إرسال طلب التبديل. راجع الوردية والموظف والسبب." : "Unable to submit swap request. Check the shifts, employee and reason."); return; }
-    setSwapRequests((items) => [result, ...items]);\n    setSwapHistory((items) => [createShiftSwapAuditEvent({ eventId: "SWAP-EVT-" + Date.now(), request: result, action: "requested", occurredAt: result.createdAt, actorEmployeeId: currentEmployeeId, reason: result.reason }), ...items]);
+    setSwapRequests((items) => [result, ...items]);
+    setSwapHistory((items) => [createShiftSwapAuditEvent({ eventId: "SWAP-EVT-" + Date.now(), request: result, action: "requested", occurredAt: result.createdAt, actorEmployeeId: currentEmployeeId, reason: result.reason }), ...items]);
     setSwapReason(""); setSwapTargetAssignmentId("");
     setNotice(ar ? "تم إرسال الطلب للموظف الآخر، ولن يتغير الجدول قبل موافقة المدير." : "Request sent to the other employee. The schedule will not change until manager approval.");
   };
