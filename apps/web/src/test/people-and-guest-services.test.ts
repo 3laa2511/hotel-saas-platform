@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createGuestProfilePreview, findGuestProfileNameMatches, normalizeGuestProfileName } from "@/services/guest-profiles";
-import { createPeopleAccessFixture, validateEmployeePlacement, validateRoleAssignmentPlacement } from "@/services/people-access";
+import { canTransitionLoginAccountStatus, createPeopleAccessFixture, getAllowedLoginAccountTransitions, validateEmployeePlacement, validateRoleAssignmentPlacement } from "@/services/people-access";
 import { createOrganizationFixture } from "@/services/organization-structure";
 
 describe("guest profile service", () => {
@@ -54,5 +54,21 @@ describe("employee placement and role scope validation", () => {
     expect(validateRoleAssignmentPlacement({ scope: "department", scopeRef: "PILOT-FRONT", employee: pilotEmployee, roleScope: "department", properties: organization.properties })).toBe("department_scope_mismatch");
     expect(validateRoleAssignmentPlacement({ scope: "company", scopeRef: "COMP-DEMO-001", employee: headOfficeEmployee, roleScope: "company", properties: organization.properties })).toBeNull();
     expect(validateRoleAssignmentPlacement({ scope: "property", scopeRef: "PROP-002", employee: pilotEmployee, roleScope: "property", properties: organization.properties })).toBe("property_scope_mismatch");
+  });
+});
+
+describe("login account lifecycle", () => {
+  it("allows controlled invitation activation and account recovery", () => {
+    expect(getAllowedLoginAccountTransitions("invited")).toEqual(["active", "revoked"]);
+    expect(canTransitionLoginAccountStatus("locked", "active")).toBe(true);
+    expect(canTransitionLoginAccountStatus("suspended", "active")).toBe(true);
+    expect(canTransitionLoginAccountStatus("active", "locked")).toBe(true);
+    expect(canTransitionLoginAccountStatus("active", "suspended")).toBe(true);
+  });
+
+  it("makes revocation terminal and rejects unsupported state changes", () => {
+    expect(getAllowedLoginAccountTransitions("revoked")).toEqual([]);
+    expect(canTransitionLoginAccountStatus("revoked", "active")).toBe(false);
+    expect(canTransitionLoginAccountStatus("invited", "locked")).toBe(false);
   });
 });

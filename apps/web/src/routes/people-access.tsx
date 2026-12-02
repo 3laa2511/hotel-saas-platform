@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition, ROLE_DEFINITIONS, ROLE_MODULE_ACCESS } from "@/config/access";
 import { moduleHead } from "@/config/head";
-import { validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
+import { canTransitionLoginAccountStatus, getAllowedLoginAccountTransitions, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { createOrganizationFixture } from "@/services/organization-structure";
 import { DEFAULT_PROPERTY_ID } from "@/services/properties";
@@ -122,6 +122,39 @@ function PeopleAccessPage() {
     setNewName(""); setNewCode(""); setNewJob(""); setShowNewEmployee(false);
     setNotice(ar ? "تم إنشاء ملف الموظف في المعاينة فقط." : "Employee record created in preview only.");
   };
+  const changeAccountStatus = (item: LoginAccount, nextStatus: AccountStatus) => {
+    if (!canManage || !canTransitionLoginAccountStatus(item.status, nextStatus)) return;
+    const linkedEmployee = item.employeeId ? employees.find((employee) => employee.id === item.employeeId) : undefined;
+    if (nextStatus === "active" && linkedEmployee && linkedEmployee.employmentStatus !== "active") {
+      setNotice(ar ? "لا يمكن تفعيل حساب الموظف قبل تحويل حالته الوظيفية إلى نشط." : "Activate the employee's employment status before activating this login account.");
+      return;
+    }
+    setAccounts((list) => list.map((accountItem) => accountItem.id === item.id ? { ...accountItem, status: nextStatus } : accountItem));
+    if (nextStatus === "revoked") {
+      setAssignments((list) => list.map((assignment) =>
+        assignment.accountId === item.id && ["active", "scheduled"].includes(assignment.status)
+          ? { ...assignment, status: "revoked" } : assignment
+      ));
+    }
+    if (item.employeeId) {
+      const messages: Record<AccountStatus, { ar: string; en: string }> = {
+        invited: { ar: "تم إنشاء دعوة دخول تجريبية", en: "Sample login invitation created" },
+        active: { ar: "تم تفعيل حساب الدخول في المعاينة", en: "Login account activated in preview" },
+        locked: { ar: "تم قفل حساب الدخول في المعاينة", en: "Login account locked in preview" },
+        suspended: { ar: "تم إيقاف حساب الدخول في المعاينة", en: "Login account suspended in preview" },
+        revoked: { ar: "تم إلغاء الوصول وإبطال التعيينات النشطة والمجدولة", en: "Access revoked; active and scheduled role assignments revoked" },
+      };
+      addEvent(item.employeeId, messages[nextStatus].ar, messages[nextStatus].en);
+    }
+    const labels: Record<AccountStatus, { ar: string; en: string }> = {
+      invited: { ar: "دعوة معلقة", en: "Invitation pending" },
+      active: { ar: "نشط", en: "Active" },
+      locked: { ar: "مقفل", en: "Locked" },
+      suspended: { ar: "موقوف", en: "Suspended" },
+      revoked: { ar: "ملغي", en: "Revoked" },
+    };
+    setNotice(ar ? "تم تغيير حالة الحساب إلى " + labels[nextStatus].ar + " في المعاينة." : "Account status changed to " + labels[nextStatus].en + " in preview.");
+  };
   const createAccount = () => {
     if (!selected || !canManage || !identifier.trim() || selected.accountId) return;
     let nextNumber = accounts.length + 1001;
@@ -178,7 +211,7 @@ function PeopleAccessPage() {
         </TabsContent>
         <TabsContent value="accounts" className="space-y-4">
           <div className="flex flex-wrap items-end gap-2"><div className="min-w-56 flex-1"><label className="mb-1 block text-xs font-medium">{ar ? "الموظف" : "Employee"}</label><select value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{employees.map((item) => <option key={item.id} value={item.id}>{t(item.name)} · {item.id}</option>)}</select></div><div className="min-w-56 flex-1"><Field label={ar ? "معرّف الدخول (بريد أو اسم مستخدم)" : "Login identifier (email or username)"} value={identifier} onChange={setIdentifier} placeholder="user-id" /></div><Button size="sm" disabled={!canManage || !selected || Boolean(selected.accountId) || !identifier.trim()} onClick={createAccount}>{ar ? "إنشاء دعوة تجريبية" : "Create sample invitation"}</Button></div>
-          <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/40"><tr>{[ar ? "الحساب" : "Account", ar ? "معرّف الدخول" : "Login identifier", ar ? "الموظف المرتبط" : "Linked employee", ar ? "الحالة" : "Status", ar ? "الإجراء" : "Action"].map((label) => <th key={label} className="px-3 py-3 text-start text-xs text-muted-foreground">{label}</th>)}</tr></thead><tbody>{accounts.map((item) => <tr key={item.id} className="border-t"><td className="px-3 py-3 font-medium">{item.id}</td><td className="px-3 py-3">{item.identifier}</td><td className="px-3 py-3 text-xs">{employees.find((employee) => employee.id === item.employeeId)?.name[locale] ?? (ar ? "هوية خارجية" : "External identity")}</td><td className="px-3 py-3"><Badge variant={item.status === "active" ? "default" : "outline"}>{accountLabel(item.status)}</Badge></td><td className="px-3 py-3"><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" disabled={!canManage || item.status === "revoked"} onClick={() => { setAccounts((list) => list.map((accountItem) => accountItem.id === item.id ? { ...accountItem, status: "suspended" } : accountItem)); setNotice(ar ? "تم إيقاف الحساب في المعاينة." : "Account suspended in preview."); }}>{ar ? "إيقاف" : "Suspend"}</Button><Button size="sm" variant="ghost" disabled={!canManage || item.status === "revoked"} onClick={() => { setAccounts((list) => list.map((accountItem) => accountItem.id === item.id ? { ...accountItem, status: "revoked" } : accountItem)); setAssignments((list) => list.map((assignment) => assignment.accountId === item.id ? { ...assignment, status: "revoked" } : assignment)); }}>{ar ? "إلغاء الوصول" : "Revoke access"}</Button></div></td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[680px] text-sm"><thead className="bg-muted/40"><tr>{[ar ? "الحساب" : "Account", ar ? "معرّف الدخول" : "Login identifier", ar ? "الموظف المرتبط" : "Linked employee", ar ? "الحالة" : "Status", ar ? "الإجراء" : "Action"].map((label) => <th key={label} className="px-3 py-3 text-start text-xs text-muted-foreground">{label}</th>)}</tr></thead><tbody>{accounts.map((item) => <tr key={item.id} className="border-t"><td className="px-3 py-3 font-medium">{item.id}</td><td className="px-3 py-3">{item.identifier}</td><td className="px-3 py-3 text-xs">{employees.find((employee) => employee.id === item.employeeId)?.name[locale] ?? (ar ? "هوية خارجية" : "External identity")}</td><td className="px-3 py-3"><Badge variant={item.status === "active" ? "default" : "outline"}>{accountLabel(item.status)}</Badge></td><td className="px-3 py-3"><div className="flex flex-wrap gap-1">{getAllowedLoginAccountTransitions(item.status).map((nextStatus) => <Button key={nextStatus} size="sm" variant={nextStatus === "revoked" ? "ghost" : "outline"} disabled={!canManage} onClick={() => changeAccountStatus(item, nextStatus)}>{nextStatus === "active" ? (item.status === "invited" ? (ar ? "تفعيل الدعوة" : "Activate invitation") : (ar ? "إعادة التفعيل" : "Reactivate")) : nextStatus === "locked" ? (ar ? "قفل" : "Lock") : nextStatus === "suspended" ? (ar ? "إيقاف" : "Suspend") : (ar ? "إلغاء الوصول" : "Revoke access")}</Button>)}</div></td></tr>)}</tbody></table></div>
           <p className="text-xs text-muted-foreground">{ar ? "إنشاء الدعوة لا يرسل بريدًا ولا ينشئ جلسة دخول. إيقاف الحساب أو إلغاء الوصول لا يحذف ملف الموظف أو سجلاته." : "Creating an invitation does not send email or create a session. Suspending/revoking an account never deletes the employee record or its history."}</p>
         </TabsContent>
         <TabsContent value="roles" className="space-y-4">

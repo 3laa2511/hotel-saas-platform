@@ -16,6 +16,7 @@ export type {
 } from "@/fixtures/people-access";
 
 import type { ScopeKind } from "@/types";
+import type { AccountStatus } from "@/fixtures/people-access";
 import type { OrganizationDepartment } from "@/fixtures/organization-structure";
 
 export function validateEmployeePlacement(
