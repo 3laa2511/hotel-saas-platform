@@ -221,6 +221,15 @@ describe("reservation-to-stay lifecycle", () => {
       maintenanceOrders: [],
     });
     expect(blocked.find((room) => room.id === "A001")?.releaseBlockers).toContain("do_not_disturb_active");
+    // The same release projection must feed booking availability, not just the room register.
+    expect(findAvailableStayRooms({
+      roomTypeId: "RT-DLX-T",
+      arrival: "2026-12-04",
+      departure: "2026-12-05",
+      count: 5,
+      reservations: [checkedInDnd],
+      roomStates: blocked,
+    }).some((room) => room.id === "A001")).toBe(false);
 
     const checkedOut = { ...checkedInDnd, status: "checkedOut" as const };
     const released = applyRoomReleaseReadinessToStayRoomStates({
@@ -231,6 +240,15 @@ describe("reservation-to-stay lifecycle", () => {
       maintenanceOrders: [],
     });
     expect(released.find((room) => room.id === "A001")?.releaseBlockers).not.toContain("do_not_disturb_active");
+    // Once checkout is recorded, the historical DND flag no longer blocks a later stay.
+    expect(findAvailableStayRooms({
+      roomTypeId: "RT-DLX-T",
+      arrival: "2026-12-04",
+      departure: "2026-12-05",
+      count: 5,
+      reservations: [checkedOut],
+      roomStates: released,
+    }).some((room) => room.id === "A001")).toBe(true);
   });
   it("applies the room-register release gate to reservation availability", () => {
     const structure = createPropertyStructureFixture();
