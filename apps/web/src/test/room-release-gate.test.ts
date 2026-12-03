@@ -3,6 +3,7 @@ import { evaluateRoomReleaseGate, evaluateSampleRoomReadiness } from "@/fixtures
 import { initialVerificationRound } from "@/fixtures/physical-inventory";
 import { createHousekeepingFixture } from "@/fixtures/housekeeping-operations";
 import { createMaintenanceFixture } from "@/fixtures/maintenance-operations";
+import { buildDepartureCleaningTasks } from "@/fixtures/housekeeping-operations";
 import { sampleRooms } from "@/fixtures/property-catalog";
 
 const ready = { occupancy: "vacant" as const, housekeeping: "clean" as const, inspectionPassed: true, maintenance: "clear" as const, inventoryApproved: true, unresolvedInventoryFindings: 0, criticalFindings: 0, doNotDisturb: false };
@@ -111,6 +112,51 @@ describe("room release readiness gate", () => {
     });
     expect(cleared.releasable).toBe(true);
     expect(cleared.blockers).toEqual([]);
+  });
+
+  it("keeps a checked-out room blocked until departure cleaning passes inspection, and still honors maintenance", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const departureTasks = buildDepartureCleaningTasks({
+      reservationId: "RSV-CHECKOUT-PIPELINE",
+      roomIds: [room.id],
+      existingTasks: housekeeping.tasks,
+      at: "2026-12-03T10:00:00.000Z",
+    });
+    expect(departureTasks).toHaveLength(1);
+    const afterCheckout = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [...housekeeping.tasks, ...departureTasks],
+      maintenanceOrders: [],
+    });
+    expect(afterCheckout.releasable).toBe(false);
+    expect(afterCheckout.blockers).toContain("housekeeping_not_clean");
+    expect(afterCheckout.blockers).toContain("inspection_not_passed");
+
+    const inspected = {
+      ...departureTasks[0]!,
+      status: "passed" as const,
+      checklist: departureTasks[0]!.checklist.map((item) => ({ ...item, done: true })),
+    };
+    const afterInspection = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [...housekeeping.tasks, inspected],
+      maintenanceOrders: [],
+    });
+    expect(afterInspection).toEqual({ releasable: true, blockers: [] });
+
+    const openRepair = { ...maintenance.orders[0]!, unitId: room.id, status: "review" as const };
+    const maintenanceBlocked = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [...housekeeping.tasks, inspected],
+      maintenanceOrders: [openRepair],
+    });
+    expect(maintenanceBlocked.releasable).toBe(false);
+    expect(maintenanceBlocked.blockers).toContain("maintenance_not_clear");
   });
 
   it("does not treat a room outside the verification round as inventory-approved by default", () => {
