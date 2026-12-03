@@ -106,6 +106,20 @@ describe("group reservation draft", () => {
     source.rooms[0] = { ...source.rooms[0]!, baseOccupancy: 2, currency: "USD" };
     expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
   });
+  it("rejects unsafe guest counts and incomplete quote audit metadata", () => {
+    const unsafe = draft();
+    unsafe.rooms[0] = { ...unsafe.rooms[0]!, adults: Number.MAX_SAFE_INTEGER + 1 };
+    expect(buildGroupReservationDraft(unsafe)).toEqual({ ok: false, reason: "invalidOccupancy" });
+
+    const source = draft();
+    source.rooms[0] = { ...source.rooms[0]!, rateSnapshot: {
+      version: 1, propertyId: "property-1", ratePlanId: "RATE-STD", ratePlanName: "Standard", currency: "EGP", roomTypeId: "STD",
+      arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2,
+      nightlyRates: [{ date: "2026-12-10", amountPiasters: 25000 }, { date: "2026-12-11", amountPiasters: 25000 }],
+      subtotalPiasters: 50000, capturedAt: "not-a-timestamp",
+    }, ratePlanId: "RATE-STD", baseOccupancy: 2, quotedAmountMinor: 50000, currency: "EGP" };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
+  });
   it("retains a selected guest-profile reference independently from the payer", () => {
     const source = draft();
     source.rooms[0]!.assignedGuests[0] = { ...source.rooms[0]!.assignedGuests[0]!, profileId: "GUEST-PREVIEW-0001" };
