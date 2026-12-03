@@ -19,7 +19,13 @@ export function getRoomMaintenanceStateAfterWorkOrderChange(input: {
 }): "clear" | "reported" | "outOfOrder" | "notApplicable" {
   // A cancelled request is not a repair: preserve the room's previous maintenance state.
   if (input.status === "cancelled") return input.currentState;
-  if (input.status === "closed") return input.hasOtherOpenOrders ? "reported" : "clear";
+  if (input.status === "closed") {
+    if (!input.hasOtherOpenOrders) return "clear";
+    return input.currentState === "outOfOrder" ? "outOfOrder" : "reported";
+  }
+  // Updating or progressing an open work order must never downgrade an existing
+  // out-of-order restriction before the room has been released by a completed repair.
+  if (input.currentState === "outOfOrder") return "outOfOrder";
   return "reported";
 }
 
