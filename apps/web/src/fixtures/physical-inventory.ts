@@ -53,7 +53,12 @@ export function canSubmitRound(round: VerificationRound) {
   round.observations.every(o=>validateObservation(o,inventoryCatalogue.find(i=>i.id===o.itemId)!).length===0);
 }
 export function canApproveRound(round: VerificationRound, actor: string) {
- return round.status === "final_review" && actor !== round.verifier && actor !== round.coordinator &&
+ const participants = [round.coordinator, round.verifier, round.reviewer, round.approver];
+ const hasDistinctAssignedParticipants = participants.every((participant) => participant.trim().length > 0) &&
+  new Set(participants).size === participants.length;
+ return round.status === "final_review" && hasDistinctAssignedParticipants &&
+  actor.trim().length > 0 && actor === round.approver &&
+  actor !== round.coordinator && actor !== round.verifier && actor !== round.reviewer &&
   !round.observations.some(o=>o.outcome==="unsafe" || o.condition==="potential_hazard" || (observationNeedsFollowUp(o,inventoryCatalogue.find(i=>i.id===o.itemId)!) && !["closed","accepted_exception"].includes(o.status)));
 }
 export function roomVerificationGate(round: VerificationRound, roomId: string) {
