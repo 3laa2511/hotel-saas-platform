@@ -72,6 +72,26 @@ describe("guest folio calculations", () => {
 
 
 
+  it("records a no-show event without creating a penalty, refund or payment entry", () => {
+    const original = sampleFolioRecords[0]!;
+    const updated = appendFolioReservationEvent([original], {
+      propertyId: original.propertyId,
+      reservationId: original.reservationId,
+      folioId: original.id,
+      status: "noShow",
+      reason: "Guest did not arrive",
+      at: "2026-12-03T12:00:00.000Z",
+    });
+    expect(updated[0]?.events.at(-1)).toMatchObject({
+      action: "Reservation status changed to noShow",
+      reason: "Guest did not arrive",
+      at: "2026-12-03T12:00:00.000Z",
+    });
+    expect(updated[0]?.charges).toEqual(original.charges);
+    expect(updated[0]?.payments).toEqual(original.payments);
+    expect(getFolioTotals(updated[0]!)).toEqual(getFolioTotals(original));
+  });
+
   it("generates a non-colliding identifier when appending lifecycle events", () => {
     const original = sampleFolioRecords[0]!;
     const folio = { ...original, events: [{ id: "FE-2", at: "2026-12-01T00:00:00.000Z", action: "Existing event" }] };
