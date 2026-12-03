@@ -65,7 +65,7 @@ function HousekeepingOperationsPage() {
     inProgress: ar ? "قيد التنفيذ" : "In progress", completed: ar ? "مكتملة" : "Completed",
     awaitingInspection: ar ? "بانتظار الفحص" : "Awaiting inspection", passed: ar ? "اجتازت الفحص" : "Passed inspection",
     recleanRequired: ar ? "تحتاج إعادة تنظيف" : "Re-clean required", deferred: ar ? "مؤجلة" : "Deferred",
-    serviceRefused: ar ? "الخدمة مرفوضة / DND" : "Service refused / DND",
+    serviceRefused: ar ? "الخدمة مرفوضة" : "Service refused",
   })[value];
   const visible = useMemo(() => employeeTasks.filter((item) =>
     (filter === "all" || item.status === filter) &&
