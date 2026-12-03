@@ -23,6 +23,7 @@ import { Route as GuestDirectoryRouteImport } from './routes/guest-directory'
 import { Route as HousekeepingOperationsRouteImport } from './routes/housekeeping-operations'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
+import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as MyWorkRouteImport } from './routes/my-work'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as PlatformControlRouteImport } from './routes/platform-control'
@@ -99,6 +100,11 @@ const HousekeepingRoute = HousekeepingRouteImport.update({
 const MaintenanceRoute = MaintenanceRouteImport.update({
   id: '/maintenance',
   path: '/maintenance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InventoryRoute = InventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyWorkRoute = MyWorkRouteImport.update({
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/inventory': typeof InventoryRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
@@ -285,6 +292,8 @@ export interface FileRouteTypes {
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/inventory'
+    | '/inventory'
     | '/my-work'
     | '/operations'
     | '/reports'
@@ -378,6 +387,7 @@ export interface RootRouteChildren {
   GuestServicesRoute: typeof GuestServicesRoute
   HousekeepingRoute: typeof HousekeepingRoute
   MaintenanceRoute: typeof MaintenanceRoute
+  InventoryRoute: typeof InventoryRoute
   MyWorkRoute: typeof MyWorkRoute
   OperationsRoute: typeof OperationsRoute
   ReportsRoute: typeof ReportsRoute
@@ -464,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/maintenance'
       fullPath: '/maintenance'
       preLoaderRoute: typeof MaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inventory': {
+      id: '/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/my-work': {
@@ -608,6 +625,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuestServicesRoute: GuestServicesRoute,
   HousekeepingRoute: HousekeepingRoute,
   MaintenanceRoute: MaintenanceRoute,
+  InventoryRoute: InventoryRoute,
   MyWorkRoute: MyWorkRoute,
   OperationsRoute: OperationsRoute,
   ReportsRoute: ReportsRoute,
