@@ -27,7 +27,6 @@ export function InventoryPage() {
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => setState(createInventoryPreview(propertyId)), [propertyId]);
 
   const actor = staff.find((employee) =>
     employee.employeeId === activeEmployeeId &&
