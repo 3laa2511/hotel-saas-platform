@@ -34,6 +34,27 @@ describe("front desk folio linkage", () => {
     })).toBeNull();
   });
 
+  it("uses the reservation's explicit folio ID and rejects ambiguous or mismatched links", () => {
+    const duplicate = { ...sampleFolioRecords[1]!, id: "FOL-DUPLICATE", charges: [], payments: [] };
+    expect(getFrontDeskFolioSummary({
+      folios: [...sampleFolioRecords, duplicate],
+      propertyId: "demo-pilot-property",
+      reservationId: "RSV-26002",
+    })).toBeNull();
+    expect(getFrontDeskFolioSummary({
+      folios: [...sampleFolioRecords, duplicate],
+      propertyId: "demo-pilot-property",
+      reservationId: "RSV-26002",
+      folioId: "FOL-26032",
+    })?.folio.id).toBe("FOL-26032");
+    expect(getFrontDeskFolioSummary({
+      folios: sampleFolioRecords,
+      propertyId: "demo-pilot-property",
+      reservationId: "RSV-26002",
+      folioId: "FOL-26031",
+    })).toBeNull();
+  });
+
   it("does not invent a folio for a reservation without one", () => {
     const empty = createEmptyFolioForReservation({
       propertyId: "demo-pilot-property", currency: "EGP", reservationId: "RSV-NEW",
