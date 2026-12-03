@@ -1,5 +1,5 @@
 import { createEmptyFolioForReservation, type FolioRecord } from "@/fixtures/folio-simulation";
-import { validatePublicStayRequestAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
+import { validatePublicStayRequestAllocation, type ReservationRateSnapshot, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import type { PublicBookingRequest } from "@/providers/booking-request-preview-provider";
 import { ratePlanCoversStay, type RatePlanDraft } from "@/fixtures/revenue-management";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
@@ -45,7 +45,7 @@ export function buildPublicBookingConversion(input: {
     ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
     : undefined;
   const roomType = roomTypes.find((item) => item.id === requestedRoom.roomTypeId);
-  let rateSnapshot = null;
+  let rateSnapshot: ReservationRateSnapshot | null = null;
   if (request.roomRatePlans?.length === 1) {
     const selected = request.roomRatePlans[0]!;
     if (!requestedPlan || selected.roomTypeId !== requestedRoom.roomTypeId
