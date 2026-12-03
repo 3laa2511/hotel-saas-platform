@@ -22,7 +22,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, replaceFolioRecord, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, findReservationFolio, replaceFolioRecord, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -94,10 +94,9 @@ function StayOperationsPage() {
 
   const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const selected = reservations.find((item) => item.id === selectedId);
-  const selectedFolioCandidates = propertyFolios.filter((folio) => folio.reservationId === selected?.id);
-  const selectedFolio = selected?.folioId
-    ? selectedFolioCandidates.find((folio) => folio.id === selected.folioId)
-    : selectedFolioCandidates.length === 1 ? selectedFolioCandidates[0] : undefined;
+  const selectedFolio = selected
+    ? findReservationFolio(propertyFolios, { propertyId, reservationId: selected.id, ...(selected.folioId ? { folioId: selected.folioId } : {}) })
+    : undefined;
   const selectedFolioTotals = selectedFolio ? getFolioTotals(selectedFolio) : null;
   const selectedFolioPaymentState = selectedFolio ? getFolioPaymentState(selectedFolio) : selected?.paymentState ?? "unpaid";
   const selectedFolioBalance = selectedFolio && selectedFolioTotals ? formatMinorUnits(selectedFolioTotals.balanceDuePiasters, selectedFolio.currency, locale) : money(selected?.folioBalance ?? 0);
@@ -323,6 +322,12 @@ function StayOperationsPage() {
     }
     const linkedFolio = selectedFolio;
     let checkoutNote = "";
+    if (selected.rateSnapshot && !linkedFolio) {
+      setError(ar
+        ? "تعذر إتمام المغادرة: لا يوجد حساب نزيل وحيد مرتبط بهذا الحجز. راجع ربط الحسابات أو عالج التكرار قبل تسجيل المغادرة."
+        : "Checkout is blocked: this reservation does not resolve to exactly one linked guest folio. Repair the folio link or resolve duplicates before departure.");
+      return;
+    }
     if (selected.rateSnapshot && linkedFolio) {
       const posting = buildCheckoutRoomNightCharges({ folio: linkedFolio, reservation: selected });
       if (!posting.ok) {
