@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
+import { buildGroupReservationDraft, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
@@ -62,6 +62,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [reviewed, setReviewed] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
+  const [reviewedSourceKey, setReviewedSourceKey] = useState<string | null>(null);
   const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
   const roomTypeInputs = useMemo(() => roomTypes.map(({ id, maxOccupancy }) => ({ id, maxOccupancy })), [roomTypes]);
@@ -76,7 +77,14 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     const type = roomTypes.find((candidate) => candidate.id === room.roomTypeId);
     return plan && type ? buildReservationRateSnapshot({ propertyId, propertyCurrency: currency, roomTypeId: room.roomTypeId, arrival, departure, adults: room.adults, children: room.children, baseOccupancy: type.baseOccupancy, ratePlan: plan }) : null;
   };
-  const invalidate = () => { setReviewed(false); setDraftSummary(null); setDraftError(""); setDistinctNameConfirmations(new Set()); };
+  const reviewSourceKey = createGroupReservationReviewFingerprint({
+    propertyId, arrival, departure, currency, roomTypes, roomStates, reservations, ratePlans, selectableProfiles,
+    rooms, groupName, contactName, contactPhone, payerScope, groupPayerName, groupPayerContact,
+    distinctNameConfirmations: [...distinctNameConfirmations].sort(),
+  });
+  const reviewIsCurrent = Boolean(reviewed && draftSummary && reviewedSourceKey === reviewSourceKey);
+  const reviewIsStale = Boolean(reviewed && draftSummary && !reviewIsCurrent);
+  const invalidate = () => { setReviewed(false); setDraftSummary(null); setReviewedSourceKey(null); setDraftError(""); setDistinctNameConfirmations(new Set()); };
   const updateRoom = (id: number, patch: Partial<RoomLine>) => {
     setRooms((current) => current.map((room) => {
       if (room.id !== id) return room;
@@ -192,6 +200,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         rateSnapshot: room.rateSnapshot!,
       })),
     });
+    setReviewedSourceKey(reviewSourceKey);
     setReviewed(true);
   };
   const allRoomsQuoted = rooms.every((room) => Boolean(quoteForRoom(room)));
@@ -328,7 +337,8 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <p className="flex items-start gap-2 text-[11px] leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" />{ar ? "معاينة مسودة فقط. لا تنشئ حجوزات أو Folios أو تحصيلات ولا تحتفظ بالغرف." : "Draft preview only. It creates no reservations, folios or payments and does not hold inventory."}</p>
       <button type="button" disabled={!canReview} onClick={reviewGroup} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{ar ? "مراجعة المجموعة والأسعار" : "Review group & rates"}</button>
     </div>
-    {reviewed && draftSummary && <div role="status" className="space-y-3 border-t bg-muted/20 p-4 text-xs">
+    {reviewIsStale && <p role="alert" className="border-t bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">{ar ? "تغيرت بيانات الغرف أو الحجوزات أو الأسعار أو بيانات المجموعة بعد المراجعة. الملخص السابق لم يعد صالحًا؛ أعد المراجعة قبل المتابعة." : "Room, reservation, rate or group data changed after review. The previous summary is stale; review the group again before continuing."}</p>}
+    {reviewIsCurrent && draftSummary && <div role="status" className="space-y-3 border-t bg-muted/20 p-4 text-xs">
       <div>
         <p className="font-semibold">{ar ? "مراجعة تفاصيل المجموعة" : "Review group details"}</p>
         <p className="mt-1 text-muted-foreground">{draftSummary.groupName} · {draftSummary.contactName} · {draftSummary.roomCount} {ar ? "غرف" : "rooms"} · {draftSummary.guestCount} {ar ? "نزلاء" : "guests"}</p>
