@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -47,6 +47,14 @@ export function InventoryPage() {
   const [requestDepartment, setRequestDepartment] = useState("housekeeping");
   const [requestQuantity, setRequestQuantity] = useState("1");
   const [requestPurpose, setRequestPurpose] = useState("");
+  const [transferSource, setTransferSource] = useState("LOC-MAIN");
+  const [transferDestination, setTransferDestination] = useState("LOC-HK");
+  const [transferQuantity, setTransferQuantity] = useState("1");
+  const [transferPurpose, setTransferPurpose] = useState("");
+  const [receiveTransferId, setReceiveTransferId] = useState("");
+  const [receiveAccepted, setReceiveAccepted] = useState("1");
+  const [receiveDamaged, setReceiveDamaged] = useState("0");
+  const [receiveMissing, setReceiveMissing] = useState("0");
 
 
   const actor = staff.find((employee) =>
@@ -264,6 +272,120 @@ export function InventoryPage() {
     setNotice(ar ? `تم صرف الطلب ${requestId} وتسجيل الحركة ${result.request.movementId} باسم أمين المخزن.` : `Request ${requestId} fulfilled; movement ${result.request.movementId} recorded under the issuing employee.`);
   };
 
+
+  const submitTransferRequest = () => {
+    if (!actor) {
+      setNotice(ar ? "يلزم موظف نشط لتقديم طلب التحويل." : "An active employee is required to request a transfer.");
+      return;
+    }
+    const result = createInventoryTransfer(state, {
+      itemId, sourceLocationId: transferSource, destinationLocationId: transferDestination,
+      quantity: Number(transferQuantity), unitCode, requesterEmployeeId: actor.employeeId,
+      purpose: transferPurpose,
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        invalid_quantity: { ar: "كمية التحويل غير صالحة.", en: "Invalid transfer quantity." },
+        missing_reason: { ar: "اكتب سبب التحويل.", en: "Enter a transfer purpose." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+        unknown_location: { ar: "موقع التخزين غير موجود.", en: "Storage location not found." },
+        scope_mismatch: { ar: "المخازن يجب أن تكون داخل العقار الحالي.", en: "Both stores must belong to the current property." },
+        same_location: { ar: "اختر مخزنين مختلفين.", en: "Choose two different stores." },
+        invalid_unit: { ar: "وحدة القياس غير صالحة.", en: "Invalid unit." },
+        invalid_conversion: { ar: "معامل تحويل الوحدة غير صالح.", en: "Invalid unit conversion." },
+        missing_balance: { ar: "لا يوجد رصيد للصنف في مخزن المصدر.", en: "No source balance exists for this item." },
+        insufficient_stock: { ar: "الرصيد المتاح في مخزن المصدر غير كافٍ.", en: "Insufficient available stock at the source store." },
+      };
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء طلب التحويل." : "Unable to create transfer request."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setTransferQuantity("1");
+    setTransferPurpose("");
+    setNotice(ar ? "تم إنشاء طلب التحويل دون تغيير الأرصدة. ينتظر اعتماد مدير المخزون." : "Transfer request created without changing balances. Awaiting inventory-manager approval.");
+  };
+
+  const reviewTransfer = (transferId: string, decision: "approve" | "reject") => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم مدير مخزون بهوية نشطة لمراجعة التحويل." : "An active inventory manager identity is required to review transfers.");
+      return;
+    }
+    const result = reviewInventoryTransfer(state, { transferId, actorEmployeeId: actor.employeeId, actorRole: previewRole, decision });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unauthorized_approver: { ar: "الدور الحالي غير مخول لاعتماد التحويل.", en: "Current role cannot approve transfers." },
+        transfer_not_found: { ar: "طلب التحويل غير موجود.", en: "Transfer request not found." },
+        scope_mismatch: { ar: "التحويل خارج نطاق العقار.", en: "Transfer is outside this property." },
+        invalid_status: { ar: "حالة الطلب لا تسمح بالمراجعة.", en: "Transfer is not awaiting review." },
+        self_approval: { ar: "لا يمكن لمقدم الطلب اعتماد تحويله.", en: "The requester cannot approve their own transfer." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة التحويل." : "Unable to review transfer."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNotice(ar ? (decision === "approve" ? "تم اعتماد التحويل؛ لم يتم خصم المخزون بعد." : "تم رفض التحويل.") : (decision === "approve" ? "Transfer approved; stock has not been dispatched yet." : "Transfer rejected."));
+  };
+
+  const dispatchTransfer = (transferId: string) => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم موظف مخزن نشط ومصرح له للإرسال." : "An active authorized store employee is required to dispatch.");
+      return;
+    }
+    const result = dispatchInventoryTransfer(state, { transferId, dispatcherEmployeeId: actor.employeeId });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        transfer_not_found: { ar: "طلب التحويل غير موجود.", en: "Transfer request not found." },
+        scope_mismatch: { ar: "التحويل خارج نطاق العقار.", en: "Transfer is outside this property." },
+        invalid_status: { ar: "لا يمكن إرسال إلا تحويل معتمد.", en: "Only approved transfers can be dispatched." },
+        approver_must_differ: { ar: "يجب أن يختلف المرسل عن الموظف المعتمد.", en: "Dispatcher must differ from approver." },
+        insufficient_stock: { ar: "الرصيد المتاح لم يعد كافيًا.", en: "Available stock is no longer sufficient." },
+        missing_balance: { ar: "رصيد المصدر غير موجود.", en: "Source balance is missing." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إرسال التحويل." : "Unable to dispatch transfer."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setReceiveTransferId(result.transfer.id);
+    setNotice(ar ? "تم إرسال التحويل وخصم الكمية من المتاح في المصدر. الكمية الآن في حالة «بالطريق»." : "Transfer dispatched; source availability reduced and quantity is now tracked in transit.");
+  };
+
+  const receiveTransfer = () => {
+    if (!manager || !actor || !receiveTransferId) {
+      setNotice(ar ? "اختر تحويلًا قيد النقل وحدد موظف استلام نشطًا." : "Select an in-transit transfer and an active receiving employee.");
+      return;
+    }
+    const result = receiveInventoryTransfer(state, {
+      transferId: receiveTransferId,
+      receiverEmployeeId: actor.employeeId,
+      acceptedQuantity: Number(receiveAccepted),
+      damagedQuantity: Number(receiveDamaged),
+      missingQuantity: Number(receiveMissing),
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        transfer_not_found: { ar: "طلب التحويل غير موجود.", en: "Transfer not found." },
+        scope_mismatch: { ar: "التحويل خارج نطاق العقار.", en: "Transfer is outside this property." },
+        invalid_status: { ar: "التحويل ليس في حالة تسمح بالاستلام.", en: "Transfer is not awaiting receipt." },
+        dispatcher_must_differ: { ar: "يجب أن يختلف المستلم عن الموظف الذي أرسل التحويل.", en: "Receiver must differ from dispatcher." },
+        invalid_receipt: { ar: "أدخل كميات صحيحة، ويجب أن يكون مجموعها أكبر من صفر.", en: "Enter valid quantities with a total greater than zero." },
+        receipt_exceeds_transit: { ar: "مجموع الكميات أكبر من الكمية المتبقية بالطريق.", en: "Receipt quantities exceed the remaining in-transit quantity." },
+        invalid_conversion: { ar: "تعذر تحويل وحدات الاستلام.", en: "Unable to convert receipt units." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الاستلام." : "Unable to record receipt."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setReceiveAccepted("1");
+    setReceiveDamaged("0");
+    setReceiveMissing("0");
+    setNotice(ar ? `تم تسجيل الاستلام. المتبقي بالطريق: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.` : `Receipt recorded. Remaining in transit: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.`);
+  };
+
   const submitInspection = () => {
     if (!manager || !actor) {
       setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
@@ -460,6 +582,79 @@ export function InventoryPage() {
                 {manager && actor && request.status === "approved" && <div className="mt-3 flex justify-end"><Button size="sm" onClick={() => fulfillDepartmentRequest(request.id)}>{ar ? "تنفيذ الصرف وتسجيل الحركة" : "Fulfill and post issue"}</Button></div>}
                 {request.movementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "مرجع حركة المخزون: " : "Inventory movement reference: "}{request.movementId}</p>}
                 {request.reviewNote && <p className="mt-1 text-xs text-muted-foreground">{request.reviewNote}</p>}
+              </article>;
+            })}
+          </div>
+        </TabsContent>
+        <TabsContent value="transfers" className="space-y-4">
+          <div className="rounded-lg border p-4">
+            <p className="font-semibold">{ar ? "طلب تحويل بين المخازن" : "New inter-store transfer"}</p>
+            <p className="mb-3 mt-1 text-xs text-muted-foreground">{ar ? "الطلب لا يغيّر الرصيد. عند الإرسال بعد الاعتماد يُخصم من المصدر ويُسجل منفصلًا ككمية بالطريق، ولا يضاف للمخزن المستلم إلا عند الاستلام." : "The request does not change stock. After approval, dispatch reduces source stock and tracks the quantity separately in transit; destination stock increases only on receipt."}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "الصنف" : "Item"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => { const nextItem = items.find((item) => item.id === event.target.value); setItemId(event.target.value); setUnitCode(nextItem?.baseUnit ?? ""); }}>
+                  {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "وحدة التحويل" : "Transfer unit"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={unitCode} onChange={(event) => setUnitCode(event.target.value)}>
+                  {selectedItem?.units.map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.toBaseFactor} {selectedItem.baseUnit}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "من مخزن" : "From store"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={transferSource} onChange={(event) => setTransferSource(event.target.value)}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "إلى مخزن" : "To store"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={transferDestination} onChange={(event) => setTransferDestination(event.target.value)}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "الكمية" : "Quantity"}>
+                <Input inputMode="decimal" value={transferQuantity} onChange={(event) => setTransferQuantity(event.target.value)} />
+              </Field>
+              <Field label={ar ? "سبب التحويل" : "Transfer purpose"}>
+                <Input value={transferPurpose} onChange={(event) => setTransferPurpose(event.target.value)} placeholder={ar ? "مثال: إعادة توازن مخزون التدبير الفندقي" : "e.g. Housekeeping stock replenishment"} />
+              </Field>
+            </div>
+            <div className="mt-3 flex justify-end"><Button onClick={submitTransferRequest} disabled={!actor}>{ar ? "إنشاء طلب التحويل" : "Create transfer request"}</Button></div>
+          </div>
+          <div className="space-y-2">
+            <h3 className="font-semibold">{ar ? "سجل التحويلات" : "Transfer register"}</h3>
+            {state.transfers.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد تحويلات حتى الآن." : "No transfers yet."}</div> : state.transfers.map((transfer) => {
+              const status = transfer.status === "pending_approval" ? (ar ? "بانتظار الاعتماد" : "Pending approval")
+                : transfer.status === "approved" ? (ar ? "معتمد - بانتظار الإرسال" : "Approved - awaiting dispatch")
+                : transfer.status === "rejected" ? (ar ? "مرفوض" : "Rejected")
+                : transfer.status === "in_transit" ? (ar ? "بالطريق" : "In transit")
+                : transfer.status === "partially_received" ? (ar ? "استلام جزئي" : "Partially received")
+                : transfer.status === "completed_with_discrepancy" ? (ar ? "مكتمل مع فروق" : "Completed with discrepancy")
+                : (ar ? "مكتمل" : "Completed");
+              const transferItem = items.find((item) => item.id === transfer.itemId);
+              return <article key={transfer.id} className="rounded-lg border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><p className="font-semibold">{transfer.id} · {transferItem?.name[ar ? "ar" : "en"] ?? transfer.itemId}</p><p className="text-xs text-muted-foreground">{locationName(transfer.sourceLocationId)} → {locationName(transfer.destinationLocationId)}</p><p className="mt-1 text-sm">{transfer.purpose}</p></div>
+                  <Badge variant={transfer.status === "rejected" || transfer.status === "completed_with_discrepancy" ? "destructive" : "outline"}>{status}</Badge>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <div><span className="text-muted-foreground">{ar ? "مطلوب" : "Requested"}</span><p className="font-semibold tabular-nums">{transfer.baseQuantity} {transfer.baseUnit}</p></div>
+                  <div><span className="text-muted-foreground">{ar ? "تم استلامه" : "Received"}</span><p className="font-semibold tabular-nums">{transfer.receivedQuantity} {transfer.baseUnit}</p></div>
+                  <div><span className="text-muted-foreground">{ar ? "تالف / مفقود" : "Damaged / missing"}</span><p className="font-semibold tabular-nums">{transfer.damagedQuantity} / {transfer.missingQuantity}</p></div>
+                  <div><span className="text-muted-foreground">{ar ? "بالطريق" : "In transit"}</span><p className="font-semibold tabular-nums">{transfer.inTransitQuantity} {transfer.baseUnit}</p></div>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{ar ? `الطالب: ${transfer.requesterEmployeeId}` : `Requested by: ${transfer.requesterEmployeeId}`}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approved"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatched by"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Received by"}: ${transfer.receiverEmployeeId}` : ""}</p>
+                {manager && actor && transfer.status === "pending_approval" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewTransfer(transfer.id, "reject")}>{ar ? "رفض" : "Reject"}</Button><Button size="sm" onClick={() => reviewTransfer(transfer.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button></div>}
+                {manager && actor && transfer.status === "approved" && <div className="mt-3 flex justify-end"><Button size="sm" onClick={() => dispatchTransfer(transfer.id)}>{ar ? "إرسال التحويل" : "Dispatch transfer"}</Button></div>}
+                {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="mt-3 rounded-lg bg-muted/40 p-3">
+                  <p className="mb-2 text-sm font-medium">{ar ? "تسجيل استلام / فروق" : "Record receipt / discrepancies"}</p>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Field label={ar ? "مقبول" : "Accepted"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveAccepted : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveAccepted(event.target.value); }} /></Field>
+                    <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveDamaged : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDamaged(event.target.value); }} /></Field>
+                    <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveMissing : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveMissing(event.target.value); }} /></Field>
+                  </div>
+                  <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => { setReceiveTransferId(transfer.id); receiveTransfer(); }} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
+                </div>}
+                {transfer.dispatchMovementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "حركة الإرسال: " : "Dispatch movement: "}{transfer.dispatchMovementId} · {ar ? "حركات الاستلام: " : "Receipt movements: "}{transfer.receiptMovementIds.join(", ") || "—"}</p>}
               </article>;
             })}
           </div>
