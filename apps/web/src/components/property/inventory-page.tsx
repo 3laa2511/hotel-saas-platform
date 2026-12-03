@@ -106,6 +106,46 @@ export function InventoryPage() {
     setNotice(ar ? "تم تسجيل الحركة في المعاينة المحلية فقط." : "Movement recorded in local preview only.");
   };
 
+  const submitCatalogueItem = () => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
+      return;
+    }
+    const result = createInventoryItem(state, {
+      sku: newSku,
+      name: { ar: newNameAr, en: newNameEn },
+      category: newCategory,
+      baseUnit: newBaseUnit,
+      baseUnitName: { ar: newBaseUnitAr, en: newBaseUnitEn },
+      ...(newAltCode.trim() ? { alternateUnit: { code: newAltCode, name: { ar: newAltNameAr, en: newAltNameEn }, toBaseFactor: Number(newAltFactor) } } : {}),
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        missing_name: { ar: "أدخل اسم الصنف بالعربية والإنجليزية.", en: "Enter the item name in Arabic and English." },
+        invalid_sku: { ar: "كود الصنف غير صالح؛ استخدم حروفًا وأرقامًا وشرطة أو نقطة.", en: "Invalid SKU; use letters, numbers, hyphens or periods." },
+        duplicate_sku: { ar: "كود الصنف مستخدم بالفعل.", en: "This SKU is already in use." },
+        invalid_category: { ar: "رمز التصنيف غير صالح.", en: "Invalid category code." },
+        invalid_base_unit: { ar: "أدخل رمز واسم وحدة أساسية صالحين باللغتين.", en: "Enter a valid base unit code and bilingual names." },
+        invalid_unit: { ar: "بيانات وحدة التعبئة البديلة غير مكتملة أو غير صالحة.", en: "Alternate unit details are incomplete or invalid." },
+        duplicate_unit: { ar: "وحدة التعبئة البديلة يجب أن تختلف عن الوحدة الأساسية.", en: "Alternate unit must differ from the base unit." },
+        invalid_conversion: { ar: "معامل التحويل يجب أن يكون رقمًا موجبًا وصالحًا.", en: "Conversion factor must be a valid positive number." },
+      };
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء الصنف." : "Unable to create item."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setItemId(result.item.id);
+    setUnitCode(result.item.baseUnit);
+    setNewSku("");
+    setNewNameAr("");
+    setNewNameEn("");
+    setNewAltCode("");
+    setNewAltNameAr("");
+    setNewAltNameEn("");
+    setNewAltFactor("1");
+    setNotice(ar ? "تمت إضافة الصنف إلى كتالوج المعاينة المحلية دون إنشاء رصيد." : "Item added to the local preview catalogue without creating a stock balance.");
+  };
+
   return (
     <main className="space-y-5">
       <PageHeader
