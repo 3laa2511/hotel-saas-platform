@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -27,6 +27,17 @@ export function InventoryPage() {
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
+  const [newSku, setNewSku] = useState("");
+  const [newNameAr, setNewNameAr] = useState("");
+  const [newNameEn, setNewNameEn] = useState("");
+  const [newCategory, setNewCategory] = useState("general");
+  const [newBaseUnit, setNewBaseUnit] = useState("piece");
+  const [newBaseUnitAr, setNewBaseUnitAr] = useState("قطعة");
+  const [newBaseUnitEn, setNewBaseUnitEn] = useState("Piece");
+  const [newAltCode, setNewAltCode] = useState("");
+  const [newAltNameAr, setNewAltNameAr] = useState("");
+  const [newAltNameEn, setNewAltNameEn] = useState("");
+  const [newAltFactor, setNewAltFactor] = useState("1");
 
 
   const actor = staff.find((employee) =>
@@ -138,7 +149,28 @@ export function InventoryPage() {
             ))}
           </div>
         </TabsContent>
-        <TabsContent value="catalogue" className="space-y-2">
+        <TabsContent value="catalogue" className="space-y-3">
+          {manager && <div className="rounded-lg border p-4">
+            <div className="mb-3"><p className="font-semibold">{ar ? "إضافة صنف جديد" : "Add catalogue item"}</p><p className="text-xs text-muted-foreground">{ar ? "إنشاء تعريف الصنف لا ينشئ رصيدًا تلقائيًا." : "Creating an item does not create stock automatically."}</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "كود الصنف / SKU" : "Item code / SKU"}><Input value={newSku} onChange={(event) => setNewSku(event.target.value)} placeholder="LIN-004" /></Field>
+              <Field label={ar ? "التصنيف (رمز)" : "Category code"}><Input value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="linen" /></Field>
+              <Field label={ar ? "اسم الصنف بالعربية" : "Item name (Arabic)"}><Input value={newNameAr} onChange={(event) => setNewNameAr(event.target.value)} /></Field>
+              <Field label={ar ? "اسم الصنف بالإنجليزية" : "Item name (English)"}><Input value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} /></Field>
+              <Field label={ar ? "رمز الوحدة الأساسية" : "Base unit code"}><Input value={newBaseUnit} onChange={(event) => setNewBaseUnit(event.target.value)} placeholder="piece" /></Field>
+              <Field label={ar ? "اسم الوحدة الأساسية بالعربية" : "Base unit name (Arabic)"}><Input value={newBaseUnitAr} onChange={(event) => setNewBaseUnitAr(event.target.value)} /></Field>
+              <Field label={ar ? "اسم الوحدة الأساسية بالإنجليزية" : "Base unit name (English)"}><Input value={newBaseUnitEn} onChange={(event) => setNewBaseUnitEn(event.target.value)} /></Field>
+              <div className="sm:col-span-2 border-t pt-3"><p className="mb-2 text-sm font-medium">{ar ? "وحدة تعبئة بديلة (اختياري)" : "Alternate packaging unit (optional)"}</p></div>
+              <Field label={ar ? "رمز الوحدة البديلة" : "Alternate unit code"}><Input value={newAltCode} onChange={(event) => setNewAltCode(event.target.value)} placeholder="box-12" /></Field>
+              <Field label={ar ? "معامل التحويل إلى الوحدة الأساسية" : "Conversion factor to base unit"}><Input inputMode="decimal" value={newAltFactor} onChange={(event) => setNewAltFactor(event.target.value)} /></Field>
+              <Field label={ar ? "اسم الوحدة البديلة بالعربية" : "Alternate unit name (Arabic)"}><Input value={newAltNameAr} onChange={(event) => setNewAltNameAr(event.target.value)} /></Field>
+              <Field label={ar ? "اسم الوحدة البديلة بالإنجليزية" : "Alternate unit name (English)"}><Input value={newAltNameEn} onChange={(event) => setNewAltNameEn(event.target.value)} /></Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{actor ? (ar ? `المسجل: ${actor.name.ar}` : `Created by: ${actor.name.en}`) : (ar ? "يلزم تحديد موظف نشط." : "An active employee must be selected.")}</p>
+              <Button onClick={submitCatalogueItem} disabled={!manager || !actor}>{ar ? "إضافة الصنف" : "Add item"}</Button>
+            </div>
+          </div>}
           {items.map((item) => (
             <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div><p className="font-semibold">{item.name[ar ? "ar" : "en"]}</p><p className="text-xs text-muted-foreground">{item.sku} · {item.id}</p><p className="mt-1 text-xs text-muted-foreground">{item.units.map((unit) => `${unit.name[ar ? "ar" : "en"]} = ${unit.toBaseFactor} ${item.baseUnit}`).join(" · ")}</p></div>
