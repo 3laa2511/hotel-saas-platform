@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -161,5 +161,44 @@ describe("inventory item catalogue", () => {
     [{ ...input, alternateUnit: { ...input.alternateUnit, name: { ar: "", en: "Box" } } }, "invalid_unit"],
   ] as const)("rejects invalid catalogue input (%s)", (candidate, error) => {
     expect(createInventoryItem(createInventoryPreview(propertyId), candidate)).toMatchObject({ ok: false, error });
+  });
+});
+
+describe("inventory storage locations", () => {
+  it("creates a property-scoped sub-store beneath the property warehouse", () => {
+    const state = createInventoryPreview(propertyId);
+    const result = createInventorySubStore(state, {
+      name: { ar: "مخزن المغسلة", en: "Laundry store" },
+      parentId: "LOC-MAIN",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.location).toMatchObject({
+      propertyId,
+      kind: "subStore",
+      parentId: "LOC-MAIN",
+      name: { ar: "مخزن المغسلة", en: "Laundry store" },
+    });
+    expect(result.state.balances).toEqual(state.balances);
+    expect(result.state.locations).toHaveLength(state.locations.length + 1);
+  });
+
+  it("requires both names and prevents duplicate names", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(createInventorySubStore(state, { name: { ar: " ", en: "Laundry" }, parentId: "LOC-MAIN" }))
+      .toMatchObject({ ok: false, error: "missing_location_name" });
+    expect(createInventorySubStore(state, { name: { ar: "مخزن جديد", en: "Housekeeping store" }, parentId: "LOC-MAIN" }))
+      .toMatchObject({ ok: false, error: "duplicate_location_name" });
+  });
+
+  it("rejects unknown, foreign-property and nested sub-store parents", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(createInventorySubStore(state, { name: { ar: "مخزن", en: "Store" }, parentId: "missing" }))
+      .toMatchObject({ ok: false, error: "unknown_parent" });
+    const foreign = { ...state, locations: state.locations.map((location) => location.id === "LOC-MAIN" ? { ...location, propertyId: "other-property" } : location) };
+    expect(createInventorySubStore(foreign, { name: { ar: "مخزن", en: "Store" }, parentId: "LOC-MAIN" }))
+      .toMatchObject({ ok: false, error: "invalid_location_parent" });
+    expect(createInventorySubStore(state, { name: { ar: "مخزن فرعي", en: "Nested store" }, parentId: "LOC-HK" }))
+      .toMatchObject({ ok: false, error: "invalid_location_parent" });
   });
 });
