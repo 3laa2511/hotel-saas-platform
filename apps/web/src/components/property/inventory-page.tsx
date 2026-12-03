@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Package, ShieldCheck, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -35,7 +35,7 @@ export function InventoryPage() {
     employee.accountStatus === "active"
   );
   const manager = MANAGER_ROLES.includes(previewRole);
-  const allowed = workspace === "property" && canAccess("inventory");
+  const allowed = canAccess("inventory");
   const items = state.items;
   const locations = state.locations;
   const itemName = (id: string) => {
@@ -52,11 +52,10 @@ export function InventoryPage() {
     location: locations.find((location) => location.id === balance.locationId),
     available: availableQuantity(balance),
   })), [state.balances, items, locations]);
-  const totalOnHand = state.balances.reduce((sum, balance) => sum + balance.onHand, 0);
-  const totalAvailable = balances.reduce((sum, balance) => sum + balance.available, 0);
   const movementCount = state.movements.length;
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
+  if (workspace !== "property") return <main className="space-y-4"><PageHeader crumb={ar ? "سلسلة الإمداد" : "Supply chain"} title={ar ? "المخازن وحركة الأصناف" : "Stores & Inventory"} subtitle={ar ? "مستودع الشركة المركزي وإدارة المخزون متعدد العقارات." : "Company central warehouse and multi-property inventory."} /><div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-muted-foreground">{ar ? "واجهة المخازن المركزية متعددة العقارات لم تُنفذ بعد. الشاشة التشغيلية الحالية مخصصة لمخازن العقار المحدد فقط، ولن تعرض بيانات عقار على أنها مخزون مركزي." : "The multi-property central warehouse workspace is not implemented yet. The current operational screen is limited to the selected property's stores and will not misrepresent property stock as central inventory."}</div></main>;
 
   const submitMovement = () => {
     if (!manager || !actor) {
@@ -107,8 +106,8 @@ export function InventoryPage() {
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Metric icon={Warehouse} label={ar ? "مواقع التخزين" : "Storage locations"} value={locations.length} />
-        <Metric icon={Boxes} label={ar ? "إجمالي الوحدات الفعلية" : "Total on-hand units"} value={totalOnHand} />
-        <Metric icon={Package} label={ar ? "الوحدات المتاحة" : "Available units"} value={totalAvailable} />
+        <Metric icon={Boxes} label={ar ? "أصناف الكتالوج" : "Catalogue items"} value={items.length} />
+        <Metric icon={Package} label={ar ? "سطور الأرصدة" : "Stock balance lines"} value={state.balances.length} />
       </div>
       <Tabs defaultValue="balances" dir={ar ? "rtl" : "ltr"}>
         <TabsList className="h-auto flex-wrap">
@@ -205,6 +204,6 @@ function StockValue({ label, value }: { label: string; value: number }) {
   return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value.toLocaleString()}</p></div>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span>{children}</label>;
 }
