@@ -39,6 +39,9 @@ export function getRoomHousekeepingStateFromTasks(
   if (roomTasks.length === 0) return undefined;
   if (roomTasks.some((task) => task.status === "recleanRequired")) return "dirty";
   if (roomTasks.some((task) => task.status === "inProgress")) return "inProgress";
+  // An inspection cannot represent the whole room while another task is still queued,
+  // assigned, deferred or refused; all outstanding work must be resolved first.
+  if (roomTasks.some((task) => ["queued", "assigned", "deferred", "serviceRefused"].includes(task.status))) return "dirty";
   if (roomTasks.some((task) => task.status === "completed" || task.status === "awaitingInspection")) return "inspection";
   return roomTasks.every((task) => task.status === "passed") ? "clean" : "dirty";
 }
