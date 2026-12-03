@@ -54,21 +54,50 @@ describe("room release readiness gate", () => {
     expect(result.blockers).toContain("inspection_not_passed");
   });
 
-  it("keeps DND blocked until every room task has been resolved", () => {
+  it("treats service refusal as a temporary task outcome without creating a permanent DND flag", () => {
     const housekeeping = createHousekeepingFixture();
     const maintenance = createMaintenanceFixture();
     const room = sampleRooms.find((item) => item.id === "A001")!;
     const refused = {
       ...housekeeping.tasks.find((task) => task.roomId === "A001")!,
-      id: "HK-A001-DND",
+      id: "HK-A001-REFUSED",
       status: "serviceRefused" as const,
+      dnd: false,
+    };
+    const blocked = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [refused],
+      maintenanceOrders: maintenance.orders,
+    });
+    expect(blocked.releasable).toBe(false);
+    expect(blocked.blockers).not.toContain("do_not_disturb_active");
+
+    const reassignedAndPassed = { ...refused, id: "HK-A001-PASSED", status: "passed" as const };
+    const released = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [reassignedAndPassed],
+      maintenanceOrders: maintenance.orders,
+    });
+    expect(released.releasable).toBe(true);
+    expect(released.blockers).toEqual([]);
+  });
+
+  it("preserves an explicit guest DND flag after the service task is passed", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const task = {
+      ...housekeeping.tasks.find((item) => item.roomId === "A001")!,
+      id: "HK-A001-EXPLICIT-DND",
+      status: "passed" as const,
       dnd: true,
     };
-    const passed = { ...refused, id: "HK-A001-PASSED", status: "passed" as const, dnd: false };
     const result = evaluateSampleRoomReadiness({
       room,
       verificationRound: initialVerificationRound,
-      housekeepingTasks: [refused, passed],
+      housekeepingTasks: [task],
       maintenanceOrders: maintenance.orders,
     });
     expect(result.releasable).toBe(false);
