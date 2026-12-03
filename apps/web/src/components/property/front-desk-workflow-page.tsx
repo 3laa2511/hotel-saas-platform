@@ -28,7 +28,7 @@ export function FrontDeskWorkflowPage() {
     [stay.id, stay.guestName, stay.phone, stay.payerName, ...stay.roomIds].some((value) => value.toLowerCase().includes(query.toLowerCase())),
   ), [rows, query]);
   const selected = filtered.find((stay) => stay.id === selectedId) ?? filtered[0];
-  const selectedFolio = selected ? getFrontDeskFolioSummary({ folios, propertyId, reservationId: selected.id, folioId: selected.folioId }) : null;
+  const selectedFolio = selected ? getFrontDeskFolioSummary({ folios, propertyId, reservationId: selected.id, ...(selected.folioId ? { folioId: selected.folioId } : {}) }) : null;
   const money = (amountPiasters: number, currency = "EGP") => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency, maximumFractionDigits: 2 }).format(amountPiasters / 100);
   const date = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value + "T12:00:00"));
   const title = queue === "arrivals" ? (ar ? "قائمة الوصول" : "Arrival queue") : queue === "in_house" ? (ar ? "النزلاء المقيمون" : "In-house guests") : (ar ? "قائمة المغادرة" : "Departure queue");
