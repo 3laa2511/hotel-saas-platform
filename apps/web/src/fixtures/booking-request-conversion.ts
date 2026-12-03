@@ -26,11 +26,16 @@ export function buildPublicBookingConversion(input: {
   if (request.status !== "ready") return { ok: false, reason: "not_ready" };
   if (!propertyId || request.propertyId !== propertyId || request.kind !== "stay") return { ok: false, reason: "wrong_property" };
   const reservationId = "RSV-WEB-" + encodeURIComponent(request.id);
+  const expectedFolioId = "FOL-" + reservationId;
   if (reservations.some((item) => item.sourceRequestId === request.id || item.id === reservationId)
-    || input.folios?.some((folio) => folio.id === "FOL-" + reservationId)) return { ok: false, reason: "already_converted" };
+    || input.folios?.some((folio) => folio.propertyId === propertyId
+      && (folio.id === expectedFolioId || folio.reservationId === reservationId))) {
+    return { ok: false, reason: "already_converted" };
+  }
   if (!currency.trim() || !getCurrencyMetadata(currency)) return { ok: false, reason: "missing_currency" };
   const email = request.email.trim();
-  if (!request.id.trim() || request.guestName.trim().length < 2 || request.phone.trim().length < 3
+  if (!request.id.trim() || request.id !== request.id.trim() || request.id.length > 120
+    || request.guestName.trim().length < 2 || request.phone.trim().length < 3
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || !request.arrival || !request.departure || (request.rooms?.length ?? 0) !== 1) {
     return { ok: false, reason: (request.rooms?.length ?? 0) > 1 ? "multi_room" : "invalid_request" };
