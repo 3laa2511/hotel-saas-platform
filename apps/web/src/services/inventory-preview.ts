@@ -606,11 +606,6 @@ export function fulfillDepartmentIssueRequest(
   if (!request.approverEmployeeId || request.approverEmployeeId === input.issuerEmployeeId.trim()) {
     return { ok: false, error: "approver_must_differ" };
   }
-  const item = state.items.find((candidate) => candidate.id === transfer.itemId);
-  const source = state.locations.find((candidate) => candidate.id === transfer.sourceLocationId);
-  const destination = state.locations.find((candidate) => candidate.id === transfer.destinationLocationId);
-  if (!item || !source || !destination) return { ok: false, error: !item ? "unknown_item" : "unknown_location" };
-  if (item.propertyId !== state.propertyId || source.propertyId !== state.propertyId || destination.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   const posted = postInventoryMovement(state, {
     type: "issue",
     itemId: request.itemId,
@@ -732,6 +727,11 @@ export function dispatchInventoryTransfer(
   if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   if (transfer.status !== "approved") return { ok: false, error: "invalid_status" };
   if (!transfer.approverEmployeeId || transfer.approverEmployeeId === input.dispatcherEmployeeId.trim()) return { ok: false, error: "approver_must_differ" };
+  const item = state.items.find((candidate) => candidate.id === transfer.itemId);
+  const source = state.locations.find((candidate) => candidate.id === transfer.sourceLocationId);
+  const destination = state.locations.find((candidate) => candidate.id === transfer.destinationLocationId);
+  if (!item || !source || !destination) return { ok: false, error: !item ? "unknown_item" : "unknown_location" };
+  if (item.propertyId !== state.propertyId || source.propertyId !== state.propertyId || destination.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   const posted = postInventoryMovement(state, {
     type: "issue",
     itemId: transfer.itemId,
