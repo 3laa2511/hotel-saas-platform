@@ -29,6 +29,9 @@ describe("public booking request conversion", () => {
     expect(result.reservation.sourceRequestId).toBe("WEB-ABC");
     expect(result.reservation.roomIds).toEqual(["0101"]);
     expect(result.reservation.folioId).toBe(result.folio.id);
+    expect(result.reservation.childAges).toEqual([]);
+    expect(result.reservation.guestSpecialRequests).toBe("");
+    expect(result.reservation.requestedPaymentPreference).toBe("pay_at_property");
     expect(result.folio.propertyId).toBe("demo-pilot-property");
     expect(result.folio.currency).toBe("EGP");
     expect(result.folio.charges).toEqual([]);
@@ -59,12 +62,13 @@ describe("public booking request conversion", () => {
   });
   it("captures dated minor-unit prices from a valid published rate plan", () => {
     const state = setup();
-    const plan = { id: "RATE-PUB-1", propertyId: "demo-pilot-property", name: "Winter published", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "published" as const, createdBy: "revenue.manager", history: [] };
+    const plan = { id: "RATE-PUB-1", propertyId: "demo-pilot-property", name: "Winter published", roomTypeId: "RT-STD-K", mealPlanId: "roomOnly", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "published" as const, createdBy: "revenue.manager", history: [] };
     const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }] });
     const result = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan], now: "2026-12-01T12:00:00.000Z" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.reservation.selectedRatePlanId).toBe(plan.id);
+    expect(result.reservation.rateSnapshot?.ratePlanId).toBe(plan.id);
     expect(result.reservation.rateSnapshot).toMatchObject({ currency: "EGP", subtotalPiasters: 250000, capturedAt: "2026-12-01T12:00:00.000Z", nightlyRates: [{ date: "2026-12-04", amountPiasters: 125000 }, { date: "2026-12-05", amountPiasters: 125000 }] });
     const snapshot = result.reservation.rateSnapshot;
     const revisedPlan = { ...plan, baseRatePiasters: 999999 };
@@ -97,6 +101,37 @@ describe("public booking request conversion", () => {
     const state = setup();
     const selected = { roomTypeId: "RT-STD-K", ratePlanId: "RATE-1", mealPlanId: "roomOnly" as const, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 };
     expect(buildPublicBookingConversion({ request: request({ roomRatePlans: [selected, selected] }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_rate_plan" });
+  });
+
+  it("preserves child ages, special requests, extras and payment preference without recording payment", () => {
+    const state = setup();
+    const result = buildPublicBookingConversion({
+      request: request({
+        rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 2, children: 1, childAges: [7] }],
+        specialRequests: "Late arrival",
+        extraIds: ["EX-BREAKFAST"],
+        extras: ["Breakfast"],
+        paymentPreference: "instapay",
+      }),
+      propertyId: "demo-pilot-property", currency: "EGP", ...state,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.reservation.childAges).toEqual([7]);
+    expect(result.reservation.guestSpecialRequests).toBe("Late arrival");
+    expect(result.reservation.requestedExtraIds).toEqual(["EX-BREAKFAST"]);
+    expect(result.reservation.requestedExtras).toEqual(["Breakfast"]);
+    expect(result.reservation.requestedPaymentPreference).toBe("instapay");
+    expect(result.reservation.paymentState).toBe("unpaid");
+    expect(result.folio.payments).toEqual([]);
+  });
+  it("rejects child age data that does not match the requested child count", () => {
+    const state = setup();
+    const result = buildPublicBookingConversion({
+      request: request({ rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 2, children: 1, childAges: [] }] }),
+      propertyId: "demo-pilot-property", currency: "EGP", ...state,
+    });
+    expect(result).toEqual({ ok: false, reason: "invalid_request" });
   });
   it("does not record payment merely because the guest selected a payment preference", () => {
     const state = setup();
