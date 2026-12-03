@@ -2,6 +2,17 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { canTransitionPublicBookingRequest } from "@/fixtures/booking-request-workflow";
 
 export type PublicBookingRequestStatus = "new" | "reviewing" | "ready" | "converted" | "declined";
+export interface PublicBookingQuoteSnapshot {
+  version: 1;
+  currency: string;
+  arrival: string;
+  departure: string;
+  roomSubtotalPiasters: number;
+  taxesPiasters: number;
+  feesPiasters: number;
+  totalPiasters: number;
+  capturedAt: string;
+}
 export interface PublicBookingRequest {
   id: string;
   createdAt: string;
@@ -17,6 +28,7 @@ export interface PublicBookingRequest {
   departure?: string;
   rooms?: { roomTypeId: string; roomName: string; adults: number; children: number; childAges: number[] }[];
   roomRatePlans?: { roomTypeId: string; ratePlanId: string; mealPlanId: string; refundable: boolean | null; cancellationDeadlineHours: number | null; depositPiasters: number | null }[];
+  quoteSnapshot?: PublicBookingQuoteSnapshot;
   extraIds?: string[];
   extras?: string[];
   serviceName?: string;
