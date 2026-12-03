@@ -68,6 +68,10 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canCheckInStayRooms({ ...input, roomIds: ["MISSING"] })).toBe(false);
     expect(canCheckInStayRooms({ ...input, roomIds: ["R-102", "R-102"] })).toBe(false);
     expect(canCheckInStayRooms({ ...input, roomStates: base.map((room) => ({ ...room, releaseBlocked: true })) })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, guestCount: Number.MAX_SAFE_INTEGER + 1 })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomStates: [...base, { ...base[1]!, capacity: 1 }] })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomStates: base.map((room) => ({ ...room, capacity: Number.MAX_SAFE_INTEGER + 1 })) })).toBe(false);
+    expect(canCheckInStayRooms({ ...input, roomIds: [" "] })).toBe(false);
   });
 
   it("allows checkout only when all unique assigned rooms exist and are occupied, regardless of housekeeping or maintenance", () => {
@@ -80,6 +84,8 @@ describe("reservation-to-stay lifecycle", () => {
     expect(canCheckOutStayRooms({ roomIds: ["R-101", "R-101"], roomStates })).toBe(false);
     expect(canCheckOutStayRooms({ roomIds: [], roomStates })).toBe(false);
     expect(canCheckOutStayRooms({ roomIds: ["R-102"], roomStates: roomStates.map((room) => ({ ...room, occupancy: "vacant" as const })) })).toBe(false);
+    expect(canCheckOutStayRooms({ roomIds: ["R-101"], roomStates: [...roomStates, { ...roomStates[0]!, occupancy: "vacant" }] })).toBe(false);
+    expect(canCheckOutStayRooms({ roomIds: [" "], roomStates })).toBe(false);
   });
 
   it("only permits room moves from a room assigned to the selected stay", () => {
