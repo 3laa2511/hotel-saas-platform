@@ -17,6 +17,18 @@ export interface StayRoomState {
   releaseBlocked?: boolean; releaseBlockers?: string[];
 }
 export interface StayEvent { id: string; at: string; action: string; reason?: string; }
+
+/** Generates a collision-free event identifier within one reservation preview record. */
+export function createStayEventId(reservation: Pick<StayReservation, "events">): string {
+  const existing = new Set(reservation.events.map((event) => event.id));
+  let sequence = reservation.events.length + 1;
+  let candidate = "EV-" + sequence;
+  while (existing.has(candidate)) {
+    sequence += 1;
+    candidate = "EV-" + sequence;
+  }
+  return candidate;
+}
 export interface RoomAssignmentPeriod { physicalUnitId: string; fromDate: string; /** Exclusive end date; omitted for the current assignment. */ toDate?: string; }
 export interface ReservationRateSnapshot {
   version: 1;

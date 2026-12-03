@@ -4,6 +4,7 @@ import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import {
+  createStayEventId,
   applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
@@ -37,6 +38,13 @@ describe("no-show business-date validation", () => {
   it("rejects invalid calendar dates and zero-length stays", () => {
     expect(isNoShowDateAllowed({ arrival: "2026-02-30", departure: "2026-03-02", businessDate: "2026-03-01" })).toBe(false);
     expect(isNoShowDateAllowed({ arrival: "2026-12-01", departure: "2026-12-01", businessDate: "2026-12-01" })).toBe(false);
+  });
+});
+
+describe("reservation event identifiers", () => {
+  it("skips existing event IDs when a reservation event sequence contains gaps", () => {
+    const reservation = { events: [{ id: "EV-1" }, { id: "EV-3" }] };
+    expect(createStayEventId(reservation)).toBe("EV-4");
   });
 });
 
