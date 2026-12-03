@@ -6,7 +6,7 @@ import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type PublicBookingConversionResult =
   | { ok: true; reservation: StayReservation; folio: FolioRecord }
-  | { ok: false; reason: "not_ready" | "wrong_property" | "already_converted" | "multi_room" | "invalid_request" | "unavailable" | "missing_currency" };
+  | { ok: false; reason: "not_ready" | "wrong_property" | "already_converted" | "multi_room" | "invalid_request" | "invalid_rate_plan" | "unavailable" | "missing_currency" };
 
 /** Creates an inquiry reservation and an empty folio; it never confirms payment or invents charges. */
 export function buildPublicBookingConversion(input: {
@@ -22,9 +22,14 @@ export function buildPublicBookingConversion(input: {
   const { request, propertyId, currency, reservations, roomStates, roomTypes } = input;
   if (request.status !== "ready") return { ok: false, reason: "not_ready" };
   if (!propertyId || request.propertyId !== propertyId || request.kind !== "stay") return { ok: false, reason: "wrong_property" };
-  if (reservations.some((item) => item.sourceRequestId === request.id)) return { ok: false, reason: "already_converted" };
+  const reservationId = "RSV-WEB-" + encodeURIComponent(request.id);
+  if (reservations.some((item) => item.sourceRequestId === request.id || item.id === reservationId)) return { ok: false, reason: "already_converted" };
   if (!currency.trim()) return { ok: false, reason: "missing_currency" };
-  if ((request.rooms?.length ?? 0) !== 1) return { ok: false, reason: "multi_room" };
+  if (!request.id.trim() || request.guestName.trim().length < 2 || request.phone.trim().length < 3
+    || !request.arrival || !request.departure || (request.rooms?.length ?? 0) !== 1) {
+    return { ok: false, reason: (request.rooms?.length ?? 0) > 1 ? "multi_room" : "invalid_request" };
+  }
+  if (request.roomRatePlans && request.roomRatePlans.length > 1) return { ok: false, reason: "invalid_rate_plan" };
 
   const allocation = validatePublicStayRequestAllocation({
     request, reservations, roomStates, roomTypes,
@@ -35,20 +40,29 @@ export function buildPublicBookingConversion(input: {
 
   const requestedRoom = request.rooms![0]!;
   const guestCount = requestedRoom.adults + requestedRoom.children;
-  const reservationId = "RSV-WEB-" + encodeURIComponent(request.id);
   const at = input.now ?? new Date().toISOString();
   const requestedPlan = request.roomRatePlans?.length === 1
     ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
     : undefined;
   const roomType = roomTypes.find((item) => item.id === requestedRoom.roomTypeId);
-  const rateSnapshot = requestedPlan && roomType?.baseOccupancy
-    ? buildReservationRateSnapshot({
-        propertyId, propertyCurrency: currency, roomTypeId: requestedRoom.roomTypeId,
-        arrival: request.arrival!, departure: request.departure!, adults: requestedRoom.adults,
-        children: requestedRoom.children, baseOccupancy: roomType.baseOccupancy,
-        ratePlan: requestedPlan, capturedAt: at,
-      })
-    : null;
+  let rateSnapshot = null;
+  if (request.roomRatePlans?.length === 1) {
+    const selected = request.roomRatePlans[0]!;
+    if (!requestedPlan || selected.roomTypeId !== requestedRoom.roomTypeId
+      || requestedPlan.propertyId !== propertyId || requestedPlan.roomTypeId !== requestedRoom.roomTypeId
+      || requestedPlan.currency !== currency || requestedPlan.status !== "published"
+      || !roomType || !Number.isSafeInteger(roomType.baseOccupancy) || roomType.baseOccupancy! < 1
+      || !ratePlanCoversStay(requestedPlan, request.arrival!, request.departure!)) {
+      return { ok: false, reason: "invalid_rate_plan" };
+    }
+    rateSnapshot = buildReservationRateSnapshot({
+      propertyId, propertyCurrency: currency, roomTypeId: requestedRoom.roomTypeId,
+      arrival: request.arrival!, departure: request.departure!, adults: requestedRoom.adults,
+      children: requestedRoom.children, baseOccupancy: roomType.baseOccupancy!,
+      ratePlan: requestedPlan, capturedAt: at,
+    });
+    if (!rateSnapshot) return { ok: false, reason: "invalid_rate_plan" };
+  }
   const reservation: StayReservation = {
     id: reservationId,
     guestName: request.guestName.trim(),
