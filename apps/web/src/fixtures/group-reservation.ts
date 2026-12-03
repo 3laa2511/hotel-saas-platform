@@ -63,6 +63,8 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
   const guestIds = new Set<string>();
   const guestProfileIds = new Set<string>();
   let guestCount = 0;
+  let quoteCurrency: string | null = null;
+  let quotedGroupTotal = 0;
   for (const room of input.rooms) {
     if (!room.roomTypeId.trim() || !Number.isInteger(room.adults) || !Number.isInteger(room.children)
       || room.adults < 1 || room.children < 0 || room.assignedGuests.length !== room.adults + room.children
@@ -88,6 +90,10 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
     if (room.currency && !/^[A-Z]{3}$/.test(room.currency)) return { ok: false, reason: "invalidQuote" };
     if (room.rateSnapshot) {
       const snapshot = room.rateSnapshot;
+      if (quoteCurrency !== null && quoteCurrency !== snapshot.currency) return { ok: false, reason: "invalidQuote" };
+      quoteCurrency = snapshot.currency;
+      quotedGroupTotal += snapshot.subtotalPiasters;
+      if (!Number.isSafeInteger(quotedGroupTotal)) return { ok: false, reason: "invalidQuote" };
       const expectedNights = countNights(input.arrival, input.departure);
       const arrivalEpoch = Date.parse(input.arrival + "T00:00:00Z");
       const nightlyTotal = snapshot.nightlyRates.reduce((sum, night) => sum + night.amountPiasters, 0);
