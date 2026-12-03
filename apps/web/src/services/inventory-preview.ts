@@ -1,4 +1,4 @@
-export type InventoryMovementType = "receipt" | "issue";
+export type InventoryMovementType = "receipt" | "issue" | "return";
 
 export interface InventoryUnit {
   code: string;
@@ -45,6 +45,7 @@ export interface InventoryMovement {
   actorEmployeeId: string;
   occurredAt: string;
   reason: string;
+  stockState: "available" | "quarantined";
 }
 
 export interface InventoryPreviewState {
@@ -337,15 +338,26 @@ export function postInventoryMovement(
     actorEmployeeId: input.actorEmployeeId.trim(),
     occurredAt: input.occurredAt ?? new Date().toISOString(),
     reason: input.reason.trim(),
+    stockState: input.type === "return" ? "quarantined" : "available",
   };
   const nextBalance: InventoryBalance = current
     ? {
         ...current,
         onHand: Math.round(
-          (current.onHand + (input.type === "receipt" ? baseQuantity : -baseQuantity)) * 1000,
+          (current.onHand + (input.type === "issue" ? -baseQuantity : baseQuantity)) * 1000,
         ) / 1000,
+        quarantined: input.type === "return"
+          ? Math.round((current.quarantined + baseQuantity) * 1000) / 1000
+          : current.quarantined,
       }
-    : { itemId: item.id, locationId: location.id, onHand: baseQuantity, reserved: 0, quarantined: 0, damaged: 0 };
+    : {
+        itemId: item.id,
+        locationId: location.id,
+        onHand: baseQuantity,
+        reserved: 0,
+        quarantined: input.type === "return" ? baseQuantity : 0,
+        damaged: 0,
+      };
 
   return {
     ok: true,
