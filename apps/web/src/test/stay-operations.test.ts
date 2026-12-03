@@ -6,7 +6,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 import {
   createStayEventId,
   applyRoomReleaseReadinessToStayRoomStates, getActiveDoNotDisturbRoomIds, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
-  hasRoomConflict, isBlockingReservation, isBlockingReservationAt, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
+  hasRoomConflict, isBlockingReservation, isBlockingReservationAt, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
 describe("check-in business-date validation", () => {
@@ -411,4 +411,18 @@ describe("reservation-to-stay lifecycle", () => {
     }
   });
 
+});
+
+
+describe("stay date amendment no-op detection", () => {
+  const current = { arrival: "2026-12-01", departure: "2026-12-04" };
+
+  it("recognizes an unchanged arrival and departure", () => {
+    expect(isStayDateAmendmentNoop(current, { ...current })).toBe(true);
+  });
+
+  it("recognizes a change to either stay boundary", () => {
+    expect(isStayDateAmendmentNoop(current, { arrival: "2026-12-02", departure: current.departure })).toBe(false);
+    expect(isStayDateAmendmentNoop(current, { arrival: current.arrival, departure: "2026-12-05" })).toBe(false);
+  });
 });
