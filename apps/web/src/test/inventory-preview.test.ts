@@ -577,3 +577,80 @@ describe("inter-store transfer lifecycle", () => {
     })).toMatchObject({ ok: false, error: "invalid_receipt" });
   });
 });
+
+
+describe("inventory stock count and variance approval", () => {
+  const countInput = {
+    itemId: "ITM-HSK-002", locationId: "LOC-MAIN", countedQuantity: 45,
+    unitCode: "litre", counterEmployeeId: "EMP-COUNTER-01",
+    reason: "Monthly cycle count", countedAt: "2026-12-04T09:00:00.000Z",
+  };
+
+  it("captures an immutable expected snapshot without changing stock or posting a movement", () => {
+    const state = createInventoryPreview(propertyId);
+    const before = state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)!;
+    const result = submitInventoryStockCount(state, countInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.count).toMatchObject({ expectedQuantity: 48, countedQuantity: 45, variance: -3, status: "submitted" });
+    expect(result.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)).toEqual(before);
+    expect(result.state.movements).toHaveLength(0);
+  });
+
+  it("requires a separate authorized reviewer and applies the variance only on approval", () => {
+    const submitted = submitInventoryStockCount(createInventoryPreview(propertyId), countInput);
+    expect(submitted.ok).toBe(true);
+    if (!submitted.ok) return;
+    expect(reviewInventoryStockCount(submitted.state, {
+      countId: submitted.count.id, reviewerEmployeeId: countInput.counterEmployeeId,
+      reviewerRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "self_review" });
+    expect(reviewInventoryStockCount(submitted.state, {
+      countId: submitted.count.id, reviewerEmployeeId: "EMP-AUDITOR-01",
+      reviewerRole: "internalAuditor", decision: "approve",
+    })).toMatchObject({ ok: false, error: "unauthorized_reviewer" });
+    const approved = reviewInventoryStockCount(submitted.state, {
+      countId: submitted.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    const balance = approved.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)!;
+    expect(balance.onHand).toBe(45);
+    expect(approved.count).toMatchObject({ status: "approved", reviewerEmployeeId: "EMP-MGR-01", adjustmentMovementId: "IM-1" });
+    expect(approved.state.movements[0]).toMatchObject({ type: "count_adjustment", referenceId: submitted.count.id, actorEmployeeId: "EMP-MGR-01", baseQuantity: 3 });
+  });
+
+  it("does not adjust balances when a count is rejected or when a zero-variance count is approved", () => {
+    const state = createInventoryPreview(propertyId);
+    const rejectedCount = submitInventoryStockCount(state, countInput);
+    expect(rejectedCount.ok).toBe(true);
+    if (!rejectedCount.ok) return;
+    const rejected = reviewInventoryStockCount(rejectedCount.state, {
+      countId: rejectedCount.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "reject",
+    });
+    expect(rejected.ok && rejected.count.status).toBe("rejected");
+    expect(rejected.ok && rejected.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)?.onHand).toBe(48);
+    const exact = submitInventoryStockCount(state, { ...countInput, countedQuantity: 48 });
+    expect(exact.ok).toBe(true);
+    if (!exact.ok) return;
+    const approved = reviewInventoryStockCount(exact.state, {
+      countId: exact.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok && approved.count.status).toBe("approved");
+    expect(approved.ok && approved.state.movements).toHaveLength(0);
+  });
+
+  it("rejects invalid, negative, missing-balance and cross-property count inputs", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(submitInventoryStockCount(state, { ...countInput, countedQuantity: -1 })).toMatchObject({ ok: false, error: "invalid_quantity" });
+    expect(submitInventoryStockCount(state, { ...countInput, reason: " " })).toMatchObject({ ok: false, error: "missing_reason" });
+    expect(submitInventoryStockCount(state, { ...countInput, counterEmployeeId: " " })).toMatchObject({ ok: false, error: "missing_actor" });
+    expect(submitInventoryStockCount(state, { ...countInput, locationId: "missing" })).toMatchObject({ ok: false, error: "unknown_location" });
+    const foreign = { ...state, locations: state.locations.map((location) => location.id === "LOC-MAIN" ? { ...location, propertyId: "other-property" } : location) };
+    expect(submitInventoryStockCount(foreign, countInput)).toMatchObject({ ok: false, error: "scope_mismatch" });
+    expect(submitInventoryStockCount({ ...state, balances: [] }, countInput)).toMatchObject({ ok: false, error: "missing_balance" });
+  });
+});
