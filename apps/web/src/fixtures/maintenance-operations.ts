@@ -12,6 +12,17 @@ export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
 };
 export function canTransitionWork(from: WorkStatus, to: WorkStatus) { return WORK_TRANSITIONS[from].includes(to); }
 export function canCloseWorkOrder(order: WorkOrder) { return order.status === "review" && order.workPerformed.trim().length > 0; }
+export function getRoomMaintenanceStateAfterWorkOrderChange(input: {
+  status: WorkStatus;
+  hasOtherOpenOrders: boolean;
+  currentState: "clear" | "reported" | "outOfOrder" | "notApplicable";
+}): "clear" | "reported" | "outOfOrder" | "notApplicable" {
+  // A cancelled request is not a repair: preserve the room's previous maintenance state.
+  if (input.status === "cancelled") return input.currentState;
+  if (input.status === "closed") return input.hasOtherOpenOrders ? "reported" : "clear";
+  return "reported";
+}
+
 
 /** Technicians only receive work orders assigned to their employee account. */
 export function filterWorkOrdersForTechnician(

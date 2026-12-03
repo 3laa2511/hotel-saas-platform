@@ -11,6 +11,7 @@ export {
   createMaintenanceFixture,
   createMaintenanceWorkOrderFromHousekeepingDefect,
   maintenanceCost,
+  getRoomMaintenanceStateAfterWorkOrderChange,
   WORK_TRANSITIONS,
 } from "@/fixtures/maintenance-operations";
 export type {
