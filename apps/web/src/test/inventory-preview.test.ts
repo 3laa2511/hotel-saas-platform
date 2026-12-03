@@ -697,14 +697,14 @@ describe("company central and inter-property inventory transfers", () => {
 
   it("creates a company-scoped transfer request without changing either warehouse balance", () => {
     const state = makePortfolio();
-    const sourceBefore = state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
-    const destinationBefore = state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const sourceBefore = state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const destinationBefore = state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
     const result = createInventoryPortfolioTransfer(state, transferInput);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.transfer).toMatchObject({ id: "PTR-1", companyId: "company-demo", status: "pending_approval", baseQuantity: 25, sourceNodeId: "central", destinationNodeId: "property-b" });
-    expect(result.state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(sourceBefore);
-    expect(result.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(destinationBefore);
+    expect(result.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(sourceBefore);
+    expect(result.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(destinationBefore);
   });
 
   it("requires central approval and separates requester, approver, dispatcher and receiver", () => {
@@ -735,11 +735,11 @@ describe("company central and inter-property inventory transfers", () => {
     expect(dispatched.ok).toBe(true);
     if (!dispatched.ok) return;
     expect(dispatched.transfer).toMatchObject({ status: "in_transit", inTransitQuantity: 25 });
-    const sourceBalance = dispatched.state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
-    const destinationBalance = dispatched.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const sourceBalance = dispatched.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const destinationBalance = dispatched.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
     expect(sourceBalance.onHand).toBe(23);
     expect(destinationBalance.onHand).toBe(48);
-    expect(dispatched.state.nodes[0].inventory.movements[0]).toMatchObject({ sourceType: "warehouse_transfer", referenceId: created.transfer.id, type: "issue" });
+    expect(dispatched.state.nodes.find((node) => node.id === "central")!.inventory.movements[0]).toMatchObject({ sourceType: "warehouse_transfer", referenceId: created.transfer.id, type: "issue" });
     expect(receiveInventoryPortfolioTransfer(dispatched.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-CENTRAL-DISPATCH",
       acceptedQuantity: 5,
@@ -751,11 +751,11 @@ describe("company central and inter-property inventory transfers", () => {
     expect(received.ok).toBe(true);
     if (!received.ok) return;
     expect(received.transfer).toMatchObject({ status: "completed_with_discrepancy", receivedQuantity: 20, damagedQuantity: 5, inTransitQuantity: 0 });
-    const target = received.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const target = received.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
     expect(target.onHand).toBe(73);
     expect(target.damaged).toBe(5);
-    expect(received.state.nodes[1].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(48);
-    expect(received.state.nodes[2].inventory.movements.filter((movement) => movement.referenceId === created.transfer.id)).toHaveLength(2);
+    expect(received.state.nodes.find((node) => node.id === "property-a")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(48);
+    expect(received.state.nodes.find((node) => node.id === "property-b")!.inventory.movements.filter((movement) => movement.referenceId === created.transfer.id)).toHaveLength(2);
   });
 
   it("supports property-to-property transfers and blocks mismatched shared catalogue units", () => {
