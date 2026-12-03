@@ -139,6 +139,7 @@ export function buildPublicBookingConversion(input: {
     folioBalance: 0,
     identityReviewed: false,
     ...(rateSnapshot ? { selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot } : {}),
+    ...(request.quoteSnapshot ? { publicQuoteSnapshot: { ...request.quoteSnapshot } } : {}),
     events: [{ id: "EV-" + request.id, at, action: "Public website request converted to an inquiry reservation — no confirmation or payment recorded" }],
   };
   const folio = createEmptyFolioForReservation({
