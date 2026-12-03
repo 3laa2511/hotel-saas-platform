@@ -253,7 +253,7 @@ function StayOperationsPage() {
         roomStates,
         roomTypes: roomTypes.map((item) => ({ id: item.id, maxOccupancy: item.maxCapacity, baseOccupancy: item.baseCapacity })),
         ratePlans,
-        chargePolicy: propertyChargePolicy,
+        chargePolicy: propertyChargePolicy ?? null,
       });
       if (!conversion.ok) {
         const messages: Record<typeof conversion.reason, [string, string]> = {
@@ -290,13 +290,10 @@ function StayOperationsPage() {
       setGuestProfileId(""); setError(ar ? "ملف النزيل المختار لا يتبع العقار الحالي؛ اختر ملفًا آخر أو أدخل البيانات يدويًا." : "The selected guest profile does not belong to the active property; choose another profile or enter the guest manually."); return;
     }
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !resolvedPayerName) return;
-    if (selectedPublicRequest && selectedPublicRequest.status !== "ready") { setError(ar ? "لازم الطلب يكون في حالة جاهز بعد المراجعة قبل إنشاء الحجز." : "The request must be marked ready after review before a reservation can be created."); return; }
-    if (selectedPublicRequest && reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id)) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
-    if (!canReserveStayRooms({ roomIds: availableSelection, roomTypeId, guestCount: Number(guestCount), roomStates })) { setError(ar ? "تغيرت جاهزية الوحدات أو سعتها الإجمالية غير كافية أو توجد سجلات مخزون مكررة؛ أعد فحص الإتاحة." : "Room readiness changed, aggregate capacity is insufficient, or inventory records are duplicated; recheck availability."); setAvailableSelection([]); return; }
+     if (!canReserveStayRooms({ roomIds: availableSelection, roomTypeId, guestCount: Number(guestCount), roomStates })) { setError(ar ? "تغيرت جاهزية الوحدات أو سعتها الإجمالية غير كافية أو توجد سجلات مخزون مكررة؛ أعد فحص الإتاحة." : "Room readiness changed, aggregate capacity is insufficient, or inventory records are duplicated; recheck availability."); setAvailableSelection([]); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
-    const requestedRoom = selectedPublicRequest?.rooms?.[0];
-    const effectivePlanId = selectedRatePlanId || requestedPublicPlanId;
+     const effectivePlanId = selectedRatePlanId || requestedPublicPlanId;
     const effectivePlan = matchingRatePlans.find((plan) => plan.id === effectivePlanId);
     const roomType = roomTypes.find((item) => item.id === roomTypeId);
     const rateSnapshot = effectivePlan && roomType
@@ -310,10 +307,9 @@ function StayOperationsPage() {
     const next: StayReservation = {
       id, folioId: "FOL-" + id, guestName: guestName.trim(), phone: phone.trim(), guestCount: Number(guestCount),
       ...(guestProfileId ? { guestProfileId } : {}), ...(guestEmail.trim() ? { guestEmail: guestEmail.trim() } : {}),
-      adults: selectedPublicRequest?.rooms?.[0]?.adults ?? Number(guestCount), children: selectedPublicRequest?.rooms?.[0]?.children ?? 0, roomTypeId, roomIds: availableSelection,
+      adults: Number(guestCount), children: 0, roomTypeId, roomIds: availableSelection,
       arrival, departure, source, status, payerKind, payerName: resolvedPayerName,
-      ...(selectedPublicRequest ? { sourceRequestId: selectedPublicRequest.id, guestEmail: selectedPublicRequest.email } : {}),
-      selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot,
+       selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot,
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
       ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
@@ -322,8 +318,7 @@ function StayOperationsPage() {
     setFolios((items) => items.some((folio) => folio.propertyId === propertyId && folio.reservationId === id)
       ? items
       : [createEmptyFolioForReservation({ propertyId, currency: property?.currency ?? "", reservationId: id, guestName: next.guestName, arrival, departure }), ...items]);
-    if (selectedPublicRequest) updateRequestStatus(selectedPublicRequest.id, "converted");
-    setSelectedPublicRequestId(null);
+     setSelectedPublicRequestId(null);
     setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
     setGuestName(""); setGuestProfileId(""); setPhone(""); setGuestEmail(""); setPayerName(""); setAvailableSelection([]); setSelectedRatePlanId("");
   };
