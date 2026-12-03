@@ -4,7 +4,7 @@ import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
 export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
 /** Generates a collision-free event identifier within one folio preview record. */
-function createFolioEventId(folio: Pick<FolioRecord, "events">): string {
+export function createFolioEventId(folio: Pick<FolioRecord, "events">): string {
  const existing = new Set(folio.events.map((event) => event.id));
  let sequence = folio.events.length + 1;
  let candidate = "FE-" + sequence;

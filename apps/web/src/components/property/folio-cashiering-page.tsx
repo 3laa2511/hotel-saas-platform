@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -72,7 +72,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const quotedRoomNights = linkedReservation?.rateSnapshot?.nightlyRates ?? [];
   const text = (value: { ar: string; en: string }) => value[locale];
   const addEvent = (action: string, reason?: string) => {
-    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, events: [...item.events, { id: "FE-" + (item.events.length + 1), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
+    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, events: [...item.events, { id: createFolioEventId(item), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
   };
   const updatePayments = (fn: (items: FolioPayment[]) => FolioPayment[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, payments: fn(item.payments) } : item));
   const updateCharges = (fn: (items: FolioCharge[]) => FolioCharge[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: fn(item.charges) } : item));
@@ -165,7 +165,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
       };
       setMessageState(messages[reason ?? ""] ?? (ar ? "تعذر ترحيل ليلة الإقامة." : "Unable to post this room night."), "error"); return;
     }
-    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, ...charges], events: [...item.events, { id: "FE-" + (item.events.length + 1), at: new Date().toISOString(), action: "Room-night charges posted from captured reservation quote — local preview", reason: roomNightDate }] } : item));
+    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, ...charges], events: [...item.events, { id: createFolioEventId(item), at: new Date().toISOString(), action: "Room-night charges posted from captured reservation quote — local preview", reason: roomNightDate }] } : item));
     setMessageState(ar ? "تمت إضافة " + charges.length + " بند إقامة للمعاينة المحلية." : charges.length + " room-night charge(s) added to local preview.", "success");
   };
   const postGuestServicePreview = () => {
@@ -183,7 +183,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
       };
       setMessageState(errors[result.reason] ?? (ar ? "تعذر ترحيل الخدمة." : "Unable to post service charge."), "error"); return;
     }
-    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, result.charge], events: [...item.events, { id: "FE-" + (item.events.length + 1), at: new Date().toISOString(), action: "Fulfilled guest service charge posted — local preview", reason: selectedServiceRequest.id }] } : item));
+    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, result.charge], events: [...item.events, { id: createFolioEventId(item), at: new Date().toISOString(), action: "Fulfilled guest service charge posted — local preview", reason: selectedServiceRequest.id }] } : item));
     setServicePrice(""); setServicePriceApproved(false);
     setMessageState(ar ? "تم ترحيل الخدمة المكتملة للمعاينة المحلية." : "Completed service charge added to local preview.", "success");
   };
