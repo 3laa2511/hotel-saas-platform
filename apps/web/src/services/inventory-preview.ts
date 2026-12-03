@@ -36,6 +36,7 @@ export interface InventoryBalance {
 export interface InventoryMovement {
   referenceId?: string;
   sourceType?: "department_issue" | "warehouse_transfer";
+  adjustmentDelta?: number;
   id: string;
   type: InventoryMovementType;
   itemId: string;
@@ -964,7 +965,7 @@ export function reviewInventoryStockCount(
   if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
   const movement: InventoryMovement = {
     id: `IM-${state.movements.length + 1}`, referenceId: count.id,
-    type: "count_adjustment", itemId: count.itemId, locationId: count.locationId,
+    type: "count_adjustment", adjustmentDelta: count.variance, itemId: count.itemId, locationId: count.locationId,
     quantity: Math.abs(count.variance), baseQuantity: Math.abs(count.variance),
     unit: count.unit, baseUnit: count.unit, actorEmployeeId: input.reviewerEmployeeId.trim(),
     occurredAt: reviewedAt, reason: `Approved stock count variance: ${count.reason}`, stockState: "available",
