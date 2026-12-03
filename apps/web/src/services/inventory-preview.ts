@@ -928,7 +928,7 @@ export function submitInventoryStockCount(
   const count: InventoryStockCount = {
     id: `SC-${state.stockCounts.length + 1}`, propertyId: state.propertyId,
     itemId: item.id, locationId: location.id, expectedQuantity: expected,
-    countedQuantity: countedBase, variance, unit, counterEmployeeId: input.counterEmployeeId.trim(),
+    countedQuantity: countedBase, variance, unit: item.baseUnit, counterEmployeeId: input.counterEmployeeId.trim(),
     countedAt: input.countedAt ?? new Date().toISOString(), reason: input.reason.trim(), status: "submitted",
   };
   return { ok: true, count, state: { ...state, stockCounts: [count, ...state.stockCounts] } };
