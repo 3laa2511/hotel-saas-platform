@@ -264,6 +264,9 @@ function StayOperationsPage() {
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
     };
     setReservations((items) => [next, ...items]);
+    setFolios((items) => items.some((folio) => folio.propertyId === propertyId && folio.reservationId === id)
+      ? items
+      : [createEmptyFolioForReservation({ propertyId, currency: property?.currency ?? "", reservationId: id, guestName: next.guestName, arrival, departure }), ...items]);
     if (selectedPublicRequest) updateRequestStatus(selectedPublicRequest.id, "converted");
     setSelectedPublicRequestId(null);
     setSelectedId(id); setShowCreate(false); setNotice(ar ? "تم إنشاء سجل حجز تجريبي محلي؛ لم يتم حفظه على الخادم." : "Sample reservation record created locally; nothing was saved to a server.");
