@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtures/group-reservation";
+import { buildGroupReservationDraft, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
@@ -108,5 +108,33 @@ describe("group reservation draft", () => {
     const result = buildGroupReservationDraft(source);
     expect(result.ok).toBe(true);
     expect(source.rooms[0]!.assignedGuests).toEqual(original);
+  });
+});
+
+describe("group reservation review fingerprint", () => {
+  it("stays stable for unchanged review inputs and changes when source data changes", () => {
+    const source = {
+      propertyId: "property-1",
+      arrival: "2026-12-10",
+      departure: "2026-12-12",
+      roomStates: [{ id: "R-101", occupancy: "vacant" }],
+      reservations: [],
+      ratePlans: [{ id: "RATE-A", version: 1 }],
+      rooms: [{ roomTypeId: "STD", adults: 2, children: 0 }],
+    };
+    const first = createGroupReservationReviewFingerprint(source);
+    expect(createGroupReservationReviewFingerprint(source)).toBe(first);
+    expect(createGroupReservationReviewFingerprint({
+      ...source,
+      roomStates: [{ id: "R-101", occupancy: "occupied" }],
+    })).not.toBe(first);
+    expect(createGroupReservationReviewFingerprint({
+      ...source,
+      ratePlans: [{ id: "RATE-A", version: 2 }],
+    })).not.toBe(first);
+    expect(createGroupReservationReviewFingerprint({
+      ...source,
+      departure: "2026-12-13",
+    })).not.toBe(first);
   });
 });
