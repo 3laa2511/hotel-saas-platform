@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -274,5 +274,131 @@ describe("inventory storage locations", () => {
       .toMatchObject({ ok: false, error: "invalid_location_parent" });
     expect(createInventorySubStore(state, { name: { ar: "مخزن فرعي", en: "Nested store" }, parentId: "LOC-HK" }))
       .toMatchObject({ ok: false, error: "invalid_location_parent" });
+  });
+});
+
+
+describe("departmental issue request lifecycle", () => {
+  const requestInput = {
+    department: "Housekeeping",
+    itemId: "ITM-HSK-002",
+    locationId: "LOC-HK",
+    quantity: 2,
+    unitCode: "can-5l",
+    requesterEmployeeId: "EMP-HK-01",
+    purpose: "Weekly room cleaning supplies",
+    createdAt: "2026-12-03T08:00:00.000Z",
+  };
+
+  it("creates a request without reserving or reducing stock", () => {
+    const state = createInventoryPreview(propertyId);
+    const before = state.balances.find((row) => row.itemId === requestInput.itemId && row.locationId === requestInput.locationId)!;
+    const result = createDepartmentIssueRequest(state, requestInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.request).toMatchObject({
+      status: "pending_approval", requesterEmployeeId: "EMP-HK-01",
+      quantity: 2, unit: "can-5l", baseQuantity: 10, baseUnit: "litre",
+    });
+    expect(result.state.balances).toEqual(state.balances);
+    expect(result.state.movements).toHaveLength(0);
+    expect(availableQuantity(result.state.balances.find((row) => row.itemId === requestInput.itemId && row.locationId === requestInput.locationId)!)).toBe(11);
+    expect(before.onHand).toBe(12);
+  });
+
+  it("requires an independent authorized approver and a pending request", () => {
+    const created = createDepartmentIssueRequest(createInventoryPreview(propertyId), requestInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(reviewDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-HK-01", actorRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "self_approval" });
+    expect(reviewDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "frontDesk", decision: "approve",
+    })).toMatchObject({ ok: false, error: "unauthorized_approver" });
+    const approved = reviewDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    expect(approved.request).toMatchObject({ status: "approved", approverEmployeeId: "EMP-MGR-01" });
+    expect(reviewDepartmentIssueRequest(approved.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-02", actorRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+  });
+
+  it("fulfills only approved requests, records the issuer and links the issue movement", () => {
+    const created = createDepartmentIssueRequest(createInventoryPreview(propertyId), requestInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(fulfillDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-STORE-01",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+    const approved = reviewDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    expect(fulfillDepartmentIssueRequest(approved.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-HK-01",
+    })).toMatchObject({ ok: false, error: "self_fulfillment" });
+    expect(fulfillDepartmentIssueRequest(approved.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-MGR-01",
+    })).toMatchObject({ ok: false, error: "approver_must_differ" });
+    const fulfilled = fulfillDepartmentIssueRequest(approved.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-STORE-01", fulfilledAt: "2026-12-03T10:00:00.000Z",
+    });
+    expect(fulfilled.ok).toBe(true);
+    if (!fulfilled.ok) return;
+    expect(fulfilled.request).toMatchObject({
+      status: "fulfilled", requesterEmployeeId: "EMP-HK-01",
+      approverEmployeeId: "EMP-MGR-01", issuerEmployeeId: "EMP-STORE-01",
+    });
+    const movement = fulfilled.state.movements.find((row) => row.id === fulfilled.request.movementId);
+    expect(movement).toMatchObject({
+      type: "issue", referenceId: created.request.id,
+      actorEmployeeId: "EMP-STORE-01", quantity: 2, unit: "can-5l", baseQuantity: 10,
+    });
+    expect(fulfillDepartmentIssueRequest(fulfilled.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-STORE-02",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+  });
+
+  it("rejects a request when stock becomes insufficient before fulfillment", () => {
+    const state = createInventoryPreview(propertyId);
+    const created = createDepartmentIssueRequest(state, { ...requestInput, quantity: 3, unitCode: "can-5l" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const approved = reviewDepartmentIssueRequest(created.state, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    const depleted = postInventoryMovement(approved.state, {
+      type: "issue", itemId: requestInput.itemId, locationId: requestInput.locationId,
+      quantity: 11, unitCode: "litre", actorEmployeeId: "EMP-STORE-02", reason: "Other authorized issue",
+    });
+    expect(depleted.ok).toBe(true);
+    if (!depleted.ok) return;
+    expect(fulfillDepartmentIssueRequest(depleted.state, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-STORE-01",
+    })).toMatchObject({ ok: false, error: "insufficient_stock" });
+  });
+
+  it("rejects missing or foreign request references and incomplete request data", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(createDepartmentIssueRequest(state, { ...requestInput, department: " " })).toMatchObject({ ok: false, error: "missing_department" });
+    expect(createDepartmentIssueRequest(state, { ...requestInput, purpose: " " })).toMatchObject({ ok: false, error: "missing_purpose" });
+    expect(createDepartmentIssueRequest(state, { ...requestInput, requesterEmployeeId: " " })).toMatchObject({ ok: false, error: "missing_actor" });
+    const created = createDepartmentIssueRequest(state, requestInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(reviewDepartmentIssueRequest(created.state, {
+      requestId: "missing", actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "request_not_found" });
+    const foreign = { ...created.state, issueRequests: created.state.issueRequests.map((request) => ({ ...request, propertyId: "other-property" })) };
+    expect(reviewDepartmentIssueRequest(foreign, {
+      requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "scope_mismatch" });
   });
 });
