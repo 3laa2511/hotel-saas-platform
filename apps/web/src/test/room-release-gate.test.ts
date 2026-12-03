@@ -34,7 +34,6 @@ describe("room release readiness gate", () => {
       ...housekeeping.tasks.find((task) => task.roomId === "A001")!,
       id: "HK-A001-OLDER",
       status: "inProgress" as const,
-      dnd: false,
       events: [{ id: "E1", at: "2026-11-30T08:00:00.000Z", actor: "Attendant", action: "Started earlier task" }],
     };
     const newerPassed = {
@@ -84,24 +83,34 @@ describe("room release readiness gate", () => {
     expect(released.blockers).toEqual([]);
   });
 
-  it("preserves an explicit guest DND flag after the service task is passed", () => {
+  it("keeps guest DND independent from housekeeping task lifecycle", () => {
     const housekeeping = createHousekeepingFixture();
     const maintenance = createMaintenanceFixture();
     const room = sampleRooms.find((item) => item.id === "A001")!;
     const task = {
       ...housekeeping.tasks.find((item) => item.roomId === "A001")!,
-      id: "HK-A001-EXPLICIT-DND",
+      id: "HK-A001-PASSED-WITH-DND",
       status: "passed" as const,
-      dnd: true,
     };
-    const result = evaluateSampleRoomReadiness({
+    const blocked = evaluateSampleRoomReadiness({
       room,
       verificationRound: initialVerificationRound,
       housekeepingTasks: [task],
       maintenanceOrders: maintenance.orders,
+      doNotDisturbRoomIds: ["A001"],
     });
-    expect(result.releasable).toBe(false);
-    expect(result.blockers).toContain("do_not_disturb_active");
+    expect(blocked.releasable).toBe(false);
+    expect(blocked.blockers).toContain("do_not_disturb_active");
+
+    const cleared = evaluateSampleRoomReadiness({
+      room,
+      verificationRound: initialVerificationRound,
+      housekeepingTasks: [task],
+      maintenanceOrders: maintenance.orders,
+      doNotDisturbRoomIds: [],
+    });
+    expect(cleared.releasable).toBe(true);
+    expect(cleared.blockers).toEqual([]);
   });
 
   it("does not treat a room outside the verification round as inventory-approved by default", () => {
