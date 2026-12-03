@@ -278,6 +278,7 @@ export function planGroupRoomAllocation(input: {
   reservations: readonly StayReservation[];
   roomStates: readonly StayRoomState[];
   roomTypes: readonly { id: string; maxOccupancy: number }[];
+  asOf?: string;
 }): GroupRoomAllocationResult {
   if (input.rooms.length === 0) return { ok: false, reason: "emptyGroup" };
   if (countNights(input.arrival, input.departure) < 1) return { ok: false, reason: "invalidDates" };
@@ -292,7 +293,8 @@ export function planGroupRoomAllocation(input: {
   for (const { requested, requestIndex } of orderedRequests) {
     const type = input.roomTypes.find((item) => item.id === requested.roomTypeId);
     const guestCount = requested.adults + requested.children;
-    if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children)
+    if (!type || !Number.isSafeInteger(type.maxOccupancy) || type.maxOccupancy < 1
+      || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children)
       || requested.adults < 1 || requested.children < 0 || guestCount > type.maxOccupancy) {
       return { ok: false, reason: "invalidGuests" };
     }
@@ -303,8 +305,9 @@ export function planGroupRoomAllocation(input: {
       departure: input.departure,
       count: input.roomStates.length,
       reservations: input.reservations,
+      asOf: input.asOf,
       roomStates: input.roomStates.filter((candidate) =>
-        !allocatedRoomIds.has(candidate.id) && candidate.capacity >= guestCount,
+        !allocatedRoomIds.has(candidate.id) && Number.isSafeInteger(candidate.capacity) && candidate.capacity >= guestCount,
       ),
     })[0];
 
@@ -340,9 +343,15 @@ export function findAvailableStayRooms(input: {
   roomTypeId: string; arrival: string; departure: string; count: number; minCapacity?: number;
   reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string; asOf?: string;
 }): StayRoomState[] {
-  if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
+  if (countNights(input.arrival, input.departure) < 1 || !Number.isSafeInteger(input.count) || input.count < 1
+    || !Number.isSafeInteger(input.minCapacity ?? 1) || (input.minCapacity ?? 1) < 1) return [];
   const asOf = input.asOf ?? new Date().toISOString();
+  const roomIdCounts = new Map<string, number>();
+  for (const room of input.roomStates) {
+    if (room.id.trim()) roomIdCounts.set(room.id, (roomIdCounts.get(room.id) ?? 0) + 1);
+  }
   return input.roomStates.filter((room) => {
+    if (!room.id.trim() || roomIdCounts.get(room.id) !== 1 || !Number.isSafeInteger(room.capacity) || room.capacity < 1) return false;
     if (room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
     if (room.capacity < (input.minCapacity ?? 1) || room.roomTypeId !== input.roomTypeId) return false;
     return !input.reservations.some((reservation) =>
