@@ -192,9 +192,21 @@ export function buildRoomMoveAssignmentHistory(input: {
     }
   }
 
-  const activeAtNight = (period: RoomAssignmentPeriod) =>
-    period.fromDate <= effectiveNight && (!period.toDate || effectiveNight < period.toDate);
-  const activeAssignments = history.filter(activeAtNight);
+  const activeAtNight = (period: RoomAssignmentPeriod, night: string) =>
+    period.fromDate <= night && (!period.toDate || night < period.toDate);
+
+  // Validate every historical night before the move, not just the move date.
+  // Otherwise a malformed gap could be accepted now and only discovered at checkout.
+  const arrivalTime = Date.parse(arrival + "T00:00:00Z");
+  const effectiveTime = Date.parse(effectiveNight + "T00:00:00Z");
+  for (let nightTime = arrivalTime; nightTime < effectiveTime; nightTime += 86_400_000) {
+    const night = new Date(nightTime).toISOString().slice(0, 10);
+    const assignments = history.filter((period) => activeAtNight(period, night));
+    const roomIds = new Set(assignments.map((period) => period.physicalUnitId));
+    if (assignments.length !== assignedRoomIds.length || roomIds.size !== assignedRoomIds.length) return null;
+  }
+
+  const activeAssignments = history.filter((period) => activeAtNight(period, effectiveNight));
   const activeRoomIds = new Set(activeAssignments.map((period) => period.physicalUnitId));
   if (activeAssignments.length !== activeRoomIds.size
     || activeRoomIds.size !== assignedRoomIds.length
