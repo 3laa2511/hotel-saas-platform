@@ -1,0 +1,210 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Package, ShieldCheck, Warehouse } from "lucide-react";
+import { PageHeader } from "@/components/common/page-header";
+import { PermissionDenied } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+
+const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
+
+export function InventoryPage() {
+  const { locale } = usePreferences();
+  const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
+  const { staff, activeEmployeeId } = useStaffWorkPreview();
+  const ar = locale === "ar";
+  const [state, setState] = useState<InventoryPreviewState>(() => createInventoryPreview(propertyId));
+  const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
+  const [itemId, setItemId] = useState("ITM-HSK-002");
+  const [locationId, setLocationId] = useState("LOC-MAIN");
+  const [quantity, setQuantity] = useState("1");
+  const [reason, setReason] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => setState(createInventoryPreview(propertyId)), [propertyId]);
+
+  const actor = staff.find((employee) =>
+    employee.employeeId === activeEmployeeId &&
+    employee.propertyId === propertyId &&
+    employee.employmentStatus === "active" &&
+    employee.accountStatus === "active"
+  );
+  const manager = MANAGER_ROLES.includes(previewRole);
+  const allowed = workspace === "property" && canAccess("inventory");
+  const items = state.items;
+  const locations = state.locations;
+  const itemName = (id: string) => {
+    const item = items.find((candidate) => candidate.id === id);
+    return item ? item.name[ar ? "ar" : "en"] : id;
+  };
+  const locationName = (id: string) => {
+    const location = locations.find((candidate) => candidate.id === id);
+    return location ? location.name[ar ? "ar" : "en"] : id;
+  };
+  const balances = useMemo(() => state.balances.map((balance) => ({
+    ...balance,
+    item: items.find((item) => item.id === balance.itemId),
+    location: locations.find((location) => location.id === balance.locationId),
+    available: availableQuantity(balance),
+  })), [state.balances, items, locations]);
+  const totalOnHand = state.balances.reduce((sum, balance) => sum + balance.onHand, 0);
+  const totalAvailable = balances.reduce((sum, balance) => sum + balance.available, 0);
+  const movementCount = state.movements.length;
+
+  if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
+
+  const submitMovement = () => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
+      return;
+    }
+    const parsedQuantity = Number(quantity);
+    const result = postInventoryMovement(state, {
+      type: movementType,
+      itemId,
+      locationId,
+      quantity: parsedQuantity,
+      actorEmployeeId: actor.employeeId,
+      reason,
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        invalid_quantity: { ar: "الكمية لازم تكون رقمًا صحيحًا موجبًا.", en: "Quantity must be a positive whole number." },
+        missing_reason: { ar: "اكتب سبب الحركة.", en: "Enter a movement reason." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+        unknown_location: { ar: "موقع التخزين غير موجود.", en: "Storage location not found." },
+        scope_mismatch: { ar: "الصنف أو الموقع خارج نطاق العقار.", en: "Item or location is outside this property's scope." },
+        missing_balance: { ar: "لا يوجد رصيد لهذا الصنف في الموقع المحدد.", en: "No balance exists for this item at the selected location." },
+        insufficient_stock: { ar: "الرصيد المتاح لا يكفي بعد استبعاد المحجوز والتالف والمعزول.", en: "Available stock is insufficient after reservations, damaged and quarantined quantities." },
+      };
+      setNotice(errors[result.error][ar ? "ar" : "en"]);
+      return;
+    }
+    setState(result.state);
+    setReason("");
+    setQuantity("1");
+    setNotice(ar ? "تم تسجيل الحركة في المعاينة المحلية فقط." : "Movement recorded in local preview only.");
+  };
+
+  return (
+    <main className="space-y-5">
+      <PageHeader
+        crumb={ar ? "سلسلة الإمداد" : "Supply chain"}
+        title={ar ? "المخازن وحركة الأصناف" : "Stores & Inventory"}
+        subtitle={ar ? "أرصدة العقار ومواقعه، سجل حركات الاستلام والصرف، مع فصل الرصيد المتاح عن المحجوز والتالف." : "Property stock balances and locations, receipt and issue ledger, with available stock separated from reserved and damaged quantities."}
+        meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>}
+      />
+      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">
+        {ar
+          ? "هذه بيانات توضيحية محلية وليست أرصدة حقيقية. الحركات لا تُحفظ على الخادم ولا تُنشئ قيودًا محاسبية أو أوامر شراء. طريقة تقييم المخزون وحدود الاعتماد لم تُحدد بعد."
+          : "These are illustrative local records, not real stock balances. Movements are not persisted to a server and do not create accounting entries or purchase orders. Inventory valuation and approval thresholds remain undecided."}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Metric icon={Warehouse} label={ar ? "مواقع التخزين" : "Storage locations"} value={locations.length} />
+        <Metric icon={Boxes} label={ar ? "إجمالي الوحدات الفعلية" : "Total on-hand units"} value={totalOnHand} />
+        <Metric icon={Package} label={ar ? "الوحدات المتاحة" : "Available units"} value={totalAvailable} />
+      </div>
+      <Tabs defaultValue="balances" dir={ar ? "rtl" : "ltr"}>
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="balances">{ar ? "الأرصدة" : "Balances"}</TabsTrigger>
+          <TabsTrigger value="catalogue">{ar ? "كتالوج الأصناف" : "Item catalogue"}</TabsTrigger>
+          <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
+          {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="balances" className="space-y-3">
+          <div className="grid gap-3 lg:grid-cols-2">
+            {balances.map((balance) => (
+              <article key={balance.itemId + balance.locationId} className="rounded-lg border p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><p className="font-semibold">{itemName(balance.itemId)}</p><p className="text-xs text-muted-foreground">{balance.item?.sku} · {locationName(balance.locationId)}</p></div>
+                  <Badge variant="outline">{balance.item?.baseUnit}</Badge>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <StockValue label={ar ? "فعلي" : "On hand"} value={balance.onHand} />
+                  <StockValue label={ar ? "متاح" : "Available"} value={balance.available} />
+                  <StockValue label={ar ? "محجوز" : "Reserved"} value={balance.reserved} />
+                  <StockValue label={ar ? "مستبعد" : "Quarantined / damaged"} value={balance.quarantined + balance.damaged} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </TabsContent>
+        <TabsContent value="catalogue" className="space-y-2">
+          {items.map((item) => (
+            <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <div><p className="font-semibold">{item.name[ar ? "ar" : "en"]}</p><p className="text-xs text-muted-foreground">{item.sku} · {item.id}</p></div>
+              <div className="flex items-center gap-2"><Badge variant="outline">{item.category}</Badge><Badge variant="secondary">{item.baseUnit}</Badge></div>
+            </article>
+          ))}
+        </TabsContent>
+        <TabsContent value="movements" className="space-y-2">
+          {state.movements.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد حركات مسجلة في جلسة المعاينة الحالية." : "No movements have been recorded in this preview session."}</div>
+          ) : state.movements.map((movement) => (
+            <article key={movement.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="flex items-center gap-3">
+                <span className="rounded-md bg-muted p-2">{movement.type === "receipt" ? <ArrowDownToLine className="size-4" /> : <ArrowUpFromLine className="size-4" />}</span>
+                <div><p className="font-semibold">{movement.id} · {itemName(movement.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(movement.locationId)} · {movement.actorEmployeeId}</p><p className="text-xs text-muted-foreground">{movement.reason}</p></div>
+              </div>
+              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "receipt" ? "+" : "−"}{movement.baseQuantity} {movement.unit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : (ar ? "صرف" : "Issue")}</Badge></div>
+            </article>
+          ))}
+        </TabsContent>
+        {manager && <TabsContent value="new" className="space-y-4">
+          <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+            <Field label={ar ? "نوع الحركة" : "Movement type"}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={movementType} onChange={(event) => setMovementType(event.target.value as InventoryMovementType)}>
+                <option value="receipt">{ar ? "استلام" : "Receipt"}</option><option value="issue">{ar ? "صرف" : "Issue"}</option>
+              </select>
+            </Field>
+            <Field label={ar ? "الصنف" : "Item"}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => setItemId(event.target.value)}>
+                {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
+              </select>
+            </Field>
+            <Field label={ar ? "موقع التخزين" : "Storage location"}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+                {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+              </select>
+            </Field>
+            <Field label={ar ? "الكمية بوحدة الصنف الأساسية" : "Quantity in base unit"}>
+              <Input inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={ar ? "سبب الحركة / المرجع" : "Movement reason / reference"}>
+                <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "مثال: استلام توريد أو طلب قسم" : "e.g. supplier receipt or department request"} />
+              </Field>
+            </div>
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{actor ? (ar ? `المسجل: ${actor.name.ar}` : `Recorded by: ${actor.name.en}`) : (ar ? "لا توجد هوية موظف نشطة محددة؛ الحركة متوقفة." : "No active employee identity selected; posting is disabled.")}</p>
+              <Button onClick={submitMovement} disabled={!actor || !manager}>{ar ? "تسجيل الحركة" : "Post movement"}</Button>
+            </div>
+          </div>
+        </TabsContent>}
+      </Tabs>
+      {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
+      <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0" />
+        <p>{ar ? "كل تصحيح يجب أن يُسجل كحركة عكسية أو تعويضية، وليس بتعديل الرصيد مباشرة. هذه المعاينة لا تنفذ التحويلات بين المخازن أو الجرد والاعتماد حتى استكمال قواعدها وربطها بالخادم." : "Corrections must be recorded as linked reversal or compensating movements, never by overwriting balances. This preview does not yet execute transfers, stock counts or approvals; those require their own workflows and server integration."}</p>
+      </section>
+    </main>
+  );
+}
+
+function Metric({ icon: Icon, label, value }: { icon: typeof Warehouse; label: string; value: number }) {
+  return <article className="panel p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">{label}</p><Icon className="size-4" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value.toLocaleString()}</p></article>;
+}
+
+function StockValue({ label, value }: { label: string; value: number }) {
+  return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value.toLocaleString()}</p></div>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span>{children}</label>;
+}
