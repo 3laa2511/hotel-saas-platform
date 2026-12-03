@@ -113,6 +113,7 @@ function HousekeepingOperationsPage() {
     }
   };
   const createTask = () => {
+    if (!canManage) return;
     if (taskType !== "publicArea" && !roomOptions.some(([id]) => id === roomId)) { setNotice(ar ? "اختر وحدة إقامة موجودة من سجل العقار." : "Choose an existing accommodation unit from the property register."); return; }
     const next: HousekeepingTask = {
       id: "HK-26" + String(tasks.length + 6).padStart(3, "0"), ...(taskType === "publicArea" ? { area: roomId || "Public area" } : { roomId }),
