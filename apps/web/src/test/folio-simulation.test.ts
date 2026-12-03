@@ -3,7 +3,24 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { appendFolioReservationEvent, buildFolioPaymentDraft, createManualFolioChargeId, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildFolioPaymentDraft, createManualFolioChargeId, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation, replaceFolioRecord } from "@/services/folios";
+
+describe("folio record replacement", () => {
+ it("updates only the exact folio when another property reuses its local ID", () => {
+  const target = { ...sampleFolioRecords[0]!, id: "FOLIO-SHARED", propertyId: "PROP-A" };
+  const otherProperty = { ...sampleFolioRecords[1]!, id: "FOLIO-SHARED", propertyId: "PROP-B" };
+  const replacement = { ...target, guestName: "Updated guest" };
+  const result = replaceFolioRecord([target, otherProperty], target, replacement);
+  expect(result[0]).toBe(replacement);
+  expect(result[1]).toBe(otherProperty);
+  expect(result[1]?.guestName).toBe(otherProperty.guestName);
+ });
+ it("leaves the list unchanged when the selected folio is no longer present", () => {
+  const target = { ...sampleFolioRecords[0]!, id: "MISSING" };
+  const current = [sampleFolioRecords[0]!];
+  expect(replaceFolioRecord(current, target, { ...target, guestName: "Not applied" })).toBe(current);
+ });
+});
 
 describe("folio charge identifiers", () => {
  it("skips existing charge IDs when a folio contains gaps in its sequence", () => {
