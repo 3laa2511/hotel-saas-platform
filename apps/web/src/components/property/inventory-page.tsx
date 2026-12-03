@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -41,6 +41,9 @@ export function InventoryPage() {
   const [newLocationAr, setNewLocationAr] = useState("");
   const [newLocationEn, setNewLocationEn] = useState("");
   const [newLocationParent, setNewLocationParent] = useState("LOC-MAIN");
+  const [inspectionQuantity, setInspectionQuantity] = useState("1");
+  const [inspectionReason, setInspectionReason] = useState("");
+  const [inspectionDisposition, setInspectionDisposition] = useState<"release" | "mark_damaged">("release");
 
 
   const actor = staff.find((employee) =>
@@ -175,6 +178,44 @@ export function InventoryPage() {
     setNotice(ar ? "تمت إضافة المخزن الفرعي إلى المعاينة المحلية." : "Sub-store added to the local preview.");
   };
 
+  const submitInspection = () => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
+      return;
+    }
+    const result = inspectQuarantinedStock(state, {
+      itemId,
+      locationId,
+      quantity: Number(inspectionQuantity),
+      unitCode,
+      actorEmployeeId: actor.employeeId,
+      reason: inspectionReason,
+      disposition: inspectionDisposition,
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        invalid_quantity: { ar: "الكمية لازم تكون رقمًا موجبًا وصالحًا.", en: "Quantity must be a valid positive number." },
+        invalid_unit: { ar: "وحدة القياس غير معتمدة لهذا الصنف.", en: "Unit is not configured for this item." },
+        invalid_conversion: { ar: "معامل تحويل الوحدة غير صالح.", en: "Invalid unit conversion factor." },
+        missing_reason: { ar: "اكتب نتيجة الفحص أو سببه.", en: "Enter the inspection result or reason." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+        unknown_location: { ar: "موقع التخزين غير موجود.", en: "Storage location not found." },
+        scope_mismatch: { ar: "الصنف أو الموقع خارج نطاق العقار.", en: "Item or location is outside this property's scope." },
+        missing_balance: { ar: "لا يوجد رصيد للصنف في هذا الموقع.", en: "No balance exists for this item at this location." },
+        insufficient_stock: { ar: "الكمية أكبر من رصيد الحجر المتاح للفحص.", en: "Quantity exceeds quarantined stock available for inspection." },
+      };
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل نتيجة الفحص." : "Unable to record inspection result."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setInspectionReason("");
+    setInspectionQuantity("1");
+    setNotice(ar
+      ? (inspectionDisposition === "release" ? "تم الإفراج عن الكمية بعد الفحص وإتاحتها للصرف." : "تم تحويل الكمية غير الصالحة إلى رصيد تالف.")
+      : (inspectionDisposition === "release" ? "Inspected quantity released and made available." : "Inspected quantity moved to damaged stock."));
+  };
+
   return (
     <main className="space-y-5">
       <PageHeader
@@ -198,6 +239,7 @@ export function InventoryPage() {
           <TabsTrigger value="balances">{ar ? "الأرصدة" : "Balances"}</TabsTrigger>
           <TabsTrigger value="catalogue">{ar ? "كتالوج الأصناف" : "Item catalogue"}</TabsTrigger>
           <TabsTrigger value="locations">{ar ? "مواقع التخزين" : "Storage locations"}</TabsTrigger>
+          <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
           <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
           {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
         </TabsList>
@@ -270,6 +312,59 @@ export function InventoryPage() {
                 {location.parentId && <p className="mt-1 text-xs text-muted-foreground">{ar ? "يتبع: " : "Parent: "}{locationName(location.parentId)}</p>}
               </article>
             ))}
+          </div>
+        </TabsContent>
+        <TabsContent value="inspection" className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Metric icon={Warehouse} label={ar ? "بنود بها رصيد معزول" : "Quarantined item locations"} value={state.balances.filter((balance) => balance.quarantined > 0).length} />
+            <Metric icon={Package} label={ar ? "إجمالي الكميات المعزولة" : "Total quarantined base units"} value={state.balances.reduce((sum, balance) => sum + balance.quarantined, 0)} />
+            <Metric icon={ShieldCheck} label={ar ? "نتائج الفحص المسجلة" : "Recorded inspections"} value={state.movements.filter((movement) => movement.type === "inspection_release" || movement.type === "inspection_damage").length} />
+          </div>
+          <div className="rounded-lg border p-4">
+            <p className="mb-3 font-semibold">{ar ? "تسجيل نتيجة فحص مرتجع" : "Record returned-stock inspection"}</p>
+            <div className="mb-3 rounded-md bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">{ar ? "الأرصدة المعزولة حاليًا" : "Currently quarantined balances"}</p>
+              {state.balances.filter((balance) => balance.quarantined > 0).length === 0
+                ? <p className="mt-1 text-sm">{ar ? "لا توجد كميات معزولة للفحص." : "No quarantined quantities awaiting inspection."}</p>
+                : state.balances.filter((balance) => balance.quarantined > 0).map((balance) => {
+                    const stockItem = items.find((item) => item.id === balance.itemId);
+                    const stockLocation = locations.find((location) => location.id === balance.locationId);
+                    return <p key={balance.itemId + balance.locationId} className="mt-1 text-sm">{stockItem?.name[ar ? "ar" : "en"]} · {stockLocation?.name[ar ? "ar" : "en"]}: <strong>{balance.quarantined} {stockItem?.baseUnit}</strong></p>;
+                  })}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "الصنف" : "Item"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => { const nextItem = items.find((item) => item.id === event.target.value); setItemId(event.target.value); setUnitCode(nextItem?.baseUnit ?? ""); }}>
+                  {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "موقع التخزين" : "Storage location"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "وحدة الفحص" : "Inspection unit"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={unitCode} onChange={(event) => setUnitCode(event.target.value)}>
+                  {selectedItem?.units.map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.toBaseFactor} {selectedItem.baseUnit}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "الكمية المفحوصة" : "Inspected quantity"}>
+                <Input inputMode="decimal" value={inspectionQuantity} onChange={(event) => setInspectionQuantity(event.target.value)} />
+              </Field>
+              <Field label={ar ? "نتيجة الفحص" : "Inspection outcome"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={inspectionDisposition} onChange={(event) => setInspectionDisposition(event.target.value as "release" | "mark_damaged")}>
+                  <option value="release">{ar ? "سليم - إتاحة للصرف" : "Passed - release to available stock"}</option>
+                  <option value="mark_damaged">{ar ? "غير صالح - تحويل لتالف" : "Failed - move to damaged stock"}</option>
+                </select>
+              </Field>
+              <Field label={ar ? "ملاحظات الفحص / السبب" : "Inspection notes / reason"}>
+                <Input value={inspectionReason} onChange={(event) => setInspectionReason(event.target.value)} />
+              </Field>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{actor ? (ar ? `الفاحص: ${actor.name.ar}` : `Inspector: ${actor.name.en}`) : (ar ? "يلزم موظف نشط." : "An active employee is required.")}</p>
+              <Button onClick={submitInspection} disabled={!manager || !actor || !state.balances.some((balance) => balance.itemId === itemId && balance.locationId === locationId && balance.quarantined > 0)}>{ar ? "اعتماد نتيجة الفحص" : "Record inspection"}</Button>
+            </div>
           </div>
         </TabsContent>
         <TabsContent value="movements" className="space-y-2">
