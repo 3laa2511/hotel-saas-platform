@@ -352,13 +352,13 @@ export function InventoryPage() {
     setNotice(ar ? "تم إرسال التحويل وخصم الكمية من المتاح في المصدر. الكمية الآن في حالة «بالطريق»." : "Transfer dispatched; source availability reduced and quantity is now tracked in transit.");
   };
 
-  const receiveTransfer = () => {
-    if (!manager || !actor || !receiveTransferId) {
+  const receiveTransfer = (transferId: string) => {
+    if (!manager || !actor || !transferId) {
       setNotice(ar ? "اختر تحويلًا قيد النقل وحدد موظف استلام نشطًا." : "Select an in-transit transfer and an active receiving employee.");
       return;
     }
     const result = receiveInventoryTransfer(state, {
-      transferId: receiveTransferId,
+      transferId,
       receiverEmployeeId: actor.employeeId,
       acceptedQuantity: Number(receiveAccepted),
       damagedQuantity: Number(receiveDamaged),
@@ -652,7 +652,7 @@ export function InventoryPage() {
                     <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveDamaged : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDamaged(event.target.value); }} /></Field>
                     <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveMissing : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveMissing(event.target.value); }} /></Field>
                   </div>
-                  <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => { setReceiveTransferId(transfer.id); receiveTransfer(); }} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
+                  <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => receiveTransfer(transfer.id)} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
                 </div>}
                 {transfer.dispatchMovementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "حركة الإرسال: " : "Dispatch movement: "}{transfer.dispatchMovementId} · {ar ? "حركات الاستلام: " : "Receipt movements: "}{transfer.receiptMovementIds.join(", ") || "—"}</p>}
               </article>;
