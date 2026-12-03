@@ -117,7 +117,7 @@ function HousekeepingOperationsPage() {
     const next: HousekeepingTask = {
       id: "HK-26" + String(tasks.length + 6).padStart(3, "0"), ...(taskType === "publicArea" ? { area: roomId || "Public area" } : { roomId }),
       type: taskType, priority, status: assigneeEmployeeId ? "assigned" : "queued", ...(housekeepingStaff.find((employee) => employee.employeeId === assigneeEmployeeId) ? { assignedEmployeeId: assigneeEmployeeId, assignee: housekeepingStaff.find((employee) => employee.employeeId === assigneeEmployeeId)!.name[ar ? "ar" : "en"] } : {}),
-      inspectionRequired: taskType !== "publicArea", dnd: false, checklistVersion: "HK-CUSTOM-v1",
+      inspectionRequired: taskType !== "publicArea", checklistVersion: "HK-CUSTOM-v1",
       checklist: [{ id: "check-1", label: { ar: "تنفيذ متطلبات المهمة", en: "Complete task requirements" }, required: true, done: false }],
       notes: taskNote, events: [{ id: "E1", at: new Date().toISOString(), actor: "Sample Supervisor", action: "Task created — preview" }],
     };
