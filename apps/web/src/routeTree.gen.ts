@@ -231,6 +231,7 @@ export interface FileRoutesByTo {
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/inventory': typeof InventoryRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
@@ -263,6 +264,7 @@ export interface FileRoutesById {
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
   '/maintenance': typeof MaintenanceRoute
+  '/inventory': typeof InventoryRoute
   '/operations': typeof OperationsRoute
   '/reports': typeof ReportsRoute
   '/reservations': typeof ReservationsRoute
@@ -325,6 +327,7 @@ export interface FileRouteTypes {
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/inventory'
     | '/my-work'
     | '/operations'
     | '/platform-control'
@@ -356,6 +359,7 @@ export interface FileRouteTypes {
     | '/guest-services'
     | '/housekeeping'
     | '/maintenance'
+    | '/inventory'
     | '/operations'
     | '/reports'
     | '/reservations'
