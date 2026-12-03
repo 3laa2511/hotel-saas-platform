@@ -21,7 +21,7 @@ export function InventoryPage() {
   const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
   const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
   const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
-  const [itemId, setItemId] = useState("ITM-HSK-002");
+  const [itemId, setItemId] = useState("ITM-HSK-002");\n  const [unitCode, setUnitCode] = useState("litre");
   const [locationId, setLocationId] = useState("LOC-MAIN");
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
@@ -37,7 +37,7 @@ export function InventoryPage() {
   const manager = MANAGER_ROLES.includes(previewRole);
   const allowed = canAccess("inventory");
   const items = state.items;
-  const locations = state.locations;
+  const locations = state.locations;\n  const selectedItem = items.find((item) => item.id === itemId);
   const itemName = (id: string) => {
     const item = items.find((candidate) => candidate.id === id);
     return item ? item.name[ar ? "ar" : "en"] : id;
@@ -73,7 +73,7 @@ export function InventoryPage() {
     });
     if (!result.ok) {
       const errors: Record<string, { ar: string; en: string }> = {
-        invalid_quantity: { ar: "الكمية لازم تكون رقمًا صحيحًا موجبًا.", en: "Quantity must be a positive whole number." },
+        invalid_quantity: { ar: "الكمية لازم تكون رقمًا موجبًا وصالحًا.", en: "Quantity must be a valid positive number." },\n        invalid_unit: { ar: "وحدة القياس غير معتمدة لهذا الصنف.", en: "Unit is not configured for this item." },\n        invalid_conversion: { ar: "معامل تحويل الوحدة غير صالح؛ راجع إعدادات الصنف.", en: "Invalid unit conversion factor; review the item configuration." },
         missing_reason: { ar: "اكتب سبب الحركة.", en: "Enter a movement reason." },
         missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
         unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
@@ -137,7 +137,7 @@ export function InventoryPage() {
         <TabsContent value="catalogue" className="space-y-2">
           {items.map((item) => (
             <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-              <div><p className="font-semibold">{item.name[ar ? "ar" : "en"]}</p><p className="text-xs text-muted-foreground">{item.sku} · {item.id}</p></div>
+              <div><p className="font-semibold">{item.name[ar ? "ar" : "en"]}</p><p className="text-xs text-muted-foreground">{item.sku} · {item.id}</p><p className="mt-1 text-xs text-muted-foreground">{item.units.map((unit) => `${unit.name[ar ? "ar" : "en"]} = ${unit.toBaseFactor} ${item.baseUnit}`).join(" · ")}</p></div>
               <div className="flex items-center gap-2"><Badge variant="outline">{item.category}</Badge><Badge variant="secondary">{item.baseUnit}</Badge></div>
             </article>
           ))}
@@ -151,7 +151,7 @@ export function InventoryPage() {
                 <span className="rounded-md bg-muted p-2">{movement.type === "receipt" ? <ArrowDownToLine className="size-4" /> : <ArrowUpFromLine className="size-4" />}</span>
                 <div><p className="font-semibold">{movement.id} · {itemName(movement.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(movement.locationId)} · {movement.actorEmployeeId}</p><p className="text-xs text-muted-foreground">{movement.reason}</p></div>
               </div>
-              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "receipt" ? "+" : "−"}{movement.baseQuantity} {movement.unit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : (ar ? "صرف" : "Issue")}</Badge></div>
+              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "receipt" ? "+" : "−"}{movement.quantity} {movement.unit}</p><p className="text-xs text-muted-foreground">= {movement.baseQuantity} {movement.baseUnit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : (ar ? "صرف" : "Issue")}</Badge></div>
             </article>
           ))}
         </TabsContent>
