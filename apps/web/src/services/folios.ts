@@ -50,6 +50,17 @@ export function synchronizeFolioWithReservation(
   return changed ? next : folios;
 }
 
+/** Replaces only the exact selected folio record; folio IDs are not globally unique across properties. */
+export function replaceFolioRecord(folios: FolioRecord[], target: FolioRecord, replacement: FolioRecord): FolioRecord[] {
+  let changed = false;
+  const next = folios.map((folio) => {
+    if (folio !== target) return folio;
+    changed = true;
+    return replacement;
+  });
+  return changed ? next : folios;
+}
+
 /** Adds a reservation lifecycle audit event to its linked folio without changing charges or payments. */
 export function appendFolioReservationEvent(
   folios: FolioRecord[],
