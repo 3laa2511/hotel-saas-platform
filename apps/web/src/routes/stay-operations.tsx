@@ -329,7 +329,12 @@ function StayOperationsPage() {
       const totals = getFolioTotals(nextFolio);
       updateReservation(selected.id, {
         status: "checkedOut", folioBalance: totals.balanceDuePiasters, paymentState: getFolioPaymentState(nextFolio),
-      }, "Guest checked out; room-night charges posted and outstanding balance retained — departure cleaning queued");
+      }, "Guest checked out; room-night posting evaluated and outstanding balance retained — departure cleaning queued");
+      checkoutNote = posting.charges.length
+        ? (ar ? ` تم ترحيل ${posting.charges.length} ليلة من عرض السعر التاريخي.` : ` ${posting.charges.length} room night(s) posted from the captured quote.`)
+        : posting.skippedAlreadyPosted
+          ? (ar ? " كل ليالي الإقامة كانت مرحلة بالفعل؛ لم تتم إضافة رسوم مكررة." : " All room nights were already posted; no duplicate charges were added.")
+          : (ar ? " لم تكن هناك رسوم ليالٍ جديدة للترحيل." : " No new room-night charges needed posting.");
     } else {
       // Legacy sample stays without a captured quote keep their existing folio untouched.
       updateReservation(selected.id, { status: "checkedOut" }, "Guest checked out; existing folio balance retained; historical room-night quote unavailable");
@@ -339,7 +344,7 @@ function StayOperationsPage() {
     }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "vacant", housekeeping: "dirty" } : unit) }));
     setHousekeepingTasks((items) => [...items, ...buildDepartureCleaningTasks({ reservationId: selected.id, roomIds: selected.roomIds, existingTasks: items })]);
-    setNotice((ar ? "تمت محاكاة المغادرة. تم ترحيل الليالي غير المسجلة من السعر التاريخي، مع الاحتفاظ بأي رصيد مستحق." : "Checkout simulated. Unposted room nights were posted from the captured quote and any outstanding balance was retained.") + checkoutNote);
+    setNotice((ar ? "تمت محاكاة المغادرة. تم الاحتفاظ بأي رصيد مستحق وإضافة مهمة تنظيف للغرف المغادرة." : "Checkout simulated. Any outstanding balance was retained and departure cleaning was queued.") + checkoutNote);
     setError("");
   };
   const moveRoom = () => {
