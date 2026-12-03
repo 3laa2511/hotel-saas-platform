@@ -64,7 +64,7 @@ export function canApproveRound(round: VerificationRound, actor: string) {
  const hasDistinctAssignedParticipants = participants.every((participant) => participant.trim().length > 0) && new Set(participants).size === participants.length;
  const observationsAreSafeToReview = round.observations.every((observation) => {
   const item = catalogueItemById(observation.itemId);
-  return Boolean(item) && observation.outcome !== "unsafe" && observation.condition !== "potential_hazard" && observation.severity !== "critical" && (!observationNeedsFollowUp(observation, item!) || ["closed", "accepted_exception"].includes(observation.status));
+  return Boolean(item) && round.rooms.includes(observation.roomId) && validateObservation(observation, item!).length === 0 && observation.outcome !== "unsafe" && observation.condition !== "potential_hazard" && observation.severity !== "critical" && (!observationNeedsFollowUp(observation, item!) || ["closed", "accepted_exception"].includes(observation.status));
  });
  return round.status === "final_review" && hasDistinctAssignedParticipants && actor.trim().length > 0 && actor === round.approver && actor !== round.coordinator && actor !== round.verifier && actor !== round.reviewer && observationsAreSafeToReview;
 }
