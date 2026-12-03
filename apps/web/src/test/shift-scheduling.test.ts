@@ -99,6 +99,7 @@ describe("shift scheduling service", () => {
 
 describe("shift swap workflow", () => {
   const secondStaff: PropertyStaffMember = { ...staff, employeeId: "EMP-2", accountId: "ACC-2", email: "second@example.test" };
+  const managerStaff: PropertyStaffMember = { ...staff, employeeId: "EMP-MANAGER", accountId: "ACC-MANAGER", email: "manager@example.test" };
   const firstPublished = { ...assignment, status: "published" as const };
   const secondPublished: ShiftAssignment = { ...assignment, id: "ASG-2", employeeId: "EMP-2", workDate: "2026-12-03", status: "published" };
   const swapTemplates = [template];
@@ -121,19 +122,32 @@ describe("shift swap workflow", () => {
     if (typeof created === "string") throw new Error(created);
     const accepted = respondToShiftSwapRequest({ request: created, actorEmployeeId: "EMP-2", accept: true, occurredAt: "later" });
     if (typeof accepted === "string") throw new Error(accepted);
-    const result = reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff], managerPropertyId: "PROP-1", approve: true, reason: "Approved by manager", occurredAt: "final" });
+    const result = reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-1", actorEmployeeId: "EMP-MANAGER", approve: true, reason: "Approved by manager", occurredAt: "final" });
     expect(result).toMatchObject({ request: { status: "approved" } });
     if (typeof result === "object" && "assignments" in result) {
       expect(result.assignments.map((item) => item.employeeId)).toEqual(["EMP-2", "EMP-1"]);
     }
+  });
+  it("rejects self-approval by either employee and requires an active in-property manager identity", () => {
+    const created = createShiftSwapRequest({ requestId: "SW-INDEPENDENCE", requesterAssignment: firstPublished, targetAssignment: secondPublished, requesterStaff: staff, targetStaff: secondStaff, reason: "Swap", occurredAt: "now" });
+    if (typeof created === "string") throw new Error(created);
+    const accepted = respondToShiftSwapRequest({ request: created, actorEmployeeId: "EMP-2", accept: true, occurredAt: "later" });
+    if (typeof accepted === "string") throw new Error(accepted);
+    const input = { request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-1", approve: true, reason: "Reviewed", occurredAt: "final" };
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-1" })).toBe("actor_not_independent");
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-2" })).toBe("actor_not_independent");
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "" })).toBe("actor_not_independent");
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-UNKNOWN" })).toBe("employee_not_eligible");
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-MANAGER", staff: [staff, secondStaff, { ...managerStaff, employmentStatus: "ended" }] })).toBe("employee_not_eligible");
+    expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-MANAGER", staff: [staff, secondStaff, { ...managerStaff, propertyId: "PROP-2" }] })).toBe("employee_not_eligible");
   });
   it("does not change assignments when manager rejects or a different property reviews", () => {
     const created = createShiftSwapRequest({ requestId: "SW-1", requesterAssignment: firstPublished, targetAssignment: secondPublished, requesterStaff: staff, targetStaff: secondStaff, reason: "Swap", occurredAt: "now" });
     if (typeof created === "string") throw new Error(created);
     const accepted = respondToShiftSwapRequest({ request: created, actorEmployeeId: "EMP-2", accept: true, occurredAt: "later" });
     if (typeof accepted === "string") throw new Error(accepted);
-    expect(reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff], managerPropertyId: "PROP-2", approve: true, reason: "No", occurredAt: "final" })).toBe("scope_mismatch");
-    const rejected = reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff], managerPropertyId: "PROP-1", approve: false, reason: "Operational coverage", occurredAt: "final" });
+    expect(reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-2", actorEmployeeId: "EMP-MANAGER", approve: true, reason: "No", occurredAt: "final" })).toBe("scope_mismatch");
+    const rejected = reviewShiftSwapRequest({ request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-1", actorEmployeeId: "EMP-MANAGER", approve: false, reason: "Operational coverage", occurredAt: "final" });
     expect(rejected).toMatchObject({ request: { status: "rejected_by_manager" }, assignments: [firstPublished, secondPublished] });
   });
 });
