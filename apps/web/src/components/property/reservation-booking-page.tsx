@@ -48,7 +48,7 @@ export function ReservationBookingPage() {
   const { requests, updateRequestStatus } = useBookingRequestPreview();
   const propertyRequests = useMemo(() => listPropertyStayRequests(requests, propertyId), [requests, propertyId]);
   const { reservations, setReservations } = useStayOperationsPreview();
-  const { setFolios } = useFolioPreview();
+  const { folios, setFolios } = useFolioPreview();
   const [conversionErrors, setConversionErrors] = useState<Record<string, string>>({});
   const { getStructure } = usePropertyAccommodation();
   const accommodation = getStructure(propertyId);
@@ -61,6 +61,7 @@ export function ReservationBookingPage() {
     const result = buildPublicBookingConversion({
       request, propertyId, currency: property?.currency ?? "",
       reservations,
+      folios,
       roomStates: roomStates.filter((room) => !room.releaseBlocked),
       roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy, baseOccupancy: room.baseOccupancy })),
       ratePlans,
