@@ -106,7 +106,9 @@ function validNightCount(arrival: string, departure: string): number {
   return Math.round((Date.parse(departure + "T00:00:00Z") - Date.parse(arrival + "T00:00:00Z")) / 86_400_000);
 }
 function isValidDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z"));
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export const sampleRatePlan: RatePlanDraft = {
@@ -159,7 +161,7 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
   const lastNight = nights > 0 ? new Date(Date.parse(input.departure + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10) : input.departure;
   if (input.arrival < plan.validFrom || lastNight > plan.validTo) errors.push("outside_effective_dates");
   if (plan.status !== "published") errors.push("rate_plan_not_published");
-  if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0) errors.push("invalid_guest_count");
+  if (!Number.isSafeInteger(input.adults) || input.adults < 1 || !Number.isSafeInteger(input.children) || input.children < 0 || !Number.isSafeInteger(input.adults + input.children)) errors.push("invalid_guest_count");
   if (!Number.isInteger(input.baseOccupancy) || input.baseOccupancy < 1) errors.push("invalid_base_occupancy");
   for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
