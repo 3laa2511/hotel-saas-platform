@@ -110,7 +110,9 @@ describe("room release readiness gate", () => {
     const housekeeping = createHousekeepingFixture();
     const maintenance = createMaintenanceFixture();
     const room = sampleRooms.find((item) => item.id === "A001")!;
-    const similarlyNamedRoomOrder = { ...maintenance.orders[0]!, unitId: undefined, location: "A0010", status: "assigned" as const };
+    const legacyOrder = { ...maintenance.orders[0]! };
+    delete legacyOrder.unitId;
+    const similarlyNamedRoomOrder = { ...legacyOrder, location: "A0010", status: "assigned" as const };
     const exactLegacyRoomOrder = { ...similarlyNamedRoomOrder, location: " a001 " };
     const safe = evaluateSampleRoomReadiness({
       room, verificationRound: initialVerificationRound,
