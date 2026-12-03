@@ -13,6 +13,7 @@ export {
   createHousekeepingFixture,
   getHousekeepingStateForTaskStatus,
   getRoomHousekeepingStateFromTasks,
+  getOpenHousekeepingDefectCount,
   isHousekeepingDefectResolved,
   filterHousekeepingTasksForEmployee,
   HOUSEKEEPING_TRANSITIONS,

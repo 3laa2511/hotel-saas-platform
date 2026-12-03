@@ -160,6 +160,8 @@ describe("housekeeping task and inspection workflow", () => {
     expect(isHousekeepingDefectResolved(defect, [{ id: "WO-2", status: "closed" }])).toBe(false);
     expect(isHousekeepingDefectResolved(defect, [{ id: "WO-1", status: "closed" }])).toBe(true);
     expect(isHousekeepingDefectResolved({ status: "closed" }, [])).toBe(true);
+    expect(isHousekeepingDefectResolved({ status: "closed", workOrderId: "WO-1" }, [{ id: "WO-1", status: "inProgress" }])).toBe(false);
+    expect(isHousekeepingDefectResolved({ status: "closed", workOrderId: "WO-1" }, [{ id: "WO-1", status: "closed" }])).toBe(true);
     expect(isHousekeepingDefectResolved({ status: "reported" }, [])).toBe(false);
   });
 

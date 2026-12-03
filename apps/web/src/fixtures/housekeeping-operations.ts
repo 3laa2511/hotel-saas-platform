@@ -22,9 +22,11 @@ export function isHousekeepingDefectResolved(
   defect: Pick<HousekeepingDefect, "status" | "workOrderId">,
   maintenanceOrders: readonly { id: string; status: string }[],
 ): boolean {
-  if (defect.status === "closed") return true;
-  if (defect.status !== "referred" || !defect.workOrderId) return false;
-  return maintenanceOrders.some((order) => order.id === defect.workOrderId && order.status === "closed");
+  // A linked maintenance order is authoritative even if a stale defect flag says "closed".
+  if (defect.workOrderId) {
+    return maintenanceOrders.some((order) => order.id === defect.workOrderId && order.status === "closed");
+  }
+  return defect.status === "closed";
 }
 
 /** Counts unresolved defects using the linked maintenance outcome, not the stale referral label. */
