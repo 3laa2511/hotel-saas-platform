@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -679,3 +679,122 @@ describe("inventory stock count and variance approval", () => {
       ...recountInput, recountOfCountId: "missing-count",
     })).toMatchObject({ ok: false, error: "invalid_recount_reference" });
   });
+
+
+describe("company central and inter-property inventory transfers", () => {
+  const makePortfolio = () => createInventoryPortfolioState("company-demo", [
+    { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
+    { id: "property-a", type: "property_warehouse", inventory: createInventoryPreview("property-a") },
+    { id: "property-b", type: "property_warehouse", inventory: createInventoryPreview("property-b") },
+  ]);
+  const transferInput = {
+    sourceNodeId: "central", destinationNodeId: "property-b",
+    sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-MAIN",
+    itemSku: "HSK-002", quantity: 5, unitCode: "can-5l",
+    requesterEmployeeId: "EMP-CENTRAL-REQ", purpose: "Replenish property stock",
+    createdAt: "2026-12-04T08:00:00.000Z",
+  };
+
+  it("creates a company-scoped transfer request without changing either warehouse balance", () => {
+    const state = makePortfolio();
+    const sourceBefore = state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const destinationBefore = state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const result = createInventoryPortfolioTransfer(state, transferInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.transfer).toMatchObject({ id: "PTR-1", companyId: "company-demo", status: "pending_approval", baseQuantity: 25, sourceNodeId: "central", destinationNodeId: "property-b" });
+    expect(result.state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(sourceBefore);
+    expect(result.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(destinationBefore);
+  });
+
+  it("requires central approval and separates requester, approver, dispatcher and receiver", () => {
+    const created = createInventoryPortfolioTransfer(makePortfolio(), transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-PROP-MGR",
+      actorRole: "propertyManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "unauthorized_approver" });
+    expect(reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-CENTRAL-REQ",
+      actorRole: "companyOwner", decision: "approve",
+    })).toMatchObject({ ok: false, error: "self_approval" });
+    const reviewed = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-CENTRAL-APP",
+      actorRole: "headOfficeAdmin", decision: "approve",
+    });
+    expect(reviewed.ok).toBe(true);
+    if (!reviewed.ok) return;
+    expect(dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-CENTRAL-APP",
+    })).toMatchObject({ ok: false, error: "approver_must_differ" });
+    const dispatched = dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-CENTRAL-DISPATCH",
+      dispatchedAt: "2026-12-04T10:00:00.000Z",
+    });
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    expect(dispatched.transfer).toMatchObject({ status: "in_transit", inTransitQuantity: 25 });
+    const sourceBalance = dispatched.state.nodes[0].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    const destinationBalance = dispatched.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    expect(sourceBalance.onHand).toBe(23);
+    expect(destinationBalance.onHand).toBe(48);
+    expect(dispatched.state.nodes[0].inventory.movements[0]).toMatchObject({ sourceType: "warehouse_transfer", referenceId: created.transfer.id, type: "issue" });
+    expect(receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-CENTRAL-DISPATCH",
+      acceptedQuantity: 5,
+    })).toMatchObject({ ok: false, error: "dispatcher_must_differ" });
+    const received = receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-PROP-RECEIVER",
+      acceptedQuantity: 4, damagedQuantity: 1, receivedAt: "2026-12-04T12:00:00.000Z",
+    });
+    expect(received.ok).toBe(true);
+    if (!received.ok) return;
+    expect(received.transfer).toMatchObject({ status: "completed_with_discrepancy", receivedQuantity: 20, damagedQuantity: 5, inTransitQuantity: 0 });
+    const target = received.state.nodes[2].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
+    expect(target.onHand).toBe(73);
+    expect(target.damaged).toBe(5);
+    expect(received.state.nodes[1].inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(48);
+    expect(received.state.nodes[2].inventory.movements.filter((movement) => movement.referenceId === created.transfer.id)).toHaveLength(2);
+  });
+
+  it("supports property-to-property transfers and blocks mismatched shared catalogue units", () => {
+    const state = makePortfolio();
+    const propertyTransfer = createInventoryPortfolioTransfer(state, {
+      ...transferInput, sourceNodeId: "property-a", destinationNodeId: "property-b",
+      itemSku: "LIN-001", quantity: 2, unitCode: "pack-10",
+    });
+    expect(propertyTransfer.ok).toBe(true);
+    const mismatch = {
+      ...state,
+      nodes: state.nodes.map((node) => node.id === "property-b"
+        ? { ...node, inventory: { ...node.inventory, items: node.inventory.items.map((item) => item.sku === "LIN-001" ? { ...item, units: item.units.map((unit) => unit.code === "pack-10" ? { ...unit, toBaseFactor: 12 } : unit) } : item) } }
+        : node),
+    };
+    expect(createInventoryPortfolioTransfer(mismatch, {
+      ...transferInput, sourceNodeId: "property-a", destinationNodeId: "property-b",
+      itemSku: "LIN-001", quantity: 2, unitCode: "pack-10",
+    })).toMatchObject({ ok: false, error: "catalogue_mismatch" });
+  });
+
+  it("rejects same-node, missing-location, unavailable stock and over-receipt attempts", () => {
+    const state = makePortfolio();
+    expect(createInventoryPortfolioTransfer(state, { ...transferInput, destinationNodeId: "central" })).toMatchObject({ ok: false, error: "same_node" });
+    expect(createInventoryPortfolioTransfer(state, { ...transferInput, destinationLocationId: "missing" })).toMatchObject({ ok: false, error: "unknown_location" });
+    expect(createInventoryPortfolioTransfer(state, { ...transferInput, quantity: 100 })).toMatchObject({ ok: false, error: "insufficient_stock" });
+    const created = createInventoryPortfolioTransfer(state, transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const reviewed = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-APP", actorRole: "companyOwner", decision: "approve",
+    });
+    if (!reviewed.ok) return;
+    const dispatched = dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
+    });
+    if (!dispatched.ok) return;
+    expect(receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE", acceptedQuantity: 6,
+    })).toMatchObject({ ok: false, error: "receipt_exceeds_transit" });
+  });
+});
