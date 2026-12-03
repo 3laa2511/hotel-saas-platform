@@ -71,6 +71,8 @@ describe("public booking request conversion", () => {
     expect(result.reservation.rateSnapshot?.ratePlanId).toBe(plan.id);
     expect(result.reservation.rateSnapshot).toMatchObject({ currency: "EGP", subtotalPiasters: 250000, capturedAt: "2026-12-01T12:00:00.000Z", nightlyRates: [{ date: "2026-12-04", amountPiasters: 125000 }, { date: "2026-12-05", amountPiasters: 125000 }] });
     const snapshot = result.reservation.rateSnapshot;
+    const stalePolicyRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 500 }] });
+    expect(buildPublicBookingConversion({ request: stalePolicyRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan] })).toEqual({ ok: false, reason: "invalid_rate_plan" });
     const revisedPlan = { ...plan, baseRatePiasters: 999999 };
     expect(snapshot?.nightlyRates[0]?.amountPiasters).toBe(125000);
     expect(revisedPlan.baseRatePiasters).not.toBe(snapshot?.nightlyRates[0]?.amountPiasters);
@@ -124,6 +126,12 @@ describe("public booking request conversion", () => {
     expect(result.reservation.requestedPaymentPreference).toBe("instapay");
     expect(result.reservation.paymentState).toBe("unpaid");
     expect(result.folio.payments).toEqual([]);
+  });
+
+  it("rejects non-canonical conversion audit timestamps", () => {
+    const state = setup();
+    expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, now: "not-a-date" })).toEqual({ ok: false, reason: "invalid_request" });
+    expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, now: "2026-12-01T12:00:00Z" })).toEqual({ ok: false, reason: "invalid_request" });
   });
   it("rejects child age data that does not match the requested child count", () => {
     const state = setup();
