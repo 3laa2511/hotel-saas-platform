@@ -92,7 +92,7 @@ describe("public booking request conversion", () => {
       roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }],
       quoteSnapshot: {
         version: 1, currency: "EGP", arrival: "2026-12-04", departure: "2026-12-06",
-        roomSubtotalPiasters: 250000, taxesPiasters: 0, feesPiasters: 0, totalPiasters: 250000,
+        ratePlanId: plan.id, nightlyRatesPiasters: [125000, 125000], roomSubtotalPiasters: 250000, taxesPiasters: 0, feesPiasters: 0, totalPiasters: 250000,
         capturedAt: "2026-12-01T12:00:00.000Z",
       },
     });
@@ -106,6 +106,15 @@ describe("public booking request conversion", () => {
       expect(accepted.reservation.rateSnapshot?.subtotalPiasters).toBe(250000);
       expect(accepted.reservation.publicQuoteSnapshot).toEqual(pricedRequest.quoteSnapshot);
     }
+
+    const sameSubtotalDifferentNightlyRates = { ...plan, calendarRules: [
+      { id: "N1", label: "Night one", kind: "specialDate" as const, validFrom: "2026-12-04", validTo: "2026-12-04", weekdays: [], nightlyRatePiasters: 100000 },
+      { id: "N2", label: "Night two", kind: "specialDate" as const, validFrom: "2026-12-05", validTo: "2026-12-05", weekdays: [], nightlyRatePiasters: 150000 },
+    ] };
+    expect(buildPublicBookingConversion({
+      request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state,
+      ratePlans: [sameSubtotalDifferentNightlyRates], chargePolicy,
+    })).toEqual({ ok: false, reason: "stale_quote" });
 
     const changedRate = { ...plan, baseRatePiasters: 130000 };
     expect(buildPublicBookingConversion({
