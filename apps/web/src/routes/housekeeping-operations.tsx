@@ -17,7 +17,7 @@ import { hasOperationalPreview } from "@/services/properties";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { getAssignablePropertyStaff } from "@/services/staff";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createMaintenanceWorkOrderFromHousekeepingDefect } from "@/services/maintenance";
+import { createMaintenanceWorkOrderFromHousekeepingDefect, getRoomMaintenanceStateAfterWorkOrderChange } from "@/services/maintenance";
 
 export const Route = createFileRoute("/housekeeping-operations")({ head: () => moduleHead("housekeeping"), component: HousekeepingOperationsPage });
 const types: HousekeepingTaskType[] = ["departureClean", "stayover", "arrivalPrep", "deepClean", "inspection", "publicArea"];
