@@ -57,6 +57,8 @@ export function InventoryPage() {
   const [receiveMissing, setReceiveMissing] = useState("0");
   const [countedQuantity, setCountedQuantity] = useState("0");
   const [countReason, setCountReason] = useState("");
+  const [blindCount, setBlindCount] = useState(true);
+  const [recountOfCountId, setRecountOfCountId] = useState<string | undefined>();
 
 
   const actor = staff.find((employee) =>
@@ -395,7 +397,7 @@ export function InventoryPage() {
     }
     const result = submitInventoryStockCount(state, {
       itemId, locationId, countedQuantity: Number(countedQuantity), unitCode,
-      counterEmployeeId: actor.employeeId, reason: countReason,
+      counterEmployeeId: actor.employeeId, reason: countReason, blindCount, ...(recountOfCountId ? { recountOfCountId } : {}),
     });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {
@@ -414,6 +416,7 @@ export function InventoryPage() {
     }
     setStored({ propertyId, state: result.state });
     setCountReason("");
+    setRecountOfCountId(undefined);
     setNotice(ar ? "تم حفظ قراءة الجرد كلقطة مستقلة. الرصيد لم يتغير، وبانتظار مراجعة واعتماد الفروق." : "Count snapshot submitted. Stock remains unchanged pending variance review and approval.");
   };
 
@@ -744,7 +747,7 @@ export function InventoryPage() {
               <Field label={ar ? "الكمية الفعلية المعدودة" : "Physical counted quantity"}>
                 <Input inputMode="decimal" value={countedQuantity} onChange={(event) => setCountedQuantity(event.target.value)} />
               </Field>
-              <div className="sm:col-span-2"><Field label={ar ? "سبب الجرد / ملاحظات" : "Count reason / notes"}><Input value={countReason} onChange={(event) => setCountReason(event.target.value)} placeholder={ar ? "مثال: جرد دوري للمخزن" : "e.g. Monthly cycle count"} /></Field></div>
+              <div className="sm:col-span-2"><Field label={ar ? "سبب الجرد / ملاحظات" : "Count reason / notes"}><Input value={countReason} onChange={(event) => setCountReason(event.target.value)} placeholder={ar ? "مثال: جرد دوري للمخزن" : "e.g. Monthly cycle count"} /></Field><label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={blindCount} onChange={(event) => setBlindCount(event.target.checked)} className="size-4" />{ar ? "جرد أعمى: إخفاء الرصيد المتوقع عن العداد" : "Blind count: hide expected stock from the counter"}</label></div>
             </div>
             <div className="mt-3 flex justify-end"><Button onClick={submitStockCount} disabled={!actor}>{ar ? "حفظ قراءة الجرد" : "Submit count"}</Button></div>
           </div>
@@ -755,11 +758,11 @@ export function InventoryPage() {
               return <article key={count.id} className="rounded-lg border p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{count.id} · {itemName(count.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(count.locationId)} · {count.reason}</p></div><Badge variant={count.status === "rejected" ? "destructive" : "outline"}>{status}</Badge></div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-                  <StockValue label={ar ? "الرصيد المتوقع وقت العد" : "Expected snapshot"} value={count.expectedQuantity} />
+                  {(!count.blindCount || count.status !== "submitted" || (manager && actor && actor.employeeId !== count.counterEmployeeId)) && <><StockValue label={ar ? "الرصيد المتوقع وقت العد" : "Expected snapshot"} value={count.expectedQuantity} /><StockValue label={ar ? "الفرق" : "Variance"} value={count.variance} /></>}
                   <StockValue label={ar ? "المعدود" : "Counted"} value={count.countedQuantity} />
-                  <StockValue label={ar ? "الفرق" : "Variance"} value={count.variance} />
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">{ar ? "العداد: " : "Counter: "}{count.counterEmployeeId}{count.reviewerEmployeeId ? ` · ${ar ? "المراجع: " : "Reviewer: "}${count.reviewerEmployeeId}` : ""}{count.adjustmentMovementId ? ` · ${ar ? "حركة التسوية: " : "Adjustment: "}${count.adjustmentMovementId}` : ""}</p>
+                {count.status === "rejected" && actor && <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => { setItemId(count.itemId); setLocationId(count.locationId); setUnitCode(items.find((item) => item.id === count.itemId)?.baseUnit ?? ""); setCountedQuantity("0"); setCountReason(ar ? `إعادة عد بعد رفض ${count.id}` : `Recount after rejection of ${count.id}`); setRecountOfCountId(count.id); setNotice(ar ? `تم تجهيز نموذج إعادة العد وربطه بـ ${count.id}.` : `Recount form prepared and linked to ${count.id}.`); }}>{ar ? "بدء إعادة العد" : "Start recount"}</Button></div>}
                 {manager && actor && count.status === "submitted" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewStockCount(count.id, "reject")}>{ar ? "رفض وإعادة عد" : "Reject / recount"}</Button><Button size="sm" onClick={() => reviewStockCount(count.id, "approve")}>{ar ? "اعتماد الفرق" : "Approve variance"}</Button></div>}
               </article>;
             })}
