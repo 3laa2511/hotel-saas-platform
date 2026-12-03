@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -282,6 +282,12 @@ function StayOperationsPage() {
     setCancelReason(""); setNotice(ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview."); setError("");
   };
   const saveAmendment = () => {
+    if (selected && amendedArrival && amendedDeparture && isStayDateAmendmentNoop(selected, { arrival: amendedArrival, departure: amendedDeparture })) {
+      setAmendedArrival(""); setAmendedDeparture(""); setAmendmentReason("");
+      setNotice(ar ? "لا توجد تغييرات على تواريخ الإقامة." : "There are no changes to the stay dates.");
+      setError("");
+      return;
+    }
     if (!selected || !canManage || !amendedArrival || !amendedDeparture || !amendmentReason.trim() || countNights(amendedArrival, amendedDeparture) < 1) { setError(ar ? "راجع تواريخ التعديل واكتب السبب." : "Check amended dates and provide a reason."); return; }
     if (amendedArrival !== selected.arrival || amendedDeparture !== selected.departure) {
       setError(ar ? "تعديل التواريخ يحتاج إعادة تسعير واعتماد عرض سعر جديد قبل حفظه؛ لا يمكن تغيير مدة الإقامة مع الاحتفاظ بعرض السعر القديم." : "Changing stay dates requires a newly quoted and approved rate snapshot; the stay cannot keep its old quote after the dates change.");
