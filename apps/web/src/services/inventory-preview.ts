@@ -1,4 +1,4 @@
-export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage";
+export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage" | "count_adjustment";
 
 export interface InventoryUnit {
   code: string;
@@ -113,6 +113,7 @@ export interface InventoryPreviewState {
   movements: InventoryMovement[];
   issueRequests: DepartmentIssueRequest[];
   transfers: InventoryTransfer[];
+  stockCounts: InventoryStockCount[];
 }
 
 export type InventoryMovementInput = {
@@ -200,6 +201,7 @@ export function createInventoryPreview(propertyId: string): InventoryPreviewStat
     movements: [],
     issueRequests: [],
     transfers: [],
+    stockCounts: [],
   };
 }
 
@@ -868,6 +870,112 @@ export function receiveInventoryTransfer(
         : [...state.balances, nextBalance],
       movements: [...receiptMovements, ...state.movements],
       transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate),
+    },
+  };
+}
+
+
+export type InventoryStockCountStatus = "submitted" | "approved" | "rejected";
+export interface InventoryStockCount {
+  id: string;
+  propertyId: string;
+  itemId: string;
+  locationId: string;
+  expectedQuantity: number;
+  countedQuantity: number;
+  variance: number;
+  unit: string;
+  counterEmployeeId: string;
+  countedAt: string;
+  reason: string;
+  status: InventoryStockCountStatus;
+  reviewerEmployeeId?: string;
+  reviewedAt?: string;
+  adjustmentMovementId?: string;
+}
+export type InventoryStockCountError =
+  | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
+  | "unknown_location" | "scope_mismatch" | "invalid_unit" | "invalid_conversion"
+  | "missing_balance" | "count_not_found" | "invalid_status" | "self_review"
+  | "unauthorized_reviewer" | "insufficient_stock";
+export type InventoryStockCountResult =
+  | { ok: true; state: InventoryPreviewState; count: InventoryStockCount }
+  | { ok: false; error: InventoryStockCountError };
+
+export function submitInventoryStockCount(
+  state: InventoryPreviewState,
+  input: {
+    itemId: string; locationId: string; countedQuantity: number; unitCode?: string;
+    counterEmployeeId: string; reason: string; countedAt?: string;
+  },
+): InventoryStockCountResult {
+  if (!Number.isFinite(input.countedQuantity) || input.countedQuantity < 0 || input.countedQuantity > 1_000_000_000) return { ok: false, error: "invalid_quantity" };
+  if (!input.reason.trim()) return { ok: false, error: "missing_reason" };
+  if (!input.counterEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const item = state.items.find((candidate) => candidate.id === input.itemId);
+  if (!item) return { ok: false, error: "unknown_item" };
+  const location = state.locations.find((candidate) => candidate.id === input.locationId);
+  if (!location) return { ok: false, error: "unknown_location" };
+  if (item.propertyId !== state.propertyId || location.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  const unit = input.unitCode ?? item.baseUnit;
+  if (!item.units.some((candidate) => candidate.code === unit)) return { ok: false, error: "invalid_unit" };
+  const countedBase = input.countedQuantity === 0 ? 0 : convertInventoryQuantity(item, input.countedQuantity, unit);
+  if (countedBase === undefined) return { ok: false, error: "invalid_conversion" };
+  const balance = state.balances.find((candidate) => candidate.itemId === item.id && candidate.locationId === location.id);
+  if (!balance) return { ok: false, error: "missing_balance" };
+  const expected = Math.round(balance.onHand * 1000) / 1000;
+  const variance = Math.round((countedBase - expected) * 1000) / 1000;
+  const count: InventoryStockCount = {
+    id: `SC-${state.stockCounts.length + 1}`, propertyId: state.propertyId,
+    itemId: item.id, locationId: location.id, expectedQuantity: expected,
+    countedQuantity: countedBase, variance, unit, counterEmployeeId: input.counterEmployeeId.trim(),
+    countedAt: input.countedAt ?? new Date().toISOString(), reason: input.reason.trim(), status: "submitted",
+  };
+  return { ok: true, count, state: { ...state, stockCounts: [count, ...state.stockCounts] } };
+}
+
+export function reviewInventoryStockCount(
+  state: InventoryPreviewState,
+  input: {
+    countId: string; reviewerEmployeeId: string; reviewerRole: string;
+    decision: "approve" | "reject"; reviewedAt?: string;
+  },
+): InventoryStockCountResult {
+  if (!input.reviewerEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  if (!ISSUE_APPROVER_ROLES.includes(input.reviewerRole)) return { ok: false, error: "unauthorized_reviewer" };
+  const count = state.stockCounts.find((candidate) => candidate.id === input.countId);
+  if (!count) return { ok: false, error: "count_not_found" };
+  if (count.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (count.status !== "submitted") return { ok: false, error: "invalid_status" };
+  if (count.counterEmployeeId === input.reviewerEmployeeId.trim()) return { ok: false, error: "self_review" };
+  const reviewedAt = input.reviewedAt ?? new Date().toISOString();
+  if (input.decision === "reject") {
+    const rejected = { ...count, status: "rejected" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt };
+    return { ok: true, count: rejected, state: { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? rejected : candidate) } };
+  }
+  if (count.variance === 0) {
+    const approved = { ...count, status: "approved" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt };
+    return { ok: true, count: approved, state: { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? approved : candidate) } };
+  }
+  const balanceIndex = state.balances.findIndex((candidate) => candidate.itemId === count.itemId && candidate.locationId === count.locationId);
+  const balance = state.balances[balanceIndex];
+  if (!balance) return { ok: false, error: "missing_balance" };
+  const nextOnHand = Math.round((balance.onHand + count.variance) * 1000) / 1000;
+  if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
+  const movement: InventoryMovement = {
+    id: `IM-${state.movements.length + 1}`, referenceId: count.id, sourceType: undefined,
+    type: "count_adjustment", itemId: count.itemId, locationId: count.locationId,
+    quantity: Math.abs(count.variance), baseQuantity: Math.abs(count.variance),
+    unit: count.unit, baseUnit: count.unit, actorEmployeeId: input.reviewerEmployeeId.trim(),
+    occurredAt: reviewedAt, reason: `Approved stock count variance: ${count.reason}`, stockState: "available",
+  };
+  const adjusted = { ...count, status: "approved" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt, adjustmentMovementId: movement.id };
+  const balances = state.balances.map((candidate, index) => index === balanceIndex ? { ...candidate, onHand: nextOnHand } : candidate);
+  return {
+    ok: true, count: adjusted,
+    state: {
+      ...state, balances, movements: [...state.movements, movement],
+      stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? adjusted : candidate),
     },
   };
 }
