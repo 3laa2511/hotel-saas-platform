@@ -282,7 +282,7 @@ function StayOperationsPage() {
     setCancelReason(""); setNotice(ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview."); setError("");
   };
   const saveAmendment = () => {
-    if (selected && amendedArrival && amendedDeparture && isStayDateAmendmentNoop(selected, { arrival: amendedArrival, departure: amendedDeparture })) {
+    if (selected && isStayDateAmendmentNoop(selected, { arrival: amendedArrival || selected.arrival, departure: amendedDeparture || selected.departure })) {
       setAmendedArrival(""); setAmendedDeparture(""); setAmendmentReason("");
       setNotice(ar ? "لا توجد تغييرات على تواريخ الإقامة." : "There are no changes to the stay dates.");
       setError("");
