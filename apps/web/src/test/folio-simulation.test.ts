@@ -37,6 +37,7 @@ describe("guest folio calculations", () => {
     const updated = appendFolioReservationEvent(source, {
       propertyId: original.propertyId,
       reservationId: original.reservationId,
+      folioId: original.id,
       status: "cancelled",
       reason: "Guest requested cancellation",
       at: "2026-12-02T12:00:00.000Z",
@@ -69,6 +70,7 @@ describe("guest folio calculations", () => {
     const updated = synchronizeFolioWithReservation(source, {
       propertyId: "demo-pilot-property",
       reservationId: "RSV-26001",
+      folioId: source[0]!.id,
       guestName: "Updated Guest",
       arrival: "2026-12-02",
       departure: "2026-12-05",
