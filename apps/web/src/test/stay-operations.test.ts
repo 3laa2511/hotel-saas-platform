@@ -475,3 +475,84 @@ describe("group reservation guest profile assignments", () => {
     expect(buildGroupReservationDraft(draft)).toEqual({ ok: false, reason: "duplicateGuest" });
   });
 });
+
+describe("group room allocation defensive validation", () => {
+  const request = [{ roomTypeId: "STD", adults: 2, children: 0 }];
+  const room = {
+    id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const,
+    housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const,
+  };
+  const base = {
+    rooms: request,
+    arrival: "2026-12-10",
+    departure: "2026-12-12",
+    reservations: [],
+    roomStates: [room],
+    roomTypes: [{ id: "STD", maxOccupancy: 2 }],
+    asOf: "2026-12-03T12:00:00.000Z",
+  };
+
+  it("rejects malformed room-category capacities", () => {
+    expect(planGroupRoomAllocation({ ...base, roomTypes: [{ id: "STD", maxOccupancy: Number.NaN }] }))
+      .toEqual({ ok: false, reason: "invalidGuests" });
+    expect(planGroupRoomAllocation({ ...base, roomTypes: [{ id: "STD", maxOccupancy: 2.5 }] }))
+      .toEqual({ ok: false, reason: "invalidGuests" });
+  });
+
+  it("does not allocate a physical unit with a malformed capacity", () => {
+    expect(planGroupRoomAllocation({
+      ...base,
+      roomStates: [{ ...room, capacity: Number.NaN }],
+    })).toEqual({ ok: false, reason: "unavailable" });
+    expect(planGroupRoomAllocation({
+      ...base,
+      roomStates: [{ ...room, capacity: 2.5 }],
+    })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("fails closed when the same physical room ID appears more than once", () => {
+    expect(findAvailableStayRooms({
+      roomTypeId: "STD",
+      arrival: base.arrival,
+      departure: base.departure,
+      count: 5,
+      reservations: [],
+      roomStates: [room, { ...room, housekeeping: "clean" }],
+      asOf: base.asOf,
+    })).toEqual([]);
+    expect(planGroupRoomAllocation({
+      ...base,
+      roomStates: [room, { ...room }],
+    })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("uses an explicit reference time when evaluating temporary holds", () => {
+    const hold = {
+      ...createStayOperationsFixture().reservations[1]!,
+      id: "HOLD-R-101",
+      status: "hold" as const,
+      roomIds: ["R-101"],
+      arrival: base.arrival,
+      departure: base.departure,
+      holdExpiresAt: "2026-12-03T12:00:00.000Z",
+    };
+    const withHold = { ...base, reservations: [hold] };
+    expect(planGroupRoomAllocation({ ...withHold, asOf: "2026-12-03T11:59:59.000Z" }))
+      .toEqual({ ok: false, reason: "unavailable" });
+    const released = planGroupRoomAllocation({ ...withHold, asOf: "2026-12-03T12:00:00.000Z" });
+    expect(released.ok).toBe(true);
+    if (released.ok) expect(released.allocations[0]?.room.id).toBe("R-101");
+  });
+
+  it("rejects non-integer availability limits instead of silently truncating them", () => {
+    expect(findAvailableStayRooms({
+      roomTypeId: "STD",
+      arrival: base.arrival,
+      departure: base.departure,
+      count: 1.5,
+      reservations: [],
+      roomStates: [room],
+      asOf: base.asOf,
+    })).toEqual([]);
+  });
+});
