@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, canMutateFolioPreview, canViewPropertyFolioCashiering, canOperateCashierShift, getRoleDefinition } from "@/config/access";
+import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, canMutateFolioPreview, canViewPropertyFolioCashiering, canOperateCashierShift, canManagePeopleAccessPreview, canManageAttendancePreview, getRoleDefinition } from "@/config/access";
 import { MODULES, NAV_GROUPS } from "@/config/navigation";
 import { MODULE_KEYS, ROLES } from "@/types";
 
@@ -88,6 +88,18 @@ describe("workspace and navigation architecture", () => {
     expect(canOperateCashierShift("propertyManager")).toBe(true);
     expect(canOperateCashierShift("financeDirector")).toBe(false);
     expect(canOperateCashierShift("internalAuditor")).toBe(false);
+  });
+
+  it("limits HR administration to designated managers and attendance exceptions to operational managers", () => {
+    expect(canManagePeopleAccessPreview("hrManager")).toBe(true);
+    expect(canManagePeopleAccessPreview("headOfficeAdmin")).toBe(true);
+    expect(canManagePeopleAccessPreview("operationsDirector")).toBe(false);
+    expect(canManagePeopleAccessPreview("internalAuditor")).toBe(false);
+    expect(canManageAttendancePreview("hrManager", "company")).toBe(true);
+    expect(canManageAttendancePreview("propertyManager", "property")).toBe(true);
+    expect(canManageAttendancePreview("operationsDirector", "company")).toBe(true);
+    expect(canManageAttendancePreview("employee", "employee")).toBe(false);
+    expect(canManageAttendancePreview("internalAuditor", "company")).toBe(false);
   });
 
   it("gives every role the Overview", () => {
