@@ -36,6 +36,10 @@ describe("rate plan governance and restrictions", () => {
     expect(ratePlanCoversStay(plan, "2026-12-09", "2026-12-11")).toBe(true);
     expect(calculateRatePlanQuote(plan, { arrival: "2026-12-09", departure: "2026-12-11", adults: 2, children: 0, baseOccupancy: 2 }).errors).toEqual([]);
   });
+  it("rejects invalid occupancy overrides during quote resolution", () => {
+    const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-31", occupancyRates: [{ occupancy: 2, nightlyRatePiasters: -1 }] };
+    expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-11", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("invalid_occupancy_rate");
+  });
   it("requires explicit child policy and flags ambiguous calendar matches", () => {
     const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-31" };
     expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-11", adults: 2, children: 1, baseOccupancy: 2 }).errors).toContain("child_policy_not_configured");
