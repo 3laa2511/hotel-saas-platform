@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Banknote, ClipboardCheck, LockKeyhole, Wallet } from "lucide-react";
 import { PermissionDenied } from "@/components/states";
+import { canOperateCashierShift } from "@/config/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,8 @@ import { useWorkspace } from "@/providers/workspace-provider";
 
 export function CashierShiftPage() {
   const { locale } = usePreferences();
-  const { canAccess, workspace, propertyId, property } = useWorkspace();
+  const { canAccess, previewRole, workspace, propertyId, property } = useWorkspace();
+  const canOperateShift = canOperateCashierShift(previewRole);
   const { folios } = useFolioPreview();
   const ar = locale === "ar";
   const currency = property?.currency ?? "";
@@ -69,10 +71,11 @@ export function CashierShiftPage() {
     ...cashRefundMovements.map((item) => ({ ...item, direction: "refund" as const })),
   ], [cashDrops, cashPayouts, cashRefundMovements]);
 
-  if (!canAccess("folios")) return <div className="panel p-6"><PermissionDenied /></div>;
+  if (!canAccess("folios") || !canOperateShift) return <div className="panel p-6"><PermissionDenied /></div>;
   if (!["property", "company"].includes(workspace)) return <div className="panel p-6">{ar ? "اختر مساحة الفندق أو الإدارة المركزية وحدد الفندق لمراجعة وردية الخزينة." : "Select the property or company workspace and an active property to review the cashier shift."}</div>;
 
   function openShift() {
+    if (!canOperateShift) return;
     if (!currencyMetadata) { setNotice(ar ? "عملة العقار غير محددة أو غير مدعومة." : "Property currency is missing or unsupported."); return; }
     if (folioCurrencyMismatch) { setNotice(ar ? "توجد فواتير بعملة مختلفة عن عملة العقار الحالية؛ تم إيقاف فتح الوردية حتى مراجعة الأرصدة." : "Some folios use a different currency from the current property currency. Shift opening is blocked until balances are reviewed."); return; }
     if (openingPiasters === null || openingPiasters < 0) { setNotice(ar ? "أدخل رصيدًا افتتاحيًا صحيحًا." : "Enter a valid opening float."); return; }
@@ -81,20 +84,24 @@ export function CashierShiftPage() {
     setOpened(true); setClosed(false); setNotice(ar ? "تم فتح الوردية في المعاينة فقط؛ ستُحسب الدفعات الجديدة بعد الفتح فقط." : "Preview shift opened; only payments added after opening will be counted.");
   }
   function addDrop() {
+    if (!canOperateShift) return;
     if (!opened || closed || dropError || !dropNote.trim() || dropPiasters === null) { setNotice(ar ? "راجع مبلغ التوريد وسببه." : "Check the deposit amount and note."); return; }
     setCashDrops((items) => [...items, { id: "DROP-" + (items.length + 1), amountPiasters: dropPiasters, note: dropNote.trim() }]);
     setDropAmount(""); setDropNote(""); setNotice(ar ? "أضيف توريد نقدي تجريبي." : "Sample cash deposit added.");
   }
   function addPayout() {
+    if (!canOperateShift) return;
     if (!opened || closed || payoutError || !payoutReason.trim() || payoutPiasters === null) { setNotice(ar ? "راجع مبلغ الصرف وسبب الصرف." : "Check the payout amount and reason."); return; }
     setCashPayouts((items) => [...items, { id: "PAY-" + (items.length + 1), amountPiasters: payoutPiasters, note: payoutReason.trim() }]);
     setPayoutAmount(""); setPayoutReason(""); setNotice(ar ? "أضيف صرف نقدي تجريبي مع السبب." : "Sample cash payout added with a reason.");
   }
   function closeShift() {
+    if (!canOperateShift) return;
     if (closeError) { setNotice(ar ? "لا يمكن إغلاق الوردية قبل استكمال الجرد وأسباب الفروقات." : "Complete the count and variance explanation before closing."); return; }
     setClosed(true); setNotice(ar ? "تم إغلاق الوردية في المعاينة فقط." : "Shift closed in preview only.");
   }
   function startNextShift() {
+    if (!canOperateShift) return;
     setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
     setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
