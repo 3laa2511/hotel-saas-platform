@@ -295,7 +295,6 @@ export interface FileRouteTypes {
     | '/housekeeping'
     | '/maintenance'
     | '/inventory'
-    | '/inventory'
     | '/my-work'
     | '/operations'
     | '/reports'
