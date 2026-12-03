@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
+import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createManualFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -105,7 +105,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const addChargePreview = () => {
     const parsed = parseMoneyToMinorUnits(chargeAmount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة لا تطابق عملة العقار الحالية." : "Folio currency does not match the current property currency.", "error"); return; }
-    const chargeId = createFolioChargeId(folio);
+    const chargeId = createManualFolioChargeId(folio);
     const draft = parsed === null ? { ok: false as const, reason: "invalid_amount" as const } : buildManualFolioChargeDraft({
       folioId: folio.id, existingCharges: folio.charges, id: chargeId, description: chargeDescription,
       category: chargeCategory, amountPiasters: parsed, source: chargeSource, reason: chargeReason,
