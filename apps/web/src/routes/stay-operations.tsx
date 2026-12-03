@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -135,7 +135,7 @@ function StayOperationsPage() {
     });
   }, [propertyId, property?.currency, propertyFolios, reservations, setFolios]);
   const selectedRooms = selected?.roomIds.map((id) => roomStates.find((room) => room.id === id)).filter((room): room is StayRoomState => Boolean(room)) ?? [];
-  const selectedRoomReady = Boolean(selected && canCheckInStayRooms({
+  const selectedRoomReady = Boolean(selected && canReserveStayRooms({
     roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates,
   }));
   const selectedCheckInDateAllowed = Boolean(selected && isCheckInDateAllowed({
@@ -315,8 +315,8 @@ function StayOperationsPage() {
       setError(ar ? "لا يمكن تسجيل الوصول خارج فترة الإقامة: يجب أن يكون تاريخ تشغيل الفندق من يوم الوصول وحتى اليوم السابق للمغادرة." : "Check-in is only allowed during the reserved stay: the property business date must be on or after arrival and before departure.");
       return;
     }
-    if (!canCheckInStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) {
-      setError(ar ? "راجع تخصيص الغرف: كل غرفة يجب أن تكون من النوع الصحيح، وتستوعب عدد النزلاء، وشاغرة ونظيفة وجاهزة." : "Review room allocation: every assigned room must match the room type, fit the guest count, and be vacant, clean and ready.");
+    if (!canReserveStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) {
+      setError(ar ? "راجع تخصيص الغرف: يجب أن تكون الوحدات فريدة ومن النوع الصحيح، وأن تكفي سعتها الإجمالية عدد النزلاء، وأن تكون شاغرة ونظيفة وجاهزة." : "Review room allocation: units must be unique and match the room type, their combined capacity must fit the party, and every unit must be vacant, clean and ready.");
       return;
     }
     updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => selected.roomIds.includes(unit.id) ? { ...unit, occupancy: "occupied" } : unit) }));
