@@ -109,3 +109,11 @@ export function canManageStayReservations(role: Role): boolean {
 export function canOperateFrontDesk(role: Role): boolean {
   return ["propertyManager", "frontDeskManager", "frontDesk"].includes(role);
 }
+
+export function canMutateFolioPreview(role: Role): boolean {
+  return role !== "internalAuditor" && canAccessModule(role, "folios");
+}
+
+export function canOperateCashierShift(role: Role): boolean {
+  return ["propertyManager", "frontDeskManager", "frontDesk"].includes(role);
+}
