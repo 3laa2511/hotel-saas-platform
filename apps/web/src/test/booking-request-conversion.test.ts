@@ -148,9 +148,12 @@ describe("public booking request conversion", () => {
     expect(buildPublicBookingConversion({ request: request({ guestName: " " }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
     expect(buildPublicBookingConversion({ request: request({ phone: "" }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
     expect(buildPublicBookingConversion({ request: request({ email: "not-an-email" }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
+    expect(buildPublicBookingConversion({ request: request({ id: " WEB-ABC " }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
     const collision = [{ ...state.reservations[0]!, id: "RSV-WEB-WEB-ABC" }];
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, reservations: collision })).toEqual({ ok: false, reason: "already_converted" });
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, folios: [{ propertyId: "demo-pilot-property", currency: "EGP", id: "FOL-RSV-WEB-WEB-ABC", reservationId: "other", guestName: "Other", stayDates: "", charges: [], payments: [], events: [] }] })).toEqual({ ok: false, reason: "already_converted" });
+    expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, folios: [{ propertyId: "demo-pilot-property", currency: "EGP", id: "FOL-ALTERNATE", reservationId: "RSV-WEB-WEB-ABC", guestName: "Guest One", stayDates: "", charges: [], payments: [], events: [] }] })).toEqual({ ok: false, reason: "already_converted" });
+    expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, folios: [{ propertyId: "another-property", currency: "EGP", id: "FOL-RSV-WEB-WEB-ABC", reservationId: "RSV-WEB-WEB-ABC", guestName: "Other", stayDates: "", charges: [], payments: [], events: [] }] })).toMatchObject({ ok: true });
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "XYZ", ...state })).toEqual({ ok: false, reason: "missing_currency" });
   });
   it("rejects multiple selected room-rate plans instead of silently dropping the quote", () => {
