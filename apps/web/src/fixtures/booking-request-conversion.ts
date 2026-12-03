@@ -40,6 +40,11 @@ export function buildPublicBookingConversion(input: {
 
   const requestedRoom = request.rooms![0]!;
   const guestCount = requestedRoom.adults + requestedRoom.children;
+  if (!Array.isArray(requestedRoom.childAges) || requestedRoom.childAges.length !== requestedRoom.children
+    || requestedRoom.childAges.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
+    return { ok: false, reason: "invalid_request" };
+  }
+  if (request.extraIds?.length && request.extraIds.some((id) => !id.trim())) return { ok: false, reason: "invalid_request" };
   const at = input.now ?? new Date().toISOString();
   const requestedPlan = request.roomRatePlans?.length === 1
     ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
@@ -51,6 +56,10 @@ export function buildPublicBookingConversion(input: {
     if (!requestedPlan || selected.roomTypeId !== requestedRoom.roomTypeId
       || requestedPlan.propertyId !== propertyId || requestedPlan.roomTypeId !== requestedRoom.roomTypeId
       || requestedPlan.currency !== currency || requestedPlan.status !== "published"
+      || selected.mealPlanId !== requestedPlan.mealPlanId
+      || selected.refundable !== requestedPlan.refundable
+      || selected.cancellationDeadlineHours !== requestedPlan.cancellationDeadlineHours
+      || selected.depositPiasters !== requestedPlan.depositPiasters
       || !roomType || !Number.isSafeInteger(roomType.baseOccupancy) || roomType.baseOccupancy! < 1
       || !ratePlanCoversStay(requestedPlan, request.arrival!, request.departure!)) {
       return { ok: false, reason: "invalid_rate_plan" };
@@ -71,6 +80,11 @@ export function buildPublicBookingConversion(input: {
     guestCount,
     adults: requestedRoom.adults,
     children: requestedRoom.children,
+    childAges: [...requestedRoom.childAges],
+    guestSpecialRequests: request.specialRequests.trim(),
+    ...(request.extraIds?.length ? { requestedExtraIds: [...request.extraIds] } : {}),
+    ...(request.extras?.length ? { requestedExtras: [...request.extras] } : {}),
+    requestedPaymentPreference: request.paymentPreference,
     roomTypeId: requestedRoom.roomTypeId,
     roomIds: [allocation.room.id],
     arrival: request.arrival!,
