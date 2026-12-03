@@ -3,6 +3,16 @@ import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
 export { canVerifyTransfer, createEmptyFolioForReservation } from "@/fixtures/folio-simulation";
+
+/** Resolve one exact folio for a reservation; ambiguity fails closed. */
+export function findReservationFolio(
+ folios: readonly FolioRecord[],
+ input: { propertyId: string; reservationId: string; folioId?: string },
+): FolioRecord | undefined {
+ const candidates = folios.filter((folio) => folio.propertyId === input.propertyId && folio.reservationId === input.reservationId);
+ if (input.folioId) return candidates.find((folio) => folio.id === input.folioId);
+ return candidates.length === 1 ? candidates[0] : undefined;
+}
 /** Generates a collision-free event identifier within one folio preview record. */
 export function createFolioEventId(folio: Pick<FolioRecord, "events">): string {
  const existing = new Set(folio.events.map((event) => event.id));
