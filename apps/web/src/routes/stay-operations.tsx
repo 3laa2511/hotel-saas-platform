@@ -94,7 +94,10 @@ function StayOperationsPage() {
 
   const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const selected = reservations.find((item) => item.id === selectedId);
-  const selectedFolio = propertyFolios.find((folio) => folio.reservationId === selected?.id);
+  const selectedFolioCandidates = propertyFolios.filter((folio) => folio.reservationId === selected?.id);
+  const selectedFolio = selected?.folioId
+    ? selectedFolioCandidates.find((folio) => folio.id === selected.folioId)
+    : selectedFolioCandidates.length === 1 ? selectedFolioCandidates[0] : undefined;
   const selectedFolioTotals = selectedFolio ? getFolioTotals(selectedFolio) : null;
   const selectedFolioPaymentState = selectedFolio ? getFolioPaymentState(selectedFolio) : selected?.paymentState ?? "unpaid";
   const selectedFolioBalance = selectedFolio && selectedFolioTotals ? formatMinorUnits(selectedFolioTotals.balanceDuePiasters, selectedFolio.currency, locale) : money(selected?.folioBalance ?? 0);
@@ -177,12 +180,13 @@ function StayOperationsPage() {
     const guestNameChanged = patch.guestName !== undefined && patch.guestName !== current?.guestName;
     setReservations((items) => items.map((item) => item.id === id ? { ...item, ...patch, events: [...item.events, { id: createStayEventId(item), at: new Date().toISOString(), action, ...(reason ? { reason } : {}) }] } : item));
     if (current && patch.status && patch.status !== current.status) {
-      setFolios((items) => appendFolioReservationEvent(items, { propertyId, reservationId: id, status: patch.status!, ...(reason !== undefined ? { reason } : {}) }));
+      setFolios((items) => appendFolioReservationEvent(items, { propertyId, reservationId: id, ...(current?.folioId ? { folioId: current.folioId } : {}), status: patch.status!, ...(reason !== undefined ? { reason } : {}) }));
     }
     if ((stayDatesChanged || guestNameChanged) && nextArrival && nextDeparture && (patch.guestName ?? current?.guestName)) {
       setFolios((items) => synchronizeFolioWithReservation(items, {
         propertyId,
         reservationId: id,
+        ...(current?.folioId ? { folioId: current.folioId } : {}),
         guestName: patch.guestName ?? current!.guestName,
         arrival: nextArrival,
         departure: nextDeparture,
@@ -308,7 +312,7 @@ function StayOperationsPage() {
       setError(ar ? "لا يمكن إتمام المغادرة: راجع الغرف المخصصة وتأكد أنها موجودة ومسجلة كمشغولة." : "Checkout cannot complete: verify every assigned room exists and is marked occupied.");
       return;
     }
-    const linkedFolio = propertyFolios.find((folio) => folio.reservationId === selected.id);
+    const linkedFolio = selectedFolio;
     let checkoutNote = "";
     if (selected.rateSnapshot && linkedFolio) {
       const posting = buildCheckoutRoomNightCharges({ folio: linkedFolio, reservation: selected });
