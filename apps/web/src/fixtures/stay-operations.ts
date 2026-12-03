@@ -305,7 +305,7 @@ export function planGroupRoomAllocation(input: {
       departure: input.departure,
       count: input.roomStates.length,
       reservations: input.reservations,
-      asOf: input.asOf,
+      ...(input.asOf !== undefined ? { asOf: input.asOf } : {}),
       roomStates: input.roomStates.filter((candidate) =>
         !allocatedRoomIds.has(candidate.id) && Number.isSafeInteger(candidate.capacity) && candidate.capacity >= guestCount,
       ),
