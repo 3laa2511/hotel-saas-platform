@@ -152,7 +152,7 @@ function HousekeepingOperationsPage() {
       });
       if (!existing) setMaintenanceOrders((items) => [workOrder, ...items]);
       if (room && !["closed", "cancelled"].includes(workOrder.status)) {
-        updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === room.id ? { ...unit, maintenance: "reported" } : unit) }));
+        updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === room.id ? { ...unit, maintenance: getRoomMaintenanceStateAfterWorkOrderChange({ status: "reported", hasOtherOpenOrders: true, currentState: unit.maintenance }) } : unit) }));
       }
       next = { ...next, status: "referred", workOrderId: workOrder.id };
     }
