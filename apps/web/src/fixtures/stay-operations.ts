@@ -208,6 +208,20 @@ export function buildRoomMoveAssignmentHistory(input: {
 export function isBlockingReservation(status: ReservationStatus): boolean {
   return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";
 }
+
+/** A temporary hold stops blocking inventory at its explicit expiry timestamp. */
+export function isBlockingReservationAt(
+  reservation: Pick<StayReservation, "status" | "holdExpiresAt">,
+  asOf: string = new Date().toISOString(),
+): boolean {
+  if (!isBlockingReservation(reservation.status)) return false;
+  if (reservation.status !== "hold" || !reservation.holdExpiresAt) return true;
+  const expiry = Date.parse(reservation.holdExpiresAt);
+  const referenceTime = Date.parse(asOf);
+  // Invalid timestamps fail closed so malformed holds cannot silently release inventory.
+  if (!Number.isFinite(expiry) || !Number.isFinite(referenceTime)) return true;
+  return expiry > referenceTime;
+}
 export interface PublicStayRequestForAllocation {
   id: string; status: string; kind: string; arrival?: string; departure?: string;
   rooms?: { roomTypeId: string; adults: number; children: number }[];
@@ -316,26 +330,28 @@ export function reservationUsesRoomDuring(input: {
 
 export function findAvailableStayRooms(input: {
   roomTypeId: string; arrival: string; departure: string; count: number; minCapacity?: number;
-  reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string;
+  reservations: readonly StayReservation[]; roomStates: readonly StayRoomState[]; excludeReservationId?: string; asOf?: string;
 }): StayRoomState[] {
   if (countNights(input.arrival, input.departure) < 1 || input.count < 1) return [];
+  const asOf = input.asOf ?? new Date().toISOString();
   return input.roomStates.filter((room) => {
     if (room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
     if (room.capacity < (input.minCapacity ?? 1) || room.roomTypeId !== input.roomTypeId) return false;
     return !input.reservations.some((reservation) =>
       reservation.id !== input.excludeReservationId &&
-      isBlockingReservation(reservation.status) &&
+      isBlockingReservationAt(reservation, asOf) &&
       reservationUsesRoomDuring({ reservation, roomId: room.id, arrival: input.arrival, departure: input.departure }),
     );
   }).slice(0, input.count);
 }
 export function hasRoomConflict(input: {
   roomIds: readonly string[]; arrival: string; departure: string;
-  reservations: readonly StayReservation[]; excludeReservationId?: string;
+  reservations: readonly StayReservation[]; excludeReservationId?: string; asOf?: string;
 }): boolean {
+  const asOf = input.asOf ?? new Date().toISOString();
   return input.reservations.some((reservation) =>
     reservation.id !== input.excludeReservationId &&
-    isBlockingReservation(reservation.status) &&
+    isBlockingReservationAt(reservation, asOf) &&
     input.roomIds.some((roomId) => reservationUsesRoomDuring({ reservation, roomId, arrival: input.arrival, departure: input.departure })),
   );
 }
