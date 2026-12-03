@@ -102,10 +102,10 @@ export function ReservationBookingPage() {
   const [payerName, setPayerName] = useState("");
   const [payerContact, setPayerContact] = useState("");
   const [payerErrors, setPayerErrors] = useState<string[]>([]);
-  const [draftReady, setDraftReady] = useState(false);
+  const [reviewedDraftFingerprint, setReviewedDraftFingerprint] = useState("");
 
   useEffect(() => {
-    setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail(""); setDraftReady(false);
+    setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail(""); setReviewedDraftFingerprint("");
   }, [propertyId]);
 
   const nights = countNights(checkIn, checkOut);
@@ -131,6 +131,14 @@ export function ReservationBookingPage() {
   const minorUnitScale = 10 ** (currencyMetadata?.minorUnitExponent ?? 2);
   const rate = quote.subtotalPiasters === null || nights < 1 || !currencyMetadata ? null : quote.subtotalPiasters / minorUnitScale / nights;
   const subtotal = quote.subtotalPiasters === null || !currencyMetadata ? null : quote.subtotalPiasters / minorUnitScale;
+  // A review is valid only for the exact inputs and source data that were reviewed.
+  // This also catches provider-side changes (rates, room readiness, reservations) while the page is open.
+  const draftReviewFingerprint = JSON.stringify({
+    propertyId, currency, checkIn, checkOut, roomTypeId, adults, children, selectedRoomId,
+    selectedRatePlan, quote, guestProfileId, guestName, guestPhone, guestEmail,
+    payerSameAsGuest, payerType, payerName, payerContact, reservations, roomStates,
+  });
+  const draftReady = Boolean(reviewedDraftFingerprint) && reviewedDraftFingerprint === draftReviewFingerprint;
   const formatMoney = (amount: number) => currencyMetadata ? new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en", { style: "currency", currency, maximumFractionDigits: currencyMetadata.minorUnitExponent }).format(amount) : "—";
   const dateLabel = (value: string) => value;
   const buildingLabel = (id: string) => buildings.find((item) => item.id === id)?.name[locale] ?? id;
@@ -182,7 +190,7 @@ export function ReservationBookingPage() {
     const nextPayerErrors = validatePayerDetails({ sameAsPrimaryGuest: payerSameAsGuest, payerType, payerName, payerContact });
     setPayerErrors(nextPayerErrors);
     if (nextPayerErrors.length) { setDraftReady(false); return; }
-    setDraftReady(true);
+    setReviewedDraftFingerprint(draftReviewFingerprint);
   };
 
   if (!canAccess("reservations")) return <div className="panel"><PermissionDenied /></div>;
