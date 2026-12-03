@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getFrontDeskFolioSummary } from "@/services/front-desk";
+import { appendFolioReservationEvent, synchronizeFolioWithReservation } from "@/services/folios";
 import { createEmptyFolioForReservation, sampleFolioRecords } from "@/fixtures/folio-simulation";
 
 describe("front desk folio linkage", () => {
@@ -53,6 +54,36 @@ describe("front desk folio linkage", () => {
       reservationId: "RSV-26002",
       folioId: "FOL-26031",
     })).toBeNull();
+  });
+
+
+  it("updates only the exact linked folio and leaves ambiguous legacy links untouched", () => {
+    const base = sampleFolioRecords.find((folio) => folio.reservationId === "RSV-26002")!;
+    const duplicate = { ...base, id: "FOL-DUPLICATE", guestName: "Duplicate account", events: [], charges: [], payments: [] };
+    const folios = [...sampleFolioRecords, duplicate];
+    const eventResult = appendFolioReservationEvent(folios, {
+      propertyId: base.propertyId, reservationId: base.reservationId, status: "checkedIn",
+    });
+    expect(eventResult).toBe(folios);
+    const exactEventResult = appendFolioReservationEvent(folios, {
+      propertyId: base.propertyId, reservationId: base.reservationId, folioId: base.id, status: "checkedIn",
+    });
+    expect(exactEventResult.find((folio) => folio.id === base.id)?.events).toHaveLength(base.events.length + 1);
+    expect(exactEventResult.find((folio) => folio.id === duplicate.id)?.events).toHaveLength(0);
+
+    const syncResult = synchronizeFolioWithReservation(folios, {
+      propertyId: base.propertyId, reservationId: base.reservationId, guestName: "Updated guest",
+      arrival: "2026-12-10", departure: "2026-12-12",
+    });
+    expect(syncResult).toBe(folios);
+    const exactSyncResult = synchronizeFolioWithReservation(folios, {
+      propertyId: base.propertyId, reservationId: base.reservationId, folioId: base.id,
+      guestName: "Updated guest", arrival: "2026-12-10", departure: "2026-12-12",
+    });
+    expect(exactSyncResult.find((folio) => folio.id === base.id)).toMatchObject({
+      guestName: "Updated guest", stayDates: "2026-12-10 → 2026-12-12",
+    });
+    expect(exactSyncResult.find((folio) => folio.id === duplicate.id)?.guestName).toBe(duplicate.guestName);
   });
 
   it("does not invent a folio for a reservation without one", () => {
