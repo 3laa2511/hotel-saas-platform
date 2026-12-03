@@ -71,15 +71,32 @@ describe("public booking request conversion", () => {
     expect(snapshot?.nightlyRates[0]?.amountPiasters).toBe(125000);
     expect(revisedPlan.baseRatePiasters).not.toBe(snapshot?.nightlyRates[0]?.amountPiasters);
   });
-  it("does not snapshot unpublished or wrong-currency plans", () => {
+  it("rejects unpublished, wrong-currency, wrong-property and wrong-room-type selected plans", () => {
     const state = setup();
     const plan = { id: "RATE-DRAFT-2", propertyId: "demo-pilot-property", name: "Draft plan", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "draft" as const, createdBy: "revenue.manager", history: [] };
     const pricedRequest = request({ roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }] });
     const draftResult = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [plan] });
-    expect(draftResult.ok && draftResult.reservation.rateSnapshot).toBeUndefined();
+    expect(draftResult).toEqual({ ok: false, reason: "invalid_rate_plan" });
     const publishedWrongCurrency = { ...plan, status: "published" as const, currency: "USD" };
     const currencyResult = buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [publishedWrongCurrency] });
-    expect(currencyResult.ok && currencyResult.reservation.rateSnapshot).toBeUndefined();
+    expect(currencyResult).toEqual({ ok: false, reason: "invalid_rate_plan" });
+    const wrongProperty = { ...plan, status: "published" as const, propertyId: "another-property" };
+    expect(buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [wrongProperty] })).toEqual({ ok: false, reason: "invalid_rate_plan" });
+    const wrongRoomType = { ...plan, status: "published" as const, roomTypeId: "RT-DLX-T" };
+    expect(buildPublicBookingConversion({ request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state, ratePlans: [wrongRoomType] })).toEqual({ ok: false, reason: "invalid_rate_plan" });
+  });
+
+  it("rejects incomplete guest details and deterministic reservation ID collisions", () => {
+    const state = setup();
+    expect(buildPublicBookingConversion({ request: request({ guestName: " " }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
+    expect(buildPublicBookingConversion({ request: request({ phone: "" }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_request" });
+    const collision = [{ ...state.reservations[0]!, id: "RSV-WEB-WEB-ABC" }];
+    expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, reservations: collision })).toEqual({ ok: false, reason: "already_converted" });
+  });
+  it("rejects multiple selected room-rate plans instead of silently dropping the quote", () => {
+    const state = setup();
+    const selected = { roomTypeId: "RT-STD-K", ratePlanId: "RATE-1", mealPlanId: "roomOnly" as const, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 };
+    expect(buildPublicBookingConversion({ request: request({ roomRatePlans: [selected, selected] }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "invalid_rate_plan" });
   });
   it("does not record payment merely because the guest selected a payment preference", () => {
     const state = setup();
