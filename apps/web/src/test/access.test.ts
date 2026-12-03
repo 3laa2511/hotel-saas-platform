@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, getRoleDefinition } from "@/config/access";
+import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, getRoleDefinition } from "@/config/access";
 import { MODULES, NAV_GROUPS } from "@/config/navigation";
 import { MODULE_KEYS, ROLES } from "@/types";
 
@@ -65,6 +65,16 @@ describe("workspace and navigation architecture", () => {
     for (const module of MODULES.filter((item) => item.status === "planned")) {
       expect(module.to).toBeUndefined();
     }
+  });
+
+  it("separates reservation management from physical front-desk operations", () => {
+    expect(canManageStayReservations("revenueManager")).toBe(true);
+    expect(canOperateFrontDesk("revenueManager")).toBe(false);
+    expect(canOperateFrontDesk("frontDesk")).toBe(true);
+    expect(canOperateFrontDesk("frontDeskManager")).toBe(true);
+    expect(canOperateFrontDesk("propertyManager")).toBe(true);
+    expect(canOperateFrontDesk("housekeepingManager")).toBe(false);
+    expect(canOperateFrontDesk("maintenance")).toBe(false);
   });
 
   it("gives every role the Overview", () => {
