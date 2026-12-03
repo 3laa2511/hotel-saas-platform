@@ -654,3 +654,27 @@ describe("inventory stock count and variance approval", () => {
     expect(submitInventoryStockCount({ ...state, balances: [] }, countInput)).toMatchObject({ ok: false, error: "missing_balance" });
   });
 });
+
+
+  it("supports blind counts and links a recount to the rejected original", () => {
+    const state = createInventoryPreview(propertyId);
+    const first = submitInventoryStockCount(state, { ...countInput, blindCount: true });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.count).toMatchObject({ blindCount: true, expectedQuantity: 48, variance: -3 });
+    const rejected = reviewInventoryStockCount(first.state, {
+      countId: first.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "reject",
+    });
+    expect(rejected.ok).toBe(true);
+    if (!rejected.ok) return;
+    const recount = submitInventoryStockCount(rejected.state, {
+      ...countInput, countedQuantity: 47, blindCount: true, recountOfCountId: first.count.id,
+    });
+    expect(recount.ok).toBe(true);
+    if (!recount.ok) return;
+    expect(recount.count).toMatchObject({ blindCount: true, recountOfCountId: first.count.id, expectedQuantity: 48, variance: -1 });
+    expect(submitInventoryStockCount(rejected.state, {
+      ...countInput, recountOfCountId: "missing-count",
+    })).toMatchObject({ ok: false, error: "invalid_recount_reference" });
+  });
