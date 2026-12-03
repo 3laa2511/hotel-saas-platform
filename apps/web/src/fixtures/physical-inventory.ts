@@ -47,25 +47,36 @@ export function validateObservation(o: Pick<Observation,"outcome"|"condition"|"o
  return errors;
 }
 
+const catalogueItemById = (itemId: string) => inventoryCatalogue.find((item) => item.id === itemId);
+
 export function canSubmitRound(round: VerificationRound) {
- const required = inventoryCatalogue.filter(i=>i.required);
- return round.rooms.length > 0 && round.rooms.every(room=>required.every(item=>round.observations.some(o=>o.roomId===room && o.itemId===item.id && !["unable_to_verify"].includes(o.outcome)))) &&
-  round.observations.every(o=>validateObservation(o,inventoryCatalogue.find(i=>i.id===o.itemId)!).length===0);
+ const required = inventoryCatalogue.filter((item) => item.required);
+ const validRooms = round.rooms.length > 0 && round.rooms.every((room) => room.trim().length > 0) && new Set(round.rooms).size === round.rooms.length;
+ const validObservations = round.observations.every((observation) => {
+  const item = catalogueItemById(observation.itemId);
+  return Boolean(item) && round.rooms.includes(observation.roomId) && validateObservation(observation, item!).length === 0;
+ });
+ return validRooms && validObservations && round.rooms.every((room) => required.every((item) => round.observations.some((observation) => observation.roomId === room && observation.itemId === item.id && observation.outcome !== "unable_to_verify")));
 }
+
 export function canApproveRound(round: VerificationRound, actor: string) {
  const participants = [round.coordinator, round.verifier, round.reviewer, round.approver];
- const hasDistinctAssignedParticipants = participants.every((participant) => participant.trim().length > 0) &&
-  new Set(participants).size === participants.length;
- return round.status === "final_review" && hasDistinctAssignedParticipants &&
-  actor.trim().length > 0 && actor === round.approver &&
-  actor !== round.coordinator && actor !== round.verifier && actor !== round.reviewer &&
-  !round.observations.some(o=>o.outcome==="unsafe" || o.condition==="potential_hazard" || (observationNeedsFollowUp(o,inventoryCatalogue.find(i=>i.id===o.itemId)!) && !["closed","accepted_exception"].includes(o.status)));
+ const hasDistinctAssignedParticipants = participants.every((participant) => participant.trim().length > 0) && new Set(participants).size === participants.length;
+ const observationsAreSafeToReview = round.observations.every((observation) => {
+  const item = catalogueItemById(observation.itemId);
+  return Boolean(item) && observation.outcome !== "unsafe" && observation.condition !== "potential_hazard" && (!observationNeedsFollowUp(observation, item!) || ["closed", "accepted_exception"].includes(observation.status));
+ });
+ return round.status === "final_review" && hasDistinctAssignedParticipants && actor.trim().length > 0 && actor === round.approver && actor !== round.coordinator && actor !== round.verifier && actor !== round.reviewer && observationsAreSafeToReview;
 }
+
 export function roomVerificationGate(round: VerificationRound, roomId: string) {
- const roomFindings = round.observations.filter(o=>o.roomId===roomId);
- const critical = roomFindings.some(o=>o.outcome==="unsafe" || o.condition==="potential_hazard" || o.severity==="critical");
- const unresolved = roomFindings.some(o=>observationNeedsFollowUp(o,inventoryCatalogue.find(i=>i.id===o.itemId)!) && !["closed","accepted_exception"].includes(o.status));
- const missingRequired = inventoryCatalogue.filter(i=>i.required).some(i=>!roomFindings.some(o=>o.itemId===i.id && ["present","not_applicable"].includes(o.outcome)));
+ const roomFindings = round.observations.filter((observation) => observation.roomId === roomId);
+ const critical = roomFindings.some((observation) => observation.outcome === "unsafe" || observation.condition === "potential_hazard" || observation.severity === "critical");
+ const unresolved = roomFindings.some((observation) => {
+  const item = catalogueItemById(observation.itemId);
+  return !item || (observationNeedsFollowUp(observation, item) && !["closed", "accepted_exception"].includes(observation.status));
+ });
+ const missingRequired = !round.rooms.includes(roomId) || inventoryCatalogue.filter((item) => item.required).some((item) => !roomFindings.some((observation) => observation.itemId === item.id && ["present", "not_applicable"].includes(observation.outcome)));
  return { verified: !missingRequired && !unresolved && !critical, critical, unresolved, missingRequired, availability: critical ? "authorized_hold_review_required" as const : unresolved || missingRequired ? "not_cleared" as const : "verification_only_passed" as const };
 }
 export const ownerLabel = (owner: InventoryOwner, ar: boolean) => ({
