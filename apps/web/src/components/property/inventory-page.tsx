@@ -18,7 +18,8 @@ export function InventoryPage() {
   const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));\n  const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
+  const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
+  const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
   const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
   const [itemId, setItemId] = useState("ITM-HSK-002");
   const [locationId, setLocationId] = useState("LOC-MAIN");
