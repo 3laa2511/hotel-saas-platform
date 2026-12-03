@@ -18,6 +18,7 @@ export {
   buildRoomMoveAssignmentHistory,
   createStayOperationsFixture,
   createStayEventId,
+  getActiveDoNotDisturbRoomIds,
   findAvailableStayRooms,
   hasRoomConflict,
   isBlockingReservation,
