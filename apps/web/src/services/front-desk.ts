@@ -11,14 +11,18 @@ export function getFrontDeskQueue(reservations: readonly StayReservation[], queu
 
 export type FrontDeskFolioSummary = { folio: FolioRecord; totals: FolioTotals; paymentState: FolioPaymentState } | null;
 
-/** Resolve the folio by both property and reservation; never fall back to another guest's folio. */
+/** Resolve a reservation's exact folio; ambiguous legacy links must never select an arbitrary guest account. */
 export function getFrontDeskFolioSummary(input: {
   folios: readonly FolioRecord[];
   propertyId: string;
   reservationId: string;
+  folioId?: string;
 }): FrontDeskFolioSummary {
-  const folio = input.folios.find((item) =>
+  const candidates = input.folios.filter((item) =>
     item.propertyId === input.propertyId && item.reservationId === input.reservationId,
   );
+  const folio = input.folioId
+    ? candidates.find((item) => item.id === input.folioId)
+    : candidates.length === 1 ? candidates[0] : undefined;
   return folio ? { folio, totals: calculateFolioTotals(folio.charges, folio.payments), paymentState: getFolioPaymentState(folio) } : null;
 }
