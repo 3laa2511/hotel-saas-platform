@@ -148,13 +148,13 @@ export function ReservationBookingPage() {
     setSearched(false);
     setSearchError("");
     setSelectedRoomId("");
-    setDraftReady(false);
+    setReviewedDraftFingerprint("");
   };
 
   const runAvailabilitySearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSelectedRoomId("");
-    setDraftReady(false);
+    setReviewedDraftFingerprint("");
     if (!hasOperationalPreview(propertyId) || !catalog || roomStates.length === 0) { setSearchError(ar ? "لا توجد بيانات مخزون غرف لهذا العقار في المعاينة بعد." : "No sample room inventory is configured for this property yet."); setSearched(false); return; }
     if (!checkIn || !checkOut || nights < 1) {
       setSearchError(ar ? "تأكد من أن تاريخ المغادرة بعد تاريخ الوصول." : "Departure must be later than arrival.");
@@ -178,18 +178,18 @@ export function ReservationBookingPage() {
   const prepareDraftPreview = () => {
     const currentAvailability = selectedRoom && findAvailableStayRooms({ roomTypeId, arrival: checkIn, departure: checkOut, count: catalog?.units.length ?? 0, reservations, roomStates }).some((room) => room.id === selectedRoom.id && room.capacity >= adults + children && !room.releaseBlocked);
     if (!selectedRoom || !currentAvailability) {
-      setSelectedRoomId(""); setDraftReady(false);
+      setSelectedRoomId(""); setReviewedDraftFingerprint("");
       setSearchError(ar ? "الغرفة لم تعد متاحة أو لم تعد جاهزة؛ أعد البحث قبل المتابعة." : "This room is no longer available or ready; search again before continuing.");
       return;
     }
     if (!guestName.trim() || !guestPhone.trim() || !selectedRatePlan || quote.subtotalPiasters === null || quote.errors.length > 0) {
-      setDraftReady(false);
+      setReviewedDraftFingerprint("");
       setSearchError(ar ? "لا يمكن إعداد مسودة الحجز دون خطة أسعار منشورة وسعر صالح لهذه الإقامة." : "A booking draft requires one published rate plan and a valid price for these dates and guests.");
       return;
     }
     const nextPayerErrors = validatePayerDetails({ sameAsPrimaryGuest: payerSameAsGuest, payerType, payerName, payerContact });
     setPayerErrors(nextPayerErrors);
-    if (nextPayerErrors.length) { setDraftReady(false); return; }
+    if (nextPayerErrors.length) { setReviewedDraftFingerprint(""); return; }
     setReviewedDraftFingerprint(draftReviewFingerprint);
   };
 
@@ -265,7 +265,7 @@ export function ReservationBookingPage() {
           {availableRooms.length ? (
             <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">
               {availableRooms.map((room) => (
-                <button key={room.id} type="button" onClick={() => { setSelectedRoomId(room.id); setDraftReady(false); }} aria-pressed={selectedRoomId === room.id} className={"rounded-xl border p-4 text-start transition-colors " + (selectedRoomId === room.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/40")}>
+                <button key={room.id} type="button" onClick={() => { setSelectedRoomId(room.id); setReviewedDraftFingerprint(""); }} aria-pressed={selectedRoomId === room.id} className={"rounded-xl border p-4 text-start transition-colors " + (selectedRoomId === room.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/40")}>
                   <div className="flex items-start justify-between gap-3"><span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Hotel className="size-4" aria-hidden="true" /></span><span className="text-xs font-semibold">{room.id}</span></div>
                   <p className="mt-3 text-sm font-semibold">{roomTypeLabel(room.roomTypeId)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{buildingLabel(room.buildingId)} · {ar ? "الدور" : "Floor"} {room.floor}</p>
@@ -285,13 +285,13 @@ export function ReservationBookingPage() {
         <section className="overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center gap-2 border-b px-4 py-3"><UserRound className="size-4 text-muted-foreground" /><h2 className="text-sm font-semibold">{ar ? "3. بيانات النزيل ومراجعة الحجز" : "3. Guest details & booking review"}</h2></div>
           <div className="grid gap-4 p-4 md:grid-cols-3">
-            <label className={labelClass}>{ar ? "ملف من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"}<select className={inputClass} value={guestProfileId} onChange={(event) => { const id = event.target.value; setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setGuestPhone(profile.phone); setGuestEmail(profile.email); } setDraftReady(false); }}><option value="">{ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"}</option>{propertyGuestProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.displayName}</option>)}</select></label>
-            <label className={labelClass}>{ar ? "اسم النزيل الرئيسي" : "Primary guest name"}<input className={inputClass} value={guestName} onChange={(event) => { setGuestName(event.target.value); if (guestProfileId) setGuestProfileId(""); setDraftReady(false); }} placeholder={ar ? "الاسم كما سيظهر في الحجز" : "Name as it should appear on the booking"} /></label>
-            <label className={labelClass}>{ar ? "رقم الهاتف" : "Phone number"}<input className={inputClass} type="tel" value={guestPhone} onChange={(event) => { setGuestPhone(event.target.value); setDraftReady(false); }} placeholder="+20 ..." /></label>
-            <label className={labelClass}>{ar ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}<input className={inputClass} type="email" value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setDraftReady(false); }} placeholder="guest@example.com" /></label>
+            <label className={labelClass}>{ar ? "ملف من دليل النزلاء (اختياري)" : "Guest Directory profile (optional)"}<select className={inputClass} value={guestProfileId} onChange={(event) => { const id = event.target.value; setGuestProfileId(id); const profile = propertyGuestProfiles.find((item) => item.id === id); if (profile) { setGuestName(profile.displayName); setGuestPhone(profile.phone); setGuestEmail(profile.email); } setReviewedDraftFingerprint(""); }}><option value="">{ar ? "إدخال يدوي — دون ربط ملف" : "Manual entry — no profile link"}</option>{propertyGuestProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.displayName}</option>)}</select></label>
+            <label className={labelClass}>{ar ? "اسم النزيل الرئيسي" : "Primary guest name"}<input className={inputClass} value={guestName} onChange={(event) => { setGuestName(event.target.value); if (guestProfileId) setGuestProfileId(""); setReviewedDraftFingerprint(""); }} placeholder={ar ? "الاسم كما سيظهر في الحجز" : "Name as it should appear on the booking"} /></label>
+            <label className={labelClass}>{ar ? "رقم الهاتف" : "Phone number"}<input className={inputClass} type="tel" value={guestPhone} onChange={(event) => { setGuestPhone(event.target.value); setReviewedDraftFingerprint(""); }} placeholder="+20 ..." /></label>
+            <label className={labelClass}>{ar ? "البريد الإلكتروني (اختياري)" : "Email (optional)"}<input className={inputClass} type="email" value={guestEmail} onChange={(event) => { setGuestEmail(event.target.value); setReviewedDraftFingerprint(""); }} placeholder="guest@example.com" /></label>
           </div>
           <div className="mx-4 mb-4 rounded-lg border p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold">{ar ? "بيانات جهة السداد" : "Payer details"}</h3><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={payerSameAsGuest} onChange={(event) => { setPayerSameAsGuest(event.target.checked); setPayerErrors([]); setDraftReady(false); }} />{ar ? "النزيل الرئيسي هو جهة السداد" : "Primary guest is the payer"}</label></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-sm font-semibold">{ar ? "بيانات جهة السداد" : "Payer details"}</h3><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={payerSameAsGuest} onChange={(event) => { setPayerSameAsGuest(event.target.checked); setPayerErrors([]); setReviewedDraftFingerprint(""); }} />{ar ? "النزيل الرئيسي هو جهة السداد" : "Primary guest is the payer"}</label></div>
             {!payerSameAsGuest && <div className="mt-3 grid gap-3 md:grid-cols-3"><label className={labelClass}>{ar ? "نوع جهة السداد" : "Payer type"}<select className={inputClass} value={payerType} onChange={(event) => setPayerType(event.target.value as "individual" | "company")}><option value="individual">{ar ? "فرد" : "Individual"}</option><option value="company">{ar ? "شركة / جهة" : "Company / organization"}</option></select></label><label className={labelClass}>{ar ? "اسم جهة السداد" : "Payer name"}<input className={inputClass} value={payerName} onChange={(event) => setPayerName(event.target.value)} /></label><label className={labelClass}>{ar ? "وسيلة التواصل" : "Payer contact"}<input className={inputClass} value={payerContact} onChange={(event) => setPayerContact(event.target.value)} placeholder={ar ? "هاتف أو بريد إلكتروني" : "Phone or email"} /></label></div>}
             {payerErrors.length > 0 && <p role="alert" className="mt-2 text-xs text-destructive">{payerErrors.map((error) => error === "payer_name_required" ? (ar ? "اسم جهة السداد مطلوب" : "Payer name is required") : (ar ? "وسيلة تواصل جهة السداد مطلوبة" : "Payer contact is required")).join(" · ")}</p>}
             <p className="mt-3 text-xs text-muted-foreground">{ar ? "السداد في الإصدار الأول يتم لدى الاستقبال بوسائل الدفع المعتمدة؛ لا يوجد دفع إلكتروني عن بُعد هنا." : "In the initial release, payment is collected at reception using approved methods; remote online payment is not part of this flow."}</p>
