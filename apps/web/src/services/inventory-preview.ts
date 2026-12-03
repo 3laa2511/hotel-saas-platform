@@ -1,11 +1,12 @@
 export type InventoryMovementType = "receipt" | "issue";
 
-export interface InventoryItem {
+export interface InventoryUnit {\n  code: string;\n  name: { ar: string; en: string };\n  toBaseFactor: number;\n}\n\nexport interface InventoryItem {
   id: string;
   sku: string;
   name: { ar: string; en: string };
   category: string;
   baseUnit: string;
+  units: InventoryUnit[];
   propertyId: string;
 }
 
@@ -33,8 +34,7 @@ export interface InventoryMovement {
   locationId: string;
   quantity: number;
   baseQuantity: number;
-  unit: string;
-  actorEmployeeId: string;
+  unit: string;\n  baseUnit: string;\n  actorEmployeeId: string;
   occurredAt: string;
   reason: string;
 }
@@ -51,14 +51,13 @@ export type InventoryMovementInput = {
   type: InventoryMovementType;
   itemId: string;
   locationId: string;
-  quantity: number;
-  actorEmployeeId: string;
+  quantity: number;\n  unitCode?: string;\n  actorEmployeeId: string;
   reason: string;
   occurredAt?: string;
 };
 
 export type InventoryMovementError =
-  | "invalid_quantity"
+  | "invalid_quantity"\n  | "invalid_unit"\n  | "invalid_conversion"
   | "missing_reason"
   | "missing_actor"
   | "unknown_item"
@@ -73,9 +72,9 @@ export type InventoryMovementResult =
 
 export function createInventoryPreview(propertyId: string): InventoryPreviewState {
   const items: InventoryItem[] = [
-    { id: "ITM-LIN-001", sku: "LIN-001", name: { ar: "ملاية سرير مفرد", en: "Single bed sheet" }, category: "linen", baseUnit: "piece", propertyId },
-    { id: "ITM-HSK-002", sku: "HSK-002", name: { ar: "منظف متعدد الاستخدام", en: "Multi-purpose cleaner" }, category: "housekeeping", baseUnit: "litre", propertyId },
-    { id: "ITM-ENG-003", sku: "ENG-003", name: { ar: "لمبة LED", en: "LED bulb" }, category: "maintenance", baseUnit: "piece", propertyId },
+    { id: "ITM-LIN-001", sku: "LIN-001", name: { ar: "ملاية سرير مفرد", en: "Single bed sheet" }, category: "linen", baseUnit: "piece", units: [{ code: "piece", name: { ar: "قطعة", en: "Piece" }, toBaseFactor: 1 }, { code: "pack-10", name: { ar: "عبوة 10 قطع", en: "Pack of 10" }, toBaseFactor: 10 }], propertyId },
+    { id: "ITM-HSK-002", sku: "HSK-002", name: { ar: "منظف متعدد الاستخدام", en: "Multi-purpose cleaner" }, category: "housekeeping", baseUnit: "litre", units: [{ code: "litre", name: { ar: "لتر", en: "Litre" }, toBaseFactor: 1 }, { code: "can-5l", name: { ar: "جركن 5 لتر", en: "5-litre can" }, toBaseFactor: 5 }], propertyId },
+    { id: "ITM-ENG-003", sku: "ENG-003", name: { ar: "لمبة LED", en: "LED bulb" }, category: "maintenance", baseUnit: "piece", units: [{ code: "piece", name: { ar: "قطعة", en: "Piece" }, toBaseFactor: 1 }, { code: "box-12", name: { ar: "صندوق 12 قطعة", en: "Box of 12" }, toBaseFactor: 12 }], propertyId },
   ];
   const locations: InventoryLocation[] = [
     { id: "LOC-MAIN", propertyId, name: { ar: "المخزن الرئيسي", en: "Main store" }, kind: "propertyWarehouse" },
@@ -96,7 +95,7 @@ export function createInventoryPreview(propertyId: string): InventoryPreviewStat
   };
 }
 
-export function availableQuantity(balance: InventoryBalance): number {
+export function convertInventoryQuantity(item: InventoryItem, quantity: number, unitCode = item.baseUnit): number | undefined {\n  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) return undefined;\n  const codes = item.units.map((unit) => unit.code);\n  if (new Set(codes).size !== codes.length) return undefined;\n  const baseUnit = item.units.find((unit) => unit.code === item.baseUnit);\n  if (!baseUnit || baseUnit.toBaseFactor !== 1) return undefined;\n  const selected = item.units.find((unit) => unit.code === unitCode);\n  if (!selected || !Number.isFinite(selected.toBaseFactor) || selected.toBaseFactor <= 0) return undefined;\n  const converted = Math.round(quantity * selected.toBaseFactor * 1000) / 1000;\n  return Number.isFinite(converted) && converted > 0 ? converted : undefined;\n}\n\nexport function availableQuantity(balance: InventoryBalance): number {
   return balance.onHand - balance.reserved - balance.quarantined - balance.damaged;
 }
 
@@ -104,13 +103,13 @@ export function postInventoryMovement(
   state: InventoryPreviewState,
   input: InventoryMovementInput,
 ): InventoryMovementResult {
-  if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) return { ok: false, error: "invalid_quantity" };
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000_000) return { ok: false, error: "invalid_quantity" };
   if (!input.reason.trim()) return { ok: false, error: "missing_reason" };
   if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
 
   const item = state.items.find((candidate) => candidate.id === input.itemId);
   if (!item) return { ok: false, error: "unknown_item" };
-  const location = state.locations.find((candidate) => candidate.id === input.locationId);
+  const enteredUnit = input.unitCode ?? item.baseUnit;\n  const baseQuantity = convertInventoryQuantity(item, input.quantity, enteredUnit);\n  if (!item.units.some((unit) => unit.code === enteredUnit)) return { ok: false, error: "invalid_unit" };\n  if (baseQuantity === undefined) return { ok: false, error: "invalid_conversion" };\n  const location = state.locations.find((candidate) => candidate.id === input.locationId);
   if (!location) return { ok: false, error: "unknown_location" };
   if (item.propertyId !== state.propertyId || location.propertyId !== state.propertyId) {
     return { ok: false, error: "scope_mismatch" };
@@ -122,7 +121,7 @@ export function postInventoryMovement(
   const current = balanceIndex >= 0 ? state.balances[balanceIndex] : undefined;
   if (input.type === "issue") {
     if (!current) return { ok: false, error: "missing_balance" };
-    if (availableQuantity(current) < input.quantity) return { ok: false, error: "insufficient_stock" };
+    if (availableQuantity(current) + 0.000001 < baseQuantity) return { ok: false, error: "insufficient_stock" };
   }
 
   const movement: InventoryMovement = {
@@ -138,8 +137,8 @@ export function postInventoryMovement(
     reason: input.reason.trim(),
   };
   const nextBalance: InventoryBalance = current
-    ? { ...current, onHand: current.onHand + (input.type === "receipt" ? input.quantity : -input.quantity) }
-    : { itemId: item.id, locationId: location.id, onHand: input.quantity, reserved: 0, quarantined: 0, damaged: 0 };
+    ? { ...current, onHand: Math.round((current.onHand + (input.type === "receipt" ? baseQuantity : -baseQuantity)) * 1000) / 1000 }
+    : { itemId: item.id, locationId: location.id, onHand: baseQuantity, reserved: 0, quarantined: 0, damaged: 0 };
 
   return {
     ok: true,
