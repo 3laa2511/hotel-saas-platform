@@ -40,6 +40,7 @@ export function validateRateCalendarRule(rule: RateCalendarRule): string[] {
   if (!rule.label.trim()) errors.push("calendar_label_required");
   if (!isValidDate(rule.validFrom) || !isValidDate(rule.validTo) || rule.validTo < rule.validFrom) errors.push("invalid_calendar_dates");
   if (rule.kind === "weekday" && rule.weekdays.length === 0) errors.push("weekday_required");
+  if (rule.kind === "weekday" && (rule.weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) || new Set(rule.weekdays).size !== rule.weekdays.length)) errors.push("invalid_weekday_selection");
   if (!Number.isSafeInteger(rule.nightlyRatePiasters) || rule.nightlyRatePiasters <= 0) errors.push("invalid_calendar_rate");
   return errors;
 }
@@ -55,16 +56,18 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   if (!plan.roomTypeId) errors.push("room_type_required");
   if (!getCurrencyMetadata(plan.currency)) errors.push("unsupported_currency");
   if (!isValidDate(plan.validFrom) || !isValidDate(plan.validTo) || plan.validTo < plan.validFrom) errors.push("invalid_effective_dates");
-  if (plan.baseRatePiasters !== null && (!Number.isInteger(plan.baseRatePiasters) || plan.baseRatePiasters <= 0)) errors.push("invalid_base_rate");
-  if (plan.minimumNights !== null && (!Number.isInteger(plan.minimumNights) || plan.minimumNights < 1)) errors.push("invalid_minimum_nights");
-  if (plan.maximumNights !== null && (!Number.isInteger(plan.maximumNights) || plan.maximumNights < 1)) errors.push("invalid_maximum_nights");
+  if (plan.baseRatePiasters !== null && (!Number.isSafeInteger(plan.baseRatePiasters) || plan.baseRatePiasters <= 0)) errors.push("invalid_base_rate");
+  if (plan.minimumNights !== null && (!Number.isSafeInteger(plan.minimumNights) || plan.minimumNights < 1)) errors.push("invalid_minimum_nights");
+  if (plan.maximumNights !== null && (!Number.isSafeInteger(plan.maximumNights) || plan.maximumNights < 1)) errors.push("invalid_maximum_nights");
   if (plan.minimumNights !== null && plan.maximumNights !== null && plan.minimumNights > plan.maximumNights) errors.push("stay_range_conflict");
   if (plan.cancellationDeadlineHours !== null && (!Number.isInteger(plan.cancellationDeadlineHours) || plan.cancellationDeadlineHours < 0)) errors.push("invalid_cancellation_deadline");
-  if (plan.depositPiasters !== null && (!Number.isInteger(plan.depositPiasters) || plan.depositPiasters < 0)) errors.push("invalid_deposit");
+  if (plan.depositPiasters !== null && (!Number.isSafeInteger(plan.depositPiasters) || plan.depositPiasters < 0)) errors.push("invalid_deposit");
   for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
   const occupancyKeys = (plan.occupancyRates ?? []).map((rule) => rule.occupancy);
   if (new Set(occupancyKeys).size !== occupancyKeys.length) errors.push("duplicate_occupancy_rate");
+  if (plan.supplements?.extraPersonPiasters !== null && plan.supplements?.extraPersonPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraPersonPiasters) || plan.supplements.extraPersonPiasters <= 0)) errors.push("invalid_extra_person_rate");
+  if (plan.supplements?.extraBedPiasters !== null && plan.supplements?.extraBedPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraBedPiasters) || plan.supplements.extraBedPiasters <= 0)) errors.push("invalid_extra_bed_rate");
   if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   return errors;
 }
@@ -192,12 +195,15 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
         total += input.children * child.childRatePiasters;
       }
     }
+    if (!Number.isSafeInteger(total) || total <= 0) { errors.push("nightly_quote_out_of_range"); continue; }
     nightlyRatesPiasters.push(total);
   }
   const uniqueErrors = [...new Set(errors)];
+  const subtotal = nightlyRatesPiasters.reduce((sum, value) => sum + value, 0);
+  if (!Number.isSafeInteger(subtotal)) uniqueErrors.push("stay_quote_out_of_range");
   return uniqueErrors.length || nightlyRatesPiasters.length !== nights
-    ? { subtotalPiasters: null, nightlyRatesPiasters, errors: uniqueErrors }
-    : { subtotalPiasters: nightlyRatesPiasters.reduce((sum, value) => sum + value, 0), nightlyRatesPiasters, errors: [] };
+    ? { subtotalPiasters: null, nightlyRatesPiasters, errors: [...new Set(uniqueErrors)] }
+    : { subtotalPiasters: subtotal, nightlyRatesPiasters, errors: [] };
 }
 
 /** Checkout is exclusive: a plan valid through the final occupied night may end on checkout-1. */
@@ -295,9 +301,11 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
     roomSubtotalsPiasters.push(quote.subtotalPiasters);
   }
 
-  const subtotal = roomSubtotalsPiasters.every((value) => value !== null)
+  const subtotalCandidate = roomSubtotalsPiasters.every((value) => value !== null)
     ? roomSubtotalsPiasters.reduce<number>((sum, value) => sum + (value ?? 0), 0)
     : null;
+  const subtotal = subtotalCandidate !== null && Number.isSafeInteger(subtotalCandidate) ? subtotalCandidate : null;
+  if (subtotalCandidate !== null && subtotal === null) errors.push("stay_subtotal_out_of_range");
 
   if (input.taxes === null) errors.push("tax_policy_not_configured");
   if (input.fees === null) errors.push("fee_policy_not_configured");
@@ -317,17 +325,27 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
 
   const calculateCharges = (charges: QuoteChargeRule[] | null): number | null => {
     if (charges === null || subtotal === null) return null;
-    return charges.reduce((sum, charge) => {
-      if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) return sum;
-      if (charge.kind === "percentage") return sum + Math.round(subtotal * charge.amount / 10000);
-      if (charge.kind === "fixedPerNight") return sum + charge.amount * nights;
-      return sum + charge.amount;
-    }, 0);
+    let total = 0;
+    for (const charge of charges) {
+      if (!Number.isSafeInteger(charge.amount) || charge.amount < 0) continue;
+      let amount = charge.amount;
+      if (charge.kind === "percentage") amount = Number((BigInt(subtotal) * BigInt(charge.amount) + 5_000n) / 10_000n);
+      else if (charge.kind === "fixedPerNight") amount = charge.amount * nights;
+      if (!Number.isSafeInteger(amount) || amount < 0 || !Number.isSafeInteger(total + amount)) {
+        errors.push("charge_total_out_of_range");
+        return null;
+      }
+      total += amount;
+    }
+    return total;
   };
   const taxes = calculateCharges(input.taxes);
   const fees = calculateCharges(input.fees);
   const uniqueErrors = [...new Set(errors)];
-  const complete = uniqueErrors.length === 0 && subtotal !== null && taxes !== null && fees !== null;
+  const totalCandidate = subtotal !== null && taxes !== null && fees !== null ? subtotal + taxes + fees : null;
+  if (totalCandidate !== null && !Number.isSafeInteger(totalCandidate)) errors.push("stay_total_out_of_range");
+  const finalErrors = [...new Set(errors)];
+  const complete = finalErrors.length === 0 && subtotal !== null && taxes !== null && fees !== null && totalCandidate !== null;
   return {
     complete,
     currency: input.propertyCurrency,
@@ -336,7 +354,7 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
     subtotalPiasters: complete ? subtotal : null,
     taxesPiasters: complete ? taxes : null,
     feesPiasters: complete ? fees : null,
-    totalPiasters: complete ? subtotal! + taxes! + fees! : null,
-    errors: uniqueErrors,
+    totalPiasters: complete ? totalCandidate : null,
+    errors: finalErrors,
   };
 }
