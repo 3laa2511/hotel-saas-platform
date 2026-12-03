@@ -23,6 +23,15 @@ describe("physical room inventory and condition verification", () => {
  it("requires all required items and valid observations before submission", () => {
   expect(canSubmitRound(initialVerificationRound)).toBe(false);
  });
+ it("fails closed for unknown catalogue items and observations outside the round", () => {
+  const invalidItemRound = { ...initialVerificationRound, observations: [{ ...initialVerificationRound.observations[0]!, itemId: "UNKNOWN-ITEM" }] };
+  expect(canSubmitRound(invalidItemRound)).toBe(false);
+  expect(canApproveRound({ ...invalidItemRound, status: "final_review", observations: invalidItemRound.observations }, initialVerificationRound.approver)).toBe(false);
+  expect(roomVerificationGate(invalidItemRound, "0101").unresolved).toBe(true);
+  const outsideRoomRound = { ...initialVerificationRound, observations: [{ ...initialVerificationRound.observations[0]!, roomId: "9999" }] };
+  expect(canSubmitRound(outsideRoomRound)).toBe(false);
+  expect(canSubmitRound({ ...initialVerificationRound, rooms: ["0101", "0101"] })).toBe(false);
+ });
  it("requires the assigned approver to be distinct from coordinator, verifier and reviewer", () => {
   const review={...initialVerificationRound,status:"final_review" as const,observations:[]};
   expect(canApproveRound(review,review.approver)).toBe(true);
