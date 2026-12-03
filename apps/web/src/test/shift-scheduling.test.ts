@@ -133,7 +133,7 @@ describe("shift swap workflow", () => {
     if (typeof created === "string") throw new Error(created);
     const accepted = respondToShiftSwapRequest({ request: created, actorEmployeeId: "EMP-2", accept: true, occurredAt: "later" });
     if (typeof accepted === "string") throw new Error(accepted);
-    const input = { request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-1", actorRole: "propertyManager", approve: true, reason: "Reviewed", occurredAt: "final" };
+    const input = { request: accepted, assignments: [firstPublished, secondPublished], templates: swapTemplates, staff: [staff, secondStaff, managerStaff], managerPropertyId: "PROP-1", actorRole: "propertyManager" as const, approve: true, reason: "Reviewed", occurredAt: "final" };
     expect(reviewShiftSwapRequest({ ...input, actorRole: "frontDesk", actorEmployeeId: "EMP-MANAGER" })).toBe("actor_not_authorized");
     expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-1" })).toBe("actor_not_independent");
     expect(reviewShiftSwapRequest({ ...input, actorEmployeeId: "EMP-2" })).toBe("actor_not_independent");
