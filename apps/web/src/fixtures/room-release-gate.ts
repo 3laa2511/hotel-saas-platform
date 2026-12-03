@@ -32,13 +32,13 @@ export interface SampleRoomReadinessInput {
   verificationRound: VerificationRound;
   housekeepingTasks: readonly HousekeepingTask[];
   maintenanceOrders: readonly WorkOrder[];
+  doNotDisturbRoomIds?: readonly string[];
 }
 
 /** Shared pilot-preview readiness calculation used by room inventory, booking and front desk. */
 export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): RoomReleaseGateResult {
   const { room, verificationRound, housekeepingTasks, maintenanceOrders } = input;
   const roomTasks = housekeepingTasks.filter((task) => task.roomId === room.id);
-  const hasDnd = roomTasks.some((task) => task.dnd);
   const allTasksPassed = roomTasks.length > 0 && roomTasks.every((task) => task.status === "passed");
   const housekeeping = roomTasks.some((task) => task.status === "recleanRequired") ? "dirty"
     : roomTasks.some((task) => ["completed", "awaitingInspection"].includes(task.status)) ? "inspection"
@@ -68,7 +68,7 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
     inventoryApproved,
     unresolvedInventoryFindings: verification?.unresolved ? 1 : 0,
     criticalFindings: verification?.critical ? 1 : 0,
-    doNotDisturb: hasDnd,
+    doNotDisturb: input.doNotDisturbRoomIds?.includes(room.id) ?? false,
   });
   if (room.inventory && room.inventory !== "active") result.blockers.push("inventory_not_active");
   return { releasable: result.blockers.length === 0, blockers: result.blockers };
