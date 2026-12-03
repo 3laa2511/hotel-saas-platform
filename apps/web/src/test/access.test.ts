@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, getRoleDefinition } from "@/config/access";
+import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, canMutateFolioPreview, canOperateCashierShift, getRoleDefinition } from "@/config/access";
 import { MODULES, NAV_GROUPS } from "@/config/navigation";
 import { MODULE_KEYS, ROLES } from "@/types";
 
@@ -75,6 +75,17 @@ describe("workspace and navigation architecture", () => {
     expect(canOperateFrontDesk("propertyManager")).toBe(true);
     expect(canOperateFrontDesk("housekeepingManager")).toBe(false);
     expect(canOperateFrontDesk("maintenance")).toBe(false);
+  });
+
+  it("keeps the internal auditor read-only and limits cashier shift operations to front desk roles", () => {
+    expect(canMutateFolioPreview("internalAuditor")).toBe(false);
+    expect(canMutateFolioPreview("financeDirector")).toBe(true);
+    expect(canMutateFolioPreview("frontDesk")).toBe(true);
+    expect(canOperateCashierShift("frontDesk")).toBe(true);
+    expect(canOperateCashierShift("frontDeskManager")).toBe(true);
+    expect(canOperateCashierShift("propertyManager")).toBe(true);
+    expect(canOperateCashierShift("financeDirector")).toBe(false);
+    expect(canOperateCashierShift("internalAuditor")).toBe(false);
   });
 
   it("gives every role the Overview", () => {
