@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 
+import { MODULES } from "@/config/navigation";
 import { routeTree } from "@/routeTree.gen";
 
 // Match routes without running loaders or rendering: loaders may need a server or
@@ -53,6 +54,17 @@ describe("App routing", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes("/platform-control");
     expect(matches.at(-1)?.routeId).toBe("/platform-control");
+  });
+
+  it("resolves every navigable module destination to its registered route", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const navigableModules = MODULES.filter((module) => module.to);
+
+    expect(navigableModules.length).toBeGreaterThan(0);
+    for (const module of navigableModules) {
+      const matches = router.matchRoutes(module.to!);
+      expect(matches.at(-1)?.routeId, `${module.key} -> ${module.to}`).toBe(module.to);
+    }
   });
 
   it("matches a page for / instead of falling back to not found", () => {
