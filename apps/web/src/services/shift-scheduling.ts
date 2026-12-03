@@ -243,7 +243,7 @@ export interface ShiftSwapRequest {
 }
 export type ShiftSwapError =
   | "reason_required" | "request_not_found" | "request_not_pending_target"
-  | "request_not_pending_manager" | "actor_not_target" | "scope_mismatch"
+  | "request_not_pending_manager" | "actor_not_target" | "actor_not_independent" | "scope_mismatch"
   | "assignment_not_found" | "assignment_not_published" | "same_employee"
   | "employee_not_eligible" | "overlapping_shift" | "duplicate_assignment" | ShiftValidationError;
 
@@ -300,6 +300,7 @@ export function reviewShiftSwapRequest(input: {
   templates: readonly ShiftTemplate[];
   staff: readonly PropertyStaffMember[];
   managerPropertyId: string;
+  actorEmployeeId: string;
   approve: boolean;
   reason: string;
   occurredAt: string;
@@ -308,6 +309,11 @@ export function reviewShiftSwapRequest(input: {
   if (!request) return "request_not_found";
   if (request.status !== "pending_manager") return "request_not_pending_manager";
   if (request.propertyId !== input.managerPropertyId) return "scope_mismatch";
+  const actorEmployeeId = input.actorEmployeeId.trim();
+  if (!actorEmployeeId || actorEmployeeId === request.requesterEmployeeId || actorEmployeeId === request.targetEmployeeId) return "actor_not_independent";
+  const managerStaff = input.staff.find((item) => item.employeeId === actorEmployeeId);
+  if (!managerStaff || managerStaff.propertyId !== request.propertyId ||
+      managerStaff.employmentStatus !== "active" || managerStaff.accountStatus !== "active") return "employee_not_eligible";
   const managerReason = input.reason.trim();
   if (!managerReason) return "reason_required";
   if (!input.approve) return {
