@@ -2,6 +2,11 @@ import { countNights } from "@/fixtures/reservation-simulation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 export type GroupPayerScope = "group" | "room";
+
+/** Serializes every source that can change a reviewed group preview. */
+export function createGroupReservationReviewFingerprint(source: unknown): string {
+  return JSON.stringify(source) ?? "";
+}
 export interface GroupReservationGuestDraft {
   draftId: string;
   displayName: string;
