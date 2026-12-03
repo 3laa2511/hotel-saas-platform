@@ -9,10 +9,12 @@ describe("asset and maintenance workflow",()=>{
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"cancelled",hasOtherOpenOrders:false,currentState:"reported"})).toBe("reported");
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"cancelled",hasOtherOpenOrders:false,currentState:"outOfOrder"})).toBe("outOfOrder");
  });
- it("clears maintenance only after a closed repair and retains reports for other open work",()=>{
+ it("clears maintenance only after a closed repair and retains restrictions for other open work",()=>{
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"closed",hasOtherOpenOrders:false,currentState:"reported"})).toBe("clear");
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"closed",hasOtherOpenOrders:true,currentState:"reported"})).toBe("reported");
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"inProgress",hasOtherOpenOrders:false,currentState:"clear"})).toBe("reported");
+  expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"assigned",hasOtherOpenOrders:false,currentState:"outOfOrder"})).toBe("outOfOrder");
+  expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"closed",hasOtherOpenOrders:true,currentState:"outOfOrder"})).toBe("outOfOrder");
  });
  it("calculates parts cost without treating it as an accounting posting",()=>{const o=createMaintenanceFixture().orders[2]!;expect(maintenanceCost(o)).toBe(450);});
  it("links preventive plans to registered assets and retains sample lifecycle history",()=>{const f=createMaintenanceFixture();expect(f.plans.every(p=>f.assets.some(a=>a.id===p.assetId))).toBe(true);expect(f.assets.every(a=>a.events.length>0)).toBe(true);});
