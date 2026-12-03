@@ -102,7 +102,10 @@ describe("public booking request conversion", () => {
       ratePlans: [plan], chargePolicy,
     });
     expect(accepted.ok).toBe(true);
-    if (accepted.ok) expect(accepted.reservation.rateSnapshot?.subtotalPiasters).toBe(250000);
+    if (accepted.ok) {
+      expect(accepted.reservation.rateSnapshot?.subtotalPiasters).toBe(250000);
+      expect(accepted.reservation.publicQuoteSnapshot).toEqual(pricedRequest.quoteSnapshot);
+    }
 
     const changedRate = { ...plan, baseRatePiasters: 130000 };
     expect(buildPublicBookingConversion({
