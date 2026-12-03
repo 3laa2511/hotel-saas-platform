@@ -35,6 +35,7 @@ export interface InventoryBalance {
 
 export interface InventoryMovement {
   referenceId?: string;
+  sourceType?: "department_issue" | "warehouse_transfer";
   id: string;
   type: InventoryMovementType;
   itemId: string;
@@ -50,6 +51,37 @@ export interface InventoryMovement {
 }
 
 export type DepartmentIssueStatus = "pending_approval" | "approved" | "rejected" | "fulfilled";
+
+export type InventoryTransferStatus = "pending_approval" | "approved" | "rejected" | "in_transit" | "partially_received" | "completed" | "completed_with_discrepancy";
+
+export interface InventoryTransfer {
+  id: string;
+  propertyId: string;
+  itemId: string;
+  sourceLocationId: string;
+  destinationLocationId: string;
+  quantity: number;
+  baseQuantity: number;
+  unit: string;
+  baseUnit: string;
+  purpose: string;
+  requesterEmployeeId: string;
+  approverEmployeeId?: string;
+  dispatcherEmployeeId?: string;
+  status: InventoryTransferStatus;
+  createdAt: string;
+  reviewedAt?: string;
+  dispatchedAt?: string;
+  dispatchedQuantity: number;
+  receivedQuantity: number;
+  damagedQuantity: number;
+  missingQuantity: number;
+  inTransitQuantity: number;
+  receiverEmployeeId?: string;
+  receivedAt?: string;
+  dispatchMovementId?: string;
+  receiptMovementIds: string[];
+}
 
 export interface DepartmentIssueRequest {
   id: string;
@@ -80,6 +112,7 @@ export interface InventoryPreviewState {
   balances: InventoryBalance[];
   movements: InventoryMovement[];
   issueRequests: DepartmentIssueRequest[];
+  transfers: InventoryTransfer[];
 }
 
 export type InventoryMovementInput = {
@@ -166,6 +199,7 @@ export function createInventoryPreview(propertyId: string): InventoryPreviewStat
     ],
     movements: [],
     issueRequests: [],
+    transfers: [],
   };
 }
 
@@ -434,6 +468,7 @@ export function postInventoryMovement(
   const movement: InventoryMovement = {
     id: `IM-${state.movements.length + 1}`,
     ...(input.referenceId ? { referenceId: input.referenceId } : {}),
+    ...(input.type === "issue" && input.referenceId ? { sourceType: "department_issue" as const } : {}),
     type: input.type,
     itemId: item.id,
     locationId: location.id,
@@ -597,5 +632,215 @@ export function fulfillDepartmentIssueRequest(
     ok: true,
     request: fulfilled,
     state: { ...posted.state, issueRequests: posted.state.issueRequests.map((candidate) => candidate.id === fulfilled.id ? fulfilled : candidate) },
+  };
+}
+
+
+export type InventoryTransferError =
+  | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
+  | "unknown_location" | "scope_mismatch" | "same_location" | "invalid_unit"
+  | "invalid_conversion" | "missing_balance" | "insufficient_stock"
+  | "transfer_not_found" | "invalid_status" | "self_approval"
+  | "unauthorized_approver" | "approver_must_differ" | "dispatcher_must_differ"
+  | "invalid_receipt" | "receipt_exceeds_transit";
+
+export type InventoryTransferResult =
+  | { ok: true; state: InventoryPreviewState; transfer: InventoryTransfer }
+  | { ok: false; error: InventoryTransferError };
+
+export function createInventoryTransfer(
+  state: InventoryPreviewState,
+  input: {
+    itemId: string; sourceLocationId: string; destinationLocationId: string;
+    quantity: number; unitCode?: string; requesterEmployeeId: string;
+    purpose: string; createdAt?: string;
+  },
+): InventoryTransferResult {
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000_000) return { ok: false, error: "invalid_quantity" };
+  if (!input.purpose.trim()) return { ok: false, error: "missing_reason" };
+  if (!input.requesterEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const item = state.items.find((candidate) => candidate.id === input.itemId);
+  if (!item) return { ok: false, error: "unknown_item" };
+  const source = state.locations.find((candidate) => candidate.id === input.sourceLocationId);
+  const destination = state.locations.find((candidate) => candidate.id === input.destinationLocationId);
+  if (!source || !destination) return { ok: false, error: "unknown_location" };
+  if (source.id === destination.id) return { ok: false, error: "same_location" };
+  if (item.propertyId !== state.propertyId || source.propertyId !== state.propertyId || destination.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  const unit = input.unitCode ?? item.baseUnit;
+  if (!item.units.some((candidate) => candidate.code === unit)) return { ok: false, error: "invalid_unit" };
+  const baseQuantity = convertInventoryQuantity(item, input.quantity, unit);
+  if (baseQuantity === undefined) return { ok: false, error: "invalid_conversion" };
+  const sourceBalance = state.balances.find((balance) => balance.itemId === item.id && balance.locationId === source.id);
+  if (!sourceBalance) return { ok: false, error: "missing_balance" };
+  if (availableQuantity(sourceBalance) + 0.000001 < baseQuantity) return { ok: false, error: "insufficient_stock" };
+  const transfer: InventoryTransfer = {
+    id: `TR-${state.transfers.length + 1}`,
+    propertyId: state.propertyId,
+    itemId: item.id,
+    sourceLocationId: source.id,
+    destinationLocationId: destination.id,
+    quantity: input.quantity,
+    baseQuantity,
+    unit,
+    baseUnit: item.baseUnit,
+    purpose: input.purpose.trim(),
+    requesterEmployeeId: input.requesterEmployeeId.trim(),
+    status: "pending_approval",
+    createdAt: input.createdAt ?? new Date().toISOString(),
+    dispatchedQuantity: 0,
+    receivedQuantity: 0,
+    damagedQuantity: 0,
+    missingQuantity: 0,
+    inTransitQuantity: 0,
+    receiptMovementIds: [],
+  };
+  return { ok: true, transfer, state: { ...state, transfers: [transfer, ...state.transfers] } };
+}
+
+export function reviewInventoryTransfer(
+  state: InventoryPreviewState,
+  input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; reviewedAt?: string },
+): InventoryTransferResult {
+  if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  if (!ISSUE_APPROVER_ROLES.includes(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
+  const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
+  if (!transfer) return { ok: false, error: "transfer_not_found" };
+  if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (transfer.status !== "pending_approval") return { ok: false, error: "invalid_status" };
+  if (transfer.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
+  const updated: InventoryTransfer = {
+    ...transfer,
+    status: input.decision === "approve" ? "approved" : "rejected",
+    approverEmployeeId: input.actorEmployeeId.trim(),
+    reviewedAt: input.reviewedAt ?? new Date().toISOString(),
+  };
+  return { ok: true, transfer: updated, state: { ...state, transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
+}
+
+export function dispatchInventoryTransfer(
+  state: InventoryPreviewState,
+  input: { transferId: string; dispatcherEmployeeId: string; dispatchedAt?: string },
+): InventoryTransferResult {
+  if (!input.dispatcherEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
+  if (!transfer) return { ok: false, error: "transfer_not_found" };
+  if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (transfer.status !== "approved") return { ok: false, error: "invalid_status" };
+  if (!transfer.approverEmployeeId || transfer.approverEmployeeId === input.dispatcherEmployeeId.trim()) return { ok: false, error: "approver_must_differ" };
+  const posted = postInventoryMovement(state, {
+    type: "issue",
+    itemId: transfer.itemId,
+    locationId: transfer.sourceLocationId,
+    quantity: transfer.quantity,
+    unitCode: transfer.unit,
+    actorEmployeeId: input.dispatcherEmployeeId.trim(),
+    reason: `Transfer dispatch: ${transfer.purpose}`,
+    ...(input.dispatchedAt ? { occurredAt: input.dispatchedAt } : {}),
+    referenceId: transfer.id,
+  });
+  if (!posted.ok) return { ok: false, error: posted.error };
+  const movement = { ...posted.movement, sourceType: "warehouse_transfer" as const };
+  const updated: InventoryTransfer = {
+    ...transfer,
+    status: "in_transit",
+    dispatcherEmployeeId: input.dispatcherEmployeeId.trim(),
+    dispatchedAt: input.dispatchedAt ?? new Date().toISOString(),
+    dispatchedQuantity: transfer.baseQuantity,
+    inTransitQuantity: transfer.baseQuantity,
+    dispatchMovementId: movement.id,
+  };
+  return {
+    ok: true,
+    transfer: updated,
+    state: {
+      ...posted.state,
+      movements: posted.state.movements.map((candidate) => candidate.id === movement.id ? movement : candidate),
+      transfers: posted.state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate),
+    },
+  };
+}
+
+export function receiveInventoryTransfer(
+  state: InventoryPreviewState,
+  input: {
+    transferId: string; receiverEmployeeId: string;
+    acceptedQuantity: number; damagedQuantity?: number; missingQuantity?: number;
+    receivedAt?: string;
+  },
+): InventoryTransferResult {
+  if (!input.receiverEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
+  if (!transfer) return { ok: false, error: "transfer_not_found" };
+  if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (transfer.status !== "in_transit" && transfer.status !== "partially_received") return { ok: false, error: "invalid_status" };
+  if (!transfer.dispatcherEmployeeId || transfer.dispatcherEmployeeId === input.receiverEmployeeId.trim()) return { ok: false, error: "dispatcher_must_differ" };
+  const accepted = input.acceptedQuantity;
+  const damaged = input.damagedQuantity ?? 0;
+  const missing = input.missingQuantity ?? 0;
+  if (![accepted, damaged, missing].every((value) => Number.isFinite(value) && value >= 0)
+    || accepted + damaged + missing <= 0
+    || accepted + damaged + missing > 1_000_000_000) return { ok: false, error: "invalid_receipt" };
+  const item = state.items.find((candidate) => candidate.id === transfer.itemId);
+  if (!item) return { ok: false, error: "unknown_item" };
+  const acceptedBase = convertInventoryQuantity(item, accepted, transfer.unit) ?? (accepted === 0 ? 0 : undefined);
+  const damagedBase = convertInventoryQuantity(item, damaged, transfer.unit) ?? (damaged === 0 ? 0 : undefined);
+  const missingBase = convertInventoryQuantity(item, missing, transfer.unit) ?? (missing === 0 ? 0 : undefined);
+  if (acceptedBase === undefined || damagedBase === undefined || missingBase === undefined) return { ok: false, error: "invalid_conversion" };
+  const totalBase = Math.round((acceptedBase + damagedBase + missingBase) * 1000) / 1000;
+  if (totalBase > transfer.inTransitQuantity + 0.000001) return { ok: false, error: "receipt_exceeds_transit" };
+  const remaining = Math.max(0, Math.round((transfer.inTransitQuantity - totalBase) * 1000) / 1000);
+  const destinationIndex = state.balances.findIndex((balance) => balance.itemId === transfer.itemId && balance.locationId === transfer.destinationLocationId);
+  const current = destinationIndex >= 0 ? state.balances[destinationIndex] : undefined;
+  const nextBalance = current ? {
+    ...current,
+    onHand: Math.round((current.onHand + acceptedBase + damagedBase) * 1000) / 1000,
+    damaged: Math.round((current.damaged + damagedBase) * 1000) / 1000,
+  } : {
+    itemId: transfer.itemId,
+    locationId: transfer.destinationLocationId,
+    onHand: Math.round((acceptedBase + damagedBase) * 1000) / 1000,
+    reserved: 0,
+    quarantined: 0,
+    damaged: damagedBase,
+  };
+  const movementId = `IM-${state.movements.length + 1}`;
+  const receiptMovement: InventoryMovement = {
+    id: movementId,
+    referenceId: transfer.id,
+    sourceType: "warehouse_transfer",
+    type: "receipt",
+    itemId: transfer.itemId,
+    locationId: transfer.destinationLocationId,
+    quantity: accepted + damaged,
+    baseQuantity: Math.round((acceptedBase + damagedBase) * 1000) / 1000,
+    unit: transfer.unit,
+    baseUnit: transfer.baseUnit,
+    actorEmployeeId: input.receiverEmployeeId.trim(),
+    occurredAt: input.receivedAt ?? new Date().toISOString(),
+    reason: `Transfer receipt: ${transfer.purpose}${damaged > 0 ? " (includes damaged quantity)" : ""}`,
+    stockState: damaged > 0 && accepted === 0 ? "damaged" : "available",
+  };
+  const updated: InventoryTransfer = {
+    ...transfer,
+    status: remaining === 0 ? (damaged > 0 || missing > 0 ? "completed_with_discrepancy" : "completed") : "partially_received",
+    receivedQuantity: Math.round((transfer.receivedQuantity + acceptedBase) * 1000) / 1000,
+    damagedQuantity: Math.round((transfer.damagedQuantity + damagedBase) * 1000) / 1000,
+    missingQuantity: Math.round((transfer.missingQuantity + missingBase) * 1000) / 1000,
+    inTransitQuantity: remaining,
+    receiverEmployeeId: input.receiverEmployeeId.trim(),
+    receivedAt: input.receivedAt ?? new Date().toISOString(),
+    receiptMovementIds: [...transfer.receiptMovementIds, movementId],
+  };
+  return {
+    ok: true,
+    transfer: updated,
+    state: {
+      ...state,
+      balances: destinationIndex >= 0
+        ? state.balances.map((balance, index) => index === destinationIndex ? nextBalance : balance)
+        : [...state.balances, nextBalance],
+      movements: [receiptMovement, ...state.movements],
+      transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate),
+    },
   };
 }
