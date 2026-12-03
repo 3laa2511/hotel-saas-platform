@@ -67,8 +67,8 @@ describe("group reservation draft", () => {
       subtotalPiasters: nightly * 2, capturedAt: "2026-12-01T12:00:00.000Z",
     });
     const source = draft();
-    source.rooms[0] = { ...source.rooms[0]!, rateSnapshot: snapshot("STD", "RATE-STD", 2, 0, 25000), ratePlanId: "RATE-STD", quotedAmountMinor: 50000, currency: "EGP" };
-    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: snapshot("DLX", "RATE-DLX", 1, 1, 30000), ratePlanId: "RATE-DLX", quotedAmountMinor: 60000, currency: "EGP" };
+    source.rooms[0] = { ...source.rooms[0]!, rateSnapshot: snapshot("STD", "RATE-STD", 2, 0, 25000), ratePlanId: "RATE-STD", baseOccupancy: 2, quotedAmountMinor: 50000, currency: "EGP" };
+    source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: snapshot("DLX", "RATE-DLX", 1, 1, 30000), ratePlanId: "RATE-DLX", baseOccupancy: 2, quotedAmountMinor: 60000, currency: "EGP" };
     const result = buildGroupReservationDraft(source);
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -82,6 +82,28 @@ describe("group reservation draft", () => {
     source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, roomTypeId: "DLX", subtotalPiasters: 70000 }, quotedAmountMinor: 70000 };
     expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
     source.rooms[1] = { ...source.rooms[1]!, rateSnapshot: { ...source.rooms[1]!.rateSnapshot!, roomTypeId: "DLX", nightlyRates: [{ date: "2026-12-11", amountPiasters: 30000 }, { date: "2026-12-12", amountPiasters: 30000 }] } };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
+  });
+  it("deep-copies each room rate snapshot and rejects a mismatched occupancy basis or mixed currency", () => {
+    const source = draft();
+    source.rooms[0] = { ...source.rooms[0]!, rateSnapshot: {
+      version: 1, propertyId: "property-1", ratePlanId: "RATE-STD", ratePlanName: "Standard", currency: "EGP", roomTypeId: "STD",
+      arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2,
+      nightlyRates: [{ date: "2026-12-10", amountPiasters: 25000 }, { date: "2026-12-11", amountPiasters: 25000 }],
+      subtotalPiasters: 50000, capturedAt: "2026-12-01T12:00:00.000Z",
+    }, ratePlanId: "RATE-STD", baseOccupancy: 2, quotedAmountMinor: 50000, currency: "EGP" };
+    const result = buildGroupReservationDraft(source);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.draft.rooms[0]?.rateSnapshot).not.toBe(source.rooms[0]?.rateSnapshot);
+      expect(result.draft.rooms[0]?.rateSnapshot?.nightlyRates).not.toBe(source.rooms[0]?.rateSnapshot?.nightlyRates);
+      expect(result.draft.rooms[0]?.rateSnapshot?.nightlyRates[0]).not.toBe(source.rooms[0]?.rateSnapshot?.nightlyRates[0]);
+      result.draft.rooms[0]!.rateSnapshot!.nightlyRates[0]!.amountPiasters = 1;
+      expect(source.rooms[0]!.rateSnapshot!.nightlyRates[0]!.amountPiasters).toBe(25000);
+    }
+    source.rooms[0] = { ...source.rooms[0]!, baseOccupancy: 1 };
+    expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
+    source.rooms[0] = { ...source.rooms[0]!, baseOccupancy: 2, currency: "USD" };
     expect(buildGroupReservationDraft(source)).toEqual({ ok: false, reason: "invalidQuote" });
   });
   it("retains a selected guest-profile reference independently from the payer", () => {
