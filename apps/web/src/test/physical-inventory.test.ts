@@ -48,6 +48,14 @@ describe("physical room inventory and condition verification", () => {
   const review={...initialVerificationRound,status:"final_review" as const,observations:[{...initialVerificationRound.observations[0]!,severity:"critical" as const,status:"closed" as const}]};
   expect(canApproveRound(review,review.approver)).toBe(false);
  });
+ it("rejects approval when an observation points outside the round", () => {
+  const review={...initialVerificationRound,status:"final_review" as const,observations:[{...initialVerificationRound.observations[0]!,roomId:"9999"}]};
+  expect(canApproveRound(review,review.approver)).toBe(false);
+ });
+ it("revalidates finding details before approval", () => {
+  const review={...initialVerificationRound,status:"final_review" as const,observations:[{...initialVerificationRound.observations[1]!,note:"",status:"closed" as const}]};
+  expect(canApproveRound(review,review.approver)).toBe(false);
+ });
  it("prevents verifier self-approval and approval with open findings", () => {
   const review={...initialVerificationRound,status:"final_review" as const};
   expect(canApproveRound(review,review.verifier)).toBe(false);
