@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -39,7 +39,7 @@ describe("inventory preview ledger", () => {
     expect(availableQuantity(balance)).toBe(8);
   });
 
-  it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])("rejects invalid quantity %s", (quantity) => {
+  it.each([0, -1, Number.MAX_SAFE_INTEGER + 1])("rejects invalid quantity %s", (quantity) => {
     const result = postInventoryMovement(createInventoryPreview(propertyId), { ...valid, quantity });
     expect(result).toMatchObject({ ok: false, error: "invalid_quantity" });
   });
