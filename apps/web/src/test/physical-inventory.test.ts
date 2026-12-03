@@ -23,6 +23,18 @@ describe("physical room inventory and condition verification", () => {
  it("requires all required items and valid observations before submission", () => {
   expect(canSubmitRound(initialVerificationRound)).toBe(false);
  });
+ it("requires the assigned approver to be distinct from coordinator, verifier and reviewer", () => {
+  const review={...initialVerificationRound,status:"final_review" as const,observations:[]};
+  expect(canApproveRound(review,review.approver)).toBe(true);
+  expect(canApproveRound(review,review.verifier)).toBe(false);
+  expect(canApproveRound(review,review.coordinator)).toBe(false);
+  expect(canApproveRound(review,review.reviewer)).toBe(false);
+  expect(canApproveRound(review,"unassigned.approver")).toBe(false);
+  expect(canApproveRound(review," ")).toBe(false);
+  expect(canApproveRound({...review,reviewer:review.coordinator},review.approver)).toBe(false);
+  expect(canApproveRound({...review,approver:review.verifier},review.verifier)).toBe(false);
+ });
+
  it("prevents verifier self-approval and approval with open findings", () => {
   const review={...initialVerificationRound,status:"final_review" as const};
   expect(canApproveRound(review,review.verifier)).toBe(false);
