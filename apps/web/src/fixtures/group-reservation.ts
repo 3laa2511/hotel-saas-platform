@@ -7,6 +7,11 @@ export type GroupPayerScope = "group" | "room";
 export function createGroupReservationReviewFingerprint(source: unknown): string {
   return JSON.stringify(source) ?? "";
 }
+
+function isCanonicalIsoTimestamp(value: string): boolean {
+  const timestamp = new Date(value);
+  return Number.isFinite(timestamp.getTime()) && timestamp.toISOString() === value;
+}
 export interface GroupReservationGuestDraft {
   draftId: string;
   displayName: string;
