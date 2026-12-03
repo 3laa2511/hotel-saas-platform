@@ -447,7 +447,9 @@ export function InventoryPage() {
           <TabsTrigger value="balances">{ar ? "الأرصدة" : "Balances"}</TabsTrigger>
           <TabsTrigger value="catalogue">{ar ? "كتالوج الأصناف" : "Item catalogue"}</TabsTrigger>
           <TabsTrigger value="locations">{ar ? "مواقع التخزين" : "Storage locations"}</TabsTrigger>
-          <TabsTrigger value="requests">{ar ? "طلبات صرف الأقسام" : "Department issue requests"} ({state.issueRequests.length})</TabsTrigger>\n          <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
+          <TabsTrigger value="requests">{ar ? "طلبات صرف الأقسام" : "Department issue requests"} ({state.issueRequests.length})</TabsTrigger>
+          <TabsTrigger value="transfers">{ar ? "تحويلات المخزون" : "Stock transfers"} ({state.transfers.length})</TabsTrigger>
+          <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
           <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
           {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
         </TabsList>
