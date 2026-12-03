@@ -215,7 +215,7 @@ export function buildRoomMoveAssignmentHistory(input: {
   const targetAlreadyAssigned = history.some((period) => period.physicalUnitId === toRoomId && activeAtNight(period, effectiveNight));
   if (sourceAssignments.length !== 1 || targetAlreadyAssigned) return null;
   const next = history.flatMap((period) => {
-    if (period.physicalUnitId !== fromRoomId || !activeAtNight(period)) return [period];
+    if (period.physicalUnitId !== fromRoomId || !activeAtNight(period, effectiveNight)) return [period];
     if (period.fromDate === effectiveNight) return [];
     return [{ ...period, toDate: effectiveNight }];
   });
