@@ -1,11 +1,12 @@
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { initialVerificationRound, type VerificationRound } from "@/fixtures/physical-inventory";
-import { createHousekeepingFixture, type HousekeepingTask } from "@/fixtures/housekeeping-operations";
+import { createHousekeepingFixture, type HousekeepingDefect, type HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import { createMaintenanceFixture, type WorkOrder } from "@/fixtures/maintenance-operations";
 
 export interface RoomOperationsPreviewState {
   verificationRound: VerificationRound;
   housekeepingTasks: HousekeepingTask[];
+  housekeepingDefects: HousekeepingDefect[];
   maintenanceOrders: WorkOrder[];
 }
 
@@ -22,6 +23,7 @@ export function createRoomOperationsPreviewState(propertyId: string): RoomOperat
         history: [...initialVerificationRound.history],
       },
       housekeepingTasks: housekeeping.tasks,
+      housekeepingDefects: housekeeping.defects,
       maintenanceOrders: maintenance.orders,
     };
   }
@@ -41,6 +43,7 @@ export function createRoomOperationsPreviewState(propertyId: string): RoomOperat
       history: [],
     },
     housekeepingTasks: [],
+    housekeepingDefects: [],
     maintenanceOrders: [],
   };
 }

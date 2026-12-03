@@ -7,6 +7,7 @@ describe("property-scoped room operations preview", () => {
     const state = createRoomOperationsPreviewState(DEMO_PILOT_PROPERTY_ID);
     expect(state.verificationRound.propertyId).toBe(DEMO_PILOT_PROPERTY_ID);
     expect(state.housekeepingTasks.length).toBeGreaterThan(0);
+    expect(state.housekeepingDefects.length).toBeGreaterThan(0);
     expect(state.maintenanceOrders.length).toBeGreaterThan(0);
   });
 
@@ -17,6 +18,7 @@ describe("property-scoped room operations preview", () => {
     expect(state.verificationRound.rooms).toEqual([]);
     expect(state.verificationRound.observations).toEqual([]);
     expect(state.housekeepingTasks).toEqual([]);
+    expect(state.housekeepingDefects).toEqual([]);
     expect(state.maintenanceOrders).toEqual([]);
   });
 

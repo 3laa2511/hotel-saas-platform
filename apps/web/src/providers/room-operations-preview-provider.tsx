@@ -4,7 +4,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
 
 import type { VerificationRound } from "@/services/physical-inventory";
-import type { HousekeepingTask } from "@/fixtures/housekeeping-operations";
+import type { HousekeepingDefect, HousekeepingTask } from "@/fixtures/housekeeping-operations";
 import type { WorkOrder } from "@/fixtures/maintenance-operations";
 
 interface RoomOperationsPreviewContextValue {
@@ -12,6 +12,8 @@ interface RoomOperationsPreviewContextValue {
   setVerificationRound: Dispatch<SetStateAction<VerificationRound>>;
   housekeepingTasks: HousekeepingTask[];
   setHousekeepingTasks: Dispatch<SetStateAction<HousekeepingTask[]>>;
+  housekeepingDefects: HousekeepingDefect[];
+  setHousekeepingDefects: Dispatch<SetStateAction<HousekeepingDefect[]>>;
   maintenanceOrders: WorkOrder[];
   setMaintenanceOrders: Dispatch<SetStateAction<WorkOrder[]>>;
 }
@@ -28,10 +30,11 @@ function PropertyRoomOperationsPreview({ propertyId, children }: { propertyId: s
   const [initial] = useState(() => createRoomOperationsPreviewState(propertyId));
   const [verificationRound, setVerificationRound] = useState<VerificationRound>(initial.verificationRound);
   const [housekeepingTasks, setHousekeepingTasks] = useState<HousekeepingTask[]>(initial.housekeepingTasks);
+  const [housekeepingDefects, setHousekeepingDefects] = useState<HousekeepingDefect[]>(initial.housekeepingDefects);
   const [maintenanceOrders, setMaintenanceOrders] = useState<WorkOrder[]>(initial.maintenanceOrders);
   const value = useMemo(() => ({
-    verificationRound, setVerificationRound, housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders,
-  }), [verificationRound, housekeepingTasks, maintenanceOrders]);
+    verificationRound, setVerificationRound, housekeepingTasks, setHousekeepingTasks, housekeepingDefects, setHousekeepingDefects, maintenanceOrders, setMaintenanceOrders,
+  }), [verificationRound, housekeepingTasks, housekeepingDefects, maintenanceOrders]);
   return <RoomOperationsPreviewContext.Provider value={value}>{children}</RoomOperationsPreviewContext.Provider>;
 }
 
