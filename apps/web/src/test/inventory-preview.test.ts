@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -796,5 +796,94 @@ describe("company central and inter-property inventory transfers", () => {
     expect(receiveInventoryPortfolioTransfer(dispatched.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE", acceptedQuantity: 6,
     })).toMatchObject({ ok: false, error: "receipt_exceeds_transit" });
+  });
+});
+
+
+describe("linked return-to-origin portfolio transfers", () => {
+  it("returns accepted received stock through a separately approved reverse transfer", () => {
+    const initial = createInventoryPortfolioState("company-demo", [
+      { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
+      { id: "property-a", type: "property_warehouse", inventory: createInventoryPreview("property-a") },
+      { id: "property-b", type: "property_warehouse", inventory: createInventoryPreview("property-b") },
+    ]);
+    const created = createInventoryPortfolioTransfer(initial, {
+      sourceNodeId: "central", destinationNodeId: "property-b",
+      sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-MAIN",
+      itemSku: "HSK-002", quantity: 5, unitCode: "can-5l",
+      requesterEmployeeId: "EMP-REQ", purpose: "Original replenishment",
+    });
+    if (!created.ok) throw new Error("Original transfer request failed");
+    const approved = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-APP",
+      actorRole: "companyOwner", decision: "approve",
+    });
+    if (!approved.ok) throw new Error("Original transfer approval failed");
+    const dispatched = dispatchInventoryPortfolioTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
+    });
+    if (!dispatched.ok) throw new Error("Original transfer dispatch failed");
+    const received = receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE",
+      acceptedQuantity: 3, damagedQuantity: 1, missingQuantity: 1,
+    });
+    if (!received.ok) throw new Error("Original transfer receipt failed");
+
+    const returnRequest = createInventoryPortfolioReturnTransfer(received.state, {
+      originalTransferId: created.transfer.id, quantity: 2,
+      requesterEmployeeId: "EMP-RETURN-REQ", purpose: "Return excess accepted stock",
+    });
+    expect(returnRequest.ok).toBe(true);
+    if (!returnRequest.ok) return;
+    expect(returnRequest.transfer).toMatchObject({
+      transferKind: "return_to_origin", relatedTransferId: created.transfer.id,
+      sourceNodeId: "property-b", destinationNodeId: "central",
+      sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-MAIN",
+      baseQuantity: 10, status: "pending_approval",
+    });
+    expect(createInventoryPortfolioReturnTransfer(returnRequest.state, {
+      originalTransferId: created.transfer.id, quantity: 2,
+      requesterEmployeeId: "EMP-RETURN-REQ-2", purpose: "Excess return attempt",
+    })).toMatchObject({ ok: false, error: "return_quantity_exceeded" });
+
+    const reviewed = reviewInventoryPortfolioTransfer(returnRequest.state, {
+      transferId: returnRequest.transfer.id, actorEmployeeId: "EMP-RETURN-APP",
+      actorRole: "headOfficeAdmin", decision: "approve",
+    });
+    if (!reviewed.ok) throw new Error("Return approval failed");
+    const returnedOut = dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: returnRequest.transfer.id, dispatcherEmployeeId: "EMP-RETURN-DISPATCH",
+    });
+    if (!returnedOut.ok) throw new Error("Return dispatch failed");
+    expect(returnedOut.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(58);
+    expect(returnedOut.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(23);
+
+    const returnedIn = receiveInventoryPortfolioTransfer(returnedOut.state, {
+      transferId: returnRequest.transfer.id, receiverEmployeeId: "EMP-CENTRAL-RECEIVER",
+      acceptedQuantity: 2,
+    });
+    expect(returnedIn.ok).toBe(true);
+    if (!returnedIn.ok) return;
+    expect(returnedIn.transfer.status).toBe("completed");
+    expect(returnedIn.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(33);
+    expect(returnedIn.state.nodes.find((node) => node.id === "central")!.inventory.movements.some((movement) => movement.referenceId === returnRequest.transfer.id && movement.type === "receipt")).toBe(true);
+  });
+
+  it("does not allow returns before receipt or returns beyond the originally accepted quantity", () => {
+    const state = createInventoryPortfolioState("company-demo", [
+      { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
+      { id: "property-b", type: "property_warehouse", inventory: createInventoryPreview("property-b") },
+    ]);
+    const result = createInventoryPortfolioTransfer(state, {
+      sourceNodeId: "central", destinationNodeId: "property-b",
+      sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-MAIN",
+      itemSku: "HSK-002", quantity: 2, unitCode: "can-5l",
+      requesterEmployeeId: "EMP-REQ", purpose: "Transfer",
+    });
+    if (!result.ok) throw new Error("Transfer creation failed");
+    expect(createInventoryPortfolioReturnTransfer(result.state, {
+      originalTransferId: result.transfer.id, quantity: 1,
+      requesterEmployeeId: "EMP-RETURN", purpose: "Return before receipt",
+    })).toMatchObject({ ok: false, error: "original_transfer_not_returnable" });
   });
 });
