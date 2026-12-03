@@ -341,7 +341,6 @@ export function calculateStayQuote(input: StayQuoteInput): StayQuote {
   };
   const taxes = calculateCharges(input.taxes);
   const fees = calculateCharges(input.fees);
-  const uniqueErrors = [...new Set(errors)];
   const totalCandidate = subtotal !== null && taxes !== null && fees !== null ? subtotal + taxes + fees : null;
   if (totalCandidate !== null && !Number.isSafeInteger(totalCandidate)) errors.push("stay_total_out_of_range");
   const finalErrors = [...new Set(errors)];
