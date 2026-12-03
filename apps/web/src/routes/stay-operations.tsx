@@ -299,7 +299,7 @@ function StayOperationsPage() {
     const rateSnapshot = effectivePlan && roomType
       ? buildReservationRateSnapshot({
           propertyId, propertyCurrency: property?.currency ?? "", roomTypeId,
-          arrival, departure, adults: requestedRoom?.adults ?? Number(guestCount), children: requestedRoom?.children ?? 0,
+          arrival, departure, adults: Number(guestCount), children: 0,
           baseOccupancy: roomType.baseCapacity, ratePlan: effectivePlan,
         })
       : null;
