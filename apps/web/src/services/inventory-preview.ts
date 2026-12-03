@@ -152,7 +152,7 @@ export function convertInventoryQuantity(
   if (!baseUnit || baseUnit.toBaseFactor !== 1) return undefined;
   const selected = item.units.find((unit) => unit.code === unitCode);
   if (!selected || !Number.isFinite(selected.toBaseFactor) || selected.toBaseFactor <= 0) return undefined;
-  const converted = Math.round(quantity * selected.toBaseFactor * 1000) / 1000;
+  const converted = Math.round((quantity * selected.toBaseFactor + Number.EPSILON) * 1000) / 1000;
   return Number.isFinite(converted) && converted > 0 ? converted : undefined;
 }
 
