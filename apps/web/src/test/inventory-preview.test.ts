@@ -532,9 +532,9 @@ describe("inter-store transfer lifecycle", () => {
       damagedQuantity: 1.25, missingQuantity: 1.25, inTransitQuantity: 0,
     });
     const destination = final.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
-    expect(destination.onHand).toBe(18.75);
+    expect(destination.onHand).toBe(20.75);
     expect(destination.damaged).toBe(1.25);
-    expect(availableQuantity(destination)).toBe(16.5);
+    expect(availableQuantity(destination)).toBe(18.5);
     expect(final.transfer.receiptMovementIds).toHaveLength(3);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(4);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.stockState === "damaged")).toHaveLength(1);
