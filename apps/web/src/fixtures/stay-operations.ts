@@ -53,7 +53,7 @@ export interface StayReservation {
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
   /** Guest-requested DND applies only while this reservation is checked in. */
   doNotDisturb?: boolean;
-  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; events: StayEvent[];
+  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; childAges?: number[]; guestSpecialRequests?: string; requestedExtraIds?: string[]; requestedExtras?: string[]; requestedPaymentPreference?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {
