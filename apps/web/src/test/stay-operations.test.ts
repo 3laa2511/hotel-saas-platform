@@ -49,6 +49,24 @@ describe("reservation event identifiers", () => {
   });
 });
 
+describe("sample reception room mapping", () => {
+  it("keeps every assigned sample reservation room linked to one physical unit of the same category", () => {
+    const { reservations, roomStates } = createStayOperationsFixture();
+    const structure = createPropertyStructureFixture();
+    for (const reservation of reservations) {
+      for (const roomId of reservation.roomIds) {
+        const stateMatches = roomStates.filter((room) => room.id === roomId);
+        const unitMatches = structure.units.filter((unit) => unit.id === roomId);
+        expect(stateMatches).toHaveLength(1);
+        expect(unitMatches).toHaveLength(1);
+        expect(stateMatches[0]?.roomTypeId).toBe(reservation.roomTypeId);
+        expect(unitMatches[0]?.categoryId).toBe(reservation.roomTypeId);
+        expect(unitMatches[0]?.capacity).toBeGreaterThanOrEqual(reservation.guestCount);
+      }
+    }
+  });
+});
+
 describe("reservation-to-stay lifecycle", () => {
   it("models separate inquiry, hold, confirmation, stay and terminal states", () => {
     expect(canTransitionReservation("hold", "confirmed")).toBe(true);
