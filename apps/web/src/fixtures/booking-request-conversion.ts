@@ -107,8 +107,11 @@ export function buildPublicBookingConversion(input: {
       && Number.isSafeInteger(submitted.totalPiasters)
       && submitted.totalPiasters === submitted.roomSubtotalPiasters + submitted.taxesPiasters + submitted.feesPiasters;
     if (submitted.version !== 1 || submitted.currency !== currency || submitted.arrival !== request.arrival
-      || submitted.departure !== request.departure || !canonicalCaptureTime || !submittedAmountsValid
-      || !rateSnapshot || rateSnapshot.subtotalPiasters !== submitted.roomSubtotalPiasters
+      || submitted.departure !== request.departure || !canonicalCaptureTime || !submittedNightlyRatesValid || !submittedAmountsValid
+      || !rateSnapshot || rateSnapshot.ratePlanId !== submitted.ratePlanId
+      || rateSnapshot.nightlyRates.length !== submitted.nightlyRatesPiasters.length
+      || rateSnapshot.nightlyRates.some((night, index) => night.amountPiasters !== submitted.nightlyRatesPiasters[index])
+      || rateSnapshot.subtotalPiasters !== submitted.roomSubtotalPiasters
       || !currentQuote?.complete || currentQuote.subtotalPiasters !== submitted.roomSubtotalPiasters
       || currentQuote.taxesPiasters !== submitted.taxesPiasters || currentQuote.feesPiasters !== submitted.feesPiasters
       || currentQuote.totalPiasters !== submitted.totalPiasters) {
