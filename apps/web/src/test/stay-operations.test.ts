@@ -118,6 +118,22 @@ describe("reservation-to-stay lifecycle", () => {
     expect(buildRoomMoveAssignmentHistory({ ...input, effectiveNight: "2026-12-02", history: [{ physicalUnitId: "ROOM-101", fromDate: "2026-12-01", toDate: "2026-12-02" }] })).toBeNull();
   });
 
+  it("rejects a room move when historical assignments contain a gap before the effective night", () => {
+    const input = {
+      assignedRoomIds: ["ROOM-NEW"],
+      fromRoomId: "ROOM-NEW",
+      toRoomId: "ROOM-301",
+      arrival: "2026-12-01",
+      departure: "2026-12-05",
+      effectiveNight: "2026-12-03",
+      history: [
+        { physicalUnitId: "ROOM-OLD", fromDate: "2026-12-01", toDate: "2026-12-02" },
+        { physicalUnitId: "ROOM-NEW", fromDate: "2026-12-03" },
+      ],
+    };
+    expect(buildRoomMoveAssignmentHistory(input)).toBeNull();
+  });
+
   it("rejects malformed, out-of-stay and overlapping historical room assignment periods", () => {
     const input = { assignedRoomIds: ["ROOM-201"], fromRoomId: "ROOM-201", toRoomId: "ROOM-301", arrival: "2026-12-01", departure: "2026-12-05", effectiveNight: "2026-12-03" };
     expect(buildRoomMoveAssignmentHistory({ ...input, history: [{ physicalUnitId: "ROOM-101", fromDate: "2026-11-30", toDate: "2026-12-02" }, { physicalUnitId: "ROOM-201", fromDate: "2026-12-02" }] })).toBeNull();
