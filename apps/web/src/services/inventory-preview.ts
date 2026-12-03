@@ -140,6 +140,88 @@ export function createInventoryPreview(propertyId: string): InventoryPreviewStat
   };
 }
 
+export interface InventoryItemInput {
+  sku: string;
+  name: { ar: string; en: string };
+  category: string;
+  baseUnit: string;
+  baseUnitName: { ar: string; en: string };
+  alternateUnit?: {
+    code: string;
+    name: { ar: string; en: string };
+    toBaseFactor: number;
+  };
+}
+
+export type InventoryItemError =
+  | "missing_name"
+  | "invalid_sku"
+  | "duplicate_sku"
+  | "invalid_category"
+  | "invalid_base_unit"
+  | "invalid_unit"
+  | "duplicate_unit"
+  | "invalid_conversion";
+
+export type InventoryItemResult =
+  | { ok: true; state: InventoryPreviewState; item: InventoryItem }
+  | { ok: false; error: InventoryItemError };
+
+export function createInventoryItem(
+  state: InventoryPreviewState,
+  input: InventoryItemInput,
+): InventoryItemResult {
+  const sku = input.sku.trim().toUpperCase();
+  const category = input.category.trim().toLowerCase();
+  const baseUnit = input.baseUnit.trim().toLowerCase();
+  const normalizedName = { ar: input.name.ar.trim(), en: input.name.en.trim() };
+  const baseUnitName = { ar: input.baseUnitName.ar.trim(), en: input.baseUnitName.en.trim() };
+
+  if (!normalizedName.ar || !normalizedName.en) return { ok: false, error: "missing_name" };
+  if (!/^[A-Z0-9][A-Z0-9._-]{1,39}$/.test(sku)) return { ok: false, error: "invalid_sku" };
+  if (state.items.some((item) => item.propertyId === state.propertyId && item.sku.trim().toUpperCase() === sku)) {
+    return { ok: false, error: "duplicate_sku" };
+  }
+  if (!/^[a-z][a-z0-9_-]{1,39}$/.test(category)) return { ok: false, error: "invalid_category" };
+  if (!/^[a-z][a-z0-9_-]{0,23}$/.test(baseUnit) || !baseUnitName.ar || !baseUnitName.en) {
+    return { ok: false, error: "invalid_base_unit" };
+  }
+
+  const units: InventoryUnit[] = [{ code: baseUnit, name: baseUnitName, toBaseFactor: 1 }];
+  if (input.alternateUnit) {
+    const alternate = {
+      code: input.alternateUnit.code.trim().toLowerCase(),
+      name: { ar: input.alternateUnit.name.ar.trim(), en: input.alternateUnit.name.en.trim() },
+      toBaseFactor: input.alternateUnit.toBaseFactor,
+    };
+    if (!/^[a-z][a-z0-9_-]{0,23}$/.test(alternate.code) || !alternate.name.ar || !alternate.name.en) {
+      return { ok: false, error: "invalid_unit" };
+    }
+    if (alternate.code === baseUnit) return { ok: false, error: "duplicate_unit" };
+    if (!Number.isFinite(alternate.toBaseFactor) || alternate.toBaseFactor <= 0 || alternate.toBaseFactor > 1_000_000_000) {
+      return { ok: false, error: "invalid_conversion" };
+    }
+    units.push(alternate);
+  }
+
+  let sequence = state.items.length + 1;
+  let id = `ITM-CUSTOM-${String(sequence).padStart(4, "0")}`;
+  while (state.items.some((item) => item.id === id)) {
+    sequence += 1;
+    id = `ITM-CUSTOM-${String(sequence).padStart(4, "0")}`;
+  }
+  const item: InventoryItem = {
+    id,
+    sku,
+    name: normalizedName,
+    category,
+    baseUnit,
+    units,
+    propertyId: state.propertyId,
+  };
+  return { ok: true, item, state: { ...state, items: [...state.items, item] } };
+}
+
 export function convertInventoryQuantity(
   item: InventoryItem,
   quantity: number,
