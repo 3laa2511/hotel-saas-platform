@@ -67,6 +67,18 @@ export function appendFolioReservationEvent(
 }
 
 /** Generates a payment identifier unique across folios within the property-scoped preview ledger. */
+/** Generates a collision-free manual charge identifier within one folio preview record. */
+export function createManualFolioChargeId(folio: Pick<FolioRecord, "charges">): string {
+ const existing = new Set(folio.charges.map((charge) => charge.id));
+ let sequence = folio.charges.length + 1;
+ let candidate = "CH-" + String(sequence).padStart(3, "0");
+ while (existing.has(candidate)) {
+  sequence += 1;
+  candidate = "CH-" + String(sequence).padStart(3, "0");
+ }
+ return candidate;
+}
+
 export function createFolioPaymentId(folio: Pick<FolioRecord, "id" | "propertyId" | "payments">): string {
  const scope = (value: string) => value.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";
  const prefix = "PAY-" + scope(folio.propertyId) + "-" + scope(folio.id) + "-";

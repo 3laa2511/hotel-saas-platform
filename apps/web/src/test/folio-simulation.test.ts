@@ -3,7 +3,17 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { appendFolioReservationEvent, buildFolioPaymentDraft, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildFolioPaymentDraft, createManualFolioChargeId, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation } from "@/services/folios";
+
+describe("folio charge identifiers", () => {
+ it("skips existing charge IDs when a folio contains gaps in its sequence", () => {
+  const folio = { ...sampleFolioRecords[0]!, charges: [
+   { ...sampleFolioRecords[0]!.charges[0]!, id: "CH-001" },
+   { ...sampleFolioRecords[0]!.charges[0]!, id: "CH-003" },
+  ] };
+  expect(createManualFolioChargeId(folio)).toBe("CH-004");
+ });
+});
 
 describe("folio payment identifiers", () => {
  it("keeps payment IDs distinct across folios and avoids existing IDs in the same folio", () => {
