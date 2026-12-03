@@ -190,6 +190,31 @@ describe("public booking request conversion", () => {
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, now: "not-a-date" })).toEqual({ ok: false, reason: "invalid_request" });
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "EGP", ...state, now: "2026-12-01T12:00:00Z" })).toEqual({ ok: false, reason: "invalid_request" });
   });
+  it("rechecks physical room readiness at conversion time instead of trusting the earlier review", () => {
+    const state = setup();
+    const changedInventory = state.roomStates.map((room) => room.id === "0101" ? { ...room, occupancy: "occupied" as const } : room);
+    expect(buildPublicBookingConversion({
+      request: request(), propertyId: "demo-pilot-property", currency: "EGP",
+      ...state, roomStates: changedInventory,
+    })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("rechecks reservation overlap at conversion time and rejects a room that became occupied by another stay", () => {
+    const state = setup();
+    const conflictingReservation = {
+      ...state.reservations[0]!,
+      id: "RSV-CONCURRENT-CONFLICT",
+      status: "confirmed" as const,
+      roomIds: ["0101"],
+      arrival: "2026-12-04",
+      departure: "2026-12-06",
+    };
+    expect(buildPublicBookingConversion({
+      request: request(), propertyId: "demo-pilot-property", currency: "EGP",
+      ...state, reservations: [...state.reservations, conflictingReservation],
+    })).toEqual({ ok: false, reason: "unavailable" });
+  });
+
   it("rejects child age data that does not match the requested child count", () => {
     const state = setup();
     const result = buildPublicBookingConversion({
