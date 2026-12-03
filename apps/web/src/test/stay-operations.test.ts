@@ -5,7 +5,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 
 import {
   createStayEventId,
-  applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, getActiveDoNotDisturbRoomIds, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -200,11 +200,20 @@ describe("reservation-to-stay lifecycle", () => {
     expect(mapped.find((room) => room.id === "0101")?.roomTypeId).toBe(structure.units.find((unit) => unit.id === "0101")?.categoryId);
     expect(mapped.find((room) => room.id === "0101")?.occupancy).toBe(structure.units.find((unit) => unit.id === "0101")?.occupancy);
   });
+
+  it("applies guest DND only to rooms of an active checked-in stay", () => {
+    const { reservations } = createStayOperationsFixture();
+    const checkedInWithDnd = { ...reservations.find((item) => item.status === "checkedIn")!, doNotDisturb: true };
+    const checkedOutWithDnd = { ...reservations.find((item) => item.status === "checkedOut")!, doNotDisturb: true };
+    expect(getActiveDoNotDisturbRoomIds([checkedInWithDnd, checkedOutWithDnd])).toEqual(["0102"]);
+    expect(getActiveDoNotDisturbRoomIds([{ ...checkedInWithDnd, status: "checkedOut" }])).toEqual([]);
+  });
   it("applies the room-register release gate to reservation availability", () => {
     const structure = createPropertyStructureFixture();
     const operations = createRoomOperationsPreviewState(DEMO_PILOT_PROPERTY_ID);
     const roomStates = applyRoomReleaseReadinessToStayRoomStates({
       roomStates: mapPhysicalUnitsToStayRoomStates(structure.units),
+      reservations: createStayOperationsFixture().reservations,
       verificationRound: operations.verificationRound,
       housekeepingTasks: operations.housekeepingTasks,
       maintenanceOrders: operations.maintenanceOrders,
