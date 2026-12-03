@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -113,4 +113,53 @@ describe("inventory preview ledger", () => {
     expect(postInventoryMovement(malformed, valid)).toMatchObject({ ok: false, error: "invalid_conversion" });
   });
 
+});
+
+describe("inventory item catalogue", () => {
+  const input = {
+    sku: "  kit-004 ",
+    name: { ar: "طقم مناشف", en: "Towel set" },
+    category: "linen",
+    baseUnit: "piece",
+    baseUnitName: { ar: "قطعة", en: "Piece" },
+    alternateUnit: {
+      code: "box-6",
+      name: { ar: "صندوق 6 قطع", en: "Box of 6" },
+      toBaseFactor: 6,
+    },
+  };
+
+  it("creates a scoped catalogue item with validated units and no fabricated stock balance", () => {
+    const state = createInventoryPreview(propertyId);
+    const result = createInventoryItem(state, input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.item).toMatchObject({
+      sku: "KIT-004",
+      propertyId,
+      baseUnit: "piece",
+      units: [{ code: "piece", toBaseFactor: 1 }, { code: "box-6", toBaseFactor: 6 }],
+    });
+    expect(result.state.items).toHaveLength(state.items.length + 1);
+    expect(result.state.balances).toEqual(state.balances);
+    expect(state.items).toHaveLength(3);
+  });
+
+  it("rejects duplicate SKUs case-insensitively", () => {
+    const result = createInventoryItem(createInventoryPreview(propertyId), { ...input, sku: " hsk-002 " });
+    expect(result).toMatchObject({ ok: false, error: "duplicate_sku" });
+  });
+
+  it.each([
+    [{ ...input, name: { ar: " ", en: "Towel set" } }, "missing_name"],
+    [{ ...input, sku: "?" }, "invalid_sku"],
+    [{ ...input, category: " " }, "invalid_category"],
+    [{ ...input, baseUnit: " " }, "invalid_base_unit"],
+    [{ ...input, alternateUnit: { ...input.alternateUnit, code: "piece" } }, "duplicate_unit"],
+    [{ ...input, alternateUnit: { ...input.alternateUnit, toBaseFactor: 0 } }, "invalid_conversion"],
+    [{ ...input, alternateUnit: { ...input.alternateUnit, toBaseFactor: Number.NaN } }, "invalid_conversion"],
+    [{ ...input, alternateUnit: { ...input.alternateUnit, name: { ar: "", en: "Box" } } }, "invalid_unit"],
+  ] as const)("rejects invalid catalogue input (%s)", (candidate, error) => {
+    expect(createInventoryItem(createInventoryPreview(propertyId), candidate)).toMatchObject({ ok: false, error });
+  });
 });
