@@ -18,12 +18,17 @@ export function createFolioEventId(folio: Pick<FolioRecord, "events">): string {
 /** Keep the linked folio's guest and stay labels aligned with a reservation without changing financial entries. */
 export function synchronizeFolioWithReservation(
   folios: FolioRecord[],
-  input: { propertyId: string; reservationId: string; guestName: string; arrival: string; departure: string; at?: string },
+  input: { propertyId: string; reservationId: string; folioId?: string; guestName: string; arrival: string; departure: string; at?: string },
 ): FolioRecord[] {
   const stayDates = input.arrival + " → " + input.departure;
+  const candidates = folios.filter((folio) => folio.propertyId === input.propertyId && folio.reservationId === input.reservationId);
+  const target = input.folioId
+    ? candidates.find((folio) => folio.id === input.folioId)
+    : candidates.length === 1 ? candidates[0] : undefined;
+  if (!target) return folios;
   let changed = false;
   const next = folios.map((folio) => {
-    if (folio.propertyId !== input.propertyId || folio.reservationId !== input.reservationId) return folio;
+    if (folio.id !== target.id) return folio;
     const guestChanged = folio.guestName !== input.guestName;
     const datesChanged = folio.stayDates !== stayDates;
     if (!guestChanged && !datesChanged) return folio;
@@ -47,11 +52,16 @@ export function synchronizeFolioWithReservation(
 /** Adds a reservation lifecycle audit event to its linked folio without changing charges or payments. */
 export function appendFolioReservationEvent(
   folios: FolioRecord[],
-  input: { propertyId: string; reservationId: string; status: string; reason?: string; at?: string },
+  input: { propertyId: string; reservationId: string; folioId?: string; status: string; reason?: string; at?: string },
 ): FolioRecord[] {
+  const candidates = folios.filter((folio) => folio.propertyId === input.propertyId && folio.reservationId === input.reservationId);
+  const target = input.folioId
+    ? candidates.find((folio) => folio.id === input.folioId)
+    : candidates.length === 1 ? candidates[0] : undefined;
+  if (!target) return folios;
   let changed = false;
   const next = folios.map((folio) => {
-    if (folio.propertyId !== input.propertyId || folio.reservationId !== input.reservationId) return folio;
+    if (folio.id !== target.id) return folio;
     changed = true;
     return {
       ...folio,
