@@ -54,6 +54,7 @@ export type ModulePath =
   | "/guest-directory"
   | "/housekeeping"
   | "/maintenance"
+  | "/inventory"
   | "/guest-services"
   | "/folios"
   | "/reports"
