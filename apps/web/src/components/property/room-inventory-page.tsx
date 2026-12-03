@@ -25,9 +25,10 @@ export function RoomInventoryPage() {
   const categories = structure?.categories ?? [];
   const rooms = (structure?.units ?? []).map((unit) => ({
     id: unit.id, buildingId: unit.buildingId ?? "", floor: unit.floor ?? 0, roomTypeId: unit.categoryId,
-    occupancy: (unit.occupancy === "occupied" ? "occupied" : unit.occupancy === "reserved" ? "blocked" : unit.inventory === "active" ? "vacant" : "blocked") as RoomOccupancy,
+    occupancy: (unit.occupancy === "occupied" ? "occupied" : unit.occupancy === "reserved" ? "blocked" : "vacant") as RoomOccupancy,
     housekeeping: (unit.housekeeping === "inProgress" ? "in_progress" : unit.housekeeping === "notApplicable" ? "clean" : unit.housekeeping) as "clean" | "dirty" | "inspection" | "in_progress",
-    maintenance: (unit.maintenance === "outOfOrder" || unit.inventory === "outOfOrder" || unit.inventory === "outOfService" ? "out_of_order" : unit.maintenance) as "clear" | "reported" | "out_of_order",
+    maintenance: (unit.maintenance === "outOfOrder" ? "out_of_order" : unit.maintenance === "notApplicable" ? "clear" : unit.maintenance) as "clear" | "reported" | "out_of_order",
+    inventory: unit.inventory,
     maxOccupancy: unit.capacity,
   }));
   const [query, setQuery] = useState("");
@@ -53,6 +54,11 @@ export function RoomInventoryPage() {
     inspection: ar ? "بانتظار الفحص" : "Inspection due",
     in_progress: ar ? "جارٍ العمل" : "In progress",
   })[value] ?? value;
+  const inventoryLabel = (value: string) => ({
+    active: ar ? "نشطة" : "Active",
+    outOfService: ar ? "خارج الخدمة مؤقتًا" : "Out of service",
+    outOfOrder: ar ? "خارج الخدمة" : "Out of order",
+  })[value] ?? value;
   const maintenanceLabel = (value: string) => ({
     clear: ar ? "لا يوجد بلاغ" : "No open issue",
     reported: ar ? "بلاغ مفتوح" : "Issue reported",
@@ -62,7 +68,7 @@ export function RoomInventoryPage() {
   const term = query.trim().toLocaleLowerCase(ar ? "ar" : "en");
   const filteredRooms = (hasOperationalPreview(propertyId) ? rooms : []).filter((room) => {
     const matchesFilter = filter === "all" || room.occupancy === filter;
-    const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance)];
+    const searchable = [room.id, buildingName(room.buildingId), roomTypeName(room.roomTypeId), String(room.floor), occupancyLabel(room.occupancy), housekeepingLabel(room.housekeeping), maintenanceLabel(room.maintenance), inventoryLabel(room.inventory)];
     return matchesFilter && (!term || searchable.some((value) => value.toLocaleLowerCase(ar ? "ar" : "en").includes(term)));
   });
   const scopedHousekeepingTasks = hasOperationalPreview(propertyId) ? housekeepingTasks : [];
@@ -73,6 +79,7 @@ export function RoomInventoryPage() {
   const blockerText = (code: string) => {
     const labels: Record<string, string> = {
       room_occupied: ar ? "الغرفة مشغولة" : "Room is occupied", room_blocked: ar ? "الغرفة محجوبة" : "Room is blocked",
+      inventory_not_active: ar ? "وحدة الإقامة خارج الخدمة بالمخزون" : "Accommodation unit is not active in inventory",
       housekeeping_not_clean: ar ? "النظافة غير مكتملة" : "Housekeeping is not clean", inspection_not_passed: ar ? "فحص المشرف لم يجتز" : "Supervisor inspection not passed",
       maintenance_not_clear: ar ? "يوجد حظر صيانة" : "Maintenance is not clear", physical_inventory_not_approved: ar ? "الجرد الفعلي غير معتمد" : "Physical inventory not approved",
       inventory_findings_unresolved: ar ? "ملاحظات الجرد لم تغلق" : "Inventory findings unresolved", critical_inventory_findings: ar ? "ملاحظة جرد حرجة" : "Critical inventory finding",
@@ -142,13 +149,17 @@ export function RoomInventoryPage() {
                   <p className="text-[11px] text-muted-foreground">{ar ? "الصيانة" : "Maintenance"}</p>
                   <div className="mt-1"><Status value={maintenanceLabel(room.maintenance)} /></div>
                 </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-muted-foreground">{ar ? "حالة المخزون" : "Inventory state"}</p>
+                  <div className="mt-1"><Status value={inventoryLabel(room.inventory)} /></div>
+                </div>
               </div>
             </article>
           ))}
         </div>
         <div className="hidden min-w-0 max-w-full overflow-x-auto 2xl:block">
           <table className="w-full min-w-[900px] text-sm">
-            <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
+            <thead className="bg-muted/40"><tr>{[ar ? "الغرفة" : "Room", ar ? "المبنى" : "Building", ar ? "الدور" : "Floor", ar ? "نوع الغرفة" : "Room type", ar ? "السعة" : "Capacity", ar ? "الإشغال" : "Occupancy", ar ? "التدبير الفندقي" : "Housekeeping", ar ? "الصيانة" : "Maintenance", ar ? "حالة المخزون" : "Inventory state"].map((label) => <th key={label} className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>
               {filteredRooms.map((room) => (
                 <tr key={room.id} className="border-t">
@@ -160,6 +171,7 @@ export function RoomInventoryPage() {
                   <td className="px-4 py-3 text-xs"><Status value={occupancyLabel(room.occupancy)} /></td>
                   <td className="px-4 py-3 text-xs"><Status value={housekeepingLabel(room.housekeeping)} /></td>
                   <td className="px-4 py-3 text-xs"><Status value={maintenanceLabel(room.maintenance)} /></td>
+                  <td className="px-4 py-3 text-xs"><Status value={inventoryLabel(room.inventory)} /></td>
                 </tr>
               ))}
             </tbody>

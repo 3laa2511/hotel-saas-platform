@@ -352,7 +352,7 @@ export function applyRoomReleaseReadinessToStayRoomStates(input: {
 }): StayRoomState[] {
   return input.roomStates.map((room) => {
     const gate = evaluateSampleRoomReadiness({
-      room: { id: room.id, occupancy: room.occupancy, housekeeping: room.housekeeping, maintenance: room.maintenance },
+      room: { id: room.id, occupancy: room.occupancy, housekeeping: room.housekeeping, maintenance: room.maintenance, inventory: room.inventory },
       verificationRound: input.verificationRound,
       housekeepingTasks: input.housekeepingTasks,
       maintenanceOrders: input.maintenanceOrders,

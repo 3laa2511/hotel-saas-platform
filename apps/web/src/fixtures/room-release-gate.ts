@@ -28,7 +28,7 @@ export function evaluateRoomReleaseGate(input: RoomReleaseGateInput): RoomReleas
 }
 
 export interface SampleRoomReadinessInput {
-  room: { id: string; occupancy: RoomReleaseGateInput["occupancy"]; housekeeping: RoomReleaseGateInput["housekeeping"]; maintenance: RoomReleaseGateInput["maintenance"] };
+  room: { id: string; occupancy: RoomReleaseGateInput["occupancy"]; housekeeping: RoomReleaseGateInput["housekeeping"]; maintenance: RoomReleaseGateInput["maintenance"]; inventory?: "active" | "outOfService" | "outOfOrder" };
   verificationRound: VerificationRound;
   housekeepingTasks: readonly HousekeepingTask[];
   maintenanceOrders: readonly WorkOrder[];
@@ -57,7 +57,7 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
   const baselineVerifiedRoomIds = new Set(["A001"]);
   const approvedRound = ["approved", "conditionally_accepted"].includes(verificationRound.status);
   const inventoryApproved = baselineVerifiedRoomIds.has(room.id) || (inVerificationRound && approvedRound && verification?.verified === true);
-  return evaluateRoomReleaseGate({
+  const result = evaluateRoomReleaseGate({
     occupancy: room.occupancy,
     housekeeping,
     inspectionPassed: allTasksPassed,
@@ -67,4 +67,6 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
     criticalFindings: verification?.critical ? 1 : 0,
     doNotDisturb: hasDnd,
   });
+  if (room.inventory && room.inventory !== "active") result.blockers.push("inventory_not_active");
+  return { releasable: result.blockers.length === 0, blockers: result.blockers };
 }

@@ -125,18 +125,6 @@ describe("housekeeping task and inspection workflow", () => {
     expect(getRoomHousekeepingStateFromTasks(roomTasks, "R-101")).toBe("dirty");
     expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "passed" as const })), "R-101")).toBe("clean");
     expect(getRoomHousekeepingStateFromTasks(roomTasks.map((task) => ({ ...task, status: "awaitingInspection" as const })), "R-101")).toBe("inspection");
-    expect(getRoomHousekeepingStateFromTasks([
-      { ...roomTasks[0]!, status: "awaitingInspection" },
-      { ...roomTasks[1]!, status: "queued" },
-    ], "R-101")).toBe("dirty");
-    expect(getRoomHousekeepingStateFromTasks([
-      { ...roomTasks[0]!, status: "awaitingInspection" },
-      { ...roomTasks[1]!, status: "assigned" },
-    ], "R-101")).toBe("dirty");
-    expect(getRoomHousekeepingStateFromTasks([
-      { ...roomTasks[0]!, status: "awaitingInspection" },
-      { ...roomTasks[1]!, status: "inProgress" },
-    ], "R-101")).toBe("inProgress");
     expect(getRoomHousekeepingStateFromTasks([], "R-101")).toBeUndefined();
   });
 

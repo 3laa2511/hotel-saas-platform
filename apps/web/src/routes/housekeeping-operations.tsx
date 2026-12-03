@@ -123,15 +123,7 @@ function HousekeepingOperationsPage() {
       checklist: [{ id: "check-1", label: { ar: "تنفيذ متطلبات المهمة", en: "Complete task requirements" }, required: true, done: false }],
       notes: taskNote, events: [{ id: "E1", at: new Date().toISOString(), actor: "Sample Supervisor", action: "Task created — preview" }],
     };
-    const nextTasks = [next, ...tasks];
-    setTasks(nextTasks);
-    if (next.roomId && accommodation?.units.some((unit) => unit.id === next.roomId)) {
-      const nextHousekeeping = getRoomHousekeepingStateFromTasks(nextTasks, next.roomId);
-      if (nextHousekeeping) {
-        updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === next.roomId ? { ...unit, housekeeping: nextHousekeeping } : unit) }));
-      }
-    }
-    setSelectedId(next.id); setShowCreate(false); setTaskNote(""); setNotice(ar ? "تم إنشاء المهمة وتحديث حالة التدبير للوحدة في المعاينة المحلية." : "Task created and the linked unit housekeeping state was updated in local preview.");
+    setTasks((items) => [next, ...items]); setSelectedId(next.id); setShowCreate(false); setTaskNote(""); setNotice(ar ? "تم إنشاء المهمة في المعاينة المحلية." : "Task created in local preview.");
   };
   const transition = (to: HousekeepingStatus) => {
     if (!selected || !canTransitionHousekeeping(selected.status, to)) return;
@@ -153,9 +145,6 @@ function HousekeepingOperationsPage() {
         createdAt: new Date().toISOString(),
       });
       if (!existing) setMaintenanceOrders((items) => [workOrder, ...items]);
-      if (room && !["closed", "cancelled"].includes(workOrder.status)) {
-        updateStructure(propertyId, (structure) => ({ ...structure, units: structure.units.map((unit) => unit.id === room.id ? { ...unit, maintenance: "reported" } : unit) }));
-      }
       next = { ...next, status: "referred", workOrderId: workOrder.id };
     }
     setDefects((items) => [next, ...items]); setDefectDescription("");
