@@ -21,7 +21,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, createEmptyFolioForReservation, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -319,7 +319,7 @@ function StayOperationsPage() {
         ...linkedFolio,
         charges: [...linkedFolio.charges, ...posting.charges],
         events: [...linkedFolio.events, {
-          id: "FE-" + (linkedFolio.events.length + 1), at: new Date().toISOString(),
+          id: createFolioEventId(linkedFolio), at: new Date().toISOString(),
           action: "All unposted room nights posted from captured reservation quote — local preview",
           reason: posting.charges.length + " room-night charge(s)",
         }],

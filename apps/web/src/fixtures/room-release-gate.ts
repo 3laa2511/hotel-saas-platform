@@ -45,10 +45,13 @@ export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): Ro
     : roomTasks.some((task) => ["queued", "assigned", "inProgress", "deferred", "serviceRefused"].includes(task.status)) ? "in_progress"
     : allTasksPassed ? "clean"
     : room.housekeeping;
-  const activeWorkOrder = maintenanceOrders.some((order) =>
-    (order.unitId === room.id || order.location.toLocaleLowerCase().includes(room.id.toLocaleLowerCase())) &&
-    !["closed", "cancelled"].includes(order.status),
-  );
+  const normalizedRoomId = room.id.trim().toLocaleLowerCase();
+  const activeWorkOrder = maintenanceOrders.some((order) => {
+    const samePhysicalUnit = order.unitId
+      ? order.unitId === room.id
+      : order.location.trim().toLocaleLowerCase() === normalizedRoomId;
+    return samePhysicalUnit && !["closed", "cancelled"].includes(order.status);
+  });
   const maintenance = room.maintenance !== "clear" ? room.maintenance : activeWorkOrder ? "reported" : "clear";
   const inVerificationRound = verificationRound.rooms.includes(room.id);
   const verification = inVerificationRound ? roomVerificationGate(verificationRound, room.id) : undefined;

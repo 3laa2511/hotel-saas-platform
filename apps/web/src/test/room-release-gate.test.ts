@@ -106,6 +106,23 @@ describe("room release readiness gate", () => {
     const workOrder = { ...maintenance.orders[0]!, location: "Room A001", status: "assigned" as const };
     expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: [workOrder] }).blockers).toContain("maintenance_not_clear");
   });
+  it("matches legacy maintenance locations exactly and never by partial room-code substring", () => {
+    const housekeeping = createHousekeepingFixture();
+    const maintenance = createMaintenanceFixture();
+    const room = sampleRooms.find((item) => item.id === "A001")!;
+    const similarlyNamedRoomOrder = { ...maintenance.orders[0]!, unitId: undefined, location: "A0010", status: "assigned" as const };
+    const exactLegacyRoomOrder = { ...similarlyNamedRoomOrder, location: " a001 " };
+    const safe = evaluateSampleRoomReadiness({
+      room, verificationRound: initialVerificationRound,
+      housekeepingTasks: housekeeping.tasks, maintenanceOrders: [similarlyNamedRoomOrder],
+    });
+    expect(safe.blockers).not.toContain("maintenance_not_clear");
+    const blocked = evaluateSampleRoomReadiness({
+      room, verificationRound: initialVerificationRound,
+      housekeepingTasks: housekeeping.tasks, maintenanceOrders: [exactLegacyRoomOrder],
+    });
+    expect(blocked.blockers).toContain("maintenance_not_clear");
+  });
   it("blocks unapproved inventory rounds, unresolved findings, critical findings and DND", () => {
     const result = evaluateRoomReleaseGate({ ...ready, inventoryApproved: false, unresolvedInventoryFindings: 1, criticalFindings: 1, doNotDisturb: true });
     expect(result.blockers).toEqual(["physical_inventory_not_approved", "inventory_findings_unresolved", "critical_inventory_findings", "do_not_disturb_active"]);
