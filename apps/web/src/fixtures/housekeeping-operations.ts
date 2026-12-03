@@ -14,6 +14,19 @@ export interface HousekeepingDefect {
   severity: "critical" | "high" | "moderate" | "low" | "observation";
   status: "reported" | "triaged" | "referred" | "closed"; owner: "maintenance" | "safety" | "quality" | "housekeeping"; workOrderId?: string | undefined;
 }
+
+/** A maintenance referral is resolved only after its linked work order is closed.
+ * Cancelling a work order does not prove that the underlying defect was repaired.
+ */
+export function isHousekeepingDefectResolved(
+  defect: Pick<HousekeepingDefect, "status" | "workOrderId">,
+  maintenanceOrders: readonly { id: string; status: string }[],
+): boolean {
+  if (defect.status === "closed") return true;
+  if (defect.status !== "referred" || !defect.workOrderId) return false;
+  return maintenanceOrders.some((order) => order.id === defect.workOrderId && order.status === "closed");
+}
+
 export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly HousekeepingStatus[]> = {
   queued: ["assigned", "deferred", "serviceRefused"],
   assigned: ["inProgress", "deferred", "serviceRefused"],

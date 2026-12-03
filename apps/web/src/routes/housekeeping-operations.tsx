@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getRoomHousekeepingStateFromTasks, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/services/housekeeping";
+import { canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getRoomHousekeepingStateFromTasks, isHousekeepingDefectResolved, type HousekeepingDefect, type HousekeepingPriority, type HousekeepingStatus, type HousekeepingTask, type HousekeepingTaskType } from "@/services/housekeeping";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -164,7 +164,7 @@ function HousekeepingOperationsPage() {
       : (ar ? "تم تسجيل العيب في قائمة الجهة المسؤولة بالمعاينة." : "Defect recorded in the selected department queue in preview."));
   };
   const selectedRoomTasks = selected?.roomId ? tasks.filter((item) => item.roomId === selected.roomId) : [];
-  const roomReady = Boolean(selected?.roomId && selectedRoomTasks.length > 0 && selectedRoomTasks.every((item) => item.status === "passed") && !defects.some((item) => item.roomId === selected.roomId && item.status !== "closed"));
+  const roomReady = Boolean(selected?.roomId && selectedRoomTasks.length > 0 && selectedRoomTasks.every((item) => item.status === "passed") && !defects.some((item) => item.roomId === selected.roomId && !isHousekeepingDefectResolved(item, maintenanceOrders)));
 
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "تشغيل العقار" : "Property operations"} title={ar ? "تشغيل التدبير والفحص" : "Housekeeping & Inspection Operations"} subtitle={ar ? "إسناد المهام وقوائم التنظيف وفحص المشرف وإعادة العمل وبلاغات العيوب." : "Assign cleaning tasks, complete checklists, inspect rooms, request re-cleaning and report defects."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />

@@ -13,6 +13,7 @@ export {
   createHousekeepingFixture,
   getHousekeepingStateForTaskStatus,
   getRoomHousekeepingStateFromTasks,
+  isHousekeepingDefectResolved,
   filterHousekeepingTasksForEmployee,
   HOUSEKEEPING_TRANSITIONS,
 } from "@/fixtures/housekeeping-operations";

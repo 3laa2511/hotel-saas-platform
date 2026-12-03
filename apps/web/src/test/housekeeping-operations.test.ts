@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus, getRoomHousekeepingStateFromTasks } from "@/fixtures/housekeeping-operations";
+import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus, getRoomHousekeepingStateFromTasks, isHousekeepingDefectResolved } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
@@ -153,6 +153,16 @@ describe("housekeeping task and inspection workflow", () => {
     expect(canTransitionHousekeeping("assigned", "serviceRefused")).toBe(true);
     expect(canTransitionHousekeeping("inProgress", "deferred")).toBe(true);
   });
+  it("resolves a maintenance-referred defect only when its linked work order is closed", () => {
+    const defect = { id: "DEF-1", status: "referred" as const, workOrderId: "WO-1" };
+    expect(isHousekeepingDefectResolved(defect, [{ id: "WO-1", status: "inProgress" }])).toBe(false);
+    expect(isHousekeepingDefectResolved(defect, [{ id: "WO-1", status: "cancelled" }])).toBe(false);
+    expect(isHousekeepingDefectResolved(defect, [{ id: "WO-2", status: "closed" }])).toBe(false);
+    expect(isHousekeepingDefectResolved(defect, [{ id: "WO-1", status: "closed" }])).toBe(true);
+    expect(isHousekeepingDefectResolved({ status: "closed" }, [])).toBe(true);
+    expect(isHousekeepingDefectResolved({ status: "reported" }, [])).toBe(false);
+  });
+
   it("retains a defect record linked to the source housekeeping task", () => {
     const { defects } = createHousekeepingFixture();
     expect(defects.every((item) => item.taskId.startsWith("HK-"))).toBe(true);
