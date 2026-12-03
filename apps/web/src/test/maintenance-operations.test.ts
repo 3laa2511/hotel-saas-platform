@@ -16,6 +16,10 @@ describe("asset and maintenance workflow",()=>{
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"assigned",hasOtherOpenOrders:false,currentState:"outOfOrder"})).toBe("outOfOrder");
   expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"closed",hasOtherOpenOrders:true,currentState:"outOfOrder"})).toBe("outOfOrder");
  });
+ it("never downgrades an out-of-order room when a new maintenance report is opened",()=>{
+  expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"reported",hasOtherOpenOrders:true,currentState:"outOfOrder"})).toBe("outOfOrder");
+  expect(getRoomMaintenanceStateAfterWorkOrderChange({status:"reported",hasOtherOpenOrders:false,currentState:"clear"})).toBe("reported");
+ });
  it("calculates parts cost without treating it as an accounting posting",()=>{const o=createMaintenanceFixture().orders[2]!;expect(maintenanceCost(o)).toBe(450);});
  it("links preventive plans to registered assets and retains sample lifecycle history",()=>{const f=createMaintenanceFixture();expect(f.plans.every(p=>f.assets.some(a=>a.id===p.assetId))).toBe(true);expect(f.assets.every(a=>a.events.length>0)).toBe(true);});
 });
