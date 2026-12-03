@@ -55,8 +55,8 @@ export function ReservationBookingPage() {
   const ar = locale === "ar";
   const catalog = useMemo(() => buildBookingCatalog(propertyId, accommodation), [propertyId, accommodation]);
   const roomStates = useMemo(() => applyRoomReleaseReadinessToStayRoomStates({
-    roomStates: mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), verificationRound, housekeepingTasks, maintenanceOrders,
-  }), [accommodation, verificationRound, housekeepingTasks, maintenanceOrders]);
+    roomStates: mapPhysicalUnitsToStayRoomStates(accommodation?.units ?? []), reservations, verificationRound, housekeepingTasks, maintenanceOrders,
+  }), [accommodation, reservations, verificationRound, housekeepingTasks, maintenanceOrders]);
   const convertPublicRequest = (request: (typeof propertyRequests)[number]) => {
     const result = buildPublicBookingConversion({
       request, propertyId, currency: property?.currency ?? "",
