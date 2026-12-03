@@ -24,6 +24,8 @@ import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-pr
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, findReservationFolio, replaceFolioRecord, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
+import { usePropertyChargePolicies } from "@/providers/property-charge-policy-provider";
+import { buildPublicBookingConversion } from "@/fixtures/booking-request-conversion";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
 import { buildDepartureCleaningTasks } from "@/services/housekeeping";
@@ -39,6 +41,8 @@ function StayOperationsPage() {
   const ar = locale === "ar";
   const { reservations, setReservations } = useStayOperationsPreview();
   const { ratePlans } = useRatePlanPreview();
+  const { getPolicy } = usePropertyChargePolicies();
+  const propertyChargePolicy = getPolicy(propertyId);
   const { profiles } = useGuestDirectoryPreview();
   const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { verificationRound, housekeepingTasks, setHousekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
@@ -239,6 +243,48 @@ function StayOperationsPage() {
     setNotice(ar ? "تم تجهيز تخصيص لوحدة فعلية: " + allocation.room.id + ". راجع البيانات ثم أنشئ حجزًا مؤقتًا يدويًا." : "Physical unit " + allocation.room.id + " is allocated for review. Verify details, then explicitly create a temporary hold.");
   };
   const createBooking = (status: "hold" | "confirmed") => {
+    if (selectedPublicRequest) {
+      const conversion = buildPublicBookingConversion({
+        request: selectedPublicRequest,
+        propertyId,
+        currency: property?.currency ?? "",
+        reservations,
+        folios: propertyFolios,
+        roomStates,
+        roomTypes: roomTypes.map((item) => ({ id: item.id, maxOccupancy: item.maxCapacity, baseOccupancy: item.baseCapacity })),
+        ratePlans,
+        chargePolicy: propertyChargePolicy,
+      });
+      if (!conversion.ok) {
+        const messages: Record<typeof conversion.reason, [string, string]> = {
+          not_ready: ["يجب أن يكون الطلب جاهزًا بعد المراجعة.", "The request must be marked ready after review."],
+          wrong_property: ["الطلب لا يتبع العقار الحالي.", "The request does not belong to the active property."],
+          already_converted: ["تم تحويل هذا الطلب بالفعل.", "This request has already been converted."],
+          multi_room: ["تحويل الطلبات متعددة الغرف غير متاح قبل اعتماد توزيع كل غرفة.", "Multi-room conversion is unavailable until per-room allocation is defined."],
+          invalid_request: ["بيانات الطلب غير مكتملة أو غير صالحة.", "The request contains incomplete or invalid details."],
+          invalid_rate_plan: ["خطة السعر المختارة لم تعد صالحة أو منشورة.", "The selected rate plan is no longer valid or published."],
+          stale_quote: ["تغير عرض السعر أو سياسة الضرائب والرسوم منذ إرسال الطلب؛ اطلب مراجعة سعر جديدة.", "The quote or tax/fee policy changed since submission; request a fresh quote review."],
+          unavailable: ["لم تعد هناك وحدة جاهزة ومتاحة لهذه الإقامة؛ أعد مراجعة الإتاحة.", "No ready unit remains available for this stay; review availability again."],
+          missing_currency: ["عملة العقار غير صالحة.", "The property's currency is invalid."],
+        };
+        setError(messages[conversion.reason][ar ? 0 : 1]);
+        setAvailableSelection([]);
+        return;
+      }
+      setReservations((items) => [conversion.reservation, ...items]);
+      setFolios((items) => [conversion.folio, ...items]);
+      updateRequestStatus(selectedPublicRequest.id, "converted");
+      setSelectedPublicRequestId(null);
+      setSelectedId(conversion.reservation.id);
+      setShowCreate(false);
+      setNotice(ar
+        ? "تم تحويل الطلب إلى استفسار حجز وربطه بحساب نزيل فارغ. لم يتم تأكيد الحجز أو تسجيل أي دفعة."
+        : "The request was converted to an inquiry and linked to an empty guest folio. No reservation confirmation or payment was recorded.");
+      setGuestName(""); setGuestProfileId(""); setPhone(""); setGuestEmail(""); setPayerName("");
+      setAvailableSelection([]); setSelectedRatePlanId("");
+      setError("");
+      return;
+    }
     const resolvedPayerName = payerKind === "guest" ? guestName.trim() : payerName.trim();
     if (guestProfileId && !propertyGuestProfiles.some((profile) => profile.id === guestProfileId)) {
       setGuestProfileId(""); setError(ar ? "ملف النزيل المختار لا يتبع العقار الحالي؛ اختر ملفًا آخر أو أدخل البيانات يدويًا." : "The selected guest profile does not belong to the active property; choose another profile or enter the guest manually."); return;
