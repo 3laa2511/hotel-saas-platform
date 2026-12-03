@@ -1007,6 +1007,8 @@ export type InventoryPortfolioTransferStatus =
   | "partially_received" | "completed" | "completed_with_discrepancy";
 export interface InventoryPortfolioTransfer {
   id: string;
+  transferKind: "standard" | "return_to_origin";
+  relatedTransferId?: string;
   companyId: string;
   sourceNodeId: string;
   destinationNodeId: string;
@@ -1044,7 +1046,7 @@ export type InventoryPortfolioTransferError =
   | "missing_balance" | "insufficient_stock" | "transfer_not_found"
   | "invalid_status" | "self_approval" | "unauthorized_approver"
   | "approver_must_differ" | "dispatcher_must_differ" | "invalid_receipt"
-  | "receipt_exceeds_transit";
+  | "receipt_exceeds_transit" | "original_transfer_not_returnable" | "return_quantity_exceeded";
 export type InventoryPortfolioTransferResult =
   | { ok: true; state: InventoryPortfolioState; transfer: InventoryPortfolioTransfer }
   | { ok: false; error: InventoryPortfolioTransferError };
@@ -1097,7 +1099,7 @@ export function createInventoryPortfolioTransfer(
   if (!sourceBalance) return { ok: false, error: "missing_balance" };
   if (availableQuantity(sourceBalance) + 0.000001 < baseQuantity) return { ok: false, error: "insufficient_stock" };
   const transfer: InventoryPortfolioTransfer = {
-    id: `PTR-${state.transfers.length + 1}`, companyId: state.companyId,
+    id: `PTR-${state.transfers.length + 1}`, transferKind: "standard", companyId: state.companyId,
     sourceNodeId: sourceNode.id, destinationNodeId: destinationNode.id,
     sourceLocationId: sourceLocation.id, destinationLocationId: destinationLocation.id,
     sourceItemId: sourceItem.id, destinationItemId: destinationItem.id,
@@ -1227,6 +1229,60 @@ export function receiveInventoryPortfolioTransfer(
       ...state,
       nodes: state.nodes.map((node, index) => index === destinationNodeIndex ? { ...node, inventory: destinationInventory } : node),
       transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate),
+    },
+  };
+}
+
+
+/**
+ * Creates a linked reverse transfer for accepted quantities already received
+ * at the destination. It uses the same approval/dispatch/receipt lifecycle;
+ * no balance is changed until the return is dispatched and received.
+ */
+export function createInventoryPortfolioReturnTransfer(
+  state: InventoryPortfolioState,
+  input: {
+    originalTransferId: string; quantity: number; requesterEmployeeId: string;
+    purpose: string; createdAt?: string;
+  },
+): InventoryPortfolioTransferResult {
+  const original = state.transfers.find((candidate) => candidate.id === input.originalTransferId);
+  if (!original || original.companyId !== state.companyId
+    || !["completed", "completed_with_discrepancy", "partially_received"].includes(original.status)
+    || original.receivedQuantity <= 0) return { ok: false, error: "original_transfer_not_returnable" };
+  const alreadyRequested = state.transfers
+    .filter((candidate) => candidate.relatedTransferId === original.id && candidate.transferKind === "return_to_origin" && candidate.status !== "rejected")
+    .reduce((total, candidate) => total + candidate.baseQuantity, 0);
+  const originalDestination = state.nodes.find((node) => node.id === original.destinationNodeId);
+  const returnItem = originalDestination?.inventory.items.find((item) => item.id === original.destinationItemId);
+  if (!returnItem) return { ok: false, error: "unknown_item" };
+  const returnBase = convertInventoryQuantity(returnItem, input.quantity, original.unit);
+  if (returnBase === undefined || returnBase <= 0) return { ok: false, error: "invalid_conversion" };
+  if (alreadyRequested + returnBase > original.receivedQuantity + 0.000001) return { ok: false, error: "return_quantity_exceeded" };
+  const created = createInventoryPortfolioTransfer(state, {
+    sourceNodeId: original.destinationNodeId,
+    destinationNodeId: original.sourceNodeId,
+    sourceLocationId: original.destinationLocationId,
+    destinationLocationId: original.sourceLocationId,
+    itemSku: original.itemSku,
+    quantity: input.quantity,
+    unitCode: original.unit,
+    requesterEmployeeId: input.requesterEmployeeId,
+    purpose: input.purpose,
+    ...(input.createdAt ? { createdAt: input.createdAt } : {}),
+  });
+  if (!created.ok) return created;
+  const linked: InventoryPortfolioTransfer = {
+    ...created.transfer,
+    transferKind: "return_to_origin",
+    relatedTransferId: original.id,
+  };
+  return {
+    ok: true,
+    transfer: linked,
+    state: {
+      ...created.state,
+      transfers: created.state.transfers.map((candidate) => candidate.id === linked.id ? linked : candidate),
     },
   };
 }
