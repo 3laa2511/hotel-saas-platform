@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildGroupReservationDraft, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import { createPropertyStructureFixture } from "@/fixtures/property-structure";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
 import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-preview";
@@ -424,5 +425,53 @@ describe("stay date amendment no-op detection", () => {
   it("recognizes a change to either stay boundary", () => {
     expect(isStayDateAmendmentNoop(current, { arrival: "2026-12-02", departure: current.departure })).toBe(false);
     expect(isStayDateAmendmentNoop(current, { arrival: current.arrival, departure: "2026-12-05" })).toBe(false);
+  });
+});
+
+
+describe("group reservation guest profile assignments", () => {
+  const makeDraft = (): GroupReservationDraft => ({
+    propertyId: "property-a",
+    groupName: "Conference group",
+    arrival: "2026-12-10",
+    departure: "2026-12-12",
+    contactName: "Group coordinator",
+    payerScope: "room",
+    source: "direct",
+    rooms: [
+      {
+        roomTypeId: "standard",
+        adults: 1,
+        children: 0,
+        assignedGuests: [{ draftId: "guest-1", displayName: "Ahmed Ali", profileId: "profile-1", occupantType: "adult" }],
+        payerScope: "room",
+        payerId: "guest-1",
+      },
+      {
+        roomTypeId: "standard",
+        adults: 1,
+        children: 0,
+        assignedGuests: [{ draftId: "guest-2", displayName: "Mohamed Ali", profileId: "profile-1", occupantType: "adult" }],
+        payerScope: "room",
+        payerId: "guest-2",
+      },
+    ],
+  });
+
+  it("rejects assigning the same guest profile to different guests", () => {
+    expect(buildGroupReservationDraft(makeDraft())).toEqual({ ok: false, reason: "duplicateGuest" });
+  });
+
+  it("accepts distinct guest profiles across rooms", () => {
+    const draft = makeDraft();
+    draft.rooms[1]!.assignedGuests[0]!.profileId = "profile-2";
+    expect(buildGroupReservationDraft(draft).ok).toBe(true);
+  });
+
+  it("rejects blank profile references", () => {
+    const draft = makeDraft();
+    draft.rooms[0]!.assignedGuests[0]!.profileId = "   ";
+    draft.rooms[1]!.assignedGuests[0]!.profileId = "profile-2";
+    expect(buildGroupReservationDraft(draft)).toEqual({ ok: false, reason: "duplicateGuest" });
   });
 });
