@@ -3,7 +3,24 @@ import { calculateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation
 import { getGuestServiceFolioLinkState, type GuestServiceRequest } from "@/fixtures/guest-services";
 
 import { calculateFolioTotals, canVerifyTransfer, createEmptyFolioForReservation, createFolioPreviewState, getPaymentPreviewStatus, sampleFolioRecords, getSampleFoliosForProperty, getFolioPaymentsForProperty, validatePaymentPreview, buildRoomNightCharge, buildFulfilledServiceCharge, createManualChargeSourceReference } from "@/fixtures/folio-simulation";
-import { appendFolioReservationEvent, buildFolioPaymentDraft, createManualFolioChargeId, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation, replaceFolioRecord } from "@/services/folios";
+import { appendFolioReservationEvent, buildFolioPaymentDraft, createManualFolioChargeId, createFolioPaymentId, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, buildCheckoutRoomNightCharges, findReservationFolio, getFolioTotals, getFolioPaymentState, getPropertyFolios, transitionFolioPayment, synchronizeFolioWithReservation, replaceFolioRecord } from "@/services/folios";
+
+describe("reservation folio resolution", () => {
+ const primary = createEmptyFolioForReservation({ propertyId: "PROP-A", currency: "EGP", reservationId: "RSV-A", guestName: "Guest", arrival: "2026-12-01", departure: "2026-12-02" });
+ it("resolves only a folio belonging to the exact property and reservation", () => {
+  const otherProperty = { ...primary, propertyId: "PROP-B" };
+  expect(findReservationFolio([otherProperty, primary], { propertyId: "PROP-A", reservationId: "RSV-A" })).toBe(primary);
+  expect(findReservationFolio([primary], { propertyId: "PROP-B", reservationId: "RSV-A" })).toBeUndefined();
+  expect(findReservationFolio([primary], { propertyId: "PROP-A", reservationId: "RSV-B" })).toBeUndefined();
+ });
+ it("fails closed when the folio link is missing or ambiguous, but honors an explicit matching folio ID", () => {
+  const duplicate = { ...primary, id: "FOLIO-DUPLICATE" };
+  expect(findReservationFolio([], { propertyId: "PROP-A", reservationId: "RSV-A" })).toBeUndefined();
+  expect(findReservationFolio([primary, duplicate], { propertyId: "PROP-A", reservationId: "RSV-A" })).toBeUndefined();
+  expect(findReservationFolio([primary, duplicate], { propertyId: "PROP-A", reservationId: "RSV-A", folioId: duplicate.id })).toBe(duplicate);
+  expect(findReservationFolio([primary], { propertyId: "PROP-A", reservationId: "RSV-A", folioId: "MISSING" })).toBeUndefined();
+ });
+});
 
 describe("folio record replacement", () => {
  it("updates only the exact folio when another property reuses its local ID", () => {
