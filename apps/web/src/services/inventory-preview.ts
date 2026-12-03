@@ -963,7 +963,7 @@ export function reviewInventoryStockCount(
   const nextOnHand = Math.round((balance.onHand + count.variance) * 1000) / 1000;
   if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
   const movement: InventoryMovement = {
-    id: `IM-${state.movements.length + 1}`, referenceId: count.id, sourceType: undefined,
+    id: `IM-${state.movements.length + 1}`, referenceId: count.id,
     type: "count_adjustment", itemId: count.itemId, locationId: count.locationId,
     quantity: Math.abs(count.variance), baseQuantity: Math.abs(count.variance),
     unit: count.unit, baseUnit: count.unit, actorEmployeeId: input.reviewerEmployeeId.trim(),
