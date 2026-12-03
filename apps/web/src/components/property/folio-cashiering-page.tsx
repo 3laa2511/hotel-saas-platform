@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
-import { canMutateFolioPreview } from "@/config/access";
+import { canMutateFolioPreview, canViewPropertyFolioCashiering } from "@/config/access";
 import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createManualFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -30,6 +30,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const { locale } = usePreferences();
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const canMutateFolio = canMutateFolioPreview(previewRole);
+  const canViewPropertyFolio = canViewPropertyFolioCashiering(previewRole);
   const ar = locale === "ar";
   const { folios: allFolios, setFolios: setAllFolios } = useFolioPreview();
   const { reservations } = useStayOperationsPreview();
@@ -78,7 +79,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   };
   const updatePayments = (fn: (items: FolioPayment[]) => FolioPayment[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, payments: fn(item.payments) } : item));
   const updateCharges = (fn: (items: FolioCharge[]) => FolioCharge[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: fn(item.charges) } : item));
-  if (!canAccess("folios")) return <div className="panel"><PermissionDenied /></div>;
+  if (!canAccess("folios") || !canViewPropertyFolio) return <div className="panel"><PermissionDenied /></div>;
   if (!folios.length) return <main className="space-y-4"><PageHeader crumb={ar ? "المالية" : "Finance"} title={ar ? "ملفات النزلاء والتحصيل" : "Guest folios & cashiering"} subtitle={property?.name[locale] ?? propertyId}/><div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد ملفات تجريبية لهذا الفندق. لن يتم عرض ملفات فندق آخر." : "No sample folios exist for this property. Folios from another property are not shown."}</div></main>;
 
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
