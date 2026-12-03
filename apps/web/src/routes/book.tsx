@@ -140,6 +140,12 @@ function BookingPage() {
       propertyId: property.id, propertyName: property.name[locale], arrival, departure,
       rooms: roomGuests.map((allocation) => ({ roomTypeId: allocation.roomId, roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
       roomRatePlans: roomGuests.flatMap((allocation) => { const plan = publishedPlansForRoom(allocation.roomId).find((item) => item.id === allocation.ratePlanId); return plan ? [{ roomTypeId: allocation.roomId, ratePlanId: plan.id, mealPlanId: plan.mealPlanId ?? "", refundable: plan.refundable, cancellationDeadlineHours: plan.cancellationDeadlineHours, depositPiasters: plan.depositPiasters }] : []; }),
+      ...(pricingPreview?.complete && roomGuests.length === 1 && pricingPreview.roomSubtotalsPiasters[0] !== null ? { quoteSnapshot: {
+        version: 1 as const, currency: pricingPreview.currency, arrival, departure,
+        roomSubtotalPiasters: pricingPreview.roomSubtotalsPiasters[0]!,
+        taxesPiasters: pricingPreview.taxesPiasters!, feesPiasters: pricingPreview.feesPiasters!,
+        totalPiasters: pricingPreview.totalPiasters!, capturedAt: new Date().toISOString(),
+      } } : {}),
       extraIds: [...chosenExtras],
       extras: chosenExtras.map((id) => { const extra = extras.find((item) => item.id === id); return extra ? extra[locale] : id; }),
       paymentPreference: payment, specialRequests: requests.trim(),
