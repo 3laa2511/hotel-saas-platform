@@ -44,7 +44,7 @@ describe("physical room inventory and condition verification", () => {
   expect(canApproveRound({...review,approver:review.verifier},review.verifier)).toBe(false);
  });
 
- it("prevents verifier self-approval and approval with open findings", () => {
+ it("blocks round approval while any critical-severity finding remains, even if closed", () => {\n  const review={...initialVerificationRound,status:"final_review" as const,observations:[{...initialVerificationRound.observations[0]!,severity:"critical" as const,status:"closed" as const}]};\n  expect(canApproveRound(review,review.approver)).toBe(false);\n });\n it("prevents verifier self-approval and approval with open findings", () => {
   const review={...initialVerificationRound,status:"final_review" as const};
   expect(canApproveRound(review,review.verifier)).toBe(false);
   expect(canApproveRound(review,"property.approver")).toBe(false);
