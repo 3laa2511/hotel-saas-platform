@@ -22,7 +22,7 @@ import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
-import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
+import { appendFolioReservationEvent, buildCheckoutRoomNightCharges, replaceFolioRecord, createEmptyFolioForReservation, createFolioEventId, getFolioPaymentState, getFolioTotals, synchronizeFolioWithReservation } from "@/services/folios";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import { listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
@@ -329,7 +329,7 @@ function StayOperationsPage() {
           reason: posting.charges.length + " room-night charge(s)",
         }],
       } : linkedFolio;
-      if (posting.charges.length) setFolios((items) => items.map((folio) => folio.id === linkedFolio.id ? nextFolio : folio));
+      if (posting.charges.length) setFolios((items) => replaceFolioRecord(items, linkedFolio, nextFolio));
       const totals = getFolioTotals(nextFolio);
       updateReservation(selected.id, {
         status: "checkedOut", folioBalance: totals.balanceDuePiasters, paymentState: getFolioPaymentState(nextFolio),
