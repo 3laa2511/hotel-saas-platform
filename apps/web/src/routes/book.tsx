@@ -7,7 +7,7 @@ import { buildBookingCatalog, listBookableProperties } from "@/services/booking-
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { usePropertyChargePolicies } from "@/providers/property-charge-policy-provider";
-import { calculateStayQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
+import { calculateRatePlanQuote, calculateStayQuote, ratePlanCoversStay } from "@/fixtures/revenue-management";
 
 export const Route = createFileRoute("/book")({
   head: () => ({ meta: [{ title: "Discover & book · Hotel Platform" }] }),
@@ -121,6 +121,14 @@ function BookingPage() {
       fees: chargePolicy?.fees ?? null,
     });
   })();
+  const publicRoomRateQuote = roomGuests.length === 1 ? (() => {
+    const allocation = roomGuests[0]!;
+    const roomType = property.rooms.find((room) => room.id === allocation.roomId);
+    const plan = publishedPlansForRoom(allocation.roomId).find((item) => item.id === allocation.ratePlanId);
+    return roomType && plan ? calculateRatePlanQuote(plan, {
+      arrival, departure, adults: allocation.adults, children: allocation.children, baseOccupancy: roomType.baseOccupancy,
+    }) : null;
+  })() : null;
   const labels = ar ? ["البحث", "الاختيار", "الإضافات", "المراجعة"] : ["Search", "Choose", "Extras", "Review"];
   const toggleExtra = (id: string) => setChosenExtras((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id]);
   const validate = () => {
@@ -140,8 +148,10 @@ function BookingPage() {
       propertyId: property.id, propertyName: property.name[locale], arrival, departure,
       rooms: roomGuests.map((allocation) => ({ roomTypeId: allocation.roomId, roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
       roomRatePlans: roomGuests.flatMap((allocation) => { const plan = publishedPlansForRoom(allocation.roomId).find((item) => item.id === allocation.ratePlanId); return plan ? [{ roomTypeId: allocation.roomId, ratePlanId: plan.id, mealPlanId: plan.mealPlanId ?? "", refundable: plan.refundable, cancellationDeadlineHours: plan.cancellationDeadlineHours, depositPiasters: plan.depositPiasters }] : []; }),
-      ...(pricingPreview?.complete && roomGuests.length === 1 && pricingPreview.roomSubtotalsPiasters[0] !== null ? { quoteSnapshot: {
+      ...(pricingPreview?.complete && roomGuests.length === 1 && pricingPreview.roomSubtotalsPiasters[0] !== null
+        && publicRoomRateQuote?.subtotalPiasters === pricingPreview.roomSubtotalsPiasters[0] ? { quoteSnapshot: {
         version: 1 as const, currency: pricingPreview.currency, arrival, departure,
+        ratePlanId: roomGuests[0]!.ratePlanId!, nightlyRatesPiasters: [...publicRoomRateQuote.nightlyRatesPiasters],
         roomSubtotalPiasters: pricingPreview.roomSubtotalsPiasters[0]!,
         taxesPiasters: pricingPreview.taxesPiasters!, feesPiasters: pricingPreview.feesPiasters!,
         totalPiasters: pricingPreview.totalPiasters!, capturedAt: new Date().toISOString(),
