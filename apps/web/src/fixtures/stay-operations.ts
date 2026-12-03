@@ -110,11 +110,18 @@ export function canCheckInStayRooms(input: {
   guestCount: number;
   roomStates: readonly StayRoomState[];
 }): boolean {
-  if (input.roomIds.length === 0 || new Set(input.roomIds).size !== input.roomIds.length
-    || !Number.isInteger(input.guestCount) || input.guestCount < 1) return false;
+  if (input.roomIds.length === 0 || input.roomIds.some((id) => !id.trim())
+    || new Set(input.roomIds).size !== input.roomIds.length
+    || !input.roomTypeId.trim()
+    || !Number.isSafeInteger(input.guestCount) || input.guestCount < 1) return false;
+  const roomCounts = new Map<string, number>();
+  for (const room of input.roomStates) roomCounts.set(room.id, (roomCounts.get(room.id) ?? 0) + 1);
   return input.roomIds.every((id) => {
+    // Duplicate inventory records make the physical unit's state ambiguous; fail closed.
+    if (roomCounts.get(id) !== 1) return false;
     const room = input.roomStates.find((candidate) => candidate.id === id);
-    return Boolean(room && room.roomTypeId === input.roomTypeId && room.capacity >= input.guestCount
+    return Boolean(room && room.roomTypeId === input.roomTypeId
+      && Number.isSafeInteger(room.capacity) && room.capacity >= input.guestCount
       && !room.releaseBlocked && room.inventory === "active" && room.occupancy === "vacant"
       && room.housekeeping === "clean" && room.maintenance === "clear");
   });
@@ -124,10 +131,12 @@ export function canCheckOutStayRooms(input: {
   roomIds: readonly string[];
   roomStates: readonly StayRoomState[];
 }): boolean {
-  if (input.roomIds.length === 0 || new Set(input.roomIds).size !== input.roomIds.length) return false;
-  return input.roomIds.every((id) =>
-    input.roomStates.some((room) => room.id === id && room.occupancy === "occupied"),
-  );
+  if (input.roomIds.length === 0 || input.roomIds.some((id) => !id.trim())
+    || new Set(input.roomIds).size !== input.roomIds.length) return false;
+  const roomCounts = new Map<string, number>();
+  for (const room of input.roomStates) roomCounts.set(room.id, (roomCounts.get(room.id) ?? 0) + 1);
+  return input.roomIds.every((id) => roomCounts.get(id) === 1
+    && input.roomStates.some((room) => room.id === id && room.occupancy === "occupied"));
 }
 
 export function canMoveStayRoom(input: {
