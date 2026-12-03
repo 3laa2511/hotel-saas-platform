@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -400,5 +400,179 @@ describe("departmental issue request lifecycle", () => {
     expect(reviewDepartmentIssueRequest(foreign, {
       requestId: created.request.id, actorEmployeeId: "EMP-MGR-01", actorRole: "inventoryManager", decision: "approve",
     })).toMatchObject({ ok: false, error: "scope_mismatch" });
+  });
+});
+
+
+describe("inter-store transfer lifecycle", () => {
+  const transferInput = {
+    itemId: "ITM-HSK-002",
+    sourceLocationId: "LOC-MAIN",
+    destinationLocationId: "LOC-HK",
+    quantity: 2,
+    unitCode: "can-5l",
+    requesterEmployeeId: "EMP-MAIN-01",
+    purpose: "Replenish housekeeping store",
+    createdAt: "2026-12-03T08:00:00.000Z",
+  };
+
+  it("creates a transfer request without changing either stock balance", () => {
+    const state = createInventoryPreview(propertyId);
+    const result = createInventoryTransfer(state, transferInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.transfer).toMatchObject({
+      status: "pending_approval", quantity: 2, unit: "can-5l",
+      baseQuantity: 10, inTransitQuantity: 0,
+      sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-HK",
+    });
+    expect(result.state.balances).toEqual(state.balances);
+    expect(result.state.movements).toHaveLength(0);
+  });
+
+  it("requires an independent authorized approval before dispatch", () => {
+    const created = createInventoryTransfer(createInventoryPreview(propertyId), transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MAIN-01",
+      actorRole: "inventoryManager", decision: "approve",
+    })).toMatchObject({ ok: false, error: "self_approval" });
+    expect(reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "frontDesk", decision: "approve",
+    })).toMatchObject({ ok: false, error: "unauthorized_approver" });
+    expect(dispatchInventoryTransfer(created.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-01",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+    const approved = reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    expect(approved.transfer).toMatchObject({ status: "approved", approverEmployeeId: "EMP-MGR-01" });
+  });
+
+  it("deducts source stock only at dispatch and keeps dispatched units in transit until receipt", () => {
+    const created = createInventoryTransfer(createInventoryPreview(propertyId), transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const approved = reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    expect(dispatchInventoryTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-MGR-01",
+    })).toMatchObject({ ok: false, error: "approver_must_differ" });
+    const dispatched = dispatchInventoryTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-01",
+      dispatchedAt: "2026-12-03T09:00:00.000Z",
+    });
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    expect(dispatched.transfer).toMatchObject({
+      status: "in_transit", dispatchedQuantity: 10, inTransitQuantity: 10,
+      dispatcherEmployeeId: "EMP-STORE-01",
+    });
+    const source = dispatched.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-MAIN")!;
+    const destination = dispatched.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
+    expect(source.onHand).toBe(38);
+    expect(availableQuantity(source)).toBe(32);
+    expect(destination.onHand).toBe(12);
+    expect(dispatched.state.movements[0]).toMatchObject({
+      type: "issue", sourceType: "warehouse_transfer",
+      referenceId: created.transfer.id, actorEmployeeId: "EMP-STORE-01", baseQuantity: 10,
+    });
+    expect(dispatchInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-02",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+  });
+
+  it("supports partial receipt, damaged and missing quantities without double-counting transit stock", () => {
+    const created = createInventoryTransfer(createInventoryPreview(propertyId), transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const approved = reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    const dispatched = dispatchInventoryTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-01",
+    });
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    expect(receiveInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-STORE-01",
+      acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "dispatcher_must_differ" });
+    const partial = receiveInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-01",
+      acceptedQuantity: 1, damagedQuantity: 0, missingQuantity: 0,
+    });
+    expect(partial.ok).toBe(true);
+    if (!partial.ok) return;
+    expect(partial.transfer).toMatchObject({
+      status: "partially_received", receivedQuantity: 5, inTransitQuantity: 5,
+    });
+    const destinationAfterPartial = partial.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
+    expect(destinationAfterPartial.onHand).toBe(17);
+    const final = receiveInventoryTransfer(partial.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-02",
+      acceptedQuantity: 0.5, damagedQuantity: 0.25, missingQuantity: 0.25,
+    });
+    expect(final.ok).toBe(true);
+    if (!final.ok) return;
+    expect(final.transfer).toMatchObject({
+      status: "completed_with_discrepancy", receivedQuantity: 7.5,
+      damagedQuantity: 1.25, missingQuantity: 1.25, inTransitQuantity: 0,
+    });
+    const destination = final.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
+    expect(destination.onHand).toBe(18.75);
+    expect(destination.damaged).toBe(1.25);
+    expect(availableQuantity(destination)).toBe(16.5);
+    expect(final.transfer.receiptMovementIds).toHaveLength(2);
+    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(3);
+    expect(receiveInventoryTransfer(final.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-03", acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+  });
+
+  it("rejects invalid locations, insufficient stock, invalid receipt totals and cross-property transfers", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(createInventoryTransfer(state, { ...transferInput, sourceLocationId: "LOC-HK", destinationLocationId: "LOC-HK" }))
+      .toMatchObject({ ok: false, error: "same_location" });
+    expect(createInventoryTransfer(state, { ...transferInput, quantity: 100 }))
+      .toMatchObject({ ok: false, error: "insufficient_stock" });
+    expect(createInventoryTransfer(state, { ...transferInput, purpose: " " }))
+      .toMatchObject({ ok: false, error: "missing_reason" });
+    const foreign = { ...state, locations: state.locations.map((location) => location.id === "LOC-HK" ? { ...location, propertyId: "other-property" } : location) };
+    expect(createInventoryTransfer(foreign, transferInput)).toMatchObject({ ok: false, error: "scope_mismatch" });
+    const created = createInventoryTransfer(state, transferInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const approved = reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    const dispatched = dispatchInventoryTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-01",
+    });
+    expect(dispatched.ok).toBe(true);
+    if (!dispatched.ok) return;
+    expect(receiveInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-01",
+      acceptedQuantity: 3, damagedQuantity: 0, missingQuantity: 0,
+    })).toMatchObject({ ok: false, error: "receipt_exceeds_transit" });
+    expect(receiveInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-01",
+      acceptedQuantity: 0, damagedQuantity: 0, missingQuantity: 0,
+    })).toMatchObject({ ok: false, error: "invalid_receipt" });
   });
 });
