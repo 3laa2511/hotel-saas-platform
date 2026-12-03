@@ -32,6 +32,7 @@ interface ReviewedGroupSummary {
   contactName: string;
   guestCount: number;
   roomCount: number;
+  roomSubtotalPiasters: number;
   payerScope: GroupPayerScope;
   groupPayerName?: string;
   rooms: Array<{
@@ -153,6 +154,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         ...(payerContact ? { payerContact } : {}),
         ratePlanId: snapshot!.ratePlanId,
         quotedAmountMinor: snapshot!.subtotalPiasters,
+        baseOccupancy: snapshot!.baseOccupancy,
         currency: snapshot!.currency,
         rateSnapshot: snapshot!,
       };
@@ -186,6 +188,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       contactName: result.draft.contactName,
       guestCount: result.guestCount,
       roomCount: result.roomCount,
+      roomSubtotalPiasters: result.draft.rooms.reduce((sum, room) => sum + (room.rateSnapshot?.subtotalPiasters ?? 0), 0),
       payerScope: result.draft.payerScope,
       ...(result.draft.groupPayerName ? { groupPayerName: result.draft.groupPayerName } : {}),
       rooms: result.draft.rooms.map((room, requestIndex) => ({
@@ -344,6 +347,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         <p className="mt-1 text-muted-foreground">{draftSummary.groupName} · {draftSummary.contactName} · {draftSummary.roomCount} {ar ? "غرف" : "rooms"} · {draftSummary.guestCount} {ar ? "نزلاء" : "guests"}</p>
         <p className="mt-1 text-muted-foreground">{arrival} → {departure} · {draftSummary.payerScope === "group" ? (ar ? "دافع المجموعة" : "Group payer") + ": " + (draftSummary.groupPayerName ?? "") : (ar ? "دافع مستقل لكل غرفة" : "Separate payer per room")}</p>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3"><span className="font-semibold">{ar ? "إجمالي أسعار الغرف قبل الضرائب والرسوم" : "Room subtotal before taxes and fees"}</span><strong className="tabular-nums">{draftSummary.roomSubtotalPiasters.toLocaleString()} {currency}</strong></div>
       <div className="grid gap-2 sm:grid-cols-2">
         {draftSummary.rooms.map((room) => <article key={room.requestIndex} className="rounded-lg border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
