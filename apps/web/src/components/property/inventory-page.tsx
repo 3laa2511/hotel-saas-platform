@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -38,6 +38,9 @@ export function InventoryPage() {
   const [newAltNameAr, setNewAltNameAr] = useState("");
   const [newAltNameEn, setNewAltNameEn] = useState("");
   const [newAltFactor, setNewAltFactor] = useState("1");
+  const [newLocationAr, setNewLocationAr] = useState("");
+  const [newLocationEn, setNewLocationEn] = useState("");
+  const [newLocationParent, setNewLocationParent] = useState("LOC-MAIN");
 
 
   const actor = staff.find((employee) =>
@@ -146,6 +149,31 @@ export function InventoryPage() {
     setNotice(ar ? "تمت إضافة الصنف إلى كتالوج المعاينة المحلية دون إنشاء رصيد." : "Item added to the local preview catalogue without creating a stock balance.");
   };
 
+  const submitSubStore = () => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
+      return;
+    }
+    const result = createInventorySubStore(state, {
+      name: { ar: newLocationAr, en: newLocationEn },
+      parentId: newLocationParent,
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        missing_location_name: { ar: "أدخل اسم موقع التخزين بالعربية والإنجليزية.", en: "Enter the storage location name in Arabic and English." },
+        duplicate_location_name: { ar: "اسم موقع التخزين مستخدم بالفعل.", en: "A storage location with this name already exists." },
+        unknown_parent: { ar: "المخزن الرئيسي المحدد غير موجود.", en: "Selected parent warehouse was not found." },
+        invalid_location_parent: { ar: "المخزن الفرعي يجب أن يتبع مخزنًا رئيسيًا داخل العقار الحالي.", en: "A sub-store must belong to a property warehouse in the current property." },
+      };
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء موقع التخزين." : "Unable to create storage location."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNewLocationAr("");
+    setNewLocationEn("");
+    setNotice(ar ? "تمت إضافة المخزن الفرعي إلى المعاينة المحلية." : "Sub-store added to the local preview.");
+  };
+
   return (
     <main className="space-y-5">
       <PageHeader
@@ -168,6 +196,7 @@ export function InventoryPage() {
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="balances">{ar ? "الأرصدة" : "Balances"}</TabsTrigger>
           <TabsTrigger value="catalogue">{ar ? "كتالوج الأصناف" : "Item catalogue"}</TabsTrigger>
+          <TabsTrigger value="locations">{ar ? "مواقع التخزين" : "Storage locations"}</TabsTrigger>
           <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
           {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
         </TabsList>
@@ -217,6 +246,30 @@ export function InventoryPage() {
               <div className="flex items-center gap-2"><Badge variant="outline">{item.category}</Badge><Badge variant="secondary">{item.baseUnit}</Badge></div>
             </article>
           ))}
+        </TabsContent>
+        <TabsContent value="locations" className="space-y-3">
+          {manager && <div className="rounded-lg border p-4">
+            <p className="mb-3 font-semibold">{ar ? "إضافة مخزن فرعي" : "Add sub-store"}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "الاسم بالعربية" : "Name (Arabic)"}><Input value={newLocationAr} onChange={(event) => setNewLocationAr(event.target.value)} /></Field>
+              <Field label={ar ? "الاسم بالإنجليزية" : "Name (English)"}><Input value={newLocationEn} onChange={(event) => setNewLocationEn(event.target.value)} /></Field>
+              <Field label={ar ? "المخزن الرئيسي التابع له" : "Parent property warehouse"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={newLocationParent} onChange={(event) => setNewLocationParent(event.target.value)}>
+                  {locations.filter((location) => location.kind === "propertyWarehouse" && location.propertyId === propertyId).map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div className="mt-3 flex justify-end"><Button onClick={submitSubStore} disabled={!manager || !actor}>{ar ? "إضافة المخزن" : "Add store"}</Button></div>
+          </div>}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {locations.map((location) => (
+              <article key={location.id} className="rounded-lg border p-3">
+                <p className="font-semibold">{location.name[ar ? "ar" : "en"]}</p>
+                <p className="text-xs text-muted-foreground">{location.id} · {location.kind === "propertyWarehouse" ? (ar ? "مخزن العقار الرئيسي" : "Property warehouse") : (ar ? "مخزن فرعي" : "Sub-store")}</p>
+                {location.parentId && <p className="mt-1 text-xs text-muted-foreground">{ar ? "يتبع: " : "Parent: "}{locationName(location.parentId)}</p>}
+              </article>
+            ))}
+          </div>
         </TabsContent>
         <TabsContent value="movements" className="space-y-2">
           {state.movements.length === 0 ? (
