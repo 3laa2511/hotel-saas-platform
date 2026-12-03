@@ -56,7 +56,7 @@ export function appendFolioReservationEvent(
     return {
       ...folio,
       events: [...folio.events, {
-        id: "FE-" + (folio.events.length + 1),
+        id: createFolioEventId(folio),
         at: input.at ?? new Date().toISOString(),
         action: "Reservation status changed to " + input.status,
         ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
