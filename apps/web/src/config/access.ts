@@ -110,8 +110,13 @@ export function canOperateFrontDesk(role: Role): boolean {
   return ["propertyManager", "frontDeskManager", "frontDesk"].includes(role);
 }
 
+export function canViewPropertyFolioCashiering(role: Role): boolean {
+  // Guest folios must be filtered to the authenticated guest; this property-wide preview is not that portal.
+  return role !== "guest" && canAccessModule(role, "folios");
+}
+
 export function canMutateFolioPreview(role: Role): boolean {
-  return role !== "internalAuditor" && canAccessModule(role, "folios");
+  return role !== "internalAuditor" && canViewPropertyFolioCashiering(role);
 }
 
 export function canOperateCashierShift(role: Role): boolean {
