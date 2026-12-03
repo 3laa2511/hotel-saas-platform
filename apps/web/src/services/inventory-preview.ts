@@ -222,6 +222,55 @@ export function createInventoryItem(
   return { ok: true, item, state: { ...state, items: [...state.items, item] } };
 }
 
+export interface InventoryLocationInput {
+  name: { ar: string; en: string };
+  parentId: string;
+}
+
+export type InventoryLocationError =
+  | "missing_location_name"
+  | "duplicate_location_name"
+  | "unknown_parent"
+  | "invalid_location_parent";
+
+export type InventoryLocationResult =
+  | { ok: true; state: InventoryPreviewState; location: InventoryLocation }
+  | { ok: false; error: InventoryLocationError };
+
+export function createInventorySubStore(
+  state: InventoryPreviewState,
+  input: InventoryLocationInput,
+): InventoryLocationResult {
+  const name = { ar: input.name.ar.trim(), en: input.name.en.trim() };
+  if (!name.ar || !name.en) return { ok: false, error: "missing_location_name" };
+  const parent = state.locations.find((location) => location.id === input.parentId);
+  if (!parent) return { ok: false, error: "unknown_parent" };
+  if (parent.propertyId !== state.propertyId || parent.kind !== "propertyWarehouse" || parent.parentId) {
+    return { ok: false, error: "invalid_location_parent" };
+  }
+  const normalizedNames = [name.ar.toLocaleLowerCase(), name.en.toLocaleLowerCase()];
+  if (state.locations.some((location) =>
+    location.propertyId === state.propertyId &&
+    [location.name.ar.toLocaleLowerCase(), location.name.en.toLocaleLowerCase()]
+      .some((existing) => normalizedNames.includes(existing))
+  )) return { ok: false, error: "duplicate_location_name" };
+
+  let sequence = state.locations.length + 1;
+  let id = `LOC-CUSTOM-${String(sequence).padStart(4, "0")}`;
+  while (state.locations.some((location) => location.id === id)) {
+    sequence += 1;
+    id = `LOC-CUSTOM-${String(sequence).padStart(4, "0")}`;
+  }
+  const location: InventoryLocation = {
+    id,
+    propertyId: state.propertyId,
+    name,
+    kind: "subStore",
+    parentId: parent.id,
+  };
+  return { ok: true, location, state: { ...state, locations: [...state.locations, location] } };
+}
+
 export function convertInventoryQuantity(
   item: InventoryItem,
   quantity: number,
