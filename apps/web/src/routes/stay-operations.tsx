@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { createStayEventId, getActiveDoNotDisturbRoomIds, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
