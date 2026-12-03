@@ -24,6 +24,8 @@ export interface GroupReservationRoomDraft {
   payerName?: string;
   payerContact?: string;
   ratePlanId?: string;
+  /** Captured room-type occupancy basis used to resolve this room's quote. */
+  baseOccupancy?: number;
   quotedAmountMinor?: number;
   currency?: string;
   /** Immutable room-specific rate capture; never shared across group rooms. */
@@ -92,7 +94,7 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       const nightlyDatesMatch = snapshot.nightlyRates.every((night, index) =>
         night.date === new Date(arrivalEpoch + index * 86_400_000).toISOString().slice(0, 10),
       );
-      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.version !== 1 || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || !Number.isInteger(snapshot.baseOccupancy) || snapshot.baseOccupancy < 1 || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || snapshot.nightlyRates.length !== expectedNights || !nightlyDatesMatch || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0) || nightlyTotal !== snapshot.subtotalPiasters) return { ok: false, reason: "invalidQuote" };
+      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.version !== 1 || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || !Number.isInteger(snapshot.baseOccupancy) || snapshot.baseOccupancy < 1 || room.baseOccupancy !== snapshot.baseOccupancy || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || !Number.isSafeInteger(nightlyTotal) || snapshot.nightlyRates.length !== expectedNights || !nightlyDatesMatch || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0) || nightlyTotal !== snapshot.subtotalPiasters) return { ok: false, reason: "invalidQuote" };
     }
     guestCount += room.adults + room.children;
   }
@@ -105,6 +107,7 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       contactName: input.contactName.trim(),
       rooms: input.rooms.map((room) => ({
         ...room,
+        ...(room.rateSnapshot ? { rateSnapshot: { ...room.rateSnapshot, nightlyRates: room.rateSnapshot.nightlyRates.map((night) => ({ ...night })) } } : {}),
         assignedGuests: room.assignedGuests.map((guest) => ({ ...guest, displayName: guest.displayName.trim() })),
       })),
     },
