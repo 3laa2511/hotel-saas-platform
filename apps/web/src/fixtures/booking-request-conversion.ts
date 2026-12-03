@@ -99,6 +99,8 @@ export function buildPublicBookingConversion(input: {
       try { return new Date(submitted.capturedAt).toISOString() === submitted.capturedAt; }
       catch { return false; }
     })();
+    const submittedNightlyRatesValid = Array.isArray(submitted.nightlyRatesPiasters) && submitted.nightlyRatesPiasters.length > 0
+      && submitted.nightlyRatesPiasters.every((amount) => Number.isSafeInteger(amount) && amount > 0);
     const submittedAmountsValid = Number.isSafeInteger(submitted.roomSubtotalPiasters) && submitted.roomSubtotalPiasters > 0
       && Number.isSafeInteger(submitted.taxesPiasters) && submitted.taxesPiasters >= 0
       && Number.isSafeInteger(submitted.feesPiasters) && submitted.feesPiasters >= 0
