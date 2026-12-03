@@ -277,7 +277,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
           </label>}
         </div>}
       </article>)}
-      {duplicateNameCandidates.length > 0 && <div className="mx-4 mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+      {!profileAssignmentsValid && <p role="alert" className="mx-4 mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{ar ? "يوجد ملف نزيل مكرر أو ملف لا يتبع العقار الحالي. اختر ملفًا مختلفًا أو أزل الربط قبل المتابعة." : "A guest profile is assigned more than once or does not belong to the active property. Choose a different profile or clear the stale link before continuing."}</p>}\n      {duplicateNameCandidates.length > 0 && <div className="mx-4 mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
         <p className="text-xs font-semibold">{ar ? "مراجعة أسماء متشابهة" : "Matching names need review"}</p>
         <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{ar ? "التطابق في الاسم مجرد تنبيه للمراجعة، وليس دليلًا أن النزلاء نفس الشخص. لا يتم دمج أي ملفات." : "A matching name is only a review signal, not proof that guests are the same person. No profiles are merged."}</p>
         <div className="mt-3 space-y-3">
