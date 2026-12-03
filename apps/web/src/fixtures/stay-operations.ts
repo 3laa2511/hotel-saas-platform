@@ -51,6 +51,8 @@ export interface StayReservation {
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string; roomAssignmentHistory?: RoomAssignmentPeriod[];
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
   paymentState: PaymentState; folioBalance: number; identityReviewed: boolean;
+  /** Guest-requested DND applies only while this reservation is checked in. */
+  doNotDisturb?: boolean;
   holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
@@ -339,6 +341,13 @@ export function hasRoomConflict(input: {
 }
 
 
+/** Room-level DND projection from active stays; checked-out/cancelled reservations never block rooms. */
+export function getActiveDoNotDisturbRoomIds(reservations: readonly StayReservation[]): string[] {
+  return [...new Set(reservations
+    .filter((reservation) => reservation.status === "checkedIn" && reservation.doNotDisturb === true)
+    .flatMap((reservation) => reservation.roomIds))];
+}
+
 /**
  * Adds the same pilot room-release policy used by the room register to the
  * reservation availability projection. This is derived preview data, not a
@@ -346,6 +355,7 @@ export function hasRoomConflict(input: {
  */
 export function applyRoomReleaseReadinessToStayRoomStates(input: {
   roomStates: readonly StayRoomState[];
+  reservations?: readonly StayReservation[];
   verificationRound: VerificationRound;
   housekeepingTasks: readonly HousekeepingTask[];
   maintenanceOrders: readonly WorkOrder[];
@@ -356,6 +366,7 @@ export function applyRoomReleaseReadinessToStayRoomStates(input: {
       verificationRound: input.verificationRound,
       housekeepingTasks: input.housekeepingTasks,
       maintenanceOrders: input.maintenanceOrders,
+      doNotDisturbRoomIds: getActiveDoNotDisturbRoomIds(input.reservations ?? []),
     });
     return { ...room, releaseBlocked: !gate.releasable, releaseBlockers: gate.blockers };
   });
