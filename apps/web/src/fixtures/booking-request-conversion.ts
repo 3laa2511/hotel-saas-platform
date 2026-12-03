@@ -1,13 +1,13 @@
 import { createEmptyFolioForReservation, type FolioRecord } from "@/fixtures/folio-simulation";
 import { validatePublicStayRequestAllocation, type ReservationRateSnapshot, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import type { PublicBookingRequest } from "@/providers/booking-request-preview-provider";
-import { ratePlanCoversStay, type RatePlanDraft } from "@/fixtures/revenue-management";
+import { calculateStayQuote, ratePlanCoversStay, type QuoteChargeRule, type RatePlanDraft } from "@/fixtures/revenue-management";
 import { getCurrencyMetadata } from "@/fixtures/money";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type PublicBookingConversionResult =
   | { ok: true; reservation: StayReservation; folio: FolioRecord }
-  | { ok: false; reason: "not_ready" | "wrong_property" | "already_converted" | "multi_room" | "invalid_request" | "invalid_rate_plan" | "unavailable" | "missing_currency" };
+  | { ok: false; reason: "not_ready" | "wrong_property" | "already_converted" | "multi_room" | "invalid_request" | "invalid_rate_plan" | "stale_quote" | "unavailable" | "missing_currency" };
 
 /** Creates an inquiry reservation and an empty folio; it never confirms payment or invents charges. */
 export function buildPublicBookingConversion(input: {
@@ -19,6 +19,7 @@ export function buildPublicBookingConversion(input: {
   roomStates: readonly StayRoomState[];
   roomTypes: readonly { id: string; maxOccupancy: number; baseOccupancy?: number }[];
   ratePlans?: readonly RatePlanDraft[];
+  chargePolicy?: { currency: string; taxes: QuoteChargeRule[] | null; fees: QuoteChargeRule[] | null } | null;
   now?: string;
 }): PublicBookingConversionResult {
   const { request, propertyId, currency, reservations, roomStates, roomTypes } = input;
@@ -82,6 +83,35 @@ export function buildPublicBookingConversion(input: {
       ratePlan: requestedPlan, capturedAt: at,
     });
     if (!rateSnapshot) return { ok: false, reason: "invalid_rate_plan" };
+  }
+  if (request.quoteSnapshot) {
+    const submitted = request.quoteSnapshot;
+    const policy = input.chargePolicy;
+    const currentQuote = requestedPlan && roomType && policy ? calculateStayQuote({
+      propertyId, propertyCurrency: currency, chargePolicyCurrency: policy.currency,
+      arrival: request.arrival!, departure: request.departure!,
+      rooms: [{ roomTypeId: requestedRoom.roomTypeId, adults: requestedRoom.adults, children: requestedRoom.children,
+        childAges: [...requestedRoom.childAges], baseOccupancy: roomType.baseOccupancy ?? 0,
+        maxOccupancy: roomType.maxOccupancy, ratePlan: requestedPlan }],
+      taxes: policy.taxes, fees: policy.fees,
+    }) : null;
+    const canonicalCaptureTime = (() => {
+      try { return new Date(submitted.capturedAt).toISOString() === submitted.capturedAt; }
+      catch { return false; }
+    })();
+    const submittedAmountsValid = Number.isSafeInteger(submitted.roomSubtotalPiasters) && submitted.roomSubtotalPiasters > 0
+      && Number.isSafeInteger(submitted.taxesPiasters) && submitted.taxesPiasters >= 0
+      && Number.isSafeInteger(submitted.feesPiasters) && submitted.feesPiasters >= 0
+      && Number.isSafeInteger(submitted.totalPiasters)
+      && submitted.totalPiasters === submitted.roomSubtotalPiasters + submitted.taxesPiasters + submitted.feesPiasters;
+    if (submitted.version !== 1 || submitted.currency !== currency || submitted.arrival !== request.arrival
+      || submitted.departure !== request.departure || !canonicalCaptureTime || !submittedAmountsValid
+      || !rateSnapshot || rateSnapshot.subtotalPiasters !== submitted.roomSubtotalPiasters
+      || !currentQuote?.complete || currentQuote.subtotalPiasters !== submitted.roomSubtotalPiasters
+      || currentQuote.taxesPiasters !== submitted.taxesPiasters || currentQuote.feesPiasters !== submitted.feesPiasters
+      || currentQuote.totalPiasters !== submitted.totalPiasters) {
+      return { ok: false, reason: "stale_quote" };
+    }
   }
   const reservation: StayReservation = {
     id: reservationId,
