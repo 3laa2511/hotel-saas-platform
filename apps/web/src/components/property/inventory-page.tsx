@@ -82,7 +82,7 @@ export function InventoryPage() {
         missing_balance: { ar: "لا يوجد رصيد لهذا الصنف في الموقع المحدد.", en: "No balance exists for this item at the selected location." },
         insufficient_stock: { ar: "الرصيد المتاح لا يكفي بعد استبعاد المحجوز والتالف والمعزول.", en: "Available stock is insufficient after reservations, damaged and quarantined quantities." },
       };
-      setNotice(errors[result.error][ar ? "ar" : "en"]);
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الحركة." : "Unable to post movement."));
       return;
     }
     setStored({ propertyId, state: result.state });
