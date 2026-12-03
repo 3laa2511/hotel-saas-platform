@@ -84,6 +84,7 @@ export function InventoryPage() {
       itemId,
       locationId,
       quantity: parsedQuantity,
+      unitCode,
       actorEmployeeId: actor.employeeId,
       reason,
     });
@@ -277,10 +278,10 @@ export function InventoryPage() {
           ) : state.movements.map((movement) => (
             <article key={movement.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div className="flex items-center gap-3">
-                <span className="rounded-md bg-muted p-2">{movement.type === "receipt" ? <ArrowDownToLine className="size-4" /> : <ArrowUpFromLine className="size-4" />}</span>
+                <span className="rounded-md bg-muted p-2">{movement.type === "issue" ? <ArrowUpFromLine className="size-4" /> : <ArrowDownToLine className="size-4" />}</span>
                 <div><p className="font-semibold">{movement.id} · {itemName(movement.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(movement.locationId)} · {movement.actorEmployeeId}</p><p className="text-xs text-muted-foreground">{movement.reason}</p></div>
               </div>
-              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "receipt" ? "+" : "−"}{movement.quantity} {movement.unit}</p><p className="text-xs text-muted-foreground">= {movement.baseQuantity} {movement.baseUnit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : (ar ? "صرف" : "Issue")}</Badge></div>
+              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "issue" ? "−" : "+"}{movement.quantity} {movement.unit}</p><p className="text-xs text-muted-foreground">= {movement.baseQuantity} {movement.baseUnit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : movement.type === "issue" ? (ar ? "صرف" : "Issue") : (ar ? "مرتجع - معزول للفحص" : "Return - quarantined")}</Badge></div>
             </article>
           ))}
         </TabsContent>
@@ -288,7 +289,7 @@ export function InventoryPage() {
           <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
             <Field label={ar ? "نوع الحركة" : "Movement type"}>
               <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={movementType} onChange={(event) => setMovementType(event.target.value as InventoryMovementType)}>
-                <option value="receipt">{ar ? "استلام" : "Receipt"}</option><option value="issue">{ar ? "صرف" : "Issue"}</option>
+                <option value="receipt">{ar ? "استلام" : "Receipt"}</option><option value="issue">{ar ? "صرف" : "Issue"}</option><option value="return">{ar ? "مرتجع (عزل للفحص)" : "Return (quarantine)"}</option>
               </select>
             </Field>
             <Field label={ar ? "الصنف" : "Item"}>
