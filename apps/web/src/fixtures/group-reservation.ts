@@ -66,8 +66,8 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
   let quoteCurrency: string | null = null;
   let quotedGroupTotal = 0;
   for (const room of input.rooms) {
-    if (!room.roomTypeId.trim() || !Number.isInteger(room.adults) || !Number.isInteger(room.children)
-      || room.adults < 1 || room.children < 0 || room.assignedGuests.length !== room.adults + room.children
+    if (!room.roomTypeId.trim() || !Number.isSafeInteger(room.adults) || !Number.isSafeInteger(room.children)
+      || room.adults < 1 || room.children < 0 || !Number.isSafeInteger(room.adults + room.children) || room.assignedGuests.length !== room.adults + room.children
       || room.assignedGuests.filter((guest) => guest.occupantType === "adult").length !== room.adults
       || room.assignedGuests.filter((guest) => guest.occupantType === "child").length !== room.children) {
       return { ok: false, reason: "invalidOccupancy" };
@@ -100,7 +100,7 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       const nightlyDatesMatch = snapshot.nightlyRates.every((night, index) =>
         night.date === new Date(arrivalEpoch + index * 86_400_000).toISOString().slice(0, 10),
       );
-      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.version !== 1 || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || !Number.isInteger(snapshot.baseOccupancy) || snapshot.baseOccupancy < 1 || room.baseOccupancy !== snapshot.baseOccupancy || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || !Number.isSafeInteger(nightlyTotal) || snapshot.nightlyRates.length !== expectedNights || !nightlyDatesMatch || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0) || nightlyTotal !== snapshot.subtotalPiasters) return { ok: false, reason: "invalidQuote" };
+      if (!room.ratePlanId || room.ratePlanId !== snapshot.ratePlanId || room.currency !== snapshot.currency || room.roomTypeId !== snapshot.roomTypeId || snapshot.propertyId !== input.propertyId || snapshot.version !== 1 || snapshot.arrival !== input.arrival || snapshot.departure !== input.departure || snapshot.adults !== room.adults || snapshot.children !== room.children || !Number.isSafeInteger(snapshot.baseOccupancy) || snapshot.baseOccupancy < 1 || room.baseOccupancy !== snapshot.baseOccupancy || !snapshot.ratePlanName.trim() || !isCanonicalIsoTimestamp(snapshot.capturedAt) || room.quotedAmountMinor !== snapshot.subtotalPiasters || !Number.isSafeInteger(snapshot.subtotalPiasters) || snapshot.subtotalPiasters <= 0 || !Number.isSafeInteger(nightlyTotal) || snapshot.nightlyRates.length !== expectedNights || !nightlyDatesMatch || snapshot.nightlyRates.some((night) => !Number.isSafeInteger(night.amountPiasters) || night.amountPiasters <= 0) || nightlyTotal !== snapshot.subtotalPiasters) return { ok: false, reason: "invalidQuote" };
     }
     guestCount += room.adults + room.children;
   }
