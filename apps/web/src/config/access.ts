@@ -100,3 +100,12 @@ export function getRoleDefinition(role: Role): RoleDefinition {
 export function canAccessModule(role: Role, module: ModuleKey): boolean {
   return ROLE_MODULE_ACCESS[role].includes(module);
 }
+
+/** Preview capability groups are UI affordances only; the backend must enforce these independently. */
+export function canManageStayReservations(role: Role): boolean {
+  return ["propertyManager", "frontDeskManager", "frontDesk", "revenueManager"].includes(role);
+}
+
+export function canOperateFrontDesk(role: Role): boolean {
+  return ["propertyManager", "frontDeskManager", "frontDesk"].includes(role);
+}
