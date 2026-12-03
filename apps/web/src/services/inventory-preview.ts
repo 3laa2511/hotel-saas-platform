@@ -34,6 +34,7 @@ export interface InventoryBalance {
 }
 
 export interface InventoryMovement {
+  referenceId?: string;
   id: string;
   type: InventoryMovementType;
   itemId: string;
@@ -48,12 +49,37 @@ export interface InventoryMovement {
   stockState: "available" | "quarantined" | "damaged";
 }
 
+export type DepartmentIssueStatus = "pending_approval" | "approved" | "rejected" | "fulfilled";
+
+export interface DepartmentIssueRequest {
+  id: string;
+  propertyId: string;
+  department: string;
+  itemId: string;
+  locationId: string;
+  quantity: number;
+  baseQuantity: number;
+  unit: string;
+  baseUnit: string;
+  requesterEmployeeId: string;
+  approverEmployeeId?: string;
+  issuerEmployeeId?: string;
+  status: DepartmentIssueStatus;
+  purpose: string;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  fulfilledAt?: string;
+  movementId?: string;
+}
+
 export interface InventoryPreviewState {
   propertyId: string;
   items: InventoryItem[];
   locations: InventoryLocation[];
   balances: InventoryBalance[];
   movements: InventoryMovement[];
+  issueRequests: DepartmentIssueRequest[];
 }
 
 export type InventoryMovementInput = {
@@ -65,6 +91,7 @@ export type InventoryMovementInput = {
   actorEmployeeId: string;
   reason: string;
   occurredAt?: string;
+  referenceId?: string;
 };
 
 export type InventoryMovementError =
@@ -138,6 +165,7 @@ export function createInventoryPreview(propertyId: string): InventoryPreviewStat
       { itemId: "ITM-ENG-003", locationId: "LOC-ENG", onHand: 36, reserved: 0, quarantined: 0, damaged: 1 },
     ],
     movements: [],
+    issueRequests: [],
   };
 }
 
@@ -405,6 +433,7 @@ export function postInventoryMovement(
 
   const movement: InventoryMovement = {
     id: `IM-${state.movements.length + 1}`,
+    ...(input.referenceId ? { referenceId: input.referenceId } : {}),
     type: input.type,
     itemId: item.id,
     locationId: location.id,
@@ -446,5 +475,127 @@ export function postInventoryMovement(
         : [...state.balances, nextBalance],
       movements: [movement, ...state.movements],
     },
+  };
+}
+
+
+export type DepartmentIssueError =
+  | "invalid_quantity" | "missing_department" | "missing_purpose" | "missing_actor"
+  | "unknown_item" | "unknown_location" | "scope_mismatch" | "invalid_unit"
+  | "invalid_conversion" | "request_not_found" | "invalid_status"
+  | "self_approval" | "unauthorized_approver" | "self_fulfillment"
+  | "approver_must_differ" | "insufficient_stock" | "missing_balance";
+
+export type DepartmentIssueResult =
+  | { ok: true; state: InventoryPreviewState; request: DepartmentIssueRequest }
+  | { ok: false; error: DepartmentIssueError };
+
+const ISSUE_APPROVER_ROLES = [
+  "platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector",
+  "propertyManager", "inventoryManager",
+];
+
+export function createDepartmentIssueRequest(
+  state: InventoryPreviewState,
+  input: {
+    department: string; itemId: string; locationId: string; quantity: number;
+    unitCode?: string; requesterEmployeeId: string; purpose: string; createdAt?: string;
+  },
+): DepartmentIssueResult {
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000_000) {
+    return { ok: false, error: "invalid_quantity" };
+  }
+  if (!input.department.trim()) return { ok: false, error: "missing_department" };
+  if (!input.purpose.trim()) return { ok: false, error: "missing_purpose" };
+  if (!input.requesterEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const item = state.items.find((candidate) => candidate.id === input.itemId);
+  if (!item) return { ok: false, error: "unknown_item" };
+  const location = state.locations.find((candidate) => candidate.id === input.locationId);
+  if (!location) return { ok: false, error: "unknown_location" };
+  if (item.propertyId !== state.propertyId || location.propertyId !== state.propertyId) {
+    return { ok: false, error: "scope_mismatch" };
+  }
+  const unit = input.unitCode ?? item.baseUnit;
+  if (!item.units.some((candidate) => candidate.code === unit)) return { ok: false, error: "invalid_unit" };
+  const baseQuantity = convertInventoryQuantity(item, input.quantity, unit);
+  if (baseQuantity === undefined) return { ok: false, error: "invalid_conversion" };
+  const request: DepartmentIssueRequest = {
+    id: `DIR-${state.issueRequests.length + 1}`,
+    propertyId: state.propertyId,
+    department: input.department.trim(),
+    itemId: item.id,
+    locationId: location.id,
+    quantity: input.quantity,
+    baseQuantity,
+    unit,
+    baseUnit: item.baseUnit,
+    requesterEmployeeId: input.requesterEmployeeId.trim(),
+    status: "pending_approval",
+    purpose: input.purpose.trim(),
+    createdAt: input.createdAt ?? new Date().toISOString(),
+  };
+  return { ok: true, request, state: { ...state, issueRequests: [request, ...state.issueRequests] } };
+}
+
+export function reviewDepartmentIssueRequest(
+  state: InventoryPreviewState,
+  input: { requestId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; note?: string; reviewedAt?: string },
+): DepartmentIssueResult {
+  if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  if (!ISSUE_APPROVER_ROLES.includes(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
+  const request = state.issueRequests.find((candidate) => candidate.id === input.requestId);
+  if (!request) return { ok: false, error: "request_not_found" };
+  if (request.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (request.status !== "pending_approval") return { ok: false, error: "invalid_status" };
+  if (request.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
+  const updated: DepartmentIssueRequest = {
+    ...request,
+    status: input.decision === "approve" ? "approved" : "rejected",
+    approverEmployeeId: input.actorEmployeeId.trim(),
+    reviewedAt: input.reviewedAt ?? new Date().toISOString(),
+    ...(input.note?.trim() ? { reviewNote: input.note.trim() } : {}),
+  };
+  return { ok: true, request: updated, state: { ...state, issueRequests: state.issueRequests.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
+}
+
+export function fulfillDepartmentIssueRequest(
+  state: InventoryPreviewState,
+  input: { requestId: string; issuerEmployeeId: string; fulfilledAt?: string },
+): DepartmentIssueResult {
+  if (!input.issuerEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const request = state.issueRequests.find((candidate) => candidate.id === input.requestId);
+  if (!request) return { ok: false, error: "request_not_found" };
+  if (request.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (request.status !== "approved") return { ok: false, error: "invalid_status" };
+  if (request.requesterEmployeeId === input.issuerEmployeeId.trim()) return { ok: false, error: "self_fulfillment" };
+  if (!request.approverEmployeeId || request.approverEmployeeId === input.issuerEmployeeId.trim()) {
+    return { ok: false, error: "approver_must_differ" };
+  }
+  const posted = postInventoryMovement(state, {
+    type: "issue",
+    itemId: request.itemId,
+    locationId: request.locationId,
+    quantity: request.quantity,
+    unitCode: request.unit,
+    actorEmployeeId: input.issuerEmployeeId.trim(),
+    reason: request.purpose,
+    occurredAt: input.fulfilledAt,
+    referenceId: request.id,
+  });
+  if (!posted.ok) {
+    if (posted.error === "insufficient_stock" || posted.error === "missing_balance") return { ok: false, error: posted.error };
+    return { ok: false, error: posted.error };
+  }
+  const fulfilled: DepartmentIssueRequest = {
+    ...request,
+    status: "fulfilled",
+    issuerEmployeeId: input.issuerEmployeeId.trim(),
+    fulfilledAt: input.fulfilledAt ?? new Date().toISOString(),
+    movementId: posted.movement.id,
+  };
+  return {
+    ok: true,
+    request: fulfilled,
+    state: { ...posted.state, issueRequests: posted.state.issueRequests.map((candidate) => candidate.id === fulfilled.id ? fulfilled : candidate) },
   };
 }
