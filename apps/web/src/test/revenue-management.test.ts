@@ -27,6 +27,10 @@ describe("rate plan governance and restrictions", () => {
     expect(calculateRatePlanQuote(plan, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 })).toEqual({ subtotalPiasters: 200000, nightlyRatesPiasters: [100000, 100000], errors: [] });
     expect(calculateRatePlanQuote({ ...plan, status: "draft" }, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("rate_plan_not_published");
   });
+  it("rejects impossible calendar dates instead of normalizing them", () => {
+    const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-01-01", validTo: "2026-12-31" };
+    expect(calculateRatePlanQuote(plan, { arrival: "2026-02-31", departure: "2026-03-02", adults: 2, children: 0, baseOccupancy: 2 }).errors).toContain("invalid_dates");
+  });
   it("treats checkout as exclusive when checking effective rate-plan dates", () => {
     const plan = { ...sampleRatePlan, status: "published" as const, baseRatePiasters: 100000, validFrom: "2026-12-01", validTo: "2026-12-10" };
     expect(ratePlanCoversStay(plan, "2026-12-09", "2026-12-11")).toBe(true);
@@ -53,7 +57,16 @@ describe("rate plan governance and restrictions", () => {
     expect(validateRateCalendarRule(rule)).toEqual([]);
     expect(validateRateCalendarRule({ ...rule, validTo: "2026-11-30" })).toContain("invalid_calendar_dates");
     expect(validateRateCalendarRule({ ...rule, kind: "weekday", weekdays: [] })).toContain("weekday_required");
+    expect(validateRateCalendarRule({ ...rule, kind: "weekday", weekdays: [1, 7] })).toContain("invalid_weekday_selection");
+    expect(validateRateCalendarRule({ ...rule, kind: "weekday", weekdays: [1, 1] })).toContain("invalid_weekday_selection");
+    expect(validateRateCalendarRule({ ...rule, validFrom: "2026-02-31" })).toContain("invalid_calendar_dates");
     expect(sampleRatePlan.calendarRules).toEqual([]);
+  });
+  it("validates supplements as safe positive minor-unit amounts", () => {
+    const errors = validateRatePlan({ ...sampleRatePlan, supplements: { extraPersonPiasters: Number.MAX_SAFE_INTEGER + 1, extraBedPiasters: 0, childPolicy: "custom", childRatePiasters: Number.MAX_SAFE_INTEGER + 1 } });
+    expect(errors).toContain("invalid_extra_person_rate");
+    expect(errors).toContain("invalid_extra_bed_rate");
+    expect(errors).toContain("invalid_child_rate");
   });
   it("validates occupancy rates and rejects non-positive amounts", () => {
     expect(validateOccupancyRate({ occupancy: 2, nightlyRatePiasters: 100000 })).toEqual([]);
@@ -105,6 +118,12 @@ describe("strict multi-room stay quote", () => {
     });
   });
 
+  it("rejects a room stay subtotal that exceeds safe integer minor units", () => {
+    const result = calculateRatePlanQuote({ ...publishedPlan, baseRatePiasters: 5_000_000_000_000_000 }, { arrival: "2026-12-10", departure: "2026-12-12", adults: 2, children: 0, baseOccupancy: 2 });
+    expect(result.subtotalPiasters).toBeNull();
+    expect(result.errors).toContain("stay_quote_out_of_range");
+  });
+
   it("does not return any total when tax or fee configuration is missing", () => {
     const result = calculateStayQuote({
       propertyId: "demo-pilot-property",
@@ -120,6 +139,21 @@ describe("strict multi-room stay quote", () => {
     expect(result.totalPiasters).toBeNull();
     expect(result.subtotalPiasters).toBeNull();
     expect(result.complete).toBe(false);
+  });
+
+  it("rejects multi-room subtotals outside safe integer minor units", () => {
+    const result = calculateStayQuote({
+      propertyId: "demo-pilot-property", propertyCurrency: "EGP", chargePolicyCurrency: "EGP",
+      arrival: "2026-12-10", departure: "2026-12-11",
+      rooms: [
+        { roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: { ...publishedPlan, baseRatePiasters: 5_000_000_000_000_000 } },
+        { roomTypeId: "RT-STD-K", adults: 2, children: 0, childAges: [], baseOccupancy: 2, maxOccupancy: 3, ratePlan: { ...publishedPlan, id: "RATE-2", baseRatePiasters: 5_000_000_000_000_000 } },
+      ], taxes: [], fees: [],
+    });
+    expect(result.complete).toBe(false);
+    expect(result.subtotalPiasters).toBeNull();
+    expect(result.totalPiasters).toBeNull();
+    expect(result.errors).toContain("stay_subtotal_out_of_range");
   });
 
   it("requires valid child ages, an explicit child policy and consistent room-plan mapping", () => {
