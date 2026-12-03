@@ -31,6 +31,13 @@ export function buildPublicBookingConversion(input: {
   }
   if (request.roomRatePlans && request.roomRatePlans.length > 1) return { ok: false, reason: "invalid_rate_plan" };
 
+  const requestedRoom = request.rooms![0]!;
+  if (!Array.isArray(requestedRoom.childAges) || requestedRoom.childAges.length !== requestedRoom.children
+    || requestedRoom.childAges.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
+    return { ok: false, reason: "invalid_request" };
+  }
+  if (request.extraIds?.length && request.extraIds.some((id) => !id.trim())) return { ok: false, reason: "invalid_request" };
+
   const allocation = validatePublicStayRequestAllocation({
     request, reservations, roomStates, roomTypes,
   });
@@ -38,13 +45,7 @@ export function buildPublicBookingConversion(input: {
     return { ok: false, reason: allocation.reason === "alreadyConverted" ? "already_converted" : allocation.reason === "multiRoom" ? "multi_room" : allocation.reason === "notStay" || allocation.reason === "invalidDates" || allocation.reason === "invalidGuests" ? "invalid_request" : "unavailable" };
   }
 
-  const requestedRoom = request.rooms![0]!;
   const guestCount = requestedRoom.adults + requestedRoom.children;
-  if (!Array.isArray(requestedRoom.childAges) || requestedRoom.childAges.length !== requestedRoom.children
-    || requestedRoom.childAges.some((age) => !Number.isInteger(age) || age < 0 || age > 17)) {
-    return { ok: false, reason: "invalid_request" };
-  }
-  if (request.extraIds?.length && request.extraIds.some((id) => !id.trim())) return { ok: false, reason: "invalid_request" };
   const at = input.now ?? new Date().toISOString();
   try {
     if (new Date(at).toISOString() !== at) return { ok: false, reason: "invalid_request" };
