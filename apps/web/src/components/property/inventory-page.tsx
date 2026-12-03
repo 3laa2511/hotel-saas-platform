@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -55,6 +55,8 @@ export function InventoryPage() {
   const [receiveAccepted, setReceiveAccepted] = useState("1");
   const [receiveDamaged, setReceiveDamaged] = useState("0");
   const [receiveMissing, setReceiveMissing] = useState("0");
+  const [countedQuantity, setCountedQuantity] = useState("0");
+  const [countReason, setCountReason] = useState("");
 
 
   const actor = staff.find((employee) =>
@@ -386,6 +388,63 @@ export function InventoryPage() {
     setNotice(ar ? `تم تسجيل الاستلام. المتبقي بالطريق: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.` : `Receipt recorded. Remaining in transit: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.`);
   };
 
+  const submitStockCount = () => {
+    if (!actor) {
+      setNotice(ar ? "يلزم تحديد موظف نشط لتسجيل الجرد." : "An active employee is required to submit a count.");
+      return;
+    }
+    const result = submitInventoryStockCount(state, {
+      itemId, locationId, countedQuantity: Number(countedQuantity), unitCode,
+      counterEmployeeId: actor.employeeId, reason: countReason,
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        invalid_quantity: { ar: "الكمية المعدودة يجب أن تكون صفرًا أو رقمًا موجبًا صالحًا.", en: "Counted quantity must be zero or a valid positive number." },
+        missing_reason: { ar: "اكتب سبب الجرد أو ملاحظاته.", en: "Enter a count reason or note." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+        unknown_location: { ar: "موقع التخزين غير موجود.", en: "Storage location not found." },
+        scope_mismatch: { ar: "الصنف أو الموقع خارج نطاق العقار.", en: "Item or location is outside this property." },
+        invalid_unit: { ar: "وحدة القياس غير معتمدة لهذا الصنف.", en: "Unit is not configured for this item." },
+        invalid_conversion: { ar: "تعذر تحويل الكمية إلى الوحدة الأساسية.", en: "Unable to convert the count to the base unit." },
+        missing_balance: { ar: "لا يوجد رصيد مسجل لهذا الصنف في الموقع.", en: "No stock balance exists for this item at this location." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الجرد." : "Unable to submit stock count."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setCountReason("");
+    setNotice(ar ? "تم حفظ قراءة الجرد كلقطة مستقلة. الرصيد لم يتغير، وبانتظار مراجعة واعتماد الفروق." : "Count snapshot submitted. Stock remains unchanged pending variance review and approval.");
+  };
+
+  const reviewStockCount = (countId: string, decision: "approve" | "reject") => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم مدير مخزون نشط لمراجعة الجرد." : "An active authorized manager is required to review counts.");
+      return;
+    }
+    const result = reviewInventoryStockCount(state, {
+      countId, reviewerEmployeeId: actor.employeeId, reviewerRole: previewRole, decision,
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unauthorized_reviewer: { ar: "الدور الحالي غير مخول لاعتماد فروق الجرد.", en: "Current role cannot approve stock count variances." },
+        count_not_found: { ar: "جلسة الجرد غير موجودة.", en: "Stock count not found." },
+        scope_mismatch: { ar: "الجرد خارج نطاق العقار.", en: "Count is outside this property's scope." },
+        invalid_status: { ar: "تمت مراجعة هذا الجرد بالفعل.", en: "This count has already been reviewed." },
+        self_review: { ar: "لا يمكن اعتماد جرد سجلته بنفسك.", en: "You cannot review your own count." },
+        missing_balance: { ar: "رصيد الصنف غير موجود.", en: "Stock balance is missing." },
+        insufficient_stock: { ar: "التسوية ستؤدي إلى رصيد متاح سالب؛ يلزم التحقيق أولًا.", en: "Adjustment would make available stock negative; investigate first." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة الجرد." : "Unable to review count."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNotice(decision === "approve"
+      ? (ar ? "تم اعتماد الجرد وتسجيل فرق الكمية كحركة تسوية مرتبطة." : "Count approved and variance posted as a linked adjustment movement.")
+      : (ar ? "تم رفض قراءة الجرد دون تغيير الرصيد. يلزم إعادة العد والتحقيق." : "Count rejected without changing stock. Recount and investigation are required."));
+  };
+
   const submitInspection = () => {
     if (!manager || !actor) {
       setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
@@ -449,6 +508,7 @@ export function InventoryPage() {
           <TabsTrigger value="locations">{ar ? "مواقع التخزين" : "Storage locations"}</TabsTrigger>
           <TabsTrigger value="requests">{ar ? "طلبات صرف الأقسام" : "Department issue requests"} ({state.issueRequests.length})</TabsTrigger>
           <TabsTrigger value="transfers">{ar ? "تحويلات المخزون" : "Stock transfers"} ({state.transfers.length})</TabsTrigger>
+          <TabsTrigger value="counts">{ar ? "الجرد والفروق" : "Stock counts"} ({state.stockCounts.length})</TabsTrigger>
           <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
           <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
           {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
@@ -661,6 +721,50 @@ export function InventoryPage() {
             })}
           </div>
         </TabsContent>
+        <TabsContent value="counts" className="space-y-4">
+          <div className="rounded-lg border p-4">
+            <p className="font-semibold">{ar ? "تسجيل قراءة جرد" : "Submit physical count"}</p>
+            <p className="mb-3 mt-1 text-xs text-muted-foreground">{ar ? "تُحفظ الكمية المعدودة مقابل لقطة الرصيد وقت التسجيل. لا يتغير المخزون عند العد؛ أي فرق يحتاج مراجعة واعتماد مستقل." : "The count is captured against the expected on-hand snapshot. Counting never changes stock; any variance requires separate review and approval."}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "الصنف" : "Item"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => { const next = items.find((item) => item.id === event.target.value); setItemId(event.target.value); setUnitCode(next?.baseUnit ?? ""); }}>
+                  {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "موقع التخزين" : "Storage location"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "وحدة العد" : "Count unit"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={unitCode} onChange={(event) => setUnitCode(event.target.value)}>
+                  {selectedItem?.units.map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.toBaseFactor} {selectedItem.baseUnit}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "الكمية الفعلية المعدودة" : "Physical counted quantity"}>
+                <Input inputMode="decimal" value={countedQuantity} onChange={(event) => setCountedQuantity(event.target.value)} />
+              </Field>
+              <div className="sm:col-span-2"><Field label={ar ? "سبب الجرد / ملاحظات" : "Count reason / notes"}><Input value={countReason} onChange={(event) => setCountReason(event.target.value)} placeholder={ar ? "مثال: جرد دوري للمخزن" : "e.g. Monthly cycle count"} /></Field></div>
+            </div>
+            <div className="mt-3 flex justify-end"><Button onClick={submitStockCount} disabled={!actor}>{ar ? "حفظ قراءة الجرد" : "Submit count"}</Button></div>
+          </div>
+          <div className="space-y-2">
+            <h3 className="font-semibold">{ar ? "سجل الجرد ومراجعة الفروق" : "Count register and variance review"}</h3>
+            {state.stockCounts.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد قراءات جرد." : "No stock counts recorded."}</div> : state.stockCounts.map((count) => {
+              const status = count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "approved" ? (ar ? "معتمد" : "Approved") : (ar ? "مرفوض" : "Rejected");
+              return <article key={count.id} className="rounded-lg border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{count.id} · {itemName(count.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(count.locationId)} · {count.reason}</p></div><Badge variant={count.status === "rejected" ? "destructive" : "outline"}>{status}</Badge></div>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                  <StockValue label={ar ? "الرصيد المتوقع وقت العد" : "Expected snapshot"} value={count.expectedQuantity} />
+                  <StockValue label={ar ? "المعدود" : "Counted"} value={count.countedQuantity} />
+                  <StockValue label={ar ? "الفرق" : "Variance"} value={count.variance} />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{ar ? "العداد: " : "Counter: "}{count.counterEmployeeId}{count.reviewerEmployeeId ? ` · ${ar ? "المراجع: " : "Reviewer: "}${count.reviewerEmployeeId}` : ""}{count.adjustmentMovementId ? ` · ${ar ? "حركة التسوية: " : "Adjustment: "}${count.adjustmentMovementId}` : ""}</p>
+                {manager && actor && count.status === "submitted" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewStockCount(count.id, "reject")}>{ar ? "رفض وإعادة عد" : "Reject / recount"}</Button><Button size="sm" onClick={() => reviewStockCount(count.id, "approve")}>{ar ? "اعتماد الفرق" : "Approve variance"}</Button></div>}
+              </article>;
+            })}
+          </div>
+        </TabsContent>
         <TabsContent value="inspection" className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <Metric icon={Warehouse} label={ar ? "بنود بها رصيد معزول" : "Quarantined item locations"} value={state.balances.filter((balance) => balance.quarantined > 0).length} />
@@ -767,7 +871,7 @@ export function InventoryPage() {
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
-        <p>{ar ? "كل تصحيح يجب أن يُسجل كحركة عكسية أو تعويضية، وليس بتعديل الرصيد مباشرة. هذه المعاينة لا تنفذ التحويلات بين المخازن أو الجرد والاعتماد حتى استكمال قواعدها وربطها بالخادم." : "Corrections must be recorded as linked reversal or compensating movements, never by overwriting balances. This preview does not yet execute transfers, stock counts or approvals; those require their own workflows and server integration."}</p>
+        <p>{ar ? "كل تصحيح يجب أن يُسجل كحركة عكسية أو تعويضية، وليس بتعديل الرصيد مباشرة. هذه المعاينة لا تنفذ التحويلات بين العقارات أو القيود المحاسبية. الجرد المحلي يسجل لقطة ويشترط اعتمادًا منفصلًا لأي فرق، ولا يغني عن ربط الخادم." : "Corrections must be recorded as linked reversal or compensating movements, never by overwriting balances. This preview does not execute cross-property transfers or accounting postings. Local counts capture snapshots and require separate approval for variances; server integration is still required."}</p>
       </section>
     </main>
   );
