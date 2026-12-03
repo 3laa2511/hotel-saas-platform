@@ -250,7 +250,9 @@ export function validatePublicStayRequestAllocation(input: {
   const requested = request.rooms[0]!;
   const guests = requested.adults + requested.children;
   const type = roomTypes.find((item) => item.id === requested.roomTypeId);
-  if (!type || !Number.isInteger(requested.adults) || !Number.isInteger(requested.children) || requested.adults < 1 || requested.children < 0 || guests > type.maxOccupancy) return { ok: false, reason: "invalidGuests" };
+  if (!type || !Number.isSafeInteger(type.maxOccupancy) || type.maxOccupancy < 1
+    || !Number.isSafeInteger(requested.adults) || !Number.isSafeInteger(requested.children)
+    || !Number.isSafeInteger(guests) || requested.adults < 1 || requested.children < 0 || guests > type.maxOccupancy) return { ok: false, reason: "invalidGuests" };
   if (!roomStates.some((room) => room.roomTypeId === requested.roomTypeId && room.inventory === "active")) return { ok: false, reason: "categoryMismatch" };
   const available = findAvailableStayRooms({ roomTypeId: requested.roomTypeId, arrival: request.arrival, departure: request.departure, count: 12, reservations, roomStates });
   const room = available.find((candidate) => candidate.capacity >= guests);
