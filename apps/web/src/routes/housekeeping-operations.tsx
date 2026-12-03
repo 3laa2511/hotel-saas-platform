@@ -136,7 +136,7 @@ function HousekeepingOperationsPage() {
     if (to === "completed" && !canCompleteHousekeepingTask(selected)) { setNotice(ar ? "أكمل عناصر القائمة المطلوبة أولًا." : "Complete all required checklist items first."); return; }
     if (["deferred", "serviceRefused", "recleanRequired"].includes(to) && !reason.trim()) { setNotice(ar ? "السبب مطلوب لهذا الإجراء." : "A reason is required for this action."); return; }
     if (to === "passed" && !canManage) return;
-    updateTask(selected.id, { status: to, ...(to === "serviceRefused" ? { dnd: true } : {}) }, "Status changed to " + to, reason.trim() || undefined);
+    updateTask(selected.id, { status: to }, "Status changed to " + to, reason.trim() || undefined);
     setReason(""); setNotice(ar ? "تم تحديث حالة المهمة في المعاينة." : "Task status updated in preview.");
   };
   const reportDefect = () => {
