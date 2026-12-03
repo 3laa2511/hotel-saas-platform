@@ -658,7 +658,7 @@ describe("inventory stock count and variance approval", () => {
 
   it("supports blind counts and links a recount to the rejected original", () => {
     const state = createInventoryPreview(propertyId);
-    const rerecountInput = { itemId: "ITM-HSK-002", locationId: "LOC-MAIN", countedQuantity: 45, unitCode: "litre", counterEmployeeId: "EMP-COUNTER-01", reason: "Monthly cycle count", countedAt: "2026-12-04T09:00:00.000Z" };
+    const recountInput = { itemId: "ITM-HSK-002", locationId: "LOC-MAIN", countedQuantity: 45, unitCode: "litre", counterEmployeeId: "EMP-COUNTER-01", reason: "Monthly cycle count", countedAt: "2026-12-04T09:00:00.000Z" };
     const first = submitInventoryStockCount(state, { ...recountInput, blindCount: true });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
