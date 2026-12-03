@@ -122,3 +122,13 @@ export function canMutateFolioPreview(role: Role): boolean {
 export function canOperateCashierShift(role: Role): boolean {
   return ["propertyManager", "frontDeskManager", "frontDesk"].includes(role);
 }
+
+export function canManagePeopleAccessPreview(role: Role): boolean {
+  return ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "hrManager"].includes(role);
+}
+
+export function canManageAttendancePreview(role: Role, workspace: string): boolean {
+  return workspace !== "employee" && [
+    "platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager",
+  ].includes(role);
+}
