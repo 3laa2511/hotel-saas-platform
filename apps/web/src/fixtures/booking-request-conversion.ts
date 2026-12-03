@@ -1,7 +1,7 @@
 import { createEmptyFolioForReservation, type FolioRecord } from "@/fixtures/folio-simulation";
 import { validatePublicStayRequestAllocation, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 import type { PublicBookingRequest } from "@/providers/booking-request-preview-provider";
-import type { RatePlanDraft } from "@/fixtures/revenue-management";
+import { ratePlanCoversStay, type RatePlanDraft } from "@/fixtures/revenue-management";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 
 export type PublicBookingConversionResult =
