@@ -23,6 +23,7 @@ import { useBookingRequestPreview } from "@/providers/booking-request-preview-pr
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
+import { usePropertyChargePolicies } from "@/providers/property-charge-policy-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, hasOperationalPreview, mapPhysicalUnitsToStayRoomStates } from "@/services/room-operations";
 
@@ -44,6 +45,8 @@ export function ReservationBookingPage() {
   const { profiles } = useGuestDirectoryPreview();
   const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { ratePlans } = useRatePlanPreview();
+  const { getPolicy } = usePropertyChargePolicies();
+  const chargePolicy = getPolicy(propertyId);
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests, updateRequestStatus } = useBookingRequestPreview();
   const propertyRequests = useMemo(() => listPropertyStayRequests(requests, propertyId), [requests, propertyId]);
@@ -65,6 +68,7 @@ export function ReservationBookingPage() {
       roomStates: roomStates.filter((room) => !room.releaseBlocked),
       roomTypes: roomTypes.map((room) => ({ id: room.id, maxOccupancy: room.maxOccupancy, baseOccupancy: room.baseOccupancy })),
       ratePlans,
+      chargePolicy: chargePolicy ?? null,
     });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {
@@ -74,6 +78,7 @@ export function ReservationBookingPage() {
         multi_room: { ar: "التحويل الحالي يدعم غرفة واحدة فقط؛ لم يتم إنشاء حجز جزئي.", en: "This conversion currently supports one room only; no partial reservation was created." },
         invalid_request: { ar: "بيانات التواريخ أو النزلاء غير صالحة.", en: "The stay dates or guest details are invalid." },
         invalid_rate_plan: { ar: "خطة السعر المختارة غير صالحة أو لا تطابق الفندق أو الغرفة أو العملة أو فترة الإقامة.", en: "The selected rate plan is invalid or does not match the property, room type, currency or stay dates." },
+        stale_quote: { ar: "تغير السعر أو الضرائب أو الرسوم منذ إرسال الطلب. لم يتم إنشاء الحجز؛ راجع السعر مع النزيل أولًا.", en: "The rate, taxes or fees changed after the request was submitted. No reservation was created; review the updated quote first." },
         unavailable: { ar: "لا توجد غرفة جاهزة ومتاحة لهذه الفترة.", en: "No ready room is available for these dates." },
         missing_currency: { ar: "عملة الفندق غير محددة.", en: "The property's accounting currency is missing." },
       };
