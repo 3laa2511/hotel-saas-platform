@@ -56,7 +56,6 @@ export function buildGuestServiceOperationalTask(input: {
         ...(request.assigneeEmployeeId ? { assignedEmployeeId: request.assigneeEmployeeId } : {}),
         ...(request.assignee ? { assignee: request.assignee } : {}),
         inspectionRequired: false,
-        dnd: false,
         checklistVersion: "HK-GUEST-SERVICE-v1",
         checklist: [{ id: "guest-request", label: { ar: "تنفيذ طلب النزيل", en: "Fulfil guest request" }, required: true, done: false }],
         notes: [request.service, request.guestNote?.trim()].filter(Boolean).join(" — "),
