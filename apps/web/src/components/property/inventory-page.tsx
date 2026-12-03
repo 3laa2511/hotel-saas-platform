@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -44,6 +44,9 @@ export function InventoryPage() {
   const [inspectionQuantity, setInspectionQuantity] = useState("1");
   const [inspectionReason, setInspectionReason] = useState("");
   const [inspectionDisposition, setInspectionDisposition] = useState<"release" | "mark_damaged">("release");
+  const [requestDepartment, setRequestDepartment] = useState("housekeeping");
+  const [requestQuantity, setRequestQuantity] = useState("1");
+  const [requestPurpose, setRequestPurpose] = useState("");
 
 
   const actor = staff.find((employee) =>
@@ -178,6 +181,89 @@ export function InventoryPage() {
     setNotice(ar ? "تمت إضافة المخزن الفرعي إلى المعاينة المحلية." : "Sub-store added to the local preview.");
   };
 
+  const submitDepartmentRequest = () => {
+    if (!actor) {
+      setNotice(ar ? "يلزم تحديد موظف نشط لتقديم الطلب." : "An active employee is required to submit a request.");
+      return;
+    }
+    const result = createDepartmentIssueRequest(state, {
+      department: requestDepartment,
+      itemId,
+      locationId,
+      quantity: Number(requestQuantity),
+      unitCode,
+      requesterEmployeeId: actor.employeeId,
+      purpose: requestPurpose,
+    });
+    if (!result.ok) {
+      const errors: Record<string, { ar: string; en: string }> = {
+        invalid_quantity: { ar: "الكمية غير صالحة.", en: "Invalid quantity." },
+        missing_department: { ar: "حدد القسم الطالب.", en: "Select the requesting department." },
+        missing_purpose: { ar: "اكتب الغرض من الطلب.", en: "Enter the request purpose." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
+        unknown_location: { ar: "موقع التخزين غير موجود.", en: "Storage location not found." },
+        scope_mismatch: { ar: "الصنف أو الموقع خارج نطاق العقار.", en: "Item or location is outside this property." },
+        invalid_unit: { ar: "وحدة القياس غير صالحة.", en: "Invalid unit." },
+        invalid_conversion: { ar: "معامل التحويل غير صالح.", en: "Invalid unit conversion." },
+      };
+      setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء الطلب." : "Unable to create request."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setRequestQuantity("1");
+    setRequestPurpose("");
+    setNotice(ar ? "تم إنشاء طلب الصرف وهو في انتظار مراجعة مدير المخزون. لم يتغير الرصيد." : "Issue request created and awaiting inventory-manager review. Stock balances are unchanged.");
+  };
+
+  const reviewDepartmentRequest = (requestId: string, decision: "approve" | "reject") => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم مدير مخزون بهوية موظف نشطة للمراجعة." : "An active inventory manager identity is required to review requests.");
+      return;
+    }
+    const result = reviewDepartmentIssueRequest(state, {
+      requestId, actorEmployeeId: actor.employeeId, actorRole: previewRole, decision,
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        self_approval: { ar: "لا يمكن لمقدم الطلب اعتماد طلبه بنفسه.", en: "The requester cannot approve their own request." },
+        unauthorized_approver: { ar: "الدور الحالي غير مخول لمراجعة طلبات الصرف.", en: "Current role cannot review issue requests." },
+        invalid_status: { ar: "الطلب لم يعد في انتظار المراجعة.", en: "Request is no longer awaiting review." },
+        request_not_found: { ar: "الطلب غير موجود.", en: "Request not found." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        scope_mismatch: { ar: "الطلب خارج نطاق العقار.", en: "Request is outside this property." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة الطلب." : "Unable to review request."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNotice(ar ? (decision === "approve" ? "تمت الموافقة؛ الصرف الفعلي لم يحدث بعد." : "تم رفض طلب الصرف.") : (decision === "approve" ? "Request approved; no stock has been issued yet." : "Issue request rejected."));
+  };
+
+  const fulfillDepartmentRequest = (requestId: string) => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم موظف مخزن نشط ومصرح له لتنفيذ الصرف." : "An active authorized store employee is required to fulfill the issue.");
+      return;
+    }
+    const result = fulfillDepartmentIssueRequest(state, { requestId, issuerEmployeeId: actor.employeeId });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        invalid_status: { ar: "لا يمكن تنفيذ إلا الطلبات المعتمدة.", en: "Only approved requests can be fulfilled." },
+        self_fulfillment: { ar: "لا يمكن لمقدم الطلب تسليم الصنف لنفسه.", en: "The requester cannot issue the stock for their own request." },
+        approver_must_differ: { ar: "يجب أن يختلف أمين المخزن عن الموظف الذي اعتمد الطلب.", en: "The issuer must differ from the approver." },
+        insufficient_stock: { ar: "الرصيد المتاح لم يعد كافيًا لتنفيذ الطلب.", en: "Available stock is no longer sufficient to fulfill this request." },
+        missing_balance: { ar: "لا يوجد رصيد للصنف في موقع الصرف.", en: "No stock balance exists at the issuing location." },
+        request_not_found: { ar: "الطلب غير موجود.", en: "Request not found." },
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        scope_mismatch: { ar: "الطلب خارج نطاق العقار.", en: "Request is outside this property." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تنفيذ الصرف." : "Unable to fulfill request."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNotice(ar ? `تم صرف الطلب ${requestId} وتسجيل الحركة ${result.request.movementId} باسم أمين المخزن.` : `Request ${requestId} fulfilled; movement ${result.request.movementId} recorded under the issuing employee.`);
+  };
+
   const submitInspection = () => {
     if (!manager || !actor) {
       setNotice(ar ? "يلزم اختيار موظف نشط ومصرّح به في العقار الحالي." : "Select an active, authorized employee in the current property.");
@@ -239,7 +325,7 @@ export function InventoryPage() {
           <TabsTrigger value="balances">{ar ? "الأرصدة" : "Balances"}</TabsTrigger>
           <TabsTrigger value="catalogue">{ar ? "كتالوج الأصناف" : "Item catalogue"}</TabsTrigger>
           <TabsTrigger value="locations">{ar ? "مواقع التخزين" : "Storage locations"}</TabsTrigger>
-          <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
+          <TabsTrigger value="requests">{ar ? "طلبات صرف الأقسام" : "Department issue requests"} ({state.issueRequests.length})</TabsTrigger>\n          <TabsTrigger value="inspection">{ar ? "فحص المرتجعات" : "Return inspection"}</TabsTrigger>
           <TabsTrigger value="movements">{ar ? "حركة المخزون" : "Movement ledger"} ({movementCount})</TabsTrigger>
           {manager && <TabsTrigger value="new">{ar ? "تسجيل حركة" : "Post movement"}</TabsTrigger>}
         </TabsList>
@@ -312,6 +398,70 @@ export function InventoryPage() {
                 {location.parentId && <p className="mt-1 text-xs text-muted-foreground">{ar ? "يتبع: " : "Parent: "}{locationName(location.parentId)}</p>}
               </article>
             ))}
+          </div>
+        </TabsContent>
+        <TabsContent value="requests" className="space-y-4">
+          <div className="rounded-lg border p-4">
+            <p className="font-semibold">{ar ? "طلب صرف جديد" : "New department issue request"}</p>
+            <p className="mb-3 mt-1 text-xs text-muted-foreground">{ar ? "إنشاء الطلب لا يحجز المخزون ولا يخصم الرصيد. الصرف يحدث فقط بعد الاعتماد والتنفيذ بواسطة موظف مخزن مختلف." : "Creating a request does not reserve or deduct stock. Issue occurs only after approval and fulfillment by a different store employee."}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={ar ? "القسم الطالب" : "Requesting department"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={requestDepartment} onChange={(event) => setRequestDepartment(event.target.value)}>
+                  <option value="housekeeping">{ar ? "التدبير الفندقي" : "Housekeeping"}</option>
+                  <option value="maintenance">{ar ? "الصيانة" : "Maintenance"}</option>
+                  <option value="food_beverage">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</option>
+                  <option value="laundry">{ar ? "المغسلة" : "Laundry"}</option>
+                  <option value="front_office">{ar ? "الاستقبال" : "Front Office"}</option>
+                  <option value="other">{ar ? "قسم آخر" : "Other"}</option>
+                </select>
+              </Field>
+              <Field label={ar ? "الصنف" : "Item"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => { const nextItem = items.find((item) => item.id === event.target.value); setItemId(event.target.value); setUnitCode(nextItem?.baseUnit ?? ""); }}>
+                  {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "مخزن الصرف" : "Issuing store"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "وحدة الطلب" : "Request unit"}>
+                <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={unitCode} onChange={(event) => setUnitCode(event.target.value)}>
+                  {selectedItem?.units.map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.toBaseFactor} {selectedItem.baseUnit}</option>)}
+                </select>
+              </Field>
+              <Field label={ar ? "الكمية" : "Quantity"}>
+                <Input inputMode="decimal" value={requestQuantity} onChange={(event) => setRequestQuantity(event.target.value)} />
+              </Field>
+              <Field label={ar ? "الغرض من الصرف" : "Purpose"}>
+                <Input value={requestPurpose} onChange={(event) => setRequestPurpose(event.target.value)} placeholder={ar ? "مثال: مستلزمات تجهيز الغرف" : "e.g. guest-room preparation supplies"} />
+              </Field>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{actor ? (ar ? `مقدم الطلب: ${actor.name.ar}` : `Requester: ${actor.name.en}`) : (ar ? "يلزم موظف نشط لتقديم الطلب." : "An active employee is required.")}</p>
+              <Button onClick={submitDepartmentRequest} disabled={!actor}>{ar ? "إرسال طلب الصرف" : "Submit issue request"}</Button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between"><h3 className="font-semibold">{ar ? "سجل طلبات الأقسام" : "Department request queue"}</h3><Badge variant="outline">{state.issueRequests.length}</Badge></div>
+            {state.issueRequests.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد طلبات صرف حتى الآن." : "No department issue requests yet."}</div> : state.issueRequests.map((request) => {
+              const requestItem = items.find((item) => item.id === request.itemId);
+              const statusLabel = request.status === "pending_approval" ? (ar ? "بانتظار الاعتماد" : "Pending approval") : request.status === "approved" ? (ar ? "معتمد - لم يُصرف" : "Approved - not issued") : request.status === "rejected" ? (ar ? "مرفوض" : "Rejected") : (ar ? "تم الصرف" : "Fulfilled");
+              return <article key={request.id} className="rounded-lg border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div><p className="font-semibold">{request.id} · {requestItem?.name[ar ? "ar" : "en"] ?? request.itemId}</p><p className="text-xs text-muted-foreground">{request.department} · {locationName(request.locationId)} · {request.requesterEmployeeId}</p><p className="mt-1 text-sm">{request.purpose}</p></div>
+                  <Badge variant={request.status === "rejected" ? "destructive" : "outline"}>{statusLabel}</Badge>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium tabular-nums">{request.quantity} {request.unit} <span className="text-xs text-muted-foreground">= {request.baseQuantity} {request.baseUnit}</span></p>
+                  <p className="text-xs text-muted-foreground">{request.approverEmployeeId ? (ar ? `المعتمد: ${request.approverEmployeeId}` : `Approved by: ${request.approverEmployeeId}`) : ""}{request.issuerEmployeeId ? (ar ? ` · المسلم: ${request.issuerEmployeeId}` : ` · Issued by: ${request.issuerEmployeeId}`) : ""}</p>
+                </div>
+                {manager && actor && request.status === "pending_approval" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewDepartmentRequest(request.id, "reject")}>{ar ? "رفض" : "Reject"}</Button><Button size="sm" onClick={() => reviewDepartmentRequest(request.id, "approve")}>{ar ? "اعتماد الطلب" : "Approve request"}</Button></div>}
+                {manager && actor && request.status === "approved" && <div className="mt-3 flex justify-end"><Button size="sm" onClick={() => fulfillDepartmentRequest(request.id)}>{ar ? "تنفيذ الصرف وتسجيل الحركة" : "Fulfill and post issue"}</Button></div>}
+                {request.movementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "مرجع حركة المخزون: " : "Inventory movement reference: "}{request.movementId}</p>}
+                {request.reviewNote && <p className="mt-1 text-xs text-muted-foreground">{request.reviewNote}</p>}
+              </article>;
+            })}
           </div>
         </TabsContent>
         <TabsContent value="inspection" className="space-y-3">
