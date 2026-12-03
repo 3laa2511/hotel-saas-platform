@@ -77,6 +77,45 @@ describe("public booking request conversion", () => {
     expect(snapshot?.nightlyRates[0]?.amountPiasters).toBe(125000);
     expect(revisedPlan.baseRatePiasters).not.toBe(snapshot?.nightlyRates[0]?.amountPiasters);
   });
+
+  it("accepts a complete public quote only when the current rate and charge policies still match", () => {
+    const state = setup();
+    const plan = {
+      id: "RATE-LOCK-1", propertyId: "demo-pilot-property", name: "Locked preview",
+      roomTypeId: "RT-STD-K", mealPlanId: "roomOnly" as const, currency: "EGP",
+      baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31",
+      minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false,
+      stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0,
+      status: "published" as const, createdBy: "revenue.manager", history: [],
+    };
+    const pricedRequest = request({
+      roomRatePlans: [{ roomTypeId: "RT-STD-K", ratePlanId: plan.id, mealPlanId: "roomOnly", refundable: false, cancellationDeadlineHours: null, depositPiasters: 0 }],
+      quoteSnapshot: {
+        version: 1, currency: "EGP", arrival: "2026-12-04", departure: "2026-12-06",
+        roomSubtotalPiasters: 250000, taxesPiasters: 0, feesPiasters: 0, totalPiasters: 250000,
+        capturedAt: "2026-12-01T12:00:00.000Z",
+      },
+    });
+    const chargePolicy = { currency: "EGP", taxes: [], fees: [] };
+    const accepted = buildPublicBookingConversion({
+      request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state,
+      ratePlans: [plan], chargePolicy,
+    });
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(accepted.reservation.rateSnapshot?.subtotalPiasters).toBe(250000);
+
+    const changedRate = { ...plan, baseRatePiasters: 130000 };
+    expect(buildPublicBookingConversion({
+      request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state,
+      ratePlans: [changedRate], chargePolicy,
+    })).toEqual({ ok: false, reason: "stale_quote" });
+
+    const changedTaxPolicy = { currency: "EGP", taxes: [{ id: "VAT", label: "VAT", kind: "percentage" as const, amount: 1400 }], fees: [] };
+    expect(buildPublicBookingConversion({
+      request: pricedRequest, propertyId: "demo-pilot-property", currency: "EGP", ...state,
+      ratePlans: [plan], chargePolicy: changedTaxPolicy,
+    })).toEqual({ ok: false, reason: "stale_quote" });
+  });
   it("rejects unpublished, wrong-currency, wrong-property and wrong-room-type selected plans", () => {
     const state = setup();
     const plan = { id: "RATE-DRAFT-2", propertyId: "demo-pilot-property", name: "Draft plan", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "draft" as const, createdBy: "revenue.manager", history: [] };
