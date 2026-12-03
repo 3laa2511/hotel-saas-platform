@@ -108,12 +108,17 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     }))),
   ), [rooms]);
   const duplicateNamesReviewed = duplicateNameCandidates.every((candidate) => distinctNameConfirmations.has(candidate.key));
+  const selectedProfileIds = rooms.flatMap((room) => room.guestProfileIds.filter((id): id is string => Boolean(id)));
+  const selectedProfileIdsUnique = new Set(selectedProfileIds).size === selectedProfileIds.length;
+  const selectedProfilesBelongToProperty = selectedProfileIds.every((id) => selectableProfiles.some((profile) => profile.id === id));
+  const profileAssignmentsValid = selectedProfileIdsUnique && selectedProfilesBelongToProperty;
   const payerReady = payerScope === "group"
     ? Boolean(groupPayerName.trim() && groupPayerContact.trim())
     : rooms.every((room) => room.payerMode === "guest" ? room.guests.some((name) => name.trim()) : Boolean(room.externalPayer.trim()));
   const reviewGroup = () => {
     setDraftError("");
     if (!allGuestsNamed) { setDraftError(ar ? "أدخل أسماء جميع النزلاء أولًا." : "Enter every guest name first."); setReviewed(false); return; }
+    if (!profileAssignmentsValid) { setDraftError(ar ? "راجع ملفات النزلاء المختارة: لا يمكن ربط الملف نفسه بأكثر من نزيل، ويجب أن يكون كل ملف تابعًا للعقار الحالي." : "Review selected guest profiles: each profile can be assigned only once and must belong to the active property."); setReviewed(false); setDraftSummary(null); return; }
     if (!duplicateNamesReviewed) { setDraftError(ar ? "راجع الأسماء المتشابهة وأكد أنها لأشخاص مختلفين قبل المتابعة." : "Review matching names and confirm they belong to different people before continuing."); setReviewed(false); return; }
     if (!payerReady) { setDraftError(ar ? "أكمل بيانات جهة السداد المطلوبة." : "Complete the required payer details."); setReviewed(false); return; }
     const roomQuotes = rooms.map((room) => ({ room, snapshot: quoteForRoom(room) }));
@@ -190,7 +195,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     setReviewed(true);
   };
   const allRoomsQuoted = rooms.every((room) => Boolean(quoteForRoom(room)));
-  const canReview = allocationReady && allGuestsNamed && payerReady && duplicateNamesReviewed && allRoomsQuoted;
+  const canReview = allocationReady && allGuestsNamed && payerReady && duplicateNamesReviewed && profileAssignmentsValid && allRoomsQuoted;
 
   return <section className="overflow-hidden rounded-xl border bg-card">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
