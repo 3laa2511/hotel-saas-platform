@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, postInventoryMovement } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -40,6 +40,67 @@ describe("inventory preview ledger", () => {
     expect(after.onHand).toBe(before.onHand + 2);
     expect(after.quarantined).toBe(before.quarantined + 2);
     expect(availableQuantity(after)).toBe(availableQuantity(before));
+  });
+
+  it("releases inspected returned stock from quarantine into available stock", () => {
+    const state = createInventoryPreview(propertyId);
+    const returned = postInventoryMovement(state, { ...valid, type: "return", quantity: 2 });
+    expect(returned.ok).toBe(true);
+    if (!returned.ok) return;
+    const result = inspectQuarantinedStock(returned.state, {
+      itemId: valid.itemId,
+      locationId: valid.locationId,
+      quantity: 1,
+      unitCode: "litre",
+      actorEmployeeId: valid.actorEmployeeId,
+      reason: "Inspection passed",
+      disposition: "release",
+      occurredAt: valid.occurredAt,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const balance = result.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)!;
+    expect(result.movement).toMatchObject({ type: "inspection_release", stockState: "available" });
+    expect(balance.quarantined).toBe(1);
+    expect(availableQuantity(balance)).toBe(12);
+  });
+
+  it("moves inspected damaged returns from quarantine into damaged stock", () => {
+    const state = createInventoryPreview(propertyId);
+    const returned = postInventoryMovement(state, { ...valid, type: "return", quantity: 2 });
+    expect(returned.ok).toBe(true);
+    if (!returned.ok) return;
+    const result = inspectQuarantinedStock(returned.state, {
+      itemId: valid.itemId,
+      locationId: valid.locationId,
+      quantity: 1,
+      actorEmployeeId: valid.actorEmployeeId,
+      reason: "Item failed inspection",
+      disposition: "mark_damaged",
+      occurredAt: valid.occurredAt,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const balance = result.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)!;
+    expect(result.movement).toMatchObject({ type: "inspection_damage", stockState: "damaged" });
+    expect(balance.quarantined).toBe(1);
+    expect(balance.damaged).toBe(1);
+    expect(availableQuantity(balance)).toBe(11);
+  });
+
+  it("rejects inspection quantities above quarantine and invalid inspection actors", () => {
+    const state = createInventoryPreview(propertyId);
+    expect(inspectQuarantinedStock(state, {
+      itemId: valid.itemId, locationId: valid.locationId, quantity: 1,
+      actorEmployeeId: valid.actorEmployeeId, reason: "Inspection", disposition: "release",
+    })).toMatchObject({ ok: false, error: "insufficient_stock" });
+    const returned = postInventoryMovement(state, { ...valid, type: "return", quantity: 1 });
+    expect(returned.ok).toBe(true);
+    if (!returned.ok) return;
+    expect(inspectQuarantinedStock(returned.state, {
+      itemId: valid.itemId, locationId: valid.locationId, quantity: 1,
+      actorEmployeeId: " ", reason: "Inspection", disposition: "release",
+    })).toMatchObject({ ok: false, error: "missing_actor" });
   });
 
   it("posts an issue only from available quantity and preserves reserved stock", () => {
