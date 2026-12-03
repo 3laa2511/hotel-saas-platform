@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -246,8 +246,7 @@ function StayOperationsPage() {
     if (availableSelection.length !== Number(roomCount) || !guestName.trim() || !resolvedPayerName) return;
     if (selectedPublicRequest && selectedPublicRequest.status !== "ready") { setError(ar ? "لازم الطلب يكون في حالة جاهز بعد المراجعة قبل إنشاء الحجز." : "The request must be marked ready after review before a reservation can be created."); return; }
     if (selectedPublicRequest && reservations.some((item) => item.sourceRequestId === selectedPublicRequest.id)) { setError(ar ? "تم تحويل الطلب بالفعل؛ لا يمكن تكراره." : "This request has already been converted; duplicate conversion is blocked."); return; }
-    const selectedUnits = availableSelection.map((id) => roomStates.find((room) => room.id === id));
-    if (selectedUnits.some((room) => !room || room.capacity < Number(guestCount) || room.releaseBlocked || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "تغيرت جاهزية إحدى الوحدات أو لا تستوعب عدد النزلاء؛ أعد فحص الإتاحة." : "A selected unit is no longer cleared for release or cannot fit the guest count; recheck availability."); setAvailableSelection([]); return; }
+    if (!canReserveStayRooms({ roomIds: availableSelection, roomTypeId, guestCount: Number(guestCount), roomStates })) { setError(ar ? "تغيرت جاهزية الوحدات أو سعتها الإجمالية غير كافية أو توجد سجلات مخزون مكررة؛ أعد فحص الإتاحة." : "Room readiness changed, aggregate capacity is insufficient, or inventory records are duplicated; recheck availability."); setAvailableSelection([]); return; }
     if (hasRoomConflict({ roomIds: availableSelection, arrival, departure, reservations })) { setError(ar ? "تغيرت الإتاحة؛ أعد البحث قبل الإنشاء." : "Availability changed; search again before creating the booking."); setAvailableSelection([]); return; }
     const id = "RSV-" + String(26006 + reservations.length).padStart(5, "0");
     const requestedRoom = selectedPublicRequest?.rooms?.[0];
@@ -286,8 +285,7 @@ function StayOperationsPage() {
     if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
     if (next === "noShow" && !isNoShowDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY })) { setError(ar ? "لا يمكن تسجيل عدم الحضور خارج فترة الإقامة؛ يجب أن يكون تاريخ التشغيل من يوم الوصول وحتى اليوم السابق للمغادرة." : "No-show can only be recorded during the reserved stay, from arrival through the day before departure."); return; }
     if (next === "confirmed") {
-      const assigned = selected.roomIds.map((id) => roomStates.find((room) => room.id === id));
-      if (!selected.roomIds.length || assigned.some((room) => !room || room.inventory !== "active" || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear")) { setError(ar ? "لا يمكن التأكيد قبل تخصيص وحدات جاهزة." : "Cannot confirm before assigning ready units."); return; }
+      if (!canReserveStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) { setError(ar ? "لا يمكن التأكيد: تحقق من تخصيص وحدات فريدة وجاهزة، ومن تطابق الفئة وكفاية السعة الإجمالية." : "Cannot confirm: verify unique, ready room assignments, matching category and sufficient aggregate capacity."); return; }
       if (hasRoomConflict({ roomIds: selected.roomIds, arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدات لم تعد متاحة؛ لا يمكن تأكيد الحجز." : "Units are no longer available; booking cannot be confirmed."); return; }
     }
     if ((next === "cancelled" || next === "expired") && !reason?.trim()) { setError(ar ? "سبب الإلغاء أو الانتهاء مطلوب." : "A cancellation / expiry reason is required."); return; }
