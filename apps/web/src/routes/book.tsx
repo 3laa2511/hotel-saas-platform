@@ -149,7 +149,8 @@ function BookingPage() {
       rooms: roomGuests.map((allocation) => ({ roomTypeId: allocation.roomId, roomName: property.rooms.find((r) => r.id === allocation.roomId)?.[locale === "ar" ? "ar" : "en"] ?? allocation.roomId, adults: allocation.adults, children: allocation.children, childAges: allocation.childAges })),
       roomRatePlans: roomGuests.flatMap((allocation) => { const plan = publishedPlansForRoom(allocation.roomId).find((item) => item.id === allocation.ratePlanId); return plan ? [{ roomTypeId: allocation.roomId, ratePlanId: plan.id, mealPlanId: plan.mealPlanId ?? "", refundable: plan.refundable, cancellationDeadlineHours: plan.cancellationDeadlineHours, depositPiasters: plan.depositPiasters }] : []; }),
       ...(pricingPreview?.complete && roomGuests.length === 1 && pricingPreview.roomSubtotalsPiasters[0] !== null
-        && publicRoomRateQuote?.subtotalPiasters === pricingPreview.roomSubtotalsPiasters[0] ? { quoteSnapshot: {
+        && publicRoomRateQuote !== null && publicRoomRateQuote.subtotalPiasters !== null
+        && publicRoomRateQuote.subtotalPiasters === pricingPreview.roomSubtotalsPiasters[0] ? { quoteSnapshot: {
         version: 1 as const, currency: pricingPreview.currency, arrival, departure,
         ratePlanId: roomGuests[0]!.ratePlanId!, nightlyRatesPiasters: [...publicRoomRateQuote.nightlyRatesPiasters],
         roomSubtotalPiasters: pricingPreview.roomSubtotalsPiasters[0]!,
