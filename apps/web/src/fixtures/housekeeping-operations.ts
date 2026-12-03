@@ -27,6 +27,14 @@ export function isHousekeepingDefectResolved(
   return maintenanceOrders.some((order) => order.id === defect.workOrderId && order.status === "closed");
 }
 
+/** Counts unresolved defects using the linked maintenance outcome, not the stale referral label. */
+export function getOpenHousekeepingDefectCount(
+  defects: readonly HousekeepingDefect[],
+  maintenanceOrders: readonly { id: string; status: string }[],
+): number {
+  return defects.filter((defect) => !isHousekeepingDefectResolved(defect, maintenanceOrders)).length;
+}
+
 export const HOUSEKEEPING_TRANSITIONS: Record<HousekeepingStatus, readonly HousekeepingStatus[]> = {
   queued: ["assigned", "deferred", "serviceRefused"],
   assigned: ["inProgress", "deferred", "serviceRefused"],

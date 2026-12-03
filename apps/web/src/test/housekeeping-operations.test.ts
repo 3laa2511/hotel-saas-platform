@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDepartureCleaningTasks, canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus, getRoomHousekeepingStateFromTasks, isHousekeepingDefectResolved } from "@/fixtures/housekeeping-operations";
+import { getOpenHousekeepingDefectCount, buildDepartureCleaningTasks, canCompleteHousekeepingTask, canEditHousekeepingChecklist, canEmployeePerformHousekeepingAction, canTransitionHousekeeping, createHousekeepingFixture, filterHousekeepingTasksForEmployee, getHousekeepingStateForTaskStatus, getRoomHousekeepingStateFromTasks, isHousekeepingDefectResolved } from "@/fixtures/housekeeping-operations";
 
 describe("housekeeping task and inspection workflow", () => {
   it("requires checklist completion before a task can be completed", () => {
@@ -161,6 +161,22 @@ describe("housekeeping task and inspection workflow", () => {
     expect(isHousekeepingDefectResolved(defect, [{ id: "WO-1", status: "closed" }])).toBe(true);
     expect(isHousekeepingDefectResolved({ status: "closed" }, [])).toBe(true);
     expect(isHousekeepingDefectResolved({ status: "reported" }, [])).toBe(false);
+  });
+
+  it("excludes a maintenance-referred defect from the open count only after its linked work order closes", () => {
+    const defects = [
+      { id: "DEF-1", taskId: "HK-1", description: "Referred defect", severity: "high" as const, status: "referred" as const, owner: "maintenance" as const, workOrderId: "WO-1" },
+      { id: "DEF-2", taskId: "HK-2", description: "Cancelled repair", severity: "moderate" as const, status: "referred" as const, owner: "maintenance" as const, workOrderId: "WO-2" },
+      { id: "DEF-3", taskId: "HK-3", description: "Closed manually", severity: "low" as const, status: "closed" as const, owner: "quality" as const },
+    ];
+    expect(getOpenHousekeepingDefectCount(defects, [
+      { id: "WO-1", status: "inProgress" },
+      { id: "WO-2", status: "cancelled" },
+    ])).toBe(2);
+    expect(getOpenHousekeepingDefectCount(defects, [
+      { id: "WO-1", status: "closed" },
+      { id: "WO-2", status: "cancelled" },
+    ])).toBe(1);
   });
 
   it("retains a defect record linked to the source housekeeping task", () => {
