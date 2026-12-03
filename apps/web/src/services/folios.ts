@@ -28,7 +28,8 @@ export function synchronizeFolioWithReservation(
   if (!target) return folios;
   let changed = false;
   const next = folios.map((folio) => {
-    if (folio.id !== target.id) return folio;
+    // Folio IDs are only unique within a property; preserve same-ID records in other properties.
+    if (folio !== target) return folio;
     const guestChanged = folio.guestName !== input.guestName;
     const datesChanged = folio.stayDates !== stayDates;
     if (!guestChanged && !datesChanged) return folio;
@@ -61,7 +62,8 @@ export function appendFolioReservationEvent(
   if (!target) return folios;
   let changed = false;
   const next = folios.map((folio) => {
-    if (folio.id !== target.id) return folio;
+    // Folio IDs are only unique within a property; preserve same-ID records in other properties.
+    if (folio !== target) return folio;
     changed = true;
     return {
       ...folio,
