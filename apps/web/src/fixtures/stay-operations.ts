@@ -104,6 +104,32 @@ export function isNoShowDateAllowed(input: { arrival: string; departure: string;
     && input.businessDate < input.departure;
 }
 
+/** Validates a reservation's complete room allocation; guest capacity is aggregated across assigned rooms. */
+export function canReserveStayRooms(input: {
+  roomIds: readonly string[];
+  roomTypeId: string;
+  guestCount: number;
+  roomStates: readonly StayRoomState[];
+}): boolean {
+  if (input.roomIds.length === 0 || input.roomIds.some((id) => !id.trim())
+    || new Set(input.roomIds).size !== input.roomIds.length
+    || !input.roomTypeId.trim()
+    || !Number.isSafeInteger(input.guestCount) || input.guestCount < 1) return false;
+  const roomCounts = new Map<string, number>();
+  for (const room of input.roomStates) roomCounts.set(room.id, (roomCounts.get(room.id) ?? 0) + 1);
+  let totalCapacity = 0;
+  for (const id of input.roomIds) {
+    if (roomCounts.get(id) !== 1) return false;
+    const room = input.roomStates.find((candidate) => candidate.id === id);
+    if (!room || room.roomTypeId !== input.roomTypeId || !Number.isSafeInteger(room.capacity)
+      || room.capacity < 1 || room.releaseBlocked || room.inventory !== "active"
+      || room.occupancy !== "vacant" || room.housekeeping !== "clean" || room.maintenance !== "clear") return false;
+    totalCapacity += room.capacity;
+    if (!Number.isSafeInteger(totalCapacity)) return false;
+  }
+  return totalCapacity >= input.guestCount;
+}
+
 export function canCheckInStayRooms(input: {
   roomIds: readonly string[];
   roomTypeId: string;
