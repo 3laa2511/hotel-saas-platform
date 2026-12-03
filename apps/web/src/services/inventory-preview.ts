@@ -45,7 +45,7 @@ export interface InventoryMovement {
   actorEmployeeId: string;
   occurredAt: string;
   reason: string;
-  stockState: "available" | "quarantined";
+  stockState: "available" | "quarantined" | "damaged";
 }
 
 export interface InventoryPreviewState {
