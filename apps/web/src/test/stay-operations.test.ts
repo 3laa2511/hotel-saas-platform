@@ -43,7 +43,7 @@ describe("no-show business-date validation", () => {
 
 describe("reservation event identifiers", () => {
   it("skips existing event IDs when a reservation event sequence contains gaps", () => {
-    const reservation = { events: [{ id: "EV-1" }, { id: "EV-3" }] };
+    const reservation = { events: [{ id: "EV-1", at: "2026-12-01T00:00:00.000Z", action: "Existing event" }, { id: "EV-3", at: "2026-12-02T00:00:00.000Z", action: "Existing event" }] };
     expect(createStayEventId(reservation)).toBe("EV-4");
   });
 });
