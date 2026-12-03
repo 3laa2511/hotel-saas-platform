@@ -6,7 +6,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 import {
   createStayEventId,
   applyRoomReleaseReadinessToStayRoomStates, getActiveDoNotDisturbRoomIds, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
-  hasRoomConflict, isBlockingReservation, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
+  hasRoomConflict, isBlockingReservation, isBlockingReservationAt, isCheckInDateAllowed, isNoShowDateAllowed, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
 describe("check-in business-date validation", () => {
@@ -306,6 +306,38 @@ describe("reservation-to-stay lifecycle", () => {
     expect(isBlockingReservation("noShow")).toBe(false);
     expect(isBlockingReservation("expired")).toBe(false);
     expect(isBlockingReservation("checkedOut")).toBe(false);
+  });
+
+  it("releases an expired temporary hold from availability and conflict checks", () => {
+    const hold = {
+      ...createStayOperationsFixture().reservations[1]!,
+      id: "HOLD-EXPIRING",
+      status: "hold" as const,
+      roomIds: ["R-101"],
+      arrival: "2026-12-10",
+      departure: "2026-12-12",
+      holdExpiresAt: "2026-12-03T12:00:00.000Z",
+    };
+    const roomStates = [{
+      id: "R-101", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const,
+      housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const,
+    }];
+    const query = {
+      roomTypeId: "STD", arrival: "2026-12-10", departure: "2026-12-12",
+      count: 1, reservations: [hold], roomStates,
+    };
+    expect(isBlockingReservationAt(hold, "2026-12-03T11:59:59.000Z")).toBe(true);
+    expect(findAvailableStayRooms({ ...query, asOf: "2026-12-03T11:59:59.000Z" })).toHaveLength(0);
+    expect(hasRoomConflict({ roomIds: ["R-101"], arrival: query.arrival, departure: query.departure, reservations: [hold], asOf: "2026-12-03T11:59:59.000Z" })).toBe(true);
+
+    expect(isBlockingReservationAt(hold, "2026-12-03T12:00:00.000Z")).toBe(false);
+    expect(findAvailableStayRooms({ ...query, asOf: "2026-12-03T12:00:00.000Z" }).map((room) => room.id)).toEqual(["R-101"]);
+    expect(hasRoomConflict({ roomIds: ["R-101"], arrival: query.arrival, departure: query.departure, reservations: [hold], asOf: "2026-12-03T12:00:00.000Z" })).toBe(false);
+  });
+
+  it("fails closed when a temporary hold has an invalid expiry timestamp", () => {
+    const hold = { ...createStayOperationsFixture().reservations[1]!, holdExpiresAt: "not-a-date" };
+    expect(isBlockingReservationAt(hold, "2026-12-04T00:00:00.000Z")).toBe(true);
   });
   it("keeps an optional guest profile reference separate from the payer identity", () => {
     const reservation = { ...createStayOperationsFixture().reservations[0]!, guestProfileId: "GUEST-PREVIEW-0001", payerKind: "company" as const, payerName: "Corporate Payer" };
