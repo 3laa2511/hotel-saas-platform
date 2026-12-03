@@ -72,6 +72,7 @@ export function ReservationBookingPage() {
         already_converted: { ar: "تم تحويل هذا الطلب من قبل.", en: "This request has already been converted." },
         multi_room: { ar: "التحويل الحالي يدعم غرفة واحدة فقط؛ لم يتم إنشاء حجز جزئي.", en: "This conversion currently supports one room only; no partial reservation was created." },
         invalid_request: { ar: "بيانات التواريخ أو النزلاء غير صالحة.", en: "The stay dates or guest details are invalid." },
+        invalid_rate_plan: { ar: "خطة السعر المختارة غير صالحة أو لا تطابق الفندق أو الغرفة أو العملة أو فترة الإقامة.", en: "The selected rate plan is invalid or does not match the property, room type, currency or stay dates." },
         unavailable: { ar: "لا توجد غرفة جاهزة ومتاحة لهذه الفترة.", en: "No ready room is available for these dates." },
         missing_currency: { ar: "عملة الفندق غير محددة.", en: "The property's accounting currency is missing." },
       };
