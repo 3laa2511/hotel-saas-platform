@@ -535,8 +535,9 @@ describe("inter-store transfer lifecycle", () => {
     expect(destination.onHand).toBe(18.75);
     expect(destination.damaged).toBe(1.25);
     expect(availableQuantity(destination)).toBe(16.5);
-    expect(final.transfer.receiptMovementIds).toHaveLength(2);
-    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(3);
+    expect(final.transfer.receiptMovementIds).toHaveLength(3);
+    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(4);
+    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.stockState === "damaged")).toHaveLength(1);
     expect(receiveInventoryTransfer(final.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-03", acceptedQuantity: 1,
     })).toMatchObject({ ok: false, error: "invalid_status" });
