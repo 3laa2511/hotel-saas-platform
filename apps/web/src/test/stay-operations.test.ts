@@ -6,7 +6,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 
 import {
   createStayEventId,
-  applyRoomReleaseReadinessToStayRoomStates, getActiveDoNotDisturbRoomIds, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
+  applyRoomReleaseReadinessToStayRoomStates, getActiveDoNotDisturbRoomIds, buildRoomMoveAssignmentHistory, canCheckInStayRooms, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, canTransitionReservation, createStayOperationsFixture, findAvailableStayRooms, mapPhysicalUnitsToStayRoomStates,
   hasRoomConflict, isBlockingReservation, isBlockingReservationAt, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, reservationUsesRoomDuring, RESERVATION_TRANSITIONS, validatePublicStayRequestAllocation, planGroupRoomAllocation,
 } from "@/fixtures/stay-operations";
 
@@ -64,6 +64,38 @@ describe("sample reception room mapping", () => {
         expect(unitMatches[0]?.capacity).toBeGreaterThanOrEqual(reservation.guestCount);
       }
     }
+  });
+});
+
+describe("reservation room allocation readiness", () => {
+  const rooms = [
+    { id: "R-201", roomTypeId: "STD", capacity: 2, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+    { id: "R-202", roomTypeId: "STD", capacity: 3, occupancy: "vacant" as const, housekeeping: "clean" as const, maintenance: "clear" as const, inventory: "active" as const },
+  ];
+  const base = { roomIds: ["R-201", "R-202"], roomTypeId: "STD", guestCount: 5, roomStates: rooms };
+
+  it("checks guest capacity across all assigned rooms rather than requiring every room to hold the whole party", () => {
+    expect(canReserveStayRooms(base)).toBe(true);
+    expect(canReserveStayRooms({ ...base, guestCount: 6 })).toBe(false);
+  });
+
+  it("rejects duplicate, missing, mismatched, ambiguous or unready room inventory", () => {
+    expect(canReserveStayRooms({ ...base, roomIds: ["R-201", "R-201"] })).toBe(false);
+    expect(canReserveStayRooms({ ...base, roomIds: ["MISSING"] })).toBe(false);
+    expect(canReserveStayRooms({ ...base, roomTypeId: "DLX" })).toBe(false);
+    expect(canReserveStayRooms({ ...base, roomStates: [...rooms, { ...rooms[0]! }] })).toBe(false);
+    expect(canReserveStayRooms({ ...base, roomStates: rooms.map((room) => ({ ...room, releaseBlocked: true })) })).toBe(false);
+  });
+
+  it("rejects unsafe guest counts and aggregate capacity overflow", () => {
+    expect(canReserveStayRooms({ ...base, guestCount: Number.MAX_SAFE_INTEGER + 1 })).toBe(false);
+    expect(canReserveStayRooms({
+      ...base, guestCount: 1,
+      roomStates: [
+        { ...rooms[0]!, capacity: Number.MAX_SAFE_INTEGER },
+        { ...rooms[1]!, capacity: 1 },
+      ],
+    })).toBe(false);
   });
 });
 
