@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Package, ShieldCheck, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -18,7 +18,7 @@ export function InventoryPage() {
   const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const [state, setState] = useState<InventoryPreviewState>(() => createInventoryPreview(propertyId));
+  const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));\n  const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
   const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
   const [itemId, setItemId] = useState("ITM-HSK-002");
   const [locationId, setLocationId] = useState("LOC-MAIN");
@@ -85,7 +85,7 @@ export function InventoryPage() {
       setNotice(errors[result.error][ar ? "ar" : "en"]);
       return;
     }
-    setState(result.state);
+    setStored({ propertyId, state: result.state });
     setReason("");
     setQuantity("1");
     setNotice(ar ? "تم تسجيل الحركة في المعاينة المحلية فقط." : "Movement recorded in local preview only.");
