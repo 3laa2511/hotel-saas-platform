@@ -208,6 +208,30 @@ describe("reservation-to-stay lifecycle", () => {
     expect(getActiveDoNotDisturbRoomIds([checkedInWithDnd, checkedOutWithDnd])).toEqual(["0102"]);
     expect(getActiveDoNotDisturbRoomIds([{ ...checkedInWithDnd, status: "checkedOut" }])).toEqual([]);
   });
+  it("blocks room release for active guest DND and clears it after checkout", () => {
+    const structure = createPropertyStructureFixture();
+    const operations = createRoomOperationsPreviewState(DEMO_PILOT_PROPERTY_ID);
+    const { reservations } = createStayOperationsFixture();
+    const checkedInDnd = { ...reservations[2]!, roomIds: ["A001"], doNotDisturb: true };
+    const blocked = applyRoomReleaseReadinessToStayRoomStates({
+      roomStates: mapPhysicalUnitsToStayRoomStates(structure.units),
+      reservations: [checkedInDnd],
+      verificationRound: operations.verificationRound,
+      housekeepingTasks: operations.housekeepingTasks.filter((task) => task.roomId === "A001"),
+      maintenanceOrders: [],
+    });
+    expect(blocked.find((room) => room.id === "A001")?.releaseBlockers).toContain("do_not_disturb_active");
+
+    const checkedOut = { ...checkedInDnd, status: "checkedOut" as const };
+    const released = applyRoomReleaseReadinessToStayRoomStates({
+      roomStates: mapPhysicalUnitsToStayRoomStates(structure.units),
+      reservations: [checkedOut],
+      verificationRound: operations.verificationRound,
+      housekeepingTasks: operations.housekeepingTasks.filter((task) => task.roomId === "A001"),
+      maintenanceOrders: [],
+    });
+    expect(released.find((room) => room.id === "A001")?.releaseBlockers).not.toContain("do_not_disturb_active");
+  });
   it("applies the room-register release gate to reservation availability", () => {
     const structure = createPropertyStructureFixture();
     const operations = createRoomOperationsPreviewState(DEMO_PILOT_PROPERTY_ID);
