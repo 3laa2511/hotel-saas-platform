@@ -46,6 +46,17 @@ describe("public booking request conversion", () => {
     expect(buildPublicBookingConversion({ request: request({ rooms: [request().rooms![0]!, request().rooms![0]!] }), propertyId: "demo-pilot-property", currency: "EGP", ...state })).toEqual({ ok: false, reason: "multi_room" });
     expect(buildPublicBookingConversion({ request: request(), propertyId: "demo-pilot-property", currency: "", ...state })).toEqual({ ok: false, reason: "missing_currency" });
   });
+  it("keeps generated reservation identifiers distinct when request IDs contain punctuation", () => {
+    const state = setup();
+    const first = buildPublicBookingConversion({ request: request({ id: "WEB/A" }), propertyId: "demo-pilot-property", currency: "EGP", ...state });
+    const second = buildPublicBookingConversion({ request: request({ id: "WEB?A" }), propertyId: "demo-pilot-property", currency: "EGP", ...state });
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (first.ok && second.ok) {
+      expect(first.reservation.id).not.toBe(second.reservation.id);
+      expect(first.folio.id).not.toBe(second.folio.id);
+    }
+  });
   it("captures dated minor-unit prices from a valid published rate plan", () => {
     const state = setup();
     const plan = { id: "RATE-PUB-1", propertyId: "demo-pilot-property", name: "Winter published", roomTypeId: "RT-STD-K", currency: "EGP", baseRatePiasters: 125000, validFrom: "2026-12-01", validTo: "2026-12-31", minimumNights: null, maximumNights: null, closedToArrival: false, closedToDeparture: false, stopSell: false, refundable: false, cancellationDeadlineHours: null, depositPiasters: 0, status: "published" as const, createdBy: "revenue.manager", history: [] };
