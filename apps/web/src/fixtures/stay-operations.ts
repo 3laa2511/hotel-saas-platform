@@ -211,8 +211,8 @@ export function buildRoomMoveAssignmentHistory(input: {
   if (activeAssignments.length !== activeRoomIds.size
     || activeRoomIds.size !== assignedRoomIds.length
     || assignedRoomIds.some((id) => !activeRoomIds.has(id))) return null;
-  const sourceAssignments = history.filter((period) => period.physicalUnitId === fromRoomId && activeAtNight(period));
-  const targetAlreadyAssigned = history.some((period) => period.physicalUnitId === toRoomId && activeAtNight(period));
+  const sourceAssignments = history.filter((period) => period.physicalUnitId === fromRoomId && activeAtNight(period, effectiveNight));
+  const targetAlreadyAssigned = history.some((period) => period.physicalUnitId === toRoomId && activeAtNight(period, effectiveNight));
   if (sourceAssignments.length !== 1 || targetAlreadyAssigned) return null;
   const next = history.flatMap((period) => {
     if (period.physicalUnitId !== fromRoomId || !activeAtNight(period)) return [period];
