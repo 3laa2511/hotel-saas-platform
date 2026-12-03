@@ -103,7 +103,7 @@ describe("room release readiness gate", () => {
     const room = sampleRooms.find((item) => item.id === "A001")!;
     const reclean = housekeeping.tasks.map((task) => task.roomId === "A001" ? { ...task, status: "recleanRequired" as const } : task);
     expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: reclean, maintenanceOrders: maintenance.orders }).blockers).toContain("housekeeping_not_clean");
-    const workOrder = { ...maintenance.orders[0]!, location: "Room A001", status: "assigned" as const };
+    const workOrder = { ...maintenance.orders[0]!, unitId: room.id, location: "Room A001", status: "assigned" as const };
     expect(evaluateSampleRoomReadiness({ room, verificationRound: initialVerificationRound, housekeepingTasks: housekeeping.tasks, maintenanceOrders: [workOrder] }).blockers).toContain("maintenance_not_clear");
   });
   it("matches legacy maintenance locations exactly and never by partial room-code substring", () => {
