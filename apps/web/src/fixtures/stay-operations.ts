@@ -205,6 +205,14 @@ export function buildRoomMoveAssignmentHistory(input: {
   });
   return [...next, { physicalUnitId: toRoomId, fromDate: effectiveNight }];
 }
+/** Returns true when a proposed date amendment leaves the stay unchanged. */
+export function isStayDateAmendmentNoop(
+  current: Pick<StayReservation, "arrival" | "departure">,
+  proposed: Pick<StayReservation, "arrival" | "departure">,
+): boolean {
+  return current.arrival === proposed.arrival && current.departure === proposed.departure;
+}
+
 export function isBlockingReservation(status: ReservationStatus): boolean {
   return status === "hold" || status === "pendingConfirmation" || status === "confirmed" || status === "checkedIn";
 }
