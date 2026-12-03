@@ -1,6 +1,19 @@
 import type { PropertyStaffMember } from "@/services/staff";
 import type { Role } from "@/types";
 
+
+const shiftScheduleManagerRoles: readonly Role[] = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
+export type ShiftScheduleAuthorizationError = "actor_not_authorized" | "actor_identity_required" | "actor_not_eligible";
+/** Preview guard for schedule administration. Production authorization must use the authenticated server principal. */
+export function authorizeShiftScheduleManager(input: { actorRole: Role; actorEmployeeId: string; propertyId: string; staff: readonly PropertyStaffMember[] }): ShiftScheduleAuthorizationError | null {
+  if (!shiftScheduleManagerRoles.includes(input.actorRole)) return "actor_not_authorized";
+  const actorEmployeeId = input.actorEmployeeId.trim();
+  if (!actorEmployeeId) return "actor_identity_required";
+  const actor = input.staff.find((member) => member.employeeId === actorEmployeeId);
+  if (!actor || actor.propertyId !== input.propertyId || actor.employmentStatus !== "active" || actor.accountStatus !== "active") return "actor_not_eligible";
+  return null;
+}
+
 export type ShiftScheduleStatus = "draft" | "published" | "cancelled";
 export interface ShiftTemplate {
   id: string;
