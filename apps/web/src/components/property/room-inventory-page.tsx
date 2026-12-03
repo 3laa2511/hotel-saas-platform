@@ -12,6 +12,8 @@ import { PhysicalInventoryWorkflow } from "@/components/property/physical-invent
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { evaluateSampleRoomReadiness } from "@/services/room-operations";
 import { hasOperationalPreview } from "@/services/properties";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { getActiveDoNotDisturbRoomIds } from "@/services/stay-operations";
 
 type Filter = "all" | RoomOccupancy;
 
@@ -19,6 +21,8 @@ export function RoomInventoryPage() {
   const { locale } = usePreferences();
   const { canAccess, propertyId } = useWorkspace();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const { reservations } = useStayOperationsPreview();
+  const doNotDisturbRoomIds = getActiveDoNotDisturbRoomIds(reservations);
   const { getStructure } = usePropertyAccommodation();
   const structure = getStructure(propertyId);
   const buildings = structure?.buildings ?? [];
@@ -73,7 +77,7 @@ export function RoomInventoryPage() {
   });
   const scopedHousekeepingTasks = hasOperationalPreview(propertyId) ? housekeepingTasks : [];
   const roomReadiness = filteredRooms.map((room) => {
-    const gate = evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks: scopedHousekeepingTasks, maintenanceOrders });
+    const gate = evaluateSampleRoomReadiness({ room, verificationRound, housekeepingTasks: scopedHousekeepingTasks, maintenanceOrders, doNotDisturbRoomIds });
     return { room, gate };
   });
   const blockerText = (code: string) => {
