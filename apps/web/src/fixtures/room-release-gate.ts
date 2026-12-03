@@ -38,7 +38,7 @@ export interface SampleRoomReadinessInput {
 export function evaluateSampleRoomReadiness(input: SampleRoomReadinessInput): RoomReleaseGateResult {
   const { room, verificationRound, housekeepingTasks, maintenanceOrders } = input;
   const roomTasks = housekeepingTasks.filter((task) => task.roomId === room.id);
-  const hasDnd = roomTasks.some((task) => task.dnd || task.status === "serviceRefused");
+  const hasDnd = roomTasks.some((task) => task.dnd);
   const allTasksPassed = roomTasks.length > 0 && roomTasks.every((task) => task.status === "passed");
   const housekeeping = roomTasks.some((task) => task.status === "recleanRequired") ? "dirty"
     : roomTasks.some((task) => ["completed", "awaitingInspection"].includes(task.status)) ? "inspection"
