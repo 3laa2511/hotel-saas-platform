@@ -46,6 +46,11 @@ export function buildPublicBookingConversion(input: {
   }
   if (request.extraIds?.length && request.extraIds.some((id) => !id.trim())) return { ok: false, reason: "invalid_request" };
   const at = input.now ?? new Date().toISOString();
+  try {
+    if (new Date(at).toISOString() !== at) return { ok: false, reason: "invalid_request" };
+  } catch {
+    return { ok: false, reason: "invalid_request" };
+  }
   const requestedPlan = request.roomRatePlans?.length === 1
     ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
     : undefined;
