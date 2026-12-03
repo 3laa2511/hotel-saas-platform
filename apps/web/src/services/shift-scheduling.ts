@@ -1,4 +1,5 @@
 import type { PropertyStaffMember } from "@/services/staff";
+import type { Role } from "@/types";
 
 export type ShiftScheduleStatus = "draft" | "published" | "cancelled";
 export interface ShiftTemplate {
@@ -243,7 +244,7 @@ export interface ShiftSwapRequest {
 }
 export type ShiftSwapError =
   | "reason_required" | "request_not_found" | "request_not_pending_target"
-  | "request_not_pending_manager" | "actor_not_target" | "actor_not_independent" | "scope_mismatch"
+  | "request_not_pending_manager" | "actor_not_target" | "actor_not_independent" | "actor_not_authorized" | "scope_mismatch"
   | "assignment_not_found" | "assignment_not_published" | "same_employee"
   | "employee_not_eligible" | "overlapping_shift" | "duplicate_assignment" | ShiftValidationError;
 
@@ -301,6 +302,7 @@ export function reviewShiftSwapRequest(input: {
   staff: readonly PropertyStaffMember[];
   managerPropertyId: string;
   actorEmployeeId: string;
+  actorRole: Role;
   approve: boolean;
   reason: string;
   occurredAt: string;
@@ -309,6 +311,7 @@ export function reviewShiftSwapRequest(input: {
   if (!request) return "request_not_found";
   if (request.status !== "pending_manager") return "request_not_pending_manager";
   if (request.propertyId !== input.managerPropertyId) return "scope_mismatch";
+  if (!["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"].includes(input.actorRole)) return "actor_not_authorized";
   const actorEmployeeId = input.actorEmployeeId.trim();
   if (!actorEmployeeId || actorEmployeeId === request.requesterEmployeeId || actorEmployeeId === request.targetEmployeeId) return "actor_not_independent";
   const managerStaff = input.staff.find((item) => item.employeeId === actorEmployeeId);
