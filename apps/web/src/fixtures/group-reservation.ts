@@ -54,6 +54,7 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
   if (input.rooms.length === 0) return { ok: false, reason: "emptyGroup" };
 
   const guestIds = new Set<string>();
+  const guestProfileIds = new Set<string>();
   let guestCount = 0;
   for (const room of input.rooms) {
     if (!room.roomTypeId.trim() || !Number.isInteger(room.adults) || !Number.isInteger(room.children)
@@ -65,6 +66,11 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
     for (const guest of room.assignedGuests) {
       if (!guest.draftId.trim() || guestIds.has(guest.draftId)) return { ok: false, reason: "duplicateGuest" };
       if (!guest.displayName.trim()) return { ok: false, reason: "missingGuestDetails" };
+      if (guest.profileId !== undefined) {
+        const profileId = guest.profileId.trim();
+        if (!profileId || guestProfileIds.has(profileId)) return { ok: false, reason: "duplicateGuest" };
+        guestProfileIds.add(profileId);
+      }
       guestIds.add(guest.draftId);
     }
     if (!room.payerId.trim()) return { ok: false, reason: "missingPayer" };
