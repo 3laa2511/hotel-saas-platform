@@ -6,7 +6,7 @@ export interface HousekeepingEvent { id: string; action: string; reason?: string
 export interface HousekeepingTask {
   id: string; roomId?: string; area?: string; originGuestServiceRequestId?: string; type: HousekeepingTaskType; priority: HousekeepingPriority;
   status: HousekeepingStatus; assignee?: string | undefined; assignedEmployeeId?: string | undefined; dueAt?: string; inspectionRequired: boolean;
-  dnd: boolean; checklistVersion: string; checklist: HousekeepingChecklistItem[];
+  checklistVersion: string; checklist: HousekeepingChecklistItem[];
   notes: string; events: HousekeepingEvent[];
 }
 export interface HousekeepingDefect {
@@ -99,7 +99,7 @@ export function buildDepartureCleaningTasks(input: {
     if (alreadyQueuedForStay || activeDepartureTask) return [];
     return [{
       id, roomId, type: "departureClean" as const, status: "queued" as const, assignee: undefined,
-      priority: "high" as const, inspectionRequired: true, dnd: false, checklistVersion: "HK-ROOM-v1",
+      priority: "high" as const, inspectionRequired: true, checklistVersion: "HK-ROOM-v1",
       checklist: [
         item("bed", "تجهيز السرير والبياضات", "Bed and linen reset"),
         item("bath", "تنظيف وتعقيم الحمام", "Clean and sanitize bathroom"),
@@ -146,7 +146,7 @@ export function filterHousekeepingTasksForEmployee(
 }
 const item = (id: string, ar: string, en: string, done = false): HousekeepingChecklistItem => ({ id, label: { ar, en }, required: true, done });
 const task = (id: string, roomId: string, type: HousekeepingTaskType, status: HousekeepingStatus, assignee: string, priority: HousekeepingPriority, checklist: HousekeepingChecklistItem[]): HousekeepingTask => ({
-  id, roomId, type, status, assignee, priority, inspectionRequired: true, dnd: false, checklistVersion: "HK-ROOM-v1",
+  id, roomId, type, status, assignee, priority, inspectionRequired: true, checklistVersion: "HK-ROOM-v1",
   checklist, notes: "", events: [{ id: id + "-E1", at: "2026-12-01T08:00", actor: "Sample Supervisor", action: "Task created — sample" }],
 });
 export function createHousekeepingFixture() {
@@ -179,7 +179,6 @@ export function createHousekeepingFixture() {
       item("restroom", "فحص دورات المياه العامة", "Inspect public restrooms"),
     ]),
   ];
-  tasks[2]!.dnd = false;
   const defects: HousekeepingDefect[] = [
     { id: "DEF-26001", taskId: "HK-26004", roomId: "0202", description: "Sample visible fixture defect", severity: "moderate", status: "referred", owner: "maintenance" },
   ];
