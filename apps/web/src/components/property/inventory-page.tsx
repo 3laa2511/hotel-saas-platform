@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, Package, ShieldCheck, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
+import { CentralInventoryPage } from "@/components/property/central-inventory-page";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", 
 
 export function InventoryPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
+  const { workspace, previewRole, canAccess, propertyId, properties } = useWorkspace();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
   const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
@@ -89,7 +90,7 @@ export function InventoryPage() {
   const movementCount = state.movements.length;
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
-  if (workspace !== "property") return <main className="space-y-4"><PageHeader crumb={ar ? "سلسلة الإمداد" : "Supply chain"} title={ar ? "المخازن وحركة الأصناف" : "Stores & Inventory"} subtitle={ar ? "مستودع الشركة المركزي وإدارة المخزون متعدد العقارات." : "Company central warehouse and multi-property inventory."} /><div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-muted-foreground">{ar ? "واجهة المخازن المركزية متعددة العقارات لم تُنفذ بعد. الشاشة التشغيلية الحالية مخصصة لمخازن العقار المحدد فقط، ولن تعرض بيانات عقار على أنها مخزون مركزي." : "The multi-property central warehouse workspace is not implemented yet. The current operational screen is limited to the selected property's stores and will not misrepresent property stock as central inventory."}</div></main>;
+  if (workspace !== "property") return <CentralInventoryPage properties={properties} actorEmployeeId={actor?.employeeId} actorRole={previewRole} />;
 
   const submitMovement = () => {
     if (!manager || !actor) {
