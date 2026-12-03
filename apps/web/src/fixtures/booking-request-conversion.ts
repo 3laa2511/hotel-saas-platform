@@ -35,7 +35,7 @@ export function buildPublicBookingConversion(input: {
 
   const requestedRoom = request.rooms![0]!;
   const guestCount = requestedRoom.adults + requestedRoom.children;
-  const reservationId = "RSV-WEB-" + request.id.replace(/[^a-zA-Z0-9-]/g, "-");
+  const reservationId = "RSV-WEB-" + encodeURIComponent(request.id);
   const at = input.now ?? new Date().toISOString();
   const requestedPlan = request.roomRatePlans?.length === 1
     ? input.ratePlans?.find((plan) => plan.id === request.roomRatePlans![0]!.ratePlanId)
