@@ -7,6 +7,8 @@ export interface PublicBookingQuoteSnapshot {
   currency: string;
   arrival: string;
   departure: string;
+  ratePlanId: string;
+  nightlyRatesPiasters: number[];
   roomSubtotalPiasters: number;
   taxesPiasters: number;
   feesPiasters: number;
