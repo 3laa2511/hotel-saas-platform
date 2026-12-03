@@ -482,7 +482,7 @@ export function postInventoryMovement(
 export type DepartmentIssueError =
   | "invalid_quantity" | "missing_department" | "missing_purpose" | "missing_actor"
   | "unknown_item" | "unknown_location" | "scope_mismatch" | "invalid_unit"
-  | "invalid_conversion" | "request_not_found" | "invalid_status"
+  | "invalid_conversion" | "missing_reason" | "request_not_found" | "invalid_status"
   | "self_approval" | "unauthorized_approver" | "self_fulfillment"
   | "approver_must_differ" | "insufficient_stock" | "missing_balance";
 
@@ -579,7 +579,7 @@ export function fulfillDepartmentIssueRequest(
     unitCode: request.unit,
     actorEmployeeId: input.issuerEmployeeId.trim(),
     reason: request.purpose,
-    occurredAt: input.fulfilledAt,
+    ...(input.fulfilledAt ? { occurredAt: input.fulfilledAt } : {}),
     referenceId: request.id,
   });
   if (!posted.ok) {
