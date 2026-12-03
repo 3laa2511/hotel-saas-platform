@@ -161,6 +161,11 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
   if (plan.status !== "published") errors.push("rate_plan_not_published");
   if (!Number.isInteger(input.adults) || input.adults < 1 || !Number.isInteger(input.children) || input.children < 0) errors.push("invalid_guest_count");
   if (!Number.isInteger(input.baseOccupancy) || input.baseOccupancy < 1) errors.push("invalid_base_occupancy");
+  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
+  for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
+  if (plan.supplements?.extraPersonPiasters !== null && plan.supplements?.extraPersonPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraPersonPiasters) || plan.supplements.extraPersonPiasters <= 0)) errors.push("invalid_extra_person_rate");
+  if (plan.supplements?.extraBedPiasters !== null && plan.supplements?.extraBedPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraBedPiasters) || plan.supplements.extraBedPiasters <= 0)) errors.push("invalid_extra_bed_rate");
+  if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   if (errors.length || nights < 1) return { subtotalPiasters: null, nightlyRatesPiasters: [], errors: [...new Set(errors)] };
 
   const nightlyRatesPiasters: number[] = [];
@@ -177,6 +182,7 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
     const nightlyBase = calendarMatches[0]?.nightlyRatePiasters ?? plan.baseRatePiasters;
     if (nightlyBase === null) { errors.push("nightly_rate_not_configured"); continue; }
     if (occupancy[0]) {
+      if (!Number.isSafeInteger(occupancy[0].nightlyRatePiasters) || occupancy[0].nightlyRatePiasters <= 0) { errors.push("invalid_occupancy_rate"); continue; }
       nightlyRatesPiasters.push(occupancy[0].nightlyRatePiasters);
       continue;
     }
