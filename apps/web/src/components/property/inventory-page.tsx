@@ -21,7 +21,8 @@ export function InventoryPage() {
   const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
   const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
   const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
-  const [itemId, setItemId] = useState("ITM-HSK-002");\n  const [unitCode, setUnitCode] = useState("litre");
+  const [itemId, setItemId] = useState("ITM-HSK-002");
+  const [unitCode, setUnitCode] = useState("litre");
   const [locationId, setLocationId] = useState("LOC-MAIN");
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
@@ -37,7 +38,8 @@ export function InventoryPage() {
   const manager = MANAGER_ROLES.includes(previewRole);
   const allowed = canAccess("inventory");
   const items = state.items;
-  const locations = state.locations;\n  const selectedItem = items.find((item) => item.id === itemId);
+  const locations = state.locations;
+  const selectedItem = items.find((item) => item.id === itemId);
   const itemName = (id: string) => {
     const item = items.find((candidate) => candidate.id === id);
     return item ? item.name[ar ? "ar" : "en"] : id;
@@ -73,7 +75,9 @@ export function InventoryPage() {
     });
     if (!result.ok) {
       const errors: Record<string, { ar: string; en: string }> = {
-        invalid_quantity: { ar: "الكمية لازم تكون رقمًا موجبًا وصالحًا.", en: "Quantity must be a valid positive number." },\n        invalid_unit: { ar: "وحدة القياس غير معتمدة لهذا الصنف.", en: "Unit is not configured for this item." },\n        invalid_conversion: { ar: "معامل تحويل الوحدة غير صالح؛ راجع إعدادات الصنف.", en: "Invalid unit conversion factor; review the item configuration." },
+        invalid_quantity: { ar: "الكمية لازم تكون رقمًا موجبًا وصالحًا.", en: "Quantity must be a valid positive number." },
+        invalid_unit: { ar: "وحدة القياس غير معتمدة لهذا الصنف.", en: "Unit is not configured for this item." },
+        invalid_conversion: { ar: "معامل تحويل الوحدة غير صالح؛ راجع إعدادات الصنف.", en: "Invalid unit conversion factor; review the item configuration." },
         missing_reason: { ar: "اكتب سبب الحركة.", en: "Enter a movement reason." },
         missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
         unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
@@ -163,7 +167,7 @@ export function InventoryPage() {
               </select>
             </Field>
             <Field label={ar ? "الصنف" : "Item"}>
-              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => setItemId(event.target.value)}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemId} onChange={(event) => { const nextItem = items.find((item) => item.id === event.target.value); setItemId(event.target.value); setUnitCode(nextItem?.baseUnit ?? ""); }}>
                 {items.map((item) => <option key={item.id} value={item.id}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}
               </select>
             </Field>
@@ -172,8 +176,13 @@ export function InventoryPage() {
                 {locations.map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}
               </select>
             </Field>
-            <Field label={ar ? "الكمية بوحدة الصنف الأساسية" : "Quantity in base unit"}>
-              <Input inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+            <Field label={ar ? "وحدة الحركة" : "Transaction unit"}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={unitCode} onChange={(event) => setUnitCode(event.target.value)}>
+                {selectedItem?.units.map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.toBaseFactor} {selectedItem.baseUnit}</option>)}
+              </select>
+            </Field>
+            <Field label={ar ? "الكمية بالوحدة المختارة" : "Quantity in selected unit"}>
+              <Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
             </Field>
             <div className="sm:col-span-2">
               <Field label={ar ? "سبب الحركة / المرجع" : "Movement reason / reference"}>
