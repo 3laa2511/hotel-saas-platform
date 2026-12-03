@@ -11,9 +11,9 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff } from "@/services/staff";
+import { canManageAttendancePreview } from "@/config/access";
 import { buildAttendanceCsvImportPreview, createManualAttendancePunch, getAttendancePunchableAssignments, getAttendanceShiftSummaries, parseAttendanceCsv, type AttendanceCsvImportPreviewRow, type AttendancePunchType } from "@/services/attendance";
 
-const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager"];
 function localDate(value: Date) {
   return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
 }
@@ -33,7 +33,7 @@ export function AttendancePage() {
   const { staff: registry, activeEmployeeId } = useStaffWorkPreview();
   const { assignments, templates, punches, setPunches } = useShiftSchedulingPreview();
   const ar = locale === "ar";
-  const manager = managerRoles.includes(previewRole) && workspace !== "employee";
+  const manager = canManageAttendancePreview(previewRole, workspace);
   const personal = workspace === "employee";
   const allowed = canAccess("attendance") && ["company", "property", "employee"].includes(workspace);
   const staff = useMemo(() => getActivePropertyStaff(propertyId, registry), [propertyId, registry]);
@@ -64,6 +64,7 @@ export function AttendancePage() {
   const punchLabel = (type: AttendancePunchType) => type === "check_in" ? (ar ? "حضور" : "Check-in") : (ar ? "انصراف" : "Check-out");
   const employeeLabel = (id: string) => staff.find((item) => item.employeeId === id)?.name[locale] ?? id;
   const submitPunch = () => {
+    if (!manager) return;
     const assignment = assignments.find((item) => item.id === assignmentId);
     const template = templates.find((item) => item.id === assignment?.templateId);
     const employee = staff.find((item) => item.employeeId === assignment?.employeeId);
@@ -125,6 +126,7 @@ export function AttendancePage() {
           const link = document.createElement("a"); link.href = url; link.download = "attendance-import-template.csv"; link.click(); URL.revokeObjectURL(url);
         }}>{ar ? "تحميل قالب CSV" : "Download CSV template"}</Button>
         <label className="inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">{ar ? "اختيار ملف CSV" : "Choose CSV file"}<input type="file" accept=".csv,text/csv" className="sr-only" onChange={async (event) => {
+          if (!manager) return;
           const file = event.target.files?.[0]; if (!file) return;
           setCsvName(file.name);
           const parsed = parseAttendanceCsv(await file.text());
