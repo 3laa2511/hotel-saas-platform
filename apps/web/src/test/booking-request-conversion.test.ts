@@ -109,7 +109,7 @@ describe("public booking request conversion", () => {
     const state = setup();
     const result = buildPublicBookingConversion({
       request: request({
-        rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 2, children: 1, childAges: [7] }],
+        rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 1, children: 1, childAges: [7] }],
         specialRequests: "Late arrival",
         extraIds: ["EX-BREAKFAST"],
         extras: ["Breakfast"],
@@ -136,7 +136,7 @@ describe("public booking request conversion", () => {
   it("rejects child age data that does not match the requested child count", () => {
     const state = setup();
     const result = buildPublicBookingConversion({
-      request: request({ rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 2, children: 1, childAges: [] }] }),
+      request: request({ rooms: [{ roomTypeId: "RT-STD-K", roomName: "Standard", adults: 1, children: 1, childAges: [] }] }),
       propertyId: "demo-pilot-property", currency: "EGP", ...state,
     });
     expect(result).toEqual({ ok: false, reason: "invalid_request" });
