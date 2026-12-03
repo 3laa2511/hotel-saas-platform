@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Package, ShieldCheck, Warehouse } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, Package, ShieldCheck, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,7 @@ const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", 
 
 export function InventoryPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
+  const { workspace, previewRole, canAccess, propertyId } = useWorkspace();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
   const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));\n  const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
