@@ -1,4 +1,4 @@
-export type InventoryMovementType = "receipt" | "issue" | "return";
+export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage";
 
 export interface InventoryUnit {
   code: string;
@@ -167,6 +167,83 @@ export type InventoryItemError =
 export type InventoryItemResult =
   | { ok: true; state: InventoryPreviewState; item: InventoryItem }
   | { ok: false; error: InventoryItemError };
+
+export type InventoryInspectionDisposition = "release" | "mark_damaged";
+
+export interface InventoryInspectionInput {
+  itemId: string;
+  locationId: string;
+  quantity: number;
+  unitCode?: string;
+  actorEmployeeId: string;
+  reason: string;
+  disposition: InventoryInspectionDisposition;
+  occurredAt?: string;
+}
+
+export type InventoryInspectionResult = InventoryMovementResult;
+
+export function inspectQuarantinedStock(
+  state: InventoryPreviewState,
+  input: InventoryInspectionInput,
+): InventoryInspectionResult {
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000_000) {
+    return { ok: false, error: "invalid_quantity" };
+  }
+  if (!input.reason.trim()) return { ok: false, error: "missing_reason" };
+  if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+
+  const item = state.items.find((candidate) => candidate.id === input.itemId);
+  if (!item) return { ok: false, error: "unknown_item" };
+  const enteredUnit = input.unitCode ?? item.baseUnit;
+  if (!item.units.some((unit) => unit.code === enteredUnit)) return { ok: false, error: "invalid_unit" };
+  const baseQuantity = convertInventoryQuantity(item, input.quantity, enteredUnit);
+  if (baseQuantity === undefined) return { ok: false, error: "invalid_conversion" };
+
+  const location = state.locations.find((candidate) => candidate.id === input.locationId);
+  if (!location) return { ok: false, error: "unknown_location" };
+  if (item.propertyId !== state.propertyId || location.propertyId !== state.propertyId) {
+    return { ok: false, error: "scope_mismatch" };
+  }
+  const balanceIndex = state.balances.findIndex(
+    (candidate) => candidate.itemId === item.id && candidate.locationId === location.id,
+  );
+  const current = balanceIndex >= 0 ? state.balances[balanceIndex] : undefined;
+  if (!current) return { ok: false, error: "missing_balance" };
+  if (current.quarantined + 0.000001 < baseQuantity) return { ok: false, error: "insufficient_stock" };
+
+  const type: InventoryMovementType = input.disposition === "release" ? "inspection_release" : "inspection_damage";
+  const movement: InventoryMovement = {
+    id: `IM-${state.movements.length + 1}`,
+    type,
+    itemId: item.id,
+    locationId: location.id,
+    quantity: input.quantity,
+    baseQuantity,
+    unit: enteredUnit,
+    baseUnit: item.baseUnit,
+    actorEmployeeId: input.actorEmployeeId.trim(),
+    occurredAt: input.occurredAt ?? new Date().toISOString(),
+    reason: input.reason.trim(),
+    stockState: input.disposition === "release" ? "available" : "damaged",
+  };
+  const nextBalance: InventoryBalance = {
+    ...current,
+    quarantined: Math.round((current.quarantined - baseQuantity) * 1000) / 1000,
+    damaged: input.disposition === "mark_damaged"
+      ? Math.round((current.damaged + baseQuantity) * 1000) / 1000
+      : current.damaged,
+  };
+  return {
+    ok: true,
+    movement,
+    state: {
+      ...state,
+      balances: state.balances.map((balance, index) => index === balanceIndex ? nextBalance : balance),
+      movements: [movement, ...state.movements],
+    },
+  };
+}
 
 export function createInventoryItem(
   state: InventoryPreviewState,
