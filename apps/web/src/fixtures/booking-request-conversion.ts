@@ -30,7 +30,7 @@ export function buildPublicBookingConversion(input: {
   if (!currency.trim() || !getCurrencyMetadata(currency)) return { ok: false, reason: "missing_currency" };
   const email = request.email.trim();
   if (!request.id.trim() || request.guestName.trim().length < 2 || request.phone.trim().length < 3
-    || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || !request.arrival || !request.departure || (request.rooms?.length ?? 0) !== 1) {
     return { ok: false, reason: (request.rooms?.length ?? 0) > 1 ? "multi_room" : "invalid_request" };
   }
