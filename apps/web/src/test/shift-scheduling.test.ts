@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
+  authorizeShiftScheduleManager, cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, publishShiftAssignments, respondToShiftSwapRequest, reviewShiftSwapRequest, shiftDurationMinutes, updateShiftAssignment,
   validateShiftAssignment, validateShiftTemplate,
   type ShiftAssignment, type ShiftTemplate,
 } from "@/services/shift-scheduling";
@@ -22,6 +22,20 @@ const assignment: ShiftAssignment = {
   id: "ASG-1", templateId: template.id, propertyId: "PROP-1", departmentId: "PILOT-HK",
   employeeId: "EMP-1", workDate: "2026-12-02", status: "draft", updatedAt: "2026-12-01T10:00:00.000Z",
 };
+
+describe("shift schedule management authorization", () => {
+  const manager = { ...staff, employeeId: "EMP-MANAGER", role: "housekeeping" as const };
+  it("requires an authorized manager role and an active employee in the same property", () => {
+    const input = { actorRole: "propertyManager" as const, actorEmployeeId: "EMP-MANAGER", propertyId: "PROP-1", staff: [manager] };
+    expect(authorizeShiftScheduleManager(input)).toBeNull();
+    expect(authorizeShiftScheduleManager({ ...input, actorRole: "frontDesk" })).toBe("actor_not_authorized");
+    expect(authorizeShiftScheduleManager({ ...input, actorEmployeeId: "" })).toBe("actor_identity_required");
+    expect(authorizeShiftScheduleManager({ ...input, actorEmployeeId: "UNKNOWN" })).toBe("actor_not_eligible");
+    expect(authorizeShiftScheduleManager({ ...input, propertyId: "PROP-2" })).toBe("actor_not_eligible");
+    expect(authorizeShiftScheduleManager({ ...input, staff: [{ ...manager, employmentStatus: "ended" }] })).toBe("actor_not_eligible");
+    expect(authorizeShiftScheduleManager({ ...input, staff: [{ ...manager, accountStatus: "locked" }] })).toBe("actor_not_eligible");
+  });
+});
 
 describe("shift scheduling service", () => {
   it("calculates overnight shift duration without hard-coded shift hours", () => {
