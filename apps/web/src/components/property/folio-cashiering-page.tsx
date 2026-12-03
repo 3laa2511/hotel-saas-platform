@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
+import { canMutateFolioPreview } from "@/config/access";
 import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createManualFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -27,7 +28,8 @@ const categoryLabels: Record<FolioChargeCategory, { ar: string; en: string }> = 
 
 export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string | undefined }) {
   const { locale } = usePreferences();
-  const { canAccess, propertyId, property } = useWorkspace();
+  const { canAccess, previewRole, propertyId, property } = useWorkspace();
+  const canMutateFolio = canMutateFolioPreview(previewRole);
   const ar = locale === "ar";
   const { folios: allFolios, setFolios: setAllFolios } = useFolioPreview();
   const { reservations } = useStayOperationsPreview();
@@ -81,6 +83,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
 
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
   const addPaymentPreview = () => {
+    if (!canMutateFolio) return;
     const amountPiasters = parseMoneyToMinorUnits(amount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة مختلفة عن العملة المحاسبية الحالية للعقار؛ لا يمكن تسجيل حركة جديدة قبل مراجعة التغيير." : "Folio currency differs from the current property accounting currency. New postings are blocked until the currency change is reviewed.", "error"); return; }
     const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : buildFolioPaymentDraft({
@@ -103,6 +106,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     setMessageState(method === "cash" || method === "card_pos" ? (ar ? "أضيف سطر تحصيل تجريبي. لا توجد معاملة مالية فعلية." : "Sample payment line added. No real financial transaction occurred.") : (ar ? "أضيفت دفعة معلقة؛ لم تتم مطابقة التحويل." : "Pending payment line added; no transfer was reconciled."), "success");
   };
   const addChargePreview = () => {
+    if (!canMutateFolio) return;
     const parsed = parseMoneyToMinorUnits(chargeAmount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة لا تطابق عملة العقار الحالية." : "Folio currency does not match the current property currency.", "error"); return; }
     const chargeId = createManualFolioChargeId(folio);
@@ -126,6 +130,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     setMessageState(ar ? "أضيف البند إلى المعاينة المحلية فقط." : "Charge added to local preview only.", "success");
   };
   const verifyPayment = (id: string) => {
+    if (!canMutateFolio) return;
     const target = folio.payments.find((item) => item.id === id);
     if (!target) return;
     const next = transitionFolioPayment({ payment: target, action: "verify" });
@@ -135,6 +140,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     setMessageState(ar ? "تم تأكيد السطر في المعاينة فقط؛ لم يحدث تحقق بنكي." : "Payment marked verified in preview only; no bank verification occurred.", "success");
   };
   const reversePayment = (id: string, status: "voided_preview" | "refunded_preview") => {
+    if (!canMutateFolio) return;
     const target = folio.payments.find((item) => item.id === id);
     if (!target) return;
     const next = transitionFolioPayment({ payment: target, action: status === "refunded_preview" ? "refund" : "void", reason: paymentReason });
@@ -146,6 +152,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   };
 
   const postRoomNightPreview = () => {
+    if (!canMutateFolio) return;
     if (!linkedReservation || !roomNightDate || currencyMismatch || !currencyMetadata) return;
     const roomIdsForNight = linkedReservation.roomAssignmentHistory
       ? [...new Set(linkedReservation.roomAssignmentHistory.filter((period) =>
@@ -169,6 +176,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     setMessageState(ar ? "تمت إضافة " + charges.length + " بند إقامة للمعاينة المحلية." : charges.length + " room-night charge(s) added to local preview.", "success");
   };
   const postGuestServicePreview = () => {
+    if (!canMutateFolio) return;
     if (!selectedServiceRequest || !servicePriceApproved || currencyMismatch || !currencyMetadata) return;
     const amountPiasters = parseMoneyToMinorUnits(servicePrice, folio.currency);
     const result = amountPiasters === null ? { ok: false as const, reason: "invalid_price" as const } : buildGuestServiceChargeDraft({ folio, request: selectedServiceRequest, priceApproved: true, approvedPricePiasters: amountPiasters });
@@ -218,10 +226,10 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
           {payerType !== "guest" && <Field label={payerType === "company" ? (ar ? "اسم الشركة / الجهة" : "Company / organization name") : (ar ? "اسم الشخص الدافع" : "Paying person's name")}><Input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={ar ? "اسم الدافع" : "Payer name"} /></Field>}
           <Field label={ar ? "مرجع / رقم إيصال" : "Reference / receipt number"}><Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={ar ? "مطلوب للتحويل والمحفظة" : "Required for transfer / wallet"} /></Field>
           <div className="rounded-lg bg-muted/40 p-3 text-xs leading-5"><p className="font-medium">{ar ? "حالة السطر" : "Payment status"}</p><p className="mt-1 text-muted-foreground">{method === "cash" || method === "card_pos" ? (ar ? "مستلم في المعاينة فقط." : "Received in preview only.") : (ar ? "معلق ولا يخفض المستحق حتى التحقق." : "Pending; does not reduce balance due until verified.")}</p></div>
-          <Button className="w-full" onClick={addPaymentPreview} disabled={!amount || totals.unallocatedPiasters <= 0 || currencyMismatch || !currencyMetadata}>{ar ? "إضافة الدفعة" : "Add payment"}</Button>
+          <Button className="w-full" onClick={addPaymentPreview} disabled={!canMutateFolio || !amount || totals.unallocatedPiasters <= 0 || currencyMismatch || !currencyMetadata}>{ar ? "إضافة الدفعة" : "Add payment"}</Button>
           {message && <p role="status" className={"text-xs leading-5 " + (messageType === "error" ? "text-destructive" : "text-muted-foreground")}>{message}</p>}
         </div></div>
-        <div className="rounded-xl border bg-card"><div className="border-b p-4"><h2 className="text-sm font-semibold">{ar ? "سجل الدفعات" : "Payment ledger"}</h2></div><div className="divide-y">{folio.payments.map((payment) => { const Icon = methodIcon(payment.method); return <article key={payment.id} className="flex items-start gap-3 p-3"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{methodLabels[payment.method][locale]}</p><strong className="text-xs tabular-nums">{money(payment.amountPiasters)}</strong></div><p className="mt-1 truncate text-xs text-muted-foreground">{payment.payerName} · {payment.payerType}</p><div className="mt-1 flex flex-wrap gap-2 text-[10px] text-muted-foreground"><span>{paymentStatusLabel(payment.status)}</span>{payment.reference && <span>· {payment.reference}</span>}{payment.reason && <span>· {payment.reason}</span>}</div><div className="mt-2 flex flex-wrap gap-1">{payment.status === "pending_verification" && <Button size="sm" variant="outline" disabled={!canVerifyTransfer(payment)} onClick={() => verifyPayment(payment.id)}>{ar ? "تأكيد التحقق (معاينة)" : "Mark verified (preview)"}</Button>}{payment.status === "pending_verification" && <Button size="sm" variant="ghost" disabled={!paymentReason.trim()} onClick={() => reversePayment(payment.id, "voided_preview")}>{ar ? "إلغاء السطر" : "Void line"}</Button>}{(payment.status === "received_preview" || payment.status === "verified_preview") && <Button size="sm" variant="ghost" disabled={!paymentReason.trim()} onClick={() => reversePayment(payment.id, "refunded_preview")}>{ar ? "استرداد تجريبي" : "Simulate refund"}</Button>}</div></div></article>; })}</div><div className="border-t p-3"><Field label={ar ? "سبب الإلغاء / الاسترداد" : "Void / refund reason"}><Input value={paymentReason} onChange={(e) => setPaymentReason(e.target.value)} placeholder={ar ? "سبب مطلوب" : "Reason required"} /></Field></div></div>
+        <div className="rounded-xl border bg-card"><div className="border-b p-4"><h2 className="text-sm font-semibold">{ar ? "سجل الدفعات" : "Payment ledger"}</h2></div><div className="divide-y">{folio.payments.map((payment) => { const Icon = methodIcon(payment.method); return <article key={payment.id} className="flex items-start gap-3 p-3"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{methodLabels[payment.method][locale]}</p><strong className="text-xs tabular-nums">{money(payment.amountPiasters)}</strong></div><p className="mt-1 truncate text-xs text-muted-foreground">{payment.payerName} · {payment.payerType}</p><div className="mt-1 flex flex-wrap gap-2 text-[10px] text-muted-foreground"><span>{paymentStatusLabel(payment.status)}</span>{payment.reference && <span>· {payment.reference}</span>}{payment.reason && <span>· {payment.reason}</span>}</div><div className="mt-2 flex flex-wrap gap-1">{payment.status === "pending_verification" && <Button size="sm" variant="outline" disabled={!canMutateFolio || !canVerifyTransfer(payment)} onClick={() => verifyPayment(payment.id)}>{ar ? "تأكيد التحقق (معاينة)" : "Mark verified (preview)"}</Button>}{payment.status === "pending_verification" && <Button size="sm" variant="ghost" disabled={!canMutateFolio || !paymentReason.trim()} onClick={() => reversePayment(payment.id, "voided_preview")}>{ar ? "إلغاء السطر" : "Void line"}</Button>}{(payment.status === "received_preview" || payment.status === "verified_preview") && <Button size="sm" variant="ghost" disabled={!paymentReason.trim()} onClick={() => reversePayment(payment.id, "refunded_preview")}>{ar ? "استرداد تجريبي" : "Simulate refund"}</Button>}</div></div></article>; })}</div><div className="border-t p-3"><Field label={ar ? "سبب الإلغاء / الاسترداد" : "Void / refund reason"}><Input value={paymentReason} onChange={(e) => setPaymentReason(e.target.value)} placeholder={ar ? "سبب مطلوب" : "Reason required"} /></Field></div></div>
       </section>
     </div>
 
@@ -237,7 +245,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
                 {quotedRoomNights.map((night) => <option key={night.date} value={night.date}>{night.date} · {money(night.amountPiasters)}</option>)}
               </select>
             </Field>
-            <div className="flex items-end"><Button onClick={postRoomNightPreview} disabled={!roomNightDate || !linkedReservation.roomIds.length || currencyMismatch || !currencyMetadata}>{ar ? "ترحيل الليلة" : "Post night"}</Button></div>
+            <div className="flex items-end"><Button onClick={postRoomNightPreview} disabled={!canMutateFolio || !roomNightDate || !linkedReservation.roomIds.length || currencyMismatch || !currencyMetadata}>{ar ? "ترحيل الليلة" : "Post night"}</Button></div>
           </div>
           <p className="mt-2 text-[10px] text-muted-foreground">{ar ? "الخطة المحفوظة: " + linkedReservation.rateSnapshot.ratePlanName + " · الوحدات: " + linkedReservation.roomIds.join("، ") : "Captured plan: " + linkedReservation.rateSnapshot.ratePlanName + " · Units: " + linkedReservation.roomIds.join(", ")}</p>
         </> : <p className="mt-3 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">{ar ? "لا يوجد عرض سعر تاريخي محفوظ لهذا الحجز. لن نُنشئ قيمة من أسعار اليوم." : "No historical rate snapshot is attached to this reservation. No amount will be inferred from today's rates."}</p>}
@@ -256,7 +264,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
             <Field label={ar ? "السعر المعتمد (" + folio.currency + ")" : "Approved price (" + folio.currency + ")"}>
               <Input inputMode="decimal" value={servicePrice} onChange={(event) => { setServicePrice(event.target.value); setServicePriceApproved(false); }} placeholder="0.00" />
             </Field>
-            <div className="flex items-end"><Button onClick={postGuestServicePreview} disabled={!selectedServiceRequest || !servicePrice || !servicePriceApproved || currencyMismatch || !currencyMetadata}>{ar ? "ترحيل الخدمة" : "Post service"}</Button></div>
+            <div className="flex items-end"><Button onClick={postGuestServicePreview} disabled={!canMutateFolio || !selectedServiceRequest || !servicePrice || !servicePriceApproved || currencyMismatch || !currencyMetadata}>{ar ? "ترحيل الخدمة" : "Post service"}</Button></div>
           </div>
           <label className="flex items-start gap-2 text-xs leading-5"><input type="checkbox" checked={servicePriceApproved} onChange={(event) => setServicePriceApproved(event.target.checked)} className="mt-0.5" /><span>{ar ? "أؤكد أن السعر أعلاه معتمد من الجهة المختصة." : "I confirm the amount above has been approved by the responsible department."}</span></label>
           {selectedServiceRequest?.completionEvidence && <p className="text-[10px] text-muted-foreground">{ar ? "دليل الإتمام: " : "Completion evidence: "}{selectedServiceRequest.completionEvidence}</p>}
@@ -264,7 +272,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
       </section>
     </div>
 
-    <div className="grid gap-4 lg:grid-cols-2"><section className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2"><Plus className="size-4" /><h2 className="text-sm font-semibold">{ar ? "إضافة بند / رسم يدوي" : "Add manual charge"}</h2></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوصف" : "Description"}><Input value={chargeDescription} onChange={(e) => setChargeDescription(e.target.value)} /></Field><Field label={ar ? "التصنيف" : "Category"}><select value={chargeCategory} onChange={(e) => setChargeCategory(e.target.value as FolioChargeCategory)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{Object.entries(categoryLabels).map(([key, label]) => <option key={key} value={key}>{label[locale]}</option>)}</select></Field><Field label={ar ? "المبلغ (" + (property?.currency ?? "—") + ")" : "Amount (" + (property?.currency ?? "—") + ")"}><Input inputMode="decimal" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="0.00" /></Field><Field label={ar ? "القسم / المصدر" : "Department / source"}><Input value={chargeSource} onChange={(e) => setChargeSource(e.target.value)} /></Field><Field label={ar ? "سبب الخصم / التعديل (إن وجد)" : "Discount / adjustment reason (if applicable)"}><Input value={chargeReason} onChange={(e) => setChargeReason(e.target.value)} /></Field><div className="flex items-end"><Button className="w-full" onClick={addChargePreview} disabled={currencyMismatch || !currencyMetadata}>{ar ? "إضافة بند" : "Add charge"}</Button></div></div><p className="mt-2 text-[10px] text-muted-foreground">{ar ? "الضرائب والرسوم لا تحسب تلقائيًا؛ يجب أن تأتي القيم من سياسة مالية معتمدة." : "Taxes and fees are not calculated automatically; amounts must come from an approved finance policy."}</p></section>
+    <div className="grid gap-4 lg:grid-cols-2"><section className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2"><Plus className="size-4" /><h2 className="text-sm font-semibold">{ar ? "إضافة بند / رسم يدوي" : "Add manual charge"}</h2></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوصف" : "Description"}><Input value={chargeDescription} onChange={(e) => setChargeDescription(e.target.value)} /></Field><Field label={ar ? "التصنيف" : "Category"}><select value={chargeCategory} onChange={(e) => setChargeCategory(e.target.value as FolioChargeCategory)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm">{Object.entries(categoryLabels).map(([key, label]) => <option key={key} value={key}>{label[locale]}</option>)}</select></Field><Field label={ar ? "المبلغ (" + (property?.currency ?? "—") + ")" : "Amount (" + (property?.currency ?? "—") + ")"}><Input inputMode="decimal" value={chargeAmount} onChange={(e) => setChargeAmount(e.target.value)} placeholder="0.00" /></Field><Field label={ar ? "القسم / المصدر" : "Department / source"}><Input value={chargeSource} onChange={(e) => setChargeSource(e.target.value)} /></Field><Field label={ar ? "سبب الخصم / التعديل (إن وجد)" : "Discount / adjustment reason (if applicable)"}><Input value={chargeReason} onChange={(e) => setChargeReason(e.target.value)} /></Field><div className="flex items-end"><Button className="w-full" onClick={addChargePreview} disabled={!canMutateFolio || currencyMismatch || !currencyMetadata}>{ar ? "إضافة بند" : "Add charge"}</Button></div></div><p className="mt-2 text-[10px] text-muted-foreground">{ar ? "الضرائب والرسوم لا تحسب تلقائيًا؛ يجب أن تأتي القيم من سياسة مالية معتمدة." : "Taxes and fees are not calculated automatically; amounts must come from an approved finance policy."}</p></section>
       <section className="rounded-xl border bg-card p-4"><h2 className="text-sm font-semibold">{ar ? "سجل أحداث الحساب" : "Folio event history"}</h2><div className="mt-3 space-y-2">{folio.events.map((event) => <div key={event.id} className="rounded-lg bg-muted/40 p-2 text-xs"><p>{event.action}</p><p className="mt-1 text-[10px] text-muted-foreground">{event.at}{event.reason ? " · " + event.reason : ""}</p></div>)}</div></section></div>
     <div className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground"><div className="flex items-start gap-2"><CircleAlert className="mt-0.5 size-4 shrink-0" /><p>{ar ? "الرصيد صفر لا يعني تلقائيًا أن الحساب مغلق أو أن الدفع تمت تسويته. الدفعات المعلقة لا تخفض الرصيد المحصل، والاسترداد لا يمحو سجل الدفع. تقسيم فاتورة واحدة بين عدة نزلاء ما زال اختياريًا وغير محسوم. لا توجد بوابة دفع عن بُعد." : "Zero balance does not automatically mean the folio is closed or payment reconciled. Pending payments do not count as collected, and refunds preserve the original payment row. Splitting one folio among multiple guests remains optional and undecided. No remote payment gateway is active."}</p></div></div>
   </div>;
