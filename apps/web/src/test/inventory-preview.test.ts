@@ -29,6 +29,19 @@ describe("inventory preview ledger", () => {
     expect(state.balances.find((row) => row.itemId === valid.itemId && row.locationId === "LOC-MAIN")?.onHand).toBe(48);
   });
 
+  it("records returned stock in quarantine until it is inspected", () => {
+    const state = createInventoryPreview(propertyId);
+    const before = state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)!;
+    const result = postInventoryMovement(state, { ...valid, type: "return", quantity: 2, unitCode: "litre" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.movement).toMatchObject({ type: "return", quantity: 2, unit: "litre", baseQuantity: 2, stockState: "quarantined" });
+    const after = result.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)!;
+    expect(after.onHand).toBe(before.onHand + 2);
+    expect(after.quarantined).toBe(before.quarantined + 2);
+    expect(availableQuantity(after)).toBe(availableQuantity(before));
+  });
+
   it("posts an issue only from available quantity and preserves reserved stock", () => {
     const state = createInventoryPreview(propertyId);
     const result = postInventoryMovement(state, valid);
