@@ -889,6 +889,8 @@ export interface InventoryStockCount {
   counterEmployeeId: string;
   countedAt: string;
   reason: string;
+  blindCount: boolean;
+  recountOfCountId?: string;
   status: InventoryStockCountStatus;
   reviewerEmployeeId?: string;
   reviewedAt?: string;
@@ -897,7 +899,7 @@ export interface InventoryStockCount {
 export type InventoryStockCountError =
   | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
   | "unknown_location" | "scope_mismatch" | "invalid_unit" | "invalid_conversion"
-  | "missing_balance" | "count_not_found" | "invalid_status" | "self_review"
+  | "missing_balance" | "count_not_found" | "invalid_status" | "self_review" | "invalid_recount_reference"
   | "unauthorized_reviewer" | "insufficient_stock";
 export type InventoryStockCountResult =
   | { ok: true; state: InventoryPreviewState; count: InventoryStockCount }
@@ -907,7 +909,7 @@ export function submitInventoryStockCount(
   state: InventoryPreviewState,
   input: {
     itemId: string; locationId: string; countedQuantity: number; unitCode?: string;
-    counterEmployeeId: string; reason: string; countedAt?: string;
+    counterEmployeeId: string; reason: string; blindCount?: boolean; recountOfCountId?: string; countedAt?: string;
   },
 ): InventoryStockCountResult {
   if (!Number.isFinite(input.countedQuantity) || input.countedQuantity < 0 || input.countedQuantity > 1_000_000_000) return { ok: false, error: "invalid_quantity" };
@@ -922,6 +924,10 @@ export function submitInventoryStockCount(
   if (!item.units.some((candidate) => candidate.code === unit)) return { ok: false, error: "invalid_unit" };
   const countedBase = input.countedQuantity === 0 ? 0 : convertInventoryQuantity(item, input.countedQuantity, unit);
   if (countedBase === undefined) return { ok: false, error: "invalid_conversion" };
+  if (input.recountOfCountId) {
+    const previous = state.stockCounts.find((candidate) => candidate.id === input.recountOfCountId);
+    if (!previous || previous.status !== "rejected" || previous.itemId !== item.id || previous.locationId !== location.id) return { ok: false, error: "invalid_recount_reference" };
+  }
   const balance = state.balances.find((candidate) => candidate.itemId === item.id && candidate.locationId === location.id);
   if (!balance) return { ok: false, error: "missing_balance" };
   const expected = Math.round(balance.onHand * 1000) / 1000;
@@ -930,7 +936,7 @@ export function submitInventoryStockCount(
     id: `SC-${state.stockCounts.length + 1}`, propertyId: state.propertyId,
     itemId: item.id, locationId: location.id, expectedQuantity: expected,
     countedQuantity: countedBase, variance, unit: item.baseUnit, counterEmployeeId: input.counterEmployeeId.trim(),
-    countedAt: input.countedAt ?? new Date().toISOString(), reason: input.reason.trim(), status: "submitted",
+    countedAt: input.countedAt ?? new Date().toISOString(), reason: input.reason.trim(), blindCount: input.blindCount ?? false, ...(input.recountOfCountId ? { recountOfCountId: input.recountOfCountId } : {}), status: "submitted",
   };
   return { ok: true, count, state: { ...state, stockCounts: [count, ...state.stockCounts] } };
 }
