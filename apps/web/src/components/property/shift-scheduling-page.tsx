@@ -13,7 +13,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff, type StaffDepartmentId } from "@/services/staff";
-import { cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
+import { authorizeShiftScheduleManager, cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
 function dateKey(date: Date) {
@@ -86,7 +86,16 @@ export function ShiftSchedulingPage() {
 
   if (!allowed || (!manager && !personal)) return <div className="panel p-6"><PermissionDenied /></div>;
 
-  const createTemplate = () => {
+  const requireScheduleManager = () => {
+    const error = authorizeShiftScheduleManager({ actorRole: previewRole, actorEmployeeId: activeEmployeeId, propertyId, staff: staffRegistry });
+    if (!manager || error) {
+      setNotice(ar ? "هذه العملية للمديرين فقط، وتتطلب هوية موظف نشطة داخل الفندق." : "This action is manager-only and requires an active employee identity in this property.");
+      return false;
+    }
+    return true;
+  };
+
+  const createTemplate = () => {\n    if (!requireScheduleManager()) return;
     const name = templateName.trim();
     if (!name) { setNotice(ar ? "أدخل اسم قالب الوردية." : "Enter a shift template name."); return; }
     const next: ShiftTemplate = {
@@ -100,7 +109,7 @@ export function ShiftSchedulingPage() {
     setTemplateName(""); setShowTemplate(false);
     setNotice(ar ? "تم إنشاء قالب الوردية في المعاينة." : "Shift template added to preview.");
   };
-  const createAssignment = () => {
+  const createAssignment = () => {\n    if (!requireScheduleManager()) return;
     const template = templates.find((item) => item.id === assignmentTemplateId);
     const staff = activeStaff.find((item) => item.employeeId === assignmentEmployeeId);
     const next: ShiftAssignment = {
@@ -125,7 +134,7 @@ export function ShiftSchedulingPage() {
     setShowAssignment(false); setAssignmentEmployeeId("");
     setNotice(ar ? "تمت إضافة الوردية كمسودة ولم تُنشر بعد." : "Shift added as a draft; it has not been published.");
   };
-  const publishWeek = () => {
+  const publishWeek = () => {\n    if (!requireScheduleManager()) return;
     const weekDrafts = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft");
     if (weekDrafts.length === 0) { setNotice(ar ? "لا توجد ورديات مسودة للنشر هذا الأسبوع." : "There are no draft shifts to publish this week."); return; }
     const publishedAt = new Date().toISOString();
@@ -138,7 +147,7 @@ export function ShiftSchedulingPage() {
     setNotice(ar ? "تم نشر مسودات الأسبوع في المعاينة وتسجيل كل عملية نشر في سجل المراجعة." : "Draft shifts for this week are published in preview and each publication is recorded in the audit history.");
   };
   const cancelAssignment = (assignment: ShiftAssignment) => { setCancelTarget(assignment); setCancelReason(""); };
-  const confirmCancelAssignment = () => {
+  const confirmCancelAssignment = () => {\n    if (!requireScheduleManager()) return;
     if (!cancelTarget) return;
     const result = cancelShiftAssignment({ assignment: cancelTarget, reason: cancelReason, occurredAt: new Date().toISOString(), eventId: "EVT-" + Date.now() });
     if (!result) { setNotice(ar ? "لا يمكن الإلغاء بدون سبب أو لأن الوردية ملغاة بالفعل." : "A reason is required and an already-cancelled shift cannot be cancelled again."); return; }
@@ -147,7 +156,7 @@ export function ShiftSchedulingPage() {
     setNotice(ar ? "تم إلغاء الوردية وتسجيل السبب في سجل التغييرات." : "Shift cancelled and the reason was added to the change history.");
   };
   const editAssignment = (assignment: ShiftAssignment) => { setEditTarget(assignment); setEditDate(assignment.workDate); setEditTemplateId(assignment.templateId); setEditEmployeeId(assignment.employeeId); setEditReason(""); };
-  const confirmEditAssignment = () => {
+  const confirmEditAssignment = () => {\n    if (!requireScheduleManager()) return;
     if (!editTarget) return;
     const template = templates.find((item) => item.id === editTemplateId && item.propertyId === propertyId);
     const staff = activeStaff.find((item) => item.employeeId === editEmployeeId);
