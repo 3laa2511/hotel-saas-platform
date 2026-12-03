@@ -282,7 +282,7 @@ function StayOperationsPage() {
     }
     if ((next === "cancelled" || next === "expired") && !reason?.trim()) { setError(ar ? "سبب الإلغاء أو الانتهاء مطلوب." : "A cancellation / expiry reason is required."); return; }
     updateReservation(selected.id, { status: next, ...(next === "cancelled" ? { cancellationReason: reason! } : {}) }, "Status changed to " + next, reason);
-    setCancelReason(""); setNotice(ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview."); setError("");
+    setCancelReason(""); setNotice(next === "cancelled" || next === "noShow" ? (ar ? "تم تحديث حالة الحجز. لم يتم تسجيل رد أموال أو رسوم إلغاء أو عدم حضور تلقائيًا؛ راجع الـFolio وطبّق السياسة المعتمدة بشكل منفصل." : "Reservation status updated. No refund, cancellation fee, or no-show charge was posted automatically; review the Folio and apply the approved policy separately.") : (ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview.")); setError("");
   };
   const saveAmendment = () => {
     if (selected && isStayDateAmendmentNoop(selected, { arrival: amendedArrival || selected.arrival, departure: amendedDeparture || selected.departure })) {
