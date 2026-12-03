@@ -376,7 +376,7 @@ export function InventoryPage() {
                 <span className="rounded-md bg-muted p-2">{movement.type === "issue" ? <ArrowUpFromLine className="size-4" /> : <ArrowDownToLine className="size-4" />}</span>
                 <div><p className="font-semibold">{movement.id} · {itemName(movement.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(movement.locationId)} · {movement.actorEmployeeId}</p><p className="text-xs text-muted-foreground">{movement.reason}</p></div>
               </div>
-              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "issue" ? "−" : "+"}{movement.quantity} {movement.unit}</p><p className="text-xs text-muted-foreground">= {movement.baseQuantity} {movement.baseUnit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : movement.type === "issue" ? (ar ? "صرف" : "Issue") : (ar ? "مرتجع - معزول للفحص" : "Return - quarantined")}</Badge></div>
+              <div className="text-end"><p className="font-semibold tabular-nums">{movement.type === "issue" ? "−" : "+"}{movement.quantity} {movement.unit}</p><p className="text-xs text-muted-foreground">= {movement.baseQuantity} {movement.baseUnit}</p><Badge variant="outline">{movement.type === "receipt" ? (ar ? "استلام" : "Receipt") : movement.type === "issue" ? (ar ? "صرف" : "Issue") : movement.type === "return" ? (ar ? "مرتجع - معزول للفحص" : "Return - quarantined") : movement.type === "inspection_release" ? (ar ? "فحص - إتاحة" : "Inspection - released") : (ar ? "فحص - تالف" : "Inspection - damaged")}</Badge></div>
             </article>
           ))}
         </TabsContent>
