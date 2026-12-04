@@ -1,5 +1,5 @@
 import type { RoomMaintenance, RoomOccupancy, RoomHousekeeping } from "@/fixtures/property-catalog";
-import type { StayReservation } from "@/fixtures/stay-operations";
+import { canReserveStayRooms, type StayReservation, type StayRoomState } from "@/fixtures/stay-operations";
 
 export type FrontDeskSampleStay = {
   id: string;
@@ -41,4 +41,43 @@ export function getFrontDeskQueue(reservations: readonly StayReservation[], queu
     return reservation.status === "checkedIn" && reservation.departure <= today;
   });
   return [...rows].sort((a, b) => (queue === "departures" ? a.departure.localeCompare(b.departure) : a.arrival.localeCompare(b.arrival)) || a.id.localeCompare(b.id));
+}
+
+
+export interface FrontDeskCheckInReadiness {
+  ready: boolean;
+  reservationConfirmed: boolean;
+  roomAssigned: boolean;
+  identityReviewed: boolean;
+  roomsReady: boolean;
+  blockers: ("reservation_not_confirmed" | "room_not_assigned" | "identity_not_reviewed" | "rooms_not_ready")[];
+}
+
+/** Derives an arrival preflight checklist from the same reservation and room-readiness records used by check-in. */
+export function getFrontDeskCheckInReadiness(
+  reservation: StayReservation,
+  roomStates: readonly StayRoomState[],
+): FrontDeskCheckInReadiness {
+  const reservationConfirmed = reservation.status === "confirmed";
+  const roomAssigned = reservation.roomIds.length > 0;
+  const identityReviewed = reservation.identityReviewed;
+  const roomsReady = canReserveStayRooms({
+    roomIds: reservation.roomIds,
+    roomTypeId: reservation.roomTypeId,
+    guestCount: reservation.guestCount,
+    roomStates,
+  });
+  const blockers: FrontDeskCheckInReadiness["blockers"] = [];
+  if (!reservationConfirmed) blockers.push("reservation_not_confirmed");
+  if (!roomAssigned) blockers.push("room_not_assigned");
+  if (!identityReviewed) blockers.push("identity_not_reviewed");
+  if (!roomsReady) blockers.push("rooms_not_ready");
+  return {
+    ready: blockers.length === 0,
+    reservationConfirmed,
+    roomAssigned,
+    identityReviewed,
+    roomsReady,
+    blockers,
+  };
 }
