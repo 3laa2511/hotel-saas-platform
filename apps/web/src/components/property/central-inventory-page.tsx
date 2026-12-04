@@ -47,7 +47,7 @@ export function CentralInventoryPage({
   const [quantity, setQuantity] = useState("5");
   const [unitCode, setUnitCode] = useState("");
   const [purpose, setPurpose] = useState("");
-  const [reviewNote, setReviewNote] = useState("");
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [receiveId, setReceiveId] = useState("");
   const [accepted, setAccepted] = useState("5");
   const [damaged, setDamaged] = useState("0");
@@ -114,10 +114,10 @@ export function CentralInventoryPage({
   const review = (transferId: string, decision: "approve" | "reject") => {
     if (!actorEmployeeId) return setNotice(ar ? "حدد موظفًا نشطًا للمراجعة." : "Select an active employee to review.");
     const result = reviewInventoryPortfolioTransfer(portfolio, {
-      transferId, actorEmployeeId, actorRole, decision, note: reviewNote,
+      transferId, actorEmployeeId, actorRole, decision, note: reviewNotes[transferId] ?? "",
     });
     commitResult(result, decision === "approve" ? (ar ? "تم اعتماد التحويل." : "Transfer approved.") : (ar ? "تم رفض التحويل مع حفظ السبب." : "Transfer rejected with the reason recorded."));
-    if (result.ok) setReviewNote("");
+    if (result.ok) setReviewNotes((current) => { const next = { ...current }; delete next[transferId]; return next; });
   };
 
   const dispatch = (transferId: string) => {
@@ -261,7 +261,7 @@ export function CentralInventoryPage({
           <p className="text-xs text-muted-foreground">{ar ? "الطالب" : "Requester"}: {transfer.requesterEmployeeId}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approver"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatcher"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Receiver"}: ${transfer.receiverEmployeeId}` : ""}</p>
           {transfer.reviewNote && <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">{ar ? "ملاحظة المراجعة: " : "Review note: "}{transfer.reviewNote}</p>}
           <div className="flex flex-wrap gap-2">
-            {transfer.status === "pending_approval" && <div className="w-full space-y-2"><Field label={ar ? "ملاحظة المراجعة (إلزامية عند الرفض)" : "Review note (required when rejecting)"}><Input value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder={ar ? "اكتب سبب القرار أو الرفض..." : "Record the decision or rejection reason..."} /></Field><div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "رفض" : "Reject"}</Button></div>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}{actorEmployeeId === transfer.requesterEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "لا يمكن لمقدم الطلب اعتماد طلبه أو رفضه." : "The requester cannot approve or reject their own transfer."}</p>}</div>}
+            {transfer.status === "pending_approval" && <div className="w-full space-y-2"><Field label={ar ? "ملاحظة المراجعة (إلزامية عند الرفض)" : "Review note (required when rejecting)"}><Input value={reviewNotes[transfer.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [transfer.id]: event.target.value }))} placeholder={ar ? "اكتب سبب القرار أو الرفض..." : "Record the decision or rejection reason..."} /></Field><div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "رفض" : "Reject"}</Button></div>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}{actorEmployeeId === transfer.requesterEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "لا يمكن لمقدم الطلب اعتماد طلبه أو رفضه." : "The requester cannot approve or reject their own transfer."}</p>}</div>}
             {transfer.status === "approved" && <><Button size="sm" onClick={() => dispatch(transfer.id)} disabled={!actorEmployeeId || actorEmployeeId === transfer.approverEmployeeId}>{ar ? "تأكيد الإرسال" : "Confirm dispatch"}</Button>{actorEmployeeId && actorEmployeeId === transfer.approverEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "يجب أن يكون مسؤول الإرسال موظفًا مختلفًا عن المعتمد." : "The dispatcher must be a different employee from the approver."}</p>}</>}
             {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="grid w-full gap-2 sm:grid-cols-4">
               <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(getInventoryPortfolioInTransitQuantity(transfer))} onChange={(event) => updateReceiptDraft(transfer, "accepted", event.target.value)} /></Field>
