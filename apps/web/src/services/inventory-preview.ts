@@ -58,6 +58,7 @@ export type InventoryTransferStatus = "pending_approval" | "approved" | "rejecte
 
 export interface InventoryTransferDiscrepancy {
   id: string;
+  locationId: string;
   receiverEmployeeId: string;
   occurredAt: string;
   damagedQuantity: number;
@@ -972,6 +973,7 @@ export function receiveInventoryTransfer(
     receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
     discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
       id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
+      locationId: transfer.destinationLocationId,
       receiverEmployeeId: input.receiverEmployeeId.trim(), occurredAt: input.receivedAt ?? new Date().toISOString(),
       damagedQuantity: damagedBase, missingQuantity: missingBase, reason: discrepancyReason,
     }] : (transfer.discrepancyRecords ?? []),
@@ -1148,6 +1150,7 @@ export type InventoryPortfolioTransferStatus =
   | "partially_received" | "completed" | "completed_with_discrepancy";
 export interface InventoryPortfolioDiscrepancy {
   id: string;
+  locationId: string;
   receiverEmployeeId: string;
   occurredAt: string;
   damagedQuantity: number;
@@ -1460,6 +1463,7 @@ export function receiveInventoryPortfolioTransfer(
     receivedAt: now, receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
     discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
       id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
+      locationId: transfer.destinationLocationId,
       receiverEmployeeId: input.receiverEmployeeId.trim(), occurredAt: now,
       damagedQuantity: damagedBase, missingQuantity: missingBase, reason: discrepancyReason,
     }] : (transfer.discrepancyRecords ?? []),
