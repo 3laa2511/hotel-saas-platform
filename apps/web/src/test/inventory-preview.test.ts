@@ -580,9 +580,14 @@ describe("inter-store transfer lifecycle", () => {
     })).toMatchObject({ ok: false, error: "invalid_status" });
     const destinationAfterPartial = partial.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
     expect(destinationAfterPartial.onHand).toBe(17);
+    expect(receiveInventoryTransfer(partial.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-02",
+      acceptedQuantity: 0.5, damagedQuantity: 0.25, missingQuantity: 0.25,
+    })).toMatchObject({ ok: false, error: "missing_discrepancy_reason" });
     const final = receiveInventoryTransfer(partial.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-02",
       acceptedQuantity: 0.5, damagedQuantity: 0.25, missingQuantity: 0.25,
+      discrepancyReason: "One container damaged and one container missing",
     });
     expect(final.ok).toBe(true);
     if (!final.ok) return;
@@ -595,6 +600,10 @@ describe("inter-store transfer lifecycle", () => {
     expect(destination.damaged).toBe(1.25);
     expect(availableQuantity(destination)).toBe(18.5);
     expect(final.transfer.receiptMovementIds).toHaveLength(3);
+    expect(final.transfer.discrepancyRecords).toEqual([expect.objectContaining({
+      receiverEmployeeId: "EMP-HK-02", damagedQuantity: 1.25, missingQuantity: 1.25,
+      reason: "One container damaged and one container missing",
+    })]);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(4);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.stockState === "damaged")).toHaveLength(1);
     expect(receiveInventoryTransfer(final.state, {
