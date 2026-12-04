@@ -147,23 +147,24 @@ export function CentralInventoryPage({
       <section className="space-y-3">
         <h2 className="font-semibold">{ar ? "أرصدة الشبكة حسب المخزن" : "Network balances by warehouse"}</h2>
         <div className="grid gap-3 lg:grid-cols-2">
-          {nodes.map((node) => {
-            const totals = node.inventory.balances.reduce((acc, balance) => ({
-              onHand: acc.onHand + balance.onHand,
-              available: acc.available + availableQuantity(balance),
-              quarantined: acc.quarantined + balance.quarantined,
-              damaged: acc.damaged + balance.damaged,
-            }), { onHand: 0, available: 0, quarantined: 0, damaged: 0 });
-            return <article key={node.id} className="rounded-lg border p-4">
-              <div className="flex items-start justify-between gap-2"><div><p className="font-semibold">{nodeName(node.id)}</p><p className="text-xs text-muted-foreground">{node.type === "central_warehouse" ? (ar ? "مستوى الشركة" : "Company level") : (ar ? "مستوى العقار" : "Property level")}</p></div><Badge variant="outline">{node.inventory.balances.length} {ar ? "سطر" : "lines"}</Badge></div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stock label={ar ? "فعلي" : "On hand"} value={totals.onHand} />
-                <Stock label={ar ? "متاح" : "Available"} value={totals.available} />
-                <Stock label={ar ? "معزول" : "Quarantined"} value={totals.quarantined} />
-                <Stock label={ar ? "تالف" : "Damaged"} value={totals.damaged} />
-              </div>
-            </article>;
-          })}
+          {nodes.map((node) => <article key={node.id} className="rounded-lg border p-4">
+            <div className="flex items-start justify-between gap-2"><div><p className="font-semibold">{nodeName(node.id)}</p><p className="text-xs text-muted-foreground">{node.type === "central_warehouse" ? (ar ? "مستوى الشركة" : "Company level") : (ar ? "مستوى العقار" : "Property level")}</p></div><Badge variant="outline">{node.inventory.balances.length} {ar ? "سطر رصيد" : "balance lines"}</Badge></div>
+            <div className="mt-3 space-y-2">
+              {node.inventory.balances.map((balance) => {
+                const item = node.inventory.items.find((candidate) => candidate.id === balance.itemId);
+                const location = node.inventory.locations.find((candidate) => candidate.id === balance.locationId);
+                return <div key={balance.itemId + balance.locationId} className="rounded-md bg-muted/30 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">{item?.name[ar ? "ar" : "en"] ?? balance.itemId}</p><p className="text-xs text-muted-foreground">{item?.sku ?? balance.itemId} · {location?.name[ar ? "ar" : "en"] ?? balance.locationId}</p></div><Badge variant="outline">{item?.baseUnit ?? "—"}</Badge></div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Stock label={ar ? "فعلي" : "On hand"} value={balance.onHand} />
+                    <Stock label={ar ? "متاح" : "Available"} value={availableQuantity(balance)} />
+                    <Stock label={ar ? "معزول" : "Quarantined"} value={balance.quarantined} />
+                    <Stock label={ar ? "تالف" : "Damaged"} value={balance.damaged} />
+                  </div>
+                </div>;
+              })}
+            </div>
+          </article>)}
         </div>
       </section>
       <section className="space-y-3 rounded-lg border p-4">
