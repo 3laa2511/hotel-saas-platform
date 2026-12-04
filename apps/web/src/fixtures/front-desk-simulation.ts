@@ -36,7 +36,7 @@ export function canPrepareCheckIn(input: { reservationConfirmed: boolean; roomRe
 export type FrontDeskQueue = "arrivals" | "in_house" | "departures";
 export function getFrontDeskQueue(reservations: readonly StayReservation[], queue: FrontDeskQueue, today: string): StayReservation[] {
   const rows = reservations.filter((reservation) => {
-    if (queue === "arrivals") return reservation.status === "confirmed" && reservation.arrival <= today;
+    if (queue === "arrivals") return reservation.status === "confirmed" && reservation.arrival <= today && reservation.departure > today;
     if (queue === "in_house") return reservation.status === "checkedIn";
     return reservation.status === "checkedIn" && reservation.departure <= today;
   });
