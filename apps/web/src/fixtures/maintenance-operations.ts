@@ -12,6 +12,10 @@ export const WORK_TRANSITIONS: Record<WorkStatus, readonly WorkStatus[]> = {
 };
 export function canTransitionWork(from: WorkStatus, to: WorkStatus) { return WORK_TRANSITIONS[from].includes(to); }
 export function canCloseWorkOrder(order: WorkOrder) { return order.status === "review" && order.workPerformed.trim().length > 0; }
+/** A work order is assignable only to a real employee account, not a legacy display name. */
+export function canAssignWorkOrder(order: WorkOrder): boolean {
+  return Boolean(order.assignedEmployeeId?.trim());
+}
 /** A technician may submit an active repair for review only with a meaningful work record. */
 export function canSubmitWorkOrderForReview(order: WorkOrder, workPerformed: string): boolean {
   return order.status === "inProgress" && workPerformed.trim().length >= 8;
