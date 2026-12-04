@@ -863,6 +863,12 @@ export function receiveInventoryTransfer(
   if (!transfer) return { ok: false, error: "transfer_not_found" };
   if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   if (transfer.status !== "in_transit" && transfer.status !== "partially_received") return { ok: false, error: "invalid_status" };
+  // A newer receipt in the ledger than this transfer snapshot means this request is a stale retry.
+  if (state.movements.some((movement) => movement.referenceId === transfer.id
+    && movement.sourceType === "warehouse_transfer" && movement.type === "receipt"
+    && !transfer.receiptMovementIds.includes(movement.id))) {
+    return { ok: false, error: "invalid_status" };
+  }
   if (!transfer.dispatcherEmployeeId || transfer.dispatcherEmployeeId === input.receiverEmployeeId.trim()) return { ok: false, error: "dispatcher_must_differ" };
   const accepted = input.acceptedQuantity;
   const damaged = input.damagedQuantity ?? 0;
@@ -1359,6 +1365,12 @@ export function receiveInventoryPortfolioTransfer(
   const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
   if (!transfer) return { ok: false, error: "transfer_not_found" };
   if (transfer.status !== "in_transit" && transfer.status !== "partially_received") return { ok: false, error: "invalid_status" };
+  const destinationSnapshot = state.nodes.find((node) => node.id === transfer.destinationNodeId);
+  if (destinationSnapshot?.inventory.movements.some((movement) => movement.referenceId === transfer.id
+    && movement.sourceType === "warehouse_transfer" && movement.type === "receipt"
+    && !transfer.receiptMovementIds.includes(movement.id))) {
+    return { ok: false, error: "invalid_status" };
+  }
   if (!transfer.dispatcherEmployeeId || transfer.dispatcherEmployeeId === input.receiverEmployeeId.trim()) return { ok: false, error: "dispatcher_must_differ" };
   const accepted = input.acceptedQuantity, damaged = input.damagedQuantity ?? 0, missing = input.missingQuantity ?? 0;
   if (![accepted, damaged, missing].every((value) => Number.isFinite(value) && value >= 0)
