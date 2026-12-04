@@ -58,7 +58,7 @@ export function CentralInventoryPage({
   const itemName = (node: InventoryNetworkNode, sku: string) =>
     node.inventory.items.find((item) => item.sku === sku)?.name[ar ? "ar" : "en"] ?? sku;
   const totalLines = nodes.reduce((sum, node) => sum + node.inventory.balances.length, 0);
-  const inTransit = portfolio.transfers.reduce((sum, transfer) => sum + transfer.inTransitQuantity, 0);
+  const inTransitTransfers = portfolio.transfers.filter((transfer) => transfer.inTransitQuantity > 0).length;
   const pending = portfolio.transfers.filter((transfer) => transfer.status === "pending_approval").length;
   const discrepancies = portfolio.transfers.filter((transfer) => transfer.missingQuantity > 0 || transfer.damagedQuantity > 0).length;
   const sourceNode = nodes.find((node) => node.id === sourceNodeId);
@@ -111,10 +111,20 @@ export function CentralInventoryPage({
 
   const receive = (transfer: InventoryPortfolioTransfer) => {
     if (!actorEmployeeId) return setNotice(ar ? "حدد موظفًا نشطًا للاستلام." : "Select an active employee to receive.");
-    commitResult(receiveInventoryPortfolioTransfer(portfolio, {
+    const acceptedValue = Number(accepted);
+    const damagedValue = Number(damaged);
+    const missingValue = Number(missing);
+    const result = receiveInventoryPortfolioTransfer(portfolio, {
       transferId: transfer.id, receiverEmployeeId: actorEmployeeId,
-      acceptedQuantity: Number(accepted), damagedQuantity: Number(damaged), missingQuantity: Number(missing),
-    }), ar ? "تم تسجيل الاستلام وتحديث رصيد الوجهة والفروق." : "Receipt recorded; destination stock and discrepancies updated.");
+      acceptedQuantity: acceptedValue, damagedQuantity: damagedValue, missingQuantity: missingValue,
+    });
+    commitResult(result, ar ? "تم تسجيل الاستلام وتحديث رصيد الوجهة والفروق." : "Receipt recorded; destination stock and discrepancies updated.");
+    if (result.ok) {
+      setReceiveId("");
+      setAccepted(String(Math.max(0, transfer.inTransitQuantity - acceptedValue - damagedValue - missingValue)));
+      setDamaged("0");
+      setMissing("0");
+    }
   };
 
   const requestReturn = (transfer: InventoryPortfolioTransfer) => {
@@ -151,7 +161,7 @@ export function CentralInventoryPage({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={Warehouse} label={ar ? "مخازن الشبكة" : "Network warehouses"} value={nodes.length} />
         <Metric icon={Boxes} label={ar ? "سطور الأرصدة" : "Balance lines"} value={totalLines} />
-        <Metric icon={ArrowLeftRight} label={ar ? "كمية قيد النقل" : "Units in transit"} value={inTransit} />
+        <Metric icon={ArrowLeftRight} label={ar ? "تحويلات قيد النقل" : "Transfers in transit"} value={inTransitTransfers} />
         <Metric icon={ArrowDownToLine} label={ar ? "طلبات تنتظر الاعتماد" : "Awaiting approval"} value={pending} />
       </div>
       <section className="space-y-3">
@@ -195,7 +205,7 @@ export function CentralInventoryPage({
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{ar ? "سجل التحويلات والمرتجعات" : "Transfers and returns register"}</h2><Badge variant="outline">{discrepancies} {ar ? "تحويلات بها فروق" : "with discrepancies"}</Badge></div>
         {portfolio.transfers.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد تحويلات بعد." : "No transfers yet."}</div> : portfolio.transfers.map((transfer) => <article key={transfer.id} className="space-y-3 rounded-lg border p-4">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{transfer.id} · {itemName(nodes.find((node) => node.id === transfer.sourceNodeId)!, transfer.itemSku)}</p><p className="text-xs text-muted-foreground">{nodeName(transfer.sourceNodeId)} → {nodeName(transfer.destinationNodeId)}</p><p className="text-xs text-muted-foreground">{transfer.purpose}</p></div><Badge variant={transfer.status === "completed_with_discrepancy" ? "destructive" : "outline"}>{statusLabel(transfer.status)}</Badge></div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stock label={ar ? "مطلوب" : "Requested"} value={transfer.baseQuantity} /><Stock label={ar ? "مستلم" : "Received"} value={transfer.receivedQuantity} /><Stock label={ar ? "تالف" : "Damaged"} value={transfer.damagedQuantity} /><Stock label={ar ? "مفقود" : "Missing"} value={transfer.missingQuantity} /></div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stock label={ar ? `مطلوب (${transfer.baseUnit})` : `Requested (${transfer.baseUnit})`} value={transfer.baseQuantity} /><Stock label={ar ? `مستلم (${transfer.baseUnit})` : `Received (${transfer.baseUnit})`} value={transfer.receivedQuantity} /><Stock label={ar ? `تالف (${transfer.baseUnit})` : `Damaged (${transfer.baseUnit})`} value={transfer.damagedQuantity} /><Stock label={ar ? `مفقود (${transfer.baseUnit})` : `Missing (${transfer.baseUnit})`} value={transfer.missingQuantity} /></div>
           <p className="text-xs text-muted-foreground">{ar ? "الطالب" : "Requester"}: {transfer.requesterEmployeeId}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approver"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatcher"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Receiver"}: ${transfer.receiverEmployeeId}` : ""}</p>
           <div className="flex flex-wrap gap-2">
             {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId}>{ar ? "رفض" : "Reject"}</Button></>}
