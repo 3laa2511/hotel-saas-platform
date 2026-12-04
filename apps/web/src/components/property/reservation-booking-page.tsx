@@ -10,7 +10,7 @@ import {
   buildPublicBookingConversion,
   calculateRatePlanQuote,
   countNights,
-  getCurrencyMetadata,
+  getCurrencyMetadata,\n  getPropertyLocalDate,
   listPropertyStayRequests,
   ratePlanCoversStay,
   validatePayerDetails,
