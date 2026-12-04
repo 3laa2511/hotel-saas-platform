@@ -119,7 +119,7 @@ export interface InventoryPreviewState {
 }
 
 export type InventoryMovementInput = {
-  type: InventoryMovementType;
+  type: "receipt" | "issue" | "return";
   itemId: string;
   locationId: string;
   quantity: number;
@@ -444,9 +444,6 @@ export function postInventoryMovement(
   state: InventoryPreviewState,
   input: InventoryMovementInput,
 ): InventoryMovementResult {
-  if (!["receipt", "issue", "return"].includes(input.type)) {
-    return { ok: false, error: "movement_not_reversible" };
-  }
   if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1_000_000_000) {
     return { ok: false, error: "invalid_quantity" };
   }
