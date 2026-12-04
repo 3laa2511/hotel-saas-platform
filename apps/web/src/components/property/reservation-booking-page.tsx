@@ -114,7 +114,11 @@ export function ReservationBookingPage() {
   const [reviewedDraftFingerprint, setReviewedDraftFingerprint] = useState("");
 
   useEffect(() => {
-    setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail(""); setReviewedDraftFingerprint("");
+    setCheckIn(localDateOffset(1)); setCheckOut(localDateOffset(3));
+    setAdults(2); setChildren(0);
+    setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail("");
+    setPayerSameAsGuest(true); setPayerType("individual"); setPayerName(""); setPayerContact(""); setPayerErrors([]);
+    setReviewedDraftFingerprint(""); setConversionErrors({});
     setSelectedRatePlanId("");
     if (defaultRoomTypeId) setRoomTypeId(defaultRoomTypeId);
     setSearched(false); setSearchError(""); setSelectedRoomId("");
