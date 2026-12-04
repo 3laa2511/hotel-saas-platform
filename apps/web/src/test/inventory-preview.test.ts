@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -597,7 +597,7 @@ describe("inventory stock count and variance approval", () => {
     expect(result.state.movements).toHaveLength(0);
   });
 
-  it("requires a separate authorized reviewer and applies the variance only on approval", () => {
+  it("requires a separate reviewer, then a third distinct actor to post an approved variance", () => {
     const submitted = submitInventoryStockCount(createInventoryPreview(propertyId), countInput);
     expect(submitted.ok).toBe(true);
     if (!submitted.ok) return;
@@ -615,10 +615,28 @@ describe("inventory stock count and variance approval", () => {
     });
     expect(approved.ok).toBe(true);
     if (!approved.ok) return;
-    const balance = approved.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)!;
-    expect(balance.onHand).toBe(45);
-    expect(approved.count).toMatchObject({ status: "approved", reviewerEmployeeId: "EMP-MGR-01", adjustmentMovementId: "IM-1" });
-    expect(approved.state.movements[0]).toMatchObject({ type: "count_adjustment", referenceId: submitted.count.id, actorEmployeeId: "EMP-MGR-01", baseQuantity: 3 });
+    const balanceBeforePosting = approved.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)!;
+    expect(balanceBeforePosting.onHand).toBe(48);
+    expect(approved.count).toMatchObject({ status: "approved", reviewerEmployeeId: "EMP-MGR-01" });
+    expect(approved.state.movements).toHaveLength(0);
+    expect(postApprovedInventoryStockCountAdjustment(approved.state, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-MGR-01", adjusterRole: "inventoryManager",
+    })).toMatchObject({ ok: false, error: "self_review" });
+    expect(postApprovedInventoryStockCountAdjustment(approved.state, {
+      countId: submitted.count.id, adjusterEmployeeId: countInput.counterEmployeeId, adjusterRole: "inventoryManager",
+    })).toMatchObject({ ok: false, error: "self_review" });
+    const posted = postApprovedInventoryStockCountAdjustment(approved.state, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-01", adjusterRole: "inventoryManager",
+      adjustedAt: "2026-12-04T11:00:00.000Z",
+    });
+    expect(posted.ok).toBe(true);
+    if (!posted.ok) return;
+    expect(posted.count).toMatchObject({ status: "adjusted", adjustmentMovementId: "IM-1", adjustedByEmployeeId: "EMP-POSTER-01" });
+    expect(posted.state.balances.find((row) => row.itemId === countInput.itemId && row.locationId === countInput.locationId)?.onHand).toBe(45);
+    expect(posted.state.movements[0]).toMatchObject({ type: "count_adjustment", referenceId: submitted.count.id, actorEmployeeId: "EMP-POSTER-01", baseQuantity: 3 });
+    expect(postApprovedInventoryStockCountAdjustment(posted.state, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-02", adjusterRole: "inventoryManager",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
   });
 
   it("does not adjust balances when a count is rejected or when a zero-variance count is approved", () => {
