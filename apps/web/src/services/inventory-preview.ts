@@ -808,22 +808,6 @@ export function reviewInventoryTransfer(
   if (transfer.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
   const reviewNote = input.note?.trim() ?? "";
   if (input.decision === "reject" && !reviewNote) return { ok: false, error: "missing_review_reason" };
-  const discrepancyEvents: InventoryMovement[] = missingBase > 0 ? [{
-    id: `IM-${state.movements.length + receiptMovements.length + 1}`,
-    referenceId: transfer.id,
-    sourceType: "warehouse_transfer",
-    type: "transfer_discrepancy",
-    itemId: transfer.itemId,
-    locationId: transfer.destinationLocationId,
-    quantity: missing,
-    baseQuantity: 0,
-    unit: transfer.unit,
-    baseUnit: transfer.baseUnit,
-    actorEmployeeId: input.receiverEmployeeId.trim(),
-    occurredAt: input.receivedAt ?? new Date().toISOString(),
-    reason: `Missing quantity reported: ${discrepancyReason}`,
-    stockState: "available",
-  }] : [];
   const updated: InventoryTransfer = {
     ...transfer,
     status: input.decision === "approve" ? "approved" : "rejected",
@@ -979,6 +963,22 @@ export function receiveInventoryTransfer(
       stockState: "damaged",
     });
   }
+  const discrepancyEvents: InventoryMovement[] = missingBase > 0 ? [{
+    id: `IM-${state.movements.length + receiptMovements.length + 1}`,
+    referenceId: transfer.id,
+    sourceType: "warehouse_transfer",
+    type: "transfer_discrepancy",
+    itemId: transfer.itemId,
+    locationId: transfer.destinationLocationId,
+    quantity: missing,
+    baseQuantity: 0,
+    unit: transfer.unit,
+    baseUnit: transfer.baseUnit,
+    actorEmployeeId: input.receiverEmployeeId.trim(),
+    occurredAt: input.receivedAt ?? new Date().toISOString(),
+    reason: `Missing quantity reported: ${discrepancyReason}`,
+    stockState: "available",
+  }] : [];
   const updated: InventoryTransfer = {
     ...transfer,
     status: remaining === 0 ? (damaged > 0 || missing > 0 ? "completed_with_discrepancy" : "completed") : "partially_received",
