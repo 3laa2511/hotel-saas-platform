@@ -661,6 +661,37 @@ describe("inventory stock count and variance approval", () => {
     expect(approved.ok && approved.state.movements).toHaveLength(0);
   });
 
+  it("fails closed for unauthorized, missing-actor, and stock-constrained adjustment posting", () => {
+    const submitted = submitInventoryStockCount(createInventoryPreview(propertyId), countInput);
+    expect(submitted.ok).toBe(true);
+    if (!submitted.ok) return;
+    const approved = reviewInventoryStockCount(submitted.state, {
+      countId: submitted.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    expect(postApprovedInventoryStockCountAdjustment(approved.state, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-02", adjusterRole: "internalAuditor",
+    })).toMatchObject({ ok: false, error: "unauthorized_reviewer" });
+    expect(postApprovedInventoryStockCountAdjustment(approved.state, {
+      countId: submitted.count.id, adjusterEmployeeId: " ", adjusterRole: "inventoryManager",
+    })).toMatchObject({ ok: false, error: "missing_actor" });
+    const constrained = {
+      ...approved.state,
+      balances: approved.state.balances.map((balance) =>
+        balance.itemId === countInput.itemId && balance.locationId === countInput.locationId
+          ? { ...balance, reserved: 46 }
+          : balance
+      ),
+    };
+    expect(postApprovedInventoryStockCountAdjustment(constrained, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-02", adjusterRole: "inventoryManager",
+    })).toMatchObject({ ok: false, error: "insufficient_stock" });
+    expect(constrained.balances.find((balance) => balance.itemId === countInput.itemId && balance.locationId === countInput.locationId)?.onHand).toBe(48);
+    expect(constrained.movements).toHaveLength(0);
+  });
+
   it("rejects invalid, negative, missing-balance and cross-property count inputs", () => {
     const state = createInventoryPreview(propertyId);
     expect(submitInventoryStockCount(state, { ...countInput, countedQuantity: -1 })).toMatchObject({ ok: false, error: "invalid_quantity" });
