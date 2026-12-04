@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BedDouble, Building2, Search } from "lucide-react";
 
@@ -37,6 +37,7 @@ export function RoomInventoryPage() {
   }));
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  useEffect(() => { setQuery(""); setFilter("all"); }, [propertyId]);
   const ar = locale === "ar";
 
   const buildingName = (id: string) => {
