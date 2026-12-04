@@ -51,6 +51,7 @@ export function CentralInventoryPage({
   const [accepted, setAccepted] = useState("5");
   const [damaged, setDamaged] = useState("0");
   const [missing, setMissing] = useState("0");
+  const [discrepancyReason, setDiscrepancyReason] = useState("");
   const [notice, setNotice] = useState("");
 
   const nodes = portfolio.nodes;
@@ -130,6 +131,7 @@ export function CentralInventoryPage({
     const result = receiveInventoryPortfolioTransfer(portfolio, {
       transferId: transfer.id, receiverEmployeeId: actorEmployeeId,
       acceptedQuantity: acceptedValue, damagedQuantity: damagedValue, missingQuantity: missingValue,
+      discrepancyReason,
     });
     commitResult(result, ar ? "تم تسجيل الاستلام وتحديث رصيد الوجهة والفروق." : "Receipt recorded; destination stock and discrepancies updated.");
     if (result.ok) {
@@ -137,6 +139,7 @@ export function CentralInventoryPage({
       setAccepted(String(getInventoryPortfolioInTransitQuantity(result.transfer)));
       setDamaged("0");
       setMissing("0");
+      setDiscrepancyReason("");
     }
   };
 
@@ -150,6 +153,7 @@ export function CentralInventoryPage({
       setAccepted(String(getInventoryPortfolioInTransitQuantity(transfer)));
       setDamaged("0");
       setMissing("0");
+      setDiscrepancyReason("");
     }
     if (field === "accepted") setAccepted(value);
     if (field === "damaged") setDamaged(value);
@@ -259,8 +263,10 @@ export function CentralInventoryPage({
               <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(getInventoryPortfolioInTransitQuantity(transfer))} onChange={(event) => updateReceiptDraft(transfer, "accepted", event.target.value)} /></Field>
               <Field label={ar ? `تالف (${transfer.unit})` : `Damaged (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => updateReceiptDraft(transfer, "damaged", event.target.value)} /></Field>
               <Field label={ar ? `مفقود (${transfer.unit})` : `Missing (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => updateReceiptDraft(transfer, "missing", event.target.value)} /></Field>
+              <Field label={ar ? "سبب التالف أو العجز" : "Damage / shortage reason"}><Input value={receiveId === transfer.id ? discrepancyReason : ""} onChange={(event) => { if (receiveId !== transfer.id) updateReceiptDraft(transfer, "accepted", accepted); setDiscrepancyReason(event.target.value); }} placeholder={ar ? "مطلوب عند تسجيل تالف أو مفقود" : "Required for damage or shortage"} /></Field>
               <div className="flex items-end"><Button size="sm" onClick={() => receive(transfer)} disabled={!actorEmployeeId || actorEmployeeId === transfer.dispatcherEmployeeId} className="w-full">{ar ? "تسجيل الاستلام" : "Record receipt"}</Button>{actorEmployeeId && actorEmployeeId === transfer.dispatcherEmployeeId && <p className="sm:col-span-4 text-xs text-muted-foreground">{ar ? "يجب أن يكون المستلم موظفًا مختلفًا عن مسؤول الإرسال." : "The receiver must be a different employee from the dispatcher."}</p>}</div>
             </div>}
+            {(transfer.discrepancyRecords?.length ?? 0) > 0 && <div className="w-full rounded-md border p-3 text-xs space-y-2"><p className="font-medium">{ar ? "سجل فروق الاستلام" : "Receipt discrepancy log"}</p>{transfer.discrepancyRecords?.map((record) => <div key={record.id} className="border-t pt-2"><p>{ar ? "السبب:" : "Reason:"} {record.reason}</p><p className="text-muted-foreground">{ar ? "المستلم:" : "Receiver:"} {record.receiverEmployeeId} · {new Date(record.occurredAt).toLocaleString(ar ? "ar-EG" : "en-US")} · {ar ? "تالف:" : "Damaged:"} {record.damagedQuantity} {transfer.baseUnit} · {ar ? "مفقود:" : "Missing:"} {record.missingQuantity} {transfer.baseUnit}</p></div>)}</div>}
             {["completed", "completed_with_discrepancy", "partially_received"].includes(transfer.status) && transfer.receivedQuantity > 0 && transfer.transferKind === "standard" && <Button size="sm" variant="outline" onClick={() => requestReturn(transfer)} disabled={!actorEmployeeId || getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer) <= 0}>{ar ? `طلب إرجاع للمصدر (متبقي ${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit})` : `Request return (${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit} remaining)`}</Button>}
           </div>
         </article>)}
