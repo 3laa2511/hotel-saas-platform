@@ -1482,6 +1482,7 @@ export function createInventoryPortfolioReturnTransfer(
 ): InventoryPortfolioTransferResult {
   const original = state.transfers.find((candidate) => candidate.id === input.originalTransferId);
   if (!original || original.companyId !== state.companyId
+    || original.transferKind === "return_to_origin"
     || !["completed", "completed_with_discrepancy", "partially_received"].includes(original.status)
     || original.receivedQuantity <= 0) return { ok: false, error: "original_transfer_not_returnable" };
   const alreadyRequested = state.transfers
