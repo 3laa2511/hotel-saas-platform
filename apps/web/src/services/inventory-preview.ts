@@ -1025,6 +1025,14 @@ export interface InventoryPortfolioState {
 export type InventoryPortfolioTransferStatus =
   | "pending_approval" | "approved" | "rejected" | "in_transit"
   | "partially_received" | "completed" | "completed_with_discrepancy";
+export interface InventoryPortfolioDiscrepancy {
+  id: string;
+  receiverEmployeeId: string;
+  occurredAt: string;
+  damagedQuantity: number;
+  missingQuantity: number;
+  reason: string;
+}
 export interface InventoryPortfolioTransfer {
   id: string;
   transferKind: "standard" | "return_to_origin";
@@ -1058,6 +1066,7 @@ export interface InventoryPortfolioTransfer {
   inTransitQuantity: number;
   dispatchMovementId?: string;
   receiptMovementIds: string[];
+  discrepancyRecords?: InventoryPortfolioDiscrepancy[];
 }
 export interface InventoryPortfolioUnitSummary {
   baseUnit: string;
@@ -1130,7 +1139,7 @@ export type InventoryPortfolioTransferError =
   | "missing_balance" | "insufficient_stock" | "transfer_not_found"
   | "invalid_status" | "self_approval" | "unauthorized_approver"
   | "approver_must_differ" | "dispatcher_must_differ" | "invalid_receipt"
-  | "receipt_exceeds_transit" | "original_transfer_not_returnable" | "return_quantity_exceeded";
+  | "receipt_exceeds_transit" | "original_transfer_not_returnable" | "return_quantity_exceeded" | "missing_discrepancy_reason";
 export type InventoryPortfolioTransferResult =
   | { ok: true; state: InventoryPortfolioState; transfer: InventoryPortfolioTransfer }
   | { ok: false; error: InventoryPortfolioTransferError };
@@ -1196,7 +1205,7 @@ export function createInventoryPortfolioTransfer(
     requesterEmployeeId: input.requesterEmployeeId.trim(), status: "pending_approval",
     createdAt: input.createdAt ?? new Date().toISOString(), dispatchedQuantity: 0,
     receivedQuantity: 0, damagedQuantity: 0, missingQuantity: 0,
-    inTransitQuantity: 0, receiptMovementIds: [],
+    inTransitQuantity: 0, receiptMovementIds: [], discrepancyRecords: [],
   };
   return { ok: true, transfer, state: { ...state, transfers: [transfer, ...state.transfers] } };
 }
@@ -1256,7 +1265,7 @@ export function dispatchInventoryPortfolioTransfer(
 
 export function receiveInventoryPortfolioTransfer(
   state: InventoryPortfolioState,
-  input: { transferId: string; receiverEmployeeId: string; acceptedQuantity: number; damagedQuantity?: number; missingQuantity?: number; receivedAt?: string },
+  input: { transferId: string; receiverEmployeeId: string; acceptedQuantity: number; damagedQuantity?: number; missingQuantity?: number; discrepancyReason?: string; receivedAt?: string },
 ): InventoryPortfolioTransferResult {
   if (!input.receiverEmployeeId.trim()) return { ok: false, error: "missing_actor" };
   const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
@@ -1266,6 +1275,9 @@ export function receiveInventoryPortfolioTransfer(
   const accepted = input.acceptedQuantity, damaged = input.damagedQuantity ?? 0, missing = input.missingQuantity ?? 0;
   if (![accepted, damaged, missing].every((value) => Number.isFinite(value) && value >= 0)
     || accepted + damaged + missing <= 0 || accepted + damaged + missing > 1_000_000_000) return { ok: false, error: "invalid_receipt" };
+  const hasDiscrepancy = damaged > 0 || missing > 0;
+  const discrepancyReason = input.discrepancyReason?.trim() ?? "";
+  if (hasDiscrepancy && !discrepancyReason) return { ok: false, error: "missing_discrepancy_reason" };
   const destinationNodeIndex = state.nodes.findIndex((node) => node.id === transfer.destinationNodeId);
   const destinationNode = state.nodes[destinationNodeIndex];
   if (!destinationNode) return { ok: false, error: "unknown_node" };
@@ -1300,7 +1312,7 @@ export function receiveInventoryPortfolioTransfer(
     });
   };
   addMovement(accepted, acceptedBase, "available", `Portfolio transfer receipt: ${transfer.purpose}`);
-  addMovement(damaged, damagedBase, "damaged", `Damaged portfolio transfer receipt: ${transfer.purpose}`);
+  addMovement(damaged, damagedBase, "damaged", `Damaged portfolio transfer receipt: ${discrepancyReason}`);
   const destinationInventory = {
     ...destinationNode.inventory,
     balances: currentIndex >= 0
@@ -1316,6 +1328,11 @@ export function receiveInventoryPortfolioTransfer(
     missingQuantity: Math.round((transfer.missingQuantity + missingBase) * 1000) / 1000,
     inTransitQuantity: remaining, receiverEmployeeId: input.receiverEmployeeId.trim(),
     receivedAt: now, receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
+    discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
+      id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
+      receiverEmployeeId: input.receiverEmployeeId.trim(), occurredAt: now,
+      damagedQuantity: damagedBase, missingQuantity: missingBase, reason: discrepancyReason,
+    }] : (transfer.discrepancyRecords ?? []),
   };
   return {
     ok: true, transfer: updated,
