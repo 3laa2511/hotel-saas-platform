@@ -10,7 +10,7 @@ import { getFrontDeskQueue, getFrontDeskFolioSummary, type FrontDeskQueue } from
 import { getFrontDeskCheckInReadiness } from "@/fixtures/front-desk-simulation";
 import { applyRoomReleaseReadinessToStayRoomStates, mapPhysicalUnitsToStayRoomStates } from "@/services/room-operations";
 import { formatMinorUnits } from "@/services/money";
-import { SAMPLE_TODAY } from "@/services/stay-operations";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { hasOperationalPreview } from "@/services/properties";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -21,7 +21,7 @@ import { useRoomOperationsPreview } from "@/providers/room-operations-preview-pr
 
 export function FrontDeskWorkflowPage() {
   const { locale } = usePreferences();
-  const { canAccess, propertyId } = useWorkspace();
+  const { canAccess, propertyId, property } = useWorkspace();
   const { reservations } = useStayOperationsPreview();
   const { folios } = useFolioPreview();
   const { getStructure } = usePropertyAccommodation();
@@ -35,11 +35,12 @@ export function FrontDeskWorkflowPage() {
     maintenanceOrders,
   }) : [], [accommodation, reservations, verificationRound, housekeepingTasks, maintenanceOrders]);
   const ar = locale === "ar";
+  const businessDate = getPropertyLocalDate(new Date(), property?.timeZone);
   const [queue, setQueue] = useState<FrontDeskQueue>("arrivals");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
   useEffect(() => { setQueue("arrivals"); setQuery(""); setSelectedId(""); }, [propertyId]);
-  const rows = useMemo(() => getFrontDeskQueue(reservations, queue, SAMPLE_TODAY), [reservations, queue]);
+  const rows = useMemo(() => getFrontDeskQueue(reservations, queue, businessDate), [reservations, queue, businessDate]);
   const filtered = useMemo(() => rows.filter((stay) =>
     [stay.id, stay.guestName, stay.phone, stay.payerName, ...stay.roomIds].some((value) => value.toLowerCase().includes(query.toLowerCase())),
   ), [rows, query]);
@@ -54,9 +55,9 @@ export function FrontDeskWorkflowPage() {
   if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد بيانات استقبال تجريبية لهذا العقار" : "No front-desk sample data for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "سجل الوصول والإقامة والمغادرة مستقل لكل عقار. أضف بياناته عند إعداده بدل عرض سجلات فندق آخر." : "Arrival, in-house and departure records are property-specific. Configure this property's records instead of showing another hotel's data."}</p></div>;
 
   const cards = [
-    { key: "arrivals" as const, title: ar ? "الوصول المستحق" : "Arrivals due", count: getFrontDeskQueue(reservations, "arrivals", SAMPLE_TODAY).length, icon: CalendarCheck },
-    { key: "in_house" as const, title: ar ? "النزلاء المقيمون" : "In-house guests", count: getFrontDeskQueue(reservations, "in_house", SAMPLE_TODAY).length, icon: UserRound },
-    { key: "departures" as const, title: ar ? "مغادرات اليوم" : "Departures due", count: getFrontDeskQueue(reservations, "departures", SAMPLE_TODAY).length, icon: DoorOpen },
+    { key: "arrivals" as const, title: ar ? "الوصول المستحق" : "Arrivals due", count: getFrontDeskQueue(reservations, "arrivals", businessDate).length, icon: CalendarCheck },
+    { key: "in_house" as const, title: ar ? "النزلاء المقيمون" : "In-house guests", count: getFrontDeskQueue(reservations, "in_house", businessDate).length, icon: UserRound },
+    { key: "departures" as const, title: ar ? "مغادرات اليوم" : "Departures due", count: getFrontDeskQueue(reservations, "departures", businessDate).length, icon: DoorOpen },
   ];
   return <div className="space-y-5 min-w-0">
     <PageHeader crumb={ar ? "الاستقبال" : "Front Desk"} title={ar ? "إدارة حركة النزلاء" : "Guest movement & front desk"} subtitle={ar ? "قوائم الوصول والإقامة والمغادرة من نفس سجل الحجوزات والإقامات." : "Arrival, in-house and departure queues projected from the shared reservation and stay register."} meta={<Badge variant="outline">{ar ? "معاينة مشتركة" : "Shared preview"}</Badge>} />
@@ -78,6 +79,6 @@ export function FrontDeskWorkflowPage() {
         </div>}
       </section>
     </div>
-    <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-3.5"/>{ar ? "قوائم اليوم تستخدم تاريخ التشغيل التجريبي، وستعتمد على منطقة الفندق الزمنية في النسخة الخادمية." : "Today's queues use the sample operating date; the server version must use the property's timezone."}</p>
+    <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-3.5"/>{ar ? "تُحسب قوائم الوصول والإقامة والمغادرة حسب التاريخ المحلي للفندق (" + businessDate + ")." : "Arrival, in-house and departure queues use the property's local business date (" + businessDate + ")."}</p>
   </div>;
 }
