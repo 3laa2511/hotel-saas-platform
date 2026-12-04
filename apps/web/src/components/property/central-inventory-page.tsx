@@ -135,7 +135,7 @@ export function CentralInventoryPage({
   const requestReturn = (transfer: InventoryPortfolioTransfer) => {
     if (!actorEmployeeId) return setNotice(ar ? "حدد موظفًا نشطًا لطلب الإرجاع." : "Select an active employee to request a return.");
     const result = createInventoryPortfolioReturnTransfer(portfolio, {
-      originalTransferId: transfer.id, quantity: getInventoryPortfolioReturnQuantity(transfer),
+      originalTransferId: transfer.id, quantity: getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer),
       requesterEmployeeId: actorEmployeeId,
       purpose: ar ? `إرجاع إلى مصدر التحويل ${transfer.id}` : `Return to origin for transfer ${transfer.id}`,
     });
