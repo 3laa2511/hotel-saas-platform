@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -424,7 +424,7 @@ export function InventoryPage() {
     setStored({ propertyId, state: result.state });
     setCountReason("");
     setRecountOfCountId(undefined);
-    setNotice(ar ? "تم حفظ قراءة الجرد كلقطة مستقلة. الرصيد لم يتغير، وبانتظار مراجعة واعتماد الفروق." : "Count snapshot submitted. Stock remains unchanged pending variance review and approval.");
+    setNotice(ar ? "تم حفظ قراءة الجرد كلقطة مستقلة. الرصيد لم يتغير، وبانتظار المراجعة." : "Count snapshot submitted. Stock remains unchanged pending review.");
   };
 
   const reviewStockCount = (countId: string, decision: "approve" | "reject") => {
@@ -451,8 +451,35 @@ export function InventoryPage() {
     }
     setStored({ propertyId, state: result.state });
     setNotice(decision === "approve"
-      ? (ar ? "تم اعتماد الجرد وتسجيل فرق الكمية كحركة تسوية مرتبطة." : "Count approved and variance posted as a linked adjustment movement.")
+      ? (ar ? "تم اعتماد نتيجة الجرد. أي فرق غير صفري ينتظر تنفيذ تسوية مستقلة." : "Count result approved. Any non-zero variance remains pending a separate adjustment posting.")
       : (ar ? "تم رفض قراءة الجرد دون تغيير الرصيد. يلزم إعادة العد والتحقيق." : "Count rejected without changing stock. Recount and investigation are required."));
+  };
+
+
+  const postStockCountAdjustment = (countId: string) => {
+    if (!manager || !actor) {
+      setNotice(ar ? "يلزم موظف مخزون نشط ومصرح به لتنفيذ التسوية." : "An active authorized inventory employee is required to post the adjustment.");
+      return;
+    }
+    const result = postApprovedInventoryStockCountAdjustment(state, {
+      countId, adjusterEmployeeId: actor.employeeId, adjusterRole: previewRole,
+    });
+    if (!result.ok) {
+      const messages: Record<string, { ar: string; en: string }> = {
+        missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
+        unauthorized_reviewer: { ar: "الدور الحالي غير مخول لتنفيذ التسوية.", en: "Current role cannot post stock adjustments." },
+        count_not_found: { ar: "جلسة الجرد غير موجودة.", en: "Stock count not found." },
+        scope_mismatch: { ar: "الجرد خارج نطاق العقار.", en: "Count is outside this property's scope." },
+        invalid_status: { ar: "التسوية غير متاحة أو تم تنفيذها بالفعل.", en: "Adjustment is unavailable or already posted." },
+        self_review: { ar: "يلزم شخص ثالث غير العداد والمراجع لتنفيذ التسوية.", en: "A third person, different from the counter and reviewer, must post the adjustment." },
+        missing_balance: { ar: "رصيد الصنف غير موجود.", en: "Stock balance is missing." },
+        insufficient_stock: { ar: "التسوية ستؤدي إلى رصيد متاح سالب؛ يلزم التحقيق أولًا.", en: "Adjustment would make available stock negative; investigate first." },
+      };
+      setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تنفيذ التسوية." : "Unable to post adjustment."));
+      return;
+    }
+    setStored({ propertyId, state: result.state });
+    setNotice(ar ? "تم تنفيذ تسوية الجرد بحركة مخزنية مرتبطة، مع تسجيل منفذ التسوية." : "Stock count adjustment posted as a linked inventory movement with a separate posting actor.");
   };
 
   const submitInspection = () => {
@@ -761,16 +788,16 @@ export function InventoryPage() {
           <div className="space-y-2">
             <h3 className="font-semibold">{ar ? "سجل الجرد ومراجعة الفروق" : "Count register and variance review"}</h3>
             {state.stockCounts.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد قراءات جرد." : "No stock counts recorded."}</div> : state.stockCounts.map((count) => {
-              const status = count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "approved" ? (ar ? "معتمد" : "Approved") : (ar ? "مرفوض" : "Rejected");
+              const status = count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "adjusted" ? (ar ? "تمت التسوية" : "Adjusted") : count.status === "approved" ? (ar ? "معتمد - بانتظار التسوية" : "Approved · pending adjustment") : (ar ? "مرفوض" : "Rejected");
               return <article key={count.id} className="rounded-lg border p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{count.id} · {itemName(count.itemId)}</p><p className="text-xs text-muted-foreground">{locationName(count.locationId)} · {count.reason}</p></div><Badge variant={count.status === "rejected" ? "destructive" : "outline"}>{status}</Badge></div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
                   {(!count.blindCount || count.status !== "submitted" || (manager && actor && actor.employeeId !== count.counterEmployeeId)) && <><StockValue label={ar ? "الرصيد المتوقع وقت العد" : "Expected snapshot"} value={count.expectedQuantity} /><StockValue label={ar ? "الفرق" : "Variance"} value={count.variance} /></>}
                   <StockValue label={ar ? "المعدود" : "Counted"} value={count.countedQuantity} />
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">{ar ? "العداد: " : "Counter: "}{count.counterEmployeeId}{count.reviewerEmployeeId ? ` · ${ar ? "المراجع: " : "Reviewer: "}${count.reviewerEmployeeId}` : ""}{count.adjustmentMovementId ? ` · ${ar ? "حركة التسوية: " : "Adjustment: "}${count.adjustmentMovementId}` : ""}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{ar ? "العداد: " : "Counter: "}{count.counterEmployeeId}{count.reviewerEmployeeId ? ` · ${ar ? "المراجع: " : "Reviewer: "}${count.reviewerEmployeeId}` : ""}{count.adjustmentMovementId ? ` · ${ar ? "حركة التسوية: " : "Adjustment: "}${count.adjustmentMovementId}` : count.status === "approved" && count.variance !== 0 ? (ar ? " · بانتظار تنفيذ التسوية" : " · adjustment pending") : ""}{count.adjustedByEmployeeId ? ` · ${ar ? "منفذ التسوية: " : "Posted by: "}${count.adjustedByEmployeeId}` : ""}</p>
                 {count.status === "rejected" && actor && <div className="mt-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => { setItemId(count.itemId); setLocationId(count.locationId); setUnitCode(items.find((item) => item.id === count.itemId)?.baseUnit ?? ""); setCountedQuantity("0"); setCountReason(ar ? `إعادة عد بعد رفض ${count.id}` : `Recount after rejection of ${count.id}`); setRecountOfCountId(count.id); setNotice(ar ? `تم تجهيز نموذج إعادة العد وربطه بـ ${count.id}.` : `Recount form prepared and linked to ${count.id}.`); }}>{ar ? "بدء إعادة العد" : "Start recount"}</Button></div>}
-                {manager && actor && count.status === "submitted" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewStockCount(count.id, "reject")}>{ar ? "رفض وإعادة عد" : "Reject / recount"}</Button><Button size="sm" onClick={() => reviewStockCount(count.id, "approve")}>{ar ? "اعتماد الفرق" : "Approve variance"}</Button></div>}
+                {manager && actor && count.status === "submitted" && <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewStockCount(count.id, "reject")}>{ar ? "رفض وإعادة عد" : "Reject / recount"}</Button><Button size="sm" onClick={() => reviewStockCount(count.id, "approve")}>{ar ? "اعتماد نتيجة الجرد" : "Approve count result"}</Button></div>}{manager && actor && count.status === "approved" && count.variance !== 0 && <div className="mt-3 flex justify-end"><Button size="sm" onClick={() => postStockCountAdjustment(count.id)}>{ar ? "تنفيذ التسوية (بموظف ثالث)" : "Post adjustment (third actor)"}</Button></div>}
               </article>;
             })}
           </div>
