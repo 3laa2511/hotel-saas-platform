@@ -619,7 +619,7 @@ describe("inter-store transfer lifecycle", () => {
     expect(availableQuantity(destination)).toBe(18.5);
     expect(final.transfer.receiptMovementIds).toHaveLength(3);
     expect(final.transfer.discrepancyRecords).toEqual([expect.objectContaining({
-      receiverEmployeeId: "EMP-HK-02", damagedQuantity: 1.25, missingQuantity: 1.25,
+      locationId: "LOC-HK", receiverEmployeeId: "EMP-HK-02", damagedQuantity: 1.25, missingQuantity: 1.25,
       reason: "One container damaged and one container missing",
     })]);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(4);
@@ -1042,7 +1042,7 @@ describe("company central and inter-property inventory transfers", () => {
     expect(received.ok).toBe(true);
     if (!received.ok) return;
     expect(received.transfer).toMatchObject({ status: "completed_with_discrepancy", receivedQuantity: 20, damagedQuantity: 5, inTransitQuantity: 0 });
-    expect(received.transfer.discrepancyRecords).toEqual([expect.objectContaining({ receiverEmployeeId: "EMP-PROP-RECEIVER", damagedQuantity: 5, missingQuantity: 0, reason: "عبوة مكسورة أثناء النقل" })]);
+    expect(received.transfer.discrepancyRecords).toEqual([expect.objectContaining({ locationId: "LOC-MAIN", receiverEmployeeId: "EMP-PROP-RECEIVER", damagedQuantity: 5, missingQuantity: 0, reason: "عبوة مكسورة أثناء النقل" })]);
     const target = received.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
     expect(target.onHand).toBe(73);
     expect(target.damaged).toBe(5);
