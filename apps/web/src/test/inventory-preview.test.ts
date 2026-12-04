@@ -915,6 +915,16 @@ describe("company central and inter-property inventory transfers", () => {
     });
     if (!first.ok) throw new Error("First partial receipt failed");
     expect(first.transfer).toMatchObject({ status: "partially_received", inTransitQuantity: 15 });
+    const staleReceiptSnapshot = {
+      ...dispatched.state,
+      nodes: dispatched.state.nodes.map((node) => node.id === "property-b"
+        ? { ...node, inventory: first.state.nodes.find((entry) => entry.id === "property-b")!.inventory }
+        : node),
+    };
+    expect(receiveInventoryPortfolioTransfer(staleReceiptSnapshot, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE-STALE",
+      acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "invalid_status" });
 
     const second = receiveInventoryPortfolioTransfer(first.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE-2",
