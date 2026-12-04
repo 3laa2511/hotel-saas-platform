@@ -63,6 +63,7 @@ export function createProcurementRfq(state: ProcurementState, input: { requisiti
 export function selectProcurementQuote(state: ProcurementState, input: { rfqId: string; supplierId: string; reason: string }): ProcurementResult<ProcurementRfq> {
   const rfq = state.rfqs.find((item) => item.id === input.rfqId);
   if (!rfq) return fail("request_not_found");
+  if (rfq.selectedSupplierId) return fail("invalid_status");
   if (!rfq.quotes.some((quote) => quote.supplierId === input.supplierId)) return fail("quote_required");
   if (!input.reason.trim()) return fail("missing_reason");
   const value = { ...rfq, selectedSupplierId: input.supplierId };
