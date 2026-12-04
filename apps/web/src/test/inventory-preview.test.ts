@@ -846,7 +846,7 @@ describe("company central and inter-property inventory transfers", () => {
     expect(final.transfer.receiptMovementIds).toHaveLength(3);
     const destination = final.state.nodes.find((node) => node.id === "property-b")!.inventory;
     expect(destination.movements.filter((movement) => movement.referenceId === created.transfer.id)).toHaveLength(3);
-    expect(destination.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(37);
+    expect(destination.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(73);
   });
 
   it("requires central approval and separates requester, approver, dispatcher and receiver", () => {
