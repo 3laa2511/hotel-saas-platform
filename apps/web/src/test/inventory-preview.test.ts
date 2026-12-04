@@ -692,6 +692,32 @@ describe("inventory stock count and variance approval", () => {
     expect(constrained.movements).toHaveLength(0);
   });
 
+  it("blocks posting a count variance when stock changed after the count snapshot", () => {
+    const submitted = submitInventoryStockCount(createInventoryPreview(propertyId), countInput);
+    expect(submitted.ok).toBe(true);
+    if (!submitted.ok) return;
+    const approved = reviewInventoryStockCount(submitted.state, {
+      countId: submitted.count.id, reviewerEmployeeId: "EMP-MGR-01",
+      reviewerRole: "inventoryManager", decision: "approve",
+    });
+    expect(approved.ok).toBe(true);
+    if (!approved.ok) return;
+    const staleState = {
+      ...approved.state,
+      balances: approved.state.balances.map((balance) =>
+        balance.itemId === countInput.itemId && balance.locationId === countInput.locationId
+          ? { ...balance, onHand: balance.onHand + 2 }
+          : balance
+      ),
+    };
+    const result = postApprovedInventoryStockCountAdjustment(staleState, {
+      countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-01", adjusterRole: "inventoryManager",
+    });
+    expect(result).toMatchObject({ ok: false, error: "stale_snapshot" });
+    expect(staleState.balances.find((balance) => balance.itemId === countInput.itemId && balance.locationId === countInput.locationId)?.onHand).toBe(50);
+    expect(staleState.movements).toHaveLength(0);
+  });
+
   it("rejects invalid, negative, missing-balance and cross-property count inputs", () => {
     const state = createInventoryPreview(propertyId);
     expect(submitInventoryStockCount(state, { ...countInput, countedQuantity: -1 })).toMatchObject({ ok: false, error: "invalid_quantity" });
