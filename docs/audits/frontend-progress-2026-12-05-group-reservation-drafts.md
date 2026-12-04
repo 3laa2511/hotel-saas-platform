@@ -43,3 +43,10 @@ Saving the exact same reviewed source snapshot twice is prevented. After saving,
 These controls do not change the persistence boundary: the list remains memory-only and saved drafts cannot yet be reopened for editing or converted into live reservations.
 
 Implementation commit: `1bd389bf7dc92a1ed5a1943fb51098753fe94402`.
+
+
+## Group payer integrity validation
+
+The group-draft domain validator now rejects mixed payer scopes within one group. For group-level responsibility, it requires a non-empty group payer name and contact, and every room must reference the same payer ID, name and contact. This closes a gap where a caller could mark the group as single-payer while passing inconsistent room-level payer metadata. Unit tests cover consistent group payer data, missing group payer details, conflicting payer IDs and mixed room/group scopes.
+
+Implementation commits: `a02752a993dca2712ec920f750a863adebc9a7cb` and `e5c29410fb5880bccf673de4fc1313087ed6b916`.
