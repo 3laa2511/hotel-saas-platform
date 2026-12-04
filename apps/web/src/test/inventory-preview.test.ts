@@ -940,7 +940,7 @@ describe("linked return-to-origin portfolio transfers", () => {
       transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
     });
     if (!dispatched.ok) throw new Error("Transfer dispatch failed");
-    const tampered: InventoryPortfolioState = {
+    const tampered = {
       ...dispatched.state,
       nodes: dispatched.state.nodes.map((node) => node.id === "property-b"
         ? { ...node, inventory: { ...node.inventory, locations: node.inventory.locations.map((location) => ({ ...location, propertyId: "another-property" })) } }
@@ -949,6 +949,15 @@ describe("linked return-to-origin portfolio transfers", () => {
     expect(receiveInventoryPortfolioTransfer(tampered, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE", acceptedQuantity: 1,
     })).toMatchObject({ ok: false, error: "scope_mismatch" });
+    const replayed = {
+      ...dispatched.state,
+      transfers: dispatched.state.transfers.map((transfer) => transfer.id === created.transfer.id
+        ? { ...transfer, status: "approved" as const, dispatcherEmployeeId: undefined }
+        : transfer),
+    };
+    expect(dispatchInventoryPortfolioTransfer(replayed, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH-RETRY",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
   });
 
   it("does not allow returns before receipt or returns beyond the originally accepted quantity", () => {
