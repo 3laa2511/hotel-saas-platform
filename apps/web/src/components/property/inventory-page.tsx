@@ -353,6 +353,16 @@ export function InventoryPage() {
     setNotice(ar ? (decision === "approve" ? "تم اعتماد التحويل؛ لم يتم خصم المخزون بعد." : "تم رفض التحويل مع حفظ السبب.") : (decision === "approve" ? "Transfer approved; stock has not been dispatched yet." : "Transfer rejected with the reason recorded."));
   };
 
+  const selectReceiveTransfer = (transferId: string) => {
+    if (receiveTransferId !== transferId) {
+      setReceiveTransferId(transferId);
+      setReceiveAccepted("0");
+      setReceiveDamaged("0");
+      setReceiveMissing("0");
+      setReceiveDiscrepancyReason("");
+    }
+  };
+
   const dispatchTransfer = (transferId: string) => {
     if (!manager || !actor) {
       setNotice(ar ? "يلزم موظف مخزن نشط ومصرح له للإرسال." : "An active authorized store employee is required to dispatch.");
@@ -373,7 +383,7 @@ export function InventoryPage() {
       return;
     }
     setStored({ propertyId, state: result.state });
-    setReceiveTransferId(result.transfer.id);
+    selectReceiveTransfer(result.transfer.id);
     setNotice(ar ? "تم إرسال التحويل وخصم الكمية من المتاح في المصدر. الكمية الآن في حالة «بالطريق»." : "Transfer dispatched; source availability reduced and quantity is now tracked in transit.");
   };
 
@@ -767,12 +777,12 @@ export function InventoryPage() {
                 {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="mt-3 rounded-lg bg-muted/40 p-3">
                   <p className="mb-2 text-sm font-medium">{ar ? "تسجيل استلام / فروق" : "Record receipt / discrepancies"}</p>
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <Field label={ar ? "مقبول" : "Accepted"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveAccepted : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveAccepted(event.target.value); }} /></Field>
-                    <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveDamaged : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDamaged(event.target.value); }} /></Field>
-                    <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveMissing : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveMissing(event.target.value); }} /></Field>
+                    <Field label={ar ? "مقبول" : "Accepted"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveAccepted : "0"} onFocus={() => selectReceiveTransfer(transfer.id)} onChange={(event) => { selectReceiveTransfer(transfer.id); setReceiveAccepted(event.target.value); }} /></Field>
+                    <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveDamaged : "0"} onFocus={() => selectReceiveTransfer(transfer.id)} onChange={(event) => { selectReceiveTransfer(transfer.id); setReceiveDamaged(event.target.value); }} /></Field>
+                    <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveMissing : "0"} onFocus={() => selectReceiveTransfer(transfer.id)} onChange={(event) => { selectReceiveTransfer(transfer.id); setReceiveMissing(event.target.value); }} /></Field>
                   </div>
                   <Field label={ar ? "سبب التلف أو الفقد (إلزامي عند وجود فروق)" : "Reason for damage or loss (required when applicable)"}>
-                    <Input value={receiveTransferId === transfer.id ? receiveDiscrepancyReason : ""} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDiscrepancyReason(event.target.value); }} placeholder={ar ? "اكتب وصف الفرق..." : "Describe the discrepancy..."} />
+                    <Input value={receiveTransferId === transfer.id ? receiveDiscrepancyReason : ""} onFocus={() => selectReceiveTransfer(transfer.id)} onChange={(event) => { selectReceiveTransfer(transfer.id); setReceiveDiscrepancyReason(event.target.value); }} placeholder={ar ? "اكتب وصف الفرق..." : "Describe the discrepancy..."} />
                   </Field>
                   <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => receiveTransfer(transfer.id)} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
                 </div>}
