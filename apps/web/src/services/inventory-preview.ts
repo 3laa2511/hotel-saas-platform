@@ -56,6 +56,15 @@ export type DepartmentIssueStatus = "pending_approval" | "approved" | "rejected"
 
 export type InventoryTransferStatus = "pending_approval" | "approved" | "rejected" | "in_transit" | "partially_received" | "completed" | "completed_with_discrepancy";
 
+export interface InventoryTransferDiscrepancy {
+  id: string;
+  receiverEmployeeId: string;
+  occurredAt: string;
+  damagedQuantity: number;
+  missingQuantity: number;
+  reason: string;
+}
+
 export interface InventoryTransfer {
   id: string;
   propertyId: string;
@@ -83,6 +92,7 @@ export interface InventoryTransfer {
   receivedAt?: string;
   dispatchMovementId?: string;
   receiptMovementIds: string[];
+  discrepancyRecords?: InventoryTransferDiscrepancy[];
 }
 
 export interface DepartmentIssueRequest {
@@ -860,7 +870,7 @@ export function receiveInventoryTransfer(
   input: {
     transferId: string; receiverEmployeeId: string;
     acceptedQuantity: number; damagedQuantity?: number; missingQuantity?: number;
-    receivedAt?: string;
+    discrepancyReason?: string; receivedAt?: string;
   },
 ): InventoryTransferResult {
   if (!input.receiverEmployeeId.trim()) return { ok: false, error: "missing_actor" };
@@ -881,6 +891,9 @@ export function receiveInventoryTransfer(
   if (![accepted, damaged, missing].every((value) => Number.isFinite(value) && value >= 0)
     || accepted + damaged + missing <= 0
     || accepted + damaged + missing > 1_000_000_000) return { ok: false, error: "invalid_receipt" };
+  const hasDiscrepancy = damaged > 0 || missing > 0;
+  const discrepancyReason = input.discrepancyReason?.trim() ?? "";
+  if (hasDiscrepancy && !discrepancyReason) return { ok: false, error: "missing_discrepancy_reason" };
   const item = state.items.find((candidate) => candidate.id === transfer.itemId);
   const destination = state.locations.find((candidate) => candidate.id === transfer.destinationLocationId);
   if (!item || !destination) return { ok: false, error: !item ? "unknown_item" : "unknown_location" };
@@ -953,6 +966,11 @@ export function receiveInventoryTransfer(
     receiverEmployeeId: input.receiverEmployeeId.trim(),
     receivedAt: input.receivedAt ?? new Date().toISOString(),
     receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
+    discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
+      id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
+      receiverEmployeeId: input.receiverEmployeeId.trim(), occurredAt: input.receivedAt ?? new Date().toISOString(),
+      damagedQuantity: damagedBase, missingQuantity: missingBase, reason: discrepancyReason,
+    }] : (transfer.discrepancyRecords ?? []),
   };
   return {
     ok: true,
