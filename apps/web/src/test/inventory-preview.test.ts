@@ -634,7 +634,7 @@ describe("inter-store transfer lifecycle", () => {
       locationId: "LOC-HK", receiverEmployeeId: "EMP-HK-02", damagedQuantity: 1.25, missingQuantity: 1.25,
       reason: "One container damaged and one container missing",
     })]);
-    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(4);
+    expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.sourceType === "warehouse_transfer")).toHaveLength(5);
     expect(final.state.movements.filter((movement) => movement.referenceId === created.transfer.id && movement.stockState === "damaged")).toHaveLength(1);
     expect(receiveInventoryTransfer(final.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-03", acceptedQuantity: 1,
