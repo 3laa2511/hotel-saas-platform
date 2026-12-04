@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowLeftRight, Boxes, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -55,8 +55,6 @@ export function CentralInventoryPage({
   };
   const itemName = (node: InventoryNetworkNode, sku: string) =>
     node.inventory.items.find((item) => item.sku === sku)?.name[ar ? "ar" : "en"] ?? sku;
-  const locationName = (node: InventoryNetworkNode, id: string) =>
-    node.inventory.locations.find((location) => location.id === id)?.name[ar ? "ar" : "en"] ?? id;
   const totalLines = nodes.reduce((sum, node) => sum + node.inventory.balances.length, 0);
   const inTransit = portfolio.transfers.reduce((sum, transfer) => sum + transfer.inTransitQuantity, 0);
   const pending = portfolio.transfers.filter((transfer) => transfer.status === "pending_approval").length;
@@ -224,6 +222,6 @@ function Metric({ icon: Icon, label, value }: { icon: typeof Warehouse; label: s
 function Stock({ label, value }: { label: string; value: number }) {
   return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value.toLocaleString()}</p></div>;
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span>{children}</label>;
 }
