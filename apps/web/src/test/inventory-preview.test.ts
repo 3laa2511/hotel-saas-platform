@@ -596,6 +596,18 @@ describe("inter-store transfer lifecycle", () => {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-STALE",
       acceptedQuantity: 1,
     })).toMatchObject({ ok: false, error: "invalid_status" });
+    const missingOnly = receiveInventoryTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-MISSING",
+      acceptedQuantity: 0, missingQuantity: 1, discrepancyReason: "Missing sealed container",
+    });
+    expect(missingOnly.ok).toBe(true);
+    if (!missingOnly.ok) return;
+    expect(missingOnly.state.movements[0]).toMatchObject({ type: "transfer_discrepancy", baseQuantity: 0, quantity: 1 });
+    const staleMissingSnapshot = { ...dispatched.state, movements: missingOnly.state.movements };
+    expect(receiveInventoryTransfer(staleMissingSnapshot, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-RETRY",
+      acceptedQuantity: 0, missingQuantity: 1, discrepancyReason: "Missing sealed container",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
     const destinationAfterPartial = partial.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
     expect(destinationAfterPartial.onHand).toBe(17);
     expect(receiveInventoryTransfer(partial.state, {
@@ -1088,6 +1100,22 @@ describe("company central and inter-property inventory transfers", () => {
     expect(receiveInventoryPortfolioTransfer(dispatched.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE", acceptedQuantity: 6,
     })).toMatchObject({ ok: false, error: "receipt_exceeds_transit" });
+    const missingOnly = receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-MISSING",
+      acceptedQuantity: 0, missingQuantity: 1, discrepancyReason: "Missing carton",
+    });
+    expect(missingOnly.ok).toBe(true);
+    if (!missingOnly.ok) return;
+    const destination = missingOnly.state.nodes.find((node) => node.id === created.transfer.destinationNodeId)!;
+    expect(destination.inventory.movements[0]).toMatchObject({ type: "transfer_discrepancy", baseQuantity: 0, quantity: 1 });
+    const staleMissingSnapshot = {
+      ...dispatched.state,
+      nodes: dispatched.state.nodes.map((node) => node.id === destination.id ? { ...node, inventory: destination.inventory } : node),
+    };
+    expect(receiveInventoryPortfolioTransfer(staleMissingSnapshot, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-MISSING-RETRY",
+      acceptedQuantity: 0, missingQuantity: 1, discrepancyReason: "Missing carton",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
   });
 });
 
