@@ -10,6 +10,14 @@ import {
 } from "@/fixtures/reservation-simulation";
 
 describe("reservation availability simulation", () => {
+  it("derives booking calendar dates from the property's timezone and offsets calendar days safely", () => {
+    const instant = new Date("2026-12-04T23:30:00.000Z");
+    expect(getPropertyLocalDate(instant, "Asia/Riyadh")).toBe("2026-12-05");
+    expect(getPropertyLocalDate(instant, "America/Los_Angeles")).toBe("2026-12-04");
+    expect(getPropertyLocalDate(instant, "Asia/Riyadh", 1)).toBe("2026-12-06");
+    expect(getPropertyLocalDate(new Date("2026-12-31T12:00:00.000Z"), "UTC", 1)).toBe("2027-01-01");
+  });
+
   it("counts nights using arrival-inclusive and departure-exclusive dates", () => {
     expect(countNights("2026-12-01", "2026-12-04")).toBe(3);
     expect(countNights("2026-12-01", "2026-12-01")).toBe(0);
