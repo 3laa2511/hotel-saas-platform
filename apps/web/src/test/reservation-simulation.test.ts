@@ -7,7 +7,8 @@ import {
   SAMPLE_NIGHTLY_RATES,
   SAMPLE_STAY_RESTRICTIONS,
   validatePayerDetails,
-} from "@/fixtures/reservation-simulation";\nimport { getPropertyLocalDate } from "@/services/reservation-booking";
+} from "@/fixtures/reservation-simulation";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
 
 describe("reservation availability simulation", () => {
   it("derives booking calendar dates from the property's timezone and offsets calendar days safely", () => {
