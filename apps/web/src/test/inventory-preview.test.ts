@@ -32,10 +32,10 @@ describe("inventory preview ledger", () => {
     });
     expect(reversedReceipt.ok).toBe(true);
     if (!reversedReceipt.ok) return;
-    expect(reversedReceipt.movement).toMatchObject({
-      type: "reversal", reversalOfMovementId: receipt.movement.id,
-      referenceId: receipt.movement.id, adjustmentDelta: -5,
-    });
+    expect(reversedReceipt.movement.type).toBe("reversal");
+    expect(reversedReceipt.movement.reversalOfMovementId).toBe(receipt.movement.id);
+    expect(reversedReceipt.movement.referenceId).toBe(receipt.movement.id);
+    expect(reversedReceipt.movement.adjustmentDelta).toBe(-5);
     expect(reversedReceipt.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === "LOC-MAIN")?.onHand).toBe(48);
     expect(reversedReceipt.state.movements).toHaveLength(2);
     expect(reverseInventoryMovement(reversedReceipt.state, {
