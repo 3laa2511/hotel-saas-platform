@@ -15,6 +15,7 @@ import {
   receiveInventoryPortfolioTransfer,
   availableQuantity,
   getRemainingInventoryPortfolioReturnQuantity,
+  getInventoryPortfolioInTransitQuantity,
   canApproveInventoryPortfolioTransfer,
   type InventoryPortfolioState,
   type InventoryNetworkNode,
@@ -131,7 +132,7 @@ export function CentralInventoryPage({
     commitResult(result, ar ? "تم تسجيل الاستلام وتحديث رصيد الوجهة والفروق." : "Receipt recorded; destination stock and discrepancies updated.");
     if (result.ok) {
       setReceiveId("");
-      setAccepted(String(Math.max(0, transfer.inTransitQuantity - acceptedValue - damagedValue - missingValue)));
+      setAccepted(String(getInventoryPortfolioInTransitQuantity(result.transfer)));
       setDamaged("0");
       setMissing("0");
     }
@@ -168,11 +169,12 @@ export function CentralInventoryPage({
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">
         {ar ? "بيانات توضيحية محلية مستقلة عن الأرصدة التشغيلية. لا توجد مزامنة أو حفظ على الخادم، ولا قيود محاسبية أو تقييم مخزون. يلزم تبديل هوية الموظف بين مراحل الاعتماد والإرسال والاستلام." : "Illustrative local data, separate from operational balances. Nothing is persisted or synchronized; no accounting postings or valuation are performed. Switch employee identity between approval, dispatch, and receipt stages."}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Metric icon={Warehouse} label={ar ? "مخازن الشبكة" : "Network warehouses"} value={nodes.length} />
         <Metric icon={Boxes} label={ar ? "سطور الأرصدة" : "Balance lines"} value={totalLines} />
         <Metric icon={ArrowLeftRight} label={ar ? "تحويلات قيد النقل" : "Transfers in transit"} value={inTransitTransfers} />
         <Metric icon={ArrowDownToLine} label={ar ? "طلبات تنتظر الاعتماد" : "Awaiting approval"} value={pending} />
+        <Metric icon={ArrowLeftRight} label={ar ? "تحويلات بها فروق" : "Transfers with discrepancies"} value={discrepancies} />
       </div>
       <section className="space-y-3">
         <h2 className="font-semibold">{ar ? "أرصدة الشبكة حسب المخزن" : "Network balances by warehouse"}</h2>
@@ -222,7 +224,7 @@ export function CentralInventoryPage({
             {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "رفض" : "Reject"}</Button>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}{actorEmployeeId === transfer.requesterEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "لا يمكن لمقدم الطلب اعتماد طلبه أو رفضه." : "The requester cannot approve or reject their own transfer."}</p>}</>}
             {transfer.status === "approved" && <><Button size="sm" onClick={() => dispatch(transfer.id)} disabled={!actorEmployeeId || actorEmployeeId === transfer.approverEmployeeId}>{ar ? "تأكيد الإرسال" : "Confirm dispatch"}</Button>{actorEmployeeId && actorEmployeeId === transfer.approverEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "يجب أن يكون مسؤول الإرسال موظفًا مختلفًا عن المعتمد." : "The dispatcher must be a different employee from the approver."}</p>}</>}
             {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="grid w-full gap-2 sm:grid-cols-4">
-              <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(Math.max(0, transfer.inTransitQuantity))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
+              <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(getInventoryPortfolioInTransitQuantity(transfer))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
               <Field label={ar ? `تالف (${transfer.unit})` : `Damaged (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => { setReceiveId(transfer.id); setDamaged(event.target.value); }} /></Field>
               <Field label={ar ? `مفقود (${transfer.unit})` : `Missing (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => { setReceiveId(transfer.id); setMissing(event.target.value); }} /></Field>
               <div className="flex items-end"><Button size="sm" onClick={() => receive(transfer)} disabled={!actorEmployeeId || actorEmployeeId === transfer.dispatcherEmployeeId} className="w-full">{ar ? "تسجيل الاستلام" : "Record receipt"}</Button>{actorEmployeeId && actorEmployeeId === transfer.dispatcherEmployeeId && <p className="sm:col-span-4 text-xs text-muted-foreground">{ar ? "يجب أن يكون المستلم موظفًا مختلفًا عن مسؤول الإرسال." : "The receiver must be a different employee from the dispatcher."}</p>}</div>
