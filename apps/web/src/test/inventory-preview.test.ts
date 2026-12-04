@@ -405,6 +405,10 @@ describe("departmental issue request lifecycle", () => {
       type: "issue", referenceId: created.request.id,
       actorEmployeeId: "EMP-STORE-01", quantity: 2, unit: "can-5l", baseQuantity: 10,
     });
+    const staleApprovedSnapshot = { ...approved.state, movements: fulfilled.state.movements };
+    expect(fulfillDepartmentIssueRequest(staleApprovedSnapshot, {
+      requestId: created.request.id, issuerEmployeeId: "EMP-STORE-STALE",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
     expect(fulfillDepartmentIssueRequest(fulfilled.state, {
       requestId: created.request.id, issuerEmployeeId: "EMP-STORE-02",
     })).toMatchObject({ ok: false, error: "invalid_status" });
