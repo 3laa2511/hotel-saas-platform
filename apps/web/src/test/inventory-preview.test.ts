@@ -504,6 +504,24 @@ describe("inter-store transfer lifecycle", () => {
     expect(approved.transfer).toMatchObject({ status: "approved", approverEmployeeId: "EMP-MGR-01" });
   });
 
+  it("requires and preserves a reason when a property transfer is rejected", () => {
+    const created = createInventoryTransfer(createInventoryPreview(propertyId), transferInput);
+    if (!created.ok) throw new Error("Transfer creation failed");
+    expect(reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "reject",
+    })).toMatchObject({ ok: false, error: "missing_review_reason" });
+    const rejected = reviewInventoryTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-MGR-01",
+      actorRole: "inventoryManager", decision: "reject", note: "Destination location is not ready",
+    });
+    expect(rejected).toMatchObject({
+      ok: true,
+      transfer: { status: "rejected", reviewNote: "Destination location is not ready" },
+    });
+    if (rejected.ok) expect(rejected.state.movements).toHaveLength(0);
+  });
+
   it("deducts source stock only at dispatch and keeps dispatched units in transit until receipt", () => {
     const created = createInventoryTransfer(createInventoryPreview(propertyId), transferInput);
     expect(created.ok).toBe(true);
@@ -853,6 +871,24 @@ describe("company central and inter-property inventory transfers", () => {
     requesterEmployeeId: "EMP-CENTRAL-REQ", purpose: "Replenish property stock",
     createdAt: "2026-12-04T08:00:00.000Z",
   };
+
+  it("requires and preserves a reason when a central transfer is rejected", () => {
+    const created = createInventoryPortfolioTransfer(makePortfolio(), transferInput);
+    if (!created.ok) throw new Error("Transfer creation failed");
+    expect(reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-CENTRAL-APP",
+      actorRole: "companyOwner", decision: "reject",
+    })).toMatchObject({ ok: false, error: "missing_review_reason" });
+    const rejected = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-CENTRAL-APP",
+      actorRole: "companyOwner", decision: "reject", note: "Source stock requires recount",
+    });
+    expect(rejected).toMatchObject({
+      ok: true,
+      transfer: { status: "rejected", reviewNote: "Source stock requires recount" },
+    });
+    if (rejected.ok) expect(rejected.state.nodes.flatMap((node) => node.inventory.movements)).toHaveLength(0);
+  });
 
   it("creates a company-scoped transfer request without changing either warehouse balance", () => {
     const state = makePortfolio();
