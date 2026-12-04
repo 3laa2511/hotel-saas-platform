@@ -99,6 +99,7 @@ export function InventoryPage() {
     pendingAdjustment: state.stockCounts.filter((count) => count.status === "approved" && count.variance !== 0).length,
     adjusted: state.stockCounts.filter((count) => count.status === "adjusted").length,
     rejected: state.stockCounts.filter((count) => count.status === "rejected").length,
+    stale: state.stockCounts.filter((count) => count.status === "stale").length,
   };
   const varianceRegister = [...state.stockCounts]
     .filter((count) => count.variance !== 0)
@@ -803,6 +804,7 @@ export function InventoryPage() {
               <Metric icon={ArrowUpFromLine} label={ar ? "فروق بانتظار التسوية" : "Approved · pending posting"} value={stockCountMetrics.pendingAdjustment} />
               <Metric icon={Package} label={ar ? "تمت تسويتها" : "Adjusted"} value={stockCountMetrics.adjusted} />
               <Metric icon={Boxes} label={ar ? "مرفوضة" : "Rejected"} value={stockCountMetrics.rejected} />
+               <Metric icon={AlertTriangle} label={ar ? "تحتاج إعادة عد" : "Stale · recount"} value={stockCountMetrics.stale} />
             </div>
             <section className="rounded-lg border p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -823,7 +825,7 @@ export function InventoryPage() {
                         <div className="flex flex-col justify-center">
                           <span className="text-xs text-muted-foreground">{ar ? "فرق" : "Variance"}</span>
                           <strong dir="ltr" className={count.variance < 0 ? "text-destructive" : "text-foreground"}>{count.variance > 0 ? "+" : ""}{count.variance} {count.unit}</strong>
-                          <span className="text-xs text-muted-foreground">{count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "approved" ? (ar ? "بانتظار التسوية" : "Pending posting") : count.status === "adjusted" ? (ar ? "تمت التسوية" : "Adjusted") : (ar ? "مرفوض" : "Rejected")}</span>
+                          <span className="text-xs text-muted-foreground">{count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "approved" ? (ar ? "بانتظار التسوية" : "Pending posting") : count.status === "adjusted" ? (ar ? "تمت التسوية" : "Adjusted") : count.status === "stale" ? (ar ? "متقادم" : "Stale") : (ar ? "مرفوض" : "Rejected")}</span>
                         </div>
                       </div>
                     ))}
