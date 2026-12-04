@@ -902,7 +902,7 @@ export type InventoryStockCountError =
   | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
   | "unknown_location" | "scope_mismatch" | "invalid_unit" | "invalid_conversion"
   | "missing_balance" | "count_not_found" | "invalid_status" | "self_review" | "invalid_recount_reference"
-  | "unauthorized_reviewer" | "insufficient_stock";
+  | "unauthorized_reviewer" | "insufficient_stock" | "stale_snapshot";
 export type InventoryStockCountResult =
   | { ok: true; state: InventoryPreviewState; count: InventoryStockCount }
   | { ok: false; error: InventoryStockCountError };
@@ -986,6 +986,7 @@ export function postApprovedInventoryStockCountAdjustment(
   const balanceIndex = state.balances.findIndex((candidate) => candidate.itemId === count.itemId && candidate.locationId === count.locationId);
   const balance = state.balances[balanceIndex];
   if (!balance) return { ok: false, error: "missing_balance" };
+  if (Math.abs(balance.onHand - count.expectedQuantity) > 0.000001) return { ok: false, error: "stale_snapshot" };
   const nextOnHand = Math.round((balance.onHand + count.variance) * 1000) / 1000;
   if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
   const adjustedAt = input.adjustedAt ?? new Date().toISOString();
