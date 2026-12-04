@@ -24,3 +24,11 @@ The save action is only enabled for a current reviewed draft. Any change to the 
 This creates a local preview draft only. It does not create separate room reservations, guest folios, inventory holds, charges, deposits, or payments; drafts are not persisted across sessions or synchronized across staff. The backend must later own durable group and per-room reservation records, transactionally reserve inventory, create linked folios, enforce permissions, and maintain audit history.
 
 Decision coverage remains partial; do not count the group reservation decision complete based on this preview.
+
+## Validation
+
+CI run `47436785248` passed for the implementation and tests:
+- Lint
+- TypeScript
+- Unit tests
+- Production build
