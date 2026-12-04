@@ -174,12 +174,41 @@ export function canMoveStayRoom(input: {
   toRoomTypeId?: string | undefined;
   /** When supplied, prevent moving a room that is no longer occupied by this in-house stay. */
   fromRoomOccupancy?: StayRoomState["occupancy"];
+  /** Inventory-backed callers pass match counts so duplicate physical IDs fail closed. */
+  fromRoomMatchCount?: number;
+  toRoomMatchCount?: number;
+  toRoomCapacity?: number;
+  guestCount?: number;
+  toRoomOccupancy?: StayRoomState["occupancy"];
+  toRoomHousekeeping?: StayRoomState["housekeeping"];
+  toRoomMaintenance?: StayRoomState["maintenance"];
+  toRoomInventory?: StayRoomState["inventory"];
+  toRoomReleaseBlocked?: boolean;
 }): boolean {
+  const hasTargetReadiness = input.toRoomCapacity !== undefined
+    || input.guestCount !== undefined
+    || input.toRoomOccupancy !== undefined
+    || input.toRoomHousekeeping !== undefined
+    || input.toRoomMaintenance !== undefined
+    || input.toRoomInventory !== undefined
+    || input.toRoomReleaseBlocked !== undefined;
+  const targetReady = !hasTargetReadiness || (
+    Number.isSafeInteger(input.toRoomCapacity) && Number.isSafeInteger(input.guestCount)
+    && input.toRoomCapacity! >= input.guestCount!
+    && input.toRoomOccupancy === "vacant"
+    && input.toRoomHousekeeping === "clean"
+    && input.toRoomMaintenance === "clear"
+    && input.toRoomInventory === "active"
+    && input.toRoomReleaseBlocked !== true
+  );
   return Boolean(input.fromRoomId && input.toRoomId
     && input.fromRoomId !== input.toRoomId
     && input.assignedRoomIds.includes(input.fromRoomId)
     && !input.assignedRoomIds.includes(input.toRoomId)
     && (input.fromRoomOccupancy === undefined || input.fromRoomOccupancy === "occupied")
+    && (input.fromRoomMatchCount === undefined || input.fromRoomMatchCount === 1)
+    && (input.toRoomMatchCount === undefined || input.toRoomMatchCount === 1)
+    && targetReady
     && (!input.fromRoomTypeId || !input.toRoomTypeId || input.fromRoomTypeId === input.toRoomTypeId));
 }
 /**
