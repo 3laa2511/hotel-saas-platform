@@ -776,7 +776,7 @@ export function InventoryPage() {
                   </Field>
                   <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => receiveTransfer(transfer.id)} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
                 </div>}
-                {transfer.discrepancyRecords?.map((record) => <p key={record.id} className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-muted-foreground">{ar ? `فرق مسجل بواسطة ${record.receiverEmployeeId}: تلف ${record.damagedQuantity}، مفقود ${record.missingQuantity} — ${record.reason}` : `Discrepancy by ${record.receiverEmployeeId}: damaged ${record.damagedQuantity}, missing ${record.missingQuantity} — ${record.reason}`}</p>)}
+                {transfer.discrepancyRecords?.map((record) => <p key={record.id} className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-muted-foreground">{ar ? `فرق مسجل في ${locationName(record.locationId)} بواسطة ${record.receiverEmployeeId}: تلف ${record.damagedQuantity}، مفقود ${record.missingQuantity} — ${record.reason}` : `Discrepancy at ${locationName(record.locationId)} by ${record.receiverEmployeeId}: damaged ${record.damagedQuantity}, missing ${record.missingQuantity} — ${record.reason}`}</p>)}
                 {transfer.dispatchMovementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "حركة الإرسال: " : "Dispatch movement: "}{transfer.dispatchMovementId} · {ar ? "حركات الاستلام: " : "Receipt movements: "}{transfer.receiptMovementIds.join(", ") || "—"}</p>}
               </article>;
             })}
