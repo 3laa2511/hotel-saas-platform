@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, ClipboardList, MessageCircle, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,20 @@ export function GuestComplaintsPanel({ ar, previewRole, propertyId, cases, setCa
   const [newSeverity, setNewSeverity] = useState<ComplaintSeverity>("moderate");
   const propertyCases = cases.filter((item) => item.propertyId === propertyId);
   const selected = propertyCases.find((item) => item.id === selectedId) ?? propertyCases[0];
+  useEffect(() => {
+    setSelectedId(propertyCases[0]?.id ?? "");
+    setEvidence("");
+    setReason("");
+    setRecoveryAction("apology");
+    setRecoveryReason("");
+    setInternalNote("");
+    setNotice("");
+    setShowCreate(false);
+    setNewSummary("");
+    setNewDescription("");
+    setNewCategory("Room condition");
+    setNewSeverity("moderate");
+  }, [propertyId]);
   const manager = ["propertyManager", "guestRelationsManager", "companyOwner", "headOfficeAdmin"].includes(previewRole);
   const update = (id: string, patch: Partial<GuestComplaint>, action: string, visibility: "internal" | "guest" = "internal") => setCases((items) => items.map((item) => item.id === id && item.propertyId === propertyId ? { ...item, ...patch, events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }), actor: previewRole, action, visibility }] } : item));
   const createComplaint = () => {
