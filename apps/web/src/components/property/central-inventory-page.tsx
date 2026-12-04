@@ -28,7 +28,7 @@ export function CentralInventoryPage({
   actorRole,
 }: {
   properties: Property[];
-  actorEmployeeId?: string;
+  actorEmployeeId: string | undefined;
   actorRole: string;
 }) {
   const { locale } = usePreferences();
