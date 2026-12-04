@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ClipboardList, FileCheck2, PackageCheck, Truck, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
@@ -9,8 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import {
-  addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
-  createProcurementRfq, issueProcurementOrder, receiveProcurementOrder,
+  addProcurementQuote, addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
+  issueProcurementOrder, receiveProcurementOrder,
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
   selectProcurementQuote, type ProcurementState,
 } from "@/services/procurement-preview";
@@ -106,9 +106,7 @@ export function ProcurementPage() {
   const addQuote = () => {
     const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
     if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
-    const existing = state.rfqs.find((item) => item.requisitionId === request.id);
-    if (existing) return setNotice(ar ? "تم إنشاء طلب عروض لهذا الطلب بالفعل." : "An RFQ already exists for this requisition.");
-    commit(createProcurementRfq(state, { requisitionId: request.id, quotes: [{ supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: requiredBy, conditions: "" }] }), ar ? "تم تسجيل العرض في طلب عروض الأسعار." : "Quotation recorded in the RFQ.");
+    commit(addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: requiredBy, conditions: "" } }), ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
   };
   const chooseQuote = (rfqId: string, supplierId: string) => {
     commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
@@ -175,5 +173,5 @@ export function ProcurementPage() {
   </main>;
 }
 function Metric({ icon: Icon, label, value }: { icon: typeof ClipboardList; label: string; value: number }) { return <div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-muted-foreground"><Icon className="size-4" /><span className="text-xs">{label}</span></div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>; }
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{label}</span>{children}</label>; }
-function Records({ children, empty }: { children: React.ReactNode; empty: string }) { return <div className="space-y-2">{children ?? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{empty}</p>}</div>; }
+function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{label}</span>{children}</label>; }
+function Records({ children, empty }: { children: ReactNode; empty: string }) { const hasRecords = Array.isArray(children) ? children.length > 0 : Boolean(children); return <div className="space-y-2">{hasRecords ? children : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{empty}</p>}</div>; }
