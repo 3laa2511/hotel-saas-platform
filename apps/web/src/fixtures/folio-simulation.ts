@@ -91,7 +91,9 @@ export function validatePaymentPreview(input: {
   return null;
 }
 export function canVerifyTransfer(payment: FolioPayment): boolean {
-  return payment.status === "pending_verification" && Boolean(payment.reference?.trim());
+  return (payment.method === "bank_transfer" || payment.method === "instapay_wallet")
+    && payment.status === "pending_verification"
+    && Boolean(payment.reference?.trim());
 }
 
 export function getSampleFoliosForProperty(propertyId: string): FolioRecord[] {
