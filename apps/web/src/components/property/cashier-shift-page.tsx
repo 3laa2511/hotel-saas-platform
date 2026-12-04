@@ -23,7 +23,7 @@ export function CashierShiftPage() {
   const minorUnitExponent = currencyMetadata?.minorUnitExponent ?? 2;
   const defaultMoney = (major: number) => major.toFixed(minorUnitExponent);
   const [opening, setOpening] = useState(defaultMoney(1000));
-  const [counted, setCounted] = useState(defaultMoney(6500));
+  const [counted, setCounted] = useState(defaultMoney(1000));
   const [dropAmount, setDropAmount] = useState("");
   const [dropNote, setDropNote] = useState("");
   const [payoutAmount, setPayoutAmount] = useState("");
@@ -42,7 +42,7 @@ export function CashierShiftPage() {
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
   useEffect(() => {
     setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setCashDrops([]); setCashPayouts([]);
-    setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(""); setDropNote("");
+    setOpening(defaultMoney(1000)); setCounted(defaultMoney(1000)); setDropAmount(""); setDropNote("");
     setPayoutAmount(""); setPayoutReason(""); setVarianceReason(""); setHandoverNote("");
     setNotice(null);
   }, [propertyId, currency]);
@@ -102,7 +102,7 @@ export function CashierShiftPage() {
   }
   function startNextShift() {
     if (!canOperateShift) return;
-    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
+    setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(1000));
     setDropAmount(""); setDropNote(""); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
     setNotice(ar ? "تم تجهيز معاينة وردية جديدة." : "A new preview shift is ready.");
@@ -114,7 +114,7 @@ export function CashierShiftPage() {
       <Summary icon={Wallet} label={ar ? "الرصيد الافتتاحي" : "Opening float"} value={money(totals.openingFloatPiasters)} />
       <Summary icon={Banknote} label={ar ? "مقبوضات نقدية" : "Cash receipts"} value={money(totals.cashReceiptsPiasters)} />
       <Summary icon={ArrowDownToLine} label={ar ? "توريدات الخزنة" : "Safe deposits"} value={money(totals.cashDropsPiasters)} />
-      <Summary icon={ArrowUpFromLine} label={ar ? "مصروفات نقدية" : "Cash payouts"} value={money(totals.cashPayoutsPiasters + totals.cashRefundsPiasters)} />
+      <Summary icon={ArrowUpFromLine} label={ar ? "مصروفات واستردادات نقدية" : "Cash payouts & refunds"} value={money(totals.cashPayoutsPiasters + totals.cashRefundsPiasters)} />
       <Summary icon={ClipboardCheck} label={ar ? "النقدية المتوقعة" : "Expected drawer cash"} value={money(totals.expectedClosingCashPiasters)} />
     </section>
     <section className="grid gap-5 lg:grid-cols-2">
