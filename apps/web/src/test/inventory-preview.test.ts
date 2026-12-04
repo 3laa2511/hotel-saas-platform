@@ -21,6 +21,7 @@ describe("inventory preview ledger", () => {
 
   it("reverses eligible ledger movements with a linked compensating entry and blocks duplicate or unsafe reversals", () => {
     const state = createInventoryPreview(propertyId);
+    expect(postInventoryMovement(state, { ...valid, type: "reversal" })).toMatchObject({ ok: false, error: "movement_not_reversible" });
     const receipt = postInventoryMovement(state, {
       ...valid, type: "receipt", quantity: 5, locationId: "LOC-MAIN",
     });
