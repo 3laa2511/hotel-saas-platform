@@ -1,0 +1,179 @@
+import { useMemo, useState } from "react";
+import { ClipboardList, FileCheck2, PackageCheck, Truck, Users } from "lucide-react";
+import { PageHeader } from "@/components/common/page-header";
+import { PermissionDenied } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+import {
+  addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
+  createProcurementRfq, issueProcurementOrder, receiveProcurementOrder,
+  recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
+  selectProcurementQuote, type ProcurementState,
+} from "@/services/procurement-preview";
+
+const APPROVER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
+const PROCUREMENT_ROLES = [...APPROVER_ROLES, "financeDirector", "hrManager", "foodBeverageManager", "maintenanceManager"];
+
+export function ProcurementPage() {
+  const { locale } = usePreferences();
+  const { propertyId, properties, previewRole, canAccess } = useWorkspace();
+  const ar = locale === "ar";
+  const activePropertyId = propertyId || properties[0]?.id || "company-preview";
+  const [stored, setStored] = useState<{ propertyId: string; state: ProcurementState }>(() => ({ propertyId: activePropertyId, state: createProcurementPreview(activePropertyId) }));
+  const state = stored.propertyId === activePropertyId ? stored.state : createProcurementPreview(activePropertyId);
+  const [department, setDepartment] = useState("Housekeeping");
+  const [description, setDescription] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [unit, setUnit] = useState("piece");
+  const [estimatedCost, setEstimatedCost] = useState("0");
+  const [requiredBy, setRequiredBy] = useState("2026-12-20");
+  const [deliveryLocation, setDeliveryLocation] = useState("");
+  const [justification, setJustification] = useState("");
+  const [supplierName, setSupplierName] = useState("");
+  const [supplierContact, setSupplierContact] = useState("");
+  const [supplierCategory, setSupplierCategory] = useState("");
+  const [supplierCurrency, setSupplierCurrency] = useState("SAR");
+  const [supplierTerms, setSupplierTerms] = useState("Net 30");
+  const [quoteRequisitionId, setQuoteRequisitionId] = useState("");
+  const [quoteSupplierId, setQuoteSupplierId] = useState("");
+  const [quoteCost, setQuoteCost] = useState("0");
+  const [quoteDays, setQuoteDays] = useState("3");
+  const [quoteReason, setQuoteReason] = useState("");
+  const [receiveOrderId, setReceiveOrderId] = useState("");
+  const [receiveQuantity, setReceiveQuantity] = useState("1");
+  const [invoiceOrderId, setInvoiceOrderId] = useState("");
+  const [invoiceReference, setInvoiceReference] = useState("");
+  const [invoiceQuantity, setInvoiceQuantity] = useState("1");
+  const [invoiceTotal, setInvoiceTotal] = useState("0");
+  const [notice, setNotice] = useState("");
+  const manager = APPROVER_ROLES.includes(previewRole);
+  const allowed = canAccess("procurement");
+  const totals = useMemo(() => ({
+    pending: state.requisitions.filter((item) => item.status === "pending_approval").length,
+    orders: state.orders.filter((item) => item.status === "ordered" || item.status === "partially_received").length,
+    suppliers: state.suppliers.filter((item) => item.status === "approved").length,
+    discrepancies: state.invoices.filter((item) => item.status === "discrepancy").length,
+  }), [state]);
+  const commit = (result: { ok: boolean; state?: ProcurementState; error?: string }, success: string) => {
+    if (!result.ok || !result.state) {
+      const messages: Record<string, string> = {
+        missing_fields: ar ? "أكمل الحقول المطلوبة." : "Complete the required fields.",
+        invalid_lines: ar ? "راجع الصنف والكمية والوحدة والتكلفة." : "Check item, quantity, unit and estimated cost.",
+        duplicate_supplier: ar ? "المورد مسجل بالفعل." : "Supplier already exists.",
+        supplier_not_approved: ar ? "المورد غير معتمد." : "Supplier is not approved.",
+        request_not_found: ar ? "السجل المطلوب غير موجود." : "Requested record was not found.",
+        invalid_status: ar ? "العملية غير متاحة في الحالة الحالية." : "Action is not available in the current state.",
+        self_approval: ar ? "لا يمكن لمقدم الطلب اعتماد طلبه." : "A requester cannot approve their own request.",
+        missing_reason: ar ? "سبب الاختيار أو الرفض مطلوب." : "A reason is required.",
+        quote_required: ar ? "اختر عرضًا موجودًا." : "Select an existing quotation.",
+        quote_invalid: ar ? "بيانات العرض غير صالحة أو المورد غير معتمد." : "Quote is invalid or supplier is not approved.",
+        order_not_found: ar ? "أمر الشراء غير موجود." : "Purchase order not found.",
+        invalid_receipt: ar ? "كمية الاستلام غير صالحة." : "Invalid receipt quantity.",
+        receipt_exceeds_order: ar ? "كمية الاستلام تتجاوز الكمية المطلوبة." : "Receipt exceeds ordered quantity.",
+      };
+      setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
+      return;
+    }
+    setStored({ propertyId: activePropertyId, state: result.state });
+    setNotice(success);
+  };
+  const createRequest = () => {
+    const result = createProcurementRequisition(state, {
+      propertyId: activePropertyId, department, requesterId: "PREVIEW-ACTOR",
+      lines: [{ description, quantity: Number(quantity), unit, estimatedUnitCostMinor: Math.round(Number(estimatedCost) * 100) }],
+      requiredBy, deliveryLocation, justification,
+    });
+    commit(result, ar ? "تم إنشاء طلب الشراء وإرساله للمراجعة." : "Requisition created and submitted for review.");
+    if (result.ok) { setDescription(""); setJustification(""); setQuantity("1"); }
+  };
+  const createSupplier = () => {
+    const result = addProcurementSupplier(state, { name: supplierName, contact: supplierContact, categories: supplierCategory.split(",").map((value) => value.trim()).filter(Boolean), currency: supplierCurrency, paymentTerms: supplierTerms });
+    commit(result, ar ? "تم تسجيل المورد بحالة انتظار التأهيل." : "Supplier registered as pending qualification.");
+    if (result.ok) { setSupplierName(""); setSupplierContact(""); setSupplierCategory(""); }
+  };
+  const approveSupplier = (supplierId: string, decision: "approve" | "suspend") => {
+    if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
+    commit(reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision }), ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
+  };
+  const approveRequest = (requisitionId: string, decision: "approve" | "reject") => {
+    if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
+    commit(reviewProcurementRequisition(state, { requisitionId, actorId: "PREVIEW-APPROVER", decision, reason: decision === "reject" ? "مراجعة المعاينة" : "" }), ar ? "تم تحديث حالة الطلب." : "Requisition status updated.");
+  };
+  const addQuote = () => {
+    const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
+    if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
+    const existing = state.rfqs.find((item) => item.requisitionId === request.id);
+    if (existing) return setNotice(ar ? "تم إنشاء طلب عروض لهذا الطلب بالفعل." : "An RFQ already exists for this requisition.");
+    commit(createProcurementRfq(state, { requisitionId: request.id, quotes: [{ supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: requiredBy, conditions: "" }] }), ar ? "تم تسجيل العرض في طلب عروض الأسعار." : "Quotation recorded in the RFQ.");
+  };
+  const chooseQuote = (rfqId: string, supplierId: string) => {
+    commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
+    if (state.rfqs.some((item) => item.id === rfqId)) setQuoteReason("");
+  };
+  const issueOrder = (requisitionId: string) => {
+    if (!manager) return setNotice(ar ? "يلزم دور مخول لإصدار أمر الشراء." : "An authorized role is required to issue a PO.");
+    commit(issueProcurementOrder(state, { requisitionId, actorId: "PREVIEW-PROCUREMENT" }), ar ? "تم إصدار أمر الشراء في المعاينة." : "Purchase order issued in preview.");
+  };
+  const receiveOrder = () => {
+    commit(receiveProcurementOrder(state, { orderId: receiveOrderId, quantity: Number(receiveQuantity) }), ar ? "تم تسجيل الاستلام الجزئي أو الكامل." : "Partial or full receipt recorded.");
+  };
+  const recordInvoice = () => {
+    const result = recordProcurementInvoice(state, { orderId: invoiceOrderId, supplierReference: invoiceReference, invoicedQuantity: Number(invoiceQuantity), invoicedTotalMinor: Math.round(Number(invoiceTotal) * 100) });
+    commit(result, result.ok && result.value.status === "matched" ? (ar ? "الفاتورة متطابقة مبدئيًا وجاهزة لتسليمها للمالية." : "Invoice provisionally matched and ready for finance handoff.") : (ar ? "تم تسجيل الفاتورة مع وجود فرق يحتاج مراجعة المالية." : "Invoice recorded with a discrepancy for finance review."));
+  };
+  if (!allowed || !PROCUREMENT_ROLES.includes(previewRole)) return <div className="panel p-6"><PermissionDenied /></div>;
+
+  return <main className="space-y-5">
+    <PageHeader crumb={ar ? "سلسلة الإمداد" : "Supply chain"} title={ar ? "المشتريات والموردون" : "Procurement & suppliers"} subtitle={ar ? "دورة الطلب والتأهيل والمقارنة وأوامر الشراء والاستلام ومطابقة الفواتير." : "Requisitions, supplier qualification, quotation comparison, purchase orders, receiving and invoice matching."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "هذه بيانات تجريبية محلية لا تحفظ على الخادم ولا تنشئ التزامًا مع مورد أو قيدًا ماليًا. حدود الاعتماد والعملات والضرائب وسياسات الميزانية تظل غير محددة حتى اعتمادها." : "Local demo data only: nothing is persisted, no supplier commitment or accounting entry is created. Approval limits, currencies, taxes and budget policies remain configurable until approved."}</div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Metric icon={ClipboardList} label={ar ? "طلبات تنتظر الاعتماد" : "Pending requisitions"} value={totals.pending} />
+      <Metric icon={Truck} label={ar ? "أوامر مفتوحة" : "Open purchase orders"} value={totals.orders} />
+      <Metric icon={Users} label={ar ? "موردون معتمدون" : "Approved suppliers"} value={totals.suppliers} />
+      <Metric icon={FileCheck2} label={ar ? "فروق فواتير" : "Invoice discrepancies"} value={totals.discrepancies} />
+    </div>
+    {notice && <p role="status" className="rounded-md border p-3 text-sm">{notice}</p>}
+    <Tabs defaultValue="requisitions" className="space-y-4">
+      <TabsList className="h-auto flex-wrap">
+        <TabsTrigger value="requisitions">{ar ? "طلبات الشراء" : "Requisitions"}</TabsTrigger>
+        <TabsTrigger value="suppliers">{ar ? "الموردون" : "Suppliers"}</TabsTrigger>
+        <TabsTrigger value="quotes">{ar ? "عروض الأسعار" : "RFQs & quotes"}</TabsTrigger>
+        <TabsTrigger value="orders">{ar ? "أوامر الشراء والاستلام" : "Orders & receiving"}</TabsTrigger>
+        <TabsTrigger value="invoices">{ar ? "الفواتير" : "Invoices"}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="requisitions" className="space-y-4">
+        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "إنشاء طلب احتياج" : "Create purchase requisition"}</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label={ar ? "القسم" : "Department"}><Input value={department} onChange={(e) => setDepartment(e.target.value)} /></Field>
+            <Field label={ar ? "الصنف أو الخدمة" : "Item or service"}><Input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+            <Field label={ar ? "الكمية" : "Quantity"}><Input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+            <Field label={ar ? "الوحدة" : "Unit"}><Input value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
+            <Field label={ar ? "التكلفة التقديرية للوحدة" : "Estimated unit cost"}><Input inputMode="decimal" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} /></Field>
+            <Field label={ar ? "مطلوب قبل" : "Required by"}><Input type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></Field>
+            <Field label={ar ? "موقع التسليم" : "Delivery location"}><Input value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} /></Field>
+            <Field label={ar ? "مبرر الاحتياج" : "Business justification"}><Input value={justification} onChange={(e) => setJustification(e.target.value)} /></Field>
+          </div><Button onClick={createRequest}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>
+        </section>
+        <Records empty={ar ? "لا توجد طلبات شراء." : "No requisitions yet."}>{state.requisitions.map((item) => <article key={item.id} className="rounded-lg border p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong>{item.id} · {item.lines.map((line) => line.description).join(", ")}</strong><Badge variant="outline">{item.status}</Badge></div><p className="text-sm text-muted-foreground">{item.department} · {item.lines.reduce((sum, line) => sum + line.quantity, 0)} · {item.requiredBy} · {item.deliveryLocation}</p><p className="text-sm">{item.justification}</p>{item.status === "pending_approval" && manager && <div className="flex gap-2"><Button size="sm" onClick={() => approveRequest(item.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => approveRequest(item.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}{item.status === "approved" && <Button size="sm" onClick={() => { setQuoteRequisitionId(item.id); }}>{ar ? "تجهيز RFQ" : "Prepare RFQ"}</Button>}</article>)}</Records>
+      </TabsContent>
+      <TabsContent value="suppliers" className="space-y-4">
+        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل مورد" : "Register supplier"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "الاسم التجاري" : "Business name"}><Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} /></Field><Field label={ar ? "بيانات التواصل" : "Contact details"}><Input value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} /></Field><Field label={ar ? "الفئات (افصل بفاصلة)" : "Categories (comma separated)"}><Input value={supplierCategory} onChange={(e) => setSupplierCategory(e.target.value)} /></Field><Field label={ar ? "العملة" : "Currency"}><Input value={supplierCurrency} onChange={(e) => setSupplierCurrency(e.target.value)} /></Field><Field label={ar ? "شروط الدفع" : "Payment terms"}><Input value={supplierTerms} onChange={(e) => setSupplierTerms(e.target.value)} /></Field></div><Button onClick={createSupplier}>{ar ? "إضافة المورد" : "Add supplier"}</Button></section>
+        <Records empty={ar ? "لا يوجد موردون." : "No suppliers."}>{state.suppliers.map((supplier) => <article key={supplier.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"><div><strong>{supplier.name}</strong><p className="text-sm text-muted-foreground">{supplier.contact} · {supplier.categories.join("، ")} · {supplier.currency} · {supplier.paymentTerms}</p></div><div className="flex items-center gap-2"><Badge variant="outline">{supplier.status}</Badge>{manager && supplier.status === "pending_review" && <Button size="sm" onClick={() => approveSupplier(supplier.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button>}{manager && supplier.status === "approved" && <Button size="sm" variant="outline" onClick={() => approveSupplier(supplier.id, "suspend")}>{ar ? "تعليق" : "Suspend"}</Button>}</div></article>)}</Records>
+      </TabsContent>
+      <TabsContent value="quotes" className="space-y-4">
+        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل عرض مورد" : "Record supplier quotation"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "طلب معتمد" : "Approved requisition"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteRequisitionId} onChange={(e) => setQuoteRequisitionId(e.target.value)}><option value="">{ar ? "اختر الطلب" : "Select requisition"}</option>{state.requisitions.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></Field><Field label={ar ? "المورد المعتمد" : "Approved supplier"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteSupplierId} onChange={(e) => setQuoteSupplierId(e.target.value)}><option value="">{ar ? "اختر المورد" : "Select supplier"}</option>{state.suppliers.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label={ar ? "سعر الوحدة" : "Unit price"}><Input value={quoteCost} onChange={(e) => setQuoteCost(e.target.value)} /></Field><Field label={ar ? "مدة التوريد بالأيام" : "Lead time (days)"}><Input value={quoteDays} onChange={(e) => setQuoteDays(e.target.value)} /></Field></div><Button onClick={addQuote}>{ar ? "تسجيل العرض" : "Record quote"}</Button></section>
+        <Records empty={ar ? "لا توجد طلبات عروض." : "No RFQs yet."}>{state.rfqs.map((rfq) => <article key={rfq.id} className="rounded-lg border p-3 space-y-2"><strong>{rfq.id} · {rfq.requisitionId}</strong>{rfq.quotes.map((quote) => <div key={quote.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{state.suppliers.find((supplier) => supplier.id === quote.supplierId)?.name} · {(quote.unitCostMinor / 100).toFixed(2)} · {quote.deliveryDays} {ar ? "يوم" : "days"}</span><Button size="sm" variant="outline" disabled={!!rfq.selectedSupplierId} onClick={() => chooseQuote(rfq.id, quote.supplierId)}>{rfq.selectedSupplierId === quote.supplierId ? (ar ? "تم الاختيار" : "Selected") : (ar ? "اختيار العرض" : "Select quote")}</Button></div>)}<Field label={ar ? "مبرر الاختيار" : "Selection rationale"}><Input value={quoteReason} onChange={(e) => setQuoteReason(e.target.value)} /></Field>{rfq.selectedSupplierId && <Button size="sm" onClick={() => issueOrder(rfq.requisitionId)}>{ar ? "إصدار أمر الشراء" : "Issue purchase order"}</Button>}</article>)}</Records>
+      </TabsContent>
+      <TabsContent value="orders" className="space-y-3"><Records empty={ar ? "لا توجد أوامر شراء." : "No purchase orders."}>{state.orders.map((order) => <article key={order.id} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{order.id} · {order.supplierId}</strong><Badge variant="outline">{order.status}</Badge></div><p className="text-sm text-muted-foreground">{order.receivedQuantity} / {order.orderedQuantity} · {order.currency}</p>{order.status !== "received" && <div className="flex flex-wrap gap-2"><Input className="max-w-32" value={receiveOrderId === order.id ? receiveQuantity : String(order.orderedQuantity - order.receivedQuantity)} onChange={(e) => { setReceiveOrderId(order.id); setReceiveQuantity(e.target.value); }} /><Button size="sm" onClick={() => { setReceiveOrderId(order.id); receiveOrder(); }}>{ar ? "تسجيل استلام" : "Record receipt"}</Button></div>}</article>)}</Records></TabsContent>
+      <TabsContent value="invoices" className="space-y-4"><section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل فاتورة مورد للمطابقة" : "Record supplier invoice for matching"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field label={ar ? "أمر الشراء" : "Purchase order"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={invoiceOrderId} onChange={(e) => setInvoiceOrderId(e.target.value)}><option value="">{ar ? "اختر أمرًا" : "Select order"}</option>{state.orders.map((order) => <option key={order.id} value={order.id}>{order.id}</option>)}</select></Field><Field label={ar ? "مرجع فاتورة المورد" : "Supplier invoice reference"}><Input value={invoiceReference} onChange={(e) => setInvoiceReference(e.target.value)} /></Field><Field label={ar ? "الكمية المفوترة" : "Invoiced quantity"}><Input value={invoiceQuantity} onChange={(e) => setInvoiceQuantity(e.target.value)} /></Field><Field label={ar ? "إجمالي الفاتورة" : "Invoice total"}><Input value={invoiceTotal} onChange={(e) => setInvoiceTotal(e.target.value)} /></Field></div><Button onClick={recordInvoice}>{ar ? "تسجيل وفحص المطابقة" : "Record & check match"}</Button></section><Records empty={ar ? "لا توجد فواتير." : "No invoices."}>{state.invoices.map((invoice) => <article key={invoice.id} className="rounded-lg border p-3 flex flex-wrap justify-between gap-2"><span>{invoice.id} · {invoice.supplierReference} · {invoice.orderId}</span><Badge variant="outline">{invoice.status}</Badge></article>)}</Records></TabsContent>
+    </Tabs>
+    <p className="text-xs text-muted-foreground">{ar ? "الاستلام هنا يسجل محضرًا تجريبيًا فقط؛ لا يغير أرصدة المخزون. تسليم الاستلام إلى وحدة المخزون والاعتماد المالي الحقيقي يتطلبان تكامل الخادم لاحقًا." : "Receiving here records a preview receipt only; it does not change inventory balances. Posting to inventory and real finance approval require a future server integration."}</p>
+  </main>;
+}
+function Metric({ icon: Icon, label, value }: { icon: typeof ClipboardList; label: string; value: number }) { return <div className="rounded-lg border p-3"><div className="flex items-center gap-2 text-muted-foreground"><Icon className="size-4" /><span className="text-xs">{label}</span></div><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p></div>; }
+function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-1.5 text-sm"><span className="text-muted-foreground">{label}</span>{children}</label>; }
+function Records({ children, empty }: { children: React.ReactNode; empty: string }) { return <div className="space-y-2">{children ?? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{empty}</p>}</div>; }
