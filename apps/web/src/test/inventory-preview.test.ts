@@ -535,6 +535,10 @@ describe("inter-store transfer lifecycle", () => {
     expect(dispatchInventoryTransfer(dispatched.state, {
       transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-02",
     })).toMatchObject({ ok: false, error: "invalid_status" });
+    const staleApprovedSnapshot = { ...approved.state, movements: dispatched.state.movements };
+    expect(dispatchInventoryTransfer(staleApprovedSnapshot, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-STORE-03",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
   });
 
   it("supports partial receipt, damaged and missing quantities without double-counting transit stock", () => {
