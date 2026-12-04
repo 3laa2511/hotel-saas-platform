@@ -64,6 +64,26 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const firstFolioId = folios[0]?.id;
   const resolvedInitialFolioId = initialFolioId && folios.some((item) => item.id === initialFolioId) ? initialFolioId : firstFolioId ?? "";
   useEffect(() => { setSelectedId(resolvedInitialFolioId); }, [resolvedInitialFolioId]);
+  useEffect(() => {
+    // A draft belongs to one exact property/folio; never carry it into another account.
+    setMethod("cash");
+    setAmount("");
+    setPayerType("guest");
+    setPayerName("");
+    setReference("");
+    setPaymentReason("");
+    setChargeCategory("services");
+    setChargeDescription("");
+    setChargeAmount("");
+    setChargeSource("");
+    setChargeReason("");
+    setRoomNightDate("");
+    setServiceRequestId("");
+    setServicePrice("");
+    setServicePriceApproved(false);
+    setMessage(null);
+    setMessageType(null);
+  }, [propertyId, selectedId]);
   const folio = folios.find((item) => item.id === selectedId) ?? folios[0] ?? { propertyId, currency: property?.currency ?? "", id: "", reservationId: "", guestName: "", stayDates: "", charges: [], payments: [], events: [] };
   const totals = useMemo(() => getFolioTotals(folio), [folio]);
   const money = (minorUnits: number) => formatMinorUnits(minorUnits, folio.currency, locale);
