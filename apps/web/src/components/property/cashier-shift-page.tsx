@@ -24,8 +24,8 @@ export function CashierShiftPage() {
   const defaultMoney = (major: number) => major.toFixed(minorUnitExponent);
   const [opening, setOpening] = useState(defaultMoney(1000));
   const [counted, setCounted] = useState(defaultMoney(6500));
-  const [dropAmount, setDropAmount] = useState(defaultMoney(500));
-  const [dropNote, setDropNote] = useState("Sample safe deposit");
+  const [dropAmount, setDropAmount] = useState("");
+  const [dropNote, setDropNote] = useState("");
   const [payoutAmount, setPayoutAmount] = useState("");
   const [payoutReason, setPayoutReason] = useState("");
   const [varianceReason, setVarianceReason] = useState("");
@@ -42,7 +42,7 @@ export function CashierShiftPage() {
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
   useEffect(() => {
     setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setCashDrops([]); setCashPayouts([]);
-    setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit");
+    setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500)); setDropAmount(""); setDropNote("");
     setPayoutAmount(""); setPayoutReason(""); setVarianceReason(""); setHandoverNote("");
     setNotice(null);
   }, [propertyId, currency]);
@@ -103,7 +103,7 @@ export function CashierShiftPage() {
   function startNextShift() {
     if (!canOperateShift) return;
     setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(6500));
-    setDropAmount(defaultMoney(500)); setDropNote("Sample safe deposit"); setPayoutAmount(""); setPayoutReason("");
+    setDropAmount(""); setDropNote(""); setPayoutAmount(""); setPayoutReason("");
     setVarianceReason(""); setHandoverNote(""); setCashDrops([]); setCashPayouts([]);
     setNotice(ar ? "تم تجهيز معاينة وردية جديدة." : "A new preview shift is ready.");
   }
