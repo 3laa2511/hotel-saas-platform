@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarCheck, DoorOpen, Search, UserRound, Clock3, ShieldCheck } from "lucide-react";
 
@@ -24,6 +24,7 @@ export function FrontDeskWorkflowPage() {
   const [queue, setQueue] = useState<FrontDeskQueue>("arrivals");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  useEffect(() => { setQueue("arrivals"); setQuery(""); setSelectedId(""); }, [propertyId]);
   const rows = useMemo(() => getFrontDeskQueue(reservations, queue, SAMPLE_TODAY), [reservations, queue]);
   const filtered = useMemo(() => rows.filter((stay) =>
     [stay.id, stay.guestName, stay.phone, stay.payerName, ...stay.roomIds].some((value) => value.toLowerCase().includes(query.toLowerCase())),
