@@ -15,6 +15,8 @@ The Front Desk guest detail panel now includes an arrival check-in readiness che
 
 The checklist consumes the same property-scoped accommodation, housekeeping, maintenance, inventory-verification, and reservation preview sources used by the stay lifecycle. It does not create a second copy of operational state. The actual check-in action remains in the Stay Lifecycle workspace, where the same room readiness validation is enforced.
 
+The queue date now comes from the active property timezone. In-house records must be within the active stay interval; checked-in records whose departure date has passed are routed to the departure queue instead of remaining in-house indefinitely.
+
 ## Evidence
 
 - Readiness rule: `apps/web/src/fixtures/front-desk-simulation.ts`
@@ -23,7 +25,7 @@ The checklist consumes the same property-scoped accommodation, housekeeping, mai
 
 ## Validation
 
-CI run `47436028394` passed:
+CI run `47436371039` passed for the complete front-desk change set:
 - Dependency installation
 - Lint
 - TypeScript
