@@ -23,3 +23,11 @@ export function canTransitionPublicBookingRequest(
 ): boolean {
   return REQUEST_TRANSITIONS[from].includes(to);
 }
+
+/** Stable, time-sortable preview ID; the caller owns the monotonic sequence. */
+export function createPublicBookingRequestId(timestamp: number, sequence: number): string {
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || !Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new RangeError("A non-negative timestamp and positive safe sequence are required.");
+  }
+  return `WEB-${timestamp.toString(36).toUpperCase()}-${sequence.toString(36).toUpperCase()}`;
+}
