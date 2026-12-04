@@ -886,13 +886,18 @@ describe("company central and inter-property inventory transfers", () => {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-CENTRAL-DISPATCH",
       acceptedQuantity: 5,
     })).toMatchObject({ ok: false, error: "dispatcher_must_differ" });
+    expect(receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-PROP-RECEIVER",
+      acceptedQuantity: 4, damagedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "missing_discrepancy_reason" });
     const received = receiveInventoryPortfolioTransfer(dispatched.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-PROP-RECEIVER",
-      acceptedQuantity: 4, damagedQuantity: 1, receivedAt: "2026-12-04T12:00:00.000Z",
+      acceptedQuantity: 4, damagedQuantity: 1, discrepancyReason: "عبوة مكسورة أثناء النقل", receivedAt: "2026-12-04T12:00:00.000Z",
     });
     expect(received.ok).toBe(true);
     if (!received.ok) return;
     expect(received.transfer).toMatchObject({ status: "completed_with_discrepancy", receivedQuantity: 20, damagedQuantity: 5, inTransitQuantity: 0 });
+    expect(received.transfer.discrepancyRecords).toEqual([expect.objectContaining({ receiverEmployeeId: "EMP-PROP-RECEIVER", damagedQuantity: 5, missingQuantity: 0, reason: "عبوة مكسورة أثناء النقل" })]);
     const target = received.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!;
     expect(target.onHand).toBe(73);
     expect(target.damaged).toBe(5);
@@ -968,9 +973,11 @@ describe("linked return-to-origin portfolio transfers", () => {
     const received = receiveInventoryPortfolioTransfer(dispatched.state, {
       transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE",
       acceptedQuantity: 3, damagedQuantity: 1, missingQuantity: 1,
+      discrepancyReason: "تلف عبوة وعدم العثور على عبوة أخرى",
     });
     if (!received.ok) throw new Error("Original transfer receipt failed");
 
+    expect(received.transfer.discrepancyRecords).toEqual([expect.objectContaining({ damagedQuantity: 5, missingQuantity: 5, reason: "تلف عبوة وعدم العثور على عبوة أخرى" })]);
     expect(getInventoryPortfolioReturnQuantity(received.transfer)).toBe(3);
     expect(getRemainingInventoryPortfolioReturnQuantity(received.state, received.transfer)).toBe(3);
     const returnRequest = createInventoryPortfolioReturnTransfer(received.state, {
