@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canPrepareCheckIn, getFrontDeskQueue, getReadySampleRooms, isSampleRoomReady } from "@/fixtures/front-desk-simulation";
+import { canPrepareCheckIn, getFrontDeskCheckInReadiness, getFrontDeskQueue, getReadySampleRooms, isSampleRoomReady } from "@/fixtures/front-desk-simulation";
 import { createStayOperationsFixture } from "@/fixtures/stay-operations";
 import { sampleRooms } from "@/fixtures/property-catalog";
 
@@ -33,5 +33,51 @@ describe("front desk preview rules", () => {
     expect(canPrepareCheckIn({ reservationConfirmed: true, roomReady: true, identityReviewed: false })).toBe(false);
     expect(canPrepareCheckIn({ reservationConfirmed: false, roomReady: true, identityReviewed: true })).toBe(false);
     expect(canPrepareCheckIn({ reservationConfirmed: true, roomReady: true, identityReviewed: true })).toBe(true);
+  });
+});
+
+
+describe("front desk check-in readiness", () => {
+  it("identifies the exact missing identity review while room assignment is ready", () => {
+    const reservation = {
+      ...createStayOperationsFixture().reservations[0]!,
+      roomIds: ["R-101"],
+      identityReviewed: false,
+    };
+    const roomStates = [{
+      id: "R-101", roomTypeId: reservation.roomTypeId, capacity: 2,
+      occupancy: "vacant" as const, housekeeping: "clean" as const,
+      maintenance: "clear" as const, inventory: "active" as const,
+    }];
+    expect(getFrontDeskCheckInReadiness(reservation, roomStates)).toMatchObject({
+      ready: false,
+      reservationConfirmed: true,
+      roomAssigned: true,
+      identityReviewed: false,
+      roomsReady: true,
+      blockers: ["identity_not_reviewed"],
+    });
+    expect(getFrontDeskCheckInReadiness({ ...reservation, identityReviewed: true }, roomStates)).toMatchObject({
+      ready: true,
+      blockers: [],
+    });
+  });
+
+  it("blocks check-in preflight for missing room allocation, unready rooms and non-confirmed reservations", () => {
+    const reservation = {
+      ...createStayOperationsFixture().reservations[0]!,
+      roomIds: ["R-101"],
+      identityReviewed: true,
+    };
+    const dirtyRoom = [{
+      id: "R-101", roomTypeId: reservation.roomTypeId, capacity: 2,
+      occupancy: "vacant" as const, housekeeping: "dirty" as const,
+      maintenance: "clear" as const, inventory: "active" as const,
+    }];
+    expect(getFrontDeskCheckInReadiness(reservation, dirtyRoom).blockers).toContain("rooms_not_ready");
+    expect(getFrontDeskCheckInReadiness({ ...reservation, roomIds: [] }, dirtyRoom).blockers).toContain("room_not_assigned");
+    expect(getFrontDeskCheckInReadiness({ ...reservation, status: "hold" }, [{
+      ...dirtyRoom[0]!, housekeeping: "clean",
+    }]).blockers).toContain("reservation_not_confirmed");
   });
 });
