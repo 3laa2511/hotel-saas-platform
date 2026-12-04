@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
-import { formatMinorUnits, getCurrencyMetadata } from "@/services/money";
+import { formatMajorUnits, formatMinorUnits, getCurrencyMetadata } from "@/services/money";
 import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -98,14 +98,13 @@ function StayOperationsPage() {
   const canOperateFrontDeskActions = canOperateFrontDesk(previewRole);
   const allowed = canAccess("reservations") || canAccess("frontDesk");
 
-  const money = (amount: number) => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: "EGP", maximumFractionDigits: 0 }).format(amount);
   const selected = reservations.find((item) => item.id === selectedId);
   const selectedFolio = selected
     ? findReservationFolio(propertyFolios, { propertyId, reservationId: selected.id, ...(selected.folioId ? { folioId: selected.folioId } : {}) })
     : undefined;
   const selectedFolioTotals = selectedFolio ? getFolioTotals(selectedFolio) : null;
   const selectedFolioPaymentState = selectedFolio ? getFolioPaymentState(selectedFolio) : selected?.paymentState ?? "unpaid";
-  const selectedFolioBalance = selectedFolio && selectedFolioTotals ? formatMinorUnits(selectedFolioTotals.balanceDuePiasters, selectedFolio.currency, locale) : money(selected?.folioBalance ?? 0);
+  const selectedFolioBalance = selectedFolio && selectedFolioTotals ? formatMinorUnits(selectedFolioTotals.balanceDuePiasters, selectedFolio.currency, locale) : formatMajorUnits(selected?.folioBalance ?? 0, property?.currency ?? "", locale);
   const roomTypes = accommodation?.categories ?? [];
   const buildings = accommodation?.buildings ?? [];
   const physicalUnits = accommodation?.units ?? [];
