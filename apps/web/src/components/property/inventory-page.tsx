@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, type InventoryMovementType, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -21,7 +21,7 @@ export function InventoryPage() {
   const ar = locale === "ar";
   const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
   const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
-  const [movementType, setMovementType] = useState<InventoryMovementType>("receipt");
+  const [movementType, setMovementType] = useState<"receipt" | "issue" | "return">("receipt");
   const [itemId, setItemId] = useState("ITM-HSK-002");
   const [unitCode, setUnitCode] = useState("litre");
   const [locationId, setLocationId] = useState("LOC-MAIN");
@@ -916,7 +916,7 @@ export function InventoryPage() {
         {manager && <TabsContent value="new" className="space-y-4">
           <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
             <Field label={ar ? "نوع الحركة" : "Movement type"}>
-              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={movementType} onChange={(event) => setMovementType(event.target.value as InventoryMovementType)}>
+              <select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={movementType} onChange={(event) => setMovementType(event.target.value as "receipt" | "issue" | "return")}>
                 <option value="receipt">{ar ? "استلام" : "Receipt"}</option><option value="issue">{ar ? "صرف" : "Issue"}</option><option value="return">{ar ? "مرتجع (عزل للفحص)" : "Return (quarantine)"}</option>
               </select>
             </Field>
