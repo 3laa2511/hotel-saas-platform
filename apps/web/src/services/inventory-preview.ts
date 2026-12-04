@@ -682,6 +682,11 @@ export function fulfillDepartmentIssueRequest(
   if (!request) return { ok: false, error: "request_not_found" };
   if (request.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   if (request.status !== "approved") return { ok: false, error: "invalid_status" };
+  // A movement already present in the ledger means this approved request snapshot is stale.
+  if (state.movements.some((movement) => movement.referenceId === request.id
+    && movement.sourceType === "department_issue" && movement.type === "issue")) {
+    return { ok: false, error: "invalid_status" };
+  }
   if (request.requesterEmployeeId === input.issuerEmployeeId.trim()) return { ok: false, error: "self_fulfillment" };
   if (!request.approverEmployeeId || request.approverEmployeeId === input.issuerEmployeeId.trim()) {
     return { ok: false, error: "approver_must_differ" };
