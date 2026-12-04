@@ -38,3 +38,12 @@ export function formatMinorUnitsAsInput(amount: number, currency: string): strin
   if (!metadata || !Number.isSafeInteger(amount)) return "";
   return (amount / 10 ** metadata.minorUnitExponent).toFixed(metadata.minorUnitExponent);
 }
+
+/** Format a legacy preview amount expressed in major currency units. */
+export function formatMajorUnits(amount: number, currency: string, locale: "ar" | "en" = "en"): string {
+  const metadata = getCurrencyMetadata(currency);
+  if (!metadata || !Number.isFinite(amount)) return "—";
+  const minorUnits = Math.round(amount * (10 ** metadata.minorUnitExponent));
+  if (!Number.isSafeInteger(minorUnits)) return "—";
+  return formatMinorUnits(minorUnits, currency, locale);
+}
