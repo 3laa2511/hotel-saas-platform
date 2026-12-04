@@ -32,3 +32,14 @@ CI run `47436785248` passed for the implementation and tests:
 - TypeScript
 - Unit tests
 - Production build
+
+
+## Saved-draft usability refinement
+
+The in-session saved-draft list now exposes an expandable per-room snapshot: allocated physical unit, room type, guest names and occupant types, payer, selected rate plan, room subtotal and nightly amounts. This makes the saved review inspectable without relying on the currently edited builder form.
+
+Saving the exact same reviewed source snapshot twice is prevented. After saving, the action is disabled with a clear already-saved label; editing the source creates a new review fingerprint and permits a new distinct draft. A saved draft can still be deleted from the session list.
+
+These controls do not change the persistence boundary: the list remains memory-only and saved drafts cannot yet be reopened for editing or converted into live reservations.
+
+Implementation commit: `1bd389bf7dc92a1ed5a1943fb51098753fe94402`.
