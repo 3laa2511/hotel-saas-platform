@@ -71,7 +71,7 @@ function GuestServicesPage() {
   const openCount = propertyRequests.filter((item) => !["completed", "declined", "cancelled"].includes(item.status)).length;
   const slaUnconfiguredCount = propertyRequests.filter((item) => item.slaMinutes === undefined && !["completed", "declined", "cancelled"].includes(item.status)).length;
   const updateRequest = (id: string, patch: Partial<GuestServiceRequest>, action: string, visibility: "internal" | "guest" = "internal") => {
-    setRequests((items) => items.map((item) => item.id === id ? {
+    setRequests((items) => items.map((item) => item.id === id && item.propertyId === propertyId ? {
       ...item, ...patch,
       events: [...item.events, { id: item.id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(ar ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }), actor: "Preview user", action, visibility }],
     } : item));
@@ -123,7 +123,7 @@ function GuestServicesPage() {
     const service = GUEST_SERVICE_CATALOG.find((item) => item.id === serviceId);
     if (!service) return;
     const next: GuestServiceRequest = {
-      id: "GS-26" + String(propertyRequests.length + 46).padStart(3, "0"),
+      id: (() => { const scope = propertyId.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "property"; let sequence = propertyRequests.length + 46; let candidate = "GS-" + scope + "-" + String(sequence).padStart(3, "0"); while (requests.some((item) => item.id === candidate)) candidate = "GS-" + scope + "-" + String(++sequence).padStart(3, "0"); return candidate; })(),
       propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", roomLabel: "108",
       service: service.label[ar ? "ar" : "en"], priceType: service.priceType, department: service.department, priority: "normal", status: "submitted",
       channel: "guestPortal", minutesOpen: 0, guestNote: guestNote.trim(),
@@ -133,11 +133,14 @@ function GuestServicesPage() {
     setNotice(ar ? "تم إرسال الطلب في المعاينة فقط؛ لم يصل إلى الفندق فعليًا." : "Request submitted in preview only; it was not sent to the hotel.");
   };
   const submitGuestComplaint = (input: { summary: string; description: string; severity: ComplaintSeverity }) => {
-    const id = "GC-26" + String(propertyComplaints.length + 15).padStart(3, "0");
+    const scope = propertyId.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "property";
+    let sequence = propertyComplaints.length + 15;
+    let id = "GC-" + scope + "-" + String(sequence).padStart(3, "0");
+    while (complaints.some((item) => item.id === id)) id = "GC-" + scope + "-" + String(++sequence).padStart(3, "0");
     const item: GuestComplaint = { id, propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", category: "Guest-reported concern", summary: input.summary.trim(), description: input.description.trim(), severity: input.severity, status: "received", department: "Guest Relations", owner: "", createdBy: "guest", escalated: false, guestAcknowledged: false, minutesOpen: 0, events: [{ id: id + "-E1", at: new Date().toLocaleTimeString(), actor: "Guest portal", action: ar ? "تم استلام الشكوى" : "Complaint received", visibility: "guest" }] };
     setComplaints((items) => [item, ...items]); setNotice(ar ? "تم تسجيل الشكوى في المعاينة المحلية." : "Complaint recorded in local preview.");
   };
-  const acknowledgeGuestComplaint = (id: string) => setComplaints((items) => items.map((item) => item.id === id ? { ...item, guestAcknowledged: true, events: [...item.events, { id: id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(), actor: "Guest", action: ar ? "أقر النزيل باستلام الحل" : "Guest acknowledged the resolution", visibility: "guest" }] } : item));
+  const acknowledgeGuestComplaint = (id: string) => setComplaints((items) => items.map((item) => item.id === id && item.propertyId === propertyId ? { ...item, guestAcknowledged: true, events: [...item.events, { id: id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(), actor: "Guest", action: ar ? "أقر النزيل باستلام الحل" : "Guest acknowledged the resolution", visibility: "guest" }] } : item));
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (workspace === "guest") return <GuestPortal ar={ar} requests={propertyRequests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint} />;
   return <div className="space-y-5">
