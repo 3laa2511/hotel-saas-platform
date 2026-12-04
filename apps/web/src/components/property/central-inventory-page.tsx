@@ -37,6 +37,8 @@ export function CentralInventoryPage({
   const [sourceNodeId, setSourceNodeId] = useState(CENTRAL_NODE_ID);
   const [destinationNodeId, setDestinationNodeId] = useState(properties[0]?.id ?? "");
   const [itemSku, setItemSku] = useState("LIN-001");
+  const [sourceLocationId, setSourceLocationId] = useState("LOC-MAIN");
+  const [destinationLocationId, setDestinationLocationId] = useState("LOC-MAIN");
   const [quantity, setQuantity] = useState("5");
   const [purpose, setPurpose] = useState("");
   const [receiveId, setReceiveId] = useState("");
@@ -61,8 +63,16 @@ export function CentralInventoryPage({
   const discrepancies = portfolio.transfers.filter((transfer) => transfer.missingQuantity > 0 || transfer.damagedQuantity > 0).length;
   const sourceNode = nodes.find((node) => node.id === sourceNodeId);
   const destinationNode = nodes.find((node) => node.id === destinationNodeId);
-  const sourceItem = sourceNode?.inventory.items.find((item) => item.sku === itemSku);
-  const sourceBalance = sourceNode?.inventory.balances.find((balance) => balance.itemId === sourceItem?.id && balance.locationId === sourceNode.inventory.locations[0]?.id);
+  const compatibleItems = (sourceNode?.inventory.items ?? []).filter((item) => {
+    const target = destinationNode?.inventory.items.find((candidate) => candidate.sku === item.sku);
+    return !!target && target.baseUnit === item.baseUnit && target.category === item.category &&
+      item.units.every((unit) => target.units.some((candidate) => candidate.code === unit.code && candidate.toBaseFactor === unit.toBaseFactor));
+  });
+  const selectedSku = compatibleItems.some((item) => item.sku === itemSku) ? itemSku : (compatibleItems[0]?.sku ?? "");
+  const sourceItem = sourceNode?.inventory.items.find((item) => item.sku === selectedSku);
+  const sourceLocation = sourceNode?.inventory.locations.find((location) => location.id === sourceLocationId) ?? sourceNode?.inventory.locations[0];
+  const destinationLocation = destinationNode?.inventory.locations.find((location) => location.id === destinationLocationId) ?? destinationNode?.inventory.locations[0];
+  const sourceBalance = sourceNode?.inventory.balances.find((balance) => balance.itemId === sourceItem?.id && balance.locationId === sourceLocation?.id);
 
   const commitResult = (result: { ok: boolean; state?: InventoryPortfolioState; error?: string }, success: string) => {
     if (!result.ok || !result.state) {
@@ -78,9 +88,9 @@ export function CentralInventoryPage({
     if (!sourceNode || !destinationNode) return setNotice(ar ? "حدد المخزن المصدر والوجهة." : "Select a source and destination warehouse.");
     const result = createInventoryPortfolioTransfer(portfolio, {
       sourceNodeId, destinationNodeId,
-      sourceLocationId: sourceNode.inventory.locations[0]?.id ?? "",
-      destinationLocationId: destinationNode.inventory.locations[0]?.id ?? "",
-      itemSku, quantity: Number(quantity), requesterEmployeeId: actorEmployeeId, purpose,
+      sourceLocationId: sourceLocation?.id ?? "",
+      destinationLocationId: destinationLocation?.id ?? "",
+      itemSku: selectedSku, quantity: Number(quantity), requesterEmployeeId: actorEmployeeId, purpose,
     });
     commitResult(result, ar ? "تم إنشاء طلب التحويل دون تغيير الأرصدة." : "Transfer requested; stock balances are unchanged.");
     if (result.ok) setPurpose("");
@@ -172,12 +182,14 @@ export function CentralInventoryPage({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={ar ? "من مخزن" : "Source warehouse"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={sourceNodeId} onChange={(event) => setSourceNodeId(event.target.value)}>{nodes.map((node) => <option key={node.id} value={node.id}>{nodeName(node.id)}</option>)}</select></Field>
           <Field label={ar ? "إلى مخزن" : "Destination warehouse"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={destinationNodeId} onChange={(event) => setDestinationNodeId(event.target.value)}>{nodes.filter((node) => node.id !== sourceNodeId).map((node) => <option key={node.id} value={node.id}>{nodeName(node.id)}</option>)}</select></Field>
-          <Field label={ar ? "الصنف" : "Item"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={itemSku} onChange={(event) => setItemSku(event.target.value)}>{(sourceNode?.inventory.items ?? []).map((item) => <option key={item.sku} value={item.sku}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}</select></Field>
+          <Field label={ar ? "الصنف المتوافق" : "Compatible item"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={selectedSku} onChange={(event) => setItemSku(event.target.value)}>{compatibleItems.map((item) => <option key={item.sku} value={item.sku}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}</select></Field>
+          <Field label={ar ? "موقع المصدر" : "Source location"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={sourceLocation?.id ?? ""} onChange={(event) => setSourceLocationId(event.target.value)}>{(sourceNode?.inventory.locations ?? []).map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}</select></Field>
+          <Field label={ar ? "موقع الوجهة" : "Destination location"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={destinationLocation?.id ?? ""} onChange={(event) => setDestinationLocationId(event.target.value)}>{(destinationNode?.inventory.locations ?? []).map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}</select></Field>
           <Field label={ar ? "الكمية" : "Quantity"}><Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field>
           <div className="sm:col-span-2"><Field label={ar ? "الغرض من التحويل" : "Transfer purpose"}><Input value={purpose} onChange={(event) => setPurpose(event.target.value)} /></Field></div>
         </div>
-        {sourceItem && <p className="text-xs text-muted-foreground">{ar ? "المتاح في موقع المصدر الأول: " : "Available at the source's primary location: "}{sourceBalance ? availableQuantity(sourceBalance) : 0} {sourceItem.baseUnit}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{actorEmployeeId ? (ar ? `المنفذ الحالي: ${actorEmployeeId}` : `Current employee: ${actorEmployeeId}`) : (ar ? "لا توجد هوية موظف نشطة." : "No active employee identity selected.")}</p><Button onClick={createTransfer} disabled={!actorEmployeeId || !sourceNode || !destinationNode || sourceNodeId === destinationNodeId}>{ar ? "إنشاء طلب التحويل" : "Create transfer request"}</Button></div>
+        {sourceItem && <p className="text-xs text-muted-foreground">{ar ? "المتاح في موقع المصدر المحدد: " : "Available at selected source location: "}{sourceBalance ? availableQuantity(sourceBalance) : 0} {sourceItem.baseUnit}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{actorEmployeeId ? (ar ? `المنفذ الحالي: ${actorEmployeeId}` : `Current employee: ${actorEmployeeId}`) : (ar ? "لا توجد هوية موظف نشطة." : "No active employee identity selected.")}</p><Button onClick={createTransfer} disabled={!actorEmployeeId || !sourceNode || !destinationNode || sourceNodeId === destinationNodeId || !selectedSku || !sourceLocation || !destinationLocation}>{ar ? "إنشاء طلب التحويل" : "Create transfer request"}</Button></div>
       </section>
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{ar ? "سجل التحويلات والمرتجعات" : "Transfers and returns register"}</h2><Badge variant="outline">{discrepancies} {ar ? "تحويلات بها فروق" : "with discrepancies"}</Badge></div>
