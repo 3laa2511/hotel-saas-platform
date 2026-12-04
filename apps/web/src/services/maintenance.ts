@@ -6,6 +6,7 @@
  */
 export {
   canCloseWorkOrder,
+  canAssignWorkOrder,
   canSubmitWorkOrderForReview,
   filterWorkOrdersForTechnician,
   canTransitionWork,
