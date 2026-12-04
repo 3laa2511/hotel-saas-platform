@@ -16,6 +16,7 @@ import {
   availableQuantity,
   getRemainingInventoryPortfolioReturnQuantity,
   getInventoryPortfolioInTransitQuantity,
+  getInventoryPortfolioUnitSummary,
   canApproveInventoryPortfolioTransfer,
   type InventoryPortfolioState,
   type InventoryNetworkNode,
@@ -70,6 +71,7 @@ export function CentralInventoryPage({
   const inTransitTransfers = portfolio.transfers.filter((transfer) => transfer.inTransitQuantity > 0).length;
   const pending = portfolio.transfers.filter((transfer) => transfer.status === "pending_approval").length;
   const discrepancies = portfolio.transfers.filter((transfer) => transfer.missingQuantity > 0 || transfer.damagedQuantity > 0).length;
+  const unitSummary = getInventoryPortfolioUnitSummary(portfolio);
   const sourceNode = nodes.find((node) => node.id === sourceNodeId);
   const destinationNode = nodes.find((node) => node.id === destinationNodeId);
   const compatibleItems = (sourceNode?.inventory.items ?? []).filter((item) => {
@@ -192,6 +194,20 @@ export function CentralInventoryPage({
         <Metric icon={ArrowDownToLine} label={ar ? "طلبات تنتظر الاعتماد" : "Awaiting approval"} value={pending} />
         <Metric icon={ArrowLeftRight} label={ar ? "تحويلات بها فروق" : "Transfers with discrepancies"} value={discrepancies} />
       </div>
+      {unitSummary.length > 0 && <section className="space-y-3 rounded-lg border p-4">
+        <h2 className="font-semibold">{ar ? "ملخص التحويلات حسب وحدة الأساس" : "Transfer summary by base unit"}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {unitSummary.map((summary) => <article key={summary.baseUnit} className="rounded-md bg-muted/30 p-3">
+            <div className="flex items-center justify-between gap-2"><p className="font-semibold">{summary.baseUnit}</p><Badge variant="outline">{summary.transferCount} {ar ? "تحويل" : "transfers"}</Badge></div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Stock label={ar ? "قيد النقل" : "In transit"} value={summary.inTransitQuantity} />
+              <Stock label={ar ? "تالف" : "Damaged"} value={summary.damagedQuantity} />
+              <Stock label={ar ? "مفقود" : "Missing"} value={summary.missingQuantity} />
+              <Stock label={ar ? "تحويلات بها فروق" : "With discrepancies"} value={summary.discrepancyCount} />
+            </div>
+          </article>)}
+        </div>
+      </section>}
       <section className="space-y-3">
         <h2 className="font-semibold">{ar ? "أرصدة الشبكة حسب المخزن" : "Network balances by warehouse"}</h2>
         <div className="grid gap-3 lg:grid-cols-2">
