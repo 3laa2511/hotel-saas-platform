@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { canTransitionPublicBookingRequest } from "@/fixtures/booking-request-workflow";
 
 export type PublicBookingRequestStatus = "new" | "reviewing" | "ready" | "converted" | "declined";
@@ -51,10 +51,16 @@ const BookingRequestContext = createContext<BookingRequestContextValue | null>(n
 /** Shared in-memory bridge between public booking and the internal reservations workspace. */
 export function BookingRequestPreviewProvider({ children }: { children: ReactNode }) {
   const [requests, setRequests] = useState<PublicBookingRequest[]>([]);
+  const requestSequence = useRef(0);
   const value = useMemo<BookingRequestContextValue>(() => ({
     requests,
     addRequest: (request) => {
-      const id = "WEB-" + Date.now().toString(36).toUpperCase();
+      const timestamp = Date.now().toString(36).toUpperCase();
+      let id: string;
+      do {
+        requestSequence.current += 1;
+        id = `WEB-${timestamp}-${requestSequence.current.toString(36).toUpperCase()}`;
+      } while (requests.some((existing) => existing.id === id));
       setRequests((current) => [{ ...request, id, createdAt: new Date().toISOString(), status: "new" }, ...current]);
       return id;
     },
