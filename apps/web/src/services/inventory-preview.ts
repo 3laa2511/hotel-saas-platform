@@ -140,14 +140,16 @@ export type InventoryMovementError =
   | "unknown_location"
   | "scope_mismatch"
   | "missing_balance"
-  | "insufficient_stock"
-  | "movement_not_found"
-  | "movement_not_reversible"
-  | "movement_already_reversed";
+  | "insufficient_stock";
 
 export type InventoryMovementResult =
   | { ok: true; state: InventoryPreviewState; movement: InventoryMovement }
   | { ok: false; error: InventoryMovementError };
+
+export type InventoryMovementReversalError = "missing_reason" | "missing_actor" | "movement_not_found" | "movement_not_reversible" | "movement_already_reversed" | "unknown_item" | "unknown_location" | "scope_mismatch" | "missing_balance" | "insufficient_stock";
+export type InventoryMovementReversalResult =
+  | { ok: true; state: InventoryPreviewState; movement: InventoryMovement }
+  | { ok: false; error: InventoryMovementReversalError };
 
 export function createInventoryPreview(propertyId: string): InventoryPreviewState {
   const items: InventoryItem[] = [
@@ -532,7 +534,7 @@ export function postInventoryMovement(
 export function reverseInventoryMovement(
   state: InventoryPreviewState,
   input: { movementId: string; actorEmployeeId: string; reason: string; occurredAt?: string },
-): InventoryMovementResult {
+): InventoryMovementReversalResult {
   if (!input.reason.trim()) return { ok: false, error: "missing_reason" };
   if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
   const original = state.movements.find((movement) => movement.id === input.movementId);
