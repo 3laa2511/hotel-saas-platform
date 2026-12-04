@@ -36,7 +36,7 @@ export function GuestComplaintsPanel({ ar, previewRole, propertyId, cases, setCa
   const propertyCases = cases.filter((item) => item.propertyId === propertyId);
   const selected = propertyCases.find((item) => item.id === selectedId) ?? propertyCases[0];
   useEffect(() => {
-    setSelectedId(propertyCases[0]?.id ?? "");
+    setSelectedId("");
     setEvidence("");
     setReason("");
     setRecoveryAction("apology");
