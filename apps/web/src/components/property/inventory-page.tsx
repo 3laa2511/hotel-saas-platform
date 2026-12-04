@@ -52,7 +52,7 @@ export function InventoryPage() {
   const [transferDestination, setTransferDestination] = useState("LOC-HK");
   const [transferQuantity, setTransferQuantity] = useState("1");
   const [transferPurpose, setTransferPurpose] = useState("");
-  const [transferReviewNote, setTransferReviewNote] = useState("");
+  const [transferReviewNotes, setTransferReviewNotes] = useState<Record<string, string>>({});
   const [receiveTransferId, setReceiveTransferId] = useState("");
   const [receiveAccepted, setReceiveAccepted] = useState("1");
   const [receiveDamaged, setReceiveDamaged] = useState("0");
@@ -334,7 +334,7 @@ export function InventoryPage() {
       setNotice(ar ? "يلزم مدير مخزون بهوية نشطة لمراجعة التحويل." : "An active inventory manager identity is required to review transfers.");
       return;
     }
-    const result = reviewInventoryTransfer(state, { transferId, actorEmployeeId: actor.employeeId, actorRole: previewRole, decision, note: transferReviewNote });
+    const result = reviewInventoryTransfer(state, { transferId, actorEmployeeId: actor.employeeId, actorRole: previewRole, decision, note: transferReviewNotes[transferId] ?? "" });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {
         missing_actor: { ar: "هوية الموظف غير متاحة.", en: "Employee identity is unavailable." },
@@ -349,7 +349,7 @@ export function InventoryPage() {
       return;
     }
     setStored({ propertyId, state: result.state });
-    setTransferReviewNote("");
+    setTransferReviewNotes((current) => { const next = { ...current }; delete next[transferId]; return next; });
     setNotice(ar ? (decision === "approve" ? "تم اعتماد التحويل؛ لم يتم خصم المخزون بعد." : "تم رفض التحويل مع حفظ السبب.") : (decision === "approve" ? "Transfer approved; stock has not been dispatched yet." : "Transfer rejected with the reason recorded."));
   };
 
@@ -761,7 +761,7 @@ export function InventoryPage() {
                   <div><span className="text-muted-foreground">{ar ? "بالطريق" : "In transit"}</span><p className="font-semibold tabular-nums">{transfer.inTransitQuantity} {transfer.baseUnit}</p></div>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">{ar ? `الطالب: ${transfer.requesterEmployeeId}` : `Requested by: ${transfer.requesterEmployeeId}`}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approved"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatched by"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Received by"}: ${transfer.receiverEmployeeId}` : ""}</p>
-                {manager && actor && transfer.status === "pending_approval" && <div className="mt-3 space-y-2"><Field label={ar ? "ملاحظة المراجعة (إلزامية عند الرفض)" : "Review note (required when rejecting)"}><Input value={transferReviewNote} onChange={(event) => setTransferReviewNote(event.target.value)} placeholder={ar ? "اكتب سبب القرار أو الرفض..." : "Record the decision or rejection reason..."} /></Field><div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewTransfer(transfer.id, "reject")}>{ar ? "رفض" : "Reject"}</Button><Button size="sm" onClick={() => reviewTransfer(transfer.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button></div></div>}
+                {manager && actor && transfer.status === "pending_approval" && <div className="mt-3 space-y-2"><Field label={ar ? "ملاحظة المراجعة (إلزامية عند الرفض)" : "Review note (required when rejecting)"}><Input value={transferReviewNotes[transfer.id] ?? ""} onChange={(event) => setTransferReviewNotes((current) => ({ ...current, [transfer.id]: event.target.value }))} placeholder={ar ? "اكتب سبب القرار أو الرفض..." : "Record the decision or rejection reason..."} /></Field><div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => reviewTransfer(transfer.id, "reject")}>{ar ? "رفض" : "Reject"}</Button><Button size="sm" onClick={() => reviewTransfer(transfer.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button></div></div>}
                 {transfer.reviewNote && <p className="mt-2 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">{ar ? "ملاحظة المراجعة: " : "Review note: "}{transfer.reviewNote}</p>}
                 {manager && actor && transfer.status === "approved" && <div className="mt-3 flex justify-end"><Button size="sm" onClick={() => dispatchTransfer(transfer.id)}>{ar ? "إرسال التحويل" : "Dispatch transfer"}</Button></div>}
                 {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="mt-3 rounded-lg bg-muted/40 p-3">
