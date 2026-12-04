@@ -1274,10 +1274,6 @@ export function receiveInventoryPortfolioTransfer(
   if (!item || !location) return { ok: false, error: !item ? "unknown_item" : "unknown_location" };
   if (location.propertyId !== destinationNode.inventory.propertyId
     || item.sku !== transfer.itemSku || item.baseUnit !== transfer.baseUnit) return { ok: false, error: "scope_mismatch" };
-  if (transfer.receiptMovementIds.length > 0
-    && destinationNode.inventory.movements.some((movement) => transfer.receiptMovementIds.includes(movement.id))) {
-    return { ok: false, error: "invalid_status" };
-  }
   const acceptedBase = accepted === 0 ? 0 : convertInventoryQuantity(item, accepted, transfer.unit);
   const damagedBase = damaged === 0 ? 0 : convertInventoryQuantity(item, damaged, transfer.unit);
   const missingBase = missing === 0 ? 0 : convertInventoryQuantity(item, missing, transfer.unit);
