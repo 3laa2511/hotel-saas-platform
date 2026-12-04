@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionPublicBookingRequest, listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
+import { canTransitionPublicBookingRequest, createPublicBookingRequestId, listPropertyStayRequests } from "@/fixtures/booking-request-workflow";
 import type { PublicBookingRequest } from "@/providers/booking-request-preview-provider";
 
 function request(overrides: Partial<PublicBookingRequest> = {}): PublicBookingRequest {
@@ -31,5 +31,22 @@ describe("property-scoped public booking request workflow", () => {
     expect(canTransitionPublicBookingRequest("ready", "converted")).toBe(true);
     expect(canTransitionPublicBookingRequest("converted", "reviewing")).toBe(false);
     expect(canTransitionPublicBookingRequest("declined", "ready")).toBe(false);
+  });
+});
+
+describe("public booking request identifiers", () => {
+  it("generates distinct sortable identifiers for requests created in the same millisecond", () => {
+    const timestamp = 1_796_414_400_000;
+    const first = createPublicBookingRequestId(timestamp, 1);
+    const second = createPublicBookingRequestId(timestamp, 2);
+    expect(first).not.toBe(second);
+    expect(first).toMatch(/^WEB-[0-9A-Z]+-1$/);
+    expect(second).toMatch(/^WEB-[0-9A-Z]+-2$/);
+  });
+
+  it("rejects invalid timestamp and sequence inputs", () => {
+    expect(() => createPublicBookingRequestId(-1, 1)).toThrow(RangeError);
+    expect(() => createPublicBookingRequestId(1, 0)).toThrow(RangeError);
+    expect(() => createPublicBookingRequestId(Number.MAX_SAFE_INTEGER + 1, 1)).toThrow(RangeError);
   });
 });
