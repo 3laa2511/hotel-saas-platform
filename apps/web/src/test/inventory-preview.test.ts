@@ -919,6 +919,38 @@ describe("linked return-to-origin portfolio transfers", () => {
     expect(returnedIn.state.nodes.find((node) => node.id === "central")!.inventory.movements.some((movement) => movement.referenceId === returnRequest.transfer.id && movement.type === "receipt")).toBe(true);
   });
 
+  it("fails closed when a transfer receipt location no longer belongs to the destination scope", () => {
+    const state = createInventoryPortfolioState("company-demo", [
+      { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
+      { id: "property-b", type: "property_warehouse", inventory: createInventoryPreview("property-b") },
+    ]);
+    const created = createInventoryPortfolioTransfer(state, {
+      sourceNodeId: "central", destinationNodeId: "property-b",
+      sourceLocationId: "LOC-MAIN", destinationLocationId: "LOC-MAIN",
+      itemSku: "HSK-002", quantity: 2, unitCode: "can-5l",
+      requesterEmployeeId: "EMP-REQ", purpose: "Scope validation",
+    });
+    if (!created.ok) throw new Error("Transfer request failed");
+    const approved = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-APP",
+      actorRole: "companyOwner", decision: "approve",
+    });
+    if (!approved.ok) throw new Error("Transfer approval failed");
+    const dispatched = dispatchInventoryPortfolioTransfer(approved.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
+    });
+    if (!dispatched.ok) throw new Error("Transfer dispatch failed");
+    const tampered: InventoryPortfolioState = {
+      ...dispatched.state,
+      nodes: dispatched.state.nodes.map((node) => node.id === "property-b"
+        ? { ...node, inventory: { ...node.inventory, locations: node.inventory.locations.map((location) => ({ ...location, propertyId: "another-property" })) } }
+        : node),
+    };
+    expect(receiveInventoryPortfolioTransfer(tampered, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE", acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "scope_mismatch" });
+  });
+
   it("does not allow returns before receipt or returns beyond the originally accepted quantity", () => {
     const state = createInventoryPortfolioState("company-demo", [
       { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
