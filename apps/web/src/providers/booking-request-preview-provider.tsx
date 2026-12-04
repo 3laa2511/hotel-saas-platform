@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { canTransitionPublicBookingRequest } from "@/fixtures/booking-request-workflow";
+import { canTransitionPublicBookingRequest, createPublicBookingRequestId } from "@/fixtures/booking-request-workflow";
 
 export type PublicBookingRequestStatus = "new" | "reviewing" | "ready" | "converted" | "declined";
 export interface PublicBookingQuoteSnapshot {
@@ -59,7 +59,7 @@ export function BookingRequestPreviewProvider({ children }: { children: ReactNod
       let id: string;
       do {
         requestSequence.current += 1;
-        id = `WEB-${timestamp}-${requestSequence.current.toString(36).toUpperCase()}`;
+        id = createPublicBookingRequestId(Date.now(), requestSequence.current);
       } while (requests.some((existing) => existing.id === id));
       setRequests((current) => [{ ...request, id, createdAt: new Date().toISOString(), status: "new" }, ...current]);
       return id;
