@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -879,12 +879,14 @@ describe("linked return-to-origin portfolio transfers", () => {
     if (!received.ok) throw new Error("Original transfer receipt failed");
 
     expect(getInventoryPortfolioReturnQuantity(received.transfer)).toBe(3);
+    expect(getRemainingInventoryPortfolioReturnQuantity(received.state, received.transfer)).toBe(3);
     const returnRequest = createInventoryPortfolioReturnTransfer(received.state, {
       originalTransferId: created.transfer.id, quantity: 2,
       requesterEmployeeId: "EMP-RETURN-REQ", purpose: "Return excess accepted stock",
     });
     expect(returnRequest.ok).toBe(true);
     if (!returnRequest.ok) return;
+    expect(getRemainingInventoryPortfolioReturnQuantity(returnRequest.state, received.transfer)).toBe(1);
     expect(returnRequest.transfer).toMatchObject({
       transferKind: "return_to_origin", relatedTransferId: created.transfer.id,
       sourceNodeId: "property-b", destinationNodeId: "central",
