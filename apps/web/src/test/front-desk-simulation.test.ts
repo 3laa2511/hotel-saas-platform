@@ -8,6 +8,9 @@ describe("front desk preview rules", () => {
   it("projects arrivals, in-house guests and departures from the shared reservation lifecycle", () => {
     const { reservations } = createStayOperationsFixture();
     expect(getFrontDeskQueue(reservations, "arrivals", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26001"]);
+    const expiredArrival = { ...reservations[0]!, id: "RSV-EXPIRED", arrival: "2026-11-28", departure: "2026-11-30" };
+    const futureArrival = { ...reservations[0]!, id: "RSV-FUTURE", arrival: "2026-12-02", departure: "2026-12-04" };
+    expect(getFrontDeskQueue([...reservations, expiredArrival, futureArrival], "arrivals", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26001"]);
     expect(getFrontDeskQueue(reservations, "in_house", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
     expect(getFrontDeskQueue(reservations, "departures", "2026-12-01")).toEqual([]);
     const extended = reservations.map((item) => item.id === "RSV-26003" ? { ...item, departure: "2026-12-01" } : item);
