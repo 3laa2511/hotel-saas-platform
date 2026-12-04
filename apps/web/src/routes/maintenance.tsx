@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, ClipboardList, Cog, Plus, Search, ShieldCheck, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -22,6 +22,7 @@ function MaintenancePage(){
  const {locale}=usePreferences();const {workspace,previewRole,canAccess,propertyId,property}=useWorkspace();const ar=locale==="ar";
  const {staff:staffRegistry,activeEmployeeId}=useStaffWorkPreview();const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const maintenanceStaff=getAssignablePropertyStaff(propertyId,"PILOT-ENG",staffRegistry);const {maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
  const [selectedId,setSelectedId]=useState("WO-1038");const [q,setQ]=useState("");const [reason,setReason]=useState("");const [diagnosis,setDiagnosis]=useState("");const [workPerformed,setWorkPerformed]=useState("");const [notice,setNotice]=useState("");const [newIssue,setNewIssue]=useState("");const [newUnitId,setNewUnitId]=useState("");const {getStructure,updateStructure}=usePropertyAccommodation();const accommodation=getStructure(propertyId);const roomOptions=(accommodation?.units??[]).map(unit=>[unit.id,`${unit.code} · ${accommodation?.categories.find(category=>category.id===unit.categoryId)?.name[ar?"ar":"en"]??unit.categoryId}`] as [string,string]);const [newPriority,setNewPriority]=useState<WorkPriority>("normal");const [showNew,setShowNew]=useState(false);
+ useEffect(()=>{setSelectedId("WO-1038");setQ("");setReason("");setDiagnosis("");setWorkPerformed("");setNotice("");setNewIssue("");setNewUnitId("");setNewPriority("normal");setShowNew(false);},[propertyId]);
  const manager=["platformSuperAdmin","companyOwner","headOfficeAdmin","operationsDirector","propertyManager","maintenanceManager"].includes(previewRole);
  const currentEmployeeId=activeEmployeeId||staffRegistry.find(employee=>employee.role===previewRole)?.employeeId||"";
  const employeeOrders=manager?orders:filterWorkOrdersForTechnician(orders,currentEmployeeId,(assignee)=>maintenanceStaff.find(employee=>employee.name.en===assignee||employee.name.ar===assignee)?.employeeId);
