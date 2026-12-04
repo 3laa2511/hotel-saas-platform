@@ -55,8 +55,12 @@ export function CentralInventoryPage({
     const property = properties.find((candidate) => candidate.id === id);
     return property?.name[ar ? "ar" : "en"] ?? id;
   };
-  const itemName = (node: InventoryNetworkNode, sku: string) =>
-    node.inventory.items.find((item) => item.sku === sku)?.name[ar ? "ar" : "en"] ?? sku;
+  const itemName = (node: InventoryNetworkNode | undefined, sku: string) =>
+    node?.inventory.items.find((item) => item.sku === sku)?.name[ar ? "ar" : "en"] ?? sku;
+  const locationName = (nodeId: string, locationId: string) => {
+    const node = nodes.find((candidate) => candidate.id === nodeId);
+    return node?.inventory.locations.find((location) => location.id === locationId)?.name[ar ? "ar" : "en"] ?? locationId;
+  };
   const totalLines = nodes.reduce((sum, node) => sum + node.inventory.balances.length, 0);
   const inTransitTransfers = portfolio.transfers.filter((transfer) => transfer.inTransitQuantity > 0).length;
   const pending = portfolio.transfers.filter((transfer) => transfer.status === "pending_approval").length;
@@ -204,7 +208,7 @@ export function CentralInventoryPage({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{ar ? "سجل التحويلات والمرتجعات" : "Transfers and returns register"}</h2><Badge variant="outline">{discrepancies} {ar ? "تحويلات بها فروق" : "with discrepancies"}</Badge></div>
         {portfolio.transfers.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد تحويلات بعد." : "No transfers yet."}</div> : portfolio.transfers.map((transfer) => <article key={transfer.id} className="space-y-3 rounded-lg border p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{transfer.id} · {itemName(nodes.find((node) => node.id === transfer.sourceNodeId)!, transfer.itemSku)}</p><p className="text-xs text-muted-foreground">{nodeName(transfer.sourceNodeId)} → {nodeName(transfer.destinationNodeId)}</p><p className="text-xs text-muted-foreground">{transfer.purpose}</p></div><Badge variant={transfer.status === "completed_with_discrepancy" ? "destructive" : "outline"}>{statusLabel(transfer.status)}</Badge></div>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{transfer.id} · {itemName(nodes.find((node) => node.id === transfer.sourceNodeId), transfer.itemSku)}</p><p className="text-xs text-muted-foreground">{nodeName(transfer.sourceNodeId)} · {locationName(transfer.sourceNodeId, transfer.sourceLocationId)} → {nodeName(transfer.destinationNodeId)} · {locationName(transfer.destinationNodeId, transfer.destinationLocationId)}</p><p className="text-xs text-muted-foreground">{transfer.transferKind === "return_to_origin" ? (ar ? "طلب إرجاع مرتبط بتحويل أصلي" : "Return linked to original transfer") : (ar ? "تحويل مخزني" : "Warehouse transfer")} · {transfer.purpose}</p></div><Badge variant={transfer.status === "completed_with_discrepancy" ? "destructive" : "outline"}>{statusLabel(transfer.status)}</Badge></div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stock label={ar ? `مطلوب (${transfer.baseUnit})` : `Requested (${transfer.baseUnit})`} value={transfer.baseQuantity} /><Stock label={ar ? `مستلم (${transfer.baseUnit})` : `Received (${transfer.baseUnit})`} value={transfer.receivedQuantity} /><Stock label={ar ? `تالف (${transfer.baseUnit})` : `Damaged (${transfer.baseUnit})`} value={transfer.damagedQuantity} /><Stock label={ar ? `مفقود (${transfer.baseUnit})` : `Missing (${transfer.baseUnit})`} value={transfer.missingQuantity} /></div>
           <p className="text-xs text-muted-foreground">{ar ? "الطالب" : "Requester"}: {transfer.requesterEmployeeId}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approver"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatcher"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Receiver"}: ${transfer.receiverEmployeeId}` : ""}</p>
           <div className="flex flex-wrap gap-2">
