@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, getInventoryPortfolioInTransitQuantity, getInventoryPortfolioUnitSummary, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, reverseInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, getInventoryPortfolioInTransitQuantity, getInventoryPortfolioUnitSummary, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -17,6 +17,52 @@ describe("inventory preview ledger", () => {
     const state = createInventoryPreview(propertyId);
     const balance = state.balances.find((row) => row.itemId === "ITM-HSK-002" && row.locationId === "LOC-MAIN")!;
     expect(availableQuantity(balance)).toBe(42);
+  });
+
+  it("reverses eligible ledger movements with a linked compensating entry and blocks duplicate or unsafe reversals", () => {
+    const state = createInventoryPreview(propertyId);
+    const receipt = postInventoryMovement(state, {
+      ...valid, type: "receipt", quantity: 5, locationId: "LOC-MAIN",
+    });
+    expect(receipt.ok).toBe(true);
+    if (!receipt.ok) return;
+    const reversedReceipt = reverseInventoryMovement(receipt.state, {
+      movementId: receipt.movement.id, actorEmployeeId: "EMP-INV-02",
+      reason: "Correct an incorrectly posted receipt", occurredAt: "2026-12-04T10:00:00.000Z",
+    });
+    expect(reversedReceipt.ok).toBe(true);
+    if (!reversedReceipt.ok) return;
+    expect(reversedReceipt.movement).toMatchObject({
+      type: "reversal", reversalOfMovementId: receipt.movement.id,
+      referenceId: receipt.movement.id, adjustmentDelta: -5,
+    });
+    expect(reversedReceipt.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === "LOC-MAIN")?.onHand).toBe(48);
+    expect(reversedReceipt.state.movements).toHaveLength(2);
+    expect(reverseInventoryMovement(reversedReceipt.state, {
+      movementId: receipt.movement.id, actorEmployeeId: "EMP-INV-03", reason: "Duplicate attempt",
+    })).toMatchObject({ ok: false, error: "movement_already_reversed" });
+
+    const issued = postInventoryMovement(state, valid);
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+    const reversedIssue = reverseInventoryMovement(issued.state, {
+      movementId: issued.movement.id, actorEmployeeId: "EMP-INV-02", reason: "Undo erroneous issue",
+    });
+    expect(reversedIssue.ok).toBe(true);
+    if (reversedIssue.ok) {
+      expect(reversedIssue.movement.adjustmentDelta).toBe(3);
+      expect(reversedIssue.state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)?.onHand)
+        .toBe(state.balances.find((row) => row.itemId === valid.itemId && row.locationId === valid.locationId)?.onHand);
+    }
+
+    const unsafeState = {
+      ...receipt.state,
+      balances: receipt.state.balances.map((row) =>
+        row.itemId === valid.itemId && row.locationId === "LOC-MAIN" ? { ...row, onHand: 2 } : row),
+    };
+    expect(reverseInventoryMovement(unsafeState, {
+      movementId: receipt.movement.id, actorEmployeeId: "EMP-INV-02", reason: "Cannot reduce below committed stock",
+    })).toMatchObject({ ok: false, error: "insufficient_stock" });
   });
 
   it("posts a receipt as a positive ledger movement and increases on-hand", () => {
