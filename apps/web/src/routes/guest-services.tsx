@@ -53,18 +53,23 @@ function GuestServicesPage() {
   const [serviceId, setServiceId] = useState<string>(GUEST_SERVICE_CATALOG[0].id);
   const [guestNote, setGuestNote] = useState("");
   const [notice, setNotice] = useState("");
-  useEffect(() => { setSelectedId("GS-26045"); setGuestPortalVerified(false); }, [propertyId]);
+  useEffect(() => { setSelectedId("GS-26045"); setGuestPortalVerified(false); setFilter("all"); setSearch(""); setReason(""); setEvidence(""); setInternalNote(""); setGuestNote(""); setNotice(""); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
   const allowed = canAccess("guestServices") && ["company", "property", "guest"].includes(workspace);
-  const selected = requests.find((item) => item.id === selectedId);
+  const propertyRequests = useMemo(() => requests.filter((item) => item.propertyId === propertyId), [requests, propertyId]);
+  const propertyComplaints = useMemo(() => complaints.filter((item) => item.propertyId === propertyId), [complaints, propertyId]);
+  const selected = propertyRequests.find((item) => item.id === selectedId);
   const assignableStaff = selected ? getAssignablePropertyStaff(propertyId, guestDepartmentStaffId[selected.department]) : [];
   const selectedFolioLinkState = selected ? getGuestServiceFolioLinkState(selected, folios) : null;
-  const visible = useMemo(() => requests.filter((item) =>
+  const visible = useMemo(() => propertyRequests.filter((item) =>
     (filter === "all" || item.status === filter) &&
     (!search.trim() || [item.id, item.guestName, item.roomLabel, item.service, item.reservationRef].some((v) => v.toLowerCase().includes(search.toLowerCase())))
-  ), [filter, search, requests]);
-  const openCount = requests.filter((item) => !["completed", "declined", "cancelled"].includes(item.status)).length;
-  const slaUnconfiguredCount = requests.filter((item) => item.slaMinutes === undefined && !["completed", "declined", "cancelled"].includes(item.status)).length;
+  ), [filter, search, propertyRequests]);
+  useEffect(() => {
+    if (!visible.some((item) => item.id === selectedId)) setSelectedId(visible[0]?.id ?? "");
+  }, [visible, selectedId]);
+  const openCount = propertyRequests.filter((item) => !["completed", "declined", "cancelled"].includes(item.status)).length;
+  const slaUnconfiguredCount = propertyRequests.filter((item) => item.slaMinutes === undefined && !["completed", "declined", "cancelled"].includes(item.status)).length;
   const updateRequest = (id: string, patch: Partial<GuestServiceRequest>, action: string, visibility: "internal" | "guest" = "internal") => {
     setRequests((items) => items.map((item) => item.id === id ? {
       ...item, ...patch,
@@ -118,7 +123,7 @@ function GuestServicesPage() {
     const service = GUEST_SERVICE_CATALOG.find((item) => item.id === serviceId);
     if (!service) return;
     const next: GuestServiceRequest = {
-      id: "GS-26" + String(requests.length + 46).padStart(3, "0"),
+      id: "GS-26" + String(propertyRequests.length + 46).padStart(3, "0"),
       propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", roomLabel: "108",
       service: service.label[ar ? "ar" : "en"], priceType: service.priceType, department: service.department, priority: "normal", status: "submitted",
       channel: "guestPortal", minutesOpen: 0, guestNote: guestNote.trim(),
@@ -128,20 +133,20 @@ function GuestServicesPage() {
     setNotice(ar ? "تم إرسال الطلب في المعاينة فقط؛ لم يصل إلى الفندق فعليًا." : "Request submitted in preview only; it was not sent to the hotel.");
   };
   const submitGuestComplaint = (input: { summary: string; description: string; severity: ComplaintSeverity }) => {
-    const id = "GC-26" + String(complaints.length + 15).padStart(3, "0");
+    const id = "GC-26" + String(propertyComplaints.length + 15).padStart(3, "0");
     const item: GuestComplaint = { id, propertyId, reservationRef: "RSV-DEMO", guestName: "Demo guest", category: "Guest-reported concern", summary: input.summary.trim(), description: input.description.trim(), severity: input.severity, status: "received", department: "Guest Relations", owner: "", createdBy: "guest", escalated: false, guestAcknowledged: false, minutesOpen: 0, events: [{ id: id + "-E1", at: new Date().toLocaleTimeString(), actor: "Guest portal", action: ar ? "تم استلام الشكوى" : "Complaint received", visibility: "guest" }] };
     setComplaints((items) => [item, ...items]); setNotice(ar ? "تم تسجيل الشكوى في المعاينة المحلية." : "Complaint recorded in local preview.");
   };
   const acknowledgeGuestComplaint = (id: string) => setComplaints((items) => items.map((item) => item.id === id ? { ...item, guestAcknowledged: true, events: [...item.events, { id: id + "-E" + (item.events.length + 1), at: new Date().toLocaleTimeString(), actor: "Guest", action: ar ? "أقر النزيل باستلام الحل" : "Guest acknowledged the resolution", visibility: "guest" }] } : item));
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
-  if (workspace === "guest") return <GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={complaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint} />;
+  if (workspace === "guest") return <GuestPortal ar={ar} requests={propertyRequests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint} />;
   return <div className="space-y-5">
     <PageHeader crumb={ar ? "تشغيل العقار" : "Property operations"} title={ar ? "خدمات وطلبات النزلاء" : "Guest services & requests"} subtitle={ar ? "صندوق موحد للطلبات، الإسناد، متابعة زمن الاستجابة والتواصل مع النزيل." : "Unified request inbox, assignment, response targets and guest-safe updates."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "بيانات تجريبية محلية. لا توجد رسائل فعلية أو إشعارات أو مزامنة مع الحجوزات والأقسام أو حفظ دائم. الصلاحيات المعروضة ليست تفويضًا من الخادم." : "Local sample data only. No live messages, notifications, reservation/department sync or persistence. Preview roles are not server authorization."}</div>
     <div className="grid gap-3 sm:grid-cols-3">
       <Metric icon={BellRing} label={ar ? "طلبات مفتوحة" : "Open requests"} value={String(openCount)} />
       <Metric icon={Clock3} label={ar ? "طلبات بلا هدف استجابة معتمد" : "Requests without an approved SLA"} value={String(slaUnconfiguredCount)} warning={slaUnconfiguredCount > 0} />
-      <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(requests.filter((item) => item.status === "completed").length)} />
+      <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(propertyRequests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
       <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger></TabsList>
@@ -169,7 +174,7 @@ function GuestServicesPage() {
         </div>
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} requests={requests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={complaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint}/></TabsContent>
-      <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={complaints} setCases={setComplaints}/></TabsContent>
+      <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={propertyComplaints} setCases={setComplaints}/></TabsContent>
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
   </div>;
