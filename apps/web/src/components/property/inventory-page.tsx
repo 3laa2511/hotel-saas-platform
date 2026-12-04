@@ -56,6 +56,7 @@ export function InventoryPage() {
   const [receiveAccepted, setReceiveAccepted] = useState("1");
   const [receiveDamaged, setReceiveDamaged] = useState("0");
   const [receiveMissing, setReceiveMissing] = useState("0");
+  const [receiveDiscrepancyReason, setReceiveDiscrepancyReason] = useState("");
   const [countedQuantity, setCountedQuantity] = useState("0");
   const [countReason, setCountReason] = useState("");
   const [blindCount, setBlindCount] = useState(true);
@@ -384,6 +385,7 @@ export function InventoryPage() {
       acceptedQuantity: Number(receiveAccepted),
       damagedQuantity: Number(receiveDamaged),
       missingQuantity: Number(receiveMissing),
+      discrepancyReason: receiveDiscrepancyReason,
     });
     if (!result.ok) {
       const messages: Record<string, { ar: string; en: string }> = {
@@ -393,6 +395,7 @@ export function InventoryPage() {
         invalid_status: { ar: "التحويل ليس في حالة تسمح بالاستلام.", en: "Transfer is not awaiting receipt." },
         dispatcher_must_differ: { ar: "يجب أن يختلف المستلم عن الموظف الذي أرسل التحويل.", en: "Receiver must differ from dispatcher." },
         invalid_receipt: { ar: "أدخل كميات صحيحة، ويجب أن يكون مجموعها أكبر من صفر.", en: "Enter valid quantities with a total greater than zero." },
+        missing_discrepancy_reason: { ar: "اكتب سبب التلف أو الفقد قبل اعتماد الاستلام.", en: "Enter a reason for damaged or missing quantities before recording receipt." },
         receipt_exceeds_transit: { ar: "مجموع الكميات أكبر من الكمية المتبقية بالطريق.", en: "Receipt quantities exceed the remaining in-transit quantity." },
         invalid_conversion: { ar: "تعذر تحويل وحدات الاستلام.", en: "Unable to convert receipt units." },
         unknown_item: { ar: "الصنف غير موجود.", en: "Item not found." },
@@ -404,6 +407,7 @@ export function InventoryPage() {
     setReceiveAccepted("1");
     setReceiveDamaged("0");
     setReceiveMissing("0");
+    setReceiveDiscrepancyReason("");
     setNotice(ar ? `تم تسجيل الاستلام. المتبقي بالطريق: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.` : `Receipt recorded. Remaining in transit: ${result.transfer.inTransitQuantity} ${result.transfer.baseUnit}.`);
   };
 
@@ -763,6 +767,9 @@ export function InventoryPage() {
                     <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveDamaged : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDamaged(event.target.value); }} /></Field>
                     <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveTransferId === transfer.id ? receiveMissing : "0"} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveMissing(event.target.value); }} /></Field>
                   </div>
+                  <Field label={ar ? "سبب التلف أو الفقد (إلزامي عند وجود فروق)" : "Reason for damage or loss (required when applicable)"}>
+                    <Input value={receiveTransferId === transfer.id ? receiveDiscrepancyReason : ""} onFocus={() => setReceiveTransferId(transfer.id)} onChange={(event) => { setReceiveTransferId(transfer.id); setReceiveDiscrepancyReason(event.target.value); }} placeholder={ar ? "اكتب وصف الفرق..." : "Describe the discrepancy..."} />
+                  </Field>
                   <div className="mt-2 flex justify-end"><Button size="sm" onClick={() => receiveTransfer(transfer.id)} disabled={!manager || !actor}>{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
                 </div>}
                 {transfer.dispatchMovementId && <p className="mt-2 text-xs text-muted-foreground">{ar ? "حركة الإرسال: " : "Dispatch movement: "}{transfer.dispatchMovementId} · {ar ? "حركات الاستلام: " : "Receipt movements: "}{transfer.receiptMovementIds.join(", ") || "—"}</p>}
