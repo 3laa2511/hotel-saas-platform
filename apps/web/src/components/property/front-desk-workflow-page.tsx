@@ -7,6 +7,7 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getFrontDeskQueue, getFrontDeskFolioSummary, type FrontDeskQueue } from "@/services/front-desk";
+import { formatMinorUnits } from "@/services/money";
 import { SAMPLE_TODAY } from "@/services/stay-operations";
 import { hasOperationalPreview } from "@/services/properties";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -29,7 +30,7 @@ export function FrontDeskWorkflowPage() {
   ), [rows, query]);
   const selected = filtered.find((stay) => stay.id === selectedId) ?? filtered[0];
   const selectedFolio = selected ? getFrontDeskFolioSummary({ folios, propertyId, reservationId: selected.id, ...(selected.folioId ? { folioId: selected.folioId } : {}) }) : null;
-  const money = (amountPiasters: number, currency = "EGP") => new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency, maximumFractionDigits: 2 }).format(amountPiasters / 100);
+  const money = (amountPiasters: number, currency = "EGP") => formatMinorUnits(amountPiasters, currency, locale);
   const date = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value + "T12:00:00"));
   const title = queue === "arrivals" ? (ar ? "قائمة الوصول" : "Arrival queue") : queue === "in_house" ? (ar ? "النزلاء المقيمون" : "In-house guests") : (ar ? "قائمة المغادرة" : "Departure queue");
 
