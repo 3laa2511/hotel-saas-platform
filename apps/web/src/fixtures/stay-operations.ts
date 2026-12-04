@@ -177,13 +177,13 @@ export function canMoveStayRoom(input: {
   /** Inventory-backed callers pass match counts so duplicate physical IDs fail closed. */
   fromRoomMatchCount?: number;
   toRoomMatchCount?: number;
-  toRoomCapacity?: number;
-  guestCount?: number;
-  toRoomOccupancy?: StayRoomState["occupancy"];
-  toRoomHousekeeping?: StayRoomState["housekeeping"];
-  toRoomMaintenance?: StayRoomState["maintenance"];
-  toRoomInventory?: StayRoomState["inventory"];
-  toRoomReleaseBlocked?: boolean;
+  toRoomCapacity?: number | undefined;
+  guestCount?: number | undefined;
+  toRoomOccupancy?: StayRoomState["occupancy"] | undefined;
+  toRoomHousekeeping?: StayRoomState["housekeeping"] | undefined;
+  toRoomMaintenance?: StayRoomState["maintenance"] | undefined;
+  toRoomInventory?: StayRoomState["inventory"] | undefined;
+  toRoomReleaseBlocked?: boolean | undefined;
 }): boolean {
   const hasTargetReadiness = input.toRoomCapacity !== undefined
     || input.guestCount !== undefined
