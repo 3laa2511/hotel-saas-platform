@@ -130,13 +130,44 @@ describe("group reservation draft", () => {
       expect(result.draft.rooms[0]?.payerId).toBe("company-1");
     }
   });
-  it("retains group-level payer details as draft metadata", () => {
-    const result = buildGroupReservationDraft(draft({ payerScope: "group", groupPayerName: "Acme Group", groupPayerContact: "+201000000000" }));
+  it("retains group-level payer details and enforces one consistent payer across every room", () => {
+    const source = draft({
+      payerScope: "group",
+      groupPayerName: "Acme Group",
+      groupPayerContact: "+201000000000",
+      rooms: draft().rooms.map((room) => ({
+        ...room,
+        payerScope: "group",
+        payerId: "GROUP-PAYER-1",
+        payerName: "Acme Group",
+        payerContact: "+201000000000",
+      })),
+    });
+    const result = buildGroupReservationDraft(source);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.draft.groupPayerName).toBe("Acme Group");
       expect(result.draft.groupPayerContact).toBe("+201000000000");
+      expect(result.draft.rooms.every((room) => room.payerId === "GROUP-PAYER-1")).toBe(true);
     }
+
+    expect(buildGroupReservationDraft(draft({
+      payerScope: "group",
+      groupPayerName: "Acme Group",
+      groupPayerContact: "+201000000000",
+    }))).toEqual({ ok: false, reason: "missingPayer" });
+
+    expect(buildGroupReservationDraft(draft({
+      payerScope: "group",
+      groupPayerName: "Acme Group",
+      groupPayerContact: "+201000000000",
+      rooms: source.rooms.map((room, index) => index === 1 ? { ...room, payerId: "OTHER-PAYER" } : room),
+    }))).toEqual({ ok: false, reason: "missingPayer" });
+
+    expect(buildGroupReservationDraft(draft({
+      payerScope: "room",
+      rooms: draft().rooms.map((room, index) => index === 1 ? { ...room, payerScope: "group" } : room),
+    }))).toEqual({ ok: false, reason: "missingPayer" });
   });
   it("does not mutate the caller's room or guest arrays", () => {
     const source = draft();
