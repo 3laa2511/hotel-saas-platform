@@ -1,4 +1,4 @@
-export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage" | "count_adjustment";
+export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage" | "count_adjustment" | "reversal";
 
 export interface InventoryUnit {
   code: string;
@@ -35,6 +35,7 @@ export interface InventoryBalance {
 
 export interface InventoryMovement {
   referenceId?: string;
+  reversalOfMovementId?: string;
   sourceType?: "department_issue" | "warehouse_transfer";
   adjustmentDelta?: number;
   id: string;
@@ -139,7 +140,10 @@ export type InventoryMovementError =
   | "unknown_location"
   | "scope_mismatch"
   | "missing_balance"
-  | "insufficient_stock";
+  | "insufficient_stock"
+  | "movement_not_found"
+  | "movement_not_reversible"
+  | "movement_already_reversed";
 
 export type InventoryMovementResult =
   | { ok: true; state: InventoryPreviewState; movement: InventoryMovement }
@@ -512,6 +516,77 @@ export function postInventoryMovement(
         ? state.balances.map((balance, index) => index === balanceIndex ? nextBalance : balance)
         : [...state.balances, nextBalance],
       movements: [movement, ...state.movements],
+    },
+  };
+}
+
+
+/**
+ * Posts a full compensating ledger movement for an erroneous receipt, issue,
+ * or stock-count adjustment. It never edits/deletes the original movement.
+ * Physical returns of consumed/used goods must use the return workflow instead.
+ */
+export function reverseInventoryMovement(
+  state: InventoryPreviewState,
+  input: { movementId: string; actorEmployeeId: string; reason: string; occurredAt?: string },
+): InventoryMovementResult {
+  if (!input.reason.trim()) return { ok: false, error: "missing_reason" };
+  if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
+  const original = state.movements.find((movement) => movement.id === input.movementId);
+  if (!original) return { ok: false, error: "movement_not_found" };
+  if (!["receipt", "issue", "count_adjustment"].includes(original.type)
+    || original.type === "count_adjustment" && original.adjustmentDelta === undefined) {
+    return { ok: false, error: "movement_not_reversible" };
+  }
+  if (state.movements.some((movement) => movement.reversalOfMovementId === original.id)) {
+    return { ok: false, error: "movement_already_reversed" };
+  }
+  const item = state.items.find((candidate) => candidate.id === original.itemId);
+  const location = state.locations.find((candidate) => candidate.id === original.locationId);
+  if (!item || !location) return { ok: false, error: !item ? "unknown_item" : "unknown_location" };
+  if (item.propertyId !== state.propertyId || location.propertyId !== state.propertyId) {
+    return { ok: false, error: "scope_mismatch" };
+  }
+  const balanceIndex = state.balances.findIndex((balance) =>
+    balance.itemId === original.itemId && balance.locationId === original.locationId);
+  const current = state.balances[balanceIndex];
+  if (!current) return { ok: false, error: "missing_balance" };
+
+  const delta = original.type === "receipt"
+    ? -original.baseQuantity
+    : original.type === "issue"
+      ? original.baseQuantity
+      : -(original.adjustmentDelta ?? 0);
+  const nextOnHand = Math.round((current.onHand + delta) * 1000) / 1000;
+  if (nextOnHand < current.reserved + current.quarantined + current.damaged - 0.000001) {
+    return { ok: false, error: "insufficient_stock" };
+  }
+  const actorId = input.actorEmployeeId.trim();
+  const movement: InventoryMovement = {
+    id: `IM-${state.movements.length + 1}`,
+    referenceId: original.id,
+    reversalOfMovementId: original.id,
+    type: "reversal",
+    itemId: original.itemId,
+    locationId: original.locationId,
+    quantity: original.quantity,
+    baseQuantity: original.baseQuantity,
+    unit: original.unit,
+    baseUnit: original.baseUnit,
+    actorEmployeeId: actorId,
+    occurredAt: input.occurredAt ?? new Date().toISOString(),
+    reason: input.reason.trim(),
+    stockState: "available",
+    adjustmentDelta: delta,
+  };
+  return {
+    ok: true,
+    movement,
+    state: {
+      ...state,
+      balances: state.balances.map((balance, index) =>
+        index === balanceIndex ? { ...balance, onHand: nextOnHand } : balance),
+      movements: [...state.movements, movement],
     },
   };
 }
