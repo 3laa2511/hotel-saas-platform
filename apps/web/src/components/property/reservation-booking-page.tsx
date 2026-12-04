@@ -95,6 +95,7 @@ export function ReservationBookingPage() {
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
   const [roomTypeId, setRoomTypeId] = useState<string>("RT-STD-K");
+  const [selectedRatePlanId, setSelectedRatePlanId] = useState("");
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [searched, setSearched] = useState(false);
@@ -130,7 +131,7 @@ export function ReservationBookingPage() {
   }, [searched, roomTypeId, checkIn, checkOut, adults, children, propertyId, catalog, reservations, roomStates, verificationRound, housekeepingTasks, maintenanceOrders]);
   const selectedRoom = availableRooms.find((room) => room.id === selectedRoomId);
   const matchingPlans = ratePlans.filter((plan) => plan.propertyId === propertyId && plan.roomTypeId === roomTypeId && plan.status === "published" && ratePlanCoversStay(plan, checkIn, checkOut));
-  const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : undefined;
+  const selectedRatePlan = matchingPlans.length === 1 ? matchingPlans[0] : matchingPlans.find((plan) => plan.id === selectedRatePlanId);
   const currency = property?.currency ?? "";
   const currencyMetadata = getCurrencyMetadata(currency);
   const planCurrencyMatches = Boolean(selectedRatePlan && selectedRatePlan.currency === currency);
@@ -239,8 +240,15 @@ export function ReservationBookingPage() {
             <input className={inputClass} type="date" min={checkIn || localDateOffset(0)} value={checkOut} onChange={(event) => { setCheckOut(event.target.value); resetResults(); }} required />
           </label>
           <label className={labelClass}>{ar ? "نوع الغرفة" : "Room type"}
-            <select className={inputClass} value={roomTypeId} onChange={(event) => { setRoomTypeId(event.target.value); resetResults(); }}>
+            <select className={inputClass} value={roomTypeId} onChange={(event) => { setRoomTypeId(event.target.value); setSelectedRatePlanId(""); resetResults(); }}>
               {roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name[locale]}</option>)}
+            </select>
+          </label>
+          <label className={labelClass}>{ar ? "خطة الأسعار المنشورة" : "Published rate plan"}
+            <select className={inputClass} value={selectedRatePlan?.id ?? ""} onChange={(event) => { setSelectedRatePlanId(event.target.value); setReviewedDraftFingerprint(""); }} disabled={matchingPlans.length === 0}>
+              {matchingPlans.length === 0
+                ? <option value="">{ar ? "لا توجد خطة منشورة صالحة للفترة" : "No published plan covers these dates"}</option>
+                : matchingPlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.currency}</option>)}
             </select>
           </label>
           <label className={labelClass}>{ar ? "البالغون" : "Adults"}
@@ -255,6 +263,7 @@ export function ReservationBookingPage() {
             </button>
           </div>
         </div>
+        {matchingPlans.length > 1 && !selectedRatePlan && <p className="border-t px-4 py-2 text-xs text-amber-700">{ar ? "اختر خطة الأسعار المناسبة قبل مراجعة سعر الحجز." : "Choose a rate plan before reviewing the booking price."}</p>}
         <div className="border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
           {ar ? "مدة الإقامة" : "Stay length"}: <strong className="text-foreground">{nights > 0 ? nights : "—"} {ar ? "ليلة" : "nights"}</strong>
           <span className="mx-2">·</span>
