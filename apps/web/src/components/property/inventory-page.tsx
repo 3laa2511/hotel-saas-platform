@@ -94,6 +94,15 @@ export function InventoryPage() {
     available: availableQuantity(balance),
   })), [state.balances, items, locations]);
   const movementCount = state.movements.length;
+  const stockCountMetrics = {
+    pendingReview: state.stockCounts.filter((count) => count.status === "submitted").length,
+    pendingAdjustment: state.stockCounts.filter((count) => count.status === "approved" && count.variance !== 0).length,
+    adjusted: state.stockCounts.filter((count) => count.status === "adjusted").length,
+    rejected: state.stockCounts.filter((count) => count.status === "rejected").length,
+  };
+  const varianceRegister = [...state.stockCounts]
+    .filter((count) => count.variance !== 0)
+    .sort((a, b) => b.countedAt.localeCompare(a.countedAt));
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (workspace !== "property") return <CentralInventoryPage properties={properties} actorEmployeeId={portfolioActor?.employeeId} actorRole={previewRole} />;
@@ -787,6 +796,38 @@ export function InventoryPage() {
           </div>
           <div className="space-y-2">
             <h3 className="font-semibold">{ar ? "سجل الجرد ومراجعة الفروق" : "Count register and variance review"}</h3>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <Metric icon={ShieldCheck} label={ar ? "بانتظار المراجعة" : "Pending review"} value={stockCountMetrics.pendingReview} />
+              <Metric icon={ArrowUpFromLine} label={ar ? "فروق بانتظار التسوية" : "Approved · pending posting"} value={stockCountMetrics.pendingAdjustment} />
+              <Metric icon={Package} label={ar ? "تمت تسويتها" : "Adjusted"} value={stockCountMetrics.adjusted} />
+              <Metric icon={Boxes} label={ar ? "مرفوضة" : "Rejected"} value={stockCountMetrics.rejected} />
+            </div>
+            <section className="rounded-lg border p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">{ar ? "تقرير فروق الجرد" : "Stock variance report"}</p>
+                <Badge variant="outline">{varianceRegister.length} {ar ? "قراءة بها فرق" : "variance records"}</Badge>
+              </div>
+              {varianceRegister.length === 0
+                ? <p className="text-sm text-muted-foreground">{ar ? "لا توجد فروق مسجلة حتى الآن." : "No stock count variances recorded yet."}</p>
+                : <div className="space-y-2">
+                    {varianceRegister.map((count) => (
+                      <div key={count.id} className="grid grid-cols-2 gap-2 rounded-md bg-muted/30 p-2 text-sm sm:grid-cols-5">
+                        <div className="col-span-2 sm:col-span-2">
+                          <p className="font-medium">{itemName(count.itemId)} · {locationName(count.locationId)}</p>
+                          <p className="text-xs text-muted-foreground">{count.id} · {new Date(count.countedAt).toLocaleString(ar ? "ar-EG" : "en-GB")}</p>
+                        </div>
+                        <StockValue label={ar ? "المتوقع" : "Expected"} value={count.expectedQuantity} />
+                        <StockValue label={ar ? "المعدود" : "Counted"} value={count.countedQuantity} />
+                        <div className="flex flex-col justify-center">
+                          <span className="text-xs text-muted-foreground">{ar ? "فرق" : "Variance"}</span>
+                          <strong dir="ltr" className={count.variance < 0 ? "text-destructive" : "text-foreground"}>{count.variance > 0 ? "+" : ""}{count.variance} {count.unit}</strong>
+                          <span className="text-xs text-muted-foreground">{count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "approved" ? (ar ? "بانتظار التسوية" : "Pending posting") : count.status === "adjusted" ? (ar ? "تمت التسوية" : "Adjusted") : (ar ? "مرفوض" : "Rejected")}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>}
+              <p className="mt-2 text-xs text-muted-foreground">{ar ? "كل قراءة معروضة منفصلة بوحدتها؛ لا يتم جمع فروق إعادة العد أو وحدات القياس المختلفة في إجمالي مضلل." : "Each count is shown separately in its own unit; recounts and different units are not combined into a misleading total."}</p>
+            </section>
             {state.stockCounts.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{ar ? "لا توجد قراءات جرد." : "No stock counts recorded."}</div> : state.stockCounts.map((count) => {
               const status = count.status === "submitted" ? (ar ? "بانتظار المراجعة" : "Pending review") : count.status === "adjusted" ? (ar ? "تمت التسوية" : "Adjusted") : count.status === "approved" ? (ar ? "معتمد - بانتظار التسوية" : "Approved · pending adjustment") : (ar ? "مرفوض" : "Rejected");
               return <article key={count.id} className="rounded-lg border p-3">
