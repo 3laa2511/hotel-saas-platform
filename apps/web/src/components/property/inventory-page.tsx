@@ -69,6 +69,12 @@ export function InventoryPage() {
     employee.accountStatus === "active"
   );
   const manager = MANAGER_ROLES.includes(previewRole);
+  const portfolioActor = staff.find((employee) =>
+    employee.employeeId === activeEmployeeId &&
+    properties.some((property) => property.id === employee.propertyId) &&
+    employee.employmentStatus === "active" &&
+    employee.accountStatus === "active"
+  );
   const allowed = canAccess("inventory");
   const items = state.items;
   const locations = state.locations;
@@ -90,7 +96,7 @@ export function InventoryPage() {
   const movementCount = state.movements.length;
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
-  if (workspace !== "property") return <CentralInventoryPage properties={properties} actorEmployeeId={actor?.employeeId} actorRole={previewRole} />;
+  if (workspace !== "property") return <CentralInventoryPage properties={properties} actorEmployeeId={portfolioActor?.employeeId} actorRole={previewRole} />;
 
   const submitMovement = () => {
     if (!manager || !actor) {
