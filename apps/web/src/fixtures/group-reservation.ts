@@ -126,3 +126,12 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
     roomCount: input.rooms.length,
   };
 }
+
+
+/** Creates a collision-resistant session preview reference; persistence IDs are assigned by the backend later. */
+export function createGroupReservationPreviewId(timestamp: number, sequence: number): string {
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || !Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new RangeError("A non-negative timestamp and positive safe sequence are required.");
+  }
+  return "GRP-DRAFT-" + timestamp.toString(36).toUpperCase() + "-" + sequence.toString(36).toUpperCase();
+}
