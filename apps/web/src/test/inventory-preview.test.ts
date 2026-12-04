@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -731,6 +731,17 @@ describe("inventory stock count and variance approval", () => {
 
 
 describe("company central and inter-property inventory transfers", () => {
+  it("exposes only the designated central approval roles", () => {
+    expect(canApproveInventoryPortfolioTransfer("platformSuperAdmin")).toBe(true);
+    expect(canApproveInventoryPortfolioTransfer("companyOwner")).toBe(true);
+    expect(canApproveInventoryPortfolioTransfer("headOfficeAdmin")).toBe(true);
+    expect(canApproveInventoryPortfolioTransfer("operationsDirector")).toBe(true);
+    expect(canApproveInventoryPortfolioTransfer("propertyManager")).toBe(false);
+    expect(canApproveInventoryPortfolioTransfer("inventoryManager")).toBe(false);
+    expect(canApproveInventoryPortfolioTransfer("cashier")).toBe(false);
+    expect(canApproveInventoryPortfolioTransfer("")).toBe(false);
+  });
+
   const makePortfolio = () => createInventoryPortfolioState("company-demo", [
     { id: "central", type: "central_warehouse", inventory: createInventoryPreview("central-scope") },
     { id: "property-a", type: "property_warehouse", inventory: createInventoryPreview("property-a") },
