@@ -876,7 +876,7 @@ export function receiveInventoryTransfer(
 }
 
 
-export type InventoryStockCountStatus = "submitted" | "approved" | "adjusted" | "rejected";
+export type InventoryStockCountStatus = "submitted" | "approved" | "adjusted" | "rejected" | "stale";
 export interface InventoryStockCount {
   id: string;
   propertyId: string;
@@ -897,6 +897,7 @@ export interface InventoryStockCount {
   adjustmentMovementId?: string;
   adjustedByEmployeeId?: string;
   adjustedAt?: string;
+  staleAt?: string;
 }
 export type InventoryStockCountError =
   | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
@@ -905,7 +906,7 @@ export type InventoryStockCountError =
   | "unauthorized_reviewer" | "insufficient_stock" | "stale_snapshot";
 export type InventoryStockCountResult =
   | { ok: true; state: InventoryPreviewState; count: InventoryStockCount }
-  | { ok: false; error: InventoryStockCountError };
+  | { ok: false; error: InventoryStockCountError; state?: InventoryPreviewState; count?: InventoryStockCount };
 
 export function submitInventoryStockCount(
   state: InventoryPreviewState,
@@ -928,7 +929,7 @@ export function submitInventoryStockCount(
   if (countedBase === undefined) return { ok: false, error: "invalid_conversion" };
   if (input.recountOfCountId) {
     const previous = state.stockCounts.find((candidate) => candidate.id === input.recountOfCountId);
-    if (!previous || previous.status !== "rejected" || previous.itemId !== item.id || previous.locationId !== location.id) return { ok: false, error: "invalid_recount_reference" };
+    if (!previous || !(previous.status === "rejected" || previous.status === "stale") || previous.itemId !== item.id || previous.locationId !== location.id) return { ok: false, error: "invalid_recount_reference" };
   }
   const balance = state.balances.find((candidate) => candidate.itemId === item.id && candidate.locationId === location.id);
   if (!balance) return { ok: false, error: "missing_balance" };
@@ -986,7 +987,11 @@ export function postApprovedInventoryStockCountAdjustment(
   const balanceIndex = state.balances.findIndex((candidate) => candidate.itemId === count.itemId && candidate.locationId === count.locationId);
   const balance = state.balances[balanceIndex];
   if (!balance) return { ok: false, error: "missing_balance" };
-  if (Math.abs(balance.onHand - count.expectedQuantity) > 0.000001) return { ok: false, error: "stale_snapshot" };
+  if (Math.abs(balance.onHand - count.expectedQuantity) > 0.000001) {
+    const stale = { ...count, status: "stale" as const, staleAt: input.adjustedAt ?? new Date().toISOString() };
+    const nextState = { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? stale : candidate) };
+    return { ok: false, error: "stale_snapshot", state: nextState, count: stale };
+  }
   const nextOnHand = Math.round((balance.onHand + count.variance) * 1000) / 1000;
   if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
   const adjustedAt = input.adjustedAt ?? new Date().toISOString();
