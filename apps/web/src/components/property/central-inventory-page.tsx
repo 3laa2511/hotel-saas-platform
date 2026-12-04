@@ -14,7 +14,7 @@ import {
   dispatchInventoryPortfolioTransfer,
   receiveInventoryPortfolioTransfer,
   availableQuantity,
-  getInventoryPortfolioReturnQuantity,
+  getRemainingInventoryPortfolioReturnQuantity,
   type InventoryPortfolioState,
   type InventoryNetworkNode,
   type InventoryPortfolioTransfer,
@@ -221,7 +221,7 @@ export function CentralInventoryPage({
               <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => { setReceiveId(transfer.id); setMissing(event.target.value); }} /></Field>
               <div className="flex items-end"><Button size="sm" onClick={() => receive(transfer)} disabled={!actorEmployeeId} className="w-full">{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
             </div>}
-            {["completed", "completed_with_discrepancy", "partially_received"].includes(transfer.status) && transfer.receivedQuantity > 0 && transfer.transferKind === "standard" && <Button size="sm" variant="outline" onClick={() => requestReturn(transfer)} disabled={!actorEmployeeId}>{ar ? "طلب إرجاع للمصدر" : "Request return to origin"}</Button>}
+            {["completed", "completed_with_discrepancy", "partially_received"].includes(transfer.status) && transfer.receivedQuantity > 0 && transfer.transferKind === "standard" && <Button size="sm" variant="outline" onClick={() => requestReturn(transfer)} disabled={!actorEmployeeId || getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer) <= 0}>{ar ? `طلب إرجاع للمصدر (متبقي ${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit})` : `Request return (${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit} remaining)`}</Button>}
           </div>
         </article>)}
       </section>
