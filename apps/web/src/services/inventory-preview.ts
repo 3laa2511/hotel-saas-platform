@@ -1067,6 +1067,26 @@ export function getInventoryPortfolioReturnQuantity(transfer: InventoryPortfolio
   return Math.round((transfer.receivedQuantity / baseUnitsPerTransferUnit) * 1000) / 1000;
 }
 
+/** Remaining accepted quantity that has not already been requested for return.
+ * Pending, approved, dispatched, and completed returns all reserve their quantity;
+ * rejected returns release it. The result is expressed in the original transfer unit.
+ */
+export function getRemainingInventoryPortfolioReturnQuantity(
+  state: InventoryPortfolioState,
+  transfer: InventoryPortfolioTransfer,
+): number {
+  if (!Number.isFinite(transfer.quantity) || transfer.quantity <= 0
+    || !Number.isFinite(transfer.baseQuantity) || transfer.baseQuantity <= 0
+    || !Number.isFinite(transfer.receivedQuantity) || transfer.receivedQuantity <= 0) return 0;
+  const reservedBase = state.transfers
+    .filter((candidate) => candidate.relatedTransferId === transfer.id
+      && candidate.transferKind === "return_to_origin" && candidate.status !== "rejected")
+    .reduce((total, candidate) => total + candidate.baseQuantity, 0);
+  const remainingBase = Math.max(0, transfer.receivedQuantity - reservedBase);
+  const baseUnitsPerTransferUnit = transfer.baseQuantity / transfer.quantity;
+  return Math.round((remainingBase / baseUnitsPerTransferUnit) * 1000) / 1000;
+}
+
 export type InventoryPortfolioTransferError =
   | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_node"
   | "same_node" | "unknown_item" | "unknown_location" | "scope_mismatch"
