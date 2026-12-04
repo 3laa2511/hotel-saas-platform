@@ -136,6 +136,10 @@ function StayOperationsPage() {
   ), [filter, reservations, search]);
 
   useEffect(() => {
+    if (!filtered.some((item) => item.id === selectedId)) setSelectedId(filtered[0]?.id ?? "");
+  }, [filtered, selectedId]);
+
+  useEffect(() => {
     if (!hasOperationalPreview(propertyId)) return;
     const missing = reservations.filter((reservation) => !propertyFolios.some((folio) => folio.reservationId === reservation.id));
     if (!missing.length) return;
