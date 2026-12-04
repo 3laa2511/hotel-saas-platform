@@ -64,7 +64,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
   const [reviewedSourceKey, setReviewedSourceKey] = useState<string | null>(null);
-  const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; summary: ReviewedGroupSummary }>>([]);
+  const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary }>>([]);
   const draftSequence = useRef(0);
   const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
@@ -212,7 +212,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     if (!reviewIsCurrent || !draftSummary) return;
     draftSequence.current += 1;
     const id = createGroupReservationPreviewId(Date.now(), draftSequence.current);
-    setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), summary: draftSummary }, ...current]);
+    setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), propertyId, arrival, departure, currency, summary: draftSummary }, ...current]);
     setDraftError("");
   };
   const allRoomsQuoted = rooms.every((room) => Boolean(quoteForRoom(room)));
@@ -374,7 +374,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
     </div>}
-    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><div><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p></div><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span></article>)}</div>}
+    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-xs"><div className="min-w-0"><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")}</p><p className="mt-1 text-muted-foreground">{draft.propertyId} · {draft.arrival} → {draft.departure} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p><p className="mt-1 font-medium tabular-nums">{draft.summary.roomSubtotalPiasters.toLocaleString()} {draft.currency} · {ar ? "قبل الضرائب والرسوم" : "before taxes & fees"}</p></div><div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span><button type="button" onClick={() => setSavedDrafts((current) => current.filter((item) => item.id !== draft.id))} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-muted" aria-label={ar ? "حذف المسودة" : "Delete draft"}><Trash2 className="size-3.5" /><span>{ar ? "حذف" : "Delete"}</span></button></div></article>)}</div>}
     {!allGuestsNamed && <p className="px-4 pb-3 text-[11px] text-muted-foreground">{ar ? "أكمل أسماء جميع النزلاء قبل اعتماد مراجعة المسودة." : "Enter every guest name before reviewing the draft."}</p>}
   </section>;
 }
