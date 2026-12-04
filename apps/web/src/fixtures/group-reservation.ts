@@ -65,8 +65,14 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
   if (countNights(input.arrival, input.departure) < 1) return { ok: false, reason: "invalidDates" };
   if (input.rooms.length === 0) return { ok: false, reason: "emptyGroup" };
 
+  if (input.payerScope !== "group" && input.payerScope !== "room") return { ok: false, reason: "missingPayer" };
+  if (input.payerScope === "group" && (!input.groupPayerName?.trim() || !input.groupPayerContact?.trim())) {
+    return { ok: false, reason: "missingPayer" };
+  }
+
   const guestIds = new Set<string>();
   const guestProfileIds = new Set<string>();
+  let sharedGroupPayerId: string | null = null;
   let guestCount = 0;
   let quoteCurrency: string | null = null;
   let quotedGroupTotal = 0;
@@ -87,7 +93,15 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
       }
       guestIds.add(guest.draftId);
     }
-    if (!room.payerId.trim()) return { ok: false, reason: "missingPayer" };
+    if (!room.payerId.trim() || room.payerScope !== input.payerScope) return { ok: false, reason: "missingPayer" };
+    if (input.payerScope === "group") {
+      if (room.payerName?.trim() !== input.groupPayerName?.trim()
+        || room.payerContact?.trim() !== input.groupPayerContact?.trim()
+        || (sharedGroupPayerId !== null && room.payerId !== sharedGroupPayerId)) {
+        return { ok: false, reason: "missingPayer" };
+      }
+      sharedGroupPayerId = room.payerId;
+    }
     if (room.quotedAmountMinor !== undefined
       && (!Number.isSafeInteger(room.quotedAmountMinor) || room.quotedAmountMinor < 0)) {
       return { ok: false, reason: "invalidQuote" };
