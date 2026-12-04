@@ -43,6 +43,7 @@ export function CentralInventoryPage({
   const [sourceLocationId, setSourceLocationId] = useState("LOC-MAIN");
   const [destinationLocationId, setDestinationLocationId] = useState("LOC-MAIN");
   const [quantity, setQuantity] = useState("5");
+  const [unitCode, setUnitCode] = useState("");
   const [purpose, setPurpose] = useState("");
   const [receiveId, setReceiveId] = useState("");
   const [accepted, setAccepted] = useState("5");
@@ -77,6 +78,8 @@ export function CentralInventoryPage({
   });
   const selectedSku = compatibleItems.some((item) => item.sku === itemSku) ? itemSku : (compatibleItems[0]?.sku ?? "");
   const sourceItem = sourceNode?.inventory.items.find((item) => item.sku === selectedSku);
+  const selectedUnitCode = sourceItem?.units.some((unit) => unit.code === unitCode)
+    ? unitCode : sourceItem?.baseUnit ?? "";
   const sourceLocation = sourceNode?.inventory.locations.find((location) => location.id === sourceLocationId) ?? sourceNode?.inventory.locations[0];
   const destinationLocation = destinationNode?.inventory.locations.find((location) => location.id === destinationLocationId) ?? destinationNode?.inventory.locations[0];
   const sourceBalance = sourceNode?.inventory.balances.find((balance) => balance.itemId === sourceItem?.id && balance.locationId === sourceLocation?.id);
@@ -97,7 +100,7 @@ export function CentralInventoryPage({
       sourceNodeId, destinationNodeId,
       sourceLocationId: sourceLocation?.id ?? "",
       destinationLocationId: destinationLocation?.id ?? "",
-      itemSku: selectedSku, quantity: Number(quantity), requesterEmployeeId: actorEmployeeId, purpose,
+      itemSku: selectedSku, quantity: Number(quantity), unitCode: selectedUnitCode, requesterEmployeeId: actorEmployeeId, purpose,
     });
     commitResult(result, ar ? "تم إنشاء طلب التحويل دون تغيير الأرصدة." : "Transfer requested; stock balances are unchanged.");
     if (result.ok) setPurpose("");
@@ -202,7 +205,8 @@ export function CentralInventoryPage({
           <Field label={ar ? "الصنف المتوافق" : "Compatible item"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={selectedSku} onChange={(event) => setItemSku(event.target.value)}>{compatibleItems.map((item) => <option key={item.sku} value={item.sku}>{item.name[ar ? "ar" : "en"]} · {item.sku}</option>)}</select></Field>
           <Field label={ar ? "موقع المصدر" : "Source location"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={sourceLocation?.id ?? ""} onChange={(event) => setSourceLocationId(event.target.value)}>{(sourceNode?.inventory.locations ?? []).map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}</select></Field>
           <Field label={ar ? "موقع الوجهة" : "Destination location"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={destinationLocation?.id ?? ""} onChange={(event) => setDestinationLocationId(event.target.value)}>{(destinationNode?.inventory.locations ?? []).map((location) => <option key={location.id} value={location.id}>{location.name[ar ? "ar" : "en"]}</option>)}</select></Field>
-          <Field label={ar ? "الكمية" : "Quantity"}><Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field>
+          <Field label={ar ? "وحدة التحويل" : "Transfer unit"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={selectedUnitCode} onChange={(event) => setUnitCode(event.target.value)} disabled={!sourceItem}>{(sourceItem?.units ?? []).map((unit) => <option key={unit.code} value={unit.code}>{unit.name[ar ? "ar" : "en"]} · {unit.code}</option>)}</select></Field>
+          <Field label={ar ? `الكمية (${selectedUnitCode || "—"})` : `Quantity (${selectedUnitCode || "—"})`}><Input inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></Field>
           <div className="sm:col-span-2"><Field label={ar ? "الغرض من التحويل" : "Transfer purpose"}><Input value={purpose} onChange={(event) => setPurpose(event.target.value)} /></Field></div>
         </div>
         {sourceItem && <p className="text-xs text-muted-foreground">{ar ? "المتاح في موقع المصدر المحدد: " : "Available at selected source location: "}{sourceBalance ? availableQuantity(sourceBalance) : 0} {sourceItem.baseUnit}</p>}
@@ -218,9 +222,9 @@ export function CentralInventoryPage({
             {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer}>{ar ? "رفض" : "Reject"}</Button>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}</>}
             {transfer.status === "approved" && <Button size="sm" onClick={() => dispatch(transfer.id)} disabled={!actorEmployeeId}>{ar ? "تأكيد الإرسال" : "Confirm dispatch"}</Button>}
             {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="grid w-full gap-2 sm:grid-cols-4">
-              <Field label={ar ? "مستلم سليم" : "Accepted"}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(Math.max(0, transfer.inTransitQuantity))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
-              <Field label={ar ? "تالف" : "Damaged"}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => { setReceiveId(transfer.id); setDamaged(event.target.value); }} /></Field>
-              <Field label={ar ? "مفقود" : "Missing"}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => { setReceiveId(transfer.id); setMissing(event.target.value); }} /></Field>
+              <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(Math.max(0, transfer.inTransitQuantity))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
+              <Field label={ar ? `تالف (${transfer.unit})` : `Damaged (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => { setReceiveId(transfer.id); setDamaged(event.target.value); }} /></Field>
+              <Field label={ar ? `مفقود (${transfer.unit})` : `Missing (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => { setReceiveId(transfer.id); setMissing(event.target.value); }} /></Field>
               <div className="flex items-end"><Button size="sm" onClick={() => receive(transfer)} disabled={!actorEmployeeId} className="w-full">{ar ? "تسجيل الاستلام" : "Record receipt"}</Button></div>
             </div>}
             {["completed", "completed_with_discrepancy", "partially_received"].includes(transfer.status) && transfer.receivedQuantity > 0 && transfer.transferKind === "standard" && <Button size="sm" variant="outline" onClick={() => requestReturn(transfer)} disabled={!actorEmployeeId || getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer) <= 0}>{ar ? `طلب إرجاع للمصدر (متبقي ${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit})` : `Request return (${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit} remaining)`}</Button>}
