@@ -806,6 +806,11 @@ export function dispatchInventoryTransfer(
   if (!transfer) return { ok: false, error: "transfer_not_found" };
   if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   if (transfer.status !== "approved") return { ok: false, error: "invalid_status" };
+  // Defend against a stale transfer snapshot when its dispatch ledger entry already exists.
+  if (state.movements.some((movement) => movement.referenceId === transfer.id
+    && movement.sourceType === "warehouse_transfer" && movement.type === "issue")) {
+    return { ok: false, error: "invalid_status" };
+  }
   if (!transfer.approverEmployeeId || transfer.approverEmployeeId === input.dispatcherEmployeeId.trim()) return { ok: false, error: "approver_must_differ" };
   const item = state.items.find((candidate) => candidate.id === transfer.itemId);
   const source = state.locations.find((candidate) => candidate.id === transfer.sourceLocationId);
