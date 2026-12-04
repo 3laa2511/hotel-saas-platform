@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, getInventoryPortfolioInTransitQuantity, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, getInventoryPortfolioInTransitQuantity, getInventoryPortfolioUnitSummary, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -765,6 +765,26 @@ describe("company central and inter-property inventory transfers", () => {
     expect(result.transfer).toMatchObject({ id: "PTR-1", companyId: "company-demo", status: "pending_approval", baseQuantity: 25, sourceNodeId: "central", destinationNodeId: "property-b" });
     expect(result.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(sourceBefore);
     expect(result.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(destinationBefore);
+  });
+
+  it("summarizes portfolio transit and discrepancies without mixing base units", () => {
+    const state = makePortfolio();
+    const cleaner = createInventoryPortfolioTransfer(state, transferInput);
+    const linen = createInventoryPortfolioTransfer(state, {
+      ...transferInput, itemSku: "LIN-001", quantity: 2, unitCode: "pack-10",
+    });
+    if (!cleaner.ok || !linen.ok) throw new Error("Transfer setup failed");
+    const summarized = {
+      ...state,
+      transfers: [
+        { ...cleaner.transfer, inTransitQuantity: 25, damagedQuantity: 5, missingQuantity: 2 },
+        { ...linen.transfer, inTransitQuantity: 20, damagedQuantity: 0, missingQuantity: 0 },
+      ],
+    };
+    expect(getInventoryPortfolioUnitSummary(summarized)).toEqual([
+      { baseUnit: "litre", inTransitQuantity: 25, damagedQuantity: 5, missingQuantity: 2, transferCount: 1, discrepancyCount: 1 },
+      { baseUnit: "piece", inTransitQuantity: 20, damagedQuantity: 0, missingQuantity: 0, transferCount: 1, discrepancyCount: 0 },
+    ]);
   });
 
   it("converts remaining transit stock back to the selected transfer unit for receipt forms", () => {
