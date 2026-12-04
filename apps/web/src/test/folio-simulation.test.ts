@@ -183,6 +183,12 @@ describe("guest folio calculations", () => {
   it("requires a reference before transfer verification", () => {
     expect(canVerifyTransfer({ id: "P", method: "bank_transfer", amountPiasters: 100, payerType: "guest", payerName: "Guest", status: "pending_verification" })).toBe(false);
   });
+  it("does not allow cash or card entries to enter the transfer-verification path", () => {
+    expect(canVerifyTransfer({ id: "CASH", method: "cash", amountPiasters: 100, payerType: "guest", payerName: "Guest", status: "pending_verification", reference: "CASH-REF" })).toBe(false);
+    expect(canVerifyTransfer({ id: "CARD", method: "card_pos", amountPiasters: 100, payerType: "guest", payerName: "Guest", status: "pending_verification", reference: "POS-REF" })).toBe(false);
+    expect(canVerifyTransfer({ id: "BANK", method: "bank_transfer", amountPiasters: 100, payerType: "guest", payerName: "Guest", status: "pending_verification", reference: "BANK-REF" })).toBe(true);
+    expect(canVerifyTransfer({ id: "WALLET", method: "instapay_wallet", amountPiasters: 100, payerType: "guest", payerName: "Guest", status: "pending_verification", reference: "WALLET-REF" })).toBe(true);
+  });
   it("rejects invalid, over-allocated and unattributed third-party payments", () => {
     expect(validatePaymentPreview({ amountPiasters: 0, availablePiasters: 10000, payerType: "guest", payerName: "" })).toBe("invalid_amount");
     expect(validatePaymentPreview({ amountPiasters: 10001, availablePiasters: 10000, payerType: "guest", payerName: "" })).toBe("exceeds_available");
