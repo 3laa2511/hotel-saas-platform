@@ -569,6 +569,11 @@ describe("inter-store transfer lifecycle", () => {
     expect(partial.transfer).toMatchObject({
       status: "partially_received", receivedQuantity: 5, inTransitQuantity: 5,
     });
+    const staleReceiptSnapshot = { ...dispatched.state, movements: partial.state.movements };
+    expect(receiveInventoryTransfer(staleReceiptSnapshot, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-HK-STALE",
+      acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "invalid_status" });
     const destinationAfterPartial = partial.state.balances.find((row) => row.itemId === transferInput.itemId && row.locationId === "LOC-HK")!;
     expect(destinationAfterPartial.onHand).toBe(17);
     const final = receiveInventoryTransfer(partial.state, {
