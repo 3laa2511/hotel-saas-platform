@@ -679,7 +679,6 @@ export function reviewDepartmentIssueRequest(
     status: input.decision === "approve" ? "approved" : "rejected",
     approverEmployeeId: input.actorEmployeeId.trim(),
     reviewedAt: input.reviewedAt ?? new Date().toISOString(),
-    ...(reviewNote ? { reviewNote } : {}),
     ...(input.note?.trim() ? { reviewNote: input.note.trim() } : {}),
   };
   return { ok: true, request: updated, state: { ...state, issueRequests: state.issueRequests.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
