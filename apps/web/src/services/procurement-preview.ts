@@ -101,3 +101,16 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
   const value: ProcurementInvoice = { id: `INV-${1001 + state.invoices.length}`, orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
   return { ok: true, state: { ...state, invoices: [value, ...state.invoices] }, value };
 }
+
+export function addProcurementQuote(state: ProcurementState, input: { requisitionId: string; quote: ProcurementQuote }): ProcurementResult<ProcurementRfq> {
+  const request = state.requisitions.find((item) => item.id === input.requisitionId);
+  if (!request || request.status !== "approved") return fail("invalid_status");
+  const supplier = state.suppliers.find((item) => item.id === input.quote.supplierId && item.status === "approved");
+  if (!supplier || !Number.isSafeInteger(input.quote.unitCostMinor) || input.quote.unitCostMinor < 0 || !Number.isSafeInteger(input.quote.deliveryDays) || input.quote.deliveryDays < 0 || !input.quote.validUntil) return fail("quote_invalid");
+  const existing = state.rfqs.find((item) => item.requisitionId === request.id);
+  if (!existing) return createProcurementRfq(state, { requisitionId: request.id, quotes: [input.quote] });
+  if (existing.selectedSupplierId) return fail("invalid_status");
+  if (existing.quotes.some((quote) => quote.supplierId === input.quote.supplierId)) return fail("invalid_status");
+  const value = { ...existing, quotes: [...existing.quotes, input.quote] };
+  return { ok: true, state: { ...state, rfqs: state.rfqs.map((item) => item.id === value.id ? value : item) }, value };
+}
