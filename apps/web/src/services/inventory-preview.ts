@@ -1420,8 +1420,9 @@ export function receiveInventoryPortfolioTransfer(
   if (transfer.status !== "in_transit" && transfer.status !== "partially_received") return { ok: false, error: "invalid_status" };
   const destinationSnapshot = state.nodes.find((node) => node.id === transfer.destinationNodeId);
   if (destinationSnapshot?.inventory.movements.some((movement) => movement.referenceId === transfer.id
-    && movement.sourceType === "warehouse_transfer" && movement.type === "receipt"
-    && !transfer.receiptMovementIds.includes(movement.id))) {
+    && movement.sourceType === "warehouse_transfer"
+    && (movement.type === "receipt" || movement.type === "transfer_discrepancy")
+    && (movement.type === "receipt" ? !transfer.receiptMovementIds.includes(movement.id) : !(transfer.discrepancyEventIds ?? []).includes(movement.id)))) {
     return { ok: false, error: "invalid_status" };
   }
   if (!transfer.dispatcherEmployeeId || transfer.dispatcherEmployeeId === input.receiverEmployeeId.trim()) return { ok: false, error: "dispatcher_must_differ" };
