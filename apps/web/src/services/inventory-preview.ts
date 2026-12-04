@@ -812,6 +812,7 @@ export function reviewInventoryTransfer(
     status: input.decision === "approve" ? "approved" : "rejected",
     approverEmployeeId: input.actorEmployeeId.trim(),
     reviewedAt: input.reviewedAt ?? new Date().toISOString(),
+    ...(reviewNote ? { reviewNote } : {}),
   };
   return { ok: true, transfer: updated, state: { ...state, transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
 }
@@ -1178,6 +1179,7 @@ export interface InventoryPortfolioTransfer {
   status: InventoryPortfolioTransferStatus;
   createdAt: string;
   reviewedAt?: string;
+  reviewNote?: string;
   dispatchedAt?: string;
   receivedAt?: string;
   dispatchedQuantity: number;
