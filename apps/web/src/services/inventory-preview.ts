@@ -1,4 +1,4 @@
-export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage" | "count_adjustment" | "reversal";
+export type InventoryMovementType = "receipt" | "issue" | "return" | "inspection_release" | "inspection_damage" | "count_adjustment" | "reversal" | "transfer_discrepancy";
 
 export interface InventoryUnit {
   code: string;
@@ -95,6 +95,7 @@ export interface InventoryTransfer {
   dispatchMovementId?: string;
   receiptMovementIds: string[];
   discrepancyRecords?: InventoryTransferDiscrepancy[];
+  discrepancyEventIds?: string[];
 }
 
 export interface DepartmentIssueRequest {
@@ -807,6 +808,22 @@ export function reviewInventoryTransfer(
   if (transfer.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
   const reviewNote = input.note?.trim() ?? "";
   if (input.decision === "reject" && !reviewNote) return { ok: false, error: "missing_review_reason" };
+  const discrepancyEvents: InventoryMovement[] = missingBase > 0 ? [{
+    id: `IM-${state.movements.length + receiptMovements.length + 1}`,
+    referenceId: transfer.id,
+    sourceType: "warehouse_transfer",
+    type: "transfer_discrepancy",
+    itemId: transfer.itemId,
+    locationId: transfer.destinationLocationId,
+    quantity: missing,
+    baseQuantity: 0,
+    unit: transfer.unit,
+    baseUnit: transfer.baseUnit,
+    actorEmployeeId: input.receiverEmployeeId.trim(),
+    occurredAt: input.receivedAt ?? new Date().toISOString(),
+    reason: `Missing quantity reported: ${discrepancyReason}`,
+    stockState: "available",
+  }] : [];
   const updated: InventoryTransfer = {
     ...transfer,
     status: input.decision === "approve" ? "approved" : "rejected",
@@ -885,8 +902,9 @@ export function receiveInventoryTransfer(
   if (transfer.status !== "in_transit" && transfer.status !== "partially_received") return { ok: false, error: "invalid_status" };
   // A newer receipt in the ledger than this transfer snapshot means this request is a stale retry.
   if (state.movements.some((movement) => movement.referenceId === transfer.id
-    && movement.sourceType === "warehouse_transfer" && movement.type === "receipt"
-    && !transfer.receiptMovementIds.includes(movement.id))) {
+    && movement.sourceType === "warehouse_transfer"
+    && (movement.type === "receipt" || movement.type === "transfer_discrepancy")
+    && (movement.type === "receipt" ? !transfer.receiptMovementIds.includes(movement.id) : !(transfer.discrepancyEventIds ?? []).includes(movement.id)))) {
     return { ok: false, error: "invalid_status" };
   }
   if (!transfer.dispatcherEmployeeId || transfer.dispatcherEmployeeId === input.receiverEmployeeId.trim()) return { ok: false, error: "dispatcher_must_differ" };
@@ -971,6 +989,7 @@ export function receiveInventoryTransfer(
     receiverEmployeeId: input.receiverEmployeeId.trim(),
     receivedAt: input.receivedAt ?? new Date().toISOString(),
     receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
+    discrepancyEventIds: [...(transfer.discrepancyEventIds ?? []), ...discrepancyEvents.map((movement) => movement.id)],
     discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
       id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
       locationId: transfer.destinationLocationId,
@@ -986,7 +1005,7 @@ export function receiveInventoryTransfer(
       balances: destinationIndex >= 0
         ? state.balances.map((balance, index) => index === destinationIndex ? nextBalance : balance)
         : [...state.balances, nextBalance],
-      movements: [...receiptMovements, ...state.movements],
+      movements: [...discrepancyEvents, ...receiptMovements, ...state.movements],
       transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate),
     },
   };
@@ -1192,6 +1211,7 @@ export interface InventoryPortfolioTransfer {
   dispatchMovementId?: string;
   receiptMovementIds: string[];
   discrepancyRecords?: InventoryPortfolioDiscrepancy[];
+  discrepancyEventIds?: string[];
 }
 export interface InventoryPortfolioUnitSummary {
   baseUnit: string;
@@ -1434,6 +1454,7 @@ export function receiveInventoryPortfolioTransfer(
     : { itemId: item.id, locationId: location.id, onHand: receivedStock, reserved: 0, quarantined: 0, damaged: damagedBase };
   const now = input.receivedAt ?? new Date().toISOString();
   const receiptMovements: InventoryMovement[] = [];
+  const discrepancyEvents: InventoryMovement[] = [];
   const addMovement = (quantity: number, baseQuantity: number, stockState: "available" | "damaged", reason: string) => {
     if (baseQuantity <= 0) return;
     receiptMovements.push({
@@ -1446,12 +1467,21 @@ export function receiveInventoryPortfolioTransfer(
   };
   addMovement(accepted, acceptedBase, "available", `Portfolio transfer receipt: ${transfer.purpose}`);
   addMovement(damaged, damagedBase, "damaged", `Damaged portfolio transfer receipt: ${discrepancyReason}`);
+  if (missingBase > 0) {
+    discrepancyEvents.push({
+      id: `IM-${destinationNode.inventory.movements.length + receiptMovements.length + 1}`,
+      referenceId: transfer.id, sourceType: "warehouse_transfer", type: "transfer_discrepancy",
+      itemId: item.id, locationId: location.id, quantity: missing, baseQuantity: 0,
+      unit: transfer.unit, baseUnit: transfer.baseUnit, actorEmployeeId: input.receiverEmployeeId.trim(),
+      occurredAt: now, reason: `Missing quantity reported: ${discrepancyReason}`, stockState: "available",
+    });
+  }
   const destinationInventory = {
     ...destinationNode.inventory,
     balances: currentIndex >= 0
       ? destinationNode.inventory.balances.map((balance, index) => index === currentIndex ? nextBalance : balance)
       : [...destinationNode.inventory.balances, nextBalance],
-    movements: [...receiptMovements, ...destinationNode.inventory.movements],
+    movements: [...discrepancyEvents, ...receiptMovements, ...destinationNode.inventory.movements],
   };
   const updated: InventoryPortfolioTransfer = {
     ...transfer,
@@ -1461,6 +1491,7 @@ export function receiveInventoryPortfolioTransfer(
     missingQuantity: Math.round((transfer.missingQuantity + missingBase) * 1000) / 1000,
     inTransitQuantity: remaining, receiverEmployeeId: input.receiverEmployeeId.trim(),
     receivedAt: now, receiptMovementIds: [...transfer.receiptMovementIds, ...receiptMovements.map((movement) => movement.id)],
+    discrepancyEventIds: [...(transfer.discrepancyEventIds ?? []), ...discrepancyEvents.map((movement) => movement.id)],
     discrepancyRecords: hasDiscrepancy ? [...(transfer.discrepancyRecords ?? []), {
       id: `${transfer.id}-DISC-${(transfer.discrepancyRecords ?? []).length + 1}`,
       locationId: transfer.destinationLocationId,
