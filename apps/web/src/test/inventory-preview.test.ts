@@ -714,7 +714,13 @@ describe("inventory stock count and variance approval", () => {
       countId: submitted.count.id, adjusterEmployeeId: "EMP-POSTER-01", adjusterRole: "inventoryManager",
     });
     expect(result).toMatchObject({ ok: false, error: "stale_snapshot", count: { status: "stale" } });
-    if (result.error !== "stale_snapshot" || !result.state) return;
+    if (!result.ok && result.error === "stale_snapshot" && result.state) {
+      expect(result.state.stockCounts[0]).toMatchObject({ status: "stale", staleAt: expect.any(String) });
+      const recount = submitInventoryStockCount(result.state, { ...countInput, countedQuantity: 50, recountOfCountId: submitted.count.id });
+      expect(recount).toMatchObject({ ok: true, count: { recountOfCountId: submitted.count.id, expectedQuantity: 50 } });
+      expect(result.state.balances.find((balance) => balance.itemId === countInput.itemId && balance.locationId === countInput.locationId)?.onHand).toBe(50);
+      expect(result.state.movements).toHaveLength(0);
+    }
     expect(result.state.stockCounts[0]).toMatchObject({ status: "stale", staleAt: expect.any(String) });
     const recount = submitInventoryStockCount(result.state, { ...countInput, countedQuantity: 50, recountOfCountId: submitted.count.id });
     expect(recount).toMatchObject({ ok: true, count: { recountOfCountId: submitted.count.id, expectedQuantity: 50 } });
