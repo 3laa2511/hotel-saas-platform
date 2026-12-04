@@ -7,6 +7,8 @@ import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { getFrontDeskQueue, getFrontDeskFolioSummary, type FrontDeskQueue } from "@/services/front-desk";
+import { getFrontDeskCheckInReadiness } from "@/fixtures/front-desk-simulation";
+import { applyRoomReleaseReadinessToStayRoomStates, mapPhysicalUnitsToStayRoomStates } from "@/services/room-operations";
 import { formatMinorUnits } from "@/services/money";
 import { SAMPLE_TODAY } from "@/services/stay-operations";
 import { hasOperationalPreview } from "@/services/properties";
@@ -14,12 +16,24 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
+import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
+import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 
 export function FrontDeskWorkflowPage() {
   const { locale } = usePreferences();
   const { canAccess, propertyId } = useWorkspace();
   const { reservations } = useStayOperationsPreview();
   const { folios } = useFolioPreview();
+  const { getStructure } = usePropertyAccommodation();
+  const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const accommodation = getStructure(propertyId);
+  const roomStates = useMemo(() => accommodation ? applyRoomReleaseReadinessToStayRoomStates({
+    roomStates: mapPhysicalUnitsToStayRoomStates(accommodation.units),
+    reservations,
+    verificationRound,
+    housekeepingTasks,
+    maintenanceOrders,
+  }) : [], [accommodation, reservations, verificationRound, housekeepingTasks, maintenanceOrders]);
   const ar = locale === "ar";
   const [queue, setQueue] = useState<FrontDeskQueue>("arrivals");
   const [query, setQuery] = useState("");
@@ -31,6 +45,7 @@ export function FrontDeskWorkflowPage() {
   ), [rows, query]);
   const selected = filtered.find((stay) => stay.id === selectedId) ?? filtered[0];
   const selectedFolio = selected ? getFrontDeskFolioSummary({ folios, propertyId, reservationId: selected.id, ...(selected.folioId ? { folioId: selected.folioId } : {}) }) : null;
+  const checkInReadiness = selected ? getFrontDeskCheckInReadiness(selected, roomStates) : null;
   const money = (amountPiasters: number, currency = "EGP") => formatMinorUnits(amountPiasters, currency, locale);
   const date = (value: string) => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value + "T12:00:00"));
   const title = queue === "arrivals" ? (ar ? "قائمة الوصول" : "Arrival queue") : queue === "in_house" ? (ar ? "النزلاء المقيمون" : "In-house guests") : (ar ? "قائمة المغادرة" : "Departure queue");
@@ -56,6 +71,7 @@ export function FrontDeskWorkflowPage() {
       <section className="min-w-0 rounded-xl border bg-card p-4">
         {!selected || !rows.some((stay) => stay.id === selected.id) ? <div className="py-12 text-center text-sm text-muted-foreground">{ar ? "اختر نزيلًا من القائمة لعرض التفاصيل" : "Select a guest to view details"}</div> : <div className="space-y-4">
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs text-muted-foreground">{selected.id}</p><h2 className="mt-1 break-words text-base font-semibold">{selected.guestName}</h2><p className="mt-1 text-xs text-muted-foreground">{date(selected.arrival)} → {date(selected.departure)}</p></div><Badge variant="outline">{selected.status === "checkedIn" ? (ar ? "مقيم" : "In house") : (ar ? "مؤكد" : "Confirmed")}</Badge></div>
+          {selected.status === "confirmed" && checkInReadiness && <div className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "قائمة جاهزية تسجيل الوصول" : "Check-in readiness checklist"}</p><Badge variant={checkInReadiness.ready ? "default" : "outline"}>{checkInReadiness.ready ? (ar ? "جاهز للمراجعة النهائية" : "Ready for final check") : (ar ? "توجد متطلبات ناقصة" : "Action required")}</Badge></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{([{ key: "reservationConfirmed", label: ar ? "الحجز مؤكد" : "Reservation confirmed" }, { key: "roomAssigned", label: ar ? "تم تخصيص غرفة" : "Room assigned" }, { key: "identityReviewed", label: ar ? "تمت مراجعة بيانات الهوية" : "Identity details reviewed" }, { key: "roomsReady", label: ar ? "الغرف شاغرة ونظيفة وجاهزة" : "Rooms vacant, clean and ready" }] as const).map((item) => <div key={item.key} className="flex items-center justify-between gap-2 rounded-md bg-muted/30 px-3 py-2 text-xs"><span>{item.label}</span><Badge variant={checkInReadiness[item.key] ? "default" : "outline"}>{checkInReadiness[item.key] ? (ar ? "مكتمل" : "Complete") : (ar ? "مطلوب" : "Required")}</Badge></div>)}</div><p className="mt-2 text-xs leading-5 text-muted-foreground">{ar ? "هذه القائمة تقرأ حالة الوحدات الفعلية ومهام التدبير والصيانة ومراجعة الهوية. تنفيذ تسجيل الوصول يظل من شاشة دورة الإقامة." : "This checklist reads physical room state, housekeeping and maintenance tasks, and identity review. Check-in itself remains in the stay lifecycle screen."}</p></div>}
           <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-md bg-muted/40 p-2"><p className="text-xs text-muted-foreground">{ar ? "الغرف" : "Rooms"}</p><p className="mt-1 break-words font-medium">{selected.roomIds.join(", ") || "—"}</p></div><div className="rounded-md bg-muted/40 p-2"><p className="text-xs text-muted-foreground">{ar ? "عدد النزلاء" : "Guests"}</p><p className="mt-1 font-medium">{selected.guestCount}</p></div><div className="rounded-md bg-muted/40 p-2"><p className="text-xs text-muted-foreground">{ar ? "الدافع" : "Payer"}</p><p className="mt-1 break-words font-medium">{selected.payerName}</p></div><div className="rounded-md bg-muted/40 p-2"><p className="text-xs text-muted-foreground">{ar ? "الحساب المرتبط" : "Linked folio"}</p><p className="mt-1 break-words font-medium">{selectedFolio?.folio.id ?? (ar ? "لم يُنشأ بعد" : "Not opened")}</p></div></div>
           <div className="rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "ملخص الحساب الفعلي في المعاينة" : "Linked folio preview"}</p><Badge variant="outline">{selectedFolio ? (ar ? "مرتبط بالحجز" : "Reservation linked") : (ar ? "غير متاح" : "Unavailable")}</Badge></div>{selectedFolio ? <div className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-muted-foreground">{ar ? "إجمالي الرسوم" : "Charges"}</p><p className="mt-1 font-semibold tabular-nums">{money(selectedFolio.totals.chargesPiasters, selectedFolio.folio.currency)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "المحصّل المؤكد" : "Collected"}</p><p className="mt-1 font-semibold tabular-nums">{money(selectedFolio.totals.collectedPiasters, selectedFolio.folio.currency)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "تحويلات معلقة" : "Pending transfers"}</p><p className="mt-1 font-semibold tabular-nums">{money(selectedFolio.totals.pendingPiasters, selectedFolio.folio.currency)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "المتبقي" : "Balance due"}</p><p className="mt-1 font-semibold tabular-nums">{money(selectedFolio.totals.balanceDuePiasters, selectedFolio.folio.currency)}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "حالة السداد" : "Payment state"}</p><p className="mt-1 font-semibold">{({ unpaid: ar ? "غير مسدد" : "Unpaid", partial: ar ? "سداد جزئي" : "Partially paid", paid: ar ? "مسدد بالكامل" : "Paid", refunded: ar ? "تم الاسترداد" : "Refunded", notApplicable: ar ? "لا توجد رسوم" : "No charges" })[selectedFolio.paymentState]}</p></div><div><p className="text-xs text-muted-foreground">{ar ? "المبالغ المستردة" : "Refunded"}</p><p className="mt-1 font-semibold tabular-nums">{money(selectedFolio.totals.refundedPiasters, selectedFolio.folio.currency)}</p></div></div> : <p className="mt-2 text-xs text-muted-foreground">{ar ? "لا يوجد حساب مرتبط بهذا الحجز في المعاينة. لن ننشئ حسابًا تلقائيًا أو نخمن رسومًا." : "No folio is linked to this reservation in the preview. No folio or charges will be invented automatically."}</p>}<p className="mt-3 text-xs leading-5 text-muted-foreground">{ar ? "التحويلات المعلقة لا تُحسب ضمن المبالغ المحصلة حتى التحقق منها." : "Pending transfers are excluded from collected amounts until verified."}</p></div>
           <div className="flex flex-wrap gap-2"><Link to="/stay-operations" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">{ar ? "إدارة تسجيل الوصول / المغادرة" : "Manage check-in / checkout"}</Link>{selectedFolio ? <Link to="/folios" search={{ folioId: selectedFolio.folio.id }} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium">{ar ? "فتح حساب هذا الحجز" : "Open this guest folio"}</Link> : <Link to="/folios" search={{ folioId: undefined }} className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium">{ar ? "فتح الحسابات والتحصيل" : "Open folios & cashiering"}</Link>}</div>
