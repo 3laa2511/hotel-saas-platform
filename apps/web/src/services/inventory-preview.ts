@@ -737,7 +737,7 @@ export type InventoryTransferError =
   | "invalid_conversion" | "missing_balance" | "insufficient_stock"
   | "transfer_not_found" | "invalid_status" | "self_approval"
   | "unauthorized_approver" | "approver_must_differ" | "dispatcher_must_differ"
-  | "invalid_receipt" | "receipt_exceeds_transit";
+  | "invalid_receipt" | "receipt_exceeds_transit" | "missing_discrepancy_reason";
 
 export type InventoryTransferResult =
   | { ok: true; state: InventoryPreviewState; transfer: InventoryTransfer }
