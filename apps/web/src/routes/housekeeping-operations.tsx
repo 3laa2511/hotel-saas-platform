@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, BedDouble, ClipboardCheck, Plus, Search, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -46,6 +46,7 @@ function HousekeepingOperationsPage() {
   const [defectSeverity, setDefectSeverity] = useState<HousekeepingDefect["severity"]>("moderate");
   const [defectOwner, setDefectOwner] = useState<HousekeepingDefect["owner"]>("maintenance");
   const [notice, setNotice] = useState("");
+  useEffect(() => { setSelectedId(""); setFilter("all"); setSearch(""); setShowCreate(false); setRoomId(roomOptions[0]?.[0] ?? ""); setTaskType("departureClean"); setPriority("normal"); setAssigneeEmployeeId(housekeepingStaff[0]?.employeeId ?? ""); setTaskNote(""); setReason(""); setDefectDescription(""); setDefectSeverity("moderate"); setDefectOwner("maintenance"); setNotice(""); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "housekeepingManager", "housekeepingSupervisor"].includes(previewRole);
   const allowed = workspace === "property" && canAccess("housekeeping");
   const currentEmployeeId = activeEmployeeId || staffRegistry.find((employee) => employee.role === previewRole)?.employeeId || "";
