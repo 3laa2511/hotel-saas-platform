@@ -82,6 +82,7 @@ export interface InventoryTransfer {
   status: InventoryTransferStatus;
   createdAt: string;
   reviewedAt?: string;
+  reviewNote?: string;
   dispatchedAt?: string;
   dispatchedQuantity: number;
   receivedQuantity: number;
@@ -678,6 +679,7 @@ export function reviewDepartmentIssueRequest(
     status: input.decision === "approve" ? "approved" : "rejected",
     approverEmployeeId: input.actorEmployeeId.trim(),
     reviewedAt: input.reviewedAt ?? new Date().toISOString(),
+    ...(reviewNote ? { reviewNote } : {}),
     ...(input.note?.trim() ? { reviewNote: input.note.trim() } : {}),
   };
   return { ok: true, request: updated, state: { ...state, issueRequests: state.issueRequests.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
@@ -736,7 +738,7 @@ export type InventoryTransferError =
   | "unknown_location" | "scope_mismatch" | "same_location" | "invalid_unit"
   | "invalid_conversion" | "missing_balance" | "insufficient_stock"
   | "transfer_not_found" | "invalid_status" | "self_approval"
-  | "unauthorized_approver" | "approver_must_differ" | "dispatcher_must_differ"
+  | "unauthorized_approver" | "missing_review_reason" | "approver_must_differ" | "dispatcher_must_differ"
   | "invalid_receipt" | "receipt_exceeds_transit" | "missing_discrepancy_reason";
 
 export type InventoryTransferResult =
@@ -794,7 +796,7 @@ export function createInventoryTransfer(
 
 export function reviewInventoryTransfer(
   state: InventoryPreviewState,
-  input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; reviewedAt?: string },
+  input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; note?: string; reviewedAt?: string },
 ): InventoryTransferResult {
   if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
   if (!ISSUE_APPROVER_ROLES.includes(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
@@ -803,6 +805,8 @@ export function reviewInventoryTransfer(
   if (transfer.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
   if (transfer.status !== "pending_approval") return { ok: false, error: "invalid_status" };
   if (transfer.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
+  const reviewNote = input.note?.trim() ?? "";
+  if (input.decision === "reject" && !reviewNote) return { ok: false, error: "missing_review_reason" };
   const updated: InventoryTransfer = {
     ...transfer,
     status: input.decision === "approve" ? "approved" : "rejected",
@@ -1254,7 +1258,7 @@ export type InventoryPortfolioTransferError =
   | "same_node" | "unknown_item" | "unknown_location" | "scope_mismatch"
   | "catalogue_mismatch" | "invalid_unit" | "invalid_conversion"
   | "missing_balance" | "insufficient_stock" | "transfer_not_found"
-  | "invalid_status" | "self_approval" | "unauthorized_approver"
+  | "invalid_status" | "self_approval" | "unauthorized_approver" | "missing_review_reason"
   | "approver_must_differ" | "dispatcher_must_differ" | "invalid_receipt"
   | "receipt_exceeds_transit" | "original_transfer_not_returnable" | "return_quantity_exceeded" | "missing_discrepancy_reason";
 export type InventoryPortfolioTransferResult =
@@ -1329,7 +1333,7 @@ export function createInventoryPortfolioTransfer(
 
 export function reviewInventoryPortfolioTransfer(
   state: InventoryPortfolioState,
-  input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; reviewedAt?: string },
+  input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; note?: string; reviewedAt?: string },
 ): InventoryPortfolioTransferResult {
   if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
   if (!canApproveInventoryPortfolioTransfer(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
@@ -1338,7 +1342,9 @@ export function reviewInventoryPortfolioTransfer(
   if (transfer.companyId !== state.companyId) return { ok: false, error: "scope_mismatch" };
   if (transfer.status !== "pending_approval") return { ok: false, error: "invalid_status" };
   if (transfer.requesterEmployeeId === input.actorEmployeeId.trim()) return { ok: false, error: "self_approval" };
-  const updated = { ...transfer, status: input.decision === "approve" ? "approved" as const : "rejected" as const, approverEmployeeId: input.actorEmployeeId.trim(), reviewedAt: input.reviewedAt ?? new Date().toISOString() };
+  const reviewNote = input.note?.trim() ?? "";
+  if (input.decision === "reject" && !reviewNote) return { ok: false, error: "missing_review_reason" };
+  const updated = { ...transfer, status: input.decision === "approve" ? "approved" as const : "rejected" as const, approverEmployeeId: input.actorEmployeeId.trim(), reviewedAt: input.reviewedAt ?? new Date().toISOString(), ...(reviewNote ? { reviewNote } : {}) };
   return { ok: true, transfer: updated, state: { ...state, transfers: state.transfers.map((candidate) => candidate.id === updated.id ? updated : candidate) } };
 }
 
