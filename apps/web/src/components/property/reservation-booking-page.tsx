@@ -27,13 +27,8 @@ import { usePropertyChargePolicies } from "@/providers/property-charge-policy-pr
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { applyRoomReleaseReadinessToStayRoomStates, findAvailableStayRooms, hasOperationalPreview, mapPhysicalUnitsToStayRoomStates } from "@/services/room-operations";
 
-function localDateOffset(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
+function localDateOffset(days: number, timeZone?: string): string {
+  return getPropertyLocalDate(new Date(), timeZone, days);
 }
 
 const inputClass = "mt-1 h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -93,8 +88,8 @@ export function ReservationBookingPage() {
   const roomTypes = catalog?.roomTypes ?? [];
   const defaultRoomTypeId = roomTypes[0]?.id ?? "";
   const buildings = catalog?.buildings ?? [];
-  const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
-  const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
+  const [checkIn, setCheckIn] = useState(() => localDateOffset(1, property?.timeZone));
+  const [checkOut, setCheckOut] = useState(() => localDateOffset(3, property?.timeZone));
   const [roomTypeId, setRoomTypeId] = useState<string>("RT-STD-K");
   const [selectedRatePlanId, setSelectedRatePlanId] = useState("");
   const [adults, setAdults] = useState(2);
@@ -114,7 +109,7 @@ export function ReservationBookingPage() {
   const [reviewedDraftFingerprint, setReviewedDraftFingerprint] = useState("");
 
   useEffect(() => {
-    setCheckIn(localDateOffset(1)); setCheckOut(localDateOffset(3));
+    setCheckIn(localDateOffset(1, property?.timeZone)); setCheckOut(localDateOffset(3, property?.timeZone));
     setAdults(2); setChildren(0);
     setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail("");
     setPayerSameAsGuest(true); setPayerType("individual"); setPayerName(""); setPayerContact(""); setPayerErrors([]);
@@ -122,7 +117,7 @@ export function ReservationBookingPage() {
     setSelectedRatePlanId("");
     if (defaultRoomTypeId) setRoomTypeId(defaultRoomTypeId);
     setSearched(false); setSearchError(""); setSelectedRoomId("");
-  }, [propertyId, defaultRoomTypeId]);
+  }, [propertyId, defaultRoomTypeId, property?.timeZone]);
 
   const nights = countNights(checkIn, checkOut);
   const roomType = roomTypes.find((item) => item.id === roomTypeId);
@@ -242,10 +237,10 @@ export function ReservationBookingPage() {
         </div>
         <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
           <label className={labelClass}>{ar ? "تاريخ الوصول" : "Arrival date"}
-            <input className={inputClass} type="date" min={localDateOffset(0)} value={checkIn} onChange={(event) => { setCheckIn(event.target.value); resetResults(); }} required />
+            <input className={inputClass} type="date" min={localDateOffset(0, property?.timeZone)} value={checkIn} onChange={(event) => { setCheckIn(event.target.value); resetResults(); }} required />
           </label>
           <label className={labelClass}>{ar ? "تاريخ المغادرة" : "Departure date"}
-            <input className={inputClass} type="date" min={checkIn || localDateOffset(0)} value={checkOut} onChange={(event) => { setCheckOut(event.target.value); resetResults(); }} required />
+            <input className={inputClass} type="date" min={checkIn || localDateOffset(0, property?.timeZone)} value={checkOut} onChange={(event) => { setCheckOut(event.target.value); resetResults(); }} required />
           </label>
           <label className={labelClass}>{ar ? "نوع الغرفة" : "Room type"}
             <select className={inputClass} value={roomTypeId} onChange={(event) => { setRoomTypeId(event.target.value); setSelectedRatePlanId(""); resetResults(); }}>
