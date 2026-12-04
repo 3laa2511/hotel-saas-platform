@@ -13,6 +13,9 @@ describe("front desk preview rules", () => {
     expect(getFrontDeskQueue([...reservations, expiredArrival, futureArrival], "arrivals", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26001"]);
     expect(getFrontDeskQueue(reservations, "in_house", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
     expect(getFrontDeskQueue(reservations, "departures", "2026-12-01")).toEqual([]);
+    const expiredCheckedIn = { ...reservations[2]!, id: "RSV-EXPIRED-IN-HOUSE", arrival: "2026-11-28", departure: "2026-11-30" };
+    expect(getFrontDeskQueue([...reservations, expiredCheckedIn], "in_house", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
+    expect(getFrontDeskQueue([...reservations, expiredCheckedIn], "departures", "2026-12-01").map((item) => item.id)).toEqual(["RSV-EXPIRED-IN-HOUSE"]);
     const extended = reservations.map((item) => item.id === "RSV-26003" ? { ...item, departure: "2026-12-01" } : item);
     expect(getFrontDeskQueue(extended, "departures", "2026-12-01").map((item) => item.id)).toEqual(["RSV-26003"]);
   });
