@@ -91,8 +91,16 @@ function StayOperationsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail(""); setPayerName(""); setSelectedRatePlanId("");
-    setAvailableSelection([]); setSelectedPublicRequestId(null);
+    // Never carry a reservation selection, search result or guest draft across property scope.
+    setSelectedId("RSV-26001"); setFilter("all"); setSearch("");
+    setShowCreate(false); setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail("");
+    setArrival(SAMPLE_TODAY); setDeparture("2026-12-03"); setRoomTypeId("RT-STD-K");
+    setSelectedRatePlanId(""); setRoomCount("1"); setGuestCount("2");
+    setSource("direct"); setPayerKind("guest"); setPayerName("");
+    setAvailableSelection([]); setIdentityReviewed(false); setSelectedPublicRequestId(null);
+    setCancelReason(""); setAmendmentReason(""); setMoveReason(""); setMoveEffectiveNight(SAMPLE_TODAY);
+    setExtensionReason(""); setAmendedArrival(""); setAmendedDeparture(""); setExtensionDeparture("");
+    setMoveFrom(""); setMoveTo(""); setNotice(""); setError("");
   }, [propertyId]);
   const canManage = canManageStayReservations(previewRole);
   const canOperateFrontDeskActions = canOperateFrontDesk(previewRole);
