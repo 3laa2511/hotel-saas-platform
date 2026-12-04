@@ -254,6 +254,7 @@ export function ReservationBookingPage() {
                 ? <option value="">{ar ? "لا توجد خطة منشورة صالحة للفترة" : "No published plan covers these dates"}</option>
                 : matchingPlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.currency}</option>)}
             </select>
+            {selectedRatePlan && !planCurrencyMatches && <p role="alert" className="mt-1 text-[11px] text-destructive">{ar ? "عملة خطة السعر (" + selectedRatePlan.currency + ") لا تطابق عملة الفندق (" + currency + ")." : "Rate plan currency (" + selectedRatePlan.currency + ") does not match the property's currency (" + currency + ")."}</p>}
           </label>
           <label className={labelClass}>{ar ? "البالغون" : "Adults"}
             <input className={inputClass} type="number" min={1} max={10} value={adults} onChange={(event) => { setAdults(Number(event.target.value)); resetResults(); }} />
