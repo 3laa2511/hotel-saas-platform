@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGroupReservationDraft, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
+import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
@@ -172,5 +172,20 @@ describe("group reservation review fingerprint", () => {
       ...source,
       departure: "2026-12-13",
     })).not.toBe(first);
+  });
+});
+
+
+describe("group reservation local draft identifiers", () => {
+  it("creates unique references for multiple drafts saved in the same millisecond", () => {
+    const timestamp = 1_796_414_400_000;
+    expect(createGroupReservationPreviewId(timestamp, 1)).not.toBe(createGroupReservationPreviewId(timestamp, 2));
+    expect(createGroupReservationPreviewId(timestamp, 1)).toMatch(/^GRP-DRAFT-[0-9A-Z]+-1$/);
+  });
+
+  it("rejects invalid timestamp and sequence values", () => {
+    expect(() => createGroupReservationPreviewId(-1, 1)).toThrow(RangeError);
+    expect(() => createGroupReservationPreviewId(1, 0)).toThrow(RangeError);
+    expect(() => createGroupReservationPreviewId(Number.MAX_SAFE_INTEGER + 1, 1)).toThrow(RangeError);
   });
 });
