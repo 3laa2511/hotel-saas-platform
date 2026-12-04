@@ -953,9 +953,12 @@ describe("linked return-to-origin portfolio transfers", () => {
     })).toMatchObject({ ok: false, error: "scope_mismatch" });
     const replayed = {
       ...dispatched.state,
-      transfers: dispatched.state.transfers.map((transfer) => transfer.id === created.transfer.id
-        ? { ...transfer, status: "approved" as const, dispatcherEmployeeId: undefined }
-        : transfer),
+      transfers: dispatched.state.transfers.map((transfer) => {
+        if (transfer.id !== created.transfer.id) return transfer;
+        const reset = { ...transfer };
+        delete reset.dispatcherEmployeeId;
+        return { ...reset, status: "approved" as const };
+      }),
     };
     expect(dispatchInventoryPortfolioTransfer(replayed, {
       transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH-RETRY",
