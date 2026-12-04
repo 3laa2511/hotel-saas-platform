@@ -1119,15 +1119,39 @@ describe("linked return-to-origin portfolio transfers", () => {
     expect(returnedOut.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(58);
     expect(returnedOut.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(23);
 
-    const returnedIn = receiveInventoryPortfolioTransfer(returnedOut.state, {
+    const firstReturnReceipt = receiveInventoryPortfolioTransfer(returnedOut.state, {
       transferId: returnRequest.transfer.id, receiverEmployeeId: "EMP-CENTRAL-RECEIVER",
-      acceptedQuantity: 2,
+      acceptedQuantity: 1,
+    });
+    expect(firstReturnReceipt.ok).toBe(true);
+    if (!firstReturnReceipt.ok) return;
+    expect(firstReturnReceipt.transfer.status).toBe("partially_received");
+    expect(firstReturnReceipt.transfer.inTransitQuantity).toBe(5);
+
+    const staleReturnReceipt = {
+      ...returnedOut.state,
+      nodes: returnedOut.state.nodes.map((node) => node.id === "central"
+        ? { ...node, inventory: firstReturnReceipt.state.nodes.find((entry) => entry.id === "central")!.inventory }
+        : node),
+    };
+    expect(receiveInventoryPortfolioTransfer(staleReturnReceipt, {
+      transferId: returnRequest.transfer.id, receiverEmployeeId: "EMP-CENTRAL-RECEIVER-RETRY",
+      acceptedQuantity: 1,
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+
+    const returnedIn = receiveInventoryPortfolioTransfer(firstReturnReceipt.state, {
+      transferId: returnRequest.transfer.id, receiverEmployeeId: "EMP-CENTRAL-RECEIVER",
+      acceptedQuantity: 1,
     });
     expect(returnedIn.ok).toBe(true);
     if (!returnedIn.ok) return;
     expect(returnedIn.transfer.status).toBe("completed");
     expect(returnedIn.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")!.onHand).toBe(33);
     expect(returnedIn.state.nodes.find((node) => node.id === "central")!.inventory.movements.some((movement) => movement.referenceId === returnRequest.transfer.id && movement.type === "receipt")).toBe(true);
+    expect(createInventoryPortfolioReturnTransfer(returnedIn.state, {
+      originalTransferId: returnRequest.transfer.id, quantity: 1,
+      requesterEmployeeId: "EMP-RECURSIVE-RETURN", purpose: "Attempt to return a return",
+    })).toMatchObject({ ok: false, error: "original_transfer_not_returnable" });
   });
 
   it("fails closed when a transfer receipt location no longer belongs to the destination scope", () => {
