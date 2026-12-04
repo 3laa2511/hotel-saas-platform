@@ -1103,6 +1103,10 @@ const CENTRAL_TRANSFER_APPROVER_ROLES = [
   "platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector",
 ];
 
+export function canApproveInventoryPortfolioTransfer(actorRole: string): boolean {
+  return CENTRAL_TRANSFER_APPROVER_ROLES.includes(actorRole);
+}
+
 export function createInventoryPortfolioState(
   companyId: string,
   nodes: InventoryNetworkNode[],
@@ -1166,7 +1170,7 @@ export function reviewInventoryPortfolioTransfer(
   input: { transferId: string; actorEmployeeId: string; actorRole: string; decision: "approve" | "reject"; reviewedAt?: string },
 ): InventoryPortfolioTransferResult {
   if (!input.actorEmployeeId.trim()) return { ok: false, error: "missing_actor" };
-  if (!CENTRAL_TRANSFER_APPROVER_ROLES.includes(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
+  if (!canApproveInventoryPortfolioTransfer(input.actorRole)) return { ok: false, error: "unauthorized_approver" };
   const transfer = state.transfers.find((candidate) => candidate.id === input.transferId);
   if (!transfer) return { ok: false, error: "transfer_not_found" };
   if (transfer.companyId !== state.companyId) return { ok: false, error: "scope_mismatch" };
