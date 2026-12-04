@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
+import { availableQuantity, convertInventoryQuantity, createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, createInventoryPortfolioState, createInventoryPortfolioTransfer, reviewInventoryPortfolioTransfer, dispatchInventoryPortfolioTransfer, receiveInventoryPortfolioTransfer, createInventoryPortfolioReturnTransfer, getInventoryPortfolioReturnQuantity, getRemainingInventoryPortfolioReturnQuantity, getInventoryPortfolioInTransitQuantity, canApproveInventoryPortfolioTransfer } from "@/services/inventory-preview";
 
 const propertyId = "property-demo";
 const valid = {
@@ -765,6 +765,29 @@ describe("company central and inter-property inventory transfers", () => {
     expect(result.transfer).toMatchObject({ id: "PTR-1", companyId: "company-demo", status: "pending_approval", baseQuantity: 25, sourceNodeId: "central", destinationNodeId: "property-b" });
     expect(result.state.nodes.find((node) => node.id === "central")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(sourceBefore);
     expect(result.state.nodes.find((node) => node.id === "property-b")!.inventory.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")).toEqual(destinationBefore);
+  });
+
+  it("converts remaining transit stock back to the selected transfer unit for receipt forms", () => {
+    const created = createInventoryPortfolioTransfer(makePortfolio(), transferInput);
+    if (!created.ok) throw new Error("Transfer request failed");
+    const reviewed = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-APP",
+      actorRole: "companyOwner", decision: "approve",
+    });
+    if (!reviewed.ok) throw new Error("Transfer approval failed");
+    const dispatched = dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
+    });
+    if (!dispatched.ok) throw new Error("Transfer dispatch failed");
+    expect(dispatched.transfer.inTransitQuantity).toBe(25);
+    expect(getInventoryPortfolioInTransitQuantity(dispatched.transfer)).toBe(5);
+    const partial = receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE",
+      acceptedQuantity: 2,
+    });
+    if (!partial.ok) throw new Error("Partial receipt failed");
+    expect(partial.transfer.inTransitQuantity).toBe(15);
+    expect(getInventoryPortfolioInTransitQuantity(partial.transfer)).toBe(3);
   });
 
   it("requires central approval and separates requester, approver, dispatcher and receiver", () => {
