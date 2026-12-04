@@ -138,6 +138,22 @@ export function CentralInventoryPage({
     }
   };
 
+  const updateReceiptDraft = (
+    transfer: InventoryPortfolioTransfer,
+    field: "accepted" | "damaged" | "missing",
+    value: string,
+  ) => {
+    if (receiveId !== transfer.id) {
+      setReceiveId(transfer.id);
+      setAccepted(String(getInventoryPortfolioInTransitQuantity(transfer)));
+      setDamaged("0");
+      setMissing("0");
+    }
+    if (field === "accepted") setAccepted(value);
+    if (field === "damaged") setDamaged(value);
+    if (field === "missing") setMissing(value);
+  };
+
   const requestReturn = (transfer: InventoryPortfolioTransfer) => {
     if (!actorEmployeeId) return setNotice(ar ? "حدد موظفًا نشطًا لطلب الإرجاع." : "Select an active employee to request a return.");
     const result = createInventoryPortfolioReturnTransfer(portfolio, {
@@ -224,9 +240,9 @@ export function CentralInventoryPage({
             {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer || actorEmployeeId === transfer.requesterEmployeeId}>{ar ? "رفض" : "Reject"}</Button>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}{actorEmployeeId === transfer.requesterEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "لا يمكن لمقدم الطلب اعتماد طلبه أو رفضه." : "The requester cannot approve or reject their own transfer."}</p>}</>}
             {transfer.status === "approved" && <><Button size="sm" onClick={() => dispatch(transfer.id)} disabled={!actorEmployeeId || actorEmployeeId === transfer.approverEmployeeId}>{ar ? "تأكيد الإرسال" : "Confirm dispatch"}</Button>{actorEmployeeId && actorEmployeeId === transfer.approverEmployeeId && <p className="w-full text-xs text-muted-foreground">{ar ? "يجب أن يكون مسؤول الإرسال موظفًا مختلفًا عن المعتمد." : "The dispatcher must be a different employee from the approver."}</p>}</>}
             {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="grid w-full gap-2 sm:grid-cols-4">
-              <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(getInventoryPortfolioInTransitQuantity(transfer))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
-              <Field label={ar ? `تالف (${transfer.unit})` : `Damaged (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => { setReceiveId(transfer.id); setDamaged(event.target.value); }} /></Field>
-              <Field label={ar ? `مفقود (${transfer.unit})` : `Missing (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => { setReceiveId(transfer.id); setMissing(event.target.value); }} /></Field>
+              <Field label={ar ? `مستلم سليم (${transfer.unit})` : `Accepted (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(getInventoryPortfolioInTransitQuantity(transfer))} onChange={(event) => updateReceiptDraft(transfer, "accepted", event.target.value)} /></Field>
+              <Field label={ar ? `تالف (${transfer.unit})` : `Damaged (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? damaged : "0"} onChange={(event) => updateReceiptDraft(transfer, "damaged", event.target.value)} /></Field>
+              <Field label={ar ? `مفقود (${transfer.unit})` : `Missing (${transfer.unit})`}><Input inputMode="decimal" value={receiveId === transfer.id ? missing : "0"} onChange={(event) => updateReceiptDraft(transfer, "missing", event.target.value)} /></Field>
               <div className="flex items-end"><Button size="sm" onClick={() => receive(transfer)} disabled={!actorEmployeeId || actorEmployeeId === transfer.dispatcherEmployeeId} className="w-full">{ar ? "تسجيل الاستلام" : "Record receipt"}</Button>{actorEmployeeId && actorEmployeeId === transfer.dispatcherEmployeeId && <p className="sm:col-span-4 text-xs text-muted-foreground">{ar ? "يجب أن يكون المستلم موظفًا مختلفًا عن مسؤول الإرسال." : "The receiver must be a different employee from the dispatcher."}</p>}</div>
             </div>}
             {["completed", "completed_with_discrepancy", "partially_received"].includes(transfer.status) && transfer.receivedQuantity > 0 && transfer.transferKind === "standard" && <Button size="sm" variant="outline" onClick={() => requestReturn(transfer)} disabled={!actorEmployeeId || getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer) <= 0}>{ar ? `طلب إرجاع للمصدر (متبقي ${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit})` : `Request return (${getRemainingInventoryPortfolioReturnQuantity(portfolio, transfer)} ${transfer.unit} remaining)`}</Button>}
