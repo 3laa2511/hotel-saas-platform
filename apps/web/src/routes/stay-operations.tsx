@@ -430,10 +430,28 @@ function StayOperationsPage() {
   };
   const moveRoom = () => {
     if (!selected || selected.status !== "checkedIn" || !moveFrom || !moveTo || !moveReason.trim() || !moveEffectiveNight || !canOperateFrontDeskActions) return;
-    if (!canMoveStayRoom({ assignedRoomIds: selected.roomIds, fromRoomId: moveFrom, toRoomId: moveTo, fromRoomTypeId: selected.roomTypeId, toRoomTypeId: roomStates.find((room) => room.id === moveTo)?.roomTypeId, fromRoomOccupancy: roomStates.find((room) => room.id === moveFrom)?.occupancy ?? "vacant" })) { setError(ar ? "الغرفة الأصلية لم تعد مشغولة بهذا الحجز أو أن فئة الغرفة البديلة مختلفة؛ راجع التخصيص والتسعير أولًا." : "The source room is no longer occupied by this stay, or the replacement has a different room category. Review allocation and pricing first."); setMoveFrom(""); setMoveTo(""); return; }
+    const sourceRooms = roomStates.filter((room) => room.id === moveFrom);
+    const targetRooms = roomStates.filter((room) => room.id === moveTo);
+    const sourceRoom = sourceRooms[0];
+    const targetRoom = targetRooms[0];
+    if (!canMoveStayRoom({
+      assignedRoomIds: selected.roomIds,
+      fromRoomId: moveFrom,
+      toRoomId: moveTo,
+      fromRoomTypeId: selected.roomTypeId,
+      toRoomTypeId: targetRoom?.roomTypeId,
+      fromRoomOccupancy: sourceRoom?.occupancy ?? "vacant",
+      fromRoomMatchCount: sourceRooms.length,
+      toRoomMatchCount: targetRooms.length,
+      toRoomCapacity: targetRoom?.capacity,
+      guestCount: selected.guestCount,
+      toRoomOccupancy: targetRoom?.occupancy,
+      toRoomHousekeeping: targetRoom?.housekeeping,
+      toRoomMaintenance: targetRoom?.maintenance,
+      toRoomInventory: targetRoom?.inventory,
+      toRoomReleaseBlocked: targetRoom?.releaseBlocked,
+    })) { setError(ar ? "الغرفة الأصلية لم تعد مشغولة بهذا الحجز أو أن فئة الغرفة البديلة مختلفة؛ راجع التخصيص والتسعير أولًا." : "The source room is no longer occupied by this stay, or the replacement has a different room category. Review allocation and pricing first."); setMoveFrom(""); setMoveTo(""); return; }
     if (hasRoomConflict({ roomIds: [moveTo], arrival: moveEffectiveNight, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
-    const target = roomStates.find((room) => room.id === moveTo);
-    if (!target || target.capacity < selected.guestCount || target.releaseBlocked || target.occupancy !== "vacant" || target.housekeeping !== "clean" || target.maintenance !== "clear" || target.inventory !== "active") { setError(ar ? "الوحدة الجديدة غير جاهزة أو لا تستوعب عدد النزلاء." : "The replacement unit is not ready or cannot accommodate the guest count."); return; }
     if (moveEffectiveNight !== SAMPLE_TODAY || moveEffectiveNight < selected.arrival || moveEffectiveNight >= selected.departure) {
       setError(ar ? "نقل الغرفة الفوري يجب أن يسري من تاريخ تشغيل الفندق الحالي. جدولة نقل مستقبلي تحتاج إجراءً منفصلًا." : "An immediate room move must take effect on the current property business date. Scheduling a future move requires a separate workflow.");
       return;
