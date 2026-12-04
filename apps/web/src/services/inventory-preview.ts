@@ -1168,6 +1168,10 @@ export function dispatchInventoryPortfolioTransfer(
   const sourceNodeIndex = state.nodes.findIndex((node) => node.id === transfer.sourceNodeId);
   const sourceNode = state.nodes[sourceNodeIndex];
   if (!sourceNode) return { ok: false, error: "unknown_node" };
+  if (sourceNode.inventory.movements.some((movement) => movement.referenceId === transfer.id
+    && movement.sourceType === "warehouse_transfer" && movement.type === "issue")) {
+    return { ok: false, error: "invalid_status" };
+  }
   const posted = postInventoryMovement(sourceNode.inventory, {
     type: "issue", itemId: transfer.sourceItemId, locationId: transfer.sourceLocationId,
     quantity: transfer.quantity, unitCode: transfer.unit,
