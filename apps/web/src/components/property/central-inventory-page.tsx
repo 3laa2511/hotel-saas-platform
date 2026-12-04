@@ -15,6 +15,7 @@ import {
   receiveInventoryPortfolioTransfer,
   availableQuantity,
   getRemainingInventoryPortfolioReturnQuantity,
+  canApproveInventoryPortfolioTransfer,
   type InventoryPortfolioState,
   type InventoryNetworkNode,
   type InventoryPortfolioTransfer,
@@ -34,6 +35,7 @@ export function CentralInventoryPage({
 }) {
   const { locale } = usePreferences();
   const ar = locale === "ar";
+  const canApproveTransfer = canApproveInventoryPortfolioTransfer(actorRole);
   const [portfolio, setPortfolio] = useState<InventoryPortfolioState>(() => buildPortfolio(properties));
   const [sourceNodeId, setSourceNodeId] = useState(CENTRAL_NODE_ID);
   const [destinationNodeId, setDestinationNodeId] = useState(properties[0]?.id ?? "");
@@ -213,7 +215,7 @@ export function CentralInventoryPage({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stock label={ar ? `مطلوب (${transfer.baseUnit})` : `Requested (${transfer.baseUnit})`} value={transfer.baseQuantity} /><Stock label={ar ? `مستلم (${transfer.baseUnit})` : `Received (${transfer.baseUnit})`} value={transfer.receivedQuantity} /><Stock label={ar ? `تالف (${transfer.baseUnit})` : `Damaged (${transfer.baseUnit})`} value={transfer.damagedQuantity} /><Stock label={ar ? `مفقود (${transfer.baseUnit})` : `Missing (${transfer.baseUnit})`} value={transfer.missingQuantity} /></div>
           <p className="text-xs text-muted-foreground">{ar ? "الطالب" : "Requester"}: {transfer.requesterEmployeeId}{transfer.approverEmployeeId ? ` · ${ar ? "المعتمد" : "Approver"}: ${transfer.approverEmployeeId}` : ""}{transfer.dispatcherEmployeeId ? ` · ${ar ? "المرسل" : "Dispatcher"}: ${transfer.dispatcherEmployeeId}` : ""}{transfer.receiverEmployeeId ? ` · ${ar ? "المستلم" : "Receiver"}: ${transfer.receiverEmployeeId}` : ""}</p>
           <div className="flex flex-wrap gap-2">
-            {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId}>{ar ? "رفض" : "Reject"}</Button></>}
+            {transfer.status === "pending_approval" && <><Button size="sm" onClick={() => review(transfer.id, "approve")} disabled={!actorEmployeeId || !canApproveTransfer}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => review(transfer.id, "reject")} disabled={!actorEmployeeId || !canApproveTransfer}>{ar ? "رفض" : "Reject"}</Button>{!canApproveTransfer && <p className="w-full text-xs text-muted-foreground">{ar ? "الاعتماد متاح لمسؤول النظام أو مالك الشركة أو إدارة المكتب الرئيسي أو مدير العمليات فقط." : "Approval is restricted to platform admins, company owners, head-office admins, and operations directors."}</p>}</>}
             {transfer.status === "approved" && <Button size="sm" onClick={() => dispatch(transfer.id)} disabled={!actorEmployeeId}>{ar ? "تأكيد الإرسال" : "Confirm dispatch"}</Button>}
             {(transfer.status === "in_transit" || transfer.status === "partially_received") && <div className="grid w-full gap-2 sm:grid-cols-4">
               <Field label={ar ? "مستلم سليم" : "Accepted"}><Input inputMode="decimal" value={receiveId === transfer.id ? accepted : String(Math.max(0, transfer.inTransitQuantity))} onChange={(event) => { setReceiveId(transfer.id); setAccepted(event.target.value); }} /></Field>
