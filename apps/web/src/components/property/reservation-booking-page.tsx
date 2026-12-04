@@ -91,6 +91,7 @@ export function ReservationBookingPage() {
     setConversionErrors((current) => ({ ...current, [request.id]: "" }));
   };
   const roomTypes = catalog?.roomTypes ?? [];
+  const defaultRoomTypeId = roomTypes[0]?.id ?? "";
   const buildings = catalog?.buildings ?? [];
   const [checkIn, setCheckIn] = useState(() => localDateOffset(1));
   const [checkOut, setCheckOut] = useState(() => localDateOffset(3));
@@ -114,7 +115,10 @@ export function ReservationBookingPage() {
 
   useEffect(() => {
     setGuestProfileId(""); setGuestName(""); setGuestPhone(""); setGuestEmail(""); setReviewedDraftFingerprint("");
-  }, [propertyId]);
+    setSelectedRatePlanId("");
+    if (defaultRoomTypeId) setRoomTypeId(defaultRoomTypeId);
+    setSearched(false); setSearchError(""); setSelectedRoomId("");
+  }, [propertyId, defaultRoomTypeId]);
 
   const nights = countNights(checkIn, checkOut);
   const roomType = roomTypes.find((item) => item.id === roomTypeId);
