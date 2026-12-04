@@ -1059,6 +1059,34 @@ export interface InventoryPortfolioTransfer {
   dispatchMovementId?: string;
   receiptMovementIds: string[];
 }
+export interface InventoryPortfolioUnitSummary {
+  baseUnit: string;
+  inTransitQuantity: number;
+  damagedQuantity: number;
+  missingQuantity: number;
+  transferCount: number;
+  discrepancyCount: number;
+}
+
+export function getInventoryPortfolioUnitSummary(
+  state: InventoryPortfolioState,
+): InventoryPortfolioUnitSummary[] {
+  const summaries = new Map<string, InventoryPortfolioUnitSummary>();
+  for (const transfer of state.transfers) {
+    const current = summaries.get(transfer.baseUnit) ?? {
+      baseUnit: transfer.baseUnit, inTransitQuantity: 0, damagedQuantity: 0,
+      missingQuantity: 0, transferCount: 0, discrepancyCount: 0,
+    };
+    current.inTransitQuantity += transfer.inTransitQuantity;
+    current.damagedQuantity += transfer.damagedQuantity;
+    current.missingQuantity += transfer.missingQuantity;
+    current.transferCount += 1;
+    if (transfer.damagedQuantity > 0 || transfer.missingQuantity > 0) current.discrepancyCount += 1;
+    summaries.set(transfer.baseUnit, current);
+  }
+  return [...summaries.values()].sort((a, b) => a.baseUnit.localeCompare(b.baseUnit));
+}
+
 export function getInventoryPortfolioInTransitQuantity(transfer: InventoryPortfolioTransfer): number {
   if (!Number.isFinite(transfer.quantity) || transfer.quantity <= 0
     || !Number.isFinite(transfer.baseQuantity) || transfer.baseQuantity <= 0
