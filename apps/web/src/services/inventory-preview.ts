@@ -1059,6 +1059,14 @@ export interface InventoryPortfolioTransfer {
   dispatchMovementId?: string;
   receiptMovementIds: string[];
 }
+export function getInventoryPortfolioInTransitQuantity(transfer: InventoryPortfolioTransfer): number {
+  if (!Number.isFinite(transfer.quantity) || transfer.quantity <= 0
+    || !Number.isFinite(transfer.baseQuantity) || transfer.baseQuantity <= 0
+    || !Number.isFinite(transfer.inTransitQuantity) || transfer.inTransitQuantity < 0) return 0;
+  const baseUnitsPerTransferUnit = transfer.baseQuantity / transfer.quantity;
+  return Math.round((transfer.inTransitQuantity / baseUnitsPerTransferUnit) * 1000) / 1000;
+}
+
 export function getInventoryPortfolioReturnQuantity(transfer: InventoryPortfolioTransfer): number {
   if (!Number.isFinite(transfer.quantity) || transfer.quantity <= 0
     || !Number.isFinite(transfer.baseQuantity) || transfer.baseQuantity <= 0
