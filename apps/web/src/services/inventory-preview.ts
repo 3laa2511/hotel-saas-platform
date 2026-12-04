@@ -876,7 +876,7 @@ export function receiveInventoryTransfer(
 }
 
 
-export type InventoryStockCountStatus = "submitted" | "approved" | "rejected";
+export type InventoryStockCountStatus = "submitted" | "approved" | "adjusted" | "rejected";
 export interface InventoryStockCount {
   id: string;
   propertyId: string;
@@ -895,6 +895,8 @@ export interface InventoryStockCount {
   reviewerEmployeeId?: string;
   reviewedAt?: string;
   adjustmentMovementId?: string;
+  adjustedByEmployeeId?: string;
+  adjustedAt?: string;
 }
 export type InventoryStockCountError =
   | "invalid_quantity" | "missing_reason" | "missing_actor" | "unknown_item"
@@ -956,33 +958,51 @@ export function reviewInventoryStockCount(
   if (count.status !== "submitted") return { ok: false, error: "invalid_status" };
   if (count.counterEmployeeId === input.reviewerEmployeeId.trim()) return { ok: false, error: "self_review" };
   const reviewedAt = input.reviewedAt ?? new Date().toISOString();
-  if (input.decision === "reject") {
-    const rejected = { ...count, status: "rejected" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt };
-    return { ok: true, count: rejected, state: { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? rejected : candidate) } };
-  }
-  if (count.variance === 0) {
-    const approved = { ...count, status: "approved" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt };
-    return { ok: true, count: approved, state: { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? approved : candidate) } };
-  }
+  const reviewed = {
+    ...count,
+    status: input.decision === "approve" ? "approved" as const : "rejected" as const,
+    reviewerEmployeeId: input.reviewerEmployeeId.trim(),
+    reviewedAt,
+  };
+  return {
+    ok: true,
+    count: reviewed,
+    state: { ...state, stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? reviewed : candidate) },
+  };
+}
+
+export function postApprovedInventoryStockCountAdjustment(
+  state: InventoryPreviewState,
+  input: { countId: string; adjusterEmployeeId: string; adjusterRole: string; adjustedAt?: string },
+): InventoryStockCountResult {
+  const actorId = input.adjusterEmployeeId.trim();
+  if (!actorId) return { ok: false, error: "missing_actor" };
+  if (!ISSUE_APPROVER_ROLES.includes(input.adjusterRole)) return { ok: false, error: "unauthorized_reviewer" };
+  const count = state.stockCounts.find((candidate) => candidate.id === input.countId);
+  if (!count) return { ok: false, error: "count_not_found" };
+  if (count.propertyId !== state.propertyId) return { ok: false, error: "scope_mismatch" };
+  if (count.status !== "approved" || count.variance === 0 || count.adjustmentMovementId) return { ok: false, error: "invalid_status" };
+  if (actorId === count.counterEmployeeId || actorId === count.reviewerEmployeeId) return { ok: false, error: "self_review" };
   const balanceIndex = state.balances.findIndex((candidate) => candidate.itemId === count.itemId && candidate.locationId === count.locationId);
   const balance = state.balances[balanceIndex];
   if (!balance) return { ok: false, error: "missing_balance" };
   const nextOnHand = Math.round((balance.onHand + count.variance) * 1000) / 1000;
   if (nextOnHand < balance.reserved + balance.quarantined + balance.damaged - 0.000001) return { ok: false, error: "insufficient_stock" };
+  const adjustedAt = input.adjustedAt ?? new Date().toISOString();
   const movement: InventoryMovement = {
     id: `IM-${state.movements.length + 1}`, referenceId: count.id,
     type: "count_adjustment", adjustmentDelta: count.variance, itemId: count.itemId, locationId: count.locationId,
     quantity: Math.abs(count.variance), baseQuantity: Math.abs(count.variance),
-    unit: count.unit, baseUnit: count.unit, actorEmployeeId: input.reviewerEmployeeId.trim(),
-    occurredAt: reviewedAt, reason: `Approved stock count variance: ${count.reason}`, stockState: "available",
+    unit: count.unit, baseUnit: count.unit, actorEmployeeId: actorId,
+    occurredAt: adjustedAt, reason: `Posted approved stock count variance: ${count.reason}`, stockState: "available",
   };
-  const adjusted = { ...count, status: "approved" as const, reviewerEmployeeId: input.reviewerEmployeeId.trim(), reviewedAt, adjustmentMovementId: movement.id };
+  const updated = { ...count, status: "adjusted" as const, adjustmentMovementId: movement.id, adjustedByEmployeeId: actorId, adjustedAt };
   const balances = state.balances.map((candidate, index) => index === balanceIndex ? { ...candidate, onHand: nextOnHand } : candidate);
   return {
-    ok: true, count: adjusted,
+    ok: true, count: updated,
     state: {
       ...state, balances, movements: [...state.movements, movement],
-      stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? adjusted : candidate),
+      stockCounts: state.stockCounts.map((candidate) => candidate.id === count.id ? updated : candidate),
     },
   };
 }
