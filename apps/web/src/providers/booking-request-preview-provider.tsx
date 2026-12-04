@@ -55,11 +55,11 @@ export function BookingRequestPreviewProvider({ children }: { children: ReactNod
   const value = useMemo<BookingRequestContextValue>(() => ({
     requests,
     addRequest: (request) => {
-      const timestamp = Date.now().toString(36).toUpperCase();
+      const timestamp = Date.now();
       let id: string;
       do {
         requestSequence.current += 1;
-        id = createPublicBookingRequestId(Date.now(), requestSequence.current);
+        id = createPublicBookingRequestId(timestamp, requestSequence.current);
       } while (requests.some((existing) => existing.id === id));
       setRequests((current) => [{ ...request, id, createdAt: new Date().toISOString(), status: "new" }, ...current]);
       return id;
