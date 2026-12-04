@@ -810,6 +810,45 @@ describe("company central and inter-property inventory transfers", () => {
     expect(getInventoryPortfolioInTransitQuantity(partial.transfer)).toBe(3);
   });
 
+  it("accepts multiple successive partial receipts for one portfolio transfer", () => {
+    const created = createInventoryPortfolioTransfer(makePortfolio(), transferInput);
+    if (!created.ok) throw new Error("Transfer request failed");
+    const reviewed = reviewInventoryPortfolioTransfer(created.state, {
+      transferId: created.transfer.id, actorEmployeeId: "EMP-APP",
+      actorRole: "companyOwner", decision: "approve",
+    });
+    if (!reviewed.ok) throw new Error("Transfer approval failed");
+    const dispatched = dispatchInventoryPortfolioTransfer(reviewed.state, {
+      transferId: created.transfer.id, dispatcherEmployeeId: "EMP-DISPATCH",
+    });
+    if (!dispatched.ok) throw new Error("Transfer dispatch failed");
+
+    const first = receiveInventoryPortfolioTransfer(dispatched.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE-1",
+      acceptedQuantity: 2,
+    });
+    if (!first.ok) throw new Error("First partial receipt failed");
+    expect(first.transfer).toMatchObject({ status: "partially_received", inTransitQuantity: 15 });
+
+    const second = receiveInventoryPortfolioTransfer(first.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE-2",
+      acceptedQuantity: 1,
+    });
+    if (!second.ok) throw new Error("Second partial receipt failed");
+    expect(second.transfer).toMatchObject({ status: "partially_received", receivedQuantity: 15, inTransitQuantity: 10 });
+
+    const final = receiveInventoryPortfolioTransfer(second.state, {
+      transferId: created.transfer.id, receiverEmployeeId: "EMP-RECEIVE-3",
+      acceptedQuantity: 2,
+    });
+    if (!final.ok) throw new Error("Final receipt failed");
+    expect(final.transfer).toMatchObject({ status: "completed", receivedQuantity: 25, inTransitQuantity: 0 });
+    expect(final.transfer.receiptMovementIds).toHaveLength(3);
+    const destination = final.state.nodes.find((node) => node.id === "property-b")!.inventory;
+    expect(destination.movements.filter((movement) => movement.referenceId === created.transfer.id)).toHaveLength(3);
+    expect(destination.balances.find((balance) => balance.itemId === "ITM-HSK-002" && balance.locationId === "LOC-MAIN")?.onHand).toBe(37);
+  });
+
   it("requires central approval and separates requester, approver, dispatcher and receiver", () => {
     const created = createInventoryPortfolioTransfer(makePortfolio(), transferInput);
     expect(created.ok).toBe(true);
