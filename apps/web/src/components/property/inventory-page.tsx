@@ -383,7 +383,11 @@ export function InventoryPage() {
       return;
     }
     setStored({ propertyId, state: result.state });
-    selectReceiveTransfer(result.transfer.id);
+    setReceiveTransferId(result.transfer.id);
+    setReceiveAccepted("0");
+    setReceiveDamaged("0");
+    setReceiveMissing("0");
+    setReceiveDiscrepancyReason("");
     setNotice(ar ? "تم إرسال التحويل وخصم الكمية من المتاح في المصدر. الكمية الآن في حالة «بالطريق»." : "Transfer dispatched; source availability reduced and quantity is now tracked in transit.");
   };
 
@@ -417,7 +421,7 @@ export function InventoryPage() {
       return;
     }
     setStored({ propertyId, state: result.state });
-    setReceiveAccepted("1");
+    setReceiveAccepted("0");
     setReceiveDamaged("0");
     setReceiveMissing("0");
     setReceiveDiscrepancyReason("");
