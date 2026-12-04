@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
+import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
@@ -211,7 +211,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const saveGroupDraft = () => {
     if (!reviewIsCurrent || !draftSummary) return;
     draftSequence.current += 1;
-    const id = "GRP-DRAFT-" + Date.now().toString(36).toUpperCase() + "-" + draftSequence.current.toString(36).toUpperCase();
+    const id = createGroupReservationPreviewId(Date.now(), draftSequence.current);
     setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), summary: draftSummary }, ...current]);
     setDraftError("");
   };
@@ -374,7 +374,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
     </div>}
-    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><div><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p></div><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span></article>)}</div>}
+    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><div><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p></div><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span></article>)}</div>}
     {!allGuestsNamed && <p className="px-4 pb-3 text-[11px] text-muted-foreground">{ar ? "أكمل أسماء جميع النزلاء قبل اعتماد مراجعة المسودة." : "Enter every guest name before reviewing the draft."}</p>}
   </section>;
 }
