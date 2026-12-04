@@ -50,6 +50,7 @@ export function ProcurementPage() {
   const [invoiceQuantity, setInvoiceQuantity] = useState("1");
   const [invoiceTotal, setInvoiceTotal] = useState("0");
   const [notice, setNotice] = useState("");
+  const [activeTab, setActiveTab] = useState("requisitions");
   const manager = APPROVER_ROLES.includes(previewRole);
   const allowed = canAccess("procurement");
   const totals = useMemo(() => ({
@@ -135,7 +136,7 @@ export function ProcurementPage() {
       <Metric icon={FileCheck2} label={ar ? "فروق فواتير" : "Invoice discrepancies"} value={totals.discrepancies} />
     </div>
     {notice && <p role="status" className="rounded-md border p-3 text-sm">{notice}</p>}
-    <Tabs defaultValue="requisitions" className="space-y-4">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
       <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="requisitions">{ar ? "طلبات الشراء" : "Requisitions"}</TabsTrigger>
         <TabsTrigger value="suppliers">{ar ? "الموردون" : "Suppliers"}</TabsTrigger>
@@ -156,7 +157,7 @@ export function ProcurementPage() {
             <Field label={ar ? "مبرر الاحتياج" : "Business justification"}><Input value={justification} onChange={(e) => setJustification(e.target.value)} /></Field>
           </div><Button onClick={createRequest}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>
         </section>
-        <Records empty={ar ? "لا توجد طلبات شراء." : "No requisitions yet."}>{state.requisitions.map((item) => <article key={item.id} className="rounded-lg border p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong>{item.id} · {item.lines.map((line) => line.description).join(", ")}</strong><Badge variant="outline">{item.status}</Badge></div><p className="text-sm text-muted-foreground">{item.department} · {item.lines.reduce((sum, line) => sum + line.quantity, 0)} · {item.requiredBy} · {item.deliveryLocation}</p><p className="text-sm">{item.justification}</p>{item.status === "pending_approval" && manager && <div className="flex gap-2"><Button size="sm" onClick={() => approveRequest(item.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => approveRequest(item.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}{item.status === "approved" && <Button size="sm" onClick={() => { setQuoteRequisitionId(item.id); }}>{ar ? "تجهيز RFQ" : "Prepare RFQ"}</Button>}</article>)}</Records>
+        <Records empty={ar ? "لا توجد طلبات شراء." : "No requisitions yet."}>{state.requisitions.map((item) => <article key={item.id} className="rounded-lg border p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><strong>{item.id} · {item.lines.map((line) => line.description).join(", ")}</strong><Badge variant="outline">{item.status}</Badge></div><p className="text-sm text-muted-foreground">{item.department} · {item.lines.reduce((sum, line) => sum + line.quantity, 0)} · {item.requiredBy} · {item.deliveryLocation}</p><p className="text-sm">{item.justification}</p>{item.status === "pending_approval" && manager && <div className="flex gap-2"><Button size="sm" onClick={() => approveRequest(item.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" onClick={() => approveRequest(item.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}{item.status === "approved" && <Button size="sm" onClick={() => { setQuoteRequisitionId(item.id); setActiveTab("quotes"); }}>{ar ? "تجهيز RFQ" : "Prepare RFQ"}</Button>}</article>)}</Records>
       </TabsContent>
       <TabsContent value="suppliers" className="space-y-4">
         <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل مورد" : "Register supplier"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "الاسم التجاري" : "Business name"}><Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} /></Field><Field label={ar ? "بيانات التواصل" : "Contact details"}><Input value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} /></Field><Field label={ar ? "الفئات (افصل بفاصلة)" : "Categories (comma separated)"}><Input value={supplierCategory} onChange={(e) => setSupplierCategory(e.target.value)} /></Field><Field label={ar ? "العملة" : "Currency"}><Input value={supplierCurrency} onChange={(e) => setSupplierCurrency(e.target.value)} /></Field><Field label={ar ? "شروط الدفع" : "Payment terms"}><Input value={supplierTerms} onChange={(e) => setSupplierTerms(e.target.value)} /></Field></div><Button onClick={createSupplier}>{ar ? "إضافة المورد" : "Add supplier"}</Button></section>
