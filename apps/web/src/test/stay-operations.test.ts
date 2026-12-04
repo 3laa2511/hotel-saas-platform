@@ -99,6 +99,43 @@ describe("reservation room allocation readiness", () => {
   });
 });
 
+describe("room move target validation", () => {
+  const base = {
+    assignedRoomIds: ["ROOM-A"],
+    fromRoomId: "ROOM-A",
+    toRoomId: "ROOM-B",
+    fromRoomTypeId: "STD",
+    toRoomTypeId: "STD",
+    fromRoomOccupancy: "occupied" as const,
+    fromRoomMatchCount: 1,
+    toRoomMatchCount: 1,
+    toRoomCapacity: 2,
+    guestCount: 2,
+    toRoomOccupancy: "vacant" as const,
+    toRoomHousekeeping: "clean" as const,
+    toRoomMaintenance: "clear" as const,
+    toRoomInventory: "active" as const,
+    toRoomReleaseBlocked: false,
+  };
+
+  it("allows a unique, ready replacement room with sufficient integer capacity", () => {
+    expect(canMoveStayRoom(base)).toBe(true);
+  });
+
+  it("rejects ambiguous inventory, unavailable rooms and unsafe capacity", () => {
+    expect(canMoveStayRoom({ ...base, fromRoomMatchCount: 2 })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomMatchCount: 2 })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomCapacity: Number.NaN })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomCapacity: 2.5 })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomCapacity: 1 })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomOccupancy: "occupied" })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomHousekeeping: "dirty" })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomMaintenance: "reported" })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomInventory: "outOfService" })).toBe(false);
+    expect(canMoveStayRoom({ ...base, toRoomReleaseBlocked: true })).toBe(false);
+  });
+});
+
 describe("reservation-to-stay lifecycle", () => {
   it("models separate inquiry, hold, confirmation, stay and terminal states", () => {
     expect(canTransitionReservation("hold", "confirmed")).toBe(true);
