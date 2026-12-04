@@ -38,7 +38,7 @@ export function FrontDeskWorkflowPage() {
   if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد بيانات استقبال تجريبية لهذا العقار" : "No front-desk sample data for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "سجل الوصول والإقامة والمغادرة مستقل لكل عقار. أضف بياناته عند إعداده بدل عرض سجلات فندق آخر." : "Arrival, in-house and departure records are property-specific. Configure this property's records instead of showing another hotel's data."}</p></div>;
 
   const cards = [
-    { key: "arrivals" as const, title: ar ? "الوصول المتوقع" : "Expected arrivals", count: getFrontDeskQueue(reservations, "arrivals", SAMPLE_TODAY).length, icon: CalendarCheck },
+    { key: "arrivals" as const, title: ar ? "الوصول المستحق" : "Arrivals due", count: getFrontDeskQueue(reservations, "arrivals", SAMPLE_TODAY).length, icon: CalendarCheck },
     { key: "in_house" as const, title: ar ? "النزلاء المقيمون" : "In-house guests", count: getFrontDeskQueue(reservations, "in_house", SAMPLE_TODAY).length, icon: UserRound },
     { key: "departures" as const, title: ar ? "مغادرات اليوم" : "Departures due", count: getFrontDeskQueue(reservations, "departures", SAMPLE_TODAY).length, icon: DoorOpen },
   ];
