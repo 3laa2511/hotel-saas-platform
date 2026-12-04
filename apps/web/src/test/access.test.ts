@@ -61,7 +61,8 @@ describe("workspace and navigation architecture", () => {
   it("distinguishes sample previews, partial screens and planned catalogue entries", () => {
     expect(MODULES.find((module) => module.key === "reservations")?.status).toBe("preview");
     expect(MODULES.find((module) => module.key === "housekeeping")?.status).toBe("partial");
-    expect(MODULES.find((module) => module.key === "procurement")?.status).toBe("planned");
+    expect(MODULES.find((module) => module.key === "procurement")?.status).toBe("preview");
+    expect(MODULES.find((module) => module.key === "procurement")?.to).toBe("/procurement");
     for (const module of MODULES.filter((item) => item.status === "planned")) {
       expect(module.to).toBeUndefined();
     }
