@@ -62,7 +62,7 @@ describe("procurement preview workflows", () => {
     const secondApproved = reviewProcurementSupplier(second.state, { supplierId: second.value.id, actorId: "APPROVER", decision: "approve" });
     if (!secondApproved.ok) throw new Error("Second supplier approval failed");
     const req = approvedRequisition();
-    let state = { ...req.state, suppliers: secondApproved.state.suppliers };
+    const state = { ...req.state, suppliers: secondApproved.state.suppliers };
     const firstQuote = addProcurementQuote(state, { requisitionId: req.requisitionId, quote: { supplierId: supplierState.supplierId, unitCostMinor: 1500, deliveryDays: 5, validUntil: "2026-12-20", conditions: "Standard" } });
     if (!firstQuote.ok) throw new Error("First quote failed");
     const secondQuote = addProcurementQuote(firstQuote.state, { requisitionId: req.requisitionId, quote: { supplierId: second.value.id, unitCostMinor: 1300, deliveryDays: 7, validUntil: "2026-12-20", conditions: "Standard" } });
@@ -84,7 +84,7 @@ describe("procurement preview workflows", () => {
   it("records invoice matching outcomes without posting payments or accounting entries", () => {
     const req = approvedRequisition();
     const supplier = approvedSupplier();
-    let state = { ...req.state, suppliers: supplier.state.suppliers };
+    const state = { ...req.state, suppliers: supplier.state.suppliers };
     const quote = addProcurementQuote(state, { requisitionId: req.requisitionId, quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-12-20", conditions: "" } });
     if (!quote.ok) throw new Error("Quote failed");
     const selected = selectProcurementQuote(quote.state, { rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Approved vendor" });
