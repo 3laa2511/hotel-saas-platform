@@ -119,6 +119,7 @@ export interface LeaveShiftConflictPreview {
   shiftStart: string;
   shiftEnd: string;
   leaveStatus: "pending" | "approved";
+  assignmentStatus: "draft" | "published";
 }
 /** Preview only: finds published shifts falling within active leave dates; it never edits schedules. */
 export function getLeaveShiftConflicts(input: {
@@ -130,7 +131,7 @@ export function getLeaveShiftConflicts(input: {
   for (const request of input.requests) {
     if (!["submitted", "underReview", "approved"].includes(request.status)) continue;
     for (const assignment of input.assignments) {
-      if (assignment.status !== "published" ||
+      if (assignment.status === "cancelled" ||
           assignment.employeeId !== request.employeeId ||
           assignment.propertyId !== request.propertyId ||
           assignment.workDate < request.startDate ||
@@ -150,6 +151,7 @@ export function getLeaveShiftConflicts(input: {
         shiftStart: template.startTime,
         shiftEnd: template.endTime,
         leaveStatus: request.status === "approved" ? "approved" : "pending",
+        assignmentStatus: assignment.status,
       });
     }
   }
