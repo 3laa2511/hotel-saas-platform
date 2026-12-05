@@ -181,6 +181,10 @@ export function parseAttendanceCsv(source: string): AttendanceCsvParseResult {
   if (!records.length) return { rows: [], errors: [{ rowNumber: 1, message: "The CSV file is empty." }] };
   const headers = records[0]!.cells.map((value) => value.toLowerCase());
   const errors: AttendanceCsvParseResult["errors"] = [];
+  const duplicateHeaders = headers.filter((header, index) => headers.indexOf(header) !== index);
+  if (duplicateHeaders.length) {
+    return { rows: [], errors: [{ rowNumber: records[0]!.rowNumber, message: "Duplicate column headers: " + [...new Set(duplicateHeaders)].join(", ") }] };
+  }
   const missing = attendanceCsvHeaders.filter((header) => !headers.includes(header));
   if (missing.length) return { rows: [], errors: [{ rowNumber: records[0]!.rowNumber, message: "Missing required columns: " + missing.join(", ") }] };
   const indexes = attendanceCsvHeaders.map((header) => headers.indexOf(header));
