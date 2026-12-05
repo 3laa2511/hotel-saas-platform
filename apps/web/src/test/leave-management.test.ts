@@ -229,7 +229,7 @@ describe("leave type policy change audit preview", () => {
     expect(updated).not.toBe("noChanges");
     if (typeof updated !== "string") {
       expect(updated.consumesBalance).toBe(true);
-      expect(updated.history?.[0].changes).toEqual([{ field: "consumesBalance", before: null, after: true }]);
+      expect(updated.history?.[0]?.changes).toEqual([{ field: "consumesBalance", before: null, after: true }]);
     }
   });
 });
