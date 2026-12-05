@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
 import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
-import { getActivePropertyStaff, type PropertyStaffMember } from "@/services/staff";
+import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -97,7 +97,8 @@ function LeaveManagementPage() {
     setReason(""); setEvidenceReference(""); setNotice(ar ? "تم تقديم الطلب في المعاينة المحلية." : "Request submitted to the local preview.");
   };
   const transitionRequest = (request: LeaveRequestPreview, next: LeaveRequestStatus) => {
-    if (!manager || !canTransitionLeaveRequest(request.status, next)) return;
+    const isSelfWithdrawal = workspace === "employee" && request.employeeId === activeEmployeeId && next === "withdrawn";
+    if ((!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
     if ((next === "approved" || next === "rejected") && !decisionComment.trim()) {
       setNotice(ar ? "أضف تعليق قرار المراجعة أولًا." : "Add a decision comment before approving or rejecting.");
       return;
