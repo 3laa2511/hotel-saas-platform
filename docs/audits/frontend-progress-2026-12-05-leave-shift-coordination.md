@@ -5,9 +5,10 @@
 - Detects leave requests overlapping draft or published shifts for the same employee and property when the shift work date falls inside the inclusive leave date range.
 - Includes submitted and under-review requests as pending warnings and approved requests as higher-priority approved-leave conflicts.
 - Excludes rejected, cancelled and withdrawn requests; excludes draft/cancelled shifts, other employees, other properties, and assignments whose template cannot be resolved in the same property/department.
-- Added bilingual responsive conflict panels to both leave management and shift scheduling, using the shared leave and schedule preview providers.
+- Added bilingual responsive conflict panels to leave management and shift scheduling, using the shared leave and schedule preview providers.
+- Added an attendance exception panel that flags manual/device punches occurring during approved leave, converting each punch instant using its recorded property timezone.
 - Schedule publication now blocks draft assignments that conflict with approved leave; pending leave remains a visible warning and does not hard-block publication.
-- Added tests for pending/approved conflict detection, employee/property isolation, draft exclusion and inactive leave statuses.
+- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling.
 
 ## Explicit non-behavior
 - This is a local preview alert only. It does not cancel, edit, suppress, reassign or swap any shift.
