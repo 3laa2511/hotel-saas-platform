@@ -39,3 +39,10 @@
 ## Validation
 
 CI run is triggered by the implementation commits and is tracked on the branch. This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
+
+
+## Cross-route preview continuity
+
+Leave request/type state is now held in a root-level preview provider so it survives navigation between the employee My Work shortcut, People & Access entry point, and the leave workspace during the same browser session. It remains volatile: refresh, sign-out, another browser, or another staff session does not retain or synchronize it.
+
+Provider evidence: `apps/web/src/providers/leave-management-preview-provider.tsx`, mounted by `apps/web/src/routes/__root.tsx`.
