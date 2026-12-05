@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, canMutateFolioPreview, canViewPropertyFolioCashiering, canOperateCashierShift, canManagePeopleAccessPreview, canManageAttendancePreview, getRoleDefinition } from "@/config/access";
+import { ROLE_DEFINITIONS, ROLE_MOBILE_PRIMARY, ROLE_MODULE_ACCESS, canAccessModule, canManageStayReservations, canOperateFrontDesk, canMutateFolioPreview, canViewPropertyFolioCashiering, canOperateCashierShift, canManagePeopleAccessPreview, canManageAttendancePreview, canManageLeaveManagementPreview, getRoleDefinition } from "@/config/access";
 import { MODULES, NAV_GROUPS } from "@/config/navigation";
 import { MODULE_KEYS, ROLES } from "@/types";
 
@@ -101,6 +101,17 @@ describe("workspace and navigation architecture", () => {
     expect(canManageAttendancePreview("operationsDirector", "company")).toBe(true);
     expect(canManageAttendancePreview("employee", "employee")).toBe(false);
     expect(canManageAttendancePreview("internalAuditor", "company")).toBe(false);
+  });
+
+  it("keeps leave management inside company or property role scopes and self-service", () => {
+    expect(canManageLeaveManagementPreview("hrManager", "company")).toBe(true);
+    expect(canManageLeaveManagementPreview("companyOwner", "company")).toBe(true);
+    expect(canManageLeaveManagementPreview("propertyManager", "property")).toBe(true);
+    expect(canManageLeaveManagementPreview("operationsDirector", "property")).toBe(true);
+    expect(canManageLeaveManagementPreview("propertyManager", "company")).toBe(false);
+    expect(canManageLeaveManagementPreview("operationsDirector", "company")).toBe(false);
+    expect(canManageLeaveManagementPreview("employee", "employee")).toBe(false);
+    expect(canManageLeaveManagementPreview("internalAuditor", "company")).toBe(false);
   });
 
   it("gives every role the Overview", () => {
