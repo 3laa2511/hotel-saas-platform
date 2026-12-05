@@ -47,7 +47,12 @@ export function AttendancePage() {
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
   const [exceptionNotes, setExceptionNotes] = useState<Record<string, string>>({});
-  const [reviewedExceptions, setReviewedExceptions] = useState<Record<string, { reviewerId: string; reviewedAt: string; note: string }>>({});\n  const [correctionProposals, setCorrectionProposals] = useState<AttendanceCorrectionProposal[]>([]);\n  const [correctionSourceId, setCorrectionSourceId] = useState("");\n  const [correctionTime, setCorrectionTime] = useState(() => localDateTime(new Date()));\n  const [correctionReason, setCorrectionReason] = useState("");\n  const [correctionNotes, setCorrectionNotes] = useState<Record<string, string>>({});
+  const [reviewedExceptions, setReviewedExceptions] = useState<Record<string, { reviewerId: string; reviewedAt: string; note: string }>>({});
+  const [correctionProposals, setCorrectionProposals] = useState<AttendanceCorrectionProposal[]>([]);
+  const [correctionSourceId, setCorrectionSourceId] = useState("");
+  const [correctionTime, setCorrectionTime] = useState(() => localDateTime(new Date()));
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionNotes, setCorrectionNotes] = useState<Record<string, string>>({});
   const [csvName, setCsvName] = useState("");
   const [csvRows, setCsvRows] = useState<ReturnType<typeof parseAttendanceCsv>["rows"]>([]);
   const [csvErrors, setCsvErrors] = useState<ReturnType<typeof parseAttendanceCsv>["errors"]>([]);
