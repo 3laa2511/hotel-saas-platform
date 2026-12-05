@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type StayReservation, type StayRoomState } from "@/services/group-reservations";
+import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
@@ -64,6 +64,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
   const [reviewedSourceKey, setReviewedSourceKey] = useState<string | null>(null);
+  const [reviewedDraft, setReviewedDraft] = useState<GroupReservationDraft | null>(null);
   const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; sourceKey: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary }>>([]);
   const draftSequence = useRef(0);
   const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
@@ -87,7 +88,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   });
   const reviewIsCurrent = Boolean(reviewed && draftSummary && reviewedSourceKey === reviewSourceKey);
   const reviewIsStale = Boolean(reviewed && draftSummary && !reviewIsCurrent);
-  const invalidate = () => { setReviewed(false); setDraftSummary(null); setReviewedSourceKey(null); setDraftError(""); setDistinctNameConfirmations(new Set()); };
+  const invalidate = () => { setReviewed(false); setDraftSummary(null); setReviewedSourceKey(null); setReviewedDraft(null); setDraftError(""); setDistinctNameConfirmations(new Set()); };
   const updateRoom = (id: number, patch: Partial<RoomLine>) => {
     setRooms((current) => current.map((room) => {
       if (room.id !== id) return room;
@@ -206,16 +207,45 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       })),
     });
     setReviewedSourceKey(reviewSourceKey);
+    setReviewedDraft(result.draft);
     setReviewed(true);
   };
   const alreadySaved = Boolean(reviewedSourceKey && savedDrafts.some((draft) => draft.sourceKey === reviewedSourceKey));
   const saveGroupDraft = () => {
-    if (!reviewIsCurrent || !draftSummary || !reviewedSourceKey || alreadySaved) return;
+    if (!reviewIsCurrent || !draftSummary || !reviewedDraft || !reviewedSourceKey || alreadySaved) return;
     draftSequence.current += 1;
     const id = createGroupReservationPreviewId(Date.now(), draftSequence.current);
-    setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), sourceKey: reviewedSourceKey, propertyId, arrival, departure, currency, summary: draftSummary }, ...current]);
+    setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), sourceKey: reviewedSourceKey, propertyId, arrival, departure, currency, summary: draftSummary, sourceDraft: reviewedDraft }, ...current]);
     setDraftError("");
   };
+  const reopenSavedDraft = (saved: (typeof savedDrafts)[number]) => {
+    if (saved.propertyId !== propertyId || saved.arrival !== arrival || saved.departure !== departure || saved.currency !== currency) return;
+    const source = saved.sourceDraft;
+    setGroupName(source.groupName);
+    setContactName(source.contactName);
+    setContactPhone(source.contactPhone ?? "");
+    setPayerScope(source.payerScope);
+    setGroupPayerName(source.groupPayerName ?? "");
+    setGroupPayerContact(source.groupPayerContact ?? "");
+    setRooms(source.rooms.map((room, index) => ({
+      id: index + 1,
+      roomTypeId: room.roomTypeId,
+      adults: room.adults,
+      children: room.children,
+      guests: room.assignedGuests.map((guest) => guest.displayName),
+      guestProfileIds: room.assignedGuests.map((guest) => guest.profileId ?? null),
+      payerMode: room.payerId.startsWith("EXTERNAL-PAYER-ROOM-") ? "external" : "guest",
+      externalPayer: room.payerName ?? "",
+      ratePlanId: room.ratePlanId ?? "",
+    })));
+    setReviewed(false);
+    setDraftSummary(null);
+    setReviewedSourceKey(null);
+    setReviewedDraft(null);
+    setDraftError("");
+    setDistinctNameConfirmations(new Set());
+  };
+  const canReopenSavedDraft = (saved: (typeof savedDrafts)[number]) => saved.propertyId === propertyId && saved.arrival === arrival && saved.departure === departure && saved.currency === currency;
   const allRoomsQuoted = rooms.every((room) => Boolean(quoteForRoom(room)));
   const canReview = allocationReady && allGuestsNamed && payerReady && duplicateNamesReviewed && profileAssignmentsValid && allRoomsQuoted;
 
@@ -375,7 +405,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent || alreadySaved} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{alreadySaved ? (ar ? "المسودة محفوظة بالفعل" : "Draft already saved") : ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
     </div>}
-    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="space-y-3 rounded-lg border p-3 text-xs"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")}</p><p className="mt-1 text-muted-foreground">{draft.propertyId} · {draft.arrival} → {draft.departure} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p><p className="mt-1 font-medium tabular-nums">{draft.summary.roomSubtotalPiasters.toLocaleString()} {draft.currency} · {ar ? "قبل الضرائب والرسوم" : "before taxes & fees"}</p></div><div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span><button type="button" onClick={() => setSavedDrafts((current) => current.filter((item) => item.id !== draft.id))} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-muted" aria-label={ar ? "حذف المسودة" : "Delete draft"}><Trash2 className="size-3.5" /><span>{ar ? "حذف" : "Delete"}</span></button></div></div><details className="rounded-md bg-muted/30 p-3"><summary className="cursor-pointer font-medium">{ar ? "تفاصيل الغرف والنزلاء والأسعار" : "Room, guest and rate details"}</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{draft.summary.rooms.map((room) => <div key={room.requestIndex} className="rounded-md border bg-card p-3"><p className="font-semibold">{ar ? "الغرفة" : "Room"} {room.requestIndex + 1} · {room.physicalRoomId}</p><p className="mt-1 text-muted-foreground">{roomTypes.find((type) => type.id === room.roomTypeId)?.label ?? room.roomTypeId} · {room.adults} {ar ? "بالغ" : "adults"} · {room.children} {ar ? "طفل" : "children"}</p><p className="mt-1 font-medium">{room.ratePlanName} · {room.rateSnapshot.subtotalPiasters.toLocaleString()} {draft.currency}</p><p className="mt-1 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p><div className="mt-2 space-y-1 border-t pt-2">{room.guests.map((guest, guestIndex) => <p key={guestIndex}>{guest.displayName} <span className="text-muted-foreground">({guest.occupantType === "adult" ? (ar ? "بالغ" : "Adult") : (ar ? "طفل" : "Child")})</span></p>)}</div><div className="mt-2 flex flex-wrap gap-1 border-t pt-2">{room.rateSnapshot.nightlyRates.map((night) => <span key={night.date} className="rounded border bg-muted/30 px-1.5 py-1">{night.date}: {night.amountPiasters.toLocaleString()}</span>)}</div></div>)}</div><p className="mt-2 text-muted-foreground">{ar ? "مسودة محفوظة في ذاكرة الجلسة فقط؛ لا يمكن استعادتها بعد تحديث الصفحة." : "Saved in session memory only; it cannot be restored after a page refresh."}</p></details></article>)}</div>}
+    {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="space-y-3 rounded-lg border p-3 text-xs"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")}</p><p className="mt-1 text-muted-foreground">{draft.propertyId} · {draft.arrival} → {draft.departure} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p><p className="mt-1 font-medium tabular-nums">{draft.summary.roomSubtotalPiasters.toLocaleString()} {draft.currency} · {ar ? "قبل الضرائب والرسوم" : "before taxes & fees"}</p></div><div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span><button type="button" onClick={() => reopenSavedDraft(draft)} disabled={!canReopenSavedDraft(draft)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40" title={!canReopenSavedDraft(draft) ? (ar ? "المسودة تخص عقارًا أو تواريخ أو عملة مختلفة" : "Draft belongs to a different property, stay date or currency") : undefined}>{ar ? "فتح للتعديل" : "Reopen to edit"}</button><button type="button" onClick={() => setSavedDrafts((current) => current.filter((item) => item.id !== draft.id))} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-muted" aria-label={ar ? "حذف المسودة" : "Delete draft"}><Trash2 className="size-3.5" /><span>{ar ? "حذف" : "Delete"}</span></button></div></div><details className="rounded-md bg-muted/30 p-3"><summary className="cursor-pointer font-medium">{ar ? "تفاصيل الغرف والنزلاء والأسعار" : "Room, guest and rate details"}</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{draft.summary.rooms.map((room) => <div key={room.requestIndex} className="rounded-md border bg-card p-3"><p className="font-semibold">{ar ? "الغرفة" : "Room"} {room.requestIndex + 1} · {room.physicalRoomId}</p><p className="mt-1 text-muted-foreground">{roomTypes.find((type) => type.id === room.roomTypeId)?.label ?? room.roomTypeId} · {room.adults} {ar ? "بالغ" : "adults"} · {room.children} {ar ? "طفل" : "children"}</p><p className="mt-1 font-medium">{room.ratePlanName} · {room.rateSnapshot.subtotalPiasters.toLocaleString()} {draft.currency}</p><p className="mt-1 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p><div className="mt-2 space-y-1 border-t pt-2">{room.guests.map((guest, guestIndex) => <p key={guestIndex}>{guest.displayName} <span className="text-muted-foreground">({guest.occupantType === "adult" ? (ar ? "بالغ" : "Adult") : (ar ? "طفل" : "Child")})</span></p>)}</div><div className="mt-2 flex flex-wrap gap-1 border-t pt-2">{room.rateSnapshot.nightlyRates.map((night) => <span key={night.date} className="rounded border bg-muted/30 px-1.5 py-1">{night.date}: {night.amountPiasters.toLocaleString()}</span>)}</div></div>)}</div><p className="mt-2 text-muted-foreground">{ar ? "مسودة محفوظة في ذاكرة الجلسة فقط؛ لا يمكن استعادتها بعد تحديث الصفحة." : "Saved in session memory only; it cannot be restored after a page refresh."}</p></details></article>)}</div>}
     {!allGuestsNamed && <p className="px-4 pb-3 text-[11px] text-muted-foreground">{ar ? "أكمل أسماء جميع النزلاء قبل اعتماد مراجعة المسودة." : "Enter every guest name before reviewing the draft."}</p>}
   </section>;
 }
