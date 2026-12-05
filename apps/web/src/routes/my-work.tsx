@@ -168,6 +168,10 @@ function MyWorkPage() {
     <PageHeader crumb={ar ? "مساحة عمل الموظفين" : "Employee workspace"} title={ar ? "مهامي وطلبات الأقسام" : "My Work & Department Queue"} subtitle={ar ? "كل موظف يرى مهامه داخل الفندق والقسم المخصصين له، ويمكن تحويل البلاغ للقسم المختص ومتابعته حتى الإغلاق." : "Staff work is scoped to the assigned property and department. Reports can be routed to the responsible team and tracked through verification."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "هذه شاشة محاكاة لحسابات الموظفين. اختيار الحساب هنا لا يسجل دخولًا حقيقيًا؛ المصادقة، عزل البيانات، الإشعارات الفورية وسجل التدقيق النهائي ستنفذ في Backend. كل البيانات مؤقتة داخل الواجهة." : "This is an account-scoped UI simulation. Selecting an identity here is not real sign-in. Authentication, server-side data isolation, live notifications and durable audit history belong to the backend. Preview data is temporary."}</div>
     <nav aria-label={ar ? "روابط مساحة الموظف" : "Employee workspace shortcuts"} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <Link to="/leave-management" className="flex min-h-11 items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <CalendarDays className="size-4 shrink-0 text-primary" />
+        <span>{ar ? "طلباتي للإجازات" : "My leave requests"}</span>
+      </Link>
       <Link to="/shift-scheduling" className="flex min-h-11 items-center gap-3 rounded-xl border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <CalendarDays className="size-4 shrink-0 text-primary" />
         <span>{ar ? "جدول الشيفتات والورديات" : "Shift schedule"}</span>
