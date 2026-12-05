@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getVisibleLeaveRequests, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -59,11 +59,10 @@ function LeaveManagementPage() {
   const [filter, setFilter] = useState<"all" | LeaveRequestStatus>("all");
   const selectedType = leaveTypes.find((item) => item.id === leaveTypeId);
   const selfEmployeeId = workspace === "employee" ? activeEmployeeId : employeeId;
-  const visibleRequests = requests.filter((item) =>
-    item.propertyId === propertyId &&
-    (manager ? true : item.employeeId === activeEmployeeId) &&
-    (filter === "all" || item.status === filter)
-  );
+  const visibleRequests = getVisibleLeaveRequests({
+    requests, workspace: workspace as "company" | "property" | "employee", propertyId,
+    employeeId: activeEmployeeId, manager, status: filter,
+  });
   const employeeName = (id: string) => {
     const person = staffRegistry.find((item) => item.employeeId === id);
     return person?.name[locale] ?? id;
