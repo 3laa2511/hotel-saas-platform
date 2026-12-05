@@ -65,7 +65,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
   const [reviewedSourceKey, setReviewedSourceKey] = useState<string | null>(null);
   const [reviewedDraft, setReviewedDraft] = useState<GroupReservationDraft | null>(null);
-  const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; sourceKey: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary }>>([]);
+  const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; sourceKey: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary; sourceDraft: GroupReservationDraft }>>([]);
   const draftSequence = useRef(0);
   const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
