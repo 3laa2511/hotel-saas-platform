@@ -39,7 +39,7 @@
 
 ## Validation
 
-CI run is triggered by the implementation commits and is tracked on the branch. This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
+Branch CI run 47502824883 passed lint, typecheck, unit tests and production build for the leave decision-history changes. This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
 
 
 ## Cross-route preview continuity
