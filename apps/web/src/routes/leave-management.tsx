@@ -119,11 +119,12 @@ function LeaveManagementPage() {
   const addLeaveType = () => {
     const name = newTypeName.trim();
     if (!manager || !name) return;
+    if (!activeEmployeeId) { setNotice(ar ? "يلزم حساب موظف نشط لتسجيل منشئ نوع الإجازة." : "An active staff account is required to record the leave type creator."); return; }
     const id = "CUSTOM-" + Date.now();
     setLeaveTypes((current) => [...current, {
       id, name: { ar: name, en: name }, payTreatment: "unconfigured",
       consumesBalance: null, requiresEvidence: newTypeRequiresEvidence, active: true,
-      history: [{ actorId: activeEmployeeId || "unidentified", occurredAt: new Date().toISOString(), reason: ar ? "إنشاء نوع إجازة" : "Leave type created", changes: [
+      history: [{ actorId: activeEmployeeId, occurredAt: new Date().toISOString(), reason: ar ? "إنشاء نوع إجازة" : "Leave type created", changes: [
         { field: "name", before: null, after: name },
         { field: "payTreatment", before: null, after: "unconfigured" },
         { field: "consumesBalance", before: null, after: null },
