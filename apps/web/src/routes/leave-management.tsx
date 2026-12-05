@@ -90,7 +90,6 @@ function LeaveManagementPage() {
         overlappingRequest: ar ? "يوجد طلب آخر متداخل لنفس الموظف." : "Another active request overlaps these dates for this employee.",
         evidenceRequired: ar ? "نوع الإجازة يتطلب مرجع مستند داعم." : "This leave type requires a supporting document reference.",
         actorRequired: ar ? "يلزم تحديد حساب الموظف المنفذ." : "An active submitting employee is required.",
-        actorRequired: ar ? "يلزم تحديد حساب الموظف المنفذ." : "An active submitting employee is required.",
       };
       setNotice(messages[result.reason]);
       return;
