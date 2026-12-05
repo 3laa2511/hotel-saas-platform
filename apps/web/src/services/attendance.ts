@@ -21,7 +21,7 @@ export interface AttendancePunch {
 export type AttendanceError =
   | "reason_required" | "invalid_local_datetime" | "invalid_timezone" | "ambiguous_local_time"
   | "assignment_not_found" | "assignment_not_published" | "employee_not_eligible"
-  | "scope_mismatch" | "duplicate_punch" | "check_in_required" | "check_out_before_check_in";
+  | "scope_mismatch" | "duplicate_punch" | "check_in_required" | "check_out_before_check_in" | "invalid_existing_punch_history";
 
 const localDateTimePattern = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
 function localParts(value: string) {
@@ -93,8 +93,18 @@ export function createManualAttendancePunch(input: {
   if (staff.employmentStatus !== "active" || staff.accountStatus !== "active") return "employee_not_eligible";
   const occurredAt = localDateTimeToInstant(input.localDateTime, template.timezone);
   if (occurredAt === "invalid_timezone" || occurredAt === "invalid_local_datetime" || occurredAt === "ambiguous_local_time") return occurredAt;
-  if (input.existing.some((item) => item.assignmentId === assignment.id && item.type === input.type)) return "duplicate_punch";
-  const checkIn = input.existing.find((item) => item.assignmentId === assignment.id && item.type === "check_in");
+  const shiftHistory = input.existing.filter((item) =>
+    item.assignmentId === assignment.id && item.propertyId === assignment.propertyId &&
+    item.employeeId === assignment.employeeId
+  );
+  if (shiftHistory.some((item) => !Number.isFinite(Date.parse(item.occurredAt)) ||
+      (item.type !== "check_in" && item.type !== "check_out"))) return "invalid_existing_punch_history";
+  if (shiftHistory.some((item) => item.type === input.type)) return "duplicate_punch";
+  const checkIns = shiftHistory.filter((item) => item.type === "check_in");
+  const checkOuts = shiftHistory.filter((item) => item.type === "check_out");
+  if (checkIns.length > 1 || checkOuts.length > 1 ||
+      (checkIns[0] && checkOuts[0] && checkOuts[0].occurredAt <= checkIns[0].occurredAt)) return "invalid_existing_punch_history";
+  const checkIn = checkIns[0];
   if (input.type === "check_out" && !checkIn) return "check_in_required";
   if (input.type === "check_out" && checkIn && occurredAt <= checkIn.occurredAt) return "check_out_before_check_in";
   return {
