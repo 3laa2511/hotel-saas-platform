@@ -16,6 +16,7 @@ export type {
   LeaveRequestPreview,
   LeaveRequestStatus,
   LeaveRequestValidationError,
+  LeaveRequestActorError,
   LeaveRequestAuditEvent,
   LeaveRequestTransitionError,
   LeaveTypePreview,
