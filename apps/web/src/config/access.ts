@@ -132,3 +132,15 @@ export function canManageAttendancePreview(role: Role, workspace: string): boole
     "platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager",
   ].includes(role);
 }
+
+
+/** Leave preview visibility follows the role's supported workspace boundary. Group-wide filtering is not implemented yet. */
+export function canManageLeaveManagementPreview(role: Role, workspace: string): boolean {
+  if (workspace === "company") {
+    return ["companyOwner", "headOfficeAdmin", "hrManager"].includes(role);
+  }
+  if (workspace === "property") {
+    return ["propertyManager", "operationsDirector"].includes(role);
+  }
+  return false;
+}
