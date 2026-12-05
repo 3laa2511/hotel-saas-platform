@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
+import { canManageLeaveManagementPreview } from "@/config/access";
 import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, updateLeaveTypeWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -22,7 +23,6 @@ export const Route = createFileRoute("/leave-management")({
   component: LeaveManagementPage,
 });
 
-const managerRoles = ["hrManager", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
 const statusLabels: Record<LeaveRequestStatus, { ar: string; en: string }> = {
   draft: { ar: "مسودة", en: "Draft" }, submitted: { ar: "مقدمة", en: "Submitted" },
   underReview: { ar: "قيد المراجعة", en: "Under review" }, approved: { ar: "معتمدة", en: "Approved" },
@@ -41,8 +41,9 @@ function LeaveManagementPage() {
   const { leaveTypes, setLeaveTypes, requests, setRequests } = useLeaveManagementPreview();
   const { assignments, templates } = useShiftSchedulingPreview();
   const ar = locale === "ar";
-  const manager = managerRoles.includes(previewRole);
-  const allowed = canAccess("hr") && ["company", "property", "employee"].includes(workspace);
+  const manager = canManageLeaveManagementPreview(previewRole, workspace);
+  const employeeSelfService = workspace === "employee" && previewRole === "employee";
+  const allowed = canAccess("hr") && (manager || employeeSelfService);
   const staff = useMemo(() => {
     const active = staffRegistry.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
     return workspace === "company" ? active : getActivePropertyStaff(propertyId, active);
