@@ -35,7 +35,7 @@ const payLabels: Record<LeavePayTreatment, { ar: string; en: string }> = {
 
 function LeaveManagementPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
+  const { workspace, previewRole, propertyId, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
   const { leaveTypes, setLeaveTypes, requests, setRequests } = useLeaveManagementPreview();
   const ar = locale === "ar";
