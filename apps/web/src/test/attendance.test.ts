@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildAttendanceCsvImportPreview,
+  parseAttendanceCsv,
+  type AttendanceCsvRow,
+} from "@/services/attendance";
+import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
+import type { PropertyStaffMember } from "@/services/staff";
+
+const template: ShiftTemplate = {
+  id: "SHIFT-1", propertyId: "PROP-1", departmentId: "PILOT-HK",
+  name: { ar: "صباحية", en: "Morning" }, startTime: "09:00", endTime: "17:00",
+  breakMinutes: 30, timezone: "Africa/Cairo", activeFrom: "2026-12-01",
+};
+const assignment: ShiftAssignment = {
+  id: "ASG-1", templateId: template.id, propertyId: "PROP-1",
+  departmentId: "PILOT-HK", employeeId: "EMP-1", workDate: "2026-12-05",
+  status: "published", updatedAt: "2026-12-01T10:00:00.000Z",
+};
+const staff: PropertyStaffMember = {
+  employeeId: "EMP-1", accountId: "ACC-1", email: "employee@example.test",
+  name: { ar: "موظف", en: "Employee" }, jobTitle: { ar: "عامل", en: "Attendant" },
+  role: "housekeeping", propertyId: "PROP-1", departmentId: "PILOT-HK",
+  employmentStatus: "active", accountStatus: "active",
+};
+const baseRow = (overrides: Partial<AttendanceCsvRow> = {}): AttendanceCsvRow => ({
+  rowNumber: 2, employeeId: "EMP-1", assignmentId: "ASG-1",
+  type: "check_in", localDateTime: "2026-12-05T09:00", sourceEventId: "DEVICE-1",
+  ...overrides,
+});
+
+describe("attendance CSV import", () => {
+  it("rejects duplicate headers instead of silently choosing one column", () => {
+    const parsed = parseAttendanceCsv(
+      "employee_id,assignment_id,type,local_datetime,source_event_id,TYPE\n" +
+      "EMP-1,ASG-1,check_in,2026-12-05T09:00,DEVICE-1,check_out\n",
+    );
+    expect(parsed.rows).toEqual([]);
+    expect(parsed.errors[0]?.message).toContain("Duplicate column headers: type");
+  });
+
+  it("stages rows in file order so a valid check-in can precede its check-out", () => {
+    const preview = buildAttendanceCsvImportPreview({
+      rows: [
+        baseRow(),
+        baseRow({ rowNumber: 3, type: "check_out", localDateTime: "2026-12-05T17:00", sourceEventId: "DEVICE-2" }),
+      ],
+      assignments: [assignment], templates: [template], staff: [staff],
+      propertyId: "PROP-1", existing: [], createdAt: "2026-12-05T15:00:00.000Z",
+    });
+    expect(preview.map((item) => Boolean(item.punch))).toEqual([true, true]);
+    expect(preview[1]?.punch?.source).toBe("device_import");
+  });
+
+  it("rejects repeated source event IDs within the same file", () => {
+    const preview = buildAttendanceCsvImportPreview({
+      rows: [baseRow(), baseRow({ rowNumber: 3, sourceEventId: "DEVICE-1" })],
+      assignments: [assignment], templates: [template], staff: [staff],
+      propertyId: "PROP-1", existing: [], createdAt: "2026-12-05T15:00:00.000Z",
+    });
+    expect(preview[0]?.punch).toBeDefined();
+    expect(preview[1]?.error).toBe("Duplicate source_event_id.");
+  });
+
+  it("rejects a second punch of the same type for one shift even with a different source ID", () => {
+    const preview = buildAttendanceCsvImportPreview({
+      rows: [baseRow(), baseRow({ rowNumber: 3, sourceEventId: "DEVICE-2" })],
+      assignments: [assignment], templates: [template], staff: [staff],
+      propertyId: "PROP-1", existing: [], createdAt: "2026-12-05T15:00:00.000Z",
+    });
+    expect(preview[0]?.punch).toBeDefined();
+    expect(preview[1]?.error).toBe("duplicate_punch");
+  });
+
+  it("rejects a row whose assignment belongs to another property", () => {
+    const preview = buildAttendanceCsvImportPreview({
+      rows: [baseRow()],
+      assignments: [{ ...assignment, propertyId: "PROP-2" }],
+      templates: [template], staff: [staff], propertyId: "PROP-1",
+      existing: [], createdAt: "2026-12-05T15:00:00.000Z",
+    });
+    expect(preview[0]?.error).toBe("Assignment, employee or property does not match.");
+  });
+});
