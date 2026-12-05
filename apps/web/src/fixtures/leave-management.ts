@@ -8,7 +8,7 @@ export interface LeaveTypePreview {
   requiresEvidence: boolean;
   active: boolean;
 }
-export interface LeaveRequestPreview {
+export interface LeaveRequestAuditEvent {\n  status: LeaveRequestStatus;\n  actorId: string;\n  occurredAt: string;\n  comment?: string;\n}\nexport interface LeaveRequestPreview {
   id: string;
   propertyId: string;
   employeeId: string;
@@ -72,7 +72,7 @@ export function buildLeaveRequestPreview(input: {
     request: {
       id: input.id, propertyId: input.propertyId, employeeId: input.employeeId,
       leaveTypeId: input.leaveType.id, startDate: input.startDate, endDate: input.endDate,
-      calendarDays, reason: input.reason.trim(), status: "submitted", submittedAt: input.submittedAt,
+      calendarDays, reason: input.reason.trim(), status: "submitted", submittedAt: input.submittedAt,\n      history: [{ status: "submitted", actorId: input.employeeId, occurredAt: input.submittedAt }],
     },
   };
 }
@@ -90,6 +90,30 @@ export function getAllowedLeaveRequestTransitions(status: LeaveRequestStatus): r
 }
 export function canTransitionLeaveRequest(status: LeaveRequestStatus, next: LeaveRequestStatus): boolean {
   return transitions[status].includes(next);
+}
+
+export type LeaveRequestTransitionError = "invalidTransition" | "actorRequired" | "timestampInvalid" | "decisionCommentRequired";
+export function transitionLeaveRequestWithAudit(input: {
+  request: LeaveRequestPreview;
+  nextStatus: LeaveRequestStatus;
+  actorId: string;
+  occurredAt: string;
+  comment?: string;
+}): LeaveRequestPreview | LeaveRequestTransitionError {
+  if (!canTransitionLeaveRequest(input.request.status, input.nextStatus)) return "invalidTransition";
+  if (!input.actorId.trim()) return "actorRequired";
+  if (!Number.isFinite(Date.parse(input.occurredAt))) return "timestampInvalid";
+  const comment = input.comment?.trim() ?? "";
+  if (["approved", "rejected"].includes(input.nextStatus) && !comment) return "decisionCommentRequired";
+  const event: LeaveRequestAuditEvent = {
+    status: input.nextStatus, actorId: input.actorId.trim(), occurredAt: input.occurredAt,
+    ...(comment ? { comment } : {}),
+  };
+  return {
+    ...input.request, status: input.nextStatus,
+    ...(comment ? { decisionComment: comment } : {}),
+    history: [...(input.request.history ?? []), event],
+  };
 }
 
 export function getVisibleLeaveRequests(input: {
