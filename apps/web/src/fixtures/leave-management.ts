@@ -25,6 +25,7 @@ export interface LeaveRequestAuditEvent {
   actorId: string;
   occurredAt: string;
   comment?: string;
+  shiftCoverageReviewed?: boolean;
 }
 export interface LeaveRequestPreview {
   id: string;
@@ -156,6 +157,7 @@ export function transitionLeaveRequestWithAudit(input: {
   actorId: string;
   occurredAt: string;
   comment?: string;
+  shiftCoverageReviewed?: boolean;
 }): LeaveRequestPreview | LeaveRequestTransitionError {
   if (!canTransitionLeaveRequest(input.request.status, input.nextStatus)) return "invalidTransition";
   if (!input.actorId.trim()) return "actorRequired";
@@ -165,6 +167,7 @@ export function transitionLeaveRequestWithAudit(input: {
   const event: LeaveRequestAuditEvent = {
     status: input.nextStatus, actorId: input.actorId.trim(), occurredAt: input.occurredAt,
     ...(comment ? { comment } : {}),
+    ...(input.shiftCoverageReviewed ? { shiftCoverageReviewed: true } : {}),
   };
   return {
     ...input.request, status: input.nextStatus,
