@@ -55,6 +55,7 @@ function LeaveManagementPage() {
   const [reason, setReason] = useState("");
   const [evidenceReference, setEvidenceReference] = useState("");
   const [decisionComment, setDecisionComment] = useState("");
+  const [shiftCoverageReviewed, setShiftCoverageReviewed] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState("");
   const [showTypeForm, setShowTypeForm] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
@@ -100,6 +101,11 @@ function LeaveManagementPage() {
   const transitionRequest = (request: LeaveRequestPreview, next: LeaveRequestStatus) => {
     const isSelfWithdrawal = workspace === "employee" && request.employeeId === activeEmployeeId && next === "withdrawn";
     if ((manager && next === "withdrawn") || (!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
+    const requestConflicts = shiftConflicts.filter((conflict) => conflict.requestId === request.id);
+    if (next === "approved" && requestConflicts.length > 0 && !shiftCoverageReviewed[request.id]) {
+      setNotice(ar ? "راجع تعارضات الورديات وحدد تأكيد مراجعة التغطية قبل اعتماد الإجازة." : "Review the related shifts and confirm coverage review before approving this leave.");
+      return;
+    }
     if ((next === "approved" || next === "rejected") && !decisionComment.trim()) {
       setNotice(ar ? "أضف تعليق قرار المراجعة أولًا." : "Add a decision comment before approving or rejecting.");
       return;
@@ -111,6 +117,7 @@ function LeaveManagementPage() {
     const updated = transitionLeaveRequestWithAudit({
       request, nextStatus: next, actorId: activeEmployeeId, occurredAt: new Date().toISOString(),
       ...(decisionComment.trim() ? { comment: decisionComment.trim() } : {}),
+      ...(next === "approved" && requestConflicts.length > 0 ? { shiftCoverageReviewed: true } : {}),
     });
     if (typeof updated === "string") {
       setNotice(ar ? "تعذر تحديث الطلب: " + updated : "Unable to update request: " + updated);
@@ -118,6 +125,7 @@ function LeaveManagementPage() {
     }
     setRequests((current) => current.map((item) => item.id === request.id ? updated : item));
     setDecisionComment("");
+    setShiftCoverageReviewed((current) => ({ ...current, [request.id]: false }));
     setNotice(ar ? "تم تسجيل انتقال الحالة وصاحب الإجراء في سجل الطلب المحلي." : "Status transition and actor recorded in the local request history.");
   };
   const addLeaveType = () => {
@@ -195,13 +203,14 @@ function LeaveManagementPage() {
     <section className="panel space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{ar ? "طلبات الإجازات" : "Leave requests"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تعارض التواريخ يظهر للمراجع ولا يؤدي إلى رفض تلقائي." : "Date overlaps are surfaced to reviewers and do not trigger automatic rejection."}</p></div><select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)} className="h-9 rounded-lg border bg-background px-2 text-xs"><option value="all">{ar ? "كل الحالات" : "All statuses"}</option>{Object.keys(statusLabels).map((key) => <option key={key} value={key}>{statusLabels[key as LeaveRequestStatus][locale]}</option>)}</select></div>
       {visibleRequests.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center"><CalendarDays className="mx-auto size-7 text-muted-foreground" /><p className="mt-2 text-sm font-medium">{ar ? "لا توجد طلبات بعد" : "No leave requests yet"}</p><p className="mt-1 text-xs text-muted-foreground">{ar ? "ستظهر الطلبات المقدمة في هذه القائمة." : "Submitted requests will appear here."}</p></div> : <div className="space-y-3">{visibleRequests.map((item) => {
+        const requestShiftConflicts = shiftConflicts.filter((conflict) => conflict.requestId === item.id);
         const overlapping = requests.some((other) => other.id !== item.id && other.employeeId === item.employeeId && other.propertyId === item.propertyId && !["rejected", "cancelled", "withdrawn"].includes(other.status) && item.startDate <= other.endDate && other.startDate <= item.endDate);
         return <article key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{manager ? employeeName(item.employeeId) : (ar ? "طلبك" : "Your request")} · {typeName(item.leaveTypeId)}</p><p className="mt-1 text-xs text-muted-foreground">{item.startDate} → {item.endDate} · {item.calendarDays} {ar ? "يوم تقويمي" : "calendar days"}</p></div><Badge variant={item.status === "approved" ? "default" : item.status === "rejected" ? "destructive" : "outline"}>{statusLabels[item.status][locale]}</Badge></div>
           {overlapping && <p className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Clock3 className="size-3.5" />{ar ? "يوجد تعارض زمني يحتاج مراجعة" : "Date overlap requires reviewer attention"}</p>}
-          {shiftConflicts.filter((conflict) => conflict.requestId === item.id).length > 0 && <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium text-amber-800 dark:text-amber-300">{ar ? "تعارضات الورديات المرتبطة بالطلب" : "Related shift conflicts"} ({shiftConflicts.filter((conflict) => conflict.requestId === item.id).length})</p><ul className="mt-2 space-y-1">{shiftConflicts.filter((conflict) => conflict.requestId === item.id).map((conflict) => <li key={conflict.assignmentId + "-" + conflict.requestId} className="text-xs text-muted-foreground">{conflict.workDate} · {conflict.shiftStart}–{conflict.shiftEnd} · {conflict.assignmentStatus === "published" ? (ar ? "وردية منشورة" : "Published shift") : (ar ? "مسودة وردية" : "Draft shift")} · {conflict.leaveStatus === "approved" ? (ar ? "إجازة معتمدة" : "Approved leave") : (ar ? "طلب قيد المراجعة" : "Pending leave")}</li>)}</ul><p className="mt-2 text-[11px] text-muted-foreground">{ar ? "التعارض للعرض والمراجعة فقط؛ لا يغير جدول الورديات تلقائيًا ولا يرفض الطلب." : "Conflicts are informational only; they do not change shifts or automatically reject the request."}</p></div>}
+          {requestShiftConflicts.length > 0 && <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium text-amber-800 dark:text-amber-300">{ar ? "تعارضات الورديات المرتبطة بالطلب" : "Related shift conflicts"} ({requestShiftConflicts.length})</p><ul className="mt-2 space-y-1">{requestShiftConflicts.map((conflict) => <li key={conflict.assignmentId + "-" + conflict.requestId} className="text-xs text-muted-foreground">{conflict.workDate} · {conflict.shiftStart}–{conflict.shiftEnd} · {conflict.assignmentStatus === "published" ? (ar ? "وردية منشورة" : "Published shift") : (ar ? "مسودة وردية" : "Draft shift")} · {conflict.leaveStatus === "approved" ? (ar ? "إجازة معتمدة" : "Approved leave") : (ar ? "طلب قيد المراجعة" : "Pending leave")}</li>)}</ul><p className="mt-2 text-[11px] text-muted-foreground">{ar ? "التعارض لا يرفض الطلب تلقائيًا ولا يعدّل الجدول. يلزم توثيق مراجعة التغطية قبل الاعتماد." : "A conflict does not automatically reject the request or edit the schedule. Coverage review must be acknowledged before approval."}</p>{manager && ["submitted", "underReview"].includes(item.status) && <label className="mt-2 flex items-start gap-2 text-xs"><input type="checkbox" checked={!!shiftCoverageReviewed[item.id]} onChange={(event) => setShiftCoverageReviewed((current) => ({ ...current, [item.id]: event.target.checked }))} className="mt-0.5" /><span>{ar ? "راجعت الورديات المتعارضة وخطة التغطية التشغيلية لهذا الطلب" : "I reviewed the conflicting shifts and operational coverage plan for this request"}</span></label>}</div>}
           <p className="mt-2 text-xs text-muted-foreground">{workspace === "employee" || previewRole === "hrManager" ? item.reason : (ar ? "تفاصيل السبب متاحة لموظف الموارد البشرية المخول فقط." : "Reason details are restricted to authorized HR staff.")}</p>
           {item.decisionComment && <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs">{ar ? "تعليق القرار: " : "Decision note: "}{item.decisionComment}</p>}
-          {item.history && item.history.length > 0 && <div className="mt-3 space-y-1 border-t pt-2"><p className="text-xs font-medium">{ar ? "سجل الطلب" : "Request history"}</p>{item.history.map((event, index) => <p key={item.id + "-history-" + index} className="text-xs text-muted-foreground">{statusLabels[event.status][locale]} · {event.actorId} · {new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")} {event.comment ? "· " + event.comment : ""}</p>)}</div>}
+          {item.history && item.history.length > 0 && <div className="mt-3 space-y-1 border-t pt-2"><p className="text-xs font-medium">{ar ? "سجل الطلب" : "Request history"}</p>{item.history.map((event, index) => <p key={item.id + "-history-" + index} className="text-xs text-muted-foreground">{statusLabels[event.status][locale]} · {event.actorId} · {new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")} {event.shiftCoverageReviewed ? "· " + (ar ? "تمت مراجعة تغطية الورديات" : "Shift coverage reviewed") : ""} {event.comment ? "· " + event.comment : ""}</p>)}</div>}
           {manager && <div className="mt-3 flex flex-wrap gap-2"><Input className="min-w-40 flex-1" value={decisionComment} onChange={(event) => setDecisionComment(event.target.value)} placeholder={ar ? "تعليق المراجع" : "Reviewer comment"} />{item.status === "submitted" && <Button size="sm" variant="outline" onClick={() => transitionRequest(item, "underReview")}>{ar ? "بدء المراجعة" : "Start review"}</Button>}{["submitted", "underReview"].includes(item.status) && <><Button size="sm" onClick={() => transitionRequest(item, "approved")}><Check className="me-1 size-3.5" />{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="destructive" onClick={() => transitionRequest(item, "rejected")}><X className="me-1 size-3.5" />{ar ? "رفض" : "Reject"}</Button></>}</div>}
           {!manager && item.status === "submitted" && <div className="mt-3"><Button size="sm" variant="outline" onClick={() => transitionRequest(item, "withdrawn")}>{ar ? "سحب الطلب" : "Withdraw request"}</Button></div>}
         </article>;
