@@ -193,6 +193,26 @@ describe("leave request decision audit preview", () => {
     expect(original.history).toHaveLength(1);
   });
 
+  it("records an explicit shift coverage review acknowledgement on approval", () => {
+    const approved = transitionLeaveRequestWithAudit({
+      request: request(), nextStatus: "approved", actorId: "HR-1",
+      occurredAt: "2026-12-02T10:00:00.000Z", comment: "Coverage confirmed",
+      shiftCoverageReviewed: true,
+    });
+    expect(approved).toMatchObject({
+      status: "approved",
+      history: [{ status: "approved", actorId: "HR-1", shiftCoverageReviewed: true, comment: "Coverage confirmed" }],
+    });
+  });
+
+  it("does not invent a shift coverage acknowledgement when no review was recorded", () => {
+    const approved = transitionLeaveRequestWithAudit({
+      request: request(), nextStatus: "approved", actorId: "HR-1",
+      occurredAt: "2026-12-02T10:00:00.000Z", comment: "Approved",
+    });
+    expect(approved).toMatchObject({ status: "approved", history: [{ shiftCoverageReviewed: undefined }] });
+  });
+
   it("rejects missing actors, invalid timestamps, missing decision notes and invalid transitions", () => {
     const base = { request: request(), nextStatus: "approved" as const, actorId: "HR-1", occurredAt: "2026-12-02T10:00:00.000Z", comment: "Approved" };
     expect(transitionLeaveRequestWithAudit({ ...base, actorId: " " })).toBe("actorRequired");
