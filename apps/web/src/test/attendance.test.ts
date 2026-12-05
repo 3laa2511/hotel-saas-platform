@@ -133,8 +133,46 @@ describe("attendance shift summaries", () => {
       ],
       propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
     });
-    expect(summaries[0]).toMatchObject({ status: "missing_check_in" });
+    expect(summaries[0]).toMatchObject({ status: "sequence_issue", sequenceIssue: "checkout_without_checkin" });
     expect(summaries[0]?.elapsedMinutes).toBeUndefined();
+  });
+
+  it("flags an orphan checkout as a sequence anomaly without discarding the source event", () => {
+    const checkout = event({ id: "ORPHAN-OUT", type: "check_out", occurredAt: "2026-12-05T15:00:00.000Z", source: "device_import" });
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template], punches: [checkout],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]).toMatchObject({
+      status: "sequence_issue", sequenceIssue: "checkout_without_checkin",
+      anomalousPunches: [checkout],
+    });
+  });
+
+  it("flags a checkout timestamp earlier than check-in instead of silently ignoring it", () => {
+    const checkout = event({ id: "OUT", type: "check_out", occurredAt: "2026-12-05T06:00:00.000Z" });
+    const checkin = event({ id: "IN", type: "check_in", occurredAt: "2026-12-05T07:00:00.000Z" });
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template], punches: [checkout, checkin],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]).toMatchObject({
+      status: "sequence_issue", sequenceIssue: "checkout_before_checkin",
+      anomalousPunches: [checkout],
+    });
+    expect(summaries[0]?.elapsedMinutes).toBeUndefined();
+  });
+
+  it("flags duplicate event types in the shift summary", () => {
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template],
+      punches: [
+        event({ id: "IN-1" }),
+        event({ id: "IN-2", occurredAt: "2026-12-05T07:05:00.000Z" }),
+      ],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]).toMatchObject({ status: "sequence_issue", sequenceIssue: "duplicate_check_in" });
   });
 
   it("does not combine punches belonging to another employee or property", () => {
