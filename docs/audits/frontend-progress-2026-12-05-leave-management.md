@@ -14,7 +14,7 @@
 - Configurable sample leave types with active/inactive state, evidence-reference requirement and explicitly unconfigured pay treatment by default.
 - Inclusive calendar-day estimate, strict date validation, employee/property-scoped overlap detection and explicit request transition graph.
 - Reviewer comments required for approval/rejection.
-- Privacy-aware reason display: only the HR Manager preview role sees request reasons in the manager queue; other managers see limited request details.
+- Privacy-aware reason display: the requesting employee can see their own reason; only the HR Manager preview role sees reasons across the manager queue, while other managers see limited request details.
 - Entry points from People & Access and the employee My Work workspace.
 
 ## Decision 0010 safeguards
