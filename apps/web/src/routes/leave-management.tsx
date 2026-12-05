@@ -25,7 +25,7 @@ const initialTypes: LeaveTypePreview[] = [
   { id: "SICK", name: { ar: "إجازة مرضية", en: "Sick leave" }, payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true },
   { id: "UNPAID", name: { ar: "إجازة بدون أجر", en: "Unpaid leave" }, payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true },
 ];
-const managerRoles = ["hrManager", "companyOwner", "headOfficeAdmin"];
+const managerRoles = ["hrManager", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
 const statusLabels: Record<LeaveRequestStatus, { ar: string; en: string }> = {
   draft: { ar: "مسودة", en: "Draft" }, submitted: { ar: "مقدمة", en: "Submitted" },
   underReview: { ar: "قيد المراجعة", en: "Under review" }, approved: { ar: "معتمدة", en: "Approved" },
