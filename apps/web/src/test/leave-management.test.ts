@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
 
 const annual: LeaveTypePreview = {
   id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
@@ -84,5 +84,27 @@ describe("leave request preview", () => {
     expect(getVisibleLeaveRequests({ requests, workspace: "property", propertyId: "P-1", manager: true }).map((item) => item.id)).toEqual(["LR-P1"]);
     expect(getVisibleLeaveRequests({ requests, workspace: "employee", propertyId: "P-1", employeeId: "E-2", manager: false })).toEqual([]);
     expect(getVisibleLeaveRequests({ requests, workspace: "employee", propertyId: "P-1", employeeId: "E-1", manager: false }).map((item) => item.id)).toEqual(["LR-P1"]);
+  });
+});
+
+describe("leave and shift coordination preview", () => {
+  const template = { id: "T-1", propertyId: "P-1", departmentId: "PILOT-HK" as const, name: { ar: "صباحي", en: "Morning" }, startTime: "09:00", endTime: "17:00", breakMinutes: 30, timezone: "Africa/Cairo", activeFrom: "2026-01-01" };
+  const assignment = { id: "A-1", templateId: "T-1", propertyId: "P-1", departmentId: "PILOT-HK" as const, employeeId: "E-1", workDate: "2026-12-11", status: "published" as const, updatedAt: "2026-12-01T00:00:00.000Z" };
+  it("flags pending and approved leave against the same employee's published shift only", () => {
+    const conflicts = getLeaveShiftConflicts({
+      requests: [request(), request({ id: "LR-APPROVED", status: "approved" })],
+      assignments: [assignment, { ...assignment, id: "A-DRAFT", status: "draft" }, { ...assignment, id: "A-OTHER", employeeId: "E-2" }, { ...assignment, id: "A-OTHER-PROPERTY", propertyId: "P-2" }],
+      templates: [template],
+    });
+    expect(conflicts).toHaveLength(2);
+    expect(conflicts.map((item) => item.leaveStatus)).toEqual(["pending", "approved"]);
+    expect(conflicts[0]).toMatchObject({ requestId: "LR-1", assignmentId: "A-1", workDate: "2026-12-11", shiftStart: "09:00", shiftEnd: "17:00" });
+  });
+  it("does not flag shifts outside the leave dates or requests that are no longer active", () => {
+    expect(getLeaveShiftConflicts({
+      requests: [request({ status: "rejected" })],
+      assignments: [{ ...assignment, workDate: "2026-12-20" }],
+      templates: [template],
+    })).toEqual([]);
   });
 });
