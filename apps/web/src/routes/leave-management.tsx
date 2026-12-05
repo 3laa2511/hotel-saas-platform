@@ -9,11 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getVisibleLeaveRequests, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useLeaveManagementPreview } from "@/providers/leave-management-preview-provider";
+import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
 export const Route = createFileRoute("/leave-management")({
@@ -38,6 +39,7 @@ function LeaveManagementPage() {
   const { workspace, previewRole, propertyId, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
   const { leaveTypes, setLeaveTypes, requests, setRequests } = useLeaveManagementPreview();
+  const { assignments, templates } = useShiftSchedulingPreview();
   const ar = locale === "ar";
   const manager = managerRoles.includes(previewRole);
   const allowed = canAccess("hr") && ["company", "property", "employee"].includes(workspace);
@@ -120,6 +122,7 @@ function LeaveManagementPage() {
   };
   const calendarDays = countLeaveCalendarDays(startDate, endDate);
   const activeRequests = visibleRequests.filter((item) => ["submitted", "underReview", "approved"].includes(item.status)).length;
+  const shiftConflicts = getLeaveShiftConflicts({ requests: visibleRequests, assignments, templates });
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
 
