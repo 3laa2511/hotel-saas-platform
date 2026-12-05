@@ -72,7 +72,7 @@ export function buildLeaveRequestPreview(input: {
   employeeId: string;
   actorEmployeeId: string;
   leaveType: LeaveTypePreview | undefined;
-  startDate:
+  startDate: string;
   endDate: string;
   reason: string;
   evidenceReference?: string;
