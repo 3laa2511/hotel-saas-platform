@@ -73,10 +73,12 @@ function LeaveManagementPage() {
   };
   const typeName = (id: string) => leaveTypes.find((item) => item.id === id)?.name[locale] ?? id;
   const submitRequest = () => {
+    const actor = staffRegistry.find((item) => item.employeeId === activeEmployeeId && item.employmentStatus === "active" && item.accountStatus === "active");
+    if (!actor) { setNotice(ar ? "يلزم حساب موظف نشط لصاحب الإجراء قبل تقديم الطلب." : "An active employee account is required to identify who submitted the request."); return; }
     const person = staff.find((item) => item.employeeId === selfEmployeeId);
     if (!person) { setNotice(ar ? "لازم تختار حساب موظف نشط تابع للنطاق الحالي." : "Choose an active employee account in the current scope."); return; }
     const result = buildLeaveRequestPreview({
-      id: "LR-" + Date.now(), propertyId: person.propertyId, employeeId: person.employeeId,
+      id: "LR-" + Date.now(), propertyId: person.propertyId, employeeId: person.employeeId, actorEmployeeId: actor.employeeId,
       leaveType: selectedType, startDate, endDate, reason, evidenceReference,
       existing: requests, submittedAt: new Date().toISOString(),
     });
@@ -87,6 +89,7 @@ function LeaveManagementPage() {
         inactiveLeaveType: ar ? "نوع الإجازة غير نشط." : "This leave type is inactive.",
         overlappingRequest: ar ? "يوجد طلب آخر متداخل لنفس الموظف." : "Another active request overlaps these dates for this employee.",
         evidenceRequired: ar ? "نوع الإجازة يتطلب مرجع مستند داعم." : "This leave type requires a supporting document reference.",
+        actorRequired: ar ? "يلزم تحديد حساب الموظف المنفذ." : "An active submitting employee is required.",
       };
       setNotice(messages[result.reason]);
       return;
@@ -185,7 +188,7 @@ function LeaveManagementPage() {
         <label className="block min-w-0 md:col-span-2"><span className="mb-1 block text-xs font-medium">{ar ? "السبب / ملاحظة (لا تدخل بيانات طبية حساسة)" : "Reason / note (do not enter sensitive medical details)"}</span><Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} /></label>
         {selectedType?.requiresEvidence && <label className="block min-w-0 md:col-span-2"><span className="mb-1 block text-xs font-medium">{ar ? "مرجع المستند الداعم" : "Supporting document reference"}</span><Input value={evidenceReference} onChange={(event) => setEvidenceReference(event.target.value)} placeholder="DOC-REF-..." /></label>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">{ar ? "المدة التقويمية التقديرية" : "Indicative calendar duration"}: <strong>{calendarDays || "—"} {ar ? "يوم" : "days"}</strong></p><Button onClick={submitRequest} disabled={!selfEmployeeId || !selectedType || !startDate || !endDate || !reason.trim()}>{ar ? "تقديم الطلب" : "Submit request"}</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-muted-foreground">{ar ? "المدة التقويمية التقديرية" : "Indicative calendar duration"}: <strong>{calendarDays || "—"} {ar ? "يوم" : "days"}</strong></p><Button onClick={submitRequest} disabled={!selfEmployeeId || !activeEmployeeId || !selectedType || !startDate || !endDate || !reason.trim()}>{ar ? "تقديم الطلب" : "Submit request"}</Button></div>
       {workspace === "employee" && !activeEmployeeId && <p className="text-xs text-destructive">{ar ? "لا توجد هوية موظف نشطة مرتبطة بالمعاينة الحالية." : "No active employee identity is linked to the current preview."}</p>}
       {notice && <p role="status" className="rounded-lg bg-muted/50 p-3 text-xs">{notice}</p>}
     </section>
