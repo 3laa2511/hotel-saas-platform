@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAttendanceCsvImportPreview,
-  createManualAttendancePunch,\n  createAttendanceCorrectionProposal,\n  reviewAttendanceCorrectionProposal,\n  type AttendanceCorrectionProposal,
+  createManualAttendancePunch,
+  createAttendanceCorrectionProposal,
+  reviewAttendanceCorrectionProposal,
+  type AttendanceCorrectionProposal,
   getAttendanceShiftSummaries,
   localDateTimeToInstant,
   parseAttendanceCsv,
