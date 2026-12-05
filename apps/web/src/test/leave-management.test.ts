@@ -210,7 +210,8 @@ describe("leave request decision audit preview", () => {
       request: request(), nextStatus: "approved", actorId: "HR-1",
       occurredAt: "2026-12-02T10:00:00.000Z", comment: "Approved",
     });
-    expect(approved).toMatchObject({ status: "approved", history: [{ shiftCoverageReviewed: undefined }] });
+    expect(approved).toMatchObject({ status: "approved", history: [{ status: "approved", actorId: "HR-1", comment: "Approved" }] });
+    if (typeof approved !== "string") expect("shiftCoverageReviewed" in (approved.history?.[0] ?? {})).toBe(false);
   });
 
   it("rejects missing actors, invalid timestamps, missing decision notes and invalid transitions", () => {
