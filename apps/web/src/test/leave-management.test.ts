@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getLeaveAttendanceConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getLeaveAttendanceConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, transitionLeaveRequestWithAudit, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
 
 const annual: LeaveTypePreview = {
   id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
@@ -132,5 +132,54 @@ describe("approved leave and attendance coordination preview", () => {
     expect(getLeaveAttendanceConflicts({ requests: [request()], punches: [punch] })).toEqual([]);
     expect(getLeaveAttendanceConflicts({ requests: [request({ status: "approved", employeeId: "E-2" })], punches: [punch] })).toEqual([]);
     expect(getLeaveAttendanceConflicts({ requests: [request({ status: "approved" })], punches: [{ ...punch, timezone: "Invalid/Timezone" }] })).toEqual([]);
+  });
+});
+
+
+describe("leave request decision audit preview", () => {
+  it("records the submitting employee as the initial history actor", () => {
+    const result = buildLeaveRequestPreview({
+      id: "LR-AUDIT", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      startDate: "2026-12-10", endDate: "2026-12-10", reason: "Personal",
+      existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.request.history).toEqual([
+      { status: "submitted", actorId: "E-1", occurredAt: "2026-12-01T10:00:00.000Z" },
+    ]);
+  });
+
+  it("appends reviewer identity, timestamp and decision note without replacing prior history", () => {
+    const original = request({
+      history: [{ status: "submitted", actorId: "E-1", occurredAt: "2026-12-01T10:00:00.000Z" }],
+    });
+    const underReview = transitionLeaveRequestWithAudit({
+      request: original, nextStatus: "underReview", actorId: "HR-1",
+      occurredAt: "2026-12-02T09:00:00.000Z",
+    });
+    expect(typeof underReview).not.toBe("string");
+    if (typeof underReview === "string") return;
+    const approved = transitionLeaveRequestWithAudit({
+      request: underReview, nextStatus: "approved", actorId: "HR-2",
+      occurredAt: "2026-12-02T10:00:00.000Z", comment: "Coverage confirmed",
+    });
+    expect(approved).toMatchObject({
+      status: "approved",
+      decisionComment: "Coverage confirmed",
+      history: [
+        { status: "submitted", actorId: "E-1" },
+        { status: "underReview", actorId: "HR-1", occurredAt: "2026-12-02T09:00:00.000Z" },
+        { status: "approved", actorId: "HR-2", occurredAt: "2026-12-02T10:00:00.000Z", comment: "Coverage confirmed" },
+      ],
+    });
+    expect(original.history).toHaveLength(1);
+  });
+
+  it("rejects missing actors, invalid timestamps, missing decision notes and invalid transitions", () => {
+    const base = { request: request(), nextStatus: "approved" as const, actorId: "HR-1", occurredAt: "2026-12-02T10:00:00.000Z", comment: "Approved" };
+    expect(transitionLeaveRequestWithAudit({ ...base, actorId: " " })).toBe("actorRequired");
+    expect(transitionLeaveRequestWithAudit({ ...base, occurredAt: "not-a-date" })).toBe("timestampInvalid");
+    expect(transitionLeaveRequestWithAudit({ ...base, comment: " " })).toBe("decisionCommentRequired");
+    expect(transitionLeaveRequestWithAudit({ ...base, request: request({ status: "rejected" }) })).toBe("invalidTransition");
   });
 });
