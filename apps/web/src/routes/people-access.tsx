@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { KeyRound, Plus, ShieldCheck, UserRound, Users } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -198,6 +198,10 @@ function PeopleAccessPage() {
   return (
     <div className="space-y-5">
       <PageHeader crumb={ar ? "الأشخاص والوصول" : "People & access"} title={ar ? "ملفات الموظفين وحسابات الدخول" : "People, Accounts & Access"} subtitle={ar ? "افصل سجل الموظف عن هوية الدخول وتعيينات الأدوار، واحتفظ بتاريخ العمل والصلاحيات ونطاقاتها بشكل مستقل." : "Keep employee records, login identities and scoped role assignments separate, with independent employment and account histories."} meta={<Badge variant="outline">{ar ? "معاينة فقط" : "Preview only"}</Badge>} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <div><p className="text-sm font-medium">{ar ? "إدارة الإجازات والغياب" : "Leave & absence management"}</p><p className="mt-1 text-xs text-muted-foreground">{ar ? "أنواع الإجازات وطلبات الموظفين ومراجعة المديرين." : "Leave types, employee requests and manager review."}</p></div>
+        <Link to="/leave-management" className="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">{ar ? "فتح إدارة الإجازات" : "Open leave management"}</Link>
+      </div>
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "لا توجد مصادقة أو دعوات فعلية أو صلاحيات خادمية. كل التغييرات محلية ومؤقتة. انتهاء العمل لا يحذف السجل، ولا يغيّر الحساب تلقائيًا دون مراجعة وصول." : "There is no real authentication, invitation delivery or server authorization. All changes are temporary local state. Ending employment preserves the record and does not silently change account status without an access review."}</div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Users} label={ar ? "ملفات الموظفين" : "Employee records"} value={employees.length} detail={ar ? "مستقلة عن حسابات الدخول" : "Separate from login accounts"} /><Metric icon={Users} label={ar ? "موظفون نشطون" : "Active employees"} value={activeEmployees} detail={ar ? "حسب حالة العمل" : "By employment status"} /><Metric icon={KeyRound} label={ar ? "حسابات مرتبطة" : "Linked accounts"} value={linkedAccounts} detail={ar ? "الربط اختياري" : "Link is optional"} /><Metric icon={ShieldCheck} label={ar ? "تعيينات أدوار نشطة" : "Active role assignments"} value={activeAssignments} detail={ar ? "كل تعيين له نطاق مستقل" : "Each assignment has its own scope"} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
