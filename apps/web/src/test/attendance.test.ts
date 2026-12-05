@@ -245,7 +245,7 @@ describe("attendance correction approval trail", () => {
     source: "device_import", sourceEventId: "DEVICE-ORIGINAL-1",
     createdAt: "2026-12-05T07:00:00.000Z",
   };
-  const makeProposal = (overrides: Partial<AttendanceCorrectionProposal> = {}) =>
+  const makeProposal = () =>
     createAttendanceCorrectionProposal({
       id: "CORR-1", sourcePunch, proposedLocalDateTime: "2026-12-05T09:15",
       proposedType: "check_in", reason: "Device clock was five minutes fast",
