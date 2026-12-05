@@ -5,6 +5,7 @@ export {
   countLeaveCalendarDays,
   getAllowedLeaveRequestTransitions,
   hasLeaveRequestOverlap,
+  getVisibleLeaveRequests,
 } from "@/fixtures/leave-management";
 export type {
   LeavePayTreatment,
