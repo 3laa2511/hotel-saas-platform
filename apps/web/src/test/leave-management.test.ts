@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getLeaveAttendanceConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, transitionLeaveRequestWithAudit, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getLeaveAttendanceConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, transitionLeaveRequestWithAudit, updateLeaveTypeWithAudit, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
 
 const annual: LeaveTypePreview = {
   id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
@@ -181,5 +181,55 @@ describe("leave request decision audit preview", () => {
     expect(transitionLeaveRequestWithAudit({ ...base, occurredAt: "not-a-date" })).toBe("timestampInvalid");
     expect(transitionLeaveRequestWithAudit({ ...base, comment: " " })).toBe("decisionCommentRequired");
     expect(transitionLeaveRequestWithAudit({ ...base, request: request({ status: "rejected" }) })).toBe("invalidTransition");
+  });
+});
+
+
+describe("leave type policy change audit preview", () => {
+  it("appends actor, timestamp, reason and before/after values without mutating prior history", () => {
+    const original: LeaveTypePreview = { ...annual, history: [{ actorId: "HR-1", occurredAt: "2026-12-01T09:00:00.000Z", changes: [{ field: "active", before: null, after: true }] }] };
+    const updated = updateLeaveTypeWithAudit({
+      leaveType: original,
+      patch: { requiresEvidence: true, payTreatment: "conditional" },
+      actorId: "HR-2",
+      occurredAt: "2026-12-02T10:00:00.000Z",
+      reason: "Policy review",
+    });
+    expect(typeof updated).not.toBe("string");
+    if (typeof updated === "string") return;
+    expect(updated).toMatchObject({
+      requiresEvidence: true,
+      payTreatment: "conditional",
+      history: [
+        { actorId: "HR-1", changes: [{ field: "active", before: null, after: true }] },
+        { actorId: "HR-2", occurredAt: "2026-12-02T10:00:00.000Z", reason: "Policy review", changes: [
+          { field: "payTreatment", before: "unconfigured", after: "conditional" },
+          { field: "requiresEvidence", before: false, after: true },
+        ] },
+      ],
+    });
+    expect(original.requiresEvidence).toBe(false);
+    expect(original.history).toHaveLength(1);
+  });
+
+  it("rejects missing actors and invalid timestamps and ignores no-op edits", () => {
+    const base = { leaveType: annual, patch: { active: false }, actorId: "HR-1", occurredAt: "2026-12-02T10:00:00.000Z" };
+    expect(updateLeaveTypeWithAudit({ ...base, actorId: " " })).toBe("actorRequired");
+    expect(updateLeaveTypeWithAudit({ ...base, occurredAt: "not-a-date" })).toBe("timestampInvalid");
+    expect(updateLeaveTypeWithAudit({ ...base, patch: { active: true } })).toBe("noChanges");
+  });
+
+  it("records policy flags without applying entitlement or payroll side effects", () => {
+    const updated = updateLeaveTypeWithAudit({
+      leaveType: annual,
+      patch: { consumesBalance: true },
+      actorId: "HR-1",
+      occurredAt: "2026-12-02T10:00:00.000Z",
+    });
+    expect(updated).not.toBe("noChanges");
+    if (typeof updated !== "string") {
+      expect(updated.consumesBalance).toBe(true);
+      expect(updated.history?.[0].changes).toEqual([{ field: "consumesBalance", before: null, after: true }]);
+    }
   });
 });
