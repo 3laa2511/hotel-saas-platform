@@ -10,9 +10,11 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
+import { useLeaveManagementPreview } from "@/providers/leave-management-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff } from "@/services/staff";
 import { canManageAttendancePreview } from "@/config/access";
 import { buildAttendanceCsvImportPreview, createManualAttendancePunch, getAttendancePunchableAssignments, getAttendanceShiftSummaries, parseAttendanceCsv, type AttendanceCsvImportPreviewRow, type AttendancePunchType } from "@/services/attendance";
+import { getLeaveAttendanceConflicts } from "@/services/leave-management";
 
 function localDate(value: Date) {
   return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
@@ -32,6 +34,7 @@ export function AttendancePage() {
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { staff: registry, activeEmployeeId } = useStaffWorkPreview();
   const { assignments, templates, punches, setPunches } = useShiftSchedulingPreview();
+  const { requests: leaveRequests } = useLeaveManagementPreview();
   const ar = locale === "ar";
   const manager = canManageAttendancePreview(previewRole, workspace);
   const personal = workspace === "employee";
@@ -52,6 +55,8 @@ export function AttendancePage() {
   const visibleAssignments = assignments.filter((item) => item.propertyId === propertyId && item.status === "published" &&
     item.workDate >= range.from && item.workDate <= range.to && (!personal || item.employeeId === currentEmployeeId));
   const summaries = personal && !currentEmployeeId ? [] : getAttendanceShiftSummaries({ assignments, templates, punches, propertyId, ...(currentEmployeeId ? { employeeId: currentEmployeeId } : {}), fromDate: range.from, toDate: range.to });
+  const visibleLeaveRequests = leaveRequests.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId));
+  const leaveAttendanceConflicts = getLeaveAttendanceConflicts({ requests: visibleLeaveRequests, punches: punches.filter((item) => item.propertyId === propertyId) }).filter((item) => item.localDate >= range.from && item.localDate <= range.to);
   const punchableAssignments = getAttendancePunchableAssignments({ assignments: visibleAssignments, punches, propertyId, type: punchType });
   const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);
   const statusLabel = (status: string) => ({
