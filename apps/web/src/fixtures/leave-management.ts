@@ -41,6 +41,7 @@ export interface LeaveRequestPreview {
   history?: LeaveRequestAuditEvent[];
 }
 export type LeaveRequestValidationError = "missingDetails" | "invalidDates" | "inactiveLeaveType" | "overlappingRequest" | "evidenceRequired";
+export type LeaveRequestActorError = "actorRequired";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 function parseDate(value: string): number | null {
   if (!datePattern.test(value)) return null;
@@ -69,15 +70,16 @@ export function buildLeaveRequestPreview(input: {
   id: string;
   propertyId: string;
   employeeId: string;
+  actorEmployeeId: string;
   leaveType: LeaveTypePreview | undefined;
-  startDate: string;
+  startDate:
   endDate: string;
   reason: string;
   evidenceReference?: string;
   existing: readonly LeaveRequestPreview[];
   submittedAt: string;
 }): { ok: true; request: LeaveRequestPreview } | { ok: false; reason: LeaveRequestValidationError } {
-  if (!input.id.trim() || !input.propertyId.trim() || !input.employeeId.trim() || !input.leaveType || !input.reason.trim()) {
+  if (!input.id.trim() || !input.propertyId.trim() || !input.employeeId.trim() || !input.actorEmployeeId.trim() || !input.leaveType || !input.reason.trim()) {
     return { ok: false, reason: "missingDetails" };
   }
   const calendarDays = countLeaveCalendarDays(input.startDate, input.endDate);
@@ -92,7 +94,7 @@ export function buildLeaveRequestPreview(input: {
       id: input.id, propertyId: input.propertyId, employeeId: input.employeeId,
       leaveTypeId: input.leaveType.id, startDate: input.startDate, endDate: input.endDate,
       calendarDays, reason: input.reason.trim(), status: "submitted", submittedAt: input.submittedAt,
-      history: [{ status: "submitted", actorId: input.employeeId, occurredAt: input.submittedAt }],
+      history: [{ status: "submitted", actorId: input.actorEmployeeId.trim(), occurredAt: input.submittedAt }],
     },
   };
 }
