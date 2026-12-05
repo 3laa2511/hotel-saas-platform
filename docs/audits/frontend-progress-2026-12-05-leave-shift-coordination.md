@@ -9,7 +9,7 @@
 - Added an attendance exception panel that flags manual/device punches occurring during approved leave, converting each punch instant using its recorded property timezone.
 - Added a manager-only, in-page HR review action for each attendance/approved-leave exception. A required note, preview reviewer identifier and review timestamp are retained in component memory for the current page session; the row visibly changes to reviewed.
 - Schedule publication now blocks draft assignments that conflict with approved leave; pending leave remains a visible warning and does not hard-block publication.
-- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling. Attendance summaries now ignore malformed event timestamps and have coverage for ordered duration calculation, malformed-event exclusion and employee/property isolation. Attendance timestamp conversion now also rejects repeated/nonexistent local times across non-hour daylight-saving transitions, with coverage for the 30-minute Australia/Lord_Howe transition and a fixed Riyadh conversion. The local-date validator also rejects malformed derived date strings without suppressing valid timezone-converted dates.
+- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling. Manual punch creation now blocks malformed or internally conflicting existing shift history, duplicate event types, orphan check-outs and reversed timestamps; a manager-facing explanation and targeted tests cover these cases. Attendance summaries now ignore malformed event timestamps and have coverage for ordered duration calculation, malformed-event exclusion and employee/property isolation. Attendance timestamp conversion now also rejects repeated/nonexistent local times across non-hour daylight-saving transitions, with coverage for the 30-minute Australia/Lord_Howe transition and a fixed Riyadh conversion. The local-date validator also rejects malformed derived date strings without suppressing valid timezone-converted dates.
 
 ## Explicit non-behavior
 - This is a local preview alert only. It does not cancel, edit, suppress, reassign or swap any shift.
@@ -20,4 +20,4 @@
 
 ## Validation
 - Added unit coverage in `apps/web/src/test/leave-management.test.ts`.
-- GitHub Actions was queued/in progress when this note was written; only report a passing result after the latest branch-head workflow completes.
+- The latest CI evidence for earlier attendance/timezone commits passed; this latest manual-punch sequence change is awaiting its own branch-head CI run.
