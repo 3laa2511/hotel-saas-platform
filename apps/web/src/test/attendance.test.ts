@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAttendanceCsvImportPreview,
+  localDateTimeToInstant,
   parseAttendanceCsv,
   type AttendanceCsvRow,
 } from "@/services/attendance";
@@ -80,5 +81,24 @@ describe("attendance CSV import", () => {
       existing: [], createdAt: "2026-12-05T15:00:00.000Z",
     });
     expect(preview[0]?.error).toBe("Assignment, employee or property does not match.");
+  });
+});
+
+describe("property-local attendance timestamps", () => {
+  it("converts an unambiguous property-local time to the correct instant", () => {
+    expect(localDateTimeToInstant("2026-12-05T09:00", "Asia/Riyadh")).toBe("2026-12-05T06:00:00.000Z");
+  });
+
+  it("rejects nonexistent wall-clock times during a daylight-saving jump", () => {
+    expect(localDateTimeToInstant("2026-10-04T02:15", "Australia/Lord_Howe")).toBe("invalid_local_datetime");
+  });
+
+  it("rejects ambiguous wall-clock times during a 30-minute daylight-saving fold", () => {
+    expect(localDateTimeToInstant("2026-04-05T01:45", "Australia/Lord_Howe")).toBe("ambiguous_local_time");
+  });
+
+  it("rejects malformed local date-times and unknown timezones", () => {
+    expect(localDateTimeToInstant("2026-02-30T09:00", "Asia/Riyadh")).toBe("invalid_local_datetime");
+    expect(localDateTimeToInstant("2026-12-05T09:00", "Invalid/Timezone")).toBe("invalid_timezone");
   });
 });
