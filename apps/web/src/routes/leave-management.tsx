@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, updateLeaveTypeWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -58,6 +58,7 @@ function LeaveManagementPage() {
   const [showTypeForm, setShowTypeForm] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeRequiresEvidence, setNewTypeRequiresEvidence] = useState(false);
+  const [typeChangeReason, setTypeChangeReason] = useState("");
   const [filter, setFilter] = useState<"all" | LeaveRequestStatus>("all");
   const selectedType = leaveTypes.find((item) => item.id === leaveTypeId);
   const selfEmployeeId = workspace === "employee" ? activeEmployeeId : employeeId;
@@ -122,13 +123,39 @@ function LeaveManagementPage() {
     setLeaveTypes((current) => [...current, {
       id, name: { ar: name, en: name }, payTreatment: "unconfigured",
       consumesBalance: null, requiresEvidence: newTypeRequiresEvidence, active: true,
+      history: [{ actorId: activeEmployeeId || "unidentified", occurredAt: new Date().toISOString(), reason: ar ? "إنشاء نوع إجازة" : "Leave type created", changes: [
+        { field: "name", before: null, after: name },
+        { field: "payTreatment", before: null, after: "unconfigured" },
+        { field: "consumesBalance", before: null, after: null },
+        { field: "requiresEvidence", before: null, after: newTypeRequiresEvidence },
+        { field: "active", before: null, after: true },
+      ] }],
     }]);
     setLeaveTypeId(id); setNewTypeName(""); setNewTypeRequiresEvidence(false); setShowTypeForm(false);
     setNotice(ar ? "تمت إضافة نوع إجازة تجريبي دون افتراض استحقاق أو رصيد." : "Sample leave type added without assuming entitlement or balance.");
   };
-  const updateType = (id: string, patch: Partial<LeaveTypePreview>) => {
+  const updateType = (id: string, patch: Partial<Omit<LeaveTypePreview, "id" | "history">>) => {
     if (!manager) return;
-    setLeaveTypes((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+    if (!activeEmployeeId) {
+      setNotice(ar ? "يلزم حساب موظف نشط لتسجيل صاحب تعديل السياسة." : "An active staff account is required to record the policy editor.");
+      return;
+    }
+    let error: string | null = null;
+    setLeaveTypes((current) => current.map((item) => {
+      if (item.id !== id) return item;
+      const updated = updateLeaveTypeWithAudit({
+        leaveType: item, patch, actorId: activeEmployeeId,
+        occurredAt: new Date().toISOString(), reason: typeChangeReason,
+      });
+      if (typeof updated === "string") { error = updated; return item; }
+      return updated;
+    }));
+    if (error) {
+      setNotice(ar ? (error === "noChanges" ? "لا يوجد تغيير لتسجيله." : "تعذر تسجيل التعديل: " + error) : (error === "noChanges" ? "No change to record." : "Unable to record change: " + error));
+      return;
+    }
+    setTypeChangeReason("");
+    setNotice(ar ? "تم تسجيل التغيير والقيمتين القديمة والجديدة في سجل النوع المحلي." : "Change and before/after values recorded in the local type history.");
   };
   const calendarDays = countLeaveCalendarDays(startDate, endDate);
   const activeRequests = visibleRequests.filter((item) => ["submitted", "underReview", "approved"].includes(item.status)).length;
@@ -177,7 +204,10 @@ function LeaveManagementPage() {
     </section>
     {manager && <section className="panel space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "أنواع الإجازات وسياسة المعاينة" : "Leave types & preview policy"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "المعالجة والأرصدة تظل غير محددة حتى اعتماد سياسة الشركة والقانون المحلي." : "Pay treatment and balances remain unconfigured until company policy and local law are approved."}</p></div><Button size="sm" variant="outline" onClick={() => setShowTypeForm((value) => !value)}><Plus className="me-1 size-4" />{ar ? "نوع جديد" : "New type"}</Button></div>
       {showTypeForm && <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]"><Input value={newTypeName} onChange={(event) => setNewTypeName(event.target.value)} placeholder={ar ? "اسم نوع الإجازة" : "Leave type name"} /><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={newTypeRequiresEvidence} onChange={(event) => setNewTypeRequiresEvidence(event.target.checked)} />{ar ? "يتطلب مستندًا" : "Evidence required"}</label><Button size="sm" onClick={addLeaveType} disabled={!newTypeName.trim()}>{ar ? "إضافة" : "Add"}</Button></div>}
-      <div className="space-y-2">{leaveTypes.map((item) => <div key={item.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_160px_auto_auto] sm:items-center"><div><p className="text-sm font-medium">{item.name[locale]}</p><p className="text-[11px] text-muted-foreground">{ar ? "الرصيد: غير محسوب" : "Balance: not calculated"} · {ar ? "يستهلك رصيدًا: غير محدد" : "Consumes balance: unconfigured"}</p></div><select value={item.payTreatment} onChange={(event) => updateType(item.id, { payTreatment: event.target.value as LeavePayTreatment })} className="h-9 rounded-md border bg-background px-2 text-xs">{Object.keys(payLabels).map((key) => <option key={key} value={key}>{payLabels[key as LeavePayTreatment][locale]}</option>)}</select><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={item.requiresEvidence} onChange={(event) => updateType(item.id, { requiresEvidence: event.target.checked })} />{ar ? "مستند مطلوب" : "Evidence"}</label><Button size="sm" variant="outline" onClick={() => updateType(item.id, { active: !item.active })}>{item.active ? (ar ? "تعطيل" : "Deactivate") : (ar ? "تفعيل" : "Activate")}</Button></div>)}</div>
+      <label className="block"><span className="mb-1 block text-xs font-medium">{ar ? "سبب تعديل السياسة (اختياري)" : "Policy change reason (optional)"}</span><Input value={typeChangeReason} onChange={(event) => setTypeChangeReason(event.target.value)} placeholder={ar ? "سبب التغيير" : "Why is this changing?"} /></label>
+      <div className="space-y-2">{leaveTypes.map((item) => <div key={item.id} className="rounded-lg border p-3"><div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto_auto] sm:items-center"><div><p className="text-sm font-medium">{item.name[locale]}</p><p className="text-[11px] text-muted-foreground">{ar ? "الرصيد: غير محسوب" : "Balance: not calculated"} · {ar ? "يستهلك رصيدًا: غير محدد" : "Consumes balance: unconfigured"}</p></div><select value={item.payTreatment} onChange={(event) => updateType(item.id, { payTreatment: event.target.value as LeavePayTreatment })} className="h-9 rounded-md border bg-background px-2 text-xs">{Object.keys(payLabels).map((key) => <option key={key} value={key}>{payLabels[key as LeavePayTreatment][locale]}</option>)}</select><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={item.requiresEvidence} onChange={(event) => updateType(item.id, { requiresEvidence: event.target.checked })} />{ar ? "مستند مطلوب" : "Evidence"}</label><Button size="sm" variant="outline" onClick={() => updateType(item.id, { active: !item.active })}>{item.active ? (ar ? "تعطيل" : "Deactivate") : (ar ? "تفعيل" : "Activate")}</Button></div>
+        {item.history && item.history.length > 0 && <div className="mt-3 space-y-2 border-t pt-2"><p className="text-xs font-medium">{ar ? "سجل تغييرات النوع" : "Type change history"}</p>{[...item.history].reverse().map((event, index) => <div key={item.id + "-type-history-" + index} className="text-[11px] text-muted-foreground"><p>{event.actorId} · {new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")}{event.reason ? " · " + event.reason : ""}</p><p>{event.changes.map((change) => change.field + ": " + String(change.before) + " → " + String(change.after)).join(" · ")}</p></div>)}</div>}
+      </div>)}</div>
     </section>}
     <div className="rounded-xl border p-4 text-xs leading-6 text-muted-foreground">{ar ? "هذا نموذج واجهة فقط. لا ينشئ أرصدة أو قيود استحقاق، ولا يخصم أيامًا، ولا يغير جداول الورديات أو سجلات الحضور أو مسيرات الرواتب. قرارات الاعتماد والرفض تظهر في حالة الطلب المحلية فقط، ويجب تنفيذ الصلاحيات وسجل التدقيق وحماية المستندات على الخادم." : "This is a UI preview only. It creates no balances or entitlement ledger entries, deducts no days, and changes no shifts, attendance records or payroll runs. Approval/rejection affects only local request state; server-side permissions, audit history and document protection are required."}</div>
   </main>;
