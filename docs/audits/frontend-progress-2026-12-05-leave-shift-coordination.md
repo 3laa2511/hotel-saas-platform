@@ -1,0 +1,20 @@
+# Leave and published-shift coordination preview — 2026-12-05
+
+## Delivered
+- Added `getLeaveShiftConflicts` to the leave preview domain.
+- Detects a leave request overlapping a published shift for the same employee and property when the shift work date falls inside the inclusive leave date range.
+- Includes submitted and under-review requests as pending warnings and approved requests as higher-priority approved-leave conflicts.
+- Excludes rejected, cancelled and withdrawn requests; excludes draft/cancelled shifts, other employees, other properties, and assignments whose template cannot be resolved in the same property/department.
+- Added a bilingual responsive conflict panel to the leave-management route, using the existing shared shift-scheduling preview provider.
+- Added tests for pending/approved conflict detection, employee/property isolation, draft exclusion and inactive leave statuses.
+
+## Explicit non-behavior
+- This is a local preview alert only. It does not cancel, edit, suppress, reassign or swap any shift.
+- It does not block leave approval or publishing a schedule.
+- No attendance punch, payroll, leave balance or legal entitlement is calculated or changed.
+- Data remains in volatile preview state. Server persistence, authenticated authorization, concurrency-safe approvals, audit events and policy rules remain backend work.
+- Conflict dates use the assignment's `workDate`; overnight shifts are represented by their starting work date, not expanded into a second calendar date.
+
+## Validation
+- Added unit coverage in `apps/web/src/test/leave-management.test.ts`.
+- GitHub Actions was queued/in progress when this note was written; only report a passing result after the latest branch-head workflow completes.
