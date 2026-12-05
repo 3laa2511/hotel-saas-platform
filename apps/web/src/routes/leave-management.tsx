@@ -13,6 +13,7 @@ import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendar
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { useLeaveManagementPreview } from "@/providers/leave-management-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
 export const Route = createFileRoute("/leave-management")({
@@ -20,11 +21,6 @@ export const Route = createFileRoute("/leave-management")({
   component: LeaveManagementPage,
 });
 
-const initialTypes: LeaveTypePreview[] = [
-  { id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" }, payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true },
-  { id: "SICK", name: { ar: "إجازة مرضية", en: "Sick leave" }, payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true },
-  { id: "UNPAID", name: { ar: "إجازة بدون أجر", en: "Unpaid leave" }, payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true },
-];
 const managerRoles = ["hrManager", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager"];
 const statusLabels: Record<LeaveRequestStatus, { ar: string; en: string }> = {
   draft: { ar: "مسودة", en: "Draft" }, submitted: { ar: "مقدمة", en: "Submitted" },
@@ -41,6 +37,7 @@ function LeaveManagementPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
+  const { leaveTypes, setLeaveTypes, requests, setRequests } = useLeaveManagementPreview();
   const ar = locale === "ar";
   const manager = managerRoles.includes(previewRole);
   const allowed = canAccess("hr") && ["company", "property", "employee"].includes(workspace);
@@ -48,8 +45,6 @@ function LeaveManagementPage() {
     const active = staffRegistry.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
     return workspace === "company" ? active : getActivePropertyStaff(propertyId, active);
   }, [staffRegistry, workspace, propertyId]);
-  const [leaveTypes, setLeaveTypes] = useState<LeaveTypePreview[]>(initialTypes);
-  const [requests, setRequests] = useState<LeaveRequestPreview[]>([]);
   const [employeeId, setEmployeeId] = useState(activeEmployeeId || "");
   const [leaveTypeId, setLeaveTypeId] = useState("ANNUAL");
   const [startDate, setStartDate] = useState("");
