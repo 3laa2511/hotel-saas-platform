@@ -2,8 +2,8 @@ export type LeaveRequestStatus = "draft" | "submitted" | "underReview" | "approv
 export type LeavePayTreatment = "unconfigured" | "paid" | "unpaid" | "conditional";
 export interface LeaveTypeAuditChange {
   field: "name" | "payTreatment" | "consumesBalance" | "requiresEvidence" | "active";
-  before: string | boolean | null;
-  after: string | boolean | null;
+  before: string | boolean | null | { ar: string; en: string };
+  after: string | boolean | null | { ar: string; en: string };
 }
 export interface LeaveTypeAuditEvent {
   actorId: string;
@@ -130,7 +130,7 @@ export function updateLeaveTypeWithAudit(input: {
     const before = input.leaveType[field];
     const after = input.patch[field];
     if (JSON.stringify(before) === JSON.stringify(after)) continue;
-    changes.push({ field, before: before as string | boolean | null, after: after as string | boolean | null });
+    changes.push({ field, before: before as string | boolean | null | { ar: string; en: string }, after: after as string | boolean | null | { ar: string; en: string } });
   }
   if (changes.length === 0) return "noChanges";
   const event: LeaveTypeAuditEvent = {
