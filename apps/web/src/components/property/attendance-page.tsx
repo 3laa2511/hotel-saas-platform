@@ -149,7 +149,7 @@ export function AttendancePage() {
         <label className="text-xs">{ar ? "سبب التصحيح" : "Correction reason"}<Input className="mt-1" value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} /></label>
       </div>
       <Button size="sm" disabled={!correctionSource || !correctionReason.trim() || !activeEmployeeId} onClick={() => {
-        const result = createAttendanceCorrectionProposal({ id: "CORR-" + Date.now(), sourcePunch: correctionSource!, proposedLocalDateTime: correctionTime, proposedType: correctionSource.type, reason: correctionReason, requestedBy: activeEmployeeId ?? "", requestedAt: new Date().toISOString(), existing: correctionProposals });
+        const result = createAttendanceCorrectionProposal({ id: "CORR-" + Date.now(), sourcePunch: correctionSource!, proposedLocalDateTime: correctionTime, proposedType: correctionSource!.type, reason: correctionReason, requestedBy: activeEmployeeId ?? "", requestedAt: new Date().toISOString(), existing: correctionProposals });
         if (typeof result === "string") { setNotice(ar ? "تعذر إنشاء طلب التصحيح: " + result : "Correction request failed: " + result); return; }
         setCorrectionProposals((items) => [result, ...items]); setCorrectionReason(""); setNotice(ar ? "تم إنشاء طلب منفصل للمراجعة." : "Separate correction request created for review.");
       }}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>
