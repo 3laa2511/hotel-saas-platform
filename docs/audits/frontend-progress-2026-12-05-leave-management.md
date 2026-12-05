@@ -47,3 +47,13 @@ Branch CI run 47502824883 passed lint, typecheck, unit tests and production buil
 Leave request/type state is now held in a root-level preview provider so it survives navigation between the employee My Work shortcut, People & Access entry point, and the leave workspace during the same browser session. It remains volatile: refresh, sign-out, another browser, or another staff session does not retain or synchronize it.
 
 Provider evidence: `apps/web/src/providers/leave-management-preview-provider.tsx`, mounted by `apps/web/src/routes/__root.tsx`.
+
+
+## Leave type / policy change audit preview
+
+- Leave type edits now append a local history event with the active employee actor ID, timestamp, changed field names, before/after values and optional reason.
+- The UI shows the per-type history, including who changed it and the exact preview values; a shared optional reason field can annotate the next change.
+- No-op changes are ignored, malformed timestamps and missing actors are rejected, and existing history is preserved rather than replaced.
+- New leave type creation also records its creator and initial values. Creation is blocked when no active employee identity is available.
+- These records remain volatile browser-preview state. They are not tamper-proof, durable, server-authoritative audit records and do not constitute an approved policy version.
+- Changing a pay-treatment or balance-consumption preview flag has no payroll, accrual, entitlement or balance side effect. Effective dates, policy approvals, historical request snapshots and backend authorization remain outstanding.
