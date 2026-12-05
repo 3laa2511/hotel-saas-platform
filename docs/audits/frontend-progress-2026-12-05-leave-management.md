@@ -39,7 +39,7 @@
 
 ## Validation
 
-Branch CI run 47502824883 passed lint, typecheck, unit tests and production build for the leave decision-history changes. This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
+Branch CI run 47502824883 passed lint, typecheck, unit tests and production build for the leave decision-history changes. The per-request shift-conflict presentation also passed branch CI run 47502954432 (lint, typecheck, unit tests and production build). This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
 
 
 ## Cross-route preview continuity
