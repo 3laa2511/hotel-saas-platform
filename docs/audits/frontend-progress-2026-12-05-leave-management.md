@@ -14,6 +14,7 @@
 - Configurable sample leave types with active/inactive state, evidence-reference requirement and explicitly unconfigured pay treatment by default.
 - Inclusive calendar-day estimate, strict date validation, employee/property-scoped overlap detection and explicit request transition graph.
 - Reviewer comments required for approval/rejection.
+- Each request now carries a local preview history beginning with the submitting employee, then appending every status transition with actor ID, timestamp and optional decision note; the route renders this timeline for each visible request.
 - Privacy-aware reason display: the requesting employee can see their own reason; only the HR Manager preview role sees reasons across the manager queue, while other managers see limited request details.
 - Entry points from People & Access and the employee My Work workspace.
 
@@ -25,7 +26,7 @@
 - A supporting document field accepts a reference only; no sensitive document upload or storage is implemented.
 - Approved leave does not create attendance punches, change shifts or post payroll deductions.
 - Conflicts are surfaced and do not automatically reject a request.
-- Local preview state is volatile and not shared across users/sessions; backend authorization, audit history, attachment protection and durable workflow remain unimplemented.
+- Local preview state is volatile and not shared across users/sessions; backend authorization, durable append-only audit history, attachment protection and durable workflow remain unimplemented. The displayed timeline is volatile preview data only and must not be treated as authoritative.
 
 ## Evidence
 
