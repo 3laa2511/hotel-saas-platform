@@ -186,7 +186,7 @@ export function getLeaveAttendanceConflicts(input: {
       }).formatToParts(new Date(punch.occurredAt));
       const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
       localDate = part("year") + "-" + part("month") + "-" + part("day");
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate)) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(localDate)) continue;
     } catch {
       continue;
     }
