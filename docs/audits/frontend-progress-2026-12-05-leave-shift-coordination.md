@@ -9,7 +9,7 @@
 - Added an attendance exception panel that flags manual/device punches occurring during approved leave, converting each punch instant using its recorded property timezone.
 - Added a manager-only, in-page HR review action for each attendance/approved-leave exception. A required note, preview reviewer identifier and review timestamp are retained in component memory for the current page session; the row visibly changes to reviewed.
 - Schedule publication now blocks draft assignments that conflict with approved leave; pending leave remains a visible warning and does not hard-block publication.
-- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling. The local-date validator also rejects malformed derived date strings without suppressing valid timezone-converted dates.
+- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling. Attendance timestamp conversion now also rejects repeated/nonexistent local times across non-hour daylight-saving transitions, with coverage for the 30-minute Australia/Lord_Howe transition and a fixed Riyadh conversion. The local-date validator also rejects malformed derived date strings without suppressing valid timezone-converted dates.
 
 ## Explicit non-behavior
 - This is a local preview alert only. It does not cancel, edit, suppress, reassign or swap any shift.
