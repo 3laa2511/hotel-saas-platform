@@ -94,6 +94,7 @@ export function AttendancePage() {
         duplicate_punch: { ar: "تم تسجيل هذا النوع من البصمة لهذه الوردية بالفعل.", en: "This punch type already exists for this shift." },
         check_in_required: { ar: "سجل الحضور أولاً قبل الانصراف.", en: "Record check-in before check-out." },
         check_out_before_check_in: { ar: "وقت الانصراف يجب أن يكون بعد الحضور.", en: "Check-out must be after check-in." },
+        invalid_existing_punch_history: { ar: "سجل الوردية يحتوي على أحداث غير صالحة أو متعارضة. راجع السجل قبل إضافة حدث جديد.", en: "This shift has invalid or conflicting punch history. Review the event log before adding another event." },
       };
       setNotice(messages[result]?.[locale] ?? (ar ? "تعذر تسجيل الحدث." : "Unable to record attendance event."));
       return;
