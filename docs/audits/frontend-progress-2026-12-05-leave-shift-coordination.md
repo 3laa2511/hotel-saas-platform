@@ -7,14 +7,15 @@
 - Excludes rejected, cancelled and withdrawn requests; excludes draft/cancelled shifts, other employees, other properties, and assignments whose template cannot be resolved in the same property/department.
 - Added bilingual responsive conflict panels to leave management and shift scheduling, using the shared leave and schedule preview providers.
 - Added an attendance exception panel that flags manual/device punches occurring during approved leave, converting each punch instant using its recorded property timezone.
+- Added a manager-only, in-page HR review action for each attendance/approved-leave exception. A required note, preview reviewer identifier and review timestamp are retained in component memory for the current page session; the row visibly changes to reviewed.
 - Schedule publication now blocks draft assignments that conflict with approved leave; pending leave remains a visible warning and does not hard-block publication.
-- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling.
+- Added tests for pending/approved shift conflict detection, draft publication safeguards, employee/property isolation, inactive leave statuses, and attendance-during-approved-leave exceptions with property-local date handling. The local-date validator also rejects malformed derived date strings without suppressing valid timezone-converted dates.
 
 ## Explicit non-behavior
 - This is a local preview alert only. It does not cancel, edit, suppress, reassign or swap any shift.
 - It does not block leave approval or publishing a schedule.
 - No attendance punch, payroll, leave balance or legal entitlement is calculated or changed.
-- Data remains in volatile preview state. Server persistence, authenticated authorization, concurrency-safe approvals, audit events and policy rules remain backend work.
+- Attendance exception review state is also volatile component state: it is lost on refresh/navigation and is not an authoritative or immutable HR audit event. Server persistence, authenticated reviewer identity/authorization, concurrency-safe approvals, durable audit events and policy rules remain backend work.
 - Conflict dates use the assignment's `workDate`; overnight shifts are represented by their starting work date, not expanded into a second calendar date.
 
 ## Validation
