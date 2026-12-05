@@ -8,7 +8,13 @@ export interface LeaveTypePreview {
   requiresEvidence: boolean;
   active: boolean;
 }
-export interface LeaveRequestAuditEvent {\n  status: LeaveRequestStatus;\n  actorId: string;\n  occurredAt: string;\n  comment?: string;\n}\nexport interface LeaveRequestPreview {
+export interface LeaveRequestAuditEvent {
+  status: LeaveRequestStatus;
+  actorId: string;
+  occurredAt: string;
+  comment?: string;
+}
+export interface LeaveRequestPreview {
   id: string;
   propertyId: string;
   employeeId: string;
@@ -20,6 +26,7 @@ export interface LeaveRequestAuditEvent {\n  status: LeaveRequestStatus;\n  acto
   status: LeaveRequestStatus;
   submittedAt: string;
   decisionComment?: string;
+  history?: LeaveRequestAuditEvent[];
 }
 export type LeaveRequestValidationError = "missingDetails" | "invalidDates" | "inactiveLeaveType" | "overlappingRequest" | "evidenceRequired";
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,7 +79,8 @@ export function buildLeaveRequestPreview(input: {
     request: {
       id: input.id, propertyId: input.propertyId, employeeId: input.employeeId,
       leaveTypeId: input.leaveType.id, startDate: input.startDate, endDate: input.endDate,
-      calendarDays, reason: input.reason.trim(), status: "submitted", submittedAt: input.submittedAt,\n      history: [{ status: "submitted", actorId: input.employeeId, occurredAt: input.submittedAt }],
+      calendarDays, reason: input.reason.trim(), status: "submitted", submittedAt: input.submittedAt,
+      history: [{ status: "submitted", actorId: input.employeeId, occurredAt: input.submittedAt }],
     },
   };
 }
