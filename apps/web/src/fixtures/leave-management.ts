@@ -106,3 +106,53 @@ export function getVisibleLeaveRequests(input: {
     (!input.status || input.status === "all" || item.status === input.status)
   );
 }
+
+
+import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
+
+export interface LeaveShiftConflictPreview {
+  requestId: string;
+  assignmentId: string;
+  propertyId: string;
+  employeeId: string;
+  workDate: string;
+  shiftStart: string;
+  shiftEnd: string;
+  leaveStatus: "pending" | "approved";
+}
+/** Preview only: finds published shifts falling within active leave dates; it never edits schedules. */
+export function getLeaveShiftConflicts(input: {
+  requests: readonly LeaveRequestPreview[];
+  assignments: readonly ShiftAssignment[];
+  templates: readonly ShiftTemplate[];
+}): LeaveShiftConflictPreview[] {
+  const conflicts: LeaveShiftConflictPreview[] = [];
+  for (const request of input.requests) {
+    if (!["submitted", "underReview", "approved"].includes(request.status)) continue;
+    for (const assignment of input.assignments) {
+      if (assignment.status !== "published" ||
+          assignment.employeeId !== request.employeeId ||
+          assignment.propertyId !== request.propertyId ||
+          assignment.workDate < request.startDate ||
+          assignment.workDate > request.endDate) continue;
+      const template = input.templates.find((item) =>
+        item.id === assignment.templateId &&
+        item.propertyId === assignment.propertyId &&
+        item.departmentId === assignment.departmentId
+      );
+      if (!template) continue;
+      conflicts.push({
+        requestId: request.id,
+        assignmentId: assignment.id,
+        propertyId: assignment.propertyId,
+        employeeId: assignment.employeeId,
+        workDate: assignment.workDate,
+        shiftStart: template.startTime,
+        shiftEnd: template.endTime,
+        leaveStatus: request.status === "approved" ? "approved" : "pending",
+      });
+    }
+  }
+  return conflicts.sort((a, b) => a.workDate.localeCompare(b.workDate) ||
+    a.employeeId.localeCompare(b.employeeId) || a.shiftStart.localeCompare(b.shiftStart));
+}
