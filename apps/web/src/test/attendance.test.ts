@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAttendanceCsvImportPreview,
-  createManualAttendancePunch,
+  createManualAttendancePunch,\n  createAttendanceCorrectionProposal,\n  reviewAttendanceCorrectionProposal,\n  type AttendanceCorrectionProposal,
   getAttendanceShiftSummaries,
   localDateTimeToInstant,
   parseAttendanceCsv,
@@ -233,5 +233,81 @@ describe("manual punch sequence safeguards", () => {
       source: "manual", createdAt: "2026-12-05T07:00:00.000Z",
     };
     expect(create([checkIn])).toMatchObject({ type: "check_out", assignmentId: "ASG-1" });
+  });
+});
+
+
+describe("attendance correction approval trail", () => {
+  const sourcePunch: AttendancePunch = {
+    id: "ORIGINAL-1", propertyId: "PROP-1", departmentId: "PILOT-HK",
+    assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_in",
+    occurredAt: "2026-12-05T07:00:00.000Z", timezone: "Africa/Cairo",
+    source: "device_import", sourceEventId: "DEVICE-ORIGINAL-1",
+    createdAt: "2026-12-05T07:00:00.000Z",
+  };
+  const makeProposal = (overrides: Partial<AttendanceCorrectionProposal> = {}) =>
+    createAttendanceCorrectionProposal({
+      id: "CORR-1", sourcePunch, proposedLocalDateTime: "2026-12-05T09:15",
+      proposedType: "check_in", reason: "Device clock was five minutes fast",
+      requestedBy: "HR-1", requestedAt: "2026-12-05T08:00:00.000Z", existing: [],
+    }) as AttendanceCorrectionProposal;
+  const pending = makeProposal();
+
+  it("creates a separate pending proposal and preserves the original punch", () => {
+    expect(pending).toMatchObject({ status: "pending", sourcePunch, requestedBy: "HR-1" });
+    expect(pending.proposedOccurredAt).toBe("2026-12-05T07:15:00.000Z");
+    expect(sourcePunch.occurredAt).toBe("2026-12-05T07:00:00.000Z");
+    expect(sourcePunch.sourceEventId).toBe("DEVICE-ORIGINAL-1");
+  });
+
+  it("requires a reason, requester, source event and valid local timestamp", () => {
+    const base = { id: "C", sourcePunch, proposedLocalDateTime: "2026-12-05T09:15", proposedType: "check_in" as const, requestedBy: "HR-1", requestedAt: "2026-12-05T08:00:00.000Z", existing: [] };
+    expect(createAttendanceCorrectionProposal({ ...base, reason: " " })).toBe("correction_reason_required");
+    expect(createAttendanceCorrectionProposal({ ...base, reason: "Fix", requestedBy: " " })).toBe("correction_actor_required");
+    expect(createAttendanceCorrectionProposal({ ...base, reason: "Fix", proposedLocalDateTime: "2026-02-30T09:15" })).toBe("correction_timestamp_invalid");
+    expect(createAttendanceCorrectionProposal({ ...base, sourcePunch: undefined, reason: "Fix" })).toBe("correction_source_not_found");
+  });
+
+  it("prevents a second pending or already approved proposal for the same source punch", () => {
+    expect(createAttendanceCorrectionProposal({
+      id: "C2", sourcePunch, proposedLocalDateTime: "2026-12-05T09:20",
+      proposedType: "check_in", reason: "Second attempt", requestedBy: "HR-2",
+      requestedAt: "2026-12-05T08:10:00.000Z", existing: [pending],
+    })).toBe("correction_already_pending");
+    const approved = { ...pending, status: "approved" as const };
+    expect(createAttendanceCorrectionProposal({
+      id: "C3", sourcePunch, proposedLocalDateTime: "2026-12-05T09:20",
+      proposedType: "check_in", reason: "Second attempt", requestedBy: "HR-2",
+      requestedAt: "2026-12-05T08:10:00.000Z", existing: [approved],
+    })).toBe("correction_already_approved");
+  });
+
+  it("requires an authorized different reviewer and a review note", () => {
+    const base = { proposal: pending, decision: "approved" as const, reviewerId: "HR-2", reviewedAt: "2026-12-05T08:30:00.000Z", reviewNote: "Verified against device log", reviewerAuthorized: true };
+    expect(reviewAttendanceCorrectionProposal({ ...base, reviewerAuthorized: false })).toBe("correction_reviewer_required");
+    expect(reviewAttendanceCorrectionProposal({ ...base, reviewerId: "HR-1" })).toBe("correction_self_approval");
+    expect(reviewAttendanceCorrectionProposal({ ...base, reviewNote: " " })).toBe("correction_review_note_required");
+    expect(reviewAttendanceCorrectionProposal({ ...base, reviewerId: " " })).toBe("correction_reviewer_required");
+  });
+
+  it("records approval or rejection separately and prevents a second decision", () => {
+    const approved = reviewAttendanceCorrectionProposal({
+      proposal: pending, decision: "approved", reviewerId: "HR-2",
+      reviewedAt: "2026-12-05T08:30:00.000Z", reviewNote: "Verified against device log",
+      reviewerAuthorized: true,
+    }) as AttendanceCorrectionProposal;
+    expect(approved).toMatchObject({ status: "approved", reviewedBy: "HR-2", reviewNote: "Verified against device log" });
+    expect(approved.sourcePunch).toEqual(sourcePunch);
+    expect(reviewAttendanceCorrectionProposal({
+      proposal: approved, decision: "rejected", reviewerId: "HR-3",
+      reviewedAt: "2026-12-05T08:40:00.000Z", reviewNote: "Changed mind",
+      reviewerAuthorized: true,
+    })).toBe("correction_not_pending");
+    const rejected = reviewAttendanceCorrectionProposal({
+      proposal: pending, decision: "rejected", reviewerId: "HR-2",
+      reviewedAt: "2026-12-05T08:30:00.000Z", reviewNote: "Insufficient evidence",
+      reviewerAuthorized: true,
+    });
+    expect(rejected).toMatchObject({ status: "rejected", reviewedBy: "HR-2" });
   });
 });
