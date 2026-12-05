@@ -65,7 +65,8 @@ export function AttendancePage() {
   const visibleLeaveRequests = leaveRequests.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId));
   const leaveAttendanceConflicts = getLeaveAttendanceConflicts({ requests: visibleLeaveRequests, punches: punches.filter((item) => item.propertyId === propertyId) }).filter((item) => item.localDate >= range.from && item.localDate <= range.to);
   const punchableAssignments = getAttendancePunchableAssignments({ assignments: visibleAssignments, punches, propertyId, type: punchType });
-  const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);\n  const correctionSource = punches.find((item) => item.id === correctionSourceId && item.propertyId === propertyId);
+  const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);
+  const correctionSource = punches.find((item) => item.id === correctionSourceId && item.propertyId === propertyId);
   const statusLabel = (status: string) => ({
     not_recorded: ar ? "لم يسجل حضور" : "Not recorded",
     checked_in: ar ? "تم تسجيل الحضور" : "Checked in",
