@@ -1,5 +1,16 @@
 export type LeaveRequestStatus = "draft" | "submitted" | "underReview" | "approved" | "rejected" | "cancelled" | "withdrawn";
 export type LeavePayTreatment = "unconfigured" | "paid" | "unpaid" | "conditional";
+export interface LeaveTypeAuditChange {
+  field: "name" | "payTreatment" | "consumesBalance" | "requiresEvidence" | "active";
+  before: string | boolean | null;
+  after: string | boolean | null;
+}
+export interface LeaveTypeAuditEvent {
+  actorId: string;
+  occurredAt: string;
+  changes: LeaveTypeAuditChange[];
+  reason?: string;
+}
 export interface LeaveTypePreview {
   id: string;
   name: { ar: string; en: string };
@@ -7,6 +18,7 @@ export interface LeaveTypePreview {
   consumesBalance: boolean | null;
   requiresEvidence: boolean;
   active: boolean;
+  history?: LeaveTypeAuditEvent[];
 }
 export interface LeaveRequestAuditEvent {
   status: LeaveRequestStatus;
@@ -98,6 +110,40 @@ export function getAllowedLeaveRequestTransitions(status: LeaveRequestStatus): r
 }
 export function canTransitionLeaveRequest(status: LeaveRequestStatus, next: LeaveRequestStatus): boolean {
   return transitions[status].includes(next);
+}
+
+
+export type LeaveTypeUpdateError = "actorRequired" | "timestampInvalid" | "noChanges";
+export function updateLeaveTypeWithAudit(input: {
+  leaveType: LeaveTypePreview;
+  patch: Partial<Omit<LeaveTypePreview, "id" | "history">>;
+  actorId: string;
+  occurredAt: string;
+  reason?: string;
+}): LeaveTypePreview | LeaveTypeUpdateError {
+  if (!input.actorId.trim()) return "actorRequired";
+  if (!Number.isFinite(Date.parse(input.occurredAt))) return "timestampInvalid";
+  const fields = ["name", "payTreatment", "consumesBalance", "requiresEvidence", "active"] as const;
+  const changes: LeaveTypeAuditChange[] = [];
+  for (const field of fields) {
+    if (!(field in input.patch)) continue;
+    const before = input.leaveType[field];
+    const after = input.patch[field];
+    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    changes.push({ field, before: before as string | boolean | null, after: after as string | boolean | null });
+  }
+  if (changes.length === 0) return "noChanges";
+  const event: LeaveTypeAuditEvent = {
+    actorId: input.actorId.trim(),
+    occurredAt: input.occurredAt,
+    changes,
+    ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
+  };
+  return {
+    ...input.leaveType,
+    ...input.patch,
+    history: [...(input.leaveType.history ?? []), event],
+  };
 }
 
 export type LeaveRequestTransitionError = "invalidTransition" | "actorRequired" | "timestampInvalid" | "decisionCommentRequired";
