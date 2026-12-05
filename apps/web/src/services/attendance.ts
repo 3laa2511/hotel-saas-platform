@@ -103,6 +103,7 @@ export function createManualAttendancePunch(input: {
   const checkIns = shiftHistory.filter((item) => item.type === "check_in");
   const checkOuts = shiftHistory.filter((item) => item.type === "check_out");
   if (checkIns.length > 1 || checkOuts.length > 1 ||
+      (checkOuts.length > 0 && checkIns.length === 0) ||
       (checkIns[0] && checkOuts[0] && checkOuts[0].occurredAt <= checkIns[0].occurredAt)) return "invalid_existing_punch_history";
   const checkIn = checkIns[0];
   if (input.type === "check_out" && !checkIn) return "check_in_required";
