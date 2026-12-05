@@ -7,6 +7,7 @@ export {
   hasLeaveRequestOverlap,
   getVisibleLeaveRequests,
   getLeaveShiftConflicts,
+  getLeaveAttendanceConflicts,
 } from "@/fixtures/leave-management";
 export type {
   LeavePayTreatment,
@@ -16,3 +17,4 @@ export type {
   LeaveTypePreview,
 } from "@/fixtures/leave-management";
 export type { LeaveShiftConflictPreview } from "@/fixtures/leave-management";
+export type { LeaveAttendanceConflictPreview } from "@/fixtures/leave-management";
