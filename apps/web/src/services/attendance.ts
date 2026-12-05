@@ -158,7 +158,7 @@ export function getAttendanceShiftSummaries(input: {
     const status: AttendanceShiftSummary["status"] = sequenceIssue ? "sequence_issue" : checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
     return [{
       assignment, template, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}),
-      status, ...(sequenceIssue ? { sequenceIssue, anomalousPunches: events.filter((item) => item.type === "check_out") } : {}),
+      status, ...(sequenceIssue ? { sequenceIssue, anomalousPunches: events } : {}),
       ...(checkIn && checkOut && !sequenceIssue ? { elapsedMinutes: Math.round((Date.parse(checkOut.occurredAt) - Date.parse(checkIn.occurredAt)) / 60_000) } : {}),
     }];
   }).sort((a, b) => a.assignment.workDate.localeCompare(b.assignment.workDate) || a.template.startTime.localeCompare(b.template.startTime));
