@@ -121,8 +121,8 @@ describe("approved leave and attendance coordination preview", () => {
   const punch = {
     id: "PUNCH-1", propertyId: "P-1", departmentId: "PILOT-HK" as const,
     assignmentId: "ASG-1", employeeId: "E-1", type: "check_in" as const,
-    occurredAt: "2026-12-11T01:00:00.000Z", timezone: "Africa/Cairo",
-    source: "manual" as const, createdAt: "2026-12-11T01:00:00.000Z",
+    occurredAt: "2026-12-10T23:00:00.000Z", timezone: "Africa/Cairo",
+    source: "manual" as const, createdAt: "2026-12-10T23:00:00.000Z",
   };
   it("flags a punch on an approved leave day using the punch property's local date", () => {
     const conflicts = getLeaveAttendanceConflicts({ requests: [request({ status: "approved" })], punches: [punch] });
