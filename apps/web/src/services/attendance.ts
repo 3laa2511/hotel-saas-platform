@@ -61,7 +61,12 @@ export function localDateTimeToInstant(value: string, timezone: string): string 
     candidate += naive - represented;
   }
   if (!sameParts(wanted, zonedParts(candidate, timezone))) return "invalid_local_datetime";
-  if (sameParts(wanted, zonedParts(candidate + 60 * 60_000, timezone))) return "ambiguous_local_time";
+  // Detect repeated wall-clock times across non-hour DST transitions as well as the common one-hour fold.
+  for (let minutes = 15; minutes <= 180; minutes += 15) {
+    const delta = minutes * 60_000;
+    if (sameParts(wanted, zonedParts(candidate - delta, timezone)) ||
+        sameParts(wanted, zonedParts(candidate + delta, timezone))) return "ambiguous_local_time";
+  }
   return new Date(candidate).toISOString();
 }
 
