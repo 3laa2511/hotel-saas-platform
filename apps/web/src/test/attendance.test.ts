@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAttendanceCsvImportPreview,
+  getAttendanceShiftSummaries,
   localDateTimeToInstant,
   parseAttendanceCsv,
   type AttendanceCsvRow,
+  type AttendancePunch,
 } from "@/services/attendance";
 import type { ShiftAssignment, ShiftTemplate } from "@/services/shift-scheduling";
 import type { PropertyStaffMember } from "@/services/staff";
@@ -100,5 +102,49 @@ describe("property-local attendance timestamps", () => {
   it("rejects malformed local date-times and unknown timezones", () => {
     expect(localDateTimeToInstant("2026-02-30T09:00", "Asia/Riyadh")).toBe("invalid_local_datetime");
     expect(localDateTimeToInstant("2026-12-05T09:00", "Invalid/Timezone")).toBe("invalid_timezone");
+  });
+});
+
+describe("attendance shift summaries", () => {
+  const event = (overrides: Partial<AttendancePunch> = {}): AttendancePunch => ({
+    id: "PUNCH-IN", propertyId: "PROP-1", departmentId: "PILOT-HK",
+    assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_in",
+    occurredAt: "2026-12-05T07:00:00.000Z", timezone: "Africa/Cairo",
+    source: "manual", reason: "Correction", createdAt: "2026-12-05T07:00:00.000Z",
+    ...overrides,
+  });
+
+  it("calculates elapsed time from a valid ordered check-in/check-out pair", () => {
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template],
+      punches: [event(), event({ id: "PUNCH-OUT", type: "check_out", occurredAt: "2026-12-05T15:00:00.000Z" })],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]).toMatchObject({ status: "complete", elapsedMinutes: 480 });
+  });
+
+  it("ignores malformed timestamps instead of producing a NaN attendance duration", () => {
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template],
+      punches: [
+        event({ occurredAt: "not-a-date" }),
+        event({ id: "PUNCH-OUT", type: "check_out", occurredAt: "2026-12-05T15:00:00.000Z" }),
+      ],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]).toMatchObject({ status: "missing_check_in" });
+    expect(summaries[0]?.elapsedMinutes).toBeUndefined();
+  });
+
+  it("does not combine punches belonging to another employee or property", () => {
+    const summaries = getAttendanceShiftSummaries({
+      assignments: [assignment], templates: [template],
+      punches: [
+        event({ propertyId: "PROP-2" }),
+        event({ id: "PUNCH-OUT", type: "check_out", employeeId: "EMP-2", occurredAt: "2026-12-05T15:00:00.000Z" }),
+      ],
+      propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
+    });
+    expect(summaries[0]?.status).toBe("not_recorded");
   });
 });
