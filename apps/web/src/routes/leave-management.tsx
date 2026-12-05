@@ -92,7 +92,7 @@ function LeaveManagementPage() {
   };
   const transitionRequest = (request: LeaveRequestPreview, next: LeaveRequestStatus) => {
     const isSelfWithdrawal = workspace === "employee" && request.employeeId === activeEmployeeId && next === "withdrawn";
-    if ((!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
+    if ((manager && next === "withdrawn") || (!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
     if ((next === "approved" || next === "rejected") && !decisionComment.trim()) {
       setNotice(ar ? "أضف تعليق قرار المراجعة أولًا." : "Add a decision comment before approving or rejecting.");
       return;
