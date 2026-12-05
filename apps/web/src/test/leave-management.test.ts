@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
 
 const annual: LeaveTypePreview = {
   id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
@@ -73,5 +73,16 @@ describe("leave request preview", () => {
     expect(canTransitionLeaveRequest("underReview", "approved")).toBe(true);
     expect(canTransitionLeaveRequest("approved", "rejected")).toBe(false);
     expect(canTransitionLeaveRequest("rejected", "approved")).toBe(false);
+  });
+
+  it("shows all properties to company managers while keeping property and employee queues isolated", () => {
+    const requests = [
+      request({ id: "LR-P1", propertyId: "P-1", employeeId: "E-1" }),
+      request({ id: "LR-P2", propertyId: "P-2", employeeId: "E-2" }),
+    ];
+    expect(getVisibleLeaveRequests({ requests, workspace: "company", propertyId: "P-1", manager: true }).map((item) => item.id)).toEqual(["LR-P1", "LR-P2"]);
+    expect(getVisibleLeaveRequests({ requests, workspace: "property", propertyId: "P-1", manager: true }).map((item) => item.id)).toEqual(["LR-P1"]);
+    expect(getVisibleLeaveRequests({ requests, workspace: "employee", propertyId: "P-1", employeeId: "E-2", manager: false })).toEqual([]);
+    expect(getVisibleLeaveRequests({ requests, workspace: "employee", propertyId: "P-1", employeeId: "E-1", manager: false }).map((item) => item.id)).toEqual(["LR-P1"]);
   });
 });
