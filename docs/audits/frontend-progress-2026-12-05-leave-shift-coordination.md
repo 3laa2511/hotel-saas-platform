@@ -20,4 +20,4 @@
 
 ## Validation
 - Added unit coverage in `apps/web/src/test/leave-management.test.ts`.
-- Earlier attendance/timezone CI passed. The manual-punch sequence test run exposed and corrected an orphan-checkout guard gap. A later test expectation was updated to assert that all original events (not only the anomalous event) remain visible for reversed timestamps. Correction workflow unit coverage now covers invalid input, duplicate proposals, self-approval prevention, reviewer notes, approval/rejection and source-event preservation; latest branch CI is pending.
+- Earlier attendance/timezone CI passed. The manual-punch sequence test run exposed and corrected an orphan-checkout guard gap. A later test expectation was updated to assert that all original events (not only the anomalous event) remain visible for reversed timestamps. Correction workflow unit coverage covers invalid input, duplicate proposals, self-approval prevention, reviewer notes, approval/rejection and source-event preservation. Branch CI run 47502571579 passed lint, typecheck, unit tests and production build.
