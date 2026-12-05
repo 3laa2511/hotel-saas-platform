@@ -148,7 +148,7 @@ describe("attendance shift summaries", () => {
     });
     expect(summaries[0]).toMatchObject({
       status: "sequence_issue", sequenceIssue: "checkout_without_checkin",
-      anomalousPunches: [checkout, checkin],
+      anomalousPunches: [checkout],
     });
   });
 
@@ -161,7 +161,7 @@ describe("attendance shift summaries", () => {
     });
     expect(summaries[0]).toMatchObject({
       status: "sequence_issue", sequenceIssue: "checkout_before_checkin",
-      anomalousPunches: [checkout],
+      anomalousPunches: [checkout, checkin],
     });
     expect(summaries[0]?.elapsedMinutes).toBeUndefined();
   });
