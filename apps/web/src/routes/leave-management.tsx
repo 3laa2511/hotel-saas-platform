@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -99,11 +99,21 @@ function LeaveManagementPage() {
       setNotice(ar ? "أضف تعليق قرار المراجعة أولًا." : "Add a decision comment before approving or rejecting.");
       return;
     }
-    setRequests((current) => current.map((item) => item.id === request.id
-      ? { ...item, status: next, ...(decisionComment.trim() ? { decisionComment: decisionComment.trim() } : {}) }
-      : item));
+    if (!activeEmployeeId) {
+      setNotice(ar ? "يلزم حساب موظف نشط لتسجيل هوية صاحب الإجراء." : "An active staff account is required to record the actor.");
+      return;
+    }
+    const updated = transitionLeaveRequestWithAudit({
+      request, nextStatus: next, actorId: activeEmployeeId, occurredAt: new Date().toISOString(),
+      ...(decisionComment.trim() ? { comment: decisionComment.trim() } : {}),
+    });
+    if (typeof updated === "string") {
+      setNotice(ar ? "تعذر تحديث الطلب: " + updated : "Unable to update request: " + updated);
+      return;
+    }
+    setRequests((current) => current.map((item) => item.id === request.id ? updated : item));
     setDecisionComment("");
-    setNotice(ar ? "تم تحديث حالة الطلب في المعاينة." : "Request status updated in preview.");
+    setNotice(ar ? "تم تسجيل انتقال الحالة وصاحب الإجراء في سجل الطلب المحلي." : "Status transition and actor recorded in the local request history.");
   };
   const addLeaveType = () => {
     const name = newTypeName.trim();
@@ -158,6 +168,7 @@ function LeaveManagementPage() {
           {overlapping && <p className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Clock3 className="size-3.5" />{ar ? "يوجد تعارض زمني يحتاج مراجعة" : "Date overlap requires reviewer attention"}</p>}
           <p className="mt-2 text-xs text-muted-foreground">{workspace === "employee" || previewRole === "hrManager" ? item.reason : (ar ? "تفاصيل السبب متاحة لموظف الموارد البشرية المخول فقط." : "Reason details are restricted to authorized HR staff.")}</p>
           {item.decisionComment && <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs">{ar ? "تعليق القرار: " : "Decision note: "}{item.decisionComment}</p>}
+          {item.history && item.history.length > 0 && <div className="mt-3 space-y-1 border-t pt-2"><p className="text-xs font-medium">{ar ? "سجل الطلب" : "Request history"}</p>{item.history.map((event, index) => <p key={item.id + "-history-" + index} className="text-xs text-muted-foreground">{statusLabels[event.status][locale]} · {event.actorId} · {new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")} {event.comment ? "· " + event.comment : ""}</p>)}</div>}
           {manager && <div className="mt-3 flex flex-wrap gap-2"><Input className="min-w-40 flex-1" value={decisionComment} onChange={(event) => setDecisionComment(event.target.value)} placeholder={ar ? "تعليق المراجع" : "Reviewer comment"} />{item.status === "submitted" && <Button size="sm" variant="outline" onClick={() => transitionRequest(item, "underReview")}>{ar ? "بدء المراجعة" : "Start review"}</Button>}{["submitted", "underReview"].includes(item.status) && <><Button size="sm" onClick={() => transitionRequest(item, "approved")}><Check className="me-1 size-3.5" />{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="destructive" onClick={() => transitionRequest(item, "rejected")}><X className="me-1 size-3.5" />{ar ? "رفض" : "Reject"}</Button></>}</div>}
           {!manager && item.status === "submitted" && <div className="mt-3"><Button size="sm" variant="outline" onClick={() => transitionRequest(item, "withdrawn")}>{ar ? "سحب الطلب" : "Withdraw request"}</Button></div>}
         </article>;
