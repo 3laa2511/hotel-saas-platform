@@ -25,7 +25,7 @@
 - Calendar days are explicitly not working days; working-day/hour calculations require an approved property calendar and effective-dated shift policy.
 - A supporting document field accepts a reference only; no sensitive document upload or storage is implemented.
 - Approved leave does not create attendance punches, change shifts or post payroll deductions.
-- Conflicts are surfaced and do not automatically reject a request.
+- Date overlaps and related draft/published shift conflicts are surfaced on each affected request, with the work date, shift time, publication state and leave status; they do not automatically reject a request or mutate schedules.
 - Local preview state is volatile and not shared across users/sessions; backend authorization, durable append-only audit history, attachment protection and durable workflow remain unimplemented. The displayed timeline is volatile preview data only and must not be treated as authoritative.
 
 ## Evidence
