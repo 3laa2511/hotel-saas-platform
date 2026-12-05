@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, getLeaveShiftConflicts, getLeaveAttendanceConflicts, getVisibleLeaveRequests, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
 
 const annual: LeaveTypePreview = {
   id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
@@ -114,5 +114,23 @@ describe("leave and shift coordination preview", () => {
       assignments: [{ ...assignment, workDate: "2026-12-20" }],
       templates: [template],
     })).toEqual([]);
+  });
+});
+
+describe("approved leave and attendance coordination preview", () => {
+  const punch = {
+    id: "PUNCH-1", propertyId: "P-1", departmentId: "PILOT-HK" as const,
+    assignmentId: "ASG-1", employeeId: "E-1", type: "check_in" as const,
+    occurredAt: "2026-12-11T01:00:00.000Z", timezone: "Africa/Cairo",
+    source: "manual" as const, createdAt: "2026-12-11T01:00:00.000Z",
+  };
+  it("flags a punch on an approved leave day using the punch property's local date", () => {
+    const conflicts = getLeaveAttendanceConflicts({ requests: [request({ status: "approved" })], punches: [punch] });
+    expect(conflicts).toMatchObject([{ requestId: "LR-1", punchId: "PUNCH-1", localDate: "2026-12-11", punchType: "check_in", source: "manual" }]);
+  });
+  it("ignores pending leave, different employees/properties and invalid timezones", () => {
+    expect(getLeaveAttendanceConflicts({ requests: [request()], punches: [punch] })).toEqual([]);
+    expect(getLeaveAttendanceConflicts({ requests: [request({ status: "approved", employeeId: "E-2" })], punches: [punch] })).toEqual([]);
+    expect(getLeaveAttendanceConflicts({ requests: [request({ status: "approved" })], punches: [{ ...punch, timezone: "Invalid/Timezone" }] })).toEqual([]);
   });
 });
