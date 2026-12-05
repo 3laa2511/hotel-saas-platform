@@ -23,7 +23,7 @@ describe("leave request preview", () => {
 
   it("creates a submitted request with an explicit unconfigured policy and no assumed balance", () => {
     const result = buildLeaveRequestPreview({
-      id: "LR-2", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      id: "LR-2", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "E-1", leaveType: annual,
       startDate: "2026-12-10", endDate: "2026-12-12", reason: "Family plans",
       existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
     });
@@ -38,13 +38,13 @@ describe("leave request preview", () => {
 
   it("requires supporting evidence only when the selected type policy requires it", () => {
     const type = { ...annual, id: "SICK", requiresEvidence: true };
-    const input = { id: "LR-3", propertyId: "P-1", employeeId: "E-1", leaveType: type, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Sick leave", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
+    const input = { id: "LR-3", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "E-1", leaveType: type, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Sick leave", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
     expect(buildLeaveRequestPreview(input)).toEqual({ ok: false, reason: "evidenceRequired" });
     expect(buildLeaveRequestPreview({ ...input, evidenceReference: "DOC-REF-1" }).ok).toBe(true);
   });
 
   it("rejects invalid details, invalid dates and inactive leave types", () => {
-    const base = { id: "LR-4", propertyId: "P-1", employeeId: "E-1", leaveType: annual, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Personal", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
+    const base = { id: "LR-4", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "E-1", leaveType: annual, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Personal", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
     expect(buildLeaveRequestPreview({ ...base, employeeId: " " })).toEqual({ ok: false, reason: "missingDetails" });
     expect(buildLeaveRequestPreview({ ...base, endDate: "2026-12-09" })).toEqual({ ok: false, reason: "invalidDates" });
     expect(buildLeaveRequestPreview({ ...base, leaveType: { ...annual, active: false } })).toEqual({ ok: false, reason: "inactiveLeaveType" });
@@ -60,7 +60,7 @@ describe("leave request preview", () => {
 
   it("prevents duplicate overlapping active requests during creation", () => {
     const result = buildLeaveRequestPreview({
-      id: "LR-5", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      id: "LR-5", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "E-1", leaveType: annual,
       startDate: "2026-12-11", endDate: "2026-12-13", reason: "Personal",
       existing: [request()], submittedAt: "2026-12-01T10:00:00.000Z",
     });
@@ -139,7 +139,7 @@ describe("approved leave and attendance coordination preview", () => {
 describe("leave request decision audit preview", () => {
   it("records the submitting employee as the initial history actor", () => {
     const result = buildLeaveRequestPreview({
-      id: "LR-AUDIT", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      id: "LR-AUDIT", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "E-1", leaveType: annual,
       startDate: "2026-12-10", endDate: "2026-12-10", reason: "Personal",
       existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
     });
@@ -147,6 +147,24 @@ describe("leave request decision audit preview", () => {
     if (result.ok) expect(result.request.history).toEqual([
       { status: "submitted", actorId: "E-1", occurredAt: "2026-12-01T10:00:00.000Z" },
     ]);
+  });
+
+  it("records the manager as actor when submitting a request for another employee", () => {
+    const result = buildLeaveRequestPreview({
+      id: "LR-ON-BEHALF", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: "HR-1",
+      leaveType: annual, startDate: "2026-12-10", endDate: "2026-12-10",
+      reason: "Submitted by HR", existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result).toMatchObject({ ok: true, request: { employeeId: "E-1", history: [{ actorId: "HR-1" }] } });
+  });
+
+  it("rejects a missing submitting actor independently of the leave owner", () => {
+    const result = buildLeaveRequestPreview({
+      id: "LR-NO-ACTOR", propertyId: "P-1", employeeId: "E-1", actorEmployeeId: " ",
+      leaveType: annual, startDate: "2026-12-10", endDate: "2026-12-10",
+      reason: "Personal", existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result).toEqual({ ok: false, reason: "actorRequired" });
   });
 
   it("appends reviewer identity, timestamp and decision note without replacing prior history", () => {
