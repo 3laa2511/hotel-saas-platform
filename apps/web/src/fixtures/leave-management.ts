@@ -158,3 +158,46 @@ export function getLeaveShiftConflicts(input: {
   return conflicts.sort((a, b) => a.workDate.localeCompare(b.workDate) ||
     a.employeeId.localeCompare(b.employeeId) || a.shiftStart.localeCompare(b.shiftStart));
 }
+
+
+import type { AttendancePunch } from "@/services/attendance";
+
+export interface LeaveAttendanceConflictPreview {
+  requestId: string;
+  punchId: string;
+  employeeId: string;
+  propertyId: string;
+  localDate: string;
+  punchType: "check_in" | "check_out";
+  source: AttendancePunch["source"];
+}
+/** Flags attendance events recorded during approved leave using the punch's recorded property timezone. */
+export function getLeaveAttendanceConflicts(input: {
+  requests: readonly LeaveRequestPreview[];
+  punches: readonly AttendancePunch[];
+}): LeaveAttendanceConflictPreview[] {
+  const conflicts: LeaveAttendanceConflictPreview[] = [];
+  for (const punch of input.punches) {
+    if (!Number.isFinite(Date.parse(punch.occurredAt))) continue;
+    let localDate: string;
+    try {
+      const parts = new Intl.DateTimeFormat("en", {
+        timeZone: punch.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(new Date(punch.occurredAt));
+      const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+      localDate = part("year") + "-" + part("month") + "-" + part("day");
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(localDate)) continue;
+    } catch {
+      continue;
+    }
+    for (const request of input.requests) {
+      if (request.status !== "approved" || request.employeeId !== punch.employeeId ||
+          request.propertyId !== punch.propertyId || localDate < request.startDate || localDate > request.endDate) continue;
+      conflicts.push({
+        requestId: request.id, punchId: punch.id, employeeId: punch.employeeId,
+        propertyId: punch.propertyId, localDate, punchType: punch.type, source: punch.source,
+      });
+    }
+  }
+  return conflicts.sort((a, b) => a.localDate.localeCompare(b.localDate) || a.employeeId.localeCompare(b.employeeId));
+}
