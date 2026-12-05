@@ -123,7 +123,7 @@ export interface AttendanceShiftSummary {
   checkIn?: AttendancePunch;
   checkOut?: AttendancePunch;
   status: "not_recorded" | "checked_in" | "complete" | "missing_check_in" | "missing_check_out" | "sequence_issue";
-  sequenceIssue?: "checkout_without_checkin" | "checkout_before_checkin";
+  sequenceIssue?: "checkout_without_checkin" | "checkout_before_checkin" | "duplicate_check_in" | "duplicate_check_out";
   anomalousPunches?: AttendancePunch[];
   elapsedMinutes?: number;
 }
@@ -146,10 +146,15 @@ export function getAttendanceShiftSummaries(input: {
     const events = input.punches.filter((item) => item.assignmentId === assignment.id && item.propertyId === assignment.propertyId &&
       item.employeeId === assignment.employeeId && Number.isFinite(Date.parse(item.occurredAt)) &&
       (item.type === "check_in" || item.type === "check_out")).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
-    const checkIn = events.find((item) => item.type === "check_in");
-    const checkOut = events.find((item) => item.type === "check_out" && (!checkIn || item.occurredAt > checkIn.occurredAt));
-    const orphanCheckOut = events.find((item) => item.type === "check_out" && checkIn && item.occurredAt <= checkIn.occurredAt);
-    const sequenceIssue = orphanCheckOut ? "checkout_before_checkin" as const : !checkIn && events.some((item) => item.type === "check_out") ? "checkout_without_checkin" as const : undefined;
+    const checkIns = events.filter((item) => item.type === "check_in");
+    const checkOuts = events.filter((item) => item.type === "check_out");
+    const checkIn = checkIns[0];
+    const checkOut = checkOuts.find((item) => !checkIn || item.occurredAt > checkIn.occurredAt);
+    const orphanCheckOut = checkOuts.find((item) => checkIn && item.occurredAt <= checkIn.occurredAt);
+    const sequenceIssue = checkIns.length > 1 ? "duplicate_check_in" as const :
+      checkOuts.length > 1 ? "duplicate_check_out" as const :
+      orphanCheckOut ? "checkout_before_checkin" as const :
+      !checkIn && checkOuts.length > 0 ? "checkout_without_checkin" as const : undefined;
     const status: AttendanceShiftSummary["status"] = sequenceIssue ? "sequence_issue" : checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
     return [{
       assignment, template, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}),
