@@ -9,6 +9,7 @@ export {
   getLeaveShiftConflicts,
   getLeaveAttendanceConflicts,
   transitionLeaveRequestWithAudit,
+  updateLeaveTypeWithAudit,
 } from "@/fixtures/leave-management";
 export type {
   LeavePayTreatment,
@@ -18,6 +19,9 @@ export type {
   LeaveRequestAuditEvent,
   LeaveRequestTransitionError,
   LeaveTypePreview,
+  LeaveTypeAuditEvent,
+  LeaveTypeAuditChange,
+  LeaveTypeUpdateError,
 } from "@/fixtures/leave-management";
 export type { LeaveShiftConflictPreview } from "@/fixtures/leave-management";
 export type { LeaveAttendanceConflictPreview } from "@/fixtures/leave-management";
