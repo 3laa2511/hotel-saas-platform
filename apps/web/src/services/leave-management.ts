@@ -6,6 +6,7 @@ export {
   getAllowedLeaveRequestTransitions,
   hasLeaveRequestOverlap,
   getVisibleLeaveRequests,
+  getLeaveShiftConflicts,
 } from "@/fixtures/leave-management";
 export type {
   LeavePayTreatment,
@@ -14,3 +15,4 @@ export type {
   LeaveRequestValidationError,
   LeaveTypePreview,
 } from "@/fixtures/leave-management";
+export type { LeaveShiftConflictPreview } from "@/fixtures/leave-management";
