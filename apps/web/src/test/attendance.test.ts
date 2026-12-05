@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAttendanceCsvImportPreview,
+  createManualAttendancePunch,
   getAttendanceShiftSummaries,
   localDateTimeToInstant,
   parseAttendanceCsv,
@@ -146,5 +147,53 @@ describe("attendance shift summaries", () => {
       propertyId: "PROP-1", fromDate: "2026-12-05", toDate: "2026-12-05",
     });
     expect(summaries[0]?.status).toBe("not_recorded");
+  });
+});
+
+describe("manual punch sequence safeguards", () => {
+  const create = (existing: AttendancePunch[], type: "check_in" | "check_out" = "check_out", localDateTime = "2026-12-05T17:00") =>
+    createManualAttendancePunch({
+      punchId: "MANUAL-NEW", assignment, template, staff, type, localDateTime,
+      reason: "Approved attendance correction", createdAt: "2026-12-05T16:00:00.000Z",
+      existing,
+    });
+
+  it("rejects checkout when the existing check-in timestamp is malformed", () => {
+    expect(create([{
+      id: "BROKEN", propertyId: "PROP-1", departmentId: "PILOT-HK",
+      assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_in",
+      occurredAt: "not-a-date", timezone: "Africa/Cairo", source: "device_import",
+      createdAt: "2026-12-05T07:00:00.000Z",
+    }])).toBe("invalid_existing_punch_history");
+  });
+
+  it("rejects a checkout earlier than the existing check-in", () => {
+    const checkIn: AttendancePunch = {
+      id: "IN", propertyId: "PROP-1", departmentId: "PILOT-HK",
+      assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_in",
+      occurredAt: "2026-12-05T15:00:00.000Z", timezone: "Africa/Cairo",
+      source: "manual", createdAt: "2026-12-05T15:00:00.000Z",
+    };
+    expect(create([checkIn], "check_out", "2026-12-05T16:00")).toBe("check_out_before_check_in");
+  });
+
+  it("rejects a shift history that already contains an orphan checkout", () => {
+    const orphan: AttendancePunch = {
+      id: "OUT", propertyId: "PROP-1", departmentId: "PILOT-HK",
+      assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_out",
+      occurredAt: "2026-12-05T15:00:00.000Z", timezone: "Africa/Cairo",
+      source: "device_import", createdAt: "2026-12-05T15:00:00.000Z",
+    };
+    expect(create([orphan], "check_in", "2026-12-05T09:00")).toBe("invalid_existing_punch_history");
+  });
+
+  it("keeps an existing valid check-in eligible for a later checkout", () => {
+    const checkIn: AttendancePunch = {
+      id: "IN", propertyId: "PROP-1", departmentId: "PILOT-HK",
+      assignmentId: "ASG-1", employeeId: "EMP-1", type: "check_in",
+      occurredAt: "2026-12-05T07:00:00.000Z", timezone: "Africa/Cairo",
+      source: "manual", createdAt: "2026-12-05T07:00:00.000Z",
+    };
+    expect(create([checkIn])).toMatchObject({ type: "check_out", assignmentId: "ASG-1" });
   });
 });
