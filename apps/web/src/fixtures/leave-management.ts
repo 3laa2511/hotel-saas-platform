@@ -91,3 +91,18 @@ export function getAllowedLeaveRequestTransitions(status: LeaveRequestStatus): r
 export function canTransitionLeaveRequest(status: LeaveRequestStatus, next: LeaveRequestStatus): boolean {
   return transitions[status].includes(next);
 }
+
+export function getVisibleLeaveRequests(input: {
+  requests: readonly LeaveRequestPreview[];
+  workspace: "company" | "property" | "employee";
+  propertyId: string;
+  employeeId?: string;
+  manager: boolean;
+  status?: LeaveRequestStatus | "all";
+}): LeaveRequestPreview[] {
+  return input.requests.filter((item) =>
+    (input.workspace === "company" || item.propertyId === input.propertyId) &&
+    (input.manager || (!!input.employeeId && item.employeeId === input.employeeId)) &&
+    (!input.status || input.status === "all" || item.status === input.status)
+  );
+}
