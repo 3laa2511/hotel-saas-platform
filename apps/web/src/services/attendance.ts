@@ -131,7 +131,8 @@ export function getAttendanceShiftSummaries(input: {
       item.propertyId === assignment.propertyId && item.departmentId === assignment.departmentId);
     if (!template) return [];
     const events = input.punches.filter((item) => item.assignmentId === assignment.id && item.propertyId === assignment.propertyId &&
-      item.employeeId === assignment.employeeId).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+      item.employeeId === assignment.employeeId && Number.isFinite(Date.parse(item.occurredAt)) &&
+      (item.type === "check_in" || item.type === "check_out")).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
     const checkIn = events.find((item) => item.type === "check_in");
     const checkOut = events.find((item) => item.type === "check_out" && (!checkIn || item.occurredAt > checkIn.occurredAt));
     const status: AttendanceShiftSummary["status"] = checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
