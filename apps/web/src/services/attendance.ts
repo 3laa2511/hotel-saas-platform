@@ -122,7 +122,9 @@ export interface AttendanceShiftSummary {
   template: ShiftTemplate;
   checkIn?: AttendancePunch;
   checkOut?: AttendancePunch;
-  status: "not_recorded" | "checked_in" | "complete" | "missing_check_in" | "missing_check_out";
+  status: "not_recorded" | "checked_in" | "complete" | "missing_check_in" | "missing_check_out" | "sequence_issue";
+  sequenceIssue?: "checkout_without_checkin" | "checkout_before_checkin";
+  anomalousPunches?: AttendancePunch[];
   elapsedMinutes?: number;
 }
 export function getAttendanceShiftSummaries(input: {
@@ -146,10 +148,13 @@ export function getAttendanceShiftSummaries(input: {
       (item.type === "check_in" || item.type === "check_out")).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
     const checkIn = events.find((item) => item.type === "check_in");
     const checkOut = events.find((item) => item.type === "check_out" && (!checkIn || item.occurredAt > checkIn.occurredAt));
-    const status: AttendanceShiftSummary["status"] = checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
+    const orphanCheckOut = events.find((item) => item.type === "check_out" && checkIn && item.occurredAt <= checkIn.occurredAt);
+    const sequenceIssue = orphanCheckOut ? "checkout_before_checkin" as const : !checkIn && events.some((item) => item.type === "check_out") ? "checkout_without_checkin" as const : undefined;
+    const status: AttendanceShiftSummary["status"] = sequenceIssue ? "sequence_issue" : checkIn && checkOut ? "complete" : checkIn ? "checked_in" : checkOut ? "missing_check_in" : "not_recorded";
     return [{
       assignment, template, ...(checkIn ? { checkIn } : {}), ...(checkOut ? { checkOut } : {}),
-      status, ...(checkIn && checkOut ? { elapsedMinutes: Math.round((Date.parse(checkOut.occurredAt) - Date.parse(checkIn.occurredAt)) / 60_000) } : {}),
+      status, ...(sequenceIssue ? { sequenceIssue, anomalousPunches: events.filter((item) => item.type === "check_out") } : {}),
+      ...(checkIn && checkOut && !sequenceIssue ? { elapsedMinutes: Math.round((Date.parse(checkOut.occurredAt) - Date.parse(checkIn.occurredAt)) / 60_000) } : {}),
     }];
   }).sort((a, b) => a.assignment.workDate.localeCompare(b.assignment.workDate) || a.template.startTime.localeCompare(b.template.startTime));
 }
