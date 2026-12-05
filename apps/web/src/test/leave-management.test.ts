@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getAllowedLeaveRequestTransitions, hasLeaveRequestOverlap, type LeaveRequestPreview, type LeaveTypePreview } from "@/services/leave-management";
+
+const annual: LeaveTypePreview = {
+  id: "ANNUAL", name: { ar: "إجازة سنوية", en: "Annual leave" },
+  payTreatment: "unconfigured", consumesBalance: null, requiresEvidence: false, active: true,
+};
+const request = (overrides: Partial<LeaveRequestPreview> = {}): LeaveRequestPreview => ({
+  id: "LR-1", propertyId: "P-1", employeeId: "E-1", leaveTypeId: "ANNUAL",
+  startDate: "2026-12-10", endDate: "2026-12-12", calendarDays: 3,
+  reason: "Personal plans", status: "submitted", submittedAt: "2026-12-01T10:00:00.000Z",
+  ...overrides,
+});
+
+describe("leave request preview", () => {
+  it("counts inclusive calendar days without claiming working-day entitlement", () => {
+    expect(countLeaveCalendarDays("2026-12-10", "2026-12-10")).toBe(1);
+    expect(countLeaveCalendarDays("2026-12-10", "2026-12-12")).toBe(3);
+    expect(countLeaveCalendarDays("2026-12-31", "2027-01-02")).toBe(3);
+    expect(countLeaveCalendarDays("2026-02-30", "2026-03-01")).toBe(0);
+    expect(countLeaveCalendarDays("2026-12-12", "2026-12-10")).toBe(0);
+  });
+
+  it("creates a submitted request with an explicit unconfigured policy and no assumed balance", () => {
+    const result = buildLeaveRequestPreview({
+      id: "LR-2", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      startDate: "2026-12-10", endDate: "2026-12-12", reason: "Family plans",
+      existing: [], submittedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.request.status).toBe("submitted");
+      expect(result.request.calendarDays).toBe(3);
+      expect(annual.payTreatment).toBe("unconfigured");
+      expect(annual.consumesBalance).toBeNull();
+    }
+  });
+
+  it("requires supporting evidence only when the selected type policy requires it", () => {
+    const type = { ...annual, id: "SICK", requiresEvidence: true };
+    const input = { id: "LR-3", propertyId: "P-1", employeeId: "E-1", leaveType: type, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Sick leave", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
+    expect(buildLeaveRequestPreview(input)).toEqual({ ok: false, reason: "evidenceRequired" });
+    expect(buildLeaveRequestPreview({ ...input, evidenceReference: "DOC-REF-1" }).ok).toBe(true);
+  });
+
+  it("rejects invalid details, invalid dates and inactive leave types", () => {
+    const base = { id: "LR-4", propertyId: "P-1", employeeId: "E-1", leaveType: annual, startDate: "2026-12-10", endDate: "2026-12-10", reason: "Personal", existing: [], submittedAt: "2026-12-01T10:00:00.000Z" };
+    expect(buildLeaveRequestPreview({ ...base, employeeId: " " })).toEqual({ ok: false, reason: "missingDetails" });
+    expect(buildLeaveRequestPreview({ ...base, endDate: "2026-12-09" })).toEqual({ ok: false, reason: "invalidDates" });
+    expect(buildLeaveRequestPreview({ ...base, leaveType: { ...annual, active: false } })).toEqual({ ok: false, reason: "inactiveLeaveType" });
+  });
+
+  it("detects overlapping active requests for the same employee and property only", () => {
+    const existing = [request()];
+    expect(hasLeaveRequestOverlap({ employeeId: "E-1", propertyId: "P-1", startDate: "2026-12-12", endDate: "2026-12-14" }, existing)).toBe(true);
+    expect(hasLeaveRequestOverlap({ employeeId: "E-2", propertyId: "P-1", startDate: "2026-12-11", endDate: "2026-12-12" }, existing)).toBe(false);
+    expect(hasLeaveRequestOverlap({ employeeId: "E-1", propertyId: "P-2", startDate: "2026-12-11", endDate: "2026-12-12" }, existing)).toBe(false);
+    expect(hasLeaveRequestOverlap({ employeeId: "E-1", propertyId: "P-1", startDate: "2026-12-11", endDate: "2026-12-12" }, [request({ status: "rejected" })])).toBe(false);
+  });
+
+  it("prevents duplicate overlapping active requests during creation", () => {
+    const result = buildLeaveRequestPreview({
+      id: "LR-5", propertyId: "P-1", employeeId: "E-1", leaveType: annual,
+      startDate: "2026-12-11", endDate: "2026-12-13", reason: "Personal",
+      existing: [request()], submittedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result).toEqual({ ok: false, reason: "overlappingRequest" });
+  });
+
+  it("enforces an explicit request transition graph", () => {
+    expect(getAllowedLeaveRequestTransitions("submitted")).toEqual(["underReview", "approved", "rejected", "withdrawn"]);
+    expect(canTransitionLeaveRequest("submitted", "underReview")).toBe(true);
+    expect(canTransitionLeaveRequest("underReview", "approved")).toBe(true);
+    expect(canTransitionLeaveRequest("approved", "rejected")).toBe(false);
+    expect(canTransitionLeaveRequest("rejected", "approved")).toBe(false);
+  });
+});
