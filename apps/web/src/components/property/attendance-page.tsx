@@ -13,7 +13,7 @@ import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-
 import { useLeaveManagementPreview } from "@/providers/leave-management-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff } from "@/services/staff";
 import { canManageAttendancePreview } from "@/config/access";
-import { buildAttendanceCsvImportPreview, createManualAttendancePunch, getAttendancePunchableAssignments, getAttendanceShiftSummaries, parseAttendanceCsv, type AttendanceCsvImportPreviewRow, type AttendancePunchType } from "@/services/attendance";
+import { buildAttendanceCsvImportPreview, createAttendanceCorrectionProposal, createManualAttendancePunch, getAttendancePunchableAssignments, getAttendanceShiftSummaries, parseAttendanceCsv, reviewAttendanceCorrectionProposal, type AttendanceCorrectionProposal, type AttendanceCsvImportPreviewRow, type AttendancePunchType } from "@/services/attendance";
 import { getLeaveAttendanceConflicts } from "@/services/leave-management";
 
 function localDate(value: Date) {
@@ -47,7 +47,7 @@ export function AttendancePage() {
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
   const [exceptionNotes, setExceptionNotes] = useState<Record<string, string>>({});
-  const [reviewedExceptions, setReviewedExceptions] = useState<Record<string, { reviewerId: string; reviewedAt: string; note: string }>>({});
+  const [reviewedExceptions, setReviewedExceptions] = useState<Record<string, { reviewerId: string; reviewedAt: string; note: string }>>({});\n  const [correctionProposals, setCorrectionProposals] = useState<AttendanceCorrectionProposal[]>([]);\n  const [correctionSourceId, setCorrectionSourceId] = useState("");\n  const [correctionTime, setCorrectionTime] = useState(() => localDateTime(new Date()));\n  const [correctionReason, setCorrectionReason] = useState("");\n  const [correctionNotes, setCorrectionNotes] = useState<Record<string, string>>({});
   const [csvName, setCsvName] = useState("");
   const [csvRows, setCsvRows] = useState<ReturnType<typeof parseAttendanceCsv>["rows"]>([]);
   const [csvErrors, setCsvErrors] = useState<ReturnType<typeof parseAttendanceCsv>["errors"]>([]);
@@ -60,7 +60,7 @@ export function AttendancePage() {
   const visibleLeaveRequests = leaveRequests.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId));
   const leaveAttendanceConflicts = getLeaveAttendanceConflicts({ requests: visibleLeaveRequests, punches: punches.filter((item) => item.propertyId === propertyId) }).filter((item) => item.localDate >= range.from && item.localDate <= range.to);
   const punchableAssignments = getAttendancePunchableAssignments({ assignments: visibleAssignments, punches, propertyId, type: punchType });
-  const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);
+  const selectedAssignment = visibleAssignments.find((item) => item.id === assignmentId);\n  const correctionSource = punches.find((item) => item.id === correctionSourceId && item.propertyId === propertyId);
   const statusLabel = (status: string) => ({
     not_recorded: ar ? "لم يسجل حضور" : "Not recorded",
     checked_in: ar ? "تم تسجيل الحضور" : "Checked in",
@@ -135,6 +135,22 @@ export function AttendancePage() {
       <label className="text-xs"><span className="mb-1 block font-medium">{ar ? "السبب (إلزامي)" : "Reason (required)"}</span><Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "سبب التسجيل اليدوي" : "Why is this manual?"} /></label>
     </div><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{ar ? "المنطقة الزمنية:" : "Timezone:"} {selectedAssignment ? templates.find((item) => item.id === selectedAssignment.templateId)?.timezone : property?.timeZone ?? "—"}</p><Button size="sm" onClick={submitPunch} disabled={!assignmentId || !reason.trim()}><Check className="me-1 size-4" />{ar ? "حفظ الحدث" : "Save punch"}</Button></div>{notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}</section>}
 
+    {manager && summaries.some((item) => item.status === "sequence_issue") && <section className="panel space-y-3 border-primary/30 p-4">
+      <div><h2 className="font-semibold">{ar ? "طلبات تصحيح البصمة ومراجعة HR" : "Attendance correction requests and HR review"}</h2><p className="text-xs text-muted-foreground">{ar ? "كل تصحيح مقترح سجل منفصل؛ البصمة الأصلية لا تتغير، ولا توجد آثار رواتب." : "Each correction is a separate proposal; the original punch is never changed and no payroll effects are triggered."}</p></div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="text-xs">{ar ? "البصمة الأصلية" : "Original punch"}<select className="mt-1 h-10 w-full rounded-lg border bg-background px-2" value={correctionSourceId} onChange={(e) => { setCorrectionSourceId(e.target.value); const p = punches.find((x) => x.id === e.target.value); if (p) setCorrectionTime(localDateTime(new Date(p.occurredAt))); }}><option value="">{ar ? "اختر حدثًا" : "Select event"}</option>{summaries.filter((x) => x.status === "sequence_issue").flatMap((x) => x.anomalousPunches ?? []).map((p) => <option key={p.id} value={p.id}>{employeeLabel(p.employeeId)} · {p.type} · {p.id}</option>)}</select></label>
+        <label className="text-xs">{ar ? "الوقت المقترح بتوقيت الفندق" : "Proposed property-local time"}<Input className="mt-1" type="datetime-local" value={correctionTime} onChange={(e) => setCorrectionTime(e.target.value)} /></label>
+        <label className="text-xs">{ar ? "سبب التصحيح" : "Correction reason"}<Input className="mt-1" value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} /></label>
+      </div>
+      <Button size="sm" disabled={!correctionSource || !correctionReason.trim() || !activeEmployeeId} onClick={() => {
+        const result = createAttendanceCorrectionProposal({ id: "CORR-" + Date.now(), sourcePunch: correctionSource, proposedLocalDateTime: correctionTime, proposedType: correctionSource.type, reason: correctionReason, requestedBy: activeEmployeeId ?? "", requestedAt: new Date().toISOString(), existing: correctionProposals });
+        if (typeof result === "string") { setNotice(ar ? "تعذر إنشاء طلب التصحيح: " + result : "Correction request failed: " + result); return; }
+        setCorrectionProposals((items) => [result, ...items]); setCorrectionReason(""); setNotice(ar ? "تم إنشاء طلب منفصل للمراجعة." : "Separate correction request created for review.");
+      }}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>
+      {correctionProposals.map((proposal) => <article key={proposal.id} className="space-y-2 rounded-lg border p-3 text-xs"><div className="flex flex-wrap justify-between gap-2"><strong>{proposal.id} · {proposal.sourcePunch.id}</strong><Badge variant={proposal.status === "approved" ? "default" : proposal.status === "rejected" ? "destructive" : "secondary"}>{proposal.status}</Badge></div><p>{ar ? "الأصل:" : "Original:"} {proposal.sourcePunch.occurredAt} · {ar ? "المقترح:" : "Proposed:"} {proposal.proposedOccurredAt} · {proposal.reason}</p>
+        {proposal.status === "pending" ? <div className="flex flex-wrap gap-2"><Input className="min-w-40 flex-1" placeholder={ar ? "ملاحظة المراجع مطلوبة" : "Required reviewer note"} value={correctionNotes[proposal.id] ?? ""} onChange={(e) => setCorrectionNotes((v) => ({ ...v, [proposal.id]: e.target.value }))} /><Button size="sm" disabled={!activeEmployeeId || activeEmployeeId === proposal.requestedBy || !correctionNotes[proposal.id]?.trim()} onClick={() => { const next = reviewAttendanceCorrectionProposal({ proposal, decision: "approved", reviewerId: activeEmployeeId ?? "", reviewedAt: new Date().toISOString(), reviewNote: correctionNotes[proposal.id] ?? "", reviewerAuthorized: manager }); if (typeof next === "string") { setNotice(next); return; } setCorrectionProposals((items) => items.map((item) => item.id === proposal.id ? next : item)); }}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" disabled={!activeEmployeeId || activeEmployeeId === proposal.requestedBy || !correctionNotes[proposal.id]?.trim()} onClick={() => { const next = reviewAttendanceCorrectionProposal({ proposal, decision: "rejected", reviewerId: activeEmployeeId ?? "", reviewedAt: new Date().toISOString(), reviewNote: correctionNotes[proposal.id] ?? "", reviewerAuthorized: manager }); if (typeof next === "string") { setNotice(next); return; } setCorrectionProposals((items) => items.map((item) => item.id === proposal.id ? next : item)); }}>{ar ? "رفض" : "Reject"}</Button></div> : <p>{ar ? "مراجع الطلب:" : "Reviewer:"} {proposal.reviewedBy} · {proposal.reviewNote}</p>}</article>)}
+      <p className="text-xs text-muted-foreground">{ar ? "حالة الطلبات مؤقتة في ذاكرة الصفحة فقط، وليست سجل تدقيق دائمًا أو اعتمادًا خادميًا." : "Request state is temporary page memory, not a durable audit log or server-side approval."}</p>
+    </section>}
     {manager && <section className="panel space-y-3 p-4">
       <div><h2 className="font-semibold">{ar ? "استيراد الحضور من CSV" : "Import attendance from CSV"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "استخدم القالب القياسي. يجب تحديد رقم الموظف والوردية بدقة؛ لا يتم تخمين الورديات." : "Use the standard template. Employee and shift IDs must match exactly; shifts are never guessed."}</p></div>
       <div className="flex flex-wrap gap-2">
