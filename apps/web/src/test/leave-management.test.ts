@@ -96,9 +96,9 @@ describe("leave and shift coordination preview", () => {
       assignments: [assignment, { ...assignment, id: "A-DRAFT", status: "draft" }, { ...assignment, id: "A-OTHER", employeeId: "E-2" }, { ...assignment, id: "A-OTHER-PROPERTY", propertyId: "P-2" }],
       templates: [template],
     });
-    expect(conflicts).toHaveLength(3);
-    expect(conflicts.map((item) => item.leaveStatus)).toEqual(["pending", "pending", "approved"]);
-    expect(conflicts.map((item) => item.assignmentStatus)).toEqual(["published", "draft", "published"]);
+    expect(conflicts).toHaveLength(4);
+    expect(conflicts.map((item) => item.leaveStatus)).toEqual(["pending", "pending", "approved", "approved"]);
+    expect(conflicts.map((item) => item.assignmentStatus)).toEqual(["published", "draft", "published", "draft"]);
     expect(conflicts[0]).toMatchObject({ requestId: "LR-1", assignmentId: "A-1", workDate: "2026-12-11", shiftStart: "09:00", shiftEnd: "17:00" });
   });
   it("flags an approved leave conflict against a draft before publication and ignores cancelled shifts", () => {
