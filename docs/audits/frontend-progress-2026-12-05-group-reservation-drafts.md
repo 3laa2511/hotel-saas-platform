@@ -50,3 +50,16 @@ Implementation commit: `1bd389bf7dc92a1ed5a1943fb51098753fe94402`.
 The group-draft domain validator now rejects mixed payer scopes within one group. For group-level responsibility, it requires a non-empty group payer name and contact, and every room must reference the same payer ID, name and contact. This closes a gap where a caller could mark the group as single-payer while passing inconsistent room-level payer metadata. Unit tests cover consistent group payer data, missing group payer details, conflicting payer IDs and mixed room/group scopes.
 
 Implementation commits: `a02752a993dca2712ec920f750a863adebc9a7cb` and `e5c29410fb5880bccf673de4fc1313087ed6b916`.
+
+
+## Reopen saved drafts for editing
+
+Each in-session saved card now retains the validated source draft in addition to its read-only review summary. Reception can reopen a compatible draft into the builder, restoring group/contact details, payer scope, room types, guest names and profile references, room-level payer selection, and rate-plan selections. Reopening does not silently overwrite or delete the saved snapshot; it returns the source to the editable form, where current allocation and rate validation must be reviewed again before another save.
+
+The reopen action is disabled when the active property, stay dates or currency differ from the saved draft context. This avoids loading a draft into an unrelated property/date/monetary context. The original saved item remains available until explicitly deleted.
+
+Implementation commit: `a4433daff004fab8ecaba4271c5ab9ad941bba41`.
+
+This remains session-memory functionality: refresh, sign-out or another staff session loses the draft. It does not create live room reservations, holds, folios, charges, deposits or payments. No backend or database behavior was added.
+
+Validation for this change is tracked by CI run `47460628352`.
