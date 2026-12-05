@@ -78,8 +78,9 @@ export function buildLeaveRequestPreview(input: {
   evidenceReference?: string;
   existing: readonly LeaveRequestPreview[];
   submittedAt: string;
-}): { ok: true; request: LeaveRequestPreview } | { ok: false; reason: LeaveRequestValidationError } {
-  if (!input.id.trim() || !input.propertyId.trim() || !input.employeeId.trim() || !input.actorEmployeeId.trim() || !input.leaveType || !input.reason.trim()) {
+}): { ok: true; request: LeaveRequestPreview } | { ok: false; reason: LeaveRequestValidationError | LeaveRequestActorError } {
+  if (!input.actorEmployeeId.trim()) return { ok: false, reason: "actorRequired" };
+  if (!input.id.trim() || !input.propertyId.trim() || !input.employeeId.trim() || !input.leaveType || !input.reason.trim()) {
     return { ok: false, reason: "missingDetails" };
   }
   const calendarDays = countLeaveCalendarDays(input.startDate, input.endDate);
