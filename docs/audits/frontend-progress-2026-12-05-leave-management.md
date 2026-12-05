@@ -57,3 +57,11 @@ Provider evidence: `apps/web/src/providers/leave-management-preview-provider.tsx
 - New leave type creation also records its creator and initial values. Creation is blocked when no active employee identity is available.
 - These records remain volatile browser-preview state. They are not tamper-proof, durable, server-authoritative audit records and do not constitute an approved policy version.
 - Changing a pay-treatment or balance-consumption preview flag has no payroll, accrual, entitlement or balance side effect. Effective dates, policy approvals, historical request snapshots and backend authorization remain outstanding.
+
+
+## Leave management access boundary review
+
+- Manager visibility is now role-and-workspace scoped in the frontend preview: company owner, head-office admin and HR manager can manage from company workspace; property manager and operations director can manage only from property workspace.
+- Employee self-service is allowed only for the employee role in employee workspace; a manager role cannot use the employee workspace to bypass its own scope.
+- Company-wide access for operations directors is intentionally not granted because group membership filtering is not yet implemented. The preview does not treat a company workspace as proof of group authorization.
+- This is still a client-side preview boundary. Server-side authorization, account-derived role assignments, group/property membership checks and database row-level security must be implemented before production use.
