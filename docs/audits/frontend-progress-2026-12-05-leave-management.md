@@ -1,0 +1,41 @@
+# Frontend progress — Leave & Absence Management
+
+- Date: 2026-12-05
+- Repository: `3laa2511/hotel-saas-platform`
+- Branch: `feat/mvp-foundation`
+- Decision coverage: Decision 0010 (partial frontend preview)
+- Scope: frontend and pure preview-domain logic only
+
+## Delivered
+
+- New `/leave-management` workspace, localized Arabic/English and direction-aware through the existing application shell.
+- Employee self-service request form and request withdrawal for the employee's own submitted request.
+- HR/company/property manager preview workflow for employee selection, review, approval and rejection.
+- Configurable sample leave types with active/inactive state, evidence-reference requirement and explicitly unconfigured pay treatment by default.
+- Inclusive calendar-day estimate, strict date validation, employee/property-scoped overlap detection and explicit request transition graph.
+- Reviewer comments required for approval/rejection.
+- Privacy-aware reason display: only the HR Manager preview role sees request reasons in the manager queue; other managers see limited request details.
+- Entry points from People & Access and the employee My Work workspace.
+
+## Decision 0010 safeguards
+
+- No statutory entitlement, accrual, carry-forward, negative balance or payout rule is assumed.
+- No leave balance is created, debited or adjusted. A balance ledger and policy versioning remain backend/policy work.
+- Calendar days are explicitly not working days; working-day/hour calculations require an approved property calendar and effective-dated shift policy.
+- A supporting document field accepts a reference only; no sensitive document upload or storage is implemented.
+- Approved leave does not create attendance punches, change shifts or post payroll deductions.
+- Conflicts are surfaced and do not automatically reject a request.
+- Local preview state is volatile and not shared across users/sessions; backend authorization, audit history, attachment protection and durable workflow remain unimplemented.
+
+## Evidence
+
+- `apps/web/src/routes/leave-management.tsx`
+- `apps/web/src/fixtures/leave-management.ts`
+- `apps/web/src/services/leave-management.ts`
+- `apps/web/src/test/leave-management.test.ts`
+- Entry point: `apps/web/src/routes/people-access.tsx`
+- Employee shortcut: `apps/web/src/routes/my-work.tsx`
+
+## Validation
+
+CI run is triggered by the implementation commits and is tracked on the branch. This audit must not be treated as a live HR/payroll implementation or a completed Decision 0010.
