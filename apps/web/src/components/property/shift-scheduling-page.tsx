@@ -12,8 +12,10 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { useShiftSchedulingPreview } from "@/providers/shift-scheduling-preview-provider";
+import { useLeaveManagementPreview } from "@/providers/leave-management-preview-provider";
 import { STAFF_DEPARTMENTS, getActivePropertyStaff, type StaffDepartmentId } from "@/services/staff";
 import { authorizeShiftScheduleManager, cancelShiftAssignment, createShiftPublicationAuditEvents, createShiftSwapAuditEvent, createShiftSwapRequest, getEmployeePublishedShifts, respondToShiftSwapRequest, reviewShiftSwapRequest, updateShiftAssignment, validateShiftAssignment, validateShiftTemplate, type ShiftAssignment, type ShiftTemplate } from "@/services/shift-scheduling";
+import { getLeaveShiftConflicts } from "@/services/leave-management";
 
 const managerRoles = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "hrManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager"];
 function dateKey(date: Date) {
@@ -34,6 +36,7 @@ export function ShiftSchedulingPage() {
   const { workspace, previewRole, propertyId, property, canAccess } = useWorkspace();
   const { staff: staffRegistry, activeEmployeeId } = useStaffWorkPreview();
   const { templates, assignments, setTemplates, setAssignments, history, setHistory, swapRequests, setSwapRequests, swapHistory, setSwapHistory } = useShiftSchedulingPreview();
+  const { requests: leaveRequests } = useLeaveManagementPreview();
   const ar = locale === "ar";
   const manager = managerRoles.includes(previewRole) && workspace !== "employee";
   const allowed = canAccess("scheduling") && ["company", "property", "employee"].includes(workspace);
@@ -73,6 +76,8 @@ export function ShiftSchedulingPage() {
   const targetSwapAssignments = assignments.filter((item) => item.employeeId === swapTargetEmployeeId && item.propertyId === propertyId && item.status === "published" && item.departmentId === ownSwapAssignments.find((row) => row.id === swapOwnAssignmentId)?.departmentId);
   const incomingSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.targetEmployeeId === currentEmployeeId && item.status === "pending_target");
   const managerSwapRequests = swapRequests.filter((item) => item.propertyId === propertyId && item.status === "pending_manager");
+  const relevantLeaveRequests = leaveRequests.filter((item) => item.propertyId === propertyId && (!personal || item.employeeId === currentEmployeeId));
+  const weekLeaveConflicts = getLeaveShiftConflicts({ requests: relevantLeaveRequests, assignments: assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate)), templates });
   const filteredAssignments = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) &&
     (departmentId === "all" || item.departmentId === departmentId) &&
     (!personal || (item.employeeId === currentEmployeeId && item.status === "published")));
@@ -140,6 +145,11 @@ export function ShiftSchedulingPage() {
     if (!requireScheduleManager()) return;
     const weekDrafts = assignments.filter((item) => item.propertyId === propertyId && days.includes(item.workDate) && item.status === "draft");
     if (weekDrafts.length === 0) { setNotice(ar ? "لا توجد ورديات مسودة للنشر هذا الأسبوع." : "There are no draft shifts to publish this week."); return; }
+    const approvedLeaveConflicts = getLeaveShiftConflicts({ requests: relevantLeaveRequests.filter((item) => item.status === "approved"), assignments: weekDrafts, templates });
+    if (approvedLeaveConflicts.length > 0) {
+      setNotice(ar ? `تعذر نشر الجدول: توجد ${approvedLeaveConflicts.length} وردية مسودة تتعارض مع إجازات معتمدة. عدّل التعيينات أو راجع الإجازات أولًا.` : `Schedule not published: ${approvedLeaveConflicts.length} draft shift(s) conflict with approved leave. Adjust assignments or review the leave records first.`);
+      return;
+    }
     const publishedAt = new Date().toISOString();
     const publishEvents = createShiftPublicationAuditEvents({
       assignments: weekDrafts, ...(activeEmployeeId ? { actorEmployeeId: activeEmployeeId } : {}),
@@ -247,6 +257,7 @@ export function ShiftSchedulingPage() {
   return <main className="space-y-5">
     <PageHeader crumb={ar ? "الموارد البشرية" : "Human resources"} title={ar ? "جدولة الورديات" : "Shift scheduling"} subtitle={ar ? "أنشئ قوالب مرنة، وزّع الموظفين، راجع التعارضات، ثم انشر الجدول الأسبوعي." : "Create flexible shift templates, assign eligible staff, review conflicts, then publish the weekly schedule."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "الجدول الحالي محفوظ داخل حالة الواجهة فقط. لا توجد دعوات أو إشعارات أو حضور فعلي أو تخزين دائم. النشر هنا معاينة مرئية للموظفين وليس اعتمادًا خادميًا." : "Schedules currently live in shared in-memory UI state only. There is no delivery, attendance capture or durable storage. Publishing updates the preview for employees; it is not server-side approval."}</div>
+    {weekLeaveConflicts.length > 0 && <section className="panel space-y-3 border-amber-500/40 p-4"><div><h2 className="font-semibold">{ar ? "تعارضات الإجازات هذا الأسبوع" : "Leave conflicts this week"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تُعرض التعارضات مع المسودات والورديات المنشورة. نشر وردية تتعارض مع إجازة معتمدة ممنوع في هذه المعاينة." : "Conflicts include draft and published shifts. Publishing a shift that conflicts with approved leave is blocked in this preview."}</p></div><div className="space-y-2">{weekLeaveConflicts.map((item) => <div key={`${item.requestId}-${item.assignmentId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-xs"><div><p className="font-medium">{personal ? (ar ? "وردية مرتبطة بطلبك" : "Your shift") : employeeLabel(item.employeeId)} · {item.workDate}</p><p className="mt-1 text-muted-foreground">{item.shiftStart}–{item.shiftEnd} · {item.assignmentStatus === "draft" ? (ar ? "مسودة" : "Draft") : (ar ? "منشورة" : "Published")}</p></div><Badge variant={item.leaveStatus === "approved" ? "destructive" : "outline"}>{item.leaveStatus === "approved" ? (ar ? "إجازة معتمدة" : "Approved leave") : (ar ? "طلب إجازة قيد المراجعة" : "Pending leave request")}</Badge></div>)}</div></section>}
     <section className="panel space-y-3 p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-sm font-semibold">{ar ? property?.name.ar : property?.name.en}</p><p className="text-xs text-muted-foreground">{ar ? "أسبوع العمل" : "Work week"} · {days[0]} — {days[6]}</p></div>
