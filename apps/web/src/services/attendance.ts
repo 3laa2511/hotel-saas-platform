@@ -292,3 +292,71 @@ export function getAttendancePunchableAssignments(input: {
     return input.type === "check_in" || events.some((punch) => punch.type === "check_in");
   });
 }
+
+
+export type AttendanceCorrectionStatus = "pending" | "approved" | "rejected";
+export interface AttendanceCorrectionProposal {
+  id: string;
+  sourcePunch: AttendancePunch;
+  proposedOccurredAt: string;
+  proposedType: AttendancePunchType;
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: AttendanceCorrectionStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+export type AttendanceCorrectionError =
+  | "correction_reason_required" | "correction_actor_required" | "correction_timestamp_invalid"
+  | "correction_source_not_found" | "correction_already_pending" | "correction_already_approved"
+  | "correction_not_pending" | "correction_self_approval" | "correction_review_note_required"
+  | "correction_reviewer_required";
+
+/** Creates a separate proposal; the original attendance punch is never mutated. */
+export function createAttendanceCorrectionProposal(input: {
+  id: string;
+  sourcePunch: AttendancePunch | undefined;
+  proposedLocalDateTime: string;
+  proposedType: AttendancePunchType;
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  existing: readonly AttendanceCorrectionProposal[];
+}): AttendanceCorrectionProposal | AttendanceCorrectionError {
+  if (!input.sourcePunch) return "correction_source_not_found";
+  if (!input.requestedBy.trim()) return "correction_actor_required";
+  if (!input.reason.trim()) return "correction_reason_required";
+  if (!Number.isFinite(Date.parse(input.requestedAt))) return "correction_timestamp_invalid";
+  const converted = localDateTimeToInstant(input.proposedLocalDateTime, input.sourcePunch.timezone);
+  if (converted === "invalid_local_datetime" || converted === "invalid_timezone" || converted === "ambiguous_local_time") return "correction_timestamp_invalid";
+  if (input.existing.some((item) => item.sourcePunch.id === input.sourcePunch!.id && item.status === "pending")) return "correction_already_pending";
+  if (input.existing.some((item) => item.sourcePunch.id === input.sourcePunch!.id && item.status === "approved")) return "correction_already_approved";
+  return {
+    id: input.id, sourcePunch: input.sourcePunch, proposedOccurredAt: converted,
+    proposedType: input.proposedType, reason: input.reason.trim(), requestedBy: input.requestedBy.trim(),
+    requestedAt: input.requestedAt, status: "pending",
+  };
+}
+
+/** A second reviewer is required; review changes proposal status only, never the source punch. */
+export function reviewAttendanceCorrectionProposal(input: {
+  proposal: AttendanceCorrectionProposal;
+  decision: "approved" | "rejected";
+  reviewerId: string;
+  reviewedAt: string;
+  reviewNote: string;
+  reviewerAuthorized: boolean;
+}): AttendanceCorrectionProposal | AttendanceCorrectionError {
+  if (input.proposal.status !== "pending") return "correction_not_pending";
+  if (!input.reviewerAuthorized) return "correction_reviewer_required";
+  if (!input.reviewerId.trim()) return "correction_reviewer_required";
+  if (input.reviewerId === input.proposal.requestedBy) return "correction_self_approval";
+  if (!input.reviewNote.trim()) return "correction_review_note_required";
+  if (!Number.isFinite(Date.parse(input.reviewedAt))) return "correction_timestamp_invalid";
+  return {
+    ...input.proposal, status: input.decision, reviewedBy: input.reviewerId.trim(),
+    reviewedAt: input.reviewedAt, reviewNote: input.reviewNote.trim(),
+  };
+}
