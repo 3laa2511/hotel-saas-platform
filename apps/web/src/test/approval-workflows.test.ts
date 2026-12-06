@@ -64,7 +64,8 @@ describe("configurable approval workflow preview", () => {
   });
   it("separates approval from execution and preserves execution audit", () => {
     let request = submitted();
-    for (const [actorId, role] of [["EMP-MANAGER", "propertyManager"], ["EMP-FINANCE", "financeManager"]]) {
+    const reviewers: Array<[string, string]> = [["EMP-MANAGER", "propertyManager"], ["EMP-FINANCE", "financeManager"]];
+    for (const [actorId, role] of reviewers) {
       const next = decideApprovalRequest({ request, policy, actorId, actorRoles: [role], decision: "approved", reason: "Reviewed", occurredAt: "2026-12-06T08:10:00Z", expectedMaterialVersion: 1 });
       if (typeof next !== "object") throw new Error(next);
       request = next;
