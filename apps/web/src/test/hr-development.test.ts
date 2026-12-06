@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  createHrDevelopmentFixture, createWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
+  createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
+  createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
+  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments,
+} from "@/services/hr-development";
+
+const at = "2026-12-06T10:00:00.000Z";
+const req = { id:"REQ-1", role:"Receptionist", departmentId:"FRONT", propertyId:"P1", positions:1, reason:"Approved staffing need", employmentType:"full_time", desiredStartDate:"2027-01-01", status:"draft" as const, requestedBy:"MGR-1" };
+function hiringState() {
+  let s=createHrDevelopmentFixture();
+  const created=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof created==="string") throw new Error(created); s=created;
+  s={...s,requisitions:s.requisitions.map(x=>({...x,status:"submitted" as const}))};
+  const approved=decideWorkforceRequisition(s,"REQ-1",true,"HR-1","Headcount checked",at); if(typeof approved==="string") throw new Error(approved);
+  const posted=publishVacancy(approved,{id:"VAC-1",requisitionId:"REQ-1",title:"Receptionist",visibility:"external",status:"open",headcount:1},"HR-1",at); if(typeof posted==="string") throw new Error(posted);
+  const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
+  return candidate;
+}
+describe("recruitment governance",()=>{
+  it("requires independent requisition approval and accepted offer before hire",()=>{
+    let s=createHrDevelopmentFixture(); const made=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof made==="string") throw new Error(made); s={...made,requisitions:made.requisitions.map(x=>({...x,status:"submitted" as const}))};
+    expect(decideWorkforceRequisition(s,"REQ-1",true,"MGR-1","same person",at)).toBe("independent_approval_required");
+    let state=hiringState(); for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(state,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); state=next;}
+    expect(moveCandidateStage(state,"CAN-1","hired","HR-1","hire",at)).toBe("offer_not_accepted");
+    const draft=createEmploymentOffer(state,{id:"OFF-1",candidateId:"CAN-1",role:"Receptionist",employmentType:"full_time",startDate:"2027-01-01",status:"draft"},"HR-1",at); if(typeof draft==="string") throw new Error(draft);
+    const pending={...draft,offers:draft.offers.map(x=>({...x,status:"pending_approval" as const}))};
+    const approved=decideEmploymentOffer(pending,"OFF-1","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
+    const accepted=decideEmploymentOffer(approved,"OFF-1","accept","candidate-session",at); if(typeof accepted==="string") throw new Error(accepted);
+    expect(moveCandidateStage(accepted,"CAN-1","hired","HR-1","accepted offer",at)).not.toBe("offer_not_accepted");
+  });
+});
+describe("performance review lifecycle",()=>{
+  it("uses versioned configurable qualitative criteria and preserves employee disagreement",()=>{
+    let s=createHrDevelopmentFixture(); const templ=createReviewTemplate(s,{id:"TPL-1",name:"Front desk",version:1,roleFamily:"front_desk",active:true,criteria:[{id:"C1",label:"Guest care",kind:"qualitative",description:"Evidence-based service quality"}]}); if(typeof templ==="string") throw new Error(templ); s=templ;
+    const review=createPerformanceReview(s,{id:"REV-1",employeeId:"EMP-1",templateId:"TPL-1",templateVersion:1,periodStart:"2026-10-01",periodEnd:"2026-12-31",status:"planned",history:[]},"HR-1",at); if(typeof review==="string") throw new Error(review); s=review;
+    for(const status of ["self_assessment","manager_assessment","discussion","pending_approval","published"] as const){const next=advancePerformanceReview(s,"REV-1",status,"HR-1",at,status==="manager_assessment"?{selfAssessment:"Employee view"}:status==="pending_approval"?{managerAssessment:"Evidence and feedback"}:status==="published"?{finalSummary:"Final summary"}:{}); if(typeof next==="string") throw new Error(next); s=next;}
+    const ack=acknowledgePerformanceReview(s,"REV-1","EMP-1","I disagree with one point",at); if(typeof ack==="string") throw new Error(ack);
+    expect(ack.reviews[0]).toMatchObject({status:"published",employeeResponse:"I disagree with one point",acknowledgedAt:at});
+    expect(advancePerformanceReview(ack,"REV-1","closed","HR-1",at)).not.toBe("review_not_editable");
+  });
+});
+describe("learning and training",()=>{
+  it("tracks enrolment, attendance and evidence-based completion",()=>{
+    let s=createHrDevelopmentFixture(); const p=createTrainingProgramme(s,{id:"TR-1",title:"Fire safety",format:"in_person",mandatory:true,completionRule:"practical_signoff",active:true}); if(typeof p==="string") throw new Error(p); s=p;
+    const session=scheduleTrainingSession(s,{id:"SES-1",programmeId:"TR-1",startsAt:at,endsAt:"2026-12-06T11:00:00.000Z",capacity:1,trainer:"Trainer",enrolments:[]},"HR-1",at); if(typeof session==="string") throw new Error(session); s=session;
+    const enrolled=enrolEmployee(s,"SES-1","EMP-1","HR-1",at); if(typeof enrolled==="string") throw new Error(enrolled); s=enrolled;
+    expect(recordTrainingOutcome(s,"SES-1","EMP-1","completed","EMP-1",at,"Practical task")).toBe("completion_evidence_required");
+    const attended=recordTrainingOutcome(s,"SES-1","EMP-1","attended","TRAINER-1",at); if(typeof attended==="string") throw new Error(attended); s=attended;
+    const completed=recordTrainingOutcome(s,"SES-1","EMP-1","completed","TRAINER-1",at,"Practical sign-off"); if(typeof completed==="string") throw new Error(completed);
+    expect(completed.sessions[0].enrolments[0]).toMatchObject({status:"completed",signedOffBy:"TRAINER-1"});
+  });
+});
+describe("document metadata and version history",()=>{
+  it("adds immutable versions, reports expiry and requires a reason to archive",()=>{
+    let s=createHrDevelopmentFixture(); const doc=registerDevelopmentDocument(s,{id:"DOC-1",title:"Safety licence",category:"licence",scope:"property",scopeRef:"P1",classification:"restricted",ownerId:"MGR-1",issuedAt:"2026-01-01",expiresAt:"2027-01-01",status:"current",versions:[{version:1,fileName:"licence.pdf",integrityHash:"sha256:abc",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Initial upload"}]},"HR-1",at); if(typeof doc==="string") throw new Error(doc); s=doc;
+    expect(listExpiringDocuments(s,"2026-12-01","2027-01-31")).toHaveLength(1);
+    expect(addDocumentVersion(s,"DOC-1",{version:3,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Update"},"HR-1",at)).toBe("document_version_invalid");
+    const version=addDocumentVersion(s,"DOC-1",{version:2,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Renewed licence"},"HR-1",at); if(typeof version==="string") throw new Error(version); s=version;
+    expect(s.documents[0].versions).toHaveLength(2);
+    expect(changeDocumentStatus(s,"DOC-1","archived","HR-1","",at)).toBe("document_reason_required");
+    const archived=changeDocumentStatus(s,"DOC-1","archived","HR-1","Superseded by new policy",at); if(typeof archived==="string") throw new Error(archived);
+    expect(archived.documents[0].status).toBe("archived");
+  });
+});
