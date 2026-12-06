@@ -225,6 +225,7 @@ function StayOperationsPage() {
     setError("");
     setAvailableSelection([]);
     if (!guestName.trim() || !phone.trim() || !arrival || !departure || !payerName.trim()) { setError(ar ? "أكمل بيانات النزيل والتواصل والدافع والتواريخ." : "Complete guest, contact, payer and stay dates."); return; }
+    if (arrival < businessDate) { setError(ar ? "لا يمكن إنشاء حجز جديد بتاريخ وصول سابق لتاريخ تشغيل الفندق الحالي." : "A new reservation cannot start before the current property business date."); return; }
     if (Number(roomCount) !== 1) { setError(ar ? "التسعير الحالي يحفظ عرض سعر واحدًا لكل حجز. أنشئ حجزًا مستقلًا لكل غرفة حتى ندعم توزيع النزلاء وخطط الأسعار لكل غرفة داخل الحجز الجماعي." : "This booking flow captures one room quote per reservation. Create a separate reservation per room until per-room guest and rate-plan allocation is supported for group bookings."); return; }
     if (!selectedRatePlan || !rateSnapshotPreview) { setError(ar ? "اختر خطة أسعار منشورة وصالحة لكل فترة الإقامة وبعملة الفندق، وتأكد أن التسعير مكتمل." : "Select a published rate plan valid for the full stay and property's currency, with a complete quote."); return; }
     const rooms = newAvailable;
@@ -299,6 +300,7 @@ function StayOperationsPage() {
       setError("");
       return;
     }
+    if (arrival < businessDate) { setError(ar ? "لا يمكن إنشاء حجز جديد بتاريخ وصول سابق لتاريخ تشغيل الفندق الحالي." : "A new reservation cannot start before the current property business date."); return; }
     const resolvedPayerName = payerKind === "guest" ? guestName.trim() : payerName.trim();
     if (guestProfileId && !propertyGuestProfiles.some((profile) => profile.id === guestProfileId)) {
       setGuestProfileId(""); setError(ar ? "ملف النزيل المختار لا يتبع العقار الحالي؛ اختر ملفًا آخر أو أدخل البيانات يدويًا." : "The selected guest profile does not belong to the active property; choose another profile or enter the guest manually."); return;
