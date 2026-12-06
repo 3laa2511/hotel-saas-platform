@@ -4,7 +4,7 @@ import {
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
-  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments, submitEmploymentOffer, createImprovementPlan, updateImprovementPlan, submitReviewAppeal, decideReviewAppeal, createEmployeeDevelopmentPlan, issueLearningCertificate,
+  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments, submitEmploymentOffer, createImprovementPlan, updateImprovementPlan, submitReviewAppeal, decideReviewAppeal, createEmployeeDevelopmentPlan, issueLearningCertificate, scheduleRecruitmentInterview, submitInterviewFeedback, completeRecruitmentInterview,
 } from "@/services/hr-development";
 
 const at = "2026-12-06T10:00:00.000Z";
@@ -94,5 +94,20 @@ describe("employee development plans and certificates",()=>{
     expect(s.certificates[0]?.employeeId).toBe("EMP-C");
     const plan=createEmployeeDevelopmentPlan(s,{id:"DEV-1",employeeId:"EMP-C",title:"Front desk development",ownerId:"MGR-1",targetDate:"2027-02-01",status:"draft",actions:[{id:"ACT-1",description:"Shadow senior receptionist",dueDate:"2027-01-10",status:"open"}]},"HR-1",at);
     expect(typeof plan).not.toBe("string");
+  });
+});
+
+describe("recruitment interview panels",()=>{
+  it("requires panel feedback from every assigned interviewer and does not auto-select a candidate",()=>{
+    let s=hiringState();
+    for(const stage of ["screening","shortlisted","interview"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","Candidate progressed",at); if(typeof next==="string") throw new Error(next); s=next;}
+    const scheduled=scheduleRecruitmentInterview(s,{id:"INT-1",candidateId:"CAN-1",scheduledAt:"2026-12-07T10:00:00.000Z",durationMinutes:45,panelMemberIds:["HR-1","MGR-1"],status:"scheduled",feedback:[]},"HR-1",at); if(typeof scheduled==="string") throw new Error(scheduled); s=scheduled;
+    expect(completeRecruitmentInterview(s,"INT-1","HR-1",at)).toBe("invalid_transition");
+    const first=submitInterviewFeedback(s,"INT-1","HR-1",{interviewerId:"HR-1",submittedAt:at,strengths:"Strong guest communication",concerns:"Limited night shift experience",recommendation:"proceed"},at); if(typeof first==="string") throw new Error(first); s=first;
+    expect(submitInterviewFeedback(s,"INT-1","HR-1",{interviewerId:"HR-1",submittedAt:at,strengths:"duplicate",concerns:"duplicate",recommendation:"hold"},at)).toBe("invalid_transition");
+    const second=submitInterviewFeedback(s,"INT-1","MGR-1",{interviewerId:"MGR-1",submittedAt:at,strengths:"Good problem solving",concerns:"Needs system training",recommendation:"hold"},at); if(typeof second==="string") throw new Error(second); s=second;
+    const completed=completeRecruitmentInterview(s,"INT-1","HR-1",at); if(typeof completed==="string") throw new Error(completed);
+    expect(completed.interviews[0]?.status).toBe("completed");
+    expect(completed.candidates[0]?.stage).toBe("interview");
   });
 });
