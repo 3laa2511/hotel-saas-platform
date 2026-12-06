@@ -18,15 +18,19 @@ export interface PerformanceReview { id: string; employeeId: string; templateId:
 export interface TrainingProgramme { id: string; title: string; format: "in_person" | "online" | "self_paced" | "on_the_job" | "workshop"; mandatory: boolean; completionRule: "attendance" | "assessment" | "practical_signoff"; active: boolean }
 export interface TrainingSession { id: string; programmeId: string; startsAt: string; endsAt: string; capacity?: number; trainer: string; location?: string; enrolments: Array<{ employeeId: string; status: "enrolled" | "attended" | "absent" | "completed" | "failed" | "cancelled"; assessment?: string; signedOffBy?: string }> }
 export interface DevelopmentDocument { id: string; title: string; category: string; scope: "company" | "property" | "department" | "employee" | "candidate" | "supplier"; scopeRef: string; classification: "internal" | "confidential" | "restricted"; ownerId: string; issuedAt?: string; expiresAt?: string; status: "draft" | "current" | "expired" | "superseded" | "archived" | "void"; versions: Array<{ version: number; fileName: string; integrityHash: string; uploadedBy: string; uploadedAt: string; changeDescription: string }> }
-export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; documents: DevelopmentDocument[]; audit: HrAuditEvent[] }
-export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid";
+export interface ImprovementPlan { id: string; reviewId: string; employeeId: string; objective: string; ownerId: string; dueDate: string; status: "open" | "in_progress" | "completed" | "cancelled"; progressNotes: Array<{ actorId: string; at: string; note: string; evidenceRef?: string }> }
+export interface ReviewAppeal { id: string; reviewId: string; employeeId: string; reason: string; submittedAt: string; status: "submitted" | "under_review" | "upheld" | "partially_upheld" | "rejected"; decidedBy?: string; decisionReason?: string; decidedAt?: string }
+export interface LearningCertificate { id: string; sessionId: string; employeeId: string; title: string; issuer: string; issuedAt: string; expiresAt?: string; evidenceDocumentId?: string; status: "current" | "expired" | "revoked" }
+export interface EmployeeDevelopmentPlan { id: string; employeeId: string; sourceReviewId?: string; title: string; ownerId: string; targetDate: string; status: "draft" | "active" | "completed" | "cancelled"; actions: Array<{ id: string; description: string; dueDate: string; status: "open" | "in_progress" | "completed"; evidenceRef?: string }> }
+export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; audit: HrAuditEvent[] }
+export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid";
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 const nonblank = (...values: string[]) => values.every((value) => value.trim().length > 0);
 function audit(state: HrDevelopmentState, event: HrAuditEvent): HrDevelopmentState { return { ...state, audit: [...state.audit, event] }; }
-function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.reviews, ...state.programmes, ...state.sessions, ...state.documents].some((item) => item.id === id); }
+function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.reviews, ...state.improvementPlans, ...state.appeals, ...state.programmes, ...state.sessions, ...state.certificates, ...state.developmentPlans, ...state.documents].some((item) => item.id === id); }
 export function createHrDevelopmentFixture(): HrDevelopmentState {
-  return { requisitions: [], vacancies: [], candidates: [], offers: [], templates: [], reviews: [], programmes: [], sessions: [], documents: [], audit: [] };
+  return { requisitions: [], vacancies: [], candidates: [], offers: [], templates: [], reviews: [], improvementPlans: [], appeals: [], programmes: [], sessions: [], certificates: [], developmentPlans: [], documents: [], audit: [] };
 }
 export function createWorkforceRequisition(state: HrDevelopmentState, item: Requisition, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, item.id)) return "duplicate_id";
@@ -140,6 +144,50 @@ export function acknowledgePerformanceReview(state: HrDevelopmentState, id: stri
   if (!item) return "not_found";
   if (item.status !== "published" || item.employeeId !== employeeId || !validTime(at)) return "invalid_transition";
   return audit({ ...state, reviews: state.reviews.map((row) => row.id === id ? { ...row, acknowledgedAt: at, employeeResponse: response.trim() } : row) }, { id: "AUD-" + id + "-ACK", actorId: employeeId, action: "review_acknowledged_receipt", recordId: id, occurredAt: at });
+}
+export function createImprovementPlan(state: HrDevelopmentState, plan: ImprovementPlan, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const review = state.reviews.find((row) => row.id === plan.reviewId);
+  if (!review) return "not_found";
+  if (review.status !== "published" && review.status !== "closed") return "review_not_published";
+  if (!unique(state, plan.id)) return "duplicate_id";
+  if (plan.employeeId !== review.employeeId || !nonblank(plan.objective, plan.ownerId, actorId) || !validDate(plan.dueDate) || plan.progressNotes.length !== 0 || plan.status !== "open" || !validTime(at)) return "plan_invalid";
+  return audit({ ...state, improvementPlans: [...state.improvementPlans, plan] }, { id: "AUD-" + plan.id + "-CREATE", actorId, action: "performance_improvement_plan_created", recordId: plan.id, occurredAt: at });
+}
+export function updateImprovementPlan(state: HrDevelopmentState, id: string, status: ImprovementPlan["status"], actorId: string, note: string, at: string, evidenceRef?: string): HrDevelopmentState | HrDevelopmentError {
+  const plan = state.improvementPlans.find((row) => row.id === id);
+  if (!plan) return "not_found";
+  const allowed: Record<ImprovementPlan["status"], readonly ImprovementPlan["status"][]> = { open: ["in_progress", "cancelled"], in_progress: ["completed", "cancelled"], completed: [], cancelled: [] };
+  if (!allowed[plan.status].includes(status) || !nonblank(actorId, note) || !validTime(at)) return "plan_invalid";
+  const progressNotes = [...plan.progressNotes, { actorId, at, note, ...(evidenceRef ? { evidenceRef } : {}) }];
+  return audit({ ...state, improvementPlans: state.improvementPlans.map((row) => row.id === id ? { ...row, status, progressNotes } : row) }, { id: "AUD-" + id + "-UPDATE-" + progressNotes.length, actorId, action: "improvement_plan_" + status, recordId: id, occurredAt: at, reason: note });
+}
+export function submitReviewAppeal(state: HrDevelopmentState, appeal: ReviewAppeal): HrDevelopmentState | HrDevelopmentError {
+  const review = state.reviews.find((row) => row.id === appeal.reviewId);
+  if (!review) return "not_found";
+  if (review.status !== "published" && review.status !== "closed") return "appeal_not_allowed";
+  if (review.employeeId !== appeal.employeeId || !unique(state, appeal.id) || !nonblank(appeal.reason) || !validTime(appeal.submittedAt) || appeal.status !== "submitted" || state.appeals.some((row) => row.reviewId === appeal.reviewId && row.status !== "rejected")) return "appeal_not_allowed";
+  return audit({ ...state, appeals: [...state.appeals, appeal] }, { id: "AUD-" + appeal.id + "-SUBMIT", actorId: appeal.employeeId, action: "review_appeal_submitted", recordId: appeal.id, occurredAt: appeal.submittedAt, reason: appeal.reason });
+}
+export function decideReviewAppeal(state: HrDevelopmentState, id: string, status: "upheld" | "partially_upheld" | "rejected", actorId: string, reason: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const appeal = state.appeals.find((row) => row.id === id);
+  if (!appeal) return "not_found";
+  if (appeal.status !== "submitted" && appeal.status !== "under_review") return "appeal_not_allowed";
+  if (actorId === appeal.employeeId || !nonblank(actorId, reason) || !validTime(at)) return "independent_approval_required";
+  return audit({ ...state, appeals: state.appeals.map((row) => row.id === id ? { ...row, status, decidedBy: actorId, decisionReason: reason, decidedAt: at } : row) }, { id: "AUD-" + id + "-DECIDE", actorId, action: "review_appeal_" + status, recordId: id, occurredAt: at, reason });
+}
+export function createEmployeeDevelopmentPlan(state: HrDevelopmentState, plan: EmployeeDevelopmentPlan, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  if (!unique(state, plan.id) || !nonblank(plan.employeeId, plan.title, plan.ownerId, actorId) || !validDate(plan.targetDate) || plan.actions.length === 0 || plan.actions.some((action) => !nonblank(action.id, action.description) || !validDate(action.dueDate)) || new Set(plan.actions.map((action) => action.id)).size !== plan.actions.length) return "plan_invalid";
+  if (plan.sourceReviewId && !state.reviews.some((row) => row.id === plan.sourceReviewId && row.employeeId === plan.employeeId && (row.status === "published" || row.status === "closed"))) return "review_not_published";
+  if (plan.status !== "draft") return "plan_invalid";
+  return audit({ ...state, developmentPlans: [...state.developmentPlans, plan] }, { id: "AUD-" + plan.id + "-CREATE", actorId, action: "employee_development_plan_created", recordId: plan.id, occurredAt: at });
+}
+export function issueLearningCertificate(state: HrDevelopmentState, certificate: LearningCertificate, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const session = state.sessions.find((row) => row.id === certificate.sessionId);
+  const enrolment = session?.enrolments.find((row) => row.employeeId === certificate.employeeId);
+  if (!session || !enrolment) return "not_found";
+  if (enrolment.status !== "completed" || !unique(state, certificate.id)) return "certificate_not_eligible";
+  if (!nonblank(certificate.title, certificate.issuer, actorId) || !validDate(certificate.issuedAt) || (certificate.expiresAt && (!validDate(certificate.expiresAt) || certificate.expiresAt < certificate.issuedAt)) || certificate.status !== "current" || !validTime(at)) return "certificate_expiry_invalid";
+  return audit({ ...state, certificates: [...state.certificates, certificate] }, { id: "AUD-" + certificate.id + "-ISSUE", actorId, action: "learning_certificate_issued", recordId: certificate.id, occurredAt: at });
 }
 export function createTrainingProgramme(state: HrDevelopmentState, programme: TrainingProgramme): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, programme.id)) return "duplicate_id";
