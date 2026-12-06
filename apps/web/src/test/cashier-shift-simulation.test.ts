@@ -61,6 +61,7 @@ describe("cashier shift preview", () => {
     expect(validateCashierShiftTotals({ openingFloatPiasters: 0, payments: [{ ...payment, amountPiasters: Number.NaN }], cashDrops: [] })).toBe("invalid_payment_amount");
     expect(validateCashierShiftTotals({ openingFloatPiasters: 0, payments: [], cashDrops: [{ id: "BAD", amountPiasters: 1.5, note: "Invalid" }] })).toBe("invalid_cash_movement");
     expect(validateCashierShiftTotals({ openingFloatPiasters: Number.MAX_SAFE_INTEGER, payments: [{ ...payment, amountPiasters: 1 }], cashDrops: [] })).toBe("calculation_out_of_range");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: Number.MAX_SAFE_INTEGER, payments: [{ ...payment, amountPiasters: 1 }], cashDrops: [{ id: "DROP", amountPiasters: 1, note: "Offsets gross overflow" }] })).toBe("calculation_out_of_range");
     expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [{ id: "DROP", amountPiasters: 101, note: "Overdraw" }] })).toBe("cash_shortage");
     expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [], countedClosingCashPiasters: -1 })).toBe("invalid_count");
     expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [] })).toBeNull();
