@@ -32,7 +32,9 @@ describe("employment offer expiry",()=>{
     expect(expireEmploymentOffer(expired,"OFF-EXP","HR-1","2026-12-09T00:00:00.000Z")).toBe("invalid_transition");
   });
 });
-\ndescribe("recruitment governance",()=>{
+
+
+describe("recruitment governance",()=>{
   it("requires independent requisition approval and accepted offer before hire",()=>{
     let s=createHrDevelopmentFixture(); const made=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof made==="string") throw new Error(made); const submitted=submitWorkforceRequisition(made,"REQ-1","MGR-1",at); if(typeof submitted==="string") throw new Error(submitted); s=submitted;
     expect(decideWorkforceRequisition(s,"REQ-1",true,"MGR-1","same person",at)).toBe("independent_approval_required");
