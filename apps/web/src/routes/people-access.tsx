@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition, ROLE_DEFINITIONS, ROLE_MODULE_ACCESS } from "@/config/access";
 import { moduleHead } from "@/config/head";
-import { canTransitionLoginAccountStatus, getAllowedLoginAccountTransitions, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment, validateRoleAssignmentEligibility } from "@/services/people-access";
+import { canTransitionLoginAccountStatus, getAllowedLoginAccountTransitions, getRoleAssignmentLifecycleStatus, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment, validateRoleAssignmentEligibility } from "@/services/people-access";
 import { canManagePeopleAccessPreview } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { createOrganizationFixture } from "@/services/organization-structure";
@@ -183,10 +183,12 @@ function PeopleAccessPage() {
     if (effectiveTo && effectiveTo < effectiveFrom) { setNotice(ar ? "تاريخ الانتهاء يجب ألا يسبق تاريخ البداية." : "The end date cannot be earlier than the start date."); return; }
     const placementError = validateRoleAssignmentPlacement({ scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), employee: selected, roleScope: getRoleDefinition(assignmentRole).scope, properties: organization.properties });
     if (placementError) { setNotice(ar ? "نطاق الدور لا يطابق الموظف أو العقار أو القسم المحدد." : "The selected role scope does not match this employee, property or department."); return; }
+    const lifecycleStatus = getRoleAssignmentLifecycleStatus(effectiveFrom, effectiveTo || undefined, new Date().toISOString().slice(0, 10));
+    if (!lifecycleStatus) { setNotice(ar ? "تواريخ سريان التعيين غير صالحة." : "The role assignment effective dates are invalid."); return; }
     const next: RoleAssignment = {
       id: "ASN-" + String(assignments.length + 1001), accountId: account.id, role: assignmentRole,
       scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), effectiveFrom,
-      ...(effectiveTo ? { effectiveTo } : {}), status: effectiveFrom > "2026-12-01" ? "scheduled" : "active",
+      ...(effectiveTo ? { effectiveTo } : {}), status: lifecycleStatus,
     };
     setAssignments((items) => [...items, next]);
     addEvent(selected.id, "تمت إضافة تعيين دور ونطاق تجريبي", "Sample role and scope assignment added");
