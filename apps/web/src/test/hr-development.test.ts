@@ -179,7 +179,7 @@ describe("learning assessment response capture",()=>{
   });
 });
 
-  it("requires document owners or active managers to grant access and apply retention",()=>{
+describe("document authorization delegation",()=>{\n  it("requires document owners or active managers to grant access and apply retention",()=>{
     let s=createHrDevelopmentFixture();
     const doc=registerDevelopmentDocument(s,{id:"DOC-OWNER",title:"Payroll record",category:"payroll",scope:"employee",scopeRef:"EMP-1",classification:"restricted",ownerId:"OWNER",issuedAt:"2025-01-01",status:"current",versions:[{version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"OWNER",uploadedAt:at,changeDescription:"metadata"}]},"OWNER",at); if(typeof doc==="string") throw new Error(doc); s=doc;
     expect(grantDocumentAccess(s,{id:"GR-UNAUTH",documentId:"DOC-OWNER",principalId:"OTHER",permission:"manage",grantedBy:"INTRUDER",grantedAt:at},"INTRUDER",at)).toBe("permission_denied");
