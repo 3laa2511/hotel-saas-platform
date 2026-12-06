@@ -138,12 +138,13 @@ export function getFolioPaymentState(folio: Pick<FolioRecord, "charges" | "payme
  return "unpaid";
 }
 
-export type FolioPaymentDraftResult = { ok: true; payment: FolioPayment } | { ok: false; reason: "invalid_amount" | "exceeds_available" | "payer_required" | "reference_required" };
-export function buildFolioPaymentDraft(input: { folio: Pick<FolioRecord, "guestName" | "payments">; id: string; method: PaymentMethod; amountPiasters: number; availablePiasters: number; payerType: PayerType; payerName: string; reference?: string }): FolioPaymentDraftResult {
+export type FolioPaymentDraftResult = { ok: true; payment: FolioPayment } | { ok: false; reason: "invalid_amount" | "exceeds_available" | "payer_required" | "reference_required" | "duplicate_reference" };
+export function buildFolioPaymentDraft(input: { folio: Pick<FolioRecord, "guestName" | "payments">; id: string; method: PaymentMethod; amountPiasters: number; availablePiasters: number; payerType: PayerType; payerName: string; reference?: string; existingPayments?: readonly FolioPayment[] }): FolioPaymentDraftResult {
  const validation = validatePaymentPreview({ amountPiasters: input.amountPiasters, availablePiasters: input.availablePiasters, payerType: input.payerType, payerName: input.payerName });
  if (validation) return { ok: false, reason: validation };
  const reference = input.reference?.trim();
  if ((input.method === "bank_transfer" || input.method === "instapay_wallet") && !reference) return { ok: false, reason: "reference_required" };
+ if (reference && (input.existingPayments ?? input.folio.payments).some((payment) => payment.reference?.trim().toLocaleLowerCase() === reference.toLocaleLowerCase())) return { ok: false, reason: "duplicate_reference" };
  return { ok: true, payment: { id: input.id, method: input.method, amountPiasters: input.amountPiasters, payerType: input.payerType, payerName: input.payerType === "guest" ? input.folio.guestName : input.payerName.trim(), status: getPaymentPreviewStatus(input.method), ...(reference ? { reference } : {}) } };
 }
 export type ManualFolioChargeDraftResult = { ok: true; charge: FolioCharge } | { ok: false; reason: "invalid_amount" | "description_required" | "discount_reason_required" | "duplicate_source" };
