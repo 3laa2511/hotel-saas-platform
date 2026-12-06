@@ -7,6 +7,7 @@
 export {
   createGuestProfilePreview,
   findGuestProfileNameMatches,
+  findGuestProfilePotentialMatches,
   normalizeGuestProfileName,
 } from "@/fixtures/guest-profiles";
-export type { GuestPreferredLanguage, GuestProfilePreview } from "@/fixtures/guest-profiles";
+export type { GuestPreferredLanguage, GuestProfileMatch, GuestProfilePreview } from "@/fixtures/guest-profiles";
