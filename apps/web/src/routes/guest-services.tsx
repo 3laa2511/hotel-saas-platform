@@ -21,9 +21,12 @@ import { type ComplaintSeverity, type GuestComplaint } from "@/services/guest-co
 import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/services/staff";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { FoodBeveragePreview } from "@/components/property/food-beverage-preview";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
-type View = "inbox" | "guest";
+type View = "inbox" | "guest" | "complaints" | "fnb";
 const labels = {
   submitted: { ar: "جديد", en: "Submitted" }, acknowledged: { ar: "تم الاستلام", en: "Acknowledged" },
   inProgress: { ar: "قيد التنفيذ", en: "In progress" }, waitingForGuest: { ar: "بانتظار النزيل", en: "Waiting for guest" },
@@ -41,7 +44,14 @@ function GuestServicesPage() {
   const { requests, setRequests, complaints, setComplaints } = useGuestOperationsPreview();
   const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const { getStructure } = usePropertyAccommodation();
+  const { reservations } = useStayOperationsPreview();
+  const { activeEmployeeId } = useStaffWorkPreview();
   const accommodation = getStructure(propertyId);
+  const eligibleFnbStays = reservations.filter((item) => item.propertyId === propertyId && item.status === "checkedIn" && item.roomIds.length > 0).map((item) => ({
+    id: item.id, propertyId: item.propertyId, guestName: item.guestName,
+    roomLabel: accommodation?.units.find((unit) => unit.id === item.roomIds[0])?.code ?? item.roomIds[0] ?? "", status: "checkedIn" as const,
+  }));
+  const canManageFnb = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "foodBeverageManager"].includes(previewRole);
   const ar = locale === "ar";
 
   const [guestPortalVerified, setGuestPortalVerified] = useState(false);
@@ -124,7 +134,7 @@ function GuestServicesPage() {
     setReason(""); setEvidence(""); setNotice(ar ? "تم تحديث الطلب في المعاينة المحلية." : "Request updated in local preview.");
   };
   const approveAndPostServiceCharge = () => {
-    if (!selected || !canManage || selected.status !== "completed" || selected.priceType === "complimentary") return;
+    if (!selected || !canManage || !activeEmployeeId || selected.status !== "completed" || selected.priceType === "complimentary") return;
     const folio = folios.find((item) => item.propertyId === propertyId && item.reservationId === selected.reservationRef);
     if (!folio) {
       setNotice(ar ? "لا يوجد ملف مالي مطابق للحجز والفندق؛ لم يتم إنشاء أي بند." : "No folio matches this reservation and property; no charge was created.");
@@ -191,7 +201,7 @@ function GuestServicesPage() {
       <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(propertyRequests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger></TabsList>
+      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}</TabsList>
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
@@ -204,7 +214,7 @@ function GuestServicesPage() {
               <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">{selected.id} · {selected.reservationRef}</p><h2 className="mt-1 text-lg font-semibold">{selected.service}</h2><p className="text-sm text-muted-foreground">{selected.guestName} · {ar ? "غرفة" : "Room"} {selected.roomLabel}</p></div><Badge variant="outline">{labels[selected.status][ar ? "ar" : "en"]}</Badge></div>
               <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "القسم المسؤول" : "Responsible team"}</p><p className="mt-1 font-medium">{deptLabel(selected.department, ar)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "قناة الاستقبال" : "Intake channel"}</p><p className="mt-1 font-medium">{selected.channel === "guestPortal" ? (ar ? "بوابة النزيل" : "Guest portal") : selected.channel === "frontDesk" ? (ar ? "الاستقبال" : "Front desk") : (ar ? "الهاتف" : "Phone")}</p></div><div className="col-span-2 rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "المعالجة المالية" : "Billing classification"}</p><p className="mt-1 font-medium">{selected.priceType === "complimentary" ? (ar ? "مجانية" : "Complimentary") : selected.priceType === "requestOnly" ? (ar ? "طلب يحتاج تسعيرًا واعتمادًا" : "Request-only · requires explicit pricing approval") : (ar ? "السعر يحتاج تأكيدًا قبل الترحيل" : "Price confirmation required before posting")}</p></div><div className="col-span-2 rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "حالة الربط بملف النزيل" : "Guest folio linkage"}</p><p className="mt-1 font-medium">{selectedFolioLinkState === "no_folio" ? (ar ? "لا يوجد ملف مالي مطابق للحجز والعقار" : "No folio matches this property and reservation") : selectedFolioLinkState === "not_completed" ? (ar ? "بانتظار إتمام الخدمة" : "Awaiting service completion") : selectedFolioLinkState === "no_charge" ? (ar ? "خدمة مجانية — لا تُنشئ بندًا ماليًا" : "Complimentary — no charge is created") : selectedFolioLinkState === "posted" ? (ar ? "تم ترحيل بند الخدمة في المعاينة" : "Service charge posted in preview") : (ar ? "تحتاج اعتماد سعر صريح قبل الترحيل" : "Explicit price approval required before posting")}</p></div></div>
               {selected.guestNote && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "رسالة النزيل" : "Guest message"}</p><p className="mt-1 text-sm">{selected.guestNote}</p></div>}
-              {selected.status === "completed" && selected.priceType !== "complimentary" && selectedFolioLinkState === "price_approval_required" && canManage && <div className="rounded-lg border border-amber-500/40 p-3 space-y-2"><p className="text-sm font-medium">{ar ? "اعتماد سعر خدمة النزيل" : "Approve guest-service price"}</p><p className="text-xs text-muted-foreground">{ar ? "لا يتم إضافة أي مبلغ تلقائيًا. أدخل السعر المعتمد وسبب القرار؛ سيتم إنشاء بند واحد مرتبط بمرجع الطلب." : "No amount is added automatically. Enter the approved price and decision reason; one charge linked to this request will be created."}</p><div className="grid gap-2 sm:grid-cols-2"><div><label className="mb-1 block text-xs">{ar ? "السعر" : "Price"}</label><Input inputMode="decimal" value={serviceChargeAmount} onChange={(event) => setServiceChargeAmount(event.target.value)} /></div><div><label className="mb-1 block text-xs">{ar ? "سبب اعتماد السعر" : "Price approval reason"}</label><Input value={serviceChargeReason} onChange={(event) => setServiceChargeReason(event.target.value)} /></div></div><Button size="sm" onClick={approveAndPostServiceCharge} disabled={!serviceChargeAmount.trim() || serviceChargeReason.trim().length < 8}>{ar ? "اعتماد وإضافة للفاتورة التجريبية" : "Approve & add to preview folio"}</Button></div>}
+              {selected.status === "completed" && selected.priceType !== "complimentary" && selectedFolioLinkState === "price_approval_required" && canManage && <div className="rounded-lg border border-amber-500/40 p-3 space-y-2"><p className="text-sm font-medium">{ar ? "اعتماد سعر خدمة النزيل" : "Approve guest-service price"}</p><p className="text-xs text-muted-foreground">{ar ? "لا يتم إضافة أي مبلغ تلقائيًا. أدخل السعر المعتمد وسبب القرار؛ سيتم إنشاء بند واحد مرتبط بمرجع الطلب." : "No amount is added automatically. Enter the approved price and decision reason; one charge linked to this request will be created."}</p><div className="grid gap-2 sm:grid-cols-2"><div><label className="mb-1 block text-xs">{ar ? "السعر" : "Price"}</label><Input inputMode="decimal" value={serviceChargeAmount} onChange={(event) => setServiceChargeAmount(event.target.value)} /></div><div><label className="mb-1 block text-xs">{ar ? "سبب اعتماد السعر" : "Price approval reason"}</label><Input value={serviceChargeReason} onChange={(event) => setServiceChargeReason(event.target.value)} /></div></div><Button size="sm" onClick={approveAndPostServiceCharge} disabled={!activeEmployeeId || !serviceChargeAmount.trim() || serviceChargeReason.trim().length < 8}>{ar ? "اعتماد وإضافة للفاتورة التجريبية" : "Approve & add to preview folio"}</Button></div>}
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "المسؤول" : "Assignee"}</label><select value={selected.assigneeEmployeeId ?? ""} disabled={!canManage || ["completed", "declined", "cancelled"].includes(selected.status)} onChange={(event) => { const employee = assignableStaff.find((item) => item.employeeId === event.target.value); updateRequest(selected.id, { assigneeEmployeeId: employee?.employeeId, assignee: employee?.name[ar ? "ar" : "en"] }, ar ? "تم إسناد الطلب لموظف نشط" : "Request assigned to active employee"); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "غير مسند" : "Unassigned"}</option>{assignableStaff.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name[ar ? "ar" : "en"]}</option>)}</select>{selected.assignee && !selected.assigneeEmployeeId && <p className="text-xs text-amber-600">{ar ? "الإسناد القديم نصّي وغير مربوط بحساب موظف؛ راجعه وأعد إسناده." : "Legacy text assignment is not linked to an employee account; review and reassign it."}</p> }</div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "سبب الإجراء / المطلوب من النزيل" : "Action reason / information needed"}</label><Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "اكتب سبب التأجيل أو الرفض أو ما يحتاجه الفريق..." : "Explain delay, decline or what the team needs..."} rows={2}/></div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "دليل الإتمام / الإجراء المنفذ" : "Completion evidence / work performed"}</label><Textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder={ar ? "وصف ما تم تنفيذه (مطلوب قبل الإغلاق)..." : "Describe the work completed (required before closing)..."} rows={2}/></div>
@@ -218,6 +228,7 @@ function GuestServicesPage() {
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} requests={propertyRequests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint}/></TabsContent>
       <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={complaints} setCases={setComplaints}/></TabsContent>
+      {canManageFnb && <TabsContent value="fnb"><FoodBeveragePreview locale={locale} propertyId={propertyId} currency={property?.currency ?? "EGP"} actorId={activeEmployeeId} enabled={canManageFnb} stays={eligibleFnbStays} folios={folios} setFolios={setFolios} /></TabsContent>}
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
   </div>;
