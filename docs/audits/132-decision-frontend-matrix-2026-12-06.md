@@ -22,8 +22,8 @@ Scope: decision IDs 0001–0132, frontend state as inspected on 2026-12-06.
 
 ## Current status count after HR development implementation
 
-- 49 decisions have a partial frontend preview.
-- 80 decisions remain not implemented.
+- 50 decisions have a partial frontend preview.
+- 79 decisions remain not implemented.
 - 2 decisions are architecture only (0131–0132).
 - The AI provider registry remains a preview-only integration category within decision 0042; it is counted in the partial-preview total, not as a separate decision status.
 - These are frontend evidence counts, not completion or production-readiness percentages.
@@ -58,7 +58,7 @@ Scope: decision IDs 0001–0132, frontend state as inspected on 2026-12-06.
 | 0024 | Property Accounting Currency V1 / Revenue And Rate Management | `docs/decisions/0024-property-accounting-currency-v1.md`<br>`docs/decisions/0024-revenue-and-rate-management.md` | Partial preview | Property currency safeguards and revenue/rate management preview | revenue-management tests | No live tax/currency accounting engine or durable pricing policy enforcement. |
 | 0025 | Employee Property Scope And Work Routing / Sales And Marketing Management | `docs/decisions/0025-employee-property-scope-and-work-routing.md`<br>`docs/decisions/0025-sales-and-marketing-management.md` | Partial preview | Employee property scope/work routing and guest marketing audience preview | organization-structure; guest-relationship tests | No server-side membership filtering or campaign dispatch/consent synchronization. |
 | 0026 | Facilities And Energy Management | `docs/decisions/0026-facilities-and-energy-management.md` | Partial preview | Facilities requests and maintenance preview | property-risk-operations.test.ts | No energy monitoring, preventive maintenance scheduler or asset telemetry. |
-| 0027 | Laundry And Linen Management | `docs/decisions/0027-laundry-and-linen-management.md` | Not implemented | No frontend screen/workflow identified in this audit | No decision-specific frontend test identified | Requires approved UX/workflow, API, persistence, authorization and acceptance tests before completion. |
+| 0027 | Laundry And Linen Management | `docs/decisions/0027-laundry-and-linen-management.md` | Partial preview | Laundry & Linen route: shared linen catalogue, property-level par reference, batch creation, in-house/outsourced designation, ordered processing stages, quality outcomes and event history | laundry-preview.test.ts | No live stock ledger integration, issue/return reconciliation, provider acknowledgement, partial returns, costing, par-demand calculation, server persistence or role authorization. |
 | 0028 | Guest Facilities And Recreation Management | `docs/decisions/0028-guest-facilities-and-recreation-management.md` | Not implemented | No frontend screen/workflow identified in this audit | No decision-specific frontend test identified | Requires approved UX/workflow, API, persistence, authorization and acceptance tests before completion. |
 | 0029 | It And Communications Management | `docs/decisions/0029-it-and-communications-management.md` | Not implemented | No frontend screen/workflow identified in this audit | No decision-specific frontend test identified | Requires approved UX/workflow, API, persistence, authorization and acceptance tests before completion. |
 | 0030 | Transportation And Fleet Management | `docs/decisions/0030-transportation-and-fleet-management.md` | Not implemented | No frontend screen/workflow identified in this audit | No decision-specific frontend test identified | Requires approved UX/workflow, API, persistence, authorization and acceptance tests before completion. |
