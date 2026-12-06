@@ -2,7 +2,7 @@ export type GuestPreferredLanguage = "ar" | "en" | "fr";
 export interface GuestProfilePreview {
   id: string; propertyId: string; displayName: string; email: string; phone: string;
   preferredLanguage: GuestPreferredLanguage; createdAt: string;
-  marketingConsent?: boolean; marketingConsentAt?: string; marketingConsentSource?: string;
+  marketingConsent?: boolean; marketingConsentAt?: string; marketingConsentSource?: string; marketingConsentEvents?: GuestMarketingConsentEvent[];
   loyaltyPoints?: number; loyaltyEvents?: GuestLoyaltyEvent[];
 }
 export function normalizeGuestProfileName(value: string): string {
@@ -39,6 +39,7 @@ export function findGuestProfilePotentialMatches(
 }
 
 
+export interface GuestMarketingConsentEvent { id: string; granted: boolean; source: string; actorId: string; occurredAt: string; }
 export interface GuestLoyaltyEvent {
   id: string; deltaPoints: number; balanceAfter: number; reason: string;
   actorId: string; approvedBy: string; occurredAt: string;
@@ -55,6 +56,7 @@ export function recordGuestMarketingConsent(input: {
   return {
     ...input.profile, marketingConsent: input.granted, marketingConsentAt: input.occurredAt,
     marketingConsentSource: input.source.trim(),
+    marketingConsentEvents: [...(input.profile.marketingConsentEvents ?? []), { id: "CONSENT-" + (input.profile.id) + "-" + ((input.profile.marketingConsentEvents ?? []).length + 1), granted: input.granted, source: input.source.trim(), actorId: input.actorId.trim(), occurredAt: input.occurredAt }],
   };
 }
 export interface GuestMarketingCampaignPreview {
