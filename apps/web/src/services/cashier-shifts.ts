@@ -6,6 +6,8 @@ export {
   getCashierShiftRefunds,
   validateCashDrop,
   validateShiftClose,
+  validateCashierShiftTotals,
+  type CashierShiftCalculationError,
   type CashMovementPreview,
   type CashierShiftTotals,
 } from "@/fixtures/cashier-shift-simulation";
