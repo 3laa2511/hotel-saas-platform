@@ -11,6 +11,7 @@ export interface Requisition { id: string; role: string; departmentId: string; p
 export interface Vacancy { id: string; requisitionId: string; title: string; visibility: "internal" | "external" | "direct"; status: VacancyStatus; headcount: number }
 export interface Candidate { id: string; name: string; email: string; phone?: string; consentRecordedAt: string; vacancyId: string; stage: CandidateStage; notes: string; history: Array<{ stage: CandidateStage; actorId: string; at: string; reason?: string }> }
 export interface Offer { id: string; candidateId: string; role: string; propertyId?: string; compensationProposal?: string; employmentType: string; startDate: string; expiresAt?: string; status: OfferStatus; approvedBy?: string; candidateDecisionAt?: string }
+export interface RecruitmentInterview { id: string; candidateId: string; scheduledAt: string; durationMinutes: number; locationOrLink?: string; panelMemberIds: string[]; status: "scheduled" | "completed" | "cancelled"; feedback: Array<{ interviewerId: string; submittedAt: string; strengths: string; concerns: string; recommendation: "proceed" | "hold" | "reject" }> }
 export interface PerformanceCriterion { id: string; label: string; kind: "qualitative" | "kpi"; description: string; target?: string; weight?: number }
 export interface ReviewTemplate { id: string; name: string; version: number; roleFamily: string; criteria: PerformanceCriterion[]; active: boolean }
 export type ReviewStatus = "planned" | "self_assessment" | "manager_assessment" | "calibration" | "discussion" | "pending_approval" | "published" | "closed";
@@ -22,15 +23,15 @@ export interface ImprovementPlan { id: string; reviewId: string; employeeId: str
 export interface ReviewAppeal { id: string; reviewId: string; employeeId: string; reason: string; submittedAt: string; status: "submitted" | "under_review" | "upheld" | "partially_upheld" | "rejected"; decidedBy?: string; decisionReason?: string; decidedAt?: string }
 export interface LearningCertificate { id: string; sessionId: string; employeeId: string; title: string; issuer: string; issuedAt: string; expiresAt?: string; evidenceDocumentId?: string; status: "current" | "expired" | "revoked" }
 export interface EmployeeDevelopmentPlan { id: string; employeeId: string; sourceReviewId?: string; title: string; ownerId: string; targetDate: string; status: "draft" | "active" | "completed" | "cancelled"; actions: Array<{ id: string; description: string; dueDate: string; status: "open" | "in_progress" | "completed"; evidenceRef?: string }> }
-export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; audit: HrAuditEvent[] }
+export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; interviews: RecruitmentInterview[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; audit: HrAuditEvent[] }
 export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid";
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 const nonblank = (...values: string[]) => values.every((value) => value.trim().length > 0);
 function audit(state: HrDevelopmentState, event: HrAuditEvent): HrDevelopmentState { return { ...state, audit: [...state.audit, event] }; }
-function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.reviews, ...state.improvementPlans, ...state.appeals, ...state.programmes, ...state.sessions, ...state.certificates, ...state.developmentPlans, ...state.documents].some((item) => item.id === id); }
+function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.interviews, ...state.reviews, ...state.improvementPlans, ...state.appeals, ...state.programmes, ...state.sessions, ...state.certificates, ...state.developmentPlans, ...state.documents].some((item) => item.id === id); }
 export function createHrDevelopmentFixture(): HrDevelopmentState {
-  return { requisitions: [], vacancies: [], candidates: [], offers: [], templates: [], reviews: [], improvementPlans: [], appeals: [], programmes: [], sessions: [], certificates: [], developmentPlans: [], documents: [], audit: [] };
+  return { requisitions: [], vacancies: [], candidates: [], offers: [], interviews: [], templates: [], reviews: [], improvementPlans: [], appeals: [], programmes: [], sessions: [], certificates: [], developmentPlans: [], documents: [], audit: [] };
 }
 export function createWorkforceRequisition(state: HrDevelopmentState, item: Requisition, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, item.id)) return "duplicate_id";
@@ -86,6 +87,25 @@ export function moveCandidateStage(state: HrDevelopmentState, id: string, nextSt
   }
   const history = [...item.history, { stage: nextStage, actorId, at, reason }];
   return audit({ ...state, candidates: state.candidates.map((row) => row.id === id ? { ...row, stage: nextStage, history } : row) }, { id: "AUD-" + id + "-STAGE-" + history.length, actorId, action: "candidate_stage_changed", recordId: id, occurredAt: at, reason });
+}
+export function scheduleRecruitmentInterview(state: HrDevelopmentState, interview: RecruitmentInterview, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const candidate = state.candidates.find((row) => row.id === interview.candidateId);
+  if (!candidate) return "not_found";
+  if (!["interview", "assessment"].includes(candidate.stage) || !unique(state, interview.id) || !validTime(interview.scheduledAt) || Date.parse(interview.scheduledAt) <= Date.parse(at) || !Number.isSafeInteger(interview.durationMinutes) || interview.durationMinutes < 15 || interview.durationMinutes > 480 || interview.panelMemberIds.length === 0 || interview.panelMemberIds.some((id) => !id.trim()) || new Set(interview.panelMemberIds).size !== interview.panelMemberIds.length || interview.status !== "scheduled" || interview.feedback.length !== 0 || !nonblank(actorId) || !validTime(at)) return "invalid_transition";
+  return audit({ ...state, interviews: [...state.interviews, interview] }, { id: "AUD-" + interview.id + "-SCHEDULE", actorId, action: "recruitment_interview_scheduled", recordId: interview.id, occurredAt: at });
+}
+export function submitInterviewFeedback(state: HrDevelopmentState, id: string, interviewerId: string, feedback: RecruitmentInterview["feedback"][number], at: string): HrDevelopmentState | HrDevelopmentError {
+  const interview = state.interviews.find((row) => row.id === id);
+  if (!interview) return "not_found";
+  if (interview.status !== "scheduled" || !interview.panelMemberIds.includes(interviewerId) || feedback.interviewerId !== interviewerId || interview.feedback.some((row) => row.interviewerId === interviewerId) || !nonblank(feedback.strengths, feedback.concerns) || !validTime(at) || feedback.submittedAt !== at) return "invalid_transition";
+  const nextFeedback = [...interview.feedback, feedback];
+  return audit({ ...state, interviews: state.interviews.map((row) => row.id === id ? { ...row, feedback: nextFeedback } : row) }, { id: "AUD-" + id + "-FEEDBACK-" + interviewerId, actorId: interviewerId, action: "interview_feedback_submitted", recordId: id, occurredAt: at });
+}
+export function completeRecruitmentInterview(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const interview = state.interviews.find((row) => row.id === id);
+  if (!interview) return "not_found";
+  if (interview.status !== "scheduled" || interview.feedback.length !== interview.panelMemberIds.length || !interview.panelMemberIds.includes(actorId) || !validTime(at)) return "invalid_transition";
+  return audit({ ...state, interviews: state.interviews.map((row) => row.id === id ? { ...row, status: "completed" } : row) }, { id: "AUD-" + id + "-COMPLETE", actorId, action: "recruitment_interview_completed", recordId: id, occurredAt: at });
 }
 export function createEmploymentOffer(state: HrDevelopmentState, offer: Offer, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const candidate = state.candidates.find((row) => row.id === offer.candidateId);
