@@ -22,7 +22,7 @@ export function addFnbMenuItem(input: { items: readonly FnbMenuItem[]; item: Fnb
 export function createFnbOrder(input: {
   id: string; propertyId: string; outlet: FnbOutlet | undefined; serviceMode: FnbServiceMode;
   currency: string; items: readonly FnbMenuItem[]; selections: readonly { menuItemId: string; quantity: number; note?: string }[];
-  createdBy: string; createdAt: string; reservation?: { id: string; propertyId: string; guestName: string; roomLabel: string; status: "inHouse" };
+  createdBy: string; createdAt: string; reservation?: { id: string; propertyId: string; guestName: string; roomLabel: string; status: "checkedIn" };
   tableLabel?: string;
 }): FnbOrder | FnbError {
   if (!input.propertyId.trim()) return "property_required";
@@ -30,7 +30,7 @@ export function createFnbOrder(input: {
   if (input.outlet.status !== "open") return "outlet_closed";
   if (!input.createdBy.trim() || !Number.isFinite(Date.parse(input.createdAt))) return "actor_required";
   if (!input.selections.length) return "invalid_order";
-  if (input.serviceMode === "roomService" && (!input.reservation || input.reservation.propertyId !== input.propertyId || input.reservation.status !== "inHouse")) return "stay_required";
+  if (input.serviceMode === "roomService" && (!input.reservation || input.reservation.propertyId !== input.propertyId || input.reservation.status !== "checkedIn" || !input.reservation.roomLabel.trim())) return "stay_required";
   const orderItems: FnbOrderItem[] = [];
   for (const [index, selection] of input.selections.entries()) {
     const menuItem = input.items.find((item) => item.id === selection.menuItemId && item.outletId === input.outlet!.id && item.available);
