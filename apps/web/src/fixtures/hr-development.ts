@@ -9,7 +9,7 @@ export type CandidateStage = "received" | "screening" | "shortlisted" | "intervi
 export type OfferStatus = "draft" | "pending_approval" | "approved" | "accepted" | "rejected" | "expired" | "withdrawn";
 export interface Requisition { id: string; role: string; departmentId: string; propertyId?: string; positions: number; reason: string; employmentType: string; desiredStartDate: string; status: RequisitionStatus; requestedBy: string; approvedBy?: string }
 export interface Vacancy { id: string; requisitionId: string; title: string; visibility: "internal" | "external" | "direct"; status: VacancyStatus; headcount: number }
-export interface Candidate { id: string; name: string; email: string; phone?: string; consentRecordedAt: string; vacancyId: string; stage: CandidateStage; notes: string; history: Array<{ stage: CandidateStage; actorId: string; at: string; reason?: string }> }
+export interface Candidate { id: string; name: string; email: string; phone?: string; consentRecordedAt: string; consentWithdrawnAt?: string; vacancyId: string; stage: CandidateStage; notes: string; history: Array<{ stage: CandidateStage; actorId: string; at: string; reason?: string }> }
 export interface Offer { id: string; candidateId: string; role: string; propertyId?: string; compensationProposal?: string; employmentType: string; startDate: string; expiresAt?: string; status: OfferStatus; approvedBy?: string; candidateDecisionAt?: string }
 export interface RecruitmentInterview { id: string; candidateId: string; scheduledAt: string; durationMinutes: number; locationOrLink?: string; panelMemberIds: string[]; status: "scheduled" | "completed" | "cancelled"; feedback: Array<{ interviewerId: string; submittedAt: string; strengths: string; concerns: string; recommendation: "proceed" | "hold" | "reject" }> }
 export interface CandidateReferenceCheck { id: string; candidateId: string; referenceName: string; relationship: string; contact: string; requestedAt: string; status: "requested" | "verified" | "unable_to_verify" | "declined"; outcomeNote?: string; completedBy?: string; completedAt?: string }
@@ -86,9 +86,17 @@ const candidateTransitions: Record<CandidateStage, readonly CandidateStage[]> = 
   interview: ["assessment", "reference_checks", "offer", "rejected", "withdrawn"], assessment: ["interview", "reference_checks", "offer", "rejected", "withdrawn"],
   reference_checks: ["offer", "rejected", "withdrawn"], offer: ["hired", "rejected", "withdrawn"], hired: [], rejected: ["talent_pool"], withdrawn: [], talent_pool: ["screening", "withdrawn"],
 };
+export function withdrawCandidateConsent(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const candidate = state.candidates.find((row) => row.id === id);
+  if (!candidate) return "not_found";
+  if (candidate.stage === "hired" || candidate.stage === "withdrawn" || candidate.consentWithdrawnAt || !nonblank(actorId) || !validTime(at) || Date.parse(at) < Date.parse(candidate.consentRecordedAt)) return "invalid_transition";
+  const history = [...candidate.history, { stage: "withdrawn" as const, actorId, at, reason: "Candidate consent withdrawn; further recruitment processing stopped" }];
+  return audit({ ...state, candidates: state.candidates.map((row) => row.id === id ? { ...row, stage: "withdrawn" as const, consentWithdrawnAt: at, history } : row) }, { id: "AUD-" + id + "-CONSENT-WITHDRAWN", actorId, action: "candidate_consent_withdrawn", recordId: id, occurredAt: at });
+}
 export function moveCandidateStage(state: HrDevelopmentState, id: string, nextStage: CandidateStage, actorId: string, reason: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const item = state.candidates.find((row) => row.id === id);
   if (!item) return "not_found";
+  if (item.consentWithdrawnAt && nextStage !== "withdrawn") return "consent_required";
   if (!candidateTransitions[item.stage].includes(nextStage) || !nonblank(actorId, reason) || !validTime(at)) return "invalid_transition";
   if (nextStage === "hired") {
     const offer = state.offers.find((row) => row.candidateId === id && row.status === "accepted");
@@ -100,6 +108,7 @@ export function moveCandidateStage(state: HrDevelopmentState, id: string, nextSt
 export function createCandidateReferenceCheck(state: HrDevelopmentState, check: CandidateReferenceCheck, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const candidate = state.candidates.find((row) => row.id === check.candidateId);
   if (!candidate) return "not_found";
+  if (candidate.consentWithdrawnAt) return "consent_required";
   if (candidate.stage !== "reference_checks" || !candidate.consentRecordedAt || !validTime(candidate.consentRecordedAt) || !unique(state, check.id) || !nonblank(check.referenceName, check.relationship, check.contact, actorId) || !validTime(at) || check.requestedAt !== at || check.status !== "requested" || check.outcomeNote || check.completedBy || check.completedAt) return "invalid_transition";
   return audit({ ...state, referenceChecks: [...state.referenceChecks, check] }, { id: "AUD-" + check.id + "-REQUEST", actorId, action: "candidate_reference_check_requested", recordId: check.id, occurredAt: at });
 }
