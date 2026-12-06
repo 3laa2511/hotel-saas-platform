@@ -49,8 +49,10 @@ export function validateCashierShiftTotals(input: {
   const refunds = paymentRefunds + sum((input.cashRefunds ?? []).map((movement) => movement.amountPiasters));
   const drops = sum(input.cashDrops.map((movement) => movement.amountPiasters));
   const payouts = sum((input.cashPayouts ?? []).map((movement) => movement.amountPiasters));
-  const expected = input.openingFloatPiasters + receipts - drops - payouts - refunds;
-  if (![receipts, paymentRefunds, refunds, drops, payouts, expected].every(Number.isSafeInteger)) return "calculation_out_of_range";
+  const grossCash = input.openingFloatPiasters + receipts;
+  const totalOutflows = drops + payouts + refunds;
+  const expected = grossCash - totalOutflows;
+  if (![receipts, paymentRefunds, refunds, drops, payouts, grossCash, totalOutflows, expected].every(Number.isSafeInteger)) return "calculation_out_of_range";
   if (expected < 0) return "cash_shortage";
   return null;
 }
