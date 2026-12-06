@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
-  expireEmploymentOffer, createCandidateReferenceCheck, recordCandidateReferenceOutcome, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  expireEmploymentOffer, withdrawCandidateConsent, createCandidateReferenceCheck, recordCandidateReferenceOutcome, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
@@ -19,7 +19,17 @@ function hiringState() {
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
   return candidate;
 }
-describe("candidate reference checks",()=>{
+describe("candidate consent withdrawal",()=>{
+  it("stops further recruitment processing after consent is withdrawn",()=>{
+    let s=hiringState();
+    const withdrawn=withdrawCandidateConsent(s,"CAN-1","HR-1","2026-12-06T11:00:00.000Z"); if(typeof withdrawn==="string") throw new Error(withdrawn); s=withdrawn;
+    expect(s.candidates[0]).toMatchObject({stage:"withdrawn",consentWithdrawnAt:"2026-12-06T11:00:00.000Z"});
+    expect(moveCandidateStage(s,"CAN-1","screening","HR-1","continue", "2026-12-06T12:00:00.000Z")).toBe("consent_required");
+    expect(withdrawCandidateConsent(s,"CAN-1","HR-1","2026-12-06T12:00:00.000Z")).toBe("invalid_transition");
+    expect(createCandidateReferenceCheck(s,{id:"REF-WITHDRAWN",candidateId:"CAN-1",referenceName:"Reference",relationship:"Manager",contact:"ref@example.test",requestedAt:"2026-12-06T12:00:00.000Z",status:"requested"},"HR-1","2026-12-06T12:00:00.000Z")).toBe("consent_required");
+  });
+});
+\n\ndescribe("candidate reference checks",()=>{
   it("requires the reference-check stage, consent, and a recorded outcome",()=>{
     let s=hiringState();
     for(const stage of ["screening","shortlisted","interview","reference_checks"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","progressed to references",at); if(typeof next==="string") throw new Error(next); s=next;}
