@@ -58,6 +58,17 @@ describe("shift scheduling service", () => {
     const early: ShiftTemplate = { ...template, id: "SHIFT-EARLY", startTime: "05:00", endTime: "09:00", breakMinutes: 0 };
     expect(validateShiftAssignment({ assignment: nextDay, template: early, staff, existing: [assignment], templates: [template, early] })).toBe("overlapping_shift");
   });
+  it("calculates shift overlap in the property's timezone, not the browser timezone", () => {
+    const overnight: ShiftAssignment = { ...assignment, workDate: "2026-12-02" };
+    const nextDay: ShiftAssignment = { ...assignment, id: "ASG-NEXT", templateId: "SHIFT-EARLY", workDate: "2026-12-03" };
+    const early: ShiftTemplate = { ...template, id: "SHIFT-EARLY", startTime: "05:00", endTime: "09:00", breakMinutes: 0 };
+    expect(validateShiftAssignment({ assignment: nextDay, template: early, staff, existing: [overnight], templates: [template, early] })).toBe("overlapping_shift");
+  });
+  it("rejects shift intervals that fall into a daylight-saving gap or fold", () => {
+    const dstTemplate: ShiftTemplate = { ...template, timezone: "America/New_York", startTime: "02:30", endTime: "04:00", breakMinutes: 0 };
+    const dstAssignment: ShiftAssignment = { ...assignment, workDate: "2026-03-08" };
+    expect(validateShiftAssignment({ assignment: dstAssignment, template: dstTemplate, staff, existing: [], templates: [dstTemplate] })).toBe("invalid_time");
+  });
   it("rejects duplicate employee/template/date assignments", () => {
     const existing = { ...assignment, id: "ASG-EXISTING", status: "published" as const };
     expect(validateShiftAssignment({ assignment, template, staff, existing: [existing], templates: [template] })).toBe("duplicate_assignment");
