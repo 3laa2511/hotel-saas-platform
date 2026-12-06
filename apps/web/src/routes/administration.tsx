@@ -34,7 +34,7 @@ const platformRecords: SampleRecord[] = [
 
 function AdministrationPage() {
   const { locale } = usePreferences();
-  const { workspace, previewRole, scope } = useWorkspace();
+  const { workspace, previewRole, scope, propertyId } = useWorkspace();
   const allowed = workspace === "platform" || workspace === "company";
   const role = getRoleDefinition(previewRole);
   const ar = locale === "ar";
