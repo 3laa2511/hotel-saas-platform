@@ -31,6 +31,19 @@ describe("configurable approval workflow preview", () => {
     expect(validateApprovalPolicy({ ...policy, stages: [{ ...policy.stages[0]!, label: { ar: "", en: "" } }] })).toBe("policyMissingStages");
     expect(validateApprovalPolicy(policy)).toBeNull();
   });
+  it("revalidates policy activation and exact request scope before decisions and execution", () => {
+    const request = submitted();
+    expect(decideApprovalRequest({ request, policy: { ...policy, active: false }, actorId: "EMP-MANAGER", actorRoles: ["propertyManager"], decision: "approved", reason: "Reviewed", occurredAt: "2026-12-06T08:10:00Z", expectedMaterialVersion: 1 })).toBe("policyInactive");
+    expect(decideApprovalRequest({ request: { ...request, scopeId: "OTHER-PROPERTY" }, policy, actorId: "EMP-MANAGER", actorRoles: ["propertyManager"], decision: "approved", reason: "Reviewed", occurredAt: "2026-12-06T08:10:00Z", expectedMaterialVersion: 1 })).toBe("policyRequestMismatch");
+    let ready = request;
+    for (const [actorId, role] of [["EMP-MANAGER", "propertyManager"], ["EMP-FINANCE", "financeManager"]] as const) {
+      const next = decideApprovalRequest({ request: ready, policy, actorId, actorRoles: [role], decision: "approved", reason: "Reviewed", occurredAt: "2026-12-06T08:10:00Z", expectedMaterialVersion: 1 });
+      if (typeof next !== "object") throw new Error(next);
+      ready = next;
+    }
+    expect(executeApprovedRequest({ request: ready, policy: { ...policy, active: false }, actorId: "EMP-EXECUTOR", occurredAt: "2026-12-06T09:00:00Z" })).toBe("policyInactive");
+    expect(executeApprovedRequest({ request: { ...ready, scopeId: "OTHER-PROPERTY" }, policy, actorId: "EMP-EXECUTOR", occurredAt: "2026-12-06T09:00:00Z" })).toBe("policyRequestMismatch");
+  });
   it("submits a request with policy version and initial audit event", () => {
     const request = submitted();
     expect(request.status).toBe("pending");
