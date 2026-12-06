@@ -65,10 +65,10 @@ describe("double-entry journal preview", () => {
     const posted = postJournalEntry({ entry: draft, periodOpen: true, approverId: "FIN-2", postedAt: "2026-12-06T11:00:00.000Z" }) as JournalEntry;
     const reversal = buildJournalReversalDraft({
       original: posted, id: "JE-REV-001", createdBy: "FIN-3", createdAt: "2026-12-06T12:00:00.000Z",
-      reason: "Correct source allocation", periodOpen: true,
+      reason: "Correct source allocation", reversalDate: "2026-12-07", periodOpen: true,
     });
     expect(reversal).toMatchObject({
-      status: "draft", reversedEntryId: "JE-001", debitTotalPiasters: 15000,
+      status: "draft", entryDate: "2026-12-07", reversedEntryId: "JE-001", debitTotalPiasters: 15000,
       creditTotalPiasters: 15000,
       lines: [
         { debitPiasters: 0, creditPiasters: 15000 },
@@ -76,6 +76,6 @@ describe("double-entry journal preview", () => {
       ],
     });
     expect(posted.status).toBe("posted");
-    expect(buildJournalReversalDraft({ original: draft, id: "JE-REV-002", createdBy: "FIN-3", createdAt: "2026-12-06T12:00:00.000Z", reason: "Bad draft", periodOpen: true })).toBe("original_not_posted");
+    expect(buildJournalReversalDraft({ original: draft, id: "JE-REV-002", createdBy: "FIN-3", createdAt: "2026-12-06T12:00:00.000Z", reason: "Bad draft", reversalDate: "2026-12-07", periodOpen: true })).toBe("original_not_posted");
   });
 });
