@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   adjustGuestLoyaltyPoints,
   buildGuestMarketingCampaignPreview,
-  createGuestProfilePreview,
   recordGuestMarketingConsent,
 } from "@/services/guest-relationship";
+import { createGuestProfilePreview } from "@/services/guest-profiles";
 
 const profile = createGuestProfilePreview({
   propertyId: "P1", displayName: "Guest One", email: "guest@example.test", phone: "+201001112233",
