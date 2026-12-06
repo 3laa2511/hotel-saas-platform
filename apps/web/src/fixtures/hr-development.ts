@@ -83,6 +83,13 @@ export function createEmploymentOffer(state: HrDevelopmentState, offer: Offer, a
   if (candidate.stage !== "offer" || offer.status !== "draft" || !nonblank(offer.role, offer.employmentType, actorId) || !validDate(offer.startDate) || (offer.expiresAt && !validDate(offer.expiresAt)) || !validTime(at)) return "invalid_transition";
   return audit({ ...state, offers: [...state.offers, offer] }, { id: "AUD-" + offer.id + "-CREATE", actorId, action: "offer_drafted", recordId: offer.id, occurredAt: at });
 }
+export function submitEmploymentOffer(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const item = state.offers.find((row) => row.id === id);
+  if (!item) return "not_found";
+  if (item.status !== "draft" || !nonblank(actorId) || !validTime(at)) return "invalid_transition";
+  const next = { ...item, status: "pending_approval" as const };
+  return audit({ ...state, offers: state.offers.map((row) => row.id === id ? next : row) }, { id: "AUD-" + id + "-SUBMIT", actorId, action: "offer_submitted_for_approval", recordId: id, occurredAt: at });
+}
 export function decideEmploymentOffer(state: HrDevelopmentState, id: string, action: "approve" | "accept" | "reject" | "withdraw", actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const item = state.offers.find((row) => row.id === id);
   if (!item) return "not_found";
