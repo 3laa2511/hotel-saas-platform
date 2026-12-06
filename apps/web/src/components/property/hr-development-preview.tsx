@@ -67,8 +67,14 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   };
   const createReview = () => {
     const templateId = "TPL-" + (state.templates.length + 1);
-    const templated = state.templates.length ? state : createReviewTemplate(state, { id: templateId, name: templateName, version: 1, roleFamily: "configurable", active: true, criteria: [{ id: "C1", label: "Role outcomes", kind: "qualitative", description: "Evidence-based role outcomes and behaviours" }] }) as HrDevelopmentState;
+    let templated = state;
+    if (!templated.templates.length) {
+      const created = createReviewTemplate(state, { id: templateId, name: templateName, version: 1, roleFamily: "configurable", active: true, criteria: [{ id: "C1", label: "Role outcomes", kind: "qualitative", description: "Evidence-based role outcomes and behaviours" }] });
+      if (typeof created === "string") { setNotice(created); return; }
+      templated = created;
+    }
     const actualTemplate = templated.templates[0];
+    if (!actualTemplate) { setNotice("template_invalid"); return; }
     const result = createPerformanceReview(templated, { id: "REV-" + (templated.reviews.length + 1), employeeId: reviewEmployee, templateId: actualTemplate.id, templateVersion: actualTemplate.version, periodStart: today(), periodEnd: today(), status: "planned", history: [] }, actor, stamp);
     apply(result);
   };
@@ -85,7 +91,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   const scheduleSession = (programmeId: string) => apply(scheduleTrainingSession(state, { id: "SES-" + (state.sessions.length + 1), programmeId, startsAt: stamp, endsAt: new Date(Date.now() + 3600000).toISOString(), trainer: actor, enrolments: [] }, actor, stamp));
   const createDocument = () => {
     const id = "DOC-" + (state.documents.length + 1);
-    apply(registerDevelopmentDocument(state, { id, title: documentTitle, category: documentCategory, scope: "company", scopeRef: "COMPANY", classification: "confidential", ownerId: actor, expiresAt: documentExpiry || undefined, status: "current", versions: [{ version: 1, fileName: "metadata-only-reference.pdf", integrityHash: "preview-reference-not-a-real-file", uploadedBy: actor, uploadedAt: stamp, changeDescription: "Metadata preview record; no file uploaded" }] }, actor, stamp));
+    apply(registerDevelopmentDocument(state, { id, title: documentTitle, category: documentCategory, scope: "company", scopeRef: "COMPANY", classification: "confidential", ownerId: actor, ...(documentExpiry ? { expiresAt: documentExpiry } : {}), status: "current", versions: [{ version: 1, fileName: "metadata-only-reference.pdf", integrityHash: "preview-reference-not-a-real-file", uploadedBy: actor, uploadedAt: stamp, changeDescription: "Metadata preview record; no file uploaded" }] }, actor, stamp));
     setDocumentTitle(""); setDocumentExpiry("");
   };
   return <div className="space-y-4">
