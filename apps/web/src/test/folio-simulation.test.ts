@@ -400,6 +400,33 @@ describe("reservation snapshot and fulfilled service folio posting service", () 
 });
 
 
+describe("property-wide transfer reference uniqueness", () => {
+  it("rejects a transfer reference already used on another folio in the same property", () => {
+    const folios = sampleFolioRecords;
+    const target = folios[1]!;
+    const reference = folios[0]!.payments.find((payment) => payment.method === "card_pos")!.reference ?? "POS-SAMPLE-002";
+    expect(buildFolioPaymentDraft({
+      folio: target, id: "PAY-DUP-REF", method: "bank_transfer", amountPiasters: 1000,
+      availablePiasters: 500000, payerType: "guest", payerName: "", reference,
+      existingPayments: folios.flatMap((item) => item.payments),
+    })).toMatchObject({ ok: false, reason: "duplicate_reference" });
+  });
+  it("compares trimmed references case-insensitively and allows a new reference", () => {
+    const folio = sampleFolioRecords[1]!;
+    const existingPayments = [{ id: "PAY-OLD", method: "bank_transfer" as const, amountPiasters: 1000, payerType: "guest" as const, payerName: "Guest", status: "voided_preview" as const, reference: "BANK-REF-OLD" }];
+    expect(buildFolioPaymentDraft({
+      folio, id: "PAY-DUP-REF", method: "instapay_wallet", amountPiasters: 1000,
+      availablePiasters: 500000, payerType: "guest", payerName: "", reference: " bank-ref-old ",
+      existingPayments,
+    })).toMatchObject({ ok: false, reason: "duplicate_reference" });
+    expect(buildFolioPaymentDraft({
+      folio, id: "PAY-NEW-REF", method: "bank_transfer", amountPiasters: 1000,
+      availablePiasters: 500000, payerType: "guest", payerName: "", reference: "BANK-REF-NEW",
+      existingPayments,
+    })).toMatchObject({ ok: true });
+  });
+});
+
 describe("checkout room-night posting", () => {
  const reservation = {
   id: "RSV-CHECKOUT", guestName: "Guest", phone: "", guestCount: 1, adults: 1, children: 0,
