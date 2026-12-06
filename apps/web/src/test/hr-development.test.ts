@@ -4,7 +4,7 @@ import {
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
-  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments, submitEmploymentOffer,
+  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments, submitEmploymentOffer, createImprovementPlan, updateImprovementPlan, submitReviewAppeal, decideReviewAppeal, createEmployeeDevelopmentPlan, issueLearningCertificate,
 } from "@/services/hr-development";
 
 const at = "2026-12-06T10:00:00.000Z";
@@ -62,5 +62,37 @@ describe("document metadata and version history",()=>{
     expect(changeDocumentStatus(s,"DOC-1","archived","HR-1","",at)).toBe("document_reason_required");
     const archived=changeDocumentStatus(s,"DOC-1","archived","HR-1","Superseded by new policy",at); if(typeof archived==="string") throw new Error(archived);
     expect(archived.documents[0]?.status).toBe("archived");
+  });
+});
+
+describe("performance improvement and appeals",()=>{
+  it("requires a published review, tracks improvement milestones and separates appeal decisions",()=>{
+    let s=createHrDevelopmentFixture();
+    const templ=createReviewTemplate(s,{id:"TPL-P",name:"Review",version:1,roleFamily:"all",active:true,criteria:[{id:"C1",label:"Service",kind:"qualitative",description:"Service evidence"}]}); if(typeof templ==="string") throw new Error(templ); s=templ;
+    const created=createPerformanceReview(s,{id:"REV-P",employeeId:"EMP-P",templateId:"TPL-P",templateVersion:1,periodStart:"2026-10-01",periodEnd:"2026-12-01",status:"planned",history:[]},"HR-1",at); if(typeof created==="string") throw new Error(created); s=created;
+    expect(createImprovementPlan(s,{id:"PIP-1",reviewId:"REV-P",employeeId:"EMP-P",objective:"Improve guest response time",ownerId:"MGR-1",dueDate:"2027-01-31",status:"open",progressNotes:[]},"HR-1",at)).toBe("review_not_published");
+    for(const status of ["self_assessment","manager_assessment","discussion","pending_approval","published"] as const){const next=advancePerformanceReview(s,"REV-P",status,"HR-1",at,status==="manager_assessment"?{selfAssessment:"Self evidence"}:status==="pending_approval"?{managerAssessment:"Manager evidence"}:status==="published"?{finalSummary:"Review summary"}:{}); if(typeof next==="string") throw new Error(next); s=next;}
+    const pip=createImprovementPlan(s,{id:"PIP-1",reviewId:"REV-P",employeeId:"EMP-P",objective:"Improve guest response time",ownerId:"MGR-1",dueDate:"2027-01-31",status:"open",progressNotes:[]},"HR-1",at); if(typeof pip==="string") throw new Error(pip); s=pip;
+    const progress=updateImprovementPlan(s,"PIP-1","in_progress","MGR-1","Coaching started",at,"evidence:coaching-note"); if(typeof progress==="string") throw new Error(progress); s=progress;
+    expect(s.improvementPlans[0]?.progressNotes).toHaveLength(1);
+    const appeal=submitReviewAppeal(s,{id:"APL-1",reviewId:"REV-P",employeeId:"EMP-P",reason:"Please reconsider one evidence item",submittedAt:at,status:"submitted"}); if(typeof appeal==="string") throw new Error(appeal); s=appeal;
+    expect(decideReviewAppeal(s,"APL-1","upheld","EMP-P","self approval",at)).toBe("independent_approval_required");
+    const decided=decideReviewAppeal(s,"APL-1","partially_upheld","HR-2","Additional evidence accepted",at); if(typeof decided==="string") throw new Error(decided);
+    expect(decided.appeals[0]).toMatchObject({status:"partially_upheld",decidedBy:"HR-2"});
+  });
+});
+describe("employee development plans and certificates",()=>{
+  it("issues a certificate only after course completion and keeps employee plans actionable",()=>{
+    let s=createHrDevelopmentFixture();
+    const programme=createTrainingProgramme(s,{id:"TR-C",title:"Safety",format:"in_person",mandatory:true,completionRule:"attendance",active:true}); if(typeof programme==="string") throw new Error(programme); s=programme;
+    const session=scheduleTrainingSession(s,{id:"SES-C",programmeId:"TR-C",startsAt:at,endsAt:"2026-12-06T11:00:00.000Z",trainer:"TRAINER-1",enrolments:[]},"HR-1",at); if(typeof session==="string") throw new Error(session); s=session;
+    const enrolled=enrolEmployee(s,"SES-C","EMP-C","HR-1",at); if(typeof enrolled==="string") throw new Error(enrolled); s=enrolled;
+    expect(issueLearningCertificate(s,{id:"CERT-1",sessionId:"SES-C",employeeId:"EMP-C",title:"Safety attendance",issuer:"Hotel Academy",issuedAt:"2026-12-06",status:"current"},"HR-1",at)).toBe("certificate_not_eligible");
+    const attended=recordTrainingOutcome(s,"SES-C","EMP-C","attended","TRAINER-1",at); if(typeof attended==="string") throw new Error(attended); s=attended;
+    const completed=recordTrainingOutcome(s,"SES-C","EMP-C","completed","TRAINER-1",at); if(typeof completed==="string") throw new Error(completed); s=completed;
+    const cert=issueLearningCertificate(s,{id:"CERT-1",sessionId:"SES-C",employeeId:"EMP-C",title:"Safety attendance",issuer:"Hotel Academy",issuedAt:"2026-12-06",status:"current"},"HR-1",at); if(typeof cert==="string") throw new Error(cert); s=cert;
+    expect(s.certificates[0]?.employeeId).toBe("EMP-C");
+    const plan=createEmployeeDevelopmentPlan(s,{id:"DEV-1",employeeId:"EMP-C",title:"Front desk development",ownerId:"MGR-1",targetDate:"2027-02-01",status:"draft",actions:[{id:"ACT-1",description:"Shadow senior receptionist",dueDate:"2027-01-10",status:"open"}]},"HR-1",at);
+    expect(typeof plan).not.toBe("string");
   });
 });
