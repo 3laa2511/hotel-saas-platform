@@ -25,12 +25,12 @@ export function findGuestProfilePotentialMatches(
 ): GuestProfileMatch[] {
   const name = normalizeGuestProfileName(input.displayName);
   const email = input.email?.trim().toLocaleLowerCase() ?? "";
-  const phone = input.phone?.replace(/\\D/g, "") ?? "";
+  const phone = input.phone?.replace(/\D/g, "") ?? "";
   return profiles.flatMap((profile) => {
     const matchedOn: GuestProfileMatch["matchedOn"] = [];
     if (name && normalizeGuestProfileName(profile.displayName) === name) matchedOn.push("name");
     if (email && profile.email.trim().toLocaleLowerCase() === email) matchedOn.push("email");
-    const existingPhone = profile.phone.replace(/\\D/g, "");
+    const existingPhone = profile.phone.replace(/\D/g, "");
     if (phone && existingPhone && existingPhone === phone) matchedOn.push("phone");
     return matchedOn.length ? [{ profile, matchedOn }] : [];
   });
