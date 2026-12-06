@@ -38,7 +38,7 @@ const PROPERTY_LEAD: readonly ModuleKey[] = [
 ];
 const COMPANY_LEAD: readonly ModuleKey[] = [
   "overview", "companyPortfolio", "peopleAccess", "centralDepartments", "approvals",
-  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory", "laundry",
+  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory",
   "revenueManagement", "groupBookings", "guestDirectory", "loyalty", "auditCompliance", "integrations",
   "analytics", "sustainability", "vendorManagement", "directBooking", "contactCenter",
   "privacy", "documents",
