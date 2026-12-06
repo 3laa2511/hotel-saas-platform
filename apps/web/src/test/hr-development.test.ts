@@ -126,7 +126,8 @@ describe("preboarding and employee conversion",()=>{
     expect(s.preboarding[0]?.status).toBe("in_progress");
     const required=completePreboardingItem(s,"PB-1","ID","HR-1",at); if(typeof required==="string") throw new Error(required); s=required;
     expect(s.preboarding[0]?.status).toBe("ready_for_conversion");
-    const converted=convertPreboardingToEmployee(s,"PB-1","EMP-NEW","HR-1",at); if(typeof converted==="string") throw new Error(converted);
+    expect(convertPreboardingToEmployee(s,"PB-1","EMP-NEW","HR-1",at,["EMP-NEW"])).toBe("preboarding_invalid");
+    const converted=convertPreboardingToEmployee(s,"PB-1","EMP-NEW","HR-1",at,["EMP-OTHER"]); if(typeof converted==="string") throw new Error(converted);
     expect(converted.preboarding[0]).toMatchObject({status:"converted",convertedEmployeeId:"EMP-NEW"});
     expect(converted.candidates[0]?.stage).toBe("hired");
   });
