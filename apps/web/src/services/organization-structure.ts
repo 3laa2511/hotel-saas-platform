@@ -1,3 +1,5 @@
+import type { OrganizationDepartment, SharedService } from "@/fixtures/organization-structure";
+
 /**
  * Organization structure service boundary.
  *
@@ -15,8 +17,6 @@ export {
   type SharedService,
 } from "@/fixtures/organization-structure";
 
-
-import type { OrganizationDepartment, SharedService } from "@/fixtures/organization-structure";
 
 export type OrganizationValidationError =
   | "duplicate_department_code"
