@@ -48,3 +48,38 @@ jobs:
 
       - name: Production build
         run: bun run build
+
+      - name: Install Chromium for browser smoke checks
+        run: bunx --package playwright playwright install chromium --with-deps
+
+      - name: Start production preview
+        run: bun run preview -- --host 127.0.0.1 --port 4173 > /tmp/hotel-preview.log 2>&1 &
+
+      - name: Wait for production preview
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/hotel-preview.log
+          exit 1
+
+      - name: Capture desktop browser smoke screenshots
+        run: |
+          bunx --package playwright playwright screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-desktop.png
+          bunx --package playwright playwright screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-desktop.png
+
+      - name: Capture mobile browser smoke screenshots
+        run: |
+          bunx --package playwright playwright screenshot --browser chromium --device="iPhone 13" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-mobile.png
+          bunx --package playwright playwright screenshot --browser chromium --device="iPhone 13" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-mobile.png
+
+      - name: Upload browser smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hotel-frontend-browser-smoke
+          path: /tmp/hotel-*.png
+          if-no-files-found: ignore
