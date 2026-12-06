@@ -57,7 +57,7 @@ export function addRecruitmentCandidate(state: HrDevelopmentState, candidate: Ca
   if (vacancy.status !== "open") return "vacancy_not_open";
   if (!unique(state, candidate.id)) return "duplicate_id";
   if (!nonblank(candidate.name, candidate.email, candidate.notes, actorId) || !validTime(candidate.consentRecordedAt) || !validTime(at)) return "consent_required";
-  if (candidate.stage !== "received" || candidate.history.length !== 1 || candidate.history[0].stage !== "received") return "invalid_transition";
+  if (candidate.stage !== "received" || candidate.history.length !== 1 || candidate.history[0]?.stage !== "received") return "invalid_transition";
   return audit({ ...state, candidates: [...state.candidates, candidate] }, { id: "AUD-" + candidate.id + "-CREATE", actorId, action: "candidate_created_with_consent", recordId: candidate.id, occurredAt: at });
 }
 const candidateTransitions: Record<CandidateStage, readonly CandidateStage[]> = {
@@ -160,10 +160,10 @@ export function recordTrainingOutcome(state: HrDevelopmentState, sessionId: stri
 }
 export function registerDevelopmentDocument(state: HrDevelopmentState, document: DevelopmentDocument, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, document.id)) return "duplicate_id";
-  if (!nonblank(document.title, document.category, document.scopeRef, document.ownerId, actorId) || document.versions.length !== 1 || document.versions[0].version !== 1) return "document_version_invalid";
+  if (!nonblank(document.title, document.category, document.scopeRef, document.ownerId, actorId) || document.versions.length !== 1 || document.versions[0]?.version !== 1) return "document_version_invalid";
   if (document.expiresAt && (!validDate(document.expiresAt) || (document.issuedAt && (!validDate(document.issuedAt) || document.expiresAt < document.issuedAt)))) return "document_expiry_invalid";
   const version = document.versions[0];
-  if (!nonblank(version.fileName, version.integrityHash, version.uploadedBy, version.changeDescription) || version.uploadedBy !== actorId || !validTime(version.uploadedAt) || !validTime(at)) return "document_version_invalid";
+  if (!version || !nonblank(version.fileName, version.integrityHash, version.uploadedBy, version.changeDescription) || version.uploadedBy !== actorId || !validTime(version.uploadedAt) || !validTime(at)) return "document_version_invalid";
   return audit({ ...state, documents: [...state.documents, document] }, { id: "AUD-" + document.id + "-CREATE", actorId, action: "document_metadata_registered", recordId: document.id, occurredAt: at });
 }
 export function addDocumentVersion(state: HrDevelopmentState, id: string, version: DevelopmentDocument["versions"][number], actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
