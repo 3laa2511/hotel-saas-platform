@@ -48,11 +48,18 @@ export type ApprovalError =
   | "policyInactive" | "policyMissingStages" | "invalidRequest" | "requestNotPending"
   | "actorRequired" | "reasonRequired" | "timestampInvalid" | "stageMissing"
   | "roleNotEligible" | "selfApproval" | "separationOfDuties" | "staleRequestVersion"
-  | "executionNotReady" | "executorNotAllowed";
+  | "executionNotReady" | "executorNotAllowed" | "policyIdentityInvalid" | "policyVersionInvalid" | "duplicateStageId";
 
 export function validateApprovalPolicy(policy: ApprovalPolicy): ApprovalError | null {
   if (!policy.active) return "policyInactive";
-  if (!policy.stages.length || policy.stages.some((stage) => !stage.id.trim() || !stage.eligibleRoles.length)) return "policyMissingStages";
+  if (!policy.id.trim() || !policy.operation.trim() || !policy.scopeId.trim()) return "policyIdentityInvalid";
+  if (!Number.isInteger(policy.version) || policy.version < 1) return "policyVersionInvalid";
+  if (!policy.stages.length || policy.stages.some((stage) =>
+    !stage.id.trim() || !stage.label.ar.trim() || !stage.label.en.trim() ||
+    !stage.eligibleRoles.length || stage.eligibleRoles.some((role) => !role.trim())
+  )) return "policyMissingStages";
+  const stageIds = policy.stages.map((stage) => stage.id.trim());
+  if (new Set(stageIds).size !== stageIds.length) return "duplicateStageId";
   return null;
 }
 export function submitApprovalRequest(input: {
