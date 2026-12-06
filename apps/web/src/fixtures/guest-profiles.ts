@@ -2,6 +2,8 @@ export type GuestPreferredLanguage = "ar" | "en" | "fr";
 export interface GuestProfilePreview {
   id: string; propertyId: string; displayName: string; email: string; phone: string;
   preferredLanguage: GuestPreferredLanguage; createdAt: string;
+  marketingConsent?: boolean; marketingConsentAt?: string; marketingConsentSource?: string;
+  loyaltyPoints?: number; loyaltyEvents?: GuestLoyaltyEvent[];
 }
 export function normalizeGuestProfileName(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase()
@@ -13,7 +15,7 @@ export function findGuestProfileNameMatches(profiles: GuestProfilePreview[], dis
   return normalized ? profiles.filter(p => normalizeGuestProfileName(p.displayName) === normalized) : [];
 }
 export function createGuestProfilePreview(input: Omit<GuestProfilePreview, "id" | "createdAt">, sequence: number): GuestProfilePreview {
-  return { ...input, id: "GUEST-PREVIEW-" + String(sequence).padStart(4, "0"), createdAt: new Date().toISOString() };
+  return { ...input, marketingConsent: input.marketingConsent ?? false, loyaltyPoints: input.loyaltyPoints ?? 0, loyaltyEvents: input.loyaltyEvents ?? [], id: "GUEST-PREVIEW-" + String(sequence).padStart(4, "0"), createdAt: new Date().toISOString() };
 }
 
 
@@ -34,4 +36,68 @@ export function findGuestProfilePotentialMatches(
     if (phone && existingPhone && existingPhone === phone) matchedOn.push("phone");
     return matchedOn.length ? [{ profile, matchedOn }] : [];
   });
+}
+
+
+export interface GuestLoyaltyEvent {
+  id: string; deltaPoints: number; balanceAfter: number; reason: string;
+  actorId: string; approvedBy: string; occurredAt: string;
+}
+export type GuestRelationshipError = "actor_required" | "consent_source_required" | "invalid_timestamp"
+  | "campaign_fields_required" | "no_eligible_recipients" | "invalid_points" | "loyalty_reason_required"
+  | "independent_approval_required" | "insufficient_points";
+export function recordGuestMarketingConsent(input: {
+  profile: GuestProfilePreview; granted: boolean; source: string; actorId: string; occurredAt: string;
+}): GuestProfilePreview | GuestRelationshipError {
+  if (!input.actorId.trim()) return "actor_required";
+  if (!input.source.trim()) return "consent_source_required";
+  if (!Number.isFinite(Date.parse(input.occurredAt))) return "invalid_timestamp";
+  return {
+    ...input.profile, marketingConsent: input.granted, marketingConsentAt: input.occurredAt,
+    marketingConsentSource: input.source.trim(),
+  };
+}
+export interface GuestMarketingCampaignPreview {
+  id: string; propertyId: string; name: string; channel: "email" | "sms";
+  message: string; eligibleGuestIds: string[]; excludedGuestIds: string[];
+  status: "draft_preview"; createdBy: string; createdAt: string;
+}
+/** Audience preview only: consent is mandatory and no communication is sent. */
+export function buildGuestMarketingCampaignPreview(input: {
+  id: string; propertyId: string; name: string; channel: "email" | "sms";
+  message: string; profiles: readonly GuestProfilePreview[]; actorId: string; createdAt: string;
+}): GuestMarketingCampaignPreview | GuestRelationshipError {
+  if (!input.actorId.trim()) return "actor_required";
+  if (!input.propertyId.trim() || !input.name.trim() || !input.message.trim()) return "campaign_fields_required";
+  if (!Number.isFinite(Date.parse(input.createdAt))) return "invalid_timestamp";
+  const guests = input.profiles.filter((profile) => profile.propertyId === input.propertyId);
+  const eligible = guests.filter((profile) => profile.marketingConsent === true
+    && (input.channel === "email" ? Boolean(profile.email.trim()) : Boolean(profile.phone.trim())));
+  if (!eligible.length) return "no_eligible_recipients";
+  return {
+    id: input.id, propertyId: input.propertyId, name: input.name.trim(), channel: input.channel,
+    message: input.message.trim(), eligibleGuestIds: eligible.map((profile) => profile.id),
+    excludedGuestIds: guests.filter((profile) => !eligible.some((item) => item.id === profile.id)).map((profile) => profile.id),
+    status: "draft_preview", createdBy: input.actorId.trim(), createdAt: input.createdAt,
+  };
+}
+/** Manual points adjustments only. No earning, expiry, tier or monetary conversion rule is assumed. */
+export function adjustGuestLoyaltyPoints(input: {
+  profile: GuestProfilePreview; id: string; deltaPoints: number; reason: string;
+  actorId: string; approvedBy: string; occurredAt: string;
+}): GuestProfilePreview | GuestRelationshipError {
+  if (!input.actorId.trim() || !input.approvedBy.trim()) return "actor_required";
+  if (input.actorId.trim() === input.approvedBy.trim()) return "independent_approval_required";
+  if (!Number.isSafeInteger(input.deltaPoints) || input.deltaPoints === 0) return "invalid_points";
+  if (input.reason.trim().length < 8) return "loyalty_reason_required";
+  if (!Number.isFinite(Date.parse(input.occurredAt))) return "invalid_timestamp";
+  const current = input.profile.loyaltyPoints ?? 0;
+  const balanceAfter = current + input.deltaPoints;
+  if (!Number.isSafeInteger(balanceAfter)) return "invalid_points";
+  if (balanceAfter < 0) return "insufficient_points";
+  const event: GuestLoyaltyEvent = {
+    id: input.id, deltaPoints: input.deltaPoints, balanceAfter, reason: input.reason.trim(),
+    actorId: input.actorId.trim(), approvedBy: input.approvedBy.trim(), occurredAt: input.occurredAt,
+  };
+  return { ...input.profile, loyaltyPoints: balanceAfter, loyaltyEvents: [...(input.profile.loyaltyEvents ?? []), event] };
 }
