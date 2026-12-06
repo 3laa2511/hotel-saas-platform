@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  createHrDevelopmentFixture, createWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, submitEmploymentOffer, decideEmploymentOffer, createReviewTemplate, createPerformanceReview,
   advancePerformanceReview, acknowledgePerformanceReview, createTrainingProgramme, scheduleTrainingSession,
   enrolEmployee, recordTrainingOutcome, registerDevelopmentDocument, addDocumentVersion,
@@ -51,8 +51,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
     const id = "REQ-" + (state.requisitions.length + 1);
     const result = createWorkforceRequisition(state, { id, role, departmentId: department, positions: Number(positions), reason, employmentType: "full_time", desiredStartDate: today(), status: "draft", requestedBy: actor }, actor, stamp);
     if (typeof result === "string") return apply(result);
-    setState({ ...result, requisitions: result.requisitions.map((item) => item.id === id ? { ...item, status: "submitted" } : item) });
-    setNotice(ar ? "تم إرسال طلب الاحتياج للاعتماد في المعاينة." : "Staffing requisition submitted for preview approval.");
+    apply(submitWorkforceRequisition(result, id, actor, stamp));
   };
   const createVacancy = (reqId: string) => apply(publishVacancy(state, { id: "VAC-" + (state.vacancies.length + 1), requisitionId: reqId, title: vacancyTitle, visibility: "internal", status: "open", headcount: state.requisitions.find((r) => r.id === reqId)?.positions ?? 1 }, actor, stamp));
   const addCandidate = (vacancyId: string) => {
