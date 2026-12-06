@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Banknote, BedDouble, CalendarCheck, CalendarDays, ClipboardCheck, CreditCard, DoorOpen, FileBarChart, Gauge, ReceiptText, UserX, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, Banknote, BedDouble, CalendarCheck, CalendarDays, ClipboardCheck, CreditCard, DoorOpen, Download, FileBarChart, Gauge, Printer, ReceiptText, UserX, Wrench, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
 import { reportsQueryOptions } from "@/services/reports";
+import { buildReportsCsv } from "@/services/report-export";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { formatMinorUnits } from "@/fixtures/money";
@@ -41,8 +43,21 @@ function ReportsPage() {
   const { canAccess, workspace, propertyId, property } = useWorkspace();
   const reportsAllowed = canAccess("reports");
   const ar = locale === "ar";
-  const [fromDate, setFromDate] = useState("2026-11-30");
-  const [toDate, setToDate] = useState("2026-12-03");
+  const getDefaultRange = () => {
+    const today = getPropertyLocalDate(new Date(), property?.timeZone);
+    const start = new Date(today + "T00:00:00.000Z");
+    start.setUTCDate(start.getUTCDate() - 6);
+    return { from: start.toISOString().slice(0, 10), to: today };
+  };
+  const defaultRange = getDefaultRange();
+  const [fromDate, setFromDate] = useState(defaultRange.from);
+  const [toDate, setToDate] = useState(defaultRange.to);
+  const [exportNotice, setExportNotice] = useState("");
+  useEffect(() => {
+    const range = getDefaultRange();
+    setFromDate(range.from); setToDate(range.to); setExportNotice("");
+  }, [propertyId, property?.timeZone]);
+
   const reportsQuery = useQuery({ ...reportsQueryOptions({ propertyId, fromDate, toDate }), enabled: reportsAllowed });
   if (!reportsAllowed) return <div className="panel"><PermissionDenied /></div>;
   if (reportsQuery.isPending) return <div className="panel p-6 text-sm text-muted-foreground">{ar ? "جارٍ تجهيز التقارير..." : "Preparing reports..."}</div>;
@@ -53,6 +68,24 @@ function ReportsPage() {
   const fmt = (amount: number) => financeCurrencyMatches ? money(amount, locale, finance.currency) : "—";
   const percent = (operations.occupancyBasisPoints / 100).toLocaleString(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 1 }) + "%";
   const paymentNames = ar ? ["نقدي", "بطاقة / POS", "تحويل بنكي", "إنستاباي / محفظة"] : ["Cash", "Card / POS", "Bank transfer", "Instapay / wallet"];
+  const exportCsv = () => {
+    try {
+      const csv = buildReportsCsv({ snapshot: reportsQuery.data!, propertyId, fromDate, toDate, financeCurrencyMatches });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "hotel-report-" + propertyId.replace(/[^a-zA-Z0-9-]/g, "-") + "-" + fromDate + "-" + toDate + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice(ar ? "تم تجهيز ملف CSV من بيانات المعاينة." : "CSV export created from preview data.");
+    } catch (error) {
+      setExportNotice(ar ? "تعذر تصدير التقرير: " + (error instanceof Error ? error.message : String(error)) : "Report export failed: " + (error instanceof Error ? error.message : String(error)));
+    }
+  };
+
   const housekeepingNames = ar
     ? [["نظيفة", operations.housekeeping.clean], ["متسخة", operations.housekeeping.dirty], ["تحت الفحص", operations.housekeeping.inspection], ["قيد التنظيف", operations.housekeeping.inProgress]] as const
     : [["Clean", operations.housekeeping.clean], ["Dirty", operations.housekeeping.dirty], ["Inspection", operations.housekeeping.inspection], ["In progress", operations.housekeeping.inProgress]] as const;
@@ -111,12 +144,13 @@ function ReportsPage() {
         </div>
         <div className="panel flex flex-wrap items-end gap-3 p-4">
           <label className="grid gap-1 text-xs text-muted-foreground">{ar ? "من تاريخ" : "From date"}
-            <input aria-label={ar ? "من تاريخ" : "From date"} type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="h-10 rounded-lg border bg-background px-3 text-sm text-foreground" />
+            <input aria-label={ar ? "من تاريخ" : "From date"} type="date" value={fromDate} onChange={(event) => { setFromDate(event.target.value); if (event.target.value > toDate) setToDate(event.target.value); }} className="h-10 rounded-lg border bg-background px-3 text-sm text-foreground" />
           </label>
           <label className="grid gap-1 text-xs text-muted-foreground">{ar ? "إلى تاريخ" : "To date"}
             <input aria-label={ar ? "إلى تاريخ" : "To date"} type="date" value={toDate} min={fromDate} onChange={(event) => setToDate(event.target.value)} className="h-10 rounded-lg border bg-background px-3 text-sm text-foreground" />
           </label>
           <p className="text-xs text-muted-foreground">{ar ? "الفترة شاملة ليومي البداية والنهاية." : "The selected range includes both start and end dates."}</p>
+          <div className="ms-auto flex flex-wrap gap-2"><button type="button" onClick={exportCsv} disabled={!movement.validRange || reportsQuery.isFetching} className="inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm disabled:opacity-50"><Download className="size-4"/>{ar ? "تصدير CSV" : "Export CSV"}</button><button type="button" onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm"><Printer className="size-4"/>{ar ? "طباعة" : "Print"}</button></div>
         </div>
         {!movement.validRange ? (
           <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{ar ? "نطاق التاريخ غير صالح. اختر تاريخًا صحيحًا، وتأكد أن تاريخ النهاية لا يسبق البداية." : "Invalid date range. Choose valid dates and ensure the end date is not before the start date."}</p>
@@ -195,7 +229,8 @@ function ReportsPage() {
           </article>
         </div>
       </section>
-      <p className="mt-6 text-xs text-muted-foreground">{ar ? "لا يوجد اختيار فترة أو تصدير أو تجميع متعدد العقارات أو اتصال بقاعدة البيانات. لا تستخدم هذه الأرقام لاتخاذ قرارات فعلية." : "Financial date filtering, exports, multi-property aggregation and database queries are not implemented. Reservation movement dates filter only the illustrative sample fixture. Do not use these figures for real decisions."}</p>
+      {exportNotice && <p role="status" className="mt-3 text-xs text-muted-foreground">{exportNotice}</p>}
+      <p className="mt-6 text-xs text-muted-foreground">{ar ? "لا يوجد تجميع متعدد العقارات أو اتصال بقاعدة البيانات. حركة الحجوزات فقط تتأثر بالفترة المحددة؛ بقية المؤشرات ما زالت بيانات عينة. لا تستخدم هذه الأرقام لاتخاذ قرارات فعلية." : "Multi-property aggregation and database queries are not implemented. Only reservation movement responds to the selected dates; other metrics remain sample data. Do not use these figures for real decisions."}</p>
     </>
   );
 }
