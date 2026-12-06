@@ -144,7 +144,7 @@ export function buildFolioPaymentDraft(input: { folio: Pick<FolioRecord, "guestN
  if (validation) return { ok: false, reason: validation };
  const reference = input.reference?.trim();
  if ((input.method === "bank_transfer" || input.method === "instapay_wallet") && !reference) return { ok: false, reason: "reference_required" };
- if (reference && (input.existingPayments ?? input.folio.payments).some((payment) => payment.reference?.trim().toLocaleLowerCase() === reference.toLocaleLowerCase())) return { ok: false, reason: "duplicate_reference" };
+ if (reference && (input.method === "bank_transfer" || input.method === "instapay_wallet") && (input.existingPayments ?? input.folio.payments).some((payment) => payment.reference?.trim().toLocaleLowerCase() === reference.toLocaleLowerCase())) return { ok: false, reason: "duplicate_reference" };
  return { ok: true, payment: { id: input.id, method: input.method, amountPiasters: input.amountPiasters, payerType: input.payerType, payerName: input.payerType === "guest" ? input.folio.guestName : input.payerName.trim(), status: getPaymentPreviewStatus(input.method), ...(reference ? { reference } : {}) } };
 }
 export type ManualFolioChargeDraftResult = { ok: true; charge: FolioCharge } | { ok: false; reason: "invalid_amount" | "description_required" | "discount_reason_required" | "duplicate_source" };
