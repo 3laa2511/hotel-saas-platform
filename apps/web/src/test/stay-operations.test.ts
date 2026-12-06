@@ -665,3 +665,24 @@ describe("group room allocation defensive validation", () => {
     })).toEqual([]);
   });
 });
+
+
+describe("temporary reservation hold expiry policy", () => {
+  it("keeps a hold inventory-blocking when no configured expiry exists", () => {
+    const hold = {
+      ...createStayOperationsFixture().reservations[1]!,
+      status: "hold" as const,
+      holdExpiresAt: undefined,
+    };
+    expect(isBlockingReservationAt(hold, "2026-12-06T12:00:00.000Z")).toBe(true);
+  });
+  it("releases a hold only after an explicit valid expiry timestamp", () => {
+    const hold = {
+      ...createStayOperationsFixture().reservations[1]!,
+      status: "hold" as const,
+      holdExpiresAt: "2026-12-06T12:00:00.000Z",
+    };
+    expect(isBlockingReservationAt(hold, "2026-12-06T11:59:59.000Z")).toBe(true);
+    expect(isBlockingReservationAt(hold, "2026-12-06T12:00:00.000Z")).toBe(false);
+  });
+});
