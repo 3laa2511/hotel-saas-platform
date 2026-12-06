@@ -26,13 +26,14 @@ describe("guest consent, campaign and loyalty previews", () => {
       profile, granted: true, source: "Web form", actorId: "FRONTDESK-1", occurredAt: "2026-12-06T10:00:00.000Z",
     });
     if (typeof optedIn === "string") throw new Error("Consent update failed");
+    const nonConsent = createGuestProfilePreview({ propertyId: "P1", displayName: "Guest Two", email: "other@example.test", phone: "", preferredLanguage: "en" }, 2);
     const otherProperty = { ...optedIn, id: "G2", propertyId: "P2" };
     const campaign = buildGuestMarketingCampaignPreview({
       id: "CMP-1", propertyId: "P1", name: "Winter update", channel: "email",
-      message: "A seasonal update", profiles: [optedIn, profile, otherProperty],
+      message: "A seasonal update", profiles: [optedIn, nonConsent, otherProperty],
       actorId: "MARKETING-1", createdAt: "2026-12-06T11:00:00.000Z",
     });
-    expect(campaign).toMatchObject({ status: "draft_preview", eligibleGuestIds: [profile.id], excludedGuestIds: [] });
+    expect(campaign).toMatchObject({ status: "draft_preview", eligibleGuestIds: [optedIn.id], excludedGuestIds: [nonConsent.id] });
     expect(buildGuestMarketingCampaignPreview({
       id: "CMP-2", propertyId: "P1", name: "No consent", channel: "sms",
       message: "Offer", profiles: [profile], actorId: "MARKETING-1", createdAt: "2026-12-06T11:00:00.000Z",
