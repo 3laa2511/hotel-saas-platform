@@ -93,7 +93,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "settings", to: "/settings", icon: Settings2, group: "governance", workspaces: ["platform", "company", "property"], status: "partial" },
   { key: "procurement", to: "/procurement", icon: BookOpenCheck, group: "supplyChain", workspaces: ["company", "property"], status: "preview" },
   { key: "inventory", to: "/inventory", icon: Warehouse, group: "supplyChain", workspaces: ["company", "property"], status: "partial" },
-  { key: "laundry", to: "/laundry", icon: WashingMachine, group: "supplyChain", workspaces: ["company", "property"], status: "partial" },
+  { key: "laundry", to: "/laundry", icon: WashingMachine, group: "supplyChain", workspaces: ["property"], status: "partial" },
   { key: "foodBeverage", catalogue: true, icon: Package, group: "operations", workspaces: ["property"], status: "planned" },
   { key: "revenueManagement", to: "/revenue-management", icon: BadgePercent, group: "finance", workspaces: ["company", "property"], status: "partial" },
   { key: "groupBookings", catalogue: true, icon: Hotel, group: "operations", workspaces: ["company", "property"], status: "planned" },
