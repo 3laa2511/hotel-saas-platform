@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
+  createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
   createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
