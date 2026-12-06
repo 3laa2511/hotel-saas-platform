@@ -38,23 +38,24 @@ function Metric({ label, value, icon: Icon, detail }: {
   );
 }
 
+function getDefaultReportRange(timeZone?: string) {
+  const today = getPropertyLocalDate(new Date(), timeZone);
+  const start = new Date(today + "T00:00:00.000Z");
+  start.setUTCDate(start.getUTCDate() - 6);
+  return { from: start.toISOString().slice(0, 10), to: today };
+}
+
 function ReportsPage() {
   const { t, locale } = usePreferences();
   const { canAccess, workspace, propertyId, property } = useWorkspace();
   const reportsAllowed = canAccess("reports");
   const ar = locale === "ar";
-  const getDefaultRange = () => {
-    const today = getPropertyLocalDate(new Date(), property?.timeZone);
-    const start = new Date(today + "T00:00:00.000Z");
-    start.setUTCDate(start.getUTCDate() - 6);
-    return { from: start.toISOString().slice(0, 10), to: today };
-  };
-  const defaultRange = getDefaultRange();
+  const defaultRange = getDefaultReportRange(property?.timeZone);
   const [fromDate, setFromDate] = useState(defaultRange.from);
   const [toDate, setToDate] = useState(defaultRange.to);
   const [exportNotice, setExportNotice] = useState("");
   useEffect(() => {
-    const range = getDefaultRange();
+    const range = getDefaultReportRange(property?.timeZone);
     setFromDate(range.from); setToDate(range.to); setExportNotice("");
   }, [propertyId, property?.timeZone]);
 
