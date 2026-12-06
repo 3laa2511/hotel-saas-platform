@@ -37,7 +37,7 @@ describe("performance review lifecycle",()=>{
     const review=createPerformanceReview(s,{id:"REV-1",employeeId:"EMP-1",templateId:"TPL-1",templateVersion:1,periodStart:"2026-10-01",periodEnd:"2026-12-31",status:"planned",history:[]},"HR-1",at); if(typeof review==="string") throw new Error(review); s=review;
     for(const status of ["self_assessment","manager_assessment","discussion","pending_approval","published"] as const){const next=advancePerformanceReview(s,"REV-1",status,"HR-1",at,status==="manager_assessment"?{selfAssessment:"Employee view"}:status==="pending_approval"?{managerAssessment:"Evidence and feedback"}:status==="published"?{finalSummary:"Final summary"}:{}); if(typeof next==="string") throw new Error(next); s=next;}
     const ack=acknowledgePerformanceReview(s,"REV-1","EMP-1","I disagree with one point",at); if(typeof ack==="string") throw new Error(ack);
-    expect(ack.reviews[0]).toMatchObject({status:"published",employeeResponse:"I disagree with one point",acknowledgedAt:at});
+    expect(ack.reviews[0]?.).toMatchObject({status:"published",employeeResponse:"I disagree with one point",acknowledgedAt:at});
     expect(advancePerformanceReview(ack,"REV-1","closed","HR-1",at)).not.toBe("review_not_editable");
   });
 });
