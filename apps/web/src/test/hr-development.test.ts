@@ -163,3 +163,18 @@ describe("learning assessments and certificate renewal",()=>{
     expect(revoked.certificates[0]?.status).toBe("revoked");
   });
 });
+
+describe("learning assessment response capture",()=>{
+  it("creates an unanswered draft, records an answer with audit evidence, then submits the outcome",()=>{
+    let s=createHrDevelopmentFixture();
+    const p=createTrainingProgramme(s,{id:"TR-RESP",title:"Safety",format:"online",mandatory:true,completionRule:"assessment",active:true}); if(typeof p==="string") throw new Error(p); s=p;
+    const session=scheduleTrainingSession(s,{id:"SES-RESP",programmeId:"TR-RESP",startsAt:at,endsAt:"2026-12-06T11:00:00.000Z",trainer:"Trainer",enrolments:[{employeeId:"EMP-RESP",status:"enrolled"}]},"HR-1",at); if(typeof session==="string") throw new Error(session); s=session;
+    const created=createLearningAssessment(s,{id:"ASM-RESP",sessionId:"SES-RESP",employeeId:"EMP-RESP",title:"Safety check",criteria:[{id:"Q1",label:"Evacuation route",response:""}],status:"draft"}); if(typeof created==="string") throw new Error(created); s=created;
+    expect(submitLearningAssessment(s,"ASM-RESP","TRAINER",at,true)).toBe("assessment_invalid");
+    const answered=recordLearningAssessmentResponse(s,"ASM-RESP","Q1","Use the marked emergency exit","EMP-RESP",at); if(typeof answered==="string") throw new Error(answered); s=answered;
+    expect(s.audit.at(-1)?.action).toBe("learning_assessment_response_recorded");
+    const submitted=submitLearningAssessment(s,"ASM-RESP","TRAINER",at,true); if(typeof submitted==="string") throw new Error(submitted);
+    expect(submitted.assessments[0]?.status).toBe("passed");
+    expect(recordLearningAssessmentResponse(submitted,"ASM-RESP","Q1","Late edit","EMP-RESP",at)).toBe("assessment_invalid");
+  });
+});
