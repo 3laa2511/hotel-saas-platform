@@ -290,11 +290,11 @@ export function completePreboardingItem(state: HrDevelopmentState, id: string, i
   const status = checklist.every((row) => !row.required || row.status === "completed") ? "ready_for_conversion" as const : "in_progress" as const;
   return audit({ ...state, preboarding: state.preboarding.map((row) => row.id === id ? { ...row, checklist, status } : row) }, { id: "AUD-" + id + "-ITEM-" + itemId, actorId, action: "preboarding_item_completed", recordId: id, occurredAt: at });
 }
-export function convertPreboardingToEmployee(state: HrDevelopmentState, id: string, employeeId: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+export function convertPreboardingToEmployee(state: HrDevelopmentState, id: string, employeeId: string, actorId: string, at: string, existingEmployeeIds: string[] = []): HrDevelopmentState | HrDevelopmentError {
   const record = state.preboarding.find((row) => row.id === id);
   if (!record) return "not_found";
   const candidate = state.candidates.find((row) => row.id === record.candidateId);
-  if (!candidate || record.status !== "ready_for_conversion" || !nonblank(employeeId, actorId) || state.preboarding.some((row) => row.convertedEmployeeId === employeeId) || !validTime(at)) return "preboarding_invalid";
+  if (!candidate || record.status !== "ready_for_conversion" || !nonblank(employeeId, actorId) || existingEmployeeIds.includes(employeeId) || state.preboarding.some((row) => row.convertedEmployeeId === employeeId) || !validTime(at)) return "preboarding_invalid";
   const moved = moveCandidateStage(state, candidate.id, "hired", actorId, "Accepted offer and required preboarding checklist completed", at);
   if (typeof moved === "string") return moved;
   return audit({ ...moved, preboarding: moved.preboarding.map((row) => row.id === id ? { ...row, status: "converted" as const, convertedEmployeeId: employeeId } : row) }, { id: "AUD-" + id + "-CONVERT", actorId, action: "preboarding_converted_to_employee", recordId: id, occurredAt: at });
