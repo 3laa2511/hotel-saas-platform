@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
   createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
@@ -109,5 +110,56 @@ describe("recruitment interview panels",()=>{
     const completed=completeRecruitmentInterview(s,"INT-1","HR-1",at); if(typeof completed==="string") throw new Error(completed);
     expect(completed.interviews[0]?.status).toBe("completed");
     expect(completed.candidates[0]?.stage).toBe("interview");
+  });
+});
+
+describe("preboarding and employee conversion",()=>{
+  it("requires an accepted offer and all required checklist items before conversion",()=>{
+    let s=hiringState();
+    for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","progress",at); if(typeof next==="string") throw new Error(next); s=next;}
+    const draft=createEmploymentOffer(s,{id:"OFF-PB",candidateId:"CAN-1",role:"Receptionist",employmentType:"full_time",startDate:"2027-01-01",status:"draft"},"HR-1",at); if(typeof draft==="string") throw new Error(draft);
+    const pending=submitEmploymentOffer(draft,"OFF-PB","HR-1",at); if(typeof pending==="string") throw new Error(pending);
+    const approved=decideEmploymentOffer(pending,"OFF-PB","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
+    const accepted=decideEmploymentOffer(approved,"OFF-PB","accept","candidate-session",at); if(typeof accepted==="string") throw new Error(accepted); s=accepted;
+    const created=createPreboarding(s,{id:"PB-1",candidateId:"CAN-1",offerId:"OFF-PB",startDate:"2027-01-01",status:"in_progress",checklist:[{id:"ID",label:"Identity verification",required:true,status:"pending"},{id:"KIT",label:"Welcome pack",required:false,status:"pending"}]},"HR-1",at); if(typeof created==="string") throw new Error(created); s=created;
+    const optional=completePreboardingItem(s,"PB-1","KIT","HR-1",at); if(typeof optional==="string") throw new Error(optional); s=optional;
+    expect(s.preboarding[0]?.status).toBe("in_progress");
+    const required=completePreboardingItem(s,"PB-1","ID","HR-1",at); if(typeof required==="string") throw new Error(required); s=required;
+    expect(s.preboarding[0]?.status).toBe("ready_for_conversion");
+    const converted=convertPreboardingToEmployee(s,"PB-1","EMP-NEW","HR-1",at); if(typeof converted==="string") throw new Error(converted);
+    expect(converted.preboarding[0]).toMatchObject({status:"converted",convertedEmployeeId:"EMP-NEW"});
+    expect(converted.candidates[0]?.stage).toBe("hired");
+  });
+});
+describe("document access and retention controls",()=>{
+  it("records allowed and denied access, enforces legal hold and retention age",()=>{
+    let s=createHrDevelopmentFixture();
+    const doc=registerDevelopmentDocument(s,{id:"DOC-R",title:"Employee file",category:"personnel",scope:"employee",scopeRef:"EMP-1",classification:"restricted",ownerId:"OWNER",issuedAt:"2025-01-01",status:"current",versions:[{version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"OWNER",uploadedAt:at,changeDescription:"metadata"}]},"OWNER",at); if(typeof doc==="string") throw new Error(doc); s=doc;
+    const denied=accessDevelopmentDocument(s,"DOC-R","STRANGER","view",at); if(typeof denied!=="string") s=denied;
+    expect(s.documentAccess.at(-1)?.action).toBe("denied");
+    const grant=grantDocumentAccess(s,{id:"GR-1",documentId:"DOC-R",principalId:"HR-2",permission:"view",grantedBy:"OWNER",grantedAt:at},"OWNER",at); if(typeof grant==="string") throw new Error(grant); s=grant;
+    const allowed=accessDevelopmentDocument(s,"DOC-R","HR-2","view",at); if(typeof allowed==="string") throw new Error(allowed); s=allowed;
+    expect(s.documentAccess.at(-1)?.action).toBe("view");
+    const hold=createDocumentRetentionPolicy(s,{id:"POL-HOLD",category:"personnel",retentionDays:30,action:"archive",legalHold:true,active:true},"OWNER",at); if(typeof hold==="string") throw new Error(hold); s=hold;
+    expect(applyDocumentRetention(s,"DOC-R","POL-HOLD","OWNER","2027-01-01T00:00:00.000Z")).toBe("document_legal_hold");
+    const policy=createDocumentRetentionPolicy(s,{id:"POL-1",category:"personnel",retentionDays:30,action:"archive",legalHold:false,active:true},"OWNER",at); if(typeof policy==="string") throw new Error(policy); s=policy;
+    expect(applyDocumentRetention(s,"DOC-R","POL-1","OWNER","2025-01-10T00:00:00.000Z")).toBe("retention_policy_invalid");
+    const archived=applyDocumentRetention(s,"DOC-R","POL-1","OWNER","2025-02-01T00:00:00.000Z"); if(typeof archived==="string") throw new Error(archived);
+    expect(archived.documents[0]?.status).toBe("archived");
+  });
+});
+describe("learning assessments and certificate renewal",()=>{
+  it("requires responses, stores outcome and exposes renewal queue and revocation",()=>{
+    let s=createHrDevelopmentFixture();
+    const p=createTrainingProgramme(s,{id:"TR-A",title:"Emergency response",format:"online",mandatory:true,completionRule:"assessment",active:true}); if(typeof p==="string") throw new Error(p); s=p;
+    const session=scheduleTrainingSession(s,{id:"SES-A",programmeId:"TR-A",startsAt:at,endsAt:"2026-12-06T11:00:00.000Z",trainer:"Trainer",enrolments:[{employeeId:"EMP-A",status:"enrolled"}]},"HR-1",at); if(typeof session==="string") throw new Error(session); s=session;
+    const assessment=createLearningAssessment(s,{id:"ASM-1",sessionId:"SES-A",employeeId:"EMP-A",title:"Emergency response check",criteria:[{id:"Q1",label:"Describe evacuation route",response:""}],status:"draft"}); if(typeof assessment==="string") throw new Error(assessment); s=assessment;
+    expect(submitLearningAssessment(s,"ASM-1","TRAINER",at,true)).toBe("assessment_invalid");
+    s={...s,assessments:s.assessments.map(a=>({...a,criteria:a.criteria.map(c=>({...c,response:"Use marked exit"}))}))};
+    const submitted=submitLearningAssessment(s,"ASM-1","TRAINER",at,true); if(typeof submitted==="string") throw new Error(submitted); s=submitted;
+    const completed={...s,certificates:[{id:"CERT-A",sessionId:"SES-A",employeeId:"EMP-A",title:"Emergency response",issuer:"Academy",issuedAt:"2026-01-01",expiresAt:"2026-12-20",status:"current" as const}]};
+    expect(listCertificatesNeedingRenewal(completed,"2026-12-10","2026-12-31")).toHaveLength(1);
+    const revoked=changeLearningCertificateStatus(completed,"CERT-A","revoked","HR-1","Replaced by new certificate",at); if(typeof revoked==="string") throw new Error(revoked);
+    expect(revoked.certificates[0]?.status).toBe("revoked");
   });
 });
