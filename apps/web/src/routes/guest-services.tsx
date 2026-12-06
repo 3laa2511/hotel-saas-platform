@@ -144,6 +144,11 @@ function GuestServicesPage() {
         price_not_approved: ar ? "اعتماد السعر مطلوب." : "Explicit price approval is required.",
         invalid_price: ar ? "السعر غير صالح." : "Approved price is invalid.",
         duplicate_source: ar ? "تم ترحيل بند هذه الخدمة بالفعل." : "This service has already been charged to the folio.",
+        stay_not_eligible: ar ? "الإقامة غير مؤهلة لهذا الترحيل." : "Stay is not eligible for this posting.",
+        unit_not_assigned: ar ? "لا توجد وحدة إقامة صالحة مرتبطة بالحجز." : "No valid accommodation unit is linked to the reservation.",
+        invalid_night_date: ar ? "تاريخ الخدمة غير صالح." : "Service date is invalid.",
+        rate_not_published: ar ? "خطة السعر غير منشورة." : "Rate plan is not published.",
+        invalid_rate: ar ? "قيمة السعر غير صالحة." : "Rate amount is invalid.",
       };
       setNotice(messages[result.reason]);
       return;
