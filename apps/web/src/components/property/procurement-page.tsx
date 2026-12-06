@@ -120,8 +120,9 @@ export function ProcurementPage() {
   };
   const approveSupplier = (supplierId: string, decision: "approve" | "suspend") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
-    commit(reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision, ...(decision === "suspend" ? { reason: supplierReviewReason } : {}) }), ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
-    if (decision === "suspend") setSupplierReviewReason("");
+    const result = reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision, ...(decision === "suspend" ? { reason: supplierReviewReason } : {}) });
+    commit(result, ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
+    if (result.ok && decision === "suspend") setSupplierReviewReason("");
   };
   const approveRequest = (requisitionId: string, decision: "approve" | "reject") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
@@ -130,12 +131,14 @@ export function ProcurementPage() {
   const addQuote = () => {
     const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
     if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
-    commit(addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate }), ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
-    setQuoteValidUntil("");
+    const result = addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate });
+    commit(result, ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
+    if (result.ok) setQuoteValidUntil("");
   };
   const chooseQuote = (rfqId: string, supplierId: string) => {
-    commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason, businessDate }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
-    if (state.rfqs.some((item) => item.id === rfqId)) setQuoteReason("");
+    const result = selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason, businessDate });
+    commit(result, ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
+    if (result.ok) setQuoteReason("");
   };
   const issueOrder = (requisitionId: string) => {
     if (!manager) return setNotice(ar ? "يلزم دور مخول لإصدار أمر الشراء." : "An authorized role is required to issue a PO.");
