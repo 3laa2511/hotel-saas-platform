@@ -3,9 +3,17 @@ import { describe, expect, it } from "vitest";
 import { createPeopleAccessFixture } from "@/fixtures/people-access";
 import { createOrganizationFixture } from "@/fixtures/organization-structure";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
-import { validateRoleAssignmentEligibility } from "@/services/people-access";
+import { getRoleAssignmentLifecycleStatus, validateRoleAssignmentEligibility } from "@/services/people-access";
 
 describe("people, identity and access model", () => {
+  it("resolves scheduled, active and expired role grants using the supplied business date", () => {
+    expect(getRoleAssignmentLifecycleStatus("2026-12-10", undefined, "2026-12-06")).toBe("scheduled");
+    expect(getRoleAssignmentLifecycleStatus("2026-12-01", undefined, "2026-12-06")).toBe("active");
+    expect(getRoleAssignmentLifecycleStatus("2026-11-01", "2026-12-05", "2026-12-06")).toBe("expired");
+    expect(getRoleAssignmentLifecycleStatus("2026-12-10", "2026-12-09", "2026-12-06")).toBeNull();
+    expect(getRoleAssignmentLifecycleStatus("2026-02-31", undefined, "2026-03-01")).toBeNull();
+    expect(getRoleAssignmentLifecycleStatus("not-a-date", undefined, "2026-03-01")).toBeNull();
+  });
   it("uses canonical property and department ids across employees and role assignments", () => {
     const { employees, assignments } = createPeopleAccessFixture();
     const { properties, departments } = createOrganizationFixture();
