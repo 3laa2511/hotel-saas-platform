@@ -159,9 +159,9 @@ Scope: decision IDs 0001–0132, frontend state as inspected on 2026-12-06.
 
 ## Cross-cutting verification status
 
-- Latest verified CI before this audit: GitHub Actions run `47621730079`, commit `99dfdc5bc80c0d24911d07b8c97c6dc31099864f`: Lint, Typecheck, Unit tests and Production build passed; 562 tests across 51 files.
-- No Playwright/Cypress/browser E2E test suite was found in the repository tree during this audit.
-- No actual browser visual acceptance run is claimed. RTL/LTR, mobile, dark/light, keyboard accessibility, loading/empty/error/denied states still require a browser acceptance pass.
+- Latest verified CI: GitHub Actions run `47622264831`, commit `0ebfecde4f5e9007203645048dea22039013746c`: Lint, Typecheck, Unit tests and Production build passed; 562 tests across 51 files. ESLint now rejects empty catch blocks across the frontend.
+- No Playwright/Cypress workflow E2E test suite exists yet. CI now uses Playwright Chromium to capture desktop (1440px) and narrow mobile-viewport (390px) smoke screenshots for `/` and `/reports`; both screenshot steps pass. This is browser rendering smoke coverage, not workflow assertions.
+- Screenshots are generated as CI artifacts but have not been visually reviewed here. RTL/LTR, dark/light, keyboard accessibility, loading/empty/error/denied states and critical user journeys still require browser acceptance/E2E assertions.
 - The latest code is a frontend preview. Authentication, authorization, RLS, durable persistence, transactional idempotency, server-side audit, provider connections and load testing remain backend work.
 - Do not deploy to production or run database migrations as part of this frontend audit.
 
