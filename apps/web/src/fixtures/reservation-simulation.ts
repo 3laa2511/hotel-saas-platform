@@ -31,6 +31,13 @@ export function isValidCalendarDate(value: string): boolean {
   return parseCalendarDate(value) !== null;
 }
 
+/** New reservations may start today or later in the property's business calendar, never in the past. */
+export function isBookingArrivalAllowed(input: { arrival: string; businessDate: string }): boolean {
+  return isValidCalendarDate(input.arrival)
+    && isValidCalendarDate(input.businessDate)
+    && input.arrival >= input.businessDate;
+}
+
 export function countNights(checkIn: string, checkOut: string): number {
   const start = parseCalendarDate(checkIn);
   const end = parseCalendarDate(checkOut);
