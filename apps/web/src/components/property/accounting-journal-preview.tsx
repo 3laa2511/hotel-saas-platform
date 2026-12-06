@@ -46,6 +46,7 @@ export function AccountingJournalPreview(props: {
     description_required: ar ? "وصف القيد مطلوب." : "Journal description is required.",
     source_reference_required: ar ? "مرجع المصدر مطلوب لمنع التكرار." : "A source reference is required for idempotency.",
     source_reference_duplicate: ar ? "مرجع المصدر مستخدم في قيد آخر بهذا الفندق." : "This source reference already exists in another journal for this property.",
+    entry_id_duplicate: ar ? "معرف القيد مستخدم بالفعل أو غير صالح." : "Journal entry ID is invalid or already exists.",
     actor_required: ar ? "اختر حساب موظف نشط قبل إنشاء القيد." : "Select an active employee account before creating the journal.",
     period_closed: ar ? "أكد أن الفترة مفتوحة قبل إنشاء مسودة القيد." : "Confirm the accounting period is open before creating the draft.",
     too_few_lines: ar ? "القيد يحتاج سطرين على الأقل." : "A journal needs at least two lines.",
