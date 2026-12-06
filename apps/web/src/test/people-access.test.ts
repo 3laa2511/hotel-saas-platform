@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createPeopleAccessFixture } from "@/fixtures/people-access";
 import { createOrganizationFixture } from "@/fixtures/organization-structure";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
-import { getRoleAssignmentLifecycleStatus, validateRoleAssignmentEligibility } from "@/services/people-access";
+import { getRoleAssignmentLifecycleStatus, transitionEmploymentStatus, validateRoleAssignmentEligibility } from "@/services/people-access";
 
 describe("people, identity and access model", () => {
   it("resolves scheduled, active and expired role grants using the supplied business date", () => {
@@ -46,5 +46,32 @@ describe("people, identity and access model", () => {
   it("preserves expired or revoked assignments instead of deleting their history", () => {
     const { assignments } = createPeopleAccessFixture();
     expect(assignments.some((item) => item.status === "revoked" && item.effectiveTo)).toBe(true);
+  });
+});
+
+
+describe("reasoned employment lifecycle", () => {
+  const employee = createPeopleAccessFixture().employees.find((item) => item.id === "EMP-1005")!;
+  const base = { employee, reason: "Contract ended after final shift", actorEmployeeId: "HR-1", occurredAt: "2026-12-06T10:00:00.000Z", eventId: "EMP-EVT-1" };
+  it("requires a reason and a valid actor/timestamp", () => {
+    expect(transitionEmploymentStatus({ ...base, nextStatus: "ended", reason: " " })).toBe("employment_reason_required");
+    expect(transitionEmploymentStatus({ ...base, nextStatus: "ended", actorEmployeeId: " " })).toBe("employment_timestamp_invalid");
+    expect(transitionEmploymentStatus({ ...base, nextStatus: "ended", occurredAt: "invalid" })).toBe("employment_timestamp_invalid");
+  });
+  it("requires legal status transitions and makes ended employment terminal", () => {
+    expect(transitionEmploymentStatus({ ...base, nextStatus: "applicant" })).toBe("employment_transition_not_allowed");
+    const ended = transitionEmploymentStatus({ ...base, nextStatus: "ended" });
+    expect(ended).toMatchObject({ employee: { employmentStatus: "ended" }, accessReviewRequired: true });
+    if (typeof ended !== "string") {
+      expect(transitionEmploymentStatus({ ...base, employee: ended.employee, nextStatus: "active" })).toBe("employment_transition_not_allowed");
+    }
+  });
+  it("preserves login access as a separate explicit review instead of silently revoking it", () => {
+    const result = transitionEmploymentStatus({ ...base, nextStatus: "ended" });
+    expect(result).toMatchObject({ accessReviewRequired: true, event: { employeeId: employee.id } });
+    expect(createPeopleAccessFixture().accounts.find((item) => item.id === employee.accountId)?.status).toBe("active");
+  });
+  it("does not require an access review for an ordinary leave transition", () => {
+    expect(transitionEmploymentStatus({ ...base, nextStatus: "onLeave" })).toMatchObject({ accessReviewRequired: false, employee: { employmentStatus: "onLeave" } });
   });
 });
