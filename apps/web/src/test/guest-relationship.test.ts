@@ -18,7 +18,7 @@ describe("guest consent, campaign and loyalty previews", () => {
       profile, granted: true, source: "Guest checked opt-in on registration form",
       actorId: "FRONTDESK-1", occurredAt: "2026-12-06T10:00:00.000Z",
     });
-    expect(granted).toMatchObject({ marketingConsent: true, marketingConsentSource: "Guest checked opt-in on registration form" });
+    expect(granted).toMatchObject({ marketingConsent: true, marketingConsentSource: "Guest checked opt-in on registration form", marketingConsentEvents: [{ granted: true, actorId: "FRONTDESK-1" }] });
     expect(recordGuestMarketingConsent({ profile, granted: true, source: "", actorId: "FRONTDESK-1", occurredAt: "2026-12-06T10:00:00.000Z" })).toBe("consent_source_required");
   });
   it("builds a consent-filtered campaign audience without sending messages", () => {
