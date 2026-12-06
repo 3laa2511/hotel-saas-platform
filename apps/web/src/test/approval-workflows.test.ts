@@ -25,6 +25,10 @@ describe("configurable approval workflow preview", () => {
     expect(validateApprovalPolicy({ ...policy, active: false })).toBe("policyInactive");
     expect(validateApprovalPolicy({ ...policy, stages: [] })).toBe("policyMissingStages");
     expect(validateApprovalPolicy({ ...policy, stages: [{ ...policy.stages[0]!, eligibleRoles: [] }] })).toBe("policyMissingStages");
+    expect(validateApprovalPolicy({ ...policy, id: " " })).toBe("policyIdentityInvalid");
+    expect(validateApprovalPolicy({ ...policy, version: 0 })).toBe("policyVersionInvalid");
+    expect(validateApprovalPolicy({ ...policy, stages: [policy.stages[0]!, { ...policy.stages[1]!, id: policy.stages[0]!.id }] })).toBe("duplicateStageId");
+    expect(validateApprovalPolicy({ ...policy, stages: [{ ...policy.stages[0]!, label: { ar: "", en: "" } }] })).toBe("policyMissingStages");
     expect(validateApprovalPolicy(policy)).toBeNull();
   });
   it("submits a request with policy version and initial audit event", () => {
