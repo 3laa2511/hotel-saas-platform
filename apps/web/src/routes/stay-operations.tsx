@@ -348,21 +348,56 @@ function StayOperationsPage() {
     setCancelReason(""); setNotice(next === "cancelled" || next === "noShow" ? (ar ? "تم تحديث حالة الحجز. لم يتم تسجيل رد أموال أو رسوم إلغاء أو عدم حضور تلقائيًا؛ راجع الـFolio وطبّق السياسة المعتمدة بشكل منفصل." : "Reservation status updated. No refund, cancellation fee, or no-show charge was posted automatically; review the Folio and apply the approved policy separately.") : (ar ? "تم تحديث الحالة في المعاينة." : "Status updated in preview.")); setError("");
   };
   const saveAmendment = () => {
-    if (selected && isStayDateAmendmentNoop(selected, { arrival: amendedArrival || selected.arrival, departure: amendedDeparture || selected.departure })) {
+    const nextArrival = amendedArrival || selected?.arrival || "";
+    const nextDeparture = amendedDeparture || selected?.departure || "";
+    if (selected && isStayDateAmendmentNoop(selected, { arrival: nextArrival, departure: nextDeparture })) {
       setAmendedArrival(""); setAmendedDeparture(""); setAmendmentReason("");
       setNotice(ar ? "لا توجد تغييرات على تواريخ الإقامة." : "There are no changes to the stay dates.");
       setError("");
       return;
     }
-    if (!selected || !canManage || !amendedArrival || !amendedDeparture || !amendmentReason.trim() || countNights(amendedArrival, amendedDeparture) < 1) { setError(ar ? "راجع تواريخ التعديل واكتب السبب." : "Check amended dates and provide a reason."); return; }
-    if (amendedArrival !== selected.arrival || amendedDeparture !== selected.departure) {
-      setError(ar ? "تعديل التواريخ يحتاج إعادة تسعير واعتماد عرض سعر جديد قبل حفظه؛ لا يمكن تغيير مدة الإقامة مع الاحتفاظ بعرض السعر القديم." : "Changing stay dates requires a newly quoted and approved rate snapshot; the stay cannot keep its old quote after the dates change.");
+    if (!selected || !canManage || !amendmentReason.trim() || countNights(nextArrival, nextDeparture) < 1) {
+      setError(ar ? "راجع تواريخ التعديل واكتب السبب." : "Check amended dates and provide a reason.");
       return;
     }
-    if (hasRoomConflict({ roomIds: selected.roomIds, arrival: amendedArrival, departure: amendedDeparture, reservations, excludeReservationId: selected.id })) { setError(ar ? "التواريخ تتعارض مع حجز آخر للوحدة." : "The amended dates conflict with another reservation."); return; }
-    updateReservation(selected.id, { arrival: amendedArrival, departure: amendedDeparture }, "Stay dates amended", amendmentReason.trim());
+    const capturedRate = selected.rateSnapshot;
+    const ratePlan = capturedRate
+      ? ratePlans.find((plan) => plan.id === capturedRate.ratePlanId && plan.propertyId === propertyId
+        && plan.roomTypeId === selected.roomTypeId && plan.currency === (property?.currency ?? "")
+        && plan.status === "published" && ratePlanCoversStay(plan, nextArrival, nextDeparture))
+      : undefined;
+    const roomType = roomTypes.find((item) => item.id === selected.roomTypeId);
+    if (!capturedRate || !ratePlan || !roomType) {
+      setError(ar
+        ? "لا يمكن تعديل الإقامة: خطة السعر الأصلية غير متاحة أو غير صالحة للفترة الجديدة. راجع التسعير واعتمد خطة منشورة مناسبة أولًا."
+        : "Stay amendment blocked: the original rate plan is unavailable or invalid for the new dates. Review pricing and publish a valid plan first.");
+      return;
+    }
+    const nextRateSnapshot = buildReservationRateSnapshot({
+      propertyId, propertyCurrency: property?.currency ?? "", roomTypeId: selected.roomTypeId,
+      arrival: nextArrival, departure: nextDeparture, adults: selected.adults, children: selected.children,
+      baseOccupancy: roomType.baseCapacity, ratePlan,
+    });
+    if (!nextRateSnapshot) {
+      setError(ar ? "تعذر إنشاء عرض سعر تاريخي جديد صالح؛ لم يتم تعديل الحجز." : "A valid new historical quote could not be captured; the reservation was not changed.");
+      return;
+    }
+    if (!canReserveStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) {
+      setError(ar ? "لا يمكن تعديل الإقامة لأن تخصيص الغرف الحالي لم يعد جاهزًا أو أن سعته غير كافية." : "The current room allocation is no longer ready or has insufficient capacity.");
+      return;
+    }
+    if (hasRoomConflict({ roomIds: selected.roomIds, arrival: nextArrival, departure: nextDeparture, reservations, excludeReservationId: selected.id })) {
+      setError(ar ? "التواريخ الجديدة تتعارض مع حجز آخر للوحدة." : "The new dates conflict with another reservation.");
+      return;
+    }
+    updateReservation(selected.id, {
+      arrival: nextArrival, departure: nextDeparture, rateSnapshot: nextRateSnapshot,
+    }, "Stay dates amended and historical rate requoted", amendmentReason.trim());
     setAmendedArrival(""); setAmendedDeparture(""); setAmendmentReason("");
-    setNotice(ar ? "تم تعديل التواريخ محليًا." : "Dates amended locally."); setError("");
+    setNotice(ar
+      ? "تم تحديث تواريخ الإقامة وحفظ نسخة سعر تاريخية جديدة من خطة السعر المنشورة. الضرائب والرسوم والخصومات لم تتغير تلقائيًا."
+      : "Stay dates updated with a new historical quote from the published rate plan. Taxes, fees and discounts were not changed automatically.");
+    setError("");
   };
   const checkIn = () => {
     if (!selected || !canOperateFrontDeskActions || selected.status !== "confirmed" || !selected.identityReviewed) return;
