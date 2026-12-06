@@ -48,9 +48,9 @@ Decisions 0011–0013 remain **Partial preview**. These additions do not close t
 
 ## Verification
 
-- GitHub Actions run **47630627756**, commit `8a7ef1f9e1e9fe6442fb9cd60b5656f5929fbbc4`: lint, typecheck, unit tests, production build and desktop/mobile screenshot smoke passed.
+- Final GitHub Actions run **47630659583**, commit `fb062db8d1e81e03f404958f03c24aa2ba93b214`: lint, typecheck, unit tests, production build, desktop/mobile screenshot smoke and artifact upload all passed.
 - Unit test result: **569 passed across 52 test files**.
-- The subsequent UI integration commit is `fb062db8d1e81e03f404958f03c24aa2ba93b214`. In its GitHub Actions run **47630659583**, lint, typecheck, unit tests and production build completed successfully; desktop/mobile screenshot smoke was still running at the time this report was written.
+- The `hotel-frontend-browser-smoke` artifact was uploaded successfully.
 - No claim is made that the new HR workflows have end-to-end browser coverage or have been visually reviewed.
 
 ## Remaining gaps
