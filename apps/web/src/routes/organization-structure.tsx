@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { createOrganizationFixture, DEPARTMENT_TEMPLATES, type DepartmentDeliveryModel, type DepartmentScope, type OrganizationDepartment, type SharedService } from "@/services/organization-structure";
+import { createOrganizationFixture, DEPARTMENT_TEMPLATES, validateOrganizationDepartment, validateSharedService, type DepartmentDeliveryModel, type DepartmentScope, type OrganizationDepartment, type SharedService } from "@/services/organization-structure";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 
@@ -78,6 +78,24 @@ function OrganizationStructurePage() {
       ...(draftAdminLine.trim() ? { administrativeReportsTo: draftAdminLine.trim() } : {}),
       ...(draftFunctionalLine.trim() ? { functionalReportsTo: draftFunctionalLine.trim() } : {}),
     };
+    const validationError = validateOrganizationDepartment(next, departments, seed.properties.map((item) => item.id));
+    if (validationError) {
+      const messages = {
+        duplicate_department_code: ar ? "رمز القسم مستخدم بالفعل." : "That department code is already in use.",
+        unknown_department_template: ar ? "قالب القسم غير معروف." : "The department template is not recognized.",
+        department_template_scope_mismatch: ar ? "القالب لا يتوافق مع نطاق القسم." : "The template does not match the department scope.",
+        property_required: ar ? "يجب تحديد العقار للقسم المحلي." : "A property is required for a property-level department.",
+        unknown_property: ar ? "العقار المحدد غير موجود." : "The selected property does not exist.",
+        central_department_cannot_be_property_bound: ar ? "القسم المركزي لا يرتبط بعقار واحد." : "A central department cannot be bound to one property.",
+        service_name_required: ar ? "أدخل اسم الخدمة باللغتين." : "Enter the service name in both languages.",
+        service_owner_must_be_active_central_department: ar ? "مالك الخدمة يجب أن يكون قسمًا مركزيًا نشطًا." : "The service owner must be an active central department.",
+        service_property_required: ar ? "حدد عقارًا واحدًا على الأقل." : "Select at least one eligible property.",
+        duplicate_service_property: ar ? "يوجد عقار مكرر في نطاق الخدمة." : "The service contains a duplicate property.",
+        unknown_service_property: ar ? "نطاق الخدمة يحتوي على عقار غير معروف." : "The service includes an unknown property.",
+      };
+      setNotice(messages[validationError]);
+      return;
+    }
     setDepartments((items) => [...items, next]);
     setSelectedId(next.id);
     setScopeFilter("all");
@@ -96,6 +114,24 @@ function OrganizationStructurePage() {
       deliveryModel: serviceModel, eligiblePropertyIds: serviceProperties, status: "active",
       serviceHours: "Not configured", sla: "Not configured",
     };
+    const validationError = validateSharedService(next, departments, seed.properties.map((item) => item.id));
+    if (validationError) {
+      const messages = {
+        duplicate_department_code: ar ? "رمز القسم مستخدم بالفعل." : "That department code is already in use.",
+        unknown_department_template: ar ? "قالب القسم غير معروف." : "The department template is not recognized.",
+        department_template_scope_mismatch: ar ? "القالب لا يتوافق مع نطاق القسم." : "The template does not match the department scope.",
+        property_required: ar ? "يجب تحديد العقار للقسم المحلي." : "A property is required for a property-level department.",
+        unknown_property: ar ? "العقار المحدد غير موجود." : "The selected property does not exist.",
+        central_department_cannot_be_property_bound: ar ? "القسم المركزي لا يرتبط بعقار واحد." : "A central department cannot be bound to one property.",
+        service_name_required: ar ? "أدخل اسم الخدمة باللغتين." : "Enter the service name in both languages.",
+        service_owner_must_be_active_central_department: ar ? "مالك الخدمة يجب أن يكون قسمًا مركزيًا نشطًا." : "The service owner must be an active central department.",
+        service_property_required: ar ? "حدد عقارًا واحدًا على الأقل." : "Select at least one eligible property.",
+        duplicate_service_property: ar ? "يوجد عقار مكرر في نطاق الخدمة." : "The service contains a duplicate property.",
+        unknown_service_property: ar ? "نطاق الخدمة يحتوي على عقار غير معروف." : "The service includes an unknown property.",
+      };
+      setNotice(messages[validationError]);
+      return;
+    }
     setServices((items) => [...items, next]);
     setNotice(ar ? "تمت إضافة الخدمة إلى المعاينة." : "Service added to the preview.");
     setServiceName(""); setShowAddService(false);
