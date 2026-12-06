@@ -8,6 +8,8 @@ Branch: `feat/mvp-foundation`
 - Guest service request intake, department routing, SLA preview, task linkage to housekeeping/maintenance, request lifecycle and guest complaint/recovery workflow.
 - Guest profile creation and potential duplicate review.
 - Food and beverage outlet/menu setup, order capture, kitchen item states, service delivery and room-service folio linkage.
+- Guest marketing consent, consent-filtered campaign audience preview and manually approved loyalty points adjustments.
+- Property safety incident and facilities request lifecycles.
 
 ## Changes
 
@@ -17,6 +19,10 @@ Branch: `feat/mvp-foundation`
 4. F&B order lines snapshot menu prices at creation. The workflow requires an open outlet, matching currency, available menu item, positive safe quantity and active employee actor. Room service requires a checked-in reservation with a room assignment.
 5. F&B room-service folio charges require a served order and a reason, match property/reservation/currency, preserve the folio event history, and reject duplicate source references. A folio charge does not imply payment collection.
 6. F&B outlets, menu items and orders reset when the active property changes; the same is true for the existing guest-service preview state.
+7. Marketing consent now defaults to opt-out and appends a source/actor/timestamp event on grant or revocation. Campaign audience previews include only explicitly opted-in guests with a usable channel contact and never send messages.
+8. Loyalty points can be adjusted manually only with a reason and a different approver; balances cannot become negative. No earning, expiry, tier or monetary-conversion rules are assumed.
+9. Safety incidents support report, triage, assignment, resolution evidence and independent closure. High/critical incidents cannot be resolved without an assignee and documented outcome. Facilities requests support assignment, work-in-progress, work evidence and independent closure.
+10. Safety UI clearly warns that it is not an emergency dispatch system and does not replace the hotel emergency response plan.
 
 ## Verification status
 
@@ -28,8 +34,8 @@ Branch: `feat/mvp-foundation`
 
 - F&B is a local preview only. No recipes, inventory depletion, tax/service-charge policy, table map, kitchen printer/KDS integration, online ordering, payment collection, refunds or durable order persistence.
 - Guest portal identity verification remains a simulated preview; no OTP, secure guest session, external messaging or real guest authentication is connected.
-- Marketing campaigns, consent-managed communication, loyalty tiers/points/benefits and redemption are not implemented. No earning rates, expiry periods or reward values are invented.
-- Facilities management, security incident management, safety inspections and emergency response workflows are not yet implemented in this phase.
+- Marketing is audience preview only: no email/SMS provider, campaign dispatch, unsubscribe webhook or consent sync is connected. Loyalty is manual points adjustment only; automated earning, expiry, tiers, benefits and redemption valuation are not implemented. No rates or reward values are invented.
+- Facilities requests and safety incident logs are preview workflows only. No security patrols, access-control integration, CCTV, emergency notifications, safety inspection schedules, regulatory reporting or emergency dispatch are connected.
 - Guest-service, complaint and F&B mutations remain in-memory; backend must enforce authenticated actors, property membership, idempotency, immutable audit events and atomic folio linkage.
 
 ## Exit criteria
