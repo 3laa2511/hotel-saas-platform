@@ -19,6 +19,7 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      "no-empty": ["error", { allowEmptyCatch: false }],
       "no-restricted-imports": [
         "error",
         {
