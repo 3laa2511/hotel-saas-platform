@@ -6,12 +6,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { IntegrationReadinessPanel } from "@/components/property/integration-readiness-panel";
 
 export const Route = createFileRoute("/administration")({
   component: AdministrationPage,
 });
 
-type Section = "portfolio" | "people" | "assignments" | "platform";
+type Section = "portfolio" | "people" | "assignments" | "platform" | "integrations";
 type SampleRecord = { id: string; primary: string; secondary: string; status: string; note: string };
 
 const properties: SampleRecord[] = [
@@ -43,8 +44,8 @@ function AdministrationPage() {
   }
 
   const sections: { id: Section; label: string }[] = workspace === "platform"
-    ? [{ id: "platform", label: ar ? "الشركات والتفعيل" : "Companies & activation" }, { id: "portfolio", label: ar ? "الفنادق" : "Properties" }, { id: "people", label: ar ? "الموظفون" : "Employees" }, { id: "assignments", label: ar ? "الأدوار" : "Role assignments" }]
-    : [{ id: "portfolio", label: ar ? "محفظة الفنادق" : "Property portfolio" }, { id: "people", label: ar ? "دليل الموظفين" : "Employee directory" }, { id: "assignments", label: ar ? "حسابات الدخول والأدوار" : "Accounts & roles" }, { id: "platform", label: ar ? "الإدارات المركزية" : "Central departments" }];
+    ? [{ id: "platform", label: ar ? "الشركات والتفعيل" : "Companies & activation" }, { id: "portfolio", label: ar ? "الفنادق" : "Properties" }, { id: "people", label: ar ? "الموظفون" : "Employees" }, { id: "assignments", label: ar ? "الأدوار" : "Role assignments" }, { id: "integrations", label: ar ? "التكاملات والذكاء الاصطناعي" : "Integrations & AI" }]
+    : [{ id: "portfolio", label: ar ? "محفظة الفنادق" : "Property portfolio" }, { id: "people", label: ar ? "دليل الموظفين" : "Employee directory" }, { id: "assignments", label: ar ? "حسابات الدخول والأدوار" : "Accounts & roles" }, { id: "platform", label: ar ? "الإدارات المركزية" : "Central departments" }, { id: "integrations", label: ar ? "التكاملات والذكاء الاصطناعي" : "Integrations & AI" }];
 
   return (
     <div className="space-y-5">
@@ -76,6 +77,7 @@ function AdministrationPage() {
         </TabsContent>
         <TabsContent value="assignments"><RecordList title={ar ? "حسابات الدخول وتعيينات الأدوار" : "Login accounts & role assignments"} records={assignments} empty={ar ? "لا توجد تعيينات" : "No assignments"} /></TabsContent>
         <TabsContent value="platform"><RecordList title={workspace === "platform" ? (ar ? "الشركات والتفعيل والدعم" : "Companies, activation & support") : (ar ? "الإدارات المركزية والسياسات" : "Central departments & policies")} records={platformRecords} empty={ar ? "لا توجد سجلات" : "No records"} /></TabsContent>
+        <TabsContent value="integrations"><IntegrationReadinessPanel key={propertyId} locale={locale} propertyId={propertyId} enabled={true} /></TabsContent>
       </Tabs>
       <p className="text-xs text-muted-foreground">{ar ? "المعاينة لا تنشئ أو تعدل سجلات، ولا تنفذ تفعيلًا أو تمنح صلاحيات. التنفيذ الفعلي يتطلب API وقواعد تحقق من الخادم." : "This preview does not create or modify records, activate subscriptions or grant permissions. Real operations require backend APIs and server-side authorization."}</p>
     </div>
