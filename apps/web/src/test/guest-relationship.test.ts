@@ -4,7 +4,7 @@ import {
   buildGuestMarketingCampaignPreview,
   createGuestProfilePreview,
   recordGuestMarketingConsent,
-} from "@/services/guest-profiles";
+} from "@/services/guest-relationship";
 
 const profile = createGuestProfilePreview({
   propertyId: "P1", displayName: "Guest One", email: "guest@example.test", phone: "+201001112233",
