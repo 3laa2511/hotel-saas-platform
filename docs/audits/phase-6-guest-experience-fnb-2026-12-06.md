@@ -20,8 +20,8 @@ Branch: `feat/mvp-foundation`
 
 ## Verification status
 
-- Current-head CI is pending. Do not mark this batch code-verified until lint, typecheck, unit tests and production build all pass.
-- Tests cover guest-profile name/email/phone duplicate signals, F&B outlet currency and checked-in stay requirements, menu price snapshots, kitchen transitions, cancellation reasons and duplicate-safe room-service folio charges.
+- GitHub Actions run `47620241387` for commit `8da8b6b8676dd167bebf98eb51fdb8661c73c807` completed successfully: lint, typecheck, unit tests and production build all passed.
+- Final test result: 47 test files passed, 550 tests passed. Coverage includes guest-profile name/email/phone duplicate signals, F&B outlet currency and checked-in stay requirements, menu price snapshots, kitchen transitions, cancellation reasons and duplicate-safe room-service folio charges.
 - No browser visual/E2E run is claimed here.
 
 ## Explicit gaps remaining in Phase 6
