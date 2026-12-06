@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { adjustGuestLoyaltyPoints, buildGuestMarketingCampaignPreview, recordGuestMarketingConsent, type GuestMarketingCampaignPreview, type GuestProfilePreview } from "@/services/guest-profiles";
+import { adjustGuestLoyaltyPoints, buildGuestMarketingCampaignPreview, recordGuestMarketingConsent, type GuestMarketingCampaignPreview } from "@/services/guest-relationship";
+import type { GuestProfilePreview } from "@/services/guest-profiles";
 
 export function GuestRelationshipPreview(props: {
   locale: "ar" | "en"; propertyId: string; actorId: string; enabled: boolean;
