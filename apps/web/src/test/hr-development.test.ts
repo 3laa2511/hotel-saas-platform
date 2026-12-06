@@ -178,3 +178,16 @@ describe("learning assessment response capture",()=>{
     expect(recordLearningAssessmentResponse(submitted,"ASM-RESP","Q1","Late edit","EMP-RESP",at)).toBe("assessment_invalid");
   });
 });
+
+describe("document grant least privilege",()=>{
+  it("does not allow a view-only or expired grant to manage a document",()=>{
+    let s=createHrDevelopmentFixture();
+    const doc=registerDevelopmentDocument(s,{id:"DOC-ACL",title:"Employee record",category:"personnel",scope:"employee",scopeRef:"EMP-ACL",classification:"restricted",ownerId:"OWNER",issuedAt:"2025-01-01",status:"current",versions:[{version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"OWNER",uploadedAt:at,changeDescription:"metadata"}]},"OWNER",at); if(typeof doc==="string") throw new Error(doc); s=doc;
+    const viewGrant=grantDocumentAccess(s,{id:"GR-VIEW",documentId:"DOC-ACL",principalId:"VIEWER",permission:"view",grantedBy:"OWNER",grantedAt:at},"OWNER",at); if(typeof viewGrant==="string") throw new Error(viewGrant); s=viewGrant;
+    const deniedManage=accessDevelopmentDocument(s,"DOC-ACL","VIEWER","manage",at); expect(typeof deniedManage).toBe("string");
+    const allowedView=accessDevelopmentDocument(s,"DOC-ACL","VIEWER","view",at); if(typeof allowedView==="string") throw new Error(allowedView); s=allowedView;
+    const expiredGrant=grantDocumentAccess(s,{id:"GR-EXPIRED",documentId:"DOC-ACL",principalId:"FORMER",permission:"manage",grantedBy:"OWNER",grantedAt:at,expiresAt:"2026-12-05T00:00:00.000Z"},"OWNER",at); if(typeof expiredGrant==="string") throw new Error(expiredGrant); s=expiredGrant;
+    const deniedExpired=accessDevelopmentDocument(s,"DOC-ACL","FORMER","manage",at); expect(typeof deniedExpired).toBe("string");
+    expect(s.documentAccess).toHaveLength(1);
+  });
+});
