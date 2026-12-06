@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertCircle, CalendarDays, ClipboardCheck, Plus, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
+import { ApprovalWorkspace } from "@/components/approvals/approval-workspace";
 import { PermissionDenied } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -181,6 +182,7 @@ function MyWorkPage() {
         <span>{ar ? "سجل الحضور والانصراف" : "Attendance record"}</span>
       </Link>
     </nav>
+    {manager && workspace !== "employee" && <ApprovalWorkspace locale={locale} propertyId={propertyId} requesterId={actor.employeeId} />}
     <section className="grid gap-3 sm:grid-cols-3">
       <Metric label={ar ? "مهام مسندة لي" : "Assigned to me"} value={counts.mine} />
       {workspace !== "employee" && <Metric label={ar ? "مهام غير مسندة" : "Unassigned queue"} value={counts.unassigned} />}
