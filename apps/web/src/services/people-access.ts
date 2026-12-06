@@ -78,3 +78,18 @@ export function validateRoleAssignmentEligibility(
   if (employee.accountId !== account.id || (account.employeeId && account.employeeId !== employee.id)) return "account_employee_mismatch";
   return null;
 }
+
+
+/** Resolve an effective-dated role grant against a caller-supplied property-local business date. */
+export function getRoleAssignmentLifecycleStatus(
+  effectiveFrom: string,
+  effectiveTo: string | undefined,
+  businessDate: string,
+): "scheduled" | "active" | "expired" | null {
+  const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z"));
+  if (!validDate(effectiveFrom) || !validDate(businessDate) || (effectiveTo && !validDate(effectiveTo))) return null;
+  if (effectiveTo && effectiveTo < effectiveFrom) return null;
+  if (effectiveFrom > businessDate) return "scheduled";
+  if (effectiveTo && effectiveTo < businessDate) return "expired";
+  return "active";
+}
