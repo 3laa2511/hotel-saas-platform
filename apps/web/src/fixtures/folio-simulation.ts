@@ -23,7 +23,7 @@ export type FolioRecord = {
 };
 export type FolioTotals = {
   chargesPiasters: number; collectedPiasters: number; pendingPiasters: number;
-  refundedPiasters: number; balanceDuePiasters: number; unallocatedPiasters: number;
+  refundedPiasters: number; balanceDuePiasters: number; unallocatedPiasters: number; creditBalancePiasters: number;
 };
 
 export const sampleFolioCharges: readonly FolioCharge[] = [
@@ -77,6 +77,7 @@ export function calculateFolioTotals(charges: readonly FolioCharge[], payments: 
     chargesPiasters, collectedPiasters, pendingPiasters, refundedPiasters,
     balanceDuePiasters: Math.max(0, chargesPiasters - collectedPiasters),
     unallocatedPiasters: Math.max(0, chargesPiasters - collectedPiasters - pendingPiasters),
+    creditBalancePiasters: Math.max(0, collectedPiasters - chargesPiasters),
   };
 }
 export function getPaymentPreviewStatus(method: PaymentMethod): PaymentStatus {
