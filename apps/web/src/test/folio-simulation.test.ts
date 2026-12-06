@@ -154,6 +154,16 @@ describe("guest folio calculations", () => {
       balanceDuePiasters: 370000, unallocatedPiasters: 370000,
     });
   });
+  it("preserves overpayments as an explicit guest credit instead of hiding them at zero balance", () => {
+    const totals = calculateFolioTotals(
+      [{ id: "CH-1", description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 10000 }],
+      [{ id: "PAY-1", method: "cash", amountPiasters: 15000, payerType: "guest", payerName: "Guest", status: "received_preview" }],
+    );
+    expect(totals).toMatchObject({
+      chargesPiasters: 10000, collectedPiasters: 15000,
+      balanceDuePiasters: 0, unallocatedPiasters: 0, creditBalancePiasters: 5000,
+    });
+  });
   it("derives the reservation payment state from the folio ledger", () => {
     const sample = sampleFolioRecords[0]!;
     expect(getFolioPaymentState(sample)).toBe("partial");
