@@ -56,6 +56,16 @@ export function ProcurementPage() {
   const [invoiceTotal, setInvoiceTotal] = useState("0");
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState("requisitions");
+  useEffect(() => {
+    setStored({ propertyId: activePropertyId, state: createProcurementPreview(activePropertyId) });
+    setDepartment("Housekeeping"); setDescription(""); setQuantity("1"); setUnit("piece"); setEstimatedCost("0");
+    setRequiredBy(""); setDeliveryLocation(""); setJustification(""); setSupplierName(""); setSupplierContact("");
+    setSupplierCategory(""); setSupplierCurrency("SAR"); setSupplierTerms("Net 30"); setQuoteRequisitionId("");
+    setQuoteSupplierId(""); setQuoteCost("0"); setQuoteDays("3"); setQuoteValidUntil(""); setQuoteReason("");
+    setSupplierReviewReason(""); setReceiveOrderId(""); setReceiveQuantity("1"); setInvoiceOrderId("");
+    setInvoiceReference(""); setInvoiceQuantity("1"); setInvoiceTotal("0"); setNotice(""); setActiveTab("requisitions");
+  }, [activePropertyId]);
+
   const manager = APPROVER_ROLES.includes(previewRole);
   const allowed = canAccess("procurement");
   const totals = useMemo(() => ({
@@ -121,6 +131,7 @@ export function ProcurementPage() {
     const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
     if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
     commit(addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate }), ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
+    setQuoteValidUntil("");
   };
   const chooseQuote = (rfqId: string, supplierId: string) => {
     commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason, businessDate }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
@@ -165,7 +176,7 @@ export function ProcurementPage() {
             <Field label={ar ? "الكمية" : "Quantity"}><Input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
             <Field label={ar ? "الوحدة" : "Unit"}><Input value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
             <Field label={ar ? "التكلفة التقديرية للوحدة" : "Estimated unit cost"}><Input inputMode="decimal" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} /></Field>
-            <Field label={ar ? "مطلوب قبل" : "Required by"}><Input type="date" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></Field>
+            <Field label={ar ? "مطلوب قبل" : "Required by"}><Input type="date" min={businessDate} value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></Field>
             <Field label={ar ? "موقع التسليم" : "Delivery location"}><Input value={deliveryLocation} onChange={(e) => setDeliveryLocation(e.target.value)} /></Field>
             <Field label={ar ? "مبرر الاحتياج" : "Business justification"}><Input value={justification} onChange={(e) => setJustification(e.target.value)} /></Field>
           </div><Button onClick={createRequest}>{ar ? "إرسال للمراجعة" : "Submit for review"}</Button>
