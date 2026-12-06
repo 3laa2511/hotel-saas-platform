@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, parseEgpToPiasters, validateCashDrop, validateShiftClose } from "@/fixtures/cashier-shift-simulation";
+import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, parseEgpToPiasters, validateCashDrop, validateShiftClose, validateCashierShiftTotals } from "@/fixtures/cashier-shift-simulation";
 import { sampleFolioRecords } from "@/fixtures/folio-simulation";
 
 describe("cashier shift preview", () => {
@@ -55,6 +55,17 @@ describe("cashier shift preview", () => {
     expect(totals.cashPayoutsPiasters).toBe(25000);
     expect(totals.expectedClosingCashPiasters).toBe(25000);
   });
+  it("rejects unsafe, negative or out-of-range drawer calculations before close", () => {
+    const payment = sampleFolioRecords[0]!.payments[0]!;
+    expect(validateCashierShiftTotals({ openingFloatPiasters: -1, payments: [], cashDrops: [] })).toBe("invalid_opening_float");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: 0, payments: [{ ...payment, amountPiasters: Number.NaN }], cashDrops: [] })).toBe("invalid_payment_amount");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: 0, payments: [], cashDrops: [{ id: "BAD", amountPiasters: 1.5, note: "Invalid" }] })).toBe("invalid_cash_movement");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: Number.MAX_SAFE_INTEGER, payments: [{ ...payment, amountPiasters: 1 }], cashDrops: [] })).toBe("calculation_out_of_range");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [{ id: "DROP", amountPiasters: 101, note: "Overdraw" }] })).toBe("cash_shortage");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [], countedClosingCashPiasters: -1 })).toBe("invalid_count");
+    expect(validateCashierShiftTotals({ openingFloatPiasters: 100, payments: [], cashDrops: [] })).toBeNull();
+  });
+
   it("validates cash movement amounts against available drawer cash", () => {
     expect(validateCashDrop({ amountPiasters: 100, availableCashPiasters: 100 })).toBeNull();
     expect(validateCashDrop({ amountPiasters: 101, availableCashPiasters: 100 })).toBe("exceeds_available");
