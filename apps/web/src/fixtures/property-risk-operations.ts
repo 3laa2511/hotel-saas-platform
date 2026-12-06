@@ -14,7 +14,6 @@ export interface FacilityRequest {
 }
 export type PropertyRiskError = "property_required" | "required_fields" | "actor_required" | "invalid_timestamp"
   | "invalid_transition" | "assignee_required" | "resolution_required" | "independent_reviewer_required";
-function validActorTime(actorId: string, at: string) { return Boolean(actorId.trim()) && Number.isFinite(Date.parse(at)); }
 export function createSafetyIncident(input: {
   id: string; propertyId: string; category: string; severity: SafetySeverity; location: string;
   description: string; reporterId: string; at: string;
@@ -60,7 +59,8 @@ export function createFacilityRequest(input: {
 }): FacilityRequest | PropertyRiskError {
   if (!input.propertyId.trim()) return "property_required";
   if (!input.location.trim() || !input.category.trim() || input.description.trim().length < 8) return "required_fields";
-  if (!validActorTime(input.requesterId, input.at)) return "actor_required";
+  if (!input.requesterId.trim()) return "actor_required";
+  if (!Number.isFinite(Date.parse(input.at))) return "invalid_timestamp";
   return {
     id: input.id, propertyId: input.propertyId, location: input.location.trim(), assetReference: input.assetReference.trim(),
     category: input.category.trim(), description: input.description.trim(), priority: input.priority,
@@ -72,7 +72,8 @@ export function transitionFacilityRequest(input: {
   request: FacilityRequest; to: FacilityRequestStatus; actorId: string; at: string;
   assigneeId?: string; workPerformed?: string; reason?: string;
 }): FacilityRequest | PropertyRiskError {
-  if (!validActorTime(input.actorId, input.at)) return "actor_required";
+  if (!input.actorId.trim()) return "actor_required";
+  if (!Number.isFinite(Date.parse(input.at))) return "invalid_timestamp";
   const allowed: Record<FacilityRequestStatus, readonly FacilityRequestStatus[]> = {
     reported: ["assigned"], assigned: ["inProgress"], inProgress: ["completed"], completed: ["closed"], closed: [],
   };
