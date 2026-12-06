@@ -6,6 +6,8 @@
 - New role assignments in `apps/web/src/routes/people-access.tsx` now require the employee record to be active, the linked login account to be active, and the account-to-employee relationship to match.
 - The UI reports a specific bilingual reason and does not append the assignment or audit preview event when eligibility fails.
 - Added fixture-backed coverage in `apps/web/src/test/people-access.test.ts` for the valid path, invited account, non-active employment, and mismatched account identity.
+- Added `getRoleAssignmentLifecycleStatus` to resolve scheduled, active, and expired assignments from effective dates and an explicit business date.
+- New assignments no longer compare against a fixed historical date; invalid calendar dates and end-before-start ranges are rejected.
 
 ## Boundary and rationale
 
