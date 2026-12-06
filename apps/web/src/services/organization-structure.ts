@@ -1,4 +1,4 @@
-import type { OrganizationDepartment, SharedService } from "@/fixtures/organization-structure";
+import { DEPARTMENT_TEMPLATES, type OrganizationDepartment, type SharedService } from "@/fixtures/organization-structure";
 
 /**
  * Organization structure service boundary.
