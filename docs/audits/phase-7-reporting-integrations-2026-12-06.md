@@ -15,9 +15,9 @@ Branch: `feat/mvp-foundation`
 
 ## Verification status
 
-- Current-head GitHub Actions run is pending. Do not mark this phase code-verified until lint, typecheck, unit tests and production build pass.
-- Added CSV tests for selected property/date metadata, finance currency mismatch omission, quote escaping and spreadsheet formula injection.
-- Added integration draft tests for HTTPS-only endpoints, credential/query/fragment rejection, property scope and duplicate prevention.
+- GitHub Actions run 47621730079 for commit 99dfdc5bc80c0d24911d07b8c97c6dc31099864f completed successfully: lint, typecheck, unit tests and production build all passed.
+- Final test result: 51 test files passed, 562 tests passed. CSV tests cover selected property/date metadata, finance currency mismatch omission, quote escaping and spreadsheet formula injection.
+- Integration draft tests cover HTTPS-only endpoints, credential/query/fragment rejection, property scope and duplicate prevention.
 - No browser visual/E2E run is claimed.
 
 ## Explicit gaps remaining
