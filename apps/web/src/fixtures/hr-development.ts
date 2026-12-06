@@ -32,7 +32,7 @@ export interface DocumentAccessEvent { id: string; documentId: string; actorId: 
 export interface LearningAssessment { id: string; sessionId: string; employeeId: string; title: string; criteria: Array<{ id: string; label: string; response: string; evidence?: string }>; submittedBy?: string; submittedAt?: string; status: "draft" | "submitted" | "passed" | "not_passed" }
 
 export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; interviews: RecruitmentInterview[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; preboarding: PreboardingRecord[]; retentionPolicies: DocumentRetentionPolicy[]; documentGrants: DocumentAccessGrant[]; documentAccess: DocumentAccessEvent[]; assessments: LearningAssessment[]; audit: HrAuditEvent[] }
-export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid" | "retention_policy_invalid" | "document_access_denied" | "document_legal_hold" | "preboarding_invalid" | "assessment_invalid" | "permission_denied";
+export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid" | "retention_policy_invalid" | "document_access_denied" | "document_legal_hold" | "preboarding_invalid" | "assessment_invalid" | "permission_denied" | "offer_expired";
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 const nonblank = (...values: string[]) => values.every((value) => value.trim().length > 0);
@@ -119,7 +119,7 @@ export function createEmploymentOffer(state: HrDevelopmentState, offer: Offer, a
   const candidate = state.candidates.find((row) => row.id === offer.candidateId);
   if (!candidate) return "not_found";
   if (!unique(state, offer.id)) return "duplicate_id";
-  if (candidate.stage !== "offer" || offer.status !== "draft" || !nonblank(offer.role, offer.employmentType, actorId) || !validDate(offer.startDate) || (offer.expiresAt && !validDate(offer.expiresAt)) || !validTime(at)) return "invalid_transition";
+  if (candidate.stage !== "offer" || offer.status !== "draft" || !nonblank(offer.role, offer.employmentType, actorId) || !validDate(offer.startDate) || (offer.expiresAt && (!validDate(offer.expiresAt) || Date.parse(offer.expiresAt + "T23:59:59.999Z") <= Date.parse(at))) || !validTime(at)) return "invalid_transition";
   return audit({ ...state, offers: [...state.offers, offer] }, { id: "AUD-" + offer.id + "-CREATE", actorId, action: "offer_drafted", recordId: offer.id, occurredAt: at });
 }
 export function submitEmploymentOffer(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
@@ -135,9 +135,19 @@ export function decideEmploymentOffer(state: HrDevelopmentState, id: string, act
   if (!validTime(at) || !nonblank(actorId)) return "invalid_date";
   let status: OfferStatus;
   if (action === "approve") { if (item.status !== "pending_approval" || actorId === item.candidateId) return "invalid_transition"; status = "approved"; }
-  else { if (item.status !== "approved") return "invalid_transition"; status = action === "accept" ? "accepted" : action === "reject" ? "rejected" : "withdrawn"; }
+  else {
+    if (item.status !== "approved") return "invalid_transition";
+    if (action === "accept" && item.expiresAt && Date.parse(at) > Date.parse(item.expiresAt + "T23:59:59.999Z")) return "offer_expired";
+    status = action === "accept" ? "accepted" : action === "reject" ? "rejected" : "withdrawn";
+  }
   const next = { ...item, status, ...(action === "approve" ? { approvedBy: actorId } : { candidateDecisionAt: at }) };
   return audit({ ...state, offers: state.offers.map((row) => row.id === id ? next : row) }, { id: "AUD-" + id + "-" + status, actorId, action: "offer_" + status, recordId: id, occurredAt: at });
+}
+export function expireEmploymentOffer(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const item = state.offers.find((row) => row.id === id);
+  if (!item) return "not_found";
+  if (item.status !== "approved" || !item.expiresAt || !validTime(at) || !nonblank(actorId) || Date.parse(at) <= Date.parse(item.expiresAt + "T23:59:59.999Z")) return "invalid_transition";
+  return audit({ ...state, offers: state.offers.map((row) => row.id === id ? { ...row, status: "expired" as const } : row) }, { id: "AUD-" + id + "-EXPIRED", actorId, action: "offer_expired", recordId: id, occurredAt: at });
 }
 export function createReviewTemplate(state: HrDevelopmentState, template: ReviewTemplate): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, template.id)) return "duplicate_id";
