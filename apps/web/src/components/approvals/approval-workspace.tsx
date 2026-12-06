@@ -20,6 +20,10 @@ const policy: ApprovalPolicy = {
 const errorLabels: Record<ApprovalError, { ar: string; en: string }> = {
   policyInactive: { ar: "سياسة الموافقات غير مفعلة.", en: "Approval policy is inactive." },
   policyMissingStages: { ar: "السياسة تحتاج مرحلة واحدة على الأقل ومراجعًا محددًا.", en: "The policy needs at least one stage and an eligible reviewer." },
+  policyIdentityInvalid: { ar: "بيانات تعريف السياسة أو نطاقها غير مكتملة.", en: "Policy identity and scope fields are required." },
+  policyVersionInvalid: { ar: "إصدار سياسة الموافقات غير صالح.", en: "The approval policy version is invalid." },
+  duplicateStageId: { ar: "يوجد تكرار في معرفات مراحل الموافقة.", en: "Approval stage identifiers must be unique." },
+  policyRequestMismatch: { ar: "الطلب لا يطابق العملية أو الفندق المحدد في السياسة.", en: "The request does not match the policy operation or property scope." },
   invalidRequest: { ar: "أكمل عنوان الطلب وتفاصيله.", en: "Enter the request summary and details." },
   requestNotPending: { ar: "الطلب ليس في حالة تسمح بهذا الإجراء.", en: "The request is not in a state that allows this action." },
   actorRequired: { ar: "حدد هوية منفذ الإجراء.", en: "Choose an action actor." },
