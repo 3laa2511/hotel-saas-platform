@@ -306,7 +306,7 @@ export function createDocumentRetentionPolicy(state: HrDevelopmentState, policy:
 export function grantDocumentAccess(state: HrDevelopmentState, grant: DocumentAccessGrant, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const document = state.documents.find((row) => row.id === grant.documentId);
   if (!document) return "not_found";
-  if (!unique(state, grant.id) || !nonblank(grant.principalId, actorId) || grant.grantedBy !== actorId || !validTime(grant.grantedAt) || !validTime(at) || Date.parse(grant.grantedAt) > Date.parse(at) || (grant.expiresAt && (!validTime(grant.expiresAt) || Date.parse(grant.expiresAt) <= Date.parse(at)))) return "retention_policy_invalid";
+  if (!unique(state, grant.id) || !nonblank(grant.principalId, actorId) || grant.grantedBy !== actorId || !validTime(grant.grantedAt) || !validTime(at) || Date.parse(grant.grantedAt) > Date.parse(at) || (grant.expiresAt && (!validTime(grant.expiresAt) || Date.parse(grant.expiresAt) <= Date.parse(grant.grantedAt)))) return "retention_policy_invalid";
   const canManage = document.ownerId === actorId || state.documentGrants.some((existing) => existing.documentId === grant.documentId && existing.principalId === actorId && existing.permission === "manage" && (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.parse(at)));
   if (!canManage) return "permission_denied";
   if (state.documentGrants.some((existing) => existing.documentId === grant.documentId && existing.principalId === grant.principalId && (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.parse(at)))) return "duplicate_id";
