@@ -47,8 +47,8 @@ const nextId = (prefix: string, ids: readonly string[], first: number) => {
   return prefix + String(highest + 1).padStart(3, "0");
 };
 export function addProcurementSupplier(state: ProcurementState, supplier: Omit<ProcurementSupplier, "id" | "status">): ProcurementResult<ProcurementSupplier> {
-  if (!supplier.name.trim() || !supplier.contact.trim() || !/^[A-Z]{3}$/.test(supplier.currency) || !supplier.paymentTerms.trim()) return fail("missing_fields");
   if (state.suppliers.some((item) => item.name.trim().toLocaleLowerCase() === supplier.name.trim().toLocaleLowerCase())) return fail("duplicate_supplier");
+  if (!supplier.name.trim() || !supplier.contact.trim() || !/^[A-Z]{3}$/.test(supplier.currency) || !supplier.paymentTerms.trim()) return fail("missing_fields");
   const value = { ...supplier, id: nextId("SUP-", state.suppliers.map((item) => item.id), 1), status: "pending_review" as const };
   return { ok: true, state: { ...state, suppliers: [...state.suppliers, value] }, value };
 }
@@ -136,10 +136,10 @@ export function issueProcurementOrder(state: ProcurementState, input: { requisit
   if (request.lines.length !== 1) return fail("multi_line_quote_unsupported");
   const quote = rfq.quotes.find((item) => item.supplierId === rfq.selectedSupplierId);
   if (!quote) return fail("quote_required");
-  const error = validateQuote(state, quote, input.businessDate);
-  if (error) return fail(error);
   const supplier = state.suppliers.find((item) => item.id === rfq.selectedSupplierId && item.status === "approved");
   if (!supplier) return fail("supplier_not_approved");
+  const error = validateQuote(state, quote, input.businessDate);
+  if (error) return fail(error);
   const quantity = request.lines[0]!.quantity;
   if (!Number.isSafeInteger(quantity) || !Number.isSafeInteger(quantity * quote.unitCostMinor)) return fail("amount_out_of_range");
   const value: ProcurementOrder = { id: nextId("PO-", state.orders.map((item) => item.id), 1001), requisitionId: request.id, supplierId: supplier.id, orderedQuantity: quantity, receivedQuantity: 0, unitCostMinor: quote.unitCostMinor, currency: supplier.currency, status: "ordered" };
