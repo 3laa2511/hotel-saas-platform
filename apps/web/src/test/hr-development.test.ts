@@ -29,7 +29,9 @@ describe("candidate consent withdrawal",()=>{
     expect(createCandidateReferenceCheck(s,{id:"REF-WITHDRAWN",candidateId:"CAN-1",referenceName:"Reference",relationship:"Manager",contact:"ref@example.test",requestedAt:"2026-12-06T12:00:00.000Z",status:"requested"},"HR-1","2026-12-06T12:00:00.000Z")).toBe("consent_required");
   });
 });
-\n\ndescribe("candidate reference checks",()=>{
+
+
+describe("candidate reference checks",()=>{
   it("requires the reference-check stage, consent, and a recorded outcome",()=>{
     let s=hiringState();
     for(const stage of ["screening","shortlisted","interview","reference_checks"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","progressed to references",at); if(typeof next==="string") throw new Error(next); s=next;}
