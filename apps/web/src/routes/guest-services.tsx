@@ -47,8 +47,8 @@ function GuestServicesPage() {
   const { reservations } = useStayOperationsPreview();
   const { activeEmployeeId } = useStaffWorkPreview();
   const accommodation = getStructure(propertyId);
-  const eligibleFnbStays = reservations.filter((item) => item.propertyId === propertyId && item.status === "checkedIn" && item.roomIds.length > 0).map((item) => ({
-    id: item.id, propertyId: item.propertyId, guestName: item.guestName,
+  const eligibleFnbStays = reservations.filter((item) => item.status === "checkedIn" && item.roomIds.length > 0).map((item) => ({
+    id: item.id, propertyId, guestName: item.guestName,
     roomLabel: accommodation?.units.find((unit) => unit.id === item.roomIds[0])?.code ?? item.roomIds[0] ?? "", status: "checkedIn" as const,
   }));
   const canManageFnb = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "foodBeverageManager"].includes(previewRole);
