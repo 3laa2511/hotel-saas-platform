@@ -1,0 +1,119 @@
+import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  createHrDevelopmentFixture, createWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  addRecruitmentCandidate, moveCandidateStage, createReviewTemplate, createPerformanceReview,
+  advancePerformanceReview, acknowledgePerformanceReview, createTrainingProgramme, scheduleTrainingSession,
+  enrolEmployee, recordTrainingOutcome, registerDevelopmentDocument, addDocumentVersion,
+  changeDocumentStatus, listExpiringDocuments, type HrDevelopmentState, type CandidateStage,
+} from "@/services/hr-development";
+
+const now = () => new Date().toISOString();
+const today = () => new Date().toISOString().slice(0, 10);
+function Field({ label, value, onChange, type = "text", placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
+  return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span><Input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>;
+}
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="space-y-3 rounded-xl border p-4"><h3 className="font-semibold">{title}</h3>{children}</section>;
+}
+export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees: Array<{ id: string; name: { ar: string; en: string } }> }) {
+  const [state, setState] = useState<HrDevelopmentState>(createHrDevelopmentFixture);
+  const [notice, setNotice] = useState("");
+  const [role, setRole] = useState("Front Desk Agent");
+  const [department, setDepartment] = useState("PILOT-FRONT");
+  const [positions, setPositions] = useState("1");
+  const [reason, setReason] = useState("");
+  const [vacancyTitle, setVacancyTitle] = useState("Front Desk Agent");
+  const [candidateName, setCandidateName] = useState("");
+  const [candidateEmail, setCandidateEmail] = useState("");
+  const [selectedCandidate, setSelectedCandidate] = useState("");
+  const [templateName, setTemplateName] = useState("Role-based review");
+  const [reviewEmployee, setReviewEmployee] = useState(employees[0]?.id ?? "");
+  const [assessment, setAssessment] = useState("");
+  const [programmeTitle, setProgrammeTitle] = useState("");
+  const [trainingEmployee, setTrainingEmployee] = useState(employees[0]?.id ?? "");
+  const [documentTitle, setDocumentTitle] = useState("");
+  const [documentCategory, setDocumentCategory] = useState("certificate");
+  const [documentExpiry, setDocumentExpiry] = useState("");
+  const [documentReason, setDocumentReason] = useState("");
+  const actor = "HR-PREVIEW-USER";
+  const stamp = now();
+  const expiring = useMemo(() => listExpiringDocuments(state, today(), new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)), [state]);
+  const apply = (result: HrDevelopmentState | string) => {
+    if (typeof result === "string") { setNotice((ar ? "تعذر تنفيذ الإجراء: " : "Action blocked: ") + result); return; }
+    setState(result);
+    setNotice(ar ? "تم تحديث بيانات المعاينة محليًا." : "Preview data updated locally.");
+  };
+  const submitRequisition = () => {
+    const id = "REQ-" + (state.requisitions.length + 1);
+    const result = createWorkforceRequisition(state, { id, role, departmentId: department, positions: Number(positions), reason, employmentType: "full_time", desiredStartDate: today(), status: "draft", requestedBy: actor }, actor, stamp);
+    if (typeof result === "string") return apply(result);
+    setState({ ...result, requisitions: result.requisitions.map((item) => item.id === id ? { ...item, status: "submitted" } : item) });
+    setNotice(ar ? "تم إرسال طلب الاحتياج للاعتماد في المعاينة." : "Staffing requisition submitted for preview approval.");
+  };
+  const createVacancy = (reqId: string) => apply(publishVacancy(state, { id: "VAC-" + (state.vacancies.length + 1), requisitionId: reqId, title: vacancyTitle, visibility: "internal", status: "open", headcount: state.requisitions.find((r) => r.id === reqId)?.positions ?? 1 }, actor, stamp));
+  const addCandidate = (vacancyId: string) => {
+    const id = "CAN-" + (state.candidates.length + 1);
+    apply(addRecruitmentCandidate(state, { id, name: candidateName, email: candidateEmail, consentRecordedAt: stamp, vacancyId, stage: "received", notes: "Application received", history: [{ stage: "received", actorId: actor, at: stamp }] }, actor, stamp));
+    setCandidateName(""); setCandidateEmail("");
+  };
+  const advanceCandidate = (candidateId: string, stage: CandidateStage) => apply(moveCandidateStage(state, candidateId, stage, actor, "Recorded through HR preview workflow", stamp));
+  const createReview = () => {
+    const templateId = "TPL-" + (state.templates.length + 1);
+    const templated = state.templates.length ? state : createReviewTemplate(state, { id: templateId, name: templateName, version: 1, roleFamily: "configurable", active: true, criteria: [{ id: "C1", label: "Role outcomes", kind: "qualitative", description: "Evidence-based role outcomes and behaviours" }] }) as HrDevelopmentState;
+    const actualTemplate = templated.templates[0];
+    const result = createPerformanceReview(templated, { id: "REV-" + (templated.reviews.length + 1), employeeId: reviewEmployee, templateId: actualTemplate.id, templateVersion: actualTemplate.version, periodStart: today(), periodEnd: today(), status: "planned", history: [] }, actor, stamp);
+    apply(result);
+  };
+  const reviewStep = (id: string, status: "self_assessment" | "manager_assessment" | "discussion" | "pending_approval" | "published" | "closed") => {
+    const review = state.reviews.find((item) => item.id === id);
+    const payload = status === "manager_assessment" ? { selfAssessment: assessment || "Self-assessment recorded" } : status === "pending_approval" ? { managerAssessment: assessment || "Manager assessment recorded" } : status === "published" ? { finalSummary: assessment || "Final review summary" } : {};
+    apply(advancePerformanceReview(state, id, status, actor, stamp, payload));
+  };
+  const createProgramme = () => {
+    const id = "TR-" + (state.programmes.length + 1);
+    const result = createTrainingProgramme(state, { id, title: programmeTitle, format: "in_person", mandatory: false, completionRule: "attendance", active: true });
+    apply(result); setProgrammeTitle("");
+  };
+  const scheduleSession = (programmeId: string) => apply(scheduleTrainingSession(state, { id: "SES-" + (state.sessions.length + 1), programmeId, startsAt: stamp, endsAt: new Date(Date.now() + 3600000).toISOString(), trainer: actor, enrolments: [] }, actor, stamp));
+  const createDocument = () => {
+    const id = "DOC-" + (state.documents.length + 1);
+    apply(registerDevelopmentDocument(state, { id, title: documentTitle, category: documentCategory, scope: "company", scopeRef: "COMPANY", classification: "confidential", ownerId: actor, expiresAt: documentExpiry || undefined, status: "current", versions: [{ version: 1, fileName: "metadata-only-reference.pdf", integrityHash: "preview-reference-not-a-real-file", uploadedBy: actor, uploadedAt: stamp, changeDescription: "Metadata preview record; no file uploaded" }] }, actor, stamp));
+    setDocumentTitle(""); setDocumentExpiry("");
+  };
+  return <div className="space-y-4">
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">{ar ? "وحدات الموارد البشرية الأربع تعمل بمعاينة محلية فقط. لا توجد ملفات مرفوعة أو رسائل مرسلة أو اعتماد خادمي أو حفظ دائم. لا يتم إنشاء موظف أو حساب دخول تلقائيًا من مرشح." : "These four HR modules are local previews only. No files are uploaded, messages sent, server approvals performed or durable data saved. A candidate never becomes an employee or login account automatically."}</div>
+    <Tabs defaultValue="recruitment" dir={ar ? "rtl" : "ltr"}>
+      <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="recruitment">{ar ? "التوظيف" : "Recruitment"}</TabsTrigger><TabsTrigger value="performance">{ar ? "الأداء" : "Performance"}</TabsTrigger><TabsTrigger value="learning">{ar ? "التدريب" : "Learning"}</TabsTrigger><TabsTrigger value="documents">{ar ? "المستندات" : "Documents"}</TabsTrigger></TabsList>
+      <TabsContent value="recruitment" className="space-y-4">
+        <Panel title={ar ? "طلب احتياج وظيفي" : "Workforce requisition"}>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوظيفة" : "Role"} value={role} onChange={setRole} /><Field label={ar ? "القسم" : "Department"} value={department} onChange={setDepartment} /><Field label={ar ? "عدد الوظائف" : "Positions"} value={positions} onChange={setPositions} type="number" /><Field label={ar ? "سبب الاحتياج" : "Business reason"} value={reason} onChange={setReason} /></div>
+          <Button size="sm" disabled={!role.trim() || !reason.trim()} onClick={submitRequisition}>{ar ? "إرسال طلب الاحتياج" : "Submit requisition"}</Button>
+        </Panel>
+        <div className="space-y-2">{state.requisitions.map((req) => <div key={req.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{req.role} · {req.id}</p><p className="text-xs text-muted-foreground">{req.departmentId} · {req.positions} · {req.reason}</p></div><Badge variant="outline">{req.status}</Badge></div><div className="mt-2 flex flex-wrap gap-2">{req.status === "submitted" && <Button size="sm" onClick={() => apply(decideWorkforceRequisition(state, req.id, true, "HR-APPROVER", "Headcount and budget checked in preview", stamp))}>{ar ? "اعتماد مستقل" : "Approve independently"}</Button>}{req.status === "approved" && <Button size="sm" onClick={() => createVacancy(req.id)}>{ar ? "إنشاء شاغر" : "Create vacancy"}</Button>}</div></div>)}</div>
+        {state.vacancies.map((vacancy) => <Panel key={vacancy.id} title={vacancy.title + " · " + vacancy.id}><div className="grid gap-2 sm:grid-cols-2"><Field label={ar ? "اسم المرشح" : "Candidate name"} value={candidateName} onChange={setCandidateName} /><Field label="Email" value={candidateEmail} onChange={setCandidateEmail} /></div><Button size="sm" disabled={!candidateName.trim() || !candidateEmail.includes("@")} onClick={() => addCandidate(vacancy.id)}>{ar ? "إضافة مرشح بموافقة بياناته" : "Add consented candidate"}</Button></Panel>)}
+        {state.candidates.map((candidate) => <div key={candidate.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div><p className="font-medium">{candidate.name} · {candidate.id}</p><p className="text-xs text-muted-foreground">{candidate.email} · {candidate.stage}</p></div><select aria-label="Candidate stage" className="h-9 rounded-md border bg-background px-2 text-sm" value={candidate.stage} onChange={(event) => advanceCandidate(candidate.id, event.target.value as CandidateStage)}><option value={candidate.stage}>{candidate.stage}</option>{(["screening","shortlisted","interview","assessment","reference_checks","offer","rejected","withdrawn","talent_pool"] as CandidateStage[]).filter((s) => s !== candidate.stage).map((s) => <option key={s} value={s}>{s}</option>)}</select></div>)}
+      </TabsContent>
+      <TabsContent value="performance" className="space-y-4">
+        <Panel title={ar ? "قالب تقييم مرن" : "Configurable review template"}><Field label={ar ? "اسم القالب" : "Template name"} value={templateName} onChange={setTemplateName} /><Button size="sm" onClick={createReview} disabled={!reviewEmployee}>{ar ? "إنشاء تقييم للموظف المحدد" : "Create employee review"}</Button><Field label={ar ? "الموظف" : "Employee"} value={reviewEmployee} onChange={setReviewEmployee} /></Panel>
+        <Field label={ar ? "ملاحظات التقييم / الأدلة" : "Assessment evidence / summary"} value={assessment} onChange={setAssessment} />
+        {state.reviews.map((review) => <div key={review.id} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between gap-2"><p className="font-medium">{review.employeeId} · {review.id}</p><Badge variant="outline">{review.status}</Badge></div><div className="flex flex-wrap gap-2">{review.status === "planned" && <Button size="sm" onClick={() => reviewStep(review.id,"self_assessment")}>Self assessment</Button>}{review.status === "self_assessment" && <Button size="sm" onClick={() => reviewStep(review.id,"manager_assessment")}>Manager assessment</Button>}{review.status === "manager_assessment" && <Button size="sm" onClick={() => reviewStep(review.id,"discussion")}>Discussion</Button>}{review.status === "discussion" && <Button size="sm" onClick={() => reviewStep(review.id,"pending_approval")}>Submit for approval</Button>}{review.status === "pending_approval" && <Button size="sm" onClick={() => reviewStep(review.id,"published")}>Publish final review</Button>}{review.status === "published" && <Button size="sm" variant="outline" onClick={() => apply(acknowledgePerformanceReview(state,review.id,review.employeeId,"Acknowledged receipt; agreement is not implied",stamp))}>{ar ? "إقرار بالاستلام" : "Acknowledge receipt"}</Button>}</div><p className="text-xs text-muted-foreground">{review.employeeResponse}</p></div>)}
+      </TabsContent>
+      <TabsContent value="learning" className="space-y-4">
+        <Panel title={ar ? "برنامج تدريبي" : "Training programme"}><Field label={ar ? "اسم البرنامج" : "Programme title"} value={programmeTitle} onChange={setProgrammeTitle} /><Button size="sm" disabled={!programmeTitle.trim()} onClick={createProgramme}>{ar ? "إنشاء البرنامج" : "Create programme"}</Button></Panel>
+        {state.programmes.map((programme) => <div key={programme.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{programme.title}</p><Badge variant="outline">{programme.completionRule}</Badge></div><Button size="sm" className="mt-2" onClick={() => scheduleSession(programme.id)}>{ar ? "جدولة جلسة" : "Schedule session"}</Button></div>)}
+        {state.sessions.map((session) => <div key={session.id} className="space-y-2 rounded-lg border p-3"><p className="font-medium">{session.id} · {session.trainer}</p><div className="flex flex-wrap gap-2"><Field label={ar ? "كود الموظف" : "Employee ID"} value={trainingEmployee} onChange={setTrainingEmployee} /><Button size="sm" onClick={() => apply(enrolEmployee(state,session.id,trainingEmployee,actor,stamp))}>{ar ? "تسجيل موظف" : "Enrol employee"}</Button></div>{session.enrolments.map((enrolment) => <div key={enrolment.employeeId} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{enrolment.employeeId} · {enrolment.status}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => apply(recordTrainingOutcome(state,session.id,enrolment.employeeId,"attended",actor,stamp))}>{ar ? "حضر" : "Attended"}</Button><Button size="sm" onClick={() => apply(recordTrainingOutcome(state,session.id,enrolment.employeeId,"completed",actor,stamp))}>{ar ? "إكمال" : "Complete"}</Button></div></div>)}</div>)}
+      </TabsContent>
+      <TabsContent value="documents" className="space-y-4">
+        <Panel title={ar ? "سجل مستند وبياناته" : "Document metadata record"}><div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "عنوان المستند" : "Document title"} value={documentTitle} onChange={setDocumentTitle} /><Field label={ar ? "التصنيف" : "Category"} value={documentCategory} onChange={setDocumentCategory} /><Field label={ar ? "تاريخ الانتهاء" : "Expiry date"} type="date" value={documentExpiry} onChange={setDocumentExpiry} /></div><Button size="sm" disabled={!documentTitle.trim()} onClick={createDocument}>{ar ? "إضافة سجل مستند" : "Register document"}</Button><p className="text-xs text-muted-foreground">{ar ? "هذا يسجل البيانات الوصفية فقط؛ لا يرفع ملفًا حقيقيًا." : "Metadata only: no actual file is uploaded."}</p></Panel>
+        <p className="text-xs text-muted-foreground">{ar ? "مستندات تنتهي خلال 90 يومًا: " : "Documents expiring within 90 days: "}{expiring.length}</p>
+        {state.documents.map((document) => <div key={document.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-medium">{document.title}</p><p className="text-xs text-muted-foreground">{document.category} · {document.scopeRef} · {document.expiresAt ?? "No expiry"}</p></div><Badge variant="outline">{document.status} · v{document.versions.length}</Badge></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => apply(addDocumentVersion(state,document.id,{version:document.versions.length+1,fileName:"metadata-only-reference-v"+(document.versions.length+1)+".pdf",integrityHash:"preview-reference-v"+(document.versions.length+1),uploadedBy:actor,uploadedAt:stamp,changeDescription:"Metadata version placeholder; no file bytes"},actor,stamp))}>{ar ? "إضافة إصدار" : "Add version"}</Button><Field label={ar ? "سبب الأرشفة" : "Archive reason"} value={documentReason} onChange={setDocumentReason} /><Button size="sm" variant="destructive" disabled={!documentReason.trim()} onClick={() => apply(changeDocumentStatus(state,document.id,"archived",actor,documentReason,stamp))}>{ar ? "أرشفة" : "Archive"}</Button></div></div>)}
+      </TabsContent>
+    </Tabs>
+    {notice && <p role="status" className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
+    <div className="flex flex-wrap gap-2 text-xs text-muted-foreground"><Badge variant="outline">{state.audit.length} {ar ? "حدث تدقيق محلي" : "local audit events"}</Badge><span>{ar ? "كل السجلات تجريبية وقابلة للفقد عند إعادة التحميل." : "All records are temporary and may be lost on reload."}</span></div>
+  </div>;
+}
