@@ -12,7 +12,7 @@ export interface FnbOrder {
   status: FnbOrderStatus; items: FnbOrderItem[]; createdAt: string; createdBy: string;
   events: { id: string; action: string; actorId: string; at: string; reason?: string }[];
 }
-export type FnbError = "property_required" | "outlet_required" | "outlet_closed" | "invalid_menu_item" | "duplicate_menu_item" | "invalid_price" | "invalid_order" | "invalid_quantity" | "stay_required" | "folio_missing" | "invalid_transition" | "reason_required" | "items_not_ready" | "room_service_only" | "order_not_served" | "duplicate_charge" | "amount_out_of_range" | "actor_required";
+export type FnbError = "property_required" | "outlet_required" | "outlet_closed" | "currency_mismatch" | "invalid_menu_item" | "duplicate_menu_item" | "invalid_price" | "invalid_order" | "invalid_quantity" | "stay_required" | "folio_missing" | "invalid_transition" | "reason_required" | "items_not_ready" | "room_service_only" | "order_not_served" | "duplicate_charge" | "amount_out_of_range" | "actor_required";
 export function addFnbMenuItem(input: { items: readonly FnbMenuItem[]; item: FnbMenuItem }): FnbMenuItem[] | FnbError {
   if (!input.item.outletId.trim() || !input.item.name.trim() || !input.item.station.trim()) return "invalid_menu_item";
   if (!Number.isSafeInteger(input.item.priceMinor) || input.item.priceMinor <= 0) return "invalid_price";
@@ -28,6 +28,7 @@ export function createFnbOrder(input: {
   if (!input.propertyId.trim()) return "property_required";
   if (!input.outlet || input.outlet.propertyId !== input.propertyId) return "outlet_required";
   if (input.outlet.status !== "open") return "outlet_closed";
+  if (input.outlet.currency !== input.currency) return "currency_mismatch";
   if (!input.createdBy.trim() || !Number.isFinite(Date.parse(input.createdAt))) return "actor_required";
   if (!input.selections.length) return "invalid_order";
   if (input.serviceMode === "roomService" && (!input.reservation || input.reservation.propertyId !== input.propertyId || input.reservation.status !== "checkedIn" || !input.reservation.roomLabel.trim())) return "stay_required";
