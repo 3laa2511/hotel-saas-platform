@@ -167,7 +167,7 @@ Scope: decision IDs 0001–0132, frontend state as inspected on 2026-12-06.
 
 ## Cross-cutting verification status
 
-- Latest verified code CI: GitHub Actions run `47651121466`, commit `9b900b434198000231645c3956d8d7592a2e3d3d`: Lint, Typecheck, Unit tests and Production build passed; 573 tests across 52 files. Playwright Chromium desktop (1440px) and narrow mobile-viewport (390px) screenshot smoke passed for `/` and `/reports`; the `hotel-frontend-browser-smoke` artifact was uploaded. ESLint rejects empty catch blocks across the frontend.
+- Latest verified code CI: GitHub Actions run `47651443862`, commit `dc9f7be49a6b5338ca4da9ae358d52a7997371a3`: Lint, Typecheck, Unit tests and Production build passed; 574 tests across 52 files. Playwright Chromium desktop (1440px) and narrow mobile-viewport (390px) screenshot smoke passed for `/` and `/reports`; the `hotel-frontend-browser-smoke` artifact was uploaded. ESLint rejects empty catch blocks across the frontend.
 - No Playwright/Cypress workflow E2E test suite exists yet. CI now uses Playwright Chromium to capture desktop (1440px) and narrow mobile-viewport (390px) smoke screenshots for `/` and `/reports`; both screenshot steps pass. This is browser rendering smoke coverage, not workflow assertions.
 - Screenshots are generated as CI artifacts but have not been visually reviewed here. RTL/LTR, dark/light, keyboard accessibility, loading/empty/error/denied states and critical user journeys still require browser acceptance/E2E assertions.
 - The latest code is a frontend preview. Authentication, authorization, RLS, durable persistence, transactional idempotency, server-side audit, provider connections and load testing remain backend work.
