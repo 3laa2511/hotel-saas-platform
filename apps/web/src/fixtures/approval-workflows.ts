@@ -48,7 +48,7 @@ export type ApprovalError =
   | "policyInactive" | "policyMissingStages" | "invalidRequest" | "requestNotPending"
   | "actorRequired" | "reasonRequired" | "timestampInvalid" | "stageMissing"
   | "roleNotEligible" | "selfApproval" | "separationOfDuties" | "staleRequestVersion"
-  | "executionNotReady" | "executorNotAllowed" | "policyIdentityInvalid" | "policyVersionInvalid" | "duplicateStageId";
+  | "executionNotReady" | "executorNotAllowed" | "policyIdentityInvalid" | "policyVersionInvalid" | "duplicateStageId" | "policyRequestMismatch";
 
 export function validateApprovalPolicy(policy: ApprovalPolicy): ApprovalError | null {
   if (!policy.active) return "policyInactive";
@@ -83,7 +83,11 @@ export function decideApprovalRequest(input: {
   decision: ApprovalDecision; reason: string; occurredAt: string; expectedMaterialVersion: number;
 }): ApprovalRequest | ApprovalError {
   const { request, policy } = input;
-  if (request.status !== "pending" || request.policyId !== policy.id || request.policyVersion !== policy.version) return "requestNotPending";
+  const policyError = validateApprovalPolicy(policy);
+  if (policyError) return policyError;
+  if (request.policyId !== policy.id || request.policyVersion !== policy.version) return "requestNotPending";
+  if (request.operation !== policy.operation || request.scopeType !== policy.scopeType || request.scopeId !== policy.scopeId) return "policyRequestMismatch";
+  if (request.status !== "pending") return "requestNotPending";
   if (request.materialVersion !== input.expectedMaterialVersion) return "staleRequestVersion";
   if (!input.actorId.trim()) return "actorRequired";
   if (!input.reason.trim()) return "reasonRequired";
@@ -130,7 +134,11 @@ export function reviseApprovalRequest(input: {
 export function executeApprovedRequest(input: {
   request: ApprovalRequest; policy: ApprovalPolicy; actorId: string; occurredAt: string;
 }): ApprovalRequest | ApprovalError {
-  if (input.request.status !== "executionPending" || input.request.policyId !== input.policy.id || input.request.policyVersion !== input.policy.version) return "executionNotReady";
+  const policyError = validateApprovalPolicy(input.policy);
+  if (policyError) return policyError;
+  if (input.request.policyId !== input.policy.id || input.request.policyVersion !== input.policy.version) return "executionNotReady";
+  if (input.request.operation !== input.policy.operation || input.request.scopeType !== input.policy.scopeType || input.request.scopeId !== input.policy.scopeId) return "policyRequestMismatch";
+  if (input.request.status !== "executionPending") return "executionNotReady";
   if (!input.actorId.trim()) return "actorRequired";
   if (!Number.isFinite(Date.parse(input.occurredAt))) return "timestampInvalid";
   if (input.policy.requireSeparateExecutor && input.request.decisions.some((decision) => decision.actorId === input.actorId)) return "executorNotAllowed";
