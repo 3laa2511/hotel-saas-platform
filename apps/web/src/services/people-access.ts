@@ -66,3 +66,15 @@ export function getAllowedLoginAccountTransitions(status: AccountStatus): Accoun
 export function canTransitionLoginAccountStatus(from: AccountStatus, to: AccountStatus): boolean {
   return loginAccountTransitions[from].includes(to);
 }
+
+
+/** New role grants require an active employment relationship and an activated login identity. */
+export function validateRoleAssignmentEligibility(
+  employee: import("@/fixtures/people-access").EmployeeRecord,
+  account: import("@/fixtures/people-access").LoginAccount | undefined,
+): "employee_not_active" | "account_not_active" | "account_employee_mismatch" | null {
+  if (employee.employmentStatus !== "active") return "employee_not_active";
+  if (!account || account.status !== "active") return "account_not_active";
+  if (employee.accountId !== account.id || (account.employeeId && account.employeeId !== employee.id)) return "account_employee_mismatch";
+  return null;
+}
