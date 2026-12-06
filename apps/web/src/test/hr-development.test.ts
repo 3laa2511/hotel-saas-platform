@@ -193,6 +193,7 @@ describe("document authorization delegation",()=>{
     expect(archived.documents[0]?.status).toBe("archived");
     expect(applyDocumentRetention(archived,"DOC-OWNER","POL-OWNER","MANAGER","2025-03-01T00:00:00.000Z")).toBe("retention_policy_invalid");
   });
+});
 
 describe("document grant least privilege",()=>{
   it("does not allow a view-only or expired grant to manage a document",()=>{
