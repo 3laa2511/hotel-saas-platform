@@ -65,7 +65,7 @@ describe("shift scheduling service", () => {
     expect(validateShiftAssignment({ assignment: nextDay, template: early, staff, existing: [overnight], templates: [template, early] })).toBe("overlapping_shift");
   });
   it("rejects shift intervals that fall into a daylight-saving gap or fold", () => {
-    const dstTemplate: ShiftTemplate = { ...template, timezone: "America/New_York", startTime: "02:30", endTime: "04:00", breakMinutes: 0 };
+    const dstTemplate: ShiftTemplate = { ...template, timezone: "America/New_York", startTime: "02:30", endTime: "04:00", breakMinutes: 0, activeFrom: "2026-03-01" };
     const dstAssignment: ShiftAssignment = { ...assignment, workDate: "2026-03-08" };
     expect(validateShiftAssignment({ assignment: dstAssignment, template: dstTemplate, staff, existing: [], templates: [dstTemplate] })).toBe("invalid_time");
   });
