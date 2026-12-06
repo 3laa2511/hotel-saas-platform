@@ -28,6 +28,32 @@ export interface CashierShiftTotals {
   cashPayoutsPiasters: number; cashRefundsPiasters: number; expectedClosingCashPiasters: number;
   countedClosingCashPiasters: number | null; variancePiasters: number | null;
 }
+
+export type CashierShiftCalculationError = "invalid_opening_float" | "invalid_payment_amount" | "invalid_cash_movement" | "calculation_out_of_range" | "cash_shortage" | "invalid_count";
+
+/** Validate every minor-unit input and the resulting drawer balance before a shift can close. */
+export function validateCashierShiftTotals(input: {
+  openingFloatPiasters: number; payments: readonly FolioPayment[]; cashDrops: readonly CashMovementPreview[];
+  cashPayouts?: readonly CashMovementPreview[]; cashRefunds?: readonly CashMovementPreview[]; countedClosingCashPiasters?: number | null;
+}): CashierShiftCalculationError | null {
+  if (!Number.isSafeInteger(input.openingFloatPiasters) || input.openingFloatPiasters < 0) return "invalid_opening_float";
+  if (input.countedClosingCashPiasters != null
+    && (!Number.isSafeInteger(input.countedClosingCashPiasters) || input.countedClosingCashPiasters < 0)) return "invalid_count";
+  if (input.payments.some((payment) => !Number.isSafeInteger(payment.amountPiasters) || payment.amountPiasters <= 0)) return "invalid_payment_amount";
+  const movements = [...input.cashDrops, ...(input.cashPayouts ?? []), ...(input.cashRefunds ?? [])];
+  if (movements.some((movement) => !Number.isSafeInteger(movement.amountPiasters) || movement.amountPiasters <= 0)) return "invalid_cash_movement";
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const receipts = sum(input.payments.filter((payment) => payment.method === "cash"
+    && (payment.status === "received_preview" || payment.status === "refunded_preview")).map((payment) => payment.amountPiasters));
+  const paymentRefunds = sum(input.payments.filter((payment) => payment.method === "cash" && payment.status === "refunded_preview").map((payment) => payment.amountPiasters));
+  const refunds = paymentRefunds + sum((input.cashRefunds ?? []).map((movement) => movement.amountPiasters));
+  const drops = sum(input.cashDrops.map((movement) => movement.amountPiasters));
+  const payouts = sum((input.cashPayouts ?? []).map((movement) => movement.amountPiasters));
+  const expected = input.openingFloatPiasters + receipts - drops - payouts - refunds;
+  if (![receipts, paymentRefunds, refunds, drops, payouts, expected].every(Number.isSafeInteger)) return "calculation_out_of_range";
+  if (expected < 0) return "cash_shortage";
+  return null;
+}
 /** Excludes payments that already existed when this preview shift was opened. */
 export function getCashierShiftPayments(payments: readonly FolioPayment[], openingPaymentIds: readonly string[]): FolioPayment[] {
   const openingIds = new Set(openingPaymentIds);
