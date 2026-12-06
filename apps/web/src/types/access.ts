@@ -63,6 +63,7 @@ export const MODULE_KEYS = [
   "settings",
   "procurement",
   "inventory",
+  "laundry",
   "foodBeverage",
   "revenueManagement",
   "groupBookings",
