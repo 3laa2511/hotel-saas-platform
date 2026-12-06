@@ -28,6 +28,6 @@ describe("report CSV export", () => {
       operations: { ...snapshot.operations, totalRooms: 0 },
     };
     const csv = buildReportsCsv({ snapshot: hostileSnapshot, propertyId: '=HYPERLINK("bad")', fromDate: "2026-01-01", toDate: "2026-01-02", financeCurrencyMatches: false });
-    expect(csv).toContain('"'=HYPERLINK(""bad"")"');
+    expect(csv).toContain("\"'=HYPERLINK(\"\"bad\"\")\"");
   });
 });
