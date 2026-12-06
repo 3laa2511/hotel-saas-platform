@@ -5,6 +5,7 @@ import { createOperationalStaffTaskProjections } from "@/fixtures/staff-work-sou
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { usePeopleAccessPreview } from "@/providers/people-access-preview-provider";
 
 interface StaffWorkContextValue {
@@ -19,9 +20,10 @@ const Context = createContext<StaffWorkContextValue | null>(null);
 export function StaffWorkPreviewProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<StaffWorkTask[]>(() => createStaffWorkFixture().tasks);
   const [activeEmployeeId, setActiveEmployeeId] = useState("");
-  const { propertyId } = useWorkspace();
+  const { propertyId, property } = useWorkspace();
   const people = usePeopleAccessPreview();
-  const staff = useMemo(() => buildPropertyStaffRegistry(people), [people]);
+  const staffBusinessDate = getPropertyLocalDate(new Date(), property?.timeZone);
+  const staff = useMemo(() => buildPropertyStaffRegistry(people, staffBusinessDate), [people, staffBusinessDate]);
   const { housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
   const { requests: guestServiceRequests, complaints: guestComplaints } = useGuestOperationsPreview();
   const sourceTasks = useMemo(() => createOperationalStaffTaskProjections({ propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints }), [propertyId, housekeepingTasks, maintenanceOrders, guestServiceRequests, guestComplaints]);
