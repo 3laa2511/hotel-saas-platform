@@ -8,6 +8,7 @@
 - Added fixture-backed coverage in `apps/web/src/test/people-access.test.ts` for the valid path, invited account, non-active employment, and mismatched account identity.
 - Added `getRoleAssignmentLifecycleStatus` to resolve scheduled, active, and expired assignments from effective dates and an explicit business date.
 - New assignments no longer compare against a fixed historical date; invalid calendar dates and end-before-start ranges are rejected.
+- The UI derives the current business date from the assigned property's configured time zone (falling back to the browser time zone only when no property can be resolved).
 
 ## Boundary and rationale
 
