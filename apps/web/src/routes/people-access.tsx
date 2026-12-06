@@ -183,7 +183,10 @@ function PeopleAccessPage() {
     if (effectiveTo && effectiveTo < effectiveFrom) { setNotice(ar ? "تاريخ الانتهاء يجب ألا يسبق تاريخ البداية." : "The end date cannot be earlier than the start date."); return; }
     const placementError = validateRoleAssignmentPlacement({ scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), employee: selected, roleScope: getRoleDefinition(assignmentRole).scope, properties: organization.properties });
     if (placementError) { setNotice(ar ? "نطاق الدور لا يطابق الموظف أو العقار أو القسم المحدد." : "The selected role scope does not match this employee, property or department."); return; }
-    const lifecycleStatus = getRoleAssignmentLifecycleStatus(effectiveFrom, effectiveTo || undefined, new Date().toISOString().slice(0, 10));
+    const assignmentProperty = organization.properties.find((property) => property.id === (assignmentScope === "property" ? assignmentScopeRef.trim() : selected.propertyId));
+    const businessTimeZone = assignmentProperty?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const businessDate = new Intl.DateTimeFormat("en-CA", { timeZone: businessTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const lifecycleStatus = getRoleAssignmentLifecycleStatus(effectiveFrom, effectiveTo || undefined, businessDate);
     if (!lifecycleStatus) { setNotice(ar ? "تواريخ سريان التعيين غير صالحة." : "The role assignment effective dates are invalid."); return; }
     const next: RoleAssignment = {
       id: "ASN-" + String(assignments.length + 1001), accountId: account.id, role: assignmentRole,
