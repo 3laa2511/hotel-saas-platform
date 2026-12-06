@@ -76,10 +76,10 @@ These percentages describe the presence of a partial frontend preview only. They
 ## Test and CI evidence
 
 - Added four focused test scenarios covering recruitment approvals and accepted-offer gating, performance review versioning/acknowledgement, evidence-based training completion, and document version/expiry/archive controls.
-- Verified successful GitHub Actions run: **47629669546**, commit `90920eed8d236e5e7f86cf7e58a2974d798c02f9`.
-- That run passed the frontend quality job: lint, typecheck, unit tests and production build; **566 tests across 52 test files** passed.
-- Subsequent small changes after that verified commit include stricter test assertion syntax and configurable hiring/training form controls. Their newest CI run must pass before this phase is treated as fully verified.
-- Browser coverage remains screenshot smoke for desktop and narrow mobile viewport; no end-to-end assertions exist for the new HR journeys and no visual screenshot review is claimed.
+- Final verified GitHub Actions run: **47629877481**, commit `cc75511d6bef69361e72ca7521265dc1c035fe5d`.
+- That run passed lint, typecheck, unit tests and production build; **566 tests across 52 test files** passed.
+- Playwright Chromium desktop and narrow mobile-viewport screenshot smoke steps passed, and the `hotel-frontend-browser-smoke` artifact was uploaded successfully.
+- Browser coverage remains screenshot smoke for the existing `/` and `/reports` routes; no end-to-end assertions exist for the new HR journeys and no visual screenshot review is claimed.
 
 ## Data, security and production boundaries
 
