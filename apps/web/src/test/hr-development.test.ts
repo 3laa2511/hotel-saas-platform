@@ -204,7 +204,7 @@ describe("document grant least privilege",()=>{
     expect(s.documentAccess.at(-1)?.action).toBe("denied");
     const allowedView=accessDevelopmentDocument(s,"DOC-ACL","VIEWER","view",at); if(typeof allowedView==="string") throw new Error(allowedView); s=allowedView;
     expect(s.documentAccess.at(-1)?.action).toBe("view");
-    const expiredGrant=grantDocumentAccess(s,{id:"GR-EXPIRED",documentId:"DOC-ACL",principalId:"FORMER",permission:"manage",grantedBy:"OWNER",grantedAt:at,expiresAt:"2026-12-05T00:00:00.000Z"},"OWNER",at); if(typeof expiredGrant==="string") throw new Error(expiredGrant); s=expiredGrant;
+    const expiredGrant=grantDocumentAccess(s,{id:"GR-EXPIRED",documentId:"DOC-ACL",principalId:"FORMER",permission:"manage",grantedBy:"OWNER",grantedAt:"2026-12-04T00:00:00.000Z",expiresAt:"2026-12-05T00:00:00.000Z"},"OWNER",at); if(typeof expiredGrant==="string") throw new Error(expiredGrant); s=expiredGrant;
     const deniedExpired=accessDevelopmentDocument(s,"DOC-ACL","FORMER","manage",at); if(typeof deniedExpired==="string") throw new Error(deniedExpired); s=deniedExpired;
     expect(s.documentAccess.at(-1)?.action).toBe("denied");
     expect(s.documentAccess).toHaveLength(3);
