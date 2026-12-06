@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
-  expireEmploymentOffer, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  expireEmploymentOffer, createCandidateReferenceCheck, recordCandidateReferenceOutcome, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
@@ -19,7 +19,19 @@ function hiringState() {
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
   return candidate;
 }
-describe("employment offer expiry",()=>{
+describe("candidate reference checks",()=>{
+  it("requires the reference-check stage, consent, and a recorded outcome",()=>{
+    let s=hiringState();
+    for(const stage of ["screening","shortlisted","interview","reference_checks"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","progressed to references",at); if(typeof next==="string") throw new Error(next); s=next;}
+    const created=createCandidateReferenceCheck(s,{id:"REF-1",candidateId:"CAN-1",referenceName:"Previous manager",relationship:"Line manager",contact:"ref@example.test",requestedAt:at,status:"requested"},"HR-1",at); if(typeof created==="string") throw new Error(created); s=created;
+    expect(recordCandidateReferenceOutcome(s,"REF-1","verified","CAN-1","same person",at)).toBe("invalid_transition");
+    expect(recordCandidateReferenceOutcome(s,"REF-1","verified","HR-2","Employment dates confirmed", "2026-12-05T10:00:00.000Z")).toBe("invalid_transition");
+    const outcome=recordCandidateReferenceOutcome(s,"REF-1","verified","HR-2","Employment dates confirmed","2026-12-06T11:00:00.000Z"); if(typeof outcome==="string") throw new Error(outcome);
+    expect(outcome.referenceChecks[0]).toMatchObject({status:"verified",completedBy:"HR-2",outcomeNote:"Employment dates confirmed"});
+    expect(recordCandidateReferenceOutcome(outcome,"REF-1","declined","HR-2","duplicate", "2026-12-06T12:00:00.000Z")).toBe("invalid_transition");
+  });
+});
+\n\ndescribe("employment offer expiry",()=>{
   it("blocks acceptance after expiry and records explicit expiry transition",()=>{
     let s=hiringState();
     for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); s=next;}
