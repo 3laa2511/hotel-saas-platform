@@ -35,6 +35,13 @@ export function createWorkforceRequisition(state: HrDevelopmentState, item: Requ
   if (item.status !== "draft" || item.requestedBy !== actorId) return "invalid_transition";
   return audit({ ...state, requisitions: [...state.requisitions, item] }, { id: "AUD-" + item.id + "-CREATE", actorId, action: "requisition_created", recordId: item.id, occurredAt: at });
 }
+export function submitWorkforceRequisition(state: HrDevelopmentState, id: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const item = state.requisitions.find((row) => row.id === id);
+  if (!item) return "not_found";
+  if (item.status !== "draft" || item.requestedBy !== actorId || !validTime(at)) return "invalid_transition";
+  const next = { ...item, status: "submitted" as const };
+  return audit({ ...state, requisitions: state.requisitions.map((row) => row.id === id ? next : row) }, { id: "AUD-" + id + "-SUBMIT", actorId, action: "requisition_submitted", recordId: id, occurredAt: at });
+}
 export function decideWorkforceRequisition(state: HrDevelopmentState, id: string, approve: boolean, actorId: string, reason: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const item = state.requisitions.find((row) => row.id === id);
   if (!item) return "not_found";
