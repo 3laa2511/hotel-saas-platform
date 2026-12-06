@@ -672,8 +672,8 @@ describe("temporary reservation hold expiry policy", () => {
     const hold = {
       ...createStayOperationsFixture().reservations[1]!,
       status: "hold" as const,
-      holdExpiresAt: undefined,
     };
+    delete hold.holdExpiresAt;
     expect(isBlockingReservationAt(hold, "2026-12-06T12:00:00.000Z")).toBe(true);
   });
   it("releases a hold only after an explicit valid expiry timestamp", () => {
