@@ -32,13 +32,13 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
 const PROPERTY_LEAD: readonly ModuleKey[] = [
   "overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance",
   "guestServices", "guestDirectory", "folios", "reports", "settings", "approvals", "hr", "attendance",
-  "scheduling", "procurement", "inventory", "foodBeverage", "revenueManagement",
+  "scheduling", "procurement", "inventory", "laundry", "foodBeverage", "revenueManagement",
   "groupBookings", "assetsFacilities", "safety", "sustainability", "vendorManagement",
   "documents",
 ];
 const COMPANY_LEAD: readonly ModuleKey[] = [
   "overview", "companyPortfolio", "peopleAccess", "centralDepartments", "approvals",
-  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory",
+  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory", "laundry",
   "revenueManagement", "groupBookings", "guestDirectory", "loyalty", "auditCompliance", "integrations",
   "analytics", "sustainability", "vendorManagement", "directBooking", "contactCenter",
   "privacy", "documents",
@@ -46,13 +46,13 @@ const COMPANY_LEAD: readonly ModuleKey[] = [
 const DEPARTMENT: Record<string, readonly ModuleKey[]> = {
   frontDeskManager: ["overview", "myWork", "scheduling", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios", "groupBookings"],
   frontDesk: ["overview", "myWork", "reservations", "frontDesk", "rooms", "guestDirectory", "guestServices", "folios"],
-  housekeepingManager: ["overview", "myWork", "scheduling", "rooms", "housekeeping", "guestServices", "assetsFacilities"],
-  housekeeping: ["overview", "myWork", "rooms", "housekeeping"],
+  housekeepingManager: ["overview", "myWork", "scheduling", "rooms", "housekeeping", "laundry", "guestServices", "assetsFacilities"],
+  housekeeping: ["overview", "myWork", "rooms", "housekeeping", "laundry"],
   maintenanceManager: ["overview", "myWork", "scheduling", "rooms", "maintenance", "guestServices", "assetsFacilities", "safety"],
   maintenance: ["overview", "myWork", "rooms", "maintenance", "assetsFacilities"],
   foodBeverageManager: ["overview", "myWork", "scheduling", "guestServices", "folios", "reports", "foodBeverage", "inventory"],
   foodBeverageStaff: ["overview", "myWork", "guestServices", "foodBeverage"],
-  inventoryManager: ["overview", "reports", "settings", "inventory", "procurement", "vendorManagement"],
+  inventoryManager: ["overview", "reports", "settings", "inventory", "laundry", "procurement", "vendorManagement"],
   guestRelations: ["overview", "myWork", "reservations", "guestDirectory", "guestServices", "reports", "guestMessaging", "contactCenter", "loyalty"],
 };
 
