@@ -19,6 +19,6 @@ describe("integration readiness drafts", () => {
     expect(buildIntegrationDraft({ ...base, scope: "property", propertyId: "" })).toBe("property_scope_required");
     const existing = buildIntegrationDraft(base) as IntegrationDraft;
     expect(buildIntegrationDraft({ ...base, id: "INT-2", existing: [existing] })).toBe("duplicate_integration");
-    expect(buildIntegrationDraft({ ...base, id: "INT-3", scope: "company", propertyId: undefined, existing: [existing] })).toMatchObject({ scope: "company" });
+    expect(buildIntegrationDraft({ ...base, id: "INT-3", scope: "company", existing: [existing] })).toMatchObject({ scope: "company" });
   });
 });
