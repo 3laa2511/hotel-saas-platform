@@ -18,7 +18,8 @@ Branch: `feat/mvp-foundation`
 2. The cashier UI explains the calculation blocker in Arabic and English instead of silently accepting an unsafe total.
 3. Folio totals now expose `creditBalancePiasters` separately from `balanceDuePiasters`. An overpayment no longer disappears behind a zero balance; the guest credit is visible in the folio summary and statement.
 4. Bank-transfer and wallet references are checked across all folios belonging to the active property. Duplicate references are compared after trimming and case normalization, including previously voided rows, to prevent the same transfer from being entered twice. Cash and POS reference fields are not subjected to this transfer-specific uniqueness rule.
-5. Existing policy safeguards remain: transfers/wallets are pending until verified, refunds and voids require reasons, manual discounts require reasons, and source-linked room-night/service charges reject duplicates.
+5. Added a double-entry journal draft workspace with configurable account identifiers, source-reference uniqueness, balanced debit/credit enforcement, safe integer totals, open-period acknowledgement, independent-approver posting rules, and a separate reversing-draft builder. The UI creates local drafts only; it does not post them.
+6. Existing policy safeguards remain: transfers/wallets are pending until verified, refunds and voids require reasons, manual discounts require reasons, and source-linked room-night/service charges reject duplicates.
 
 ## Verification status
 
@@ -28,7 +29,7 @@ Branch: `feat/mvp-foundation`
 
 ## Remaining explicit dependencies
 
-- The app still has no general ledger, configurable chart of accounts, journal approval workflow, double-entry posting engine, accounting period close or bank statement reconciliation. These require explicit implementation and approved company accounting configuration.
+- The app has a balanced journal draft preview and reversal-draft rules, but no persistent general ledger, configurable chart of accounts, authenticated journal approval workflow, durable double-entry posting, accounting period close or bank statement reconciliation. These require approved company accounting configuration and backend enforcement.
 - Cashier shift and folio operations remain local preview state; production must persist and atomically enforce source idempotency, account balances and actor attribution.
 - Tax, fee, discount, deposit, cancellation, refund and approval rules remain configuration-dependent. The UI does not invent jurisdiction-specific values.
 - No bank, payment gateway, POS terminal or wallet provider is connected; transfer verification is manual preview only.
