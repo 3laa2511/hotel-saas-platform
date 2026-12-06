@@ -1,4 +1,5 @@
 import type { PropertyStaffMember } from "@/services/staff";
+import { localDateTimeToInstant } from "@/services/attendance";
 import type { Role } from "@/types";
 
 
@@ -72,10 +73,18 @@ export function validateShiftTemplate(template: ShiftTemplate): ShiftValidationE
   if (!template.propertyId || !template.departmentId || !template.timezone.trim()) return "scope_mismatch";
   return null;
 }
-function intervalFor(assignment: ShiftAssignment, template: ShiftTemplate) {
-  const start = new Date(assignment.workDate + "T" + template.startTime + ":00");
-  const duration = shiftDurationMinutes(template)!;
-  return { start: start.getTime(), end: start.getTime() + duration * 60_000 };
+function intervalFor(assignment: ShiftAssignment, template: ShiftTemplate): { start: number; end: number } | null {
+  const startValue = localDateTimeToInstant(assignment.workDate + "T" + template.startTime, template.timezone);
+  if (startValue === "invalid_timezone" || startValue === "invalid_local_datetime" || startValue === "ambiguous_local_time") return null;
+  const endDate = new Date(assignment.workDate + "T00:00:00.000Z");
+  if (minutes(template.endTime) <= minutes(template.startTime)) endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const endLocalDate = endDate.toISOString().slice(0, 10);
+  const endValue = localDateTimeToInstant(endLocalDate + "T" + template.endTime, template.timezone);
+  if (endValue === "invalid_timezone" || endValue === "invalid_local_datetime" || endValue === "ambiguous_local_time") return null;
+  const start = Date.parse(startValue);
+  const end = Date.parse(endValue);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  return { start, end };
 }
 export function validateShiftAssignment(input: {
   assignment: ShiftAssignment;
@@ -98,11 +107,13 @@ export function validateShiftAssignment(input: {
   if (input.existing.some((item) => item.id !== assignment.id && item.employeeId === assignment.employeeId &&
       item.workDate === assignment.workDate && item.templateId === assignment.templateId && item.status !== "cancelled")) return "duplicate_assignment";
   const candidate = intervalFor(assignment, template);
+  if (!candidate) return "invalid_time";
   for (const other of input.existing) {
     if (other.id === assignment.id || other.employeeId !== assignment.employeeId || other.status === "cancelled") continue;
     const otherTemplate = input.templates.find((item) => item.id === other.templateId);
     if (!otherTemplate) continue;
     const interval = intervalFor(other, otherTemplate);
+    if (!interval) return "invalid_time";
     if (candidate.start < interval.end && interval.start < candidate.end) return "overlapping_shift";
   }
   return null;
