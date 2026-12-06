@@ -93,3 +93,41 @@ export function getRoleAssignmentLifecycleStatus(
   if (effectiveTo && effectiveTo < businessDate) return "expired";
   return "active";
 }
+
+
+export type EmploymentTransitionError = "employee_not_found" | "employment_transition_not_allowed" | "employment_reason_required" | "employment_timestamp_invalid";
+
+/** Employment status changes are explicit, reasoned and auditable. Ending employment triggers a separate access review; it does not silently mutate login identity. */
+export function transitionEmploymentStatus(input: {
+  employee: import("@/fixtures/people-access").EmployeeRecord | undefined;
+  nextStatus: import("@/fixtures/people-access").EmploymentStatus;
+  reason: string;
+  actorEmployeeId: string;
+  occurredAt: string;
+  eventId: string;
+}): { employee: import("@/fixtures/people-access").EmployeeRecord; event: import("@/fixtures/people-access").PeopleEvent; accessReviewRequired: boolean } | EmploymentTransitionError {
+  const employee = input.employee;
+  if (!employee) return "employee_not_found";
+  if (!input.reason.trim()) return "employment_reason_required";
+  if (!input.actorEmployeeId.trim() || !Number.isFinite(Date.parse(input.occurredAt))) return "employment_timestamp_invalid";
+  const transitions: Record<import("@/fixtures/people-access").EmploymentStatus, readonly import("@/fixtures/people-access").EmploymentStatus[]> = {
+    applicant: ["onboarding", "ended"],
+    onboarding: ["active", "ended"],
+    active: ["onLeave", "suspended", "ended"],
+    onLeave: ["active", "suspended", "ended"],
+    suspended: ["active", "onLeave", "ended"],
+    ended: [],
+  };
+  if (!transitions[employee.employmentStatus].includes(input.nextStatus)) return "employment_transition_not_allowed";
+  const employeeNext = { ...employee, employmentStatus: input.nextStatus };
+  const accessReviewRequired = input.nextStatus === "ended" || input.nextStatus === "suspended";
+  const message = {
+    ar: "تغيير حالة العمل من " + employee.employmentStatus + " إلى " + input.nextStatus + ". السبب: " + input.reason.trim() + (accessReviewRequired ? " — مطلوب إجراء مراجعة وصول منفصلة." : ""),
+    en: "Employment changed from " + employee.employmentStatus + " to " + input.nextStatus + ". Reason: " + input.reason.trim() + (accessReviewRequired ? " — a separate access review is required." : ""),
+  };
+  return {
+    employee: employeeNext,
+    event: { id: input.eventId, employeeId: employee.id, message },
+    accessReviewRequired,
+  };
+}
