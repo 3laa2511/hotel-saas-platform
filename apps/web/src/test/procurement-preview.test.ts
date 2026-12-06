@@ -65,7 +65,7 @@ describe("procurement preview workflows", () => {
     const state = { ...req.state, suppliers: secondApproved.state.suppliers };
     const firstQuote = addProcurementQuote(state, { requisitionId: req.requisitionId, quote: { supplierId: supplierState.supplierId, unitCostMinor: 1500, deliveryDays: 5, validUntil: "2026-12-20", conditions: "Standard" }, businessDate: "2026-12-06" });
     if (!firstQuote.ok) throw new Error("First quote failed");
-    const secondQuote = addProcurementQuote(firstQuote.state, { requisitionId: req.requisitionId, quote: { supplierId: second.value.id, unitCostMinor: 1300, deliveryDays: 7, validUntil: "2026-12-20", conditions: "Standard" } });
+    const secondQuote = addProcurementQuote(firstQuote.state, { requisitionId: req.requisitionId, quote: { supplierId: second.value.id, unitCostMinor: 1300, deliveryDays: 7, validUntil: "2026-12-20", conditions: "Standard" }, businessDate: "2026-12-06" });
     if (!secondQuote.ok) throw new Error("Second quote failed");
     expect(secondQuote.value.quotes).toHaveLength(2);
     const selected = selectProcurementQuote(secondQuote.state, { rfqId: secondQuote.value.id, supplierId: second.value.id, reason: "Lower evaluated unit cost", businessDate: "2026-12-06" });
@@ -89,11 +89,87 @@ describe("procurement preview workflows", () => {
     if (!quote.ok) throw new Error("Quote failed");
     const selected = selectProcurementQuote(quote.state, { rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Approved vendor", businessDate: "2026-12-06" });
     if (!selected.ok) throw new Error("Selection failed");
-    const order = issueProcurementOrder(selected.state, { requisitionId: req.requisitionId, actorId: "PROCUREMENT" });
+    const order = issueProcurementOrder(selected.state, { requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06" });
     if (!order.ok) throw new Error("PO failed");
     const received = receiveProcurementOrder(order.state, { orderId: order.value.id, quantity: 10 });
     if (!received.ok) throw new Error("Receipt failed");
     expect(recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "INV-100", invoicedQuantity: 9, invoicedTotalMinor: 10800 })).toMatchObject({ ok: true, value: { status: "discrepancy" } });
     expect(recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "INV-101", invoicedQuantity: 10, invoicedTotalMinor: 12000 })).toMatchObject({ ok: true, value: { status: "matched" } });
+  });
+});
+
+
+describe("procurement quote and amount integrity", () => {
+  it("requires real calendar dates and rejects expired quotations", () => {
+    const req = approvedRequisition();
+    const supplier = approvedSupplier();
+    const state = { ...req.state, suppliers: supplier.state.suppliers };
+    expect(addProcurementQuote(state, {
+      requisitionId: req.requisitionId,
+      quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-02-31", conditions: "" },
+      businessDate: "2026-12-06",
+    })).toMatchObject({ ok: false, error: "quote_invalid" });
+    expect(addProcurementQuote(state, {
+      requisitionId: req.requisitionId,
+      quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-12-05", conditions: "" },
+      businessDate: "2026-12-06",
+    })).toMatchObject({ ok: false, error: "quote_expired" });
+  });
+
+  it("rechecks quote expiry and supplier approval at selection and PO issue", () => {
+    const req = approvedRequisition();
+    const supplier = approvedSupplier();
+    const state = { ...req.state, suppliers: supplier.state.suppliers };
+    const quote = addProcurementQuote(state, {
+      requisitionId: req.requisitionId,
+      quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-12-20", conditions: "" },
+      businessDate: "2026-12-06",
+    });
+    if (!quote.ok) throw new Error("Quote creation failed");
+    expect(selectProcurementQuote(quote.state, {
+      rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Select", businessDate: "2026-12-21",
+    })).toMatchObject({ ok: false, error: "quote_expired" });
+    const selected = selectProcurementQuote(quote.state, {
+      rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Select", businessDate: "2026-12-06",
+    });
+    if (!selected.ok) throw new Error("Quote selection failed");
+    const suspended = { ...selected.state, suppliers: selected.state.suppliers.map((item) => item.id === supplier.supplierId ? { ...item, status: "suspended" as const } : item) };
+    expect(issueProcurementOrder(suspended, {
+      requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06",
+    })).toMatchObject({ ok: false, error: "supplier_not_approved" });
+    expect(issueProcurementOrder(selected.state, {
+      requisitionId: req.requisitionId, actorId: "APPROVER", businessDate: "2026-12-06",
+    })).toMatchObject({ ok: false, error: "invalid_status" });
+  });
+
+  it("rejects multi-line requisitions until each line has its own quotation", () => {
+    const state = createProcurementPreview("PROPERTY-1");
+    expect(createProcurementRequisition(state, {
+      propertyId: "PROPERTY-1", department: "Housekeeping", requesterId: "REQUESTER",
+      lines: [
+        { description: "Cleaner", quantity: 2, unit: "bottle", estimatedUnitCostMinor: 100 },
+        { description: "Towels", quantity: 3, unit: "piece", estimatedUnitCostMinor: 200 },
+      ],
+      requiredBy: "2026-12-20", deliveryLocation: "Store", justification: "Needed",
+    })).toMatchObject({ ok: false, error: "multi_line_quote_unsupported" });
+  });
+
+  it("blocks PO creation when quantity times quoted unit cost exceeds safe integer range", () => {
+    const req = approvedRequisition();
+    const supplier = approvedSupplier();
+    const state = { ...req.state, suppliers: supplier.state.suppliers };
+    const quote = addProcurementQuote(state, {
+      requisitionId: req.requisitionId,
+      quote: { supplierId: supplier.supplierId, unitCostMinor: Number.MAX_SAFE_INTEGER, deliveryDays: 2, validUntil: "2026-12-20", conditions: "" },
+      businessDate: "2026-12-06",
+    });
+    if (!quote.ok) throw new Error("Quote creation failed");
+    const selected = selectProcurementQuote(quote.state, {
+      rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Select", businessDate: "2026-12-06",
+    });
+    if (!selected.ok) throw new Error("Quote selection failed");
+    expect(issueProcurementOrder(selected.state, {
+      requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06",
+    })).toMatchObject({ ok: false, error: "amount_out_of_range" });
   });
 });
