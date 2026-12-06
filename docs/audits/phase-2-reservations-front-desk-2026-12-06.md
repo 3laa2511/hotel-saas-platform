@@ -24,8 +24,8 @@ Branch: `feat/mvp-foundation`
 
 ## Validation status
 
-- CI for the current head must pass lint, typecheck, unit tests and production build before this phase can be marked code-verified.
-- The preceding completed run for the hold expiry change reported lint and typecheck success; the initial new test had a strict optional-property typing issue, which was corrected by representing an absent expiry as an absent property.
+- GitHub Actions run `47617294274` for commit `84bc56f9296e82f2c90fdd5089dbc3cd7a2a309a` completed successfully: lint, typecheck, unit tests and production build all passed.
+- Final test result: 45 test files passed, 528 tests passed. The initial new hold-expiry test had a strict optional-property typing issue; it was corrected by representing an absent expiry as an absent property. Added direct tests for property-business-date arrival eligibility, including past and malformed dates.
 - No browser visual/E2E run is claimed here.
 
 ## Remaining explicit dependencies
