@@ -16,7 +16,9 @@ describe("F&B menu, order and kitchen workflow", () => {
   it("requires an open property outlet and an in-house stay for room service", () => {
     expect(createFnbOrder({ ...base, outlet: { ...outlet, status: "closed" } })).toBe("outlet_closed");
     expect(createFnbOrder({ ...base, currency: "SAR" })).toBe("currency_mismatch");
-    expect(createFnbOrder({ ...base, reservation: undefined })).toBe("stay_required");
+    const withoutStay: Parameters<typeof createFnbOrder>[0] = { ...base };
+    delete withoutStay.reservation;
+    expect(createFnbOrder(withoutStay)).toBe("stay_required");
     expect(createFnbOrder({ ...base, reservation: { ...stay, propertyId: "P2" } })).toBe("stay_required");
   });
   it("snapshots menu prices and routes item tickets through preparation", () => {
