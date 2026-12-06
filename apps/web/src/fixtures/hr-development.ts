@@ -330,6 +330,13 @@ export function createLearningAssessment(state: HrDevelopmentState, assessment: 
   if (!session || !session.enrolments.some((row) => row.employeeId === assessment.employeeId) || !unique(state, assessment.id) || !nonblank(assessment.title) || assessment.criteria.length === 0 || assessment.criteria.some((row) => !nonblank(row.id, row.label) || row.response.trim()) || new Set(assessment.criteria.map((row) => row.id)).size !== assessment.criteria.length || assessment.status !== "draft") return "assessment_invalid";
   return { ...state, assessments: [...state.assessments, structuredClone(assessment)] };
 }
+export function recordLearningAssessmentResponse(state: HrDevelopmentState, id: string, criterionId: string, response: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const assessment = state.assessments.find((row) => row.id === id);
+  if (!assessment) return "not_found";
+  if (assessment.status !== "draft" || !nonblank(actorId, response) || !validTime(at) || !assessment.criteria.some((row) => row.id === criterionId)) return "assessment_invalid";
+  const next = { ...assessment, criteria: assessment.criteria.map((row) => row.id === criterionId ? { ...row, response: response.trim() } : row) };
+  return audit({ ...state, assessments: state.assessments.map((row) => row.id === id ? next : row) }, { id: "AUD-" + id + "-RESPONSE-" + criterionId + "-" + state.audit.length, actorId, action: "learning_assessment_response_recorded", recordId: id, occurredAt: at });
+}
 export function submitLearningAssessment(state: HrDevelopmentState, id: string, actorId: string, at: string, passed: boolean): HrDevelopmentState | HrDevelopmentError {
   const assessment = state.assessments.find((row) => row.id === id);
   if (!assessment) return "not_found";
