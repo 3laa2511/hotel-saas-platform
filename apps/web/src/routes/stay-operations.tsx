@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
 import { countNights, getPropertyLocalDate, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMajorUnits, formatMinorUnits, getCurrencyMetadata } from "@/services/money";
-import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
+import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -41,7 +41,6 @@ function StayOperationsPage() {
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
   const businessDate = getPropertyLocalDate(new Date(), property?.timeZone); 
-  const defaultDeparture = getPropertyLocalDate(new Date(), property?.timeZone, 1);
   const { reservations, setReservations } = useStayOperationsPreview();
   const { ratePlans } = useRatePlanPreview();
   const { getPolicy } = usePropertyChargePolicies();
