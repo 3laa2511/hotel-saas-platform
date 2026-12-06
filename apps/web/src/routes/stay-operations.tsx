@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { countNights, getPropertyLocalDate, ratePlanCoversStay } from "@/services/reservation-booking";
+import { countNights, getPropertyLocalDate, isBookingArrivalAllowed, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMajorUnits, formatMinorUnits, getCurrencyMetadata } from "@/services/money";
 import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -225,7 +225,7 @@ function StayOperationsPage() {
     setError("");
     setAvailableSelection([]);
     if (!guestName.trim() || !phone.trim() || !arrival || !departure || !payerName.trim()) { setError(ar ? "أكمل بيانات النزيل والتواصل والدافع والتواريخ." : "Complete guest, contact, payer and stay dates."); return; }
-    if (arrival < businessDate) { setError(ar ? "لا يمكن إنشاء حجز جديد بتاريخ وصول سابق لتاريخ تشغيل الفندق الحالي." : "A new reservation cannot start before the current property business date."); return; }
+    if (!isBookingArrivalAllowed({ arrival, businessDate })) { setError(ar ? "تاريخ الوصول غير صالح أو سابق لتاريخ تشغيل الفندق الحالي." : "Arrival date is invalid or earlier than the current property business date."); return; }
     if (Number(roomCount) !== 1) { setError(ar ? "التسعير الحالي يحفظ عرض سعر واحدًا لكل حجز. أنشئ حجزًا مستقلًا لكل غرفة حتى ندعم توزيع النزلاء وخطط الأسعار لكل غرفة داخل الحجز الجماعي." : "This booking flow captures one room quote per reservation. Create a separate reservation per room until per-room guest and rate-plan allocation is supported for group bookings."); return; }
     if (!selectedRatePlan || !rateSnapshotPreview) { setError(ar ? "اختر خطة أسعار منشورة وصالحة لكل فترة الإقامة وبعملة الفندق، وتأكد أن التسعير مكتمل." : "Select a published rate plan valid for the full stay and property's currency, with a complete quote."); return; }
     const rooms = newAvailable;
