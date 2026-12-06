@@ -151,7 +151,7 @@ export function buildJournalReversalDraft(input: {
     createdBy: input.createdBy,
     createdAt: input.createdAt,
     periodOpen: input.periodOpen,
-    existingEntries: input.existingEntries,
+    ...(input.existingEntries ? { existingEntries: input.existingEntries } : {}),
     lines: input.original.lines.map((line, index) => ({
       ...line,
       id: input.id + "-L" + (index + 1),
