@@ -31,7 +31,9 @@ describe("candidate reference checks",()=>{
     expect(recordCandidateReferenceOutcome(outcome,"REF-1","declined","HR-2","duplicate", "2026-12-06T12:00:00.000Z")).toBe("invalid_transition");
   });
 });
-\n\ndescribe("employment offer expiry",()=>{
+
+
+describe("employment offer expiry",()=>{
   it("blocks acceptance after expiry and records explicit expiry transition",()=>{
     let s=hiringState();
     for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); s=next;}
