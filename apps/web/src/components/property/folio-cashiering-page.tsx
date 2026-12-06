@@ -110,6 +110,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : buildFolioPaymentDraft({
       folio, id: createFolioPaymentId(folio), method,
       amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName, reference,
+       existingPayments: folios.flatMap((item) => item.payments),
     });
     if (!draft.ok) {
       const errors = {
@@ -117,6 +118,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
         exceeds_available: ar ? "المبلغ أكبر من المتبقي غير المخصص." : "Amount exceeds the unallocated folio balance.",
         payer_required: ar ? "أدخل اسم الشخص أو الشركة الدافعة." : "Enter the paying person or company name.",
         reference_required: ar ? "مرجع التحويل مطلوب لإرساله للتحقق." : "A transfer reference is required before submitting for verification.",
+        duplicate_reference: ar ? "مرجع التحويل مستخدم بالفعل في حساب آخر بهذا الفندق؛ راجع المرجع قبل تسجيله مرة ثانية." : "This transfer reference already exists on another folio in this property; verify it before recording it again.",
       };
       setMessageState(errors[draft.reason], "error"); return;
     }
