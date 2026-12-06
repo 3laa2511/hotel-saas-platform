@@ -109,9 +109,10 @@ export function reviseApprovalRequest(input: {
   if (!input.summary.trim() || !input.details.trim()) return "invalidRequest";
   if (!Number.isFinite(Date.parse(input.occurredAt))) return "timestampInvalid";
   const nextVersion = input.request.materialVersion + 1;
+  const { executorId: _previousExecutor, ...requestWithoutExecutor } = input.request;
   return {
-    ...input.request, summary: input.summary.trim(), details: input.details.trim(),
-    materialVersion: nextVersion, currentStageIndex: 0, status: "pending", decisions: [], executorId: undefined,
+    ...requestWithoutExecutor, summary: input.summary.trim(), details: input.details.trim(),
+    materialVersion: nextVersion, currentStageIndex: 0, status: "pending", decisions: [],
     audit: [...input.request.audit, {
       id: input.request.id + "-A" + (input.request.audit.length + 1), requestVersion: nextVersion,
       type: "materialChange", actorId: input.actorId.trim(), occurredAt: input.occurredAt,
