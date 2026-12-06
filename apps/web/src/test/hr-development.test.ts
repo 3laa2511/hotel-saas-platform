@@ -4,7 +4,7 @@ import {
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
-  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments,
+  registerDevelopmentDocument, addDocumentVersion, changeDocumentStatus, listExpiringDocuments, submitEmploymentOffer,
 } from "@/services/hr-development";
 
 const at = "2026-12-06T10:00:00.000Z";
@@ -25,7 +25,7 @@ describe("recruitment governance",()=>{
     let state=hiringState(); for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(state,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); state=next;}
     expect(moveCandidateStage(state,"CAN-1","hired","HR-1","hire",at)).toBe("offer_not_accepted");
     const draft=createEmploymentOffer(state,{id:"OFF-1",candidateId:"CAN-1",role:"Receptionist",employmentType:"full_time",startDate:"2027-01-01",status:"draft"},"HR-1",at); if(typeof draft==="string") throw new Error(draft);
-    const pending={...draft,offers:draft.offers.map(x=>({...x,status:"pending_approval" as const}))};
+    const pending=submitEmploymentOffer(draft,"OFF-1","HR-1",at); if(typeof pending==="string") throw new Error(pending);
     const approved=decideEmploymentOffer(pending,"OFF-1","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
     const accepted=decideEmploymentOffer(approved,"OFF-1","accept","candidate-session",at); if(typeof accepted==="string") throw new Error(accepted);
     expect(moveCandidateStage(accepted,"CAN-1","hired","HR-1","accepted offer",at)).not.toBe("offer_not_accepted");
