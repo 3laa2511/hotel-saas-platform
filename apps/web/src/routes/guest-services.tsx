@@ -14,7 +14,7 @@ import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGu
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
-import { buildGuestServiceChargeDraft } from "@/services/folios";
+import { buildGuestServiceChargeDraft, createFolioEventId } from "@/services/folios";
 import { parseMoneyToMinorUnits } from "@/services/money";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { type ComplaintSeverity, type GuestComplaint } from "@/services/guest-complaints";
@@ -149,7 +149,7 @@ function GuestServicesPage() {
       return;
     }
     const charge = { ...result.charge, source: result.charge.source + " — " + serviceChargeReason.trim() };
-    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, charge] } : item));
+    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, charge], events: [...item.events, { id: createFolioEventId(item), at: new Date().toISOString(), action: "Guest service price approved and charged in preview", reason: serviceChargeReason.trim() }] } : item));
     setServiceChargeAmount(""); setServiceChargeReason("");
     setNotice(ar ? "تم إنشاء بند الخدمة في الفاتورة التجريبية بعد إدخال السعر وسبب الاعتماد. لا يوجد ترحيل محاسبي دائم." : "The service charge was added to the preview folio after explicit price and reason approval. No durable accounting posting occurred.");
   };
