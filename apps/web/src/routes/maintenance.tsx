@@ -16,6 +16,7 @@ import { useRoomOperationsPreview } from "@/providers/room-operations-preview-pr
 import { getAssignablePropertyStaff } from "@/services/staff";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
+import { PropertyRiskOperationsPreview } from "@/components/property/property-risk-operations-preview";
 export const Route=createFileRoute("/maintenance")({head:()=>moduleHead("maintenance"),component:MaintenancePage});
 const priorities:WorkPriority[]=["urgent","high","normal","low"];
 function MaintenancePage(){
@@ -52,6 +53,7 @@ function MaintenancePage(){
  </Tabs>
  {notice&&<p role="status" className="text-sm text-muted-foreground">{notice}</p>}
  <section className="flex items-start gap-2 rounded-xl border p-4 text-sm text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0"/><p>{ar?"إغلاق أمر العمل لا يعني اعتماد فاتورة أو صرف مخزون أو تغيير محاسبي. مدد الصيانة دورية تجريبية وقابلة للتكوين؛ لا توجد قواعد ثابتة أو اتصال بأجهزة IoT.":"Closing a work order does not approve an invoice, issue inventory or post accounting. Sample preventive intervals are configurable; no hard-coded service rule or IoT connection exists."}</p></section>
+ <PropertyRiskOperationsPreview key={propertyId} locale={locale} propertyId={propertyId} actorId={currentEmployeeId} enabled={canAccess("assetsFacilities") || canAccess("safety")} />
  </main>;
 }
 function Field({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){return <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{label}</span><Input value={value} onChange={e=>onChange(e.target.value)}/></label>}
