@@ -5,7 +5,7 @@ import { canOperateCashierShift } from "@/config/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, validateCashDrop, validateShiftClose, type CashMovementPreview, type PaymentStatus } from "@/services/cashier-shifts";
+import { calculateCashierShiftTotals, getCashierShiftPayments, getCashierShiftPaymentStatuses, getCashierShiftRefunds, validateCashDrop, validateShiftClose, validateCashierShiftTotals, type CashMovementPreview, type PaymentStatus } from "@/services/cashier-shifts";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { getFolioPaymentsForProperty } from "@/services/folios";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
@@ -50,19 +50,23 @@ export function CashierShiftPage() {
   const countedPiasters = parseMoneyToMinorUnits(counted, currency);
   const dropPiasters = parseMoneyToMinorUnits(dropAmount, currency);
   const payoutPiasters = parseMoneyToMinorUnits(payoutAmount, currency);
-  const totals = calculateCashierShiftTotals({
+  const shiftCalculationInput = {
     openingFloatPiasters: opened && openingPiasters !== null ? openingPiasters : 0,
-    payments: opened ? getCashierShiftPayments(payments, openingPaymentIds) : [], cashDrops: opened ? cashDrops : [],
-    cashPayouts: opened ? cashPayouts : [], cashRefunds: opened ? getCashierShiftRefunds(payments, openingPaymentStatuses) : [],
+    payments: opened ? getCashierShiftPayments(payments, openingPaymentIds) : [],
+    cashDrops: opened ? cashDrops : [],
+    cashPayouts: opened ? cashPayouts : [],
+    cashRefunds: opened ? getCashierShiftRefunds(payments, openingPaymentStatuses) : [],
     countedClosingCashPiasters: countedPiasters,
-  });
+  };
+  const shiftCalculationError = validateCashierShiftTotals(shiftCalculationInput);
+  const totals = calculateCashierShiftTotals(shiftCalculationInput);
   const availableCash = totals.expectedClosingCashPiasters;
   const dropError = dropAmount.trim() ? validateCashDrop({ amountPiasters: dropPiasters, availableCashPiasters: availableCash }) : null;
   const payoutError = payoutAmount.trim() ? validateCashDrop({ amountPiasters: payoutPiasters, availableCashPiasters: availableCash }) : null;
   const variance = totals.variancePiasters ?? 0;
   const closeValidation = validateShiftClose({ openingFloatPiasters: opened ? openingPiasters : null, countedClosingCashPiasters: countedPiasters });
   const pendingDraft = Boolean(dropAmount.trim() || payoutAmount.trim());
-  const closeError = closeValidation ?? dropError ?? payoutError ?? (pendingDraft ? "pending_movement" : null) ?? (variance !== 0 && !varianceReason.trim() ? "variance_reason_required" : null);
+  const closeError = shiftCalculationError ?? closeValidation ?? dropError ?? payoutError ?? (pendingDraft ? "pending_movement" : null) ?? (variance !== 0 && !varianceReason.trim() ? "variance_reason_required" : null);
   const money = (value: number) => formatMinorUnits(value, currency, locale);
   const cashRefundMovements = useMemo(() => opened ? getCashierShiftRefunds(payments, openingPaymentStatuses) : [], [opened, payments, openingPaymentStatuses]);
   const movements = useMemo(() => [
