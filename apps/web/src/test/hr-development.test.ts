@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
-  createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  expireEmploymentOffer, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
@@ -19,7 +19,20 @@ function hiringState() {
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
   return candidate;
 }
-describe("recruitment governance",()=>{
+describe("employment offer expiry",()=>{
+  it("blocks acceptance after expiry and records explicit expiry transition",()=>{
+    let s=hiringState();
+    for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); s=next;}
+    const draft=createEmploymentOffer(s,{id:"OFF-EXP",candidateId:"CAN-1",role:"Receptionist",employmentType:"full_time",startDate:"2027-01-01",expiresAt:"2026-12-07",status:"draft"},"HR-1",at); if(typeof draft==="string") throw new Error(draft);
+    const pending=submitEmploymentOffer(draft,"OFF-EXP","HR-1",at); if(typeof pending==="string") throw new Error(pending);
+    const approved=decideEmploymentOffer(pending,"OFF-EXP","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
+    expect(decideEmploymentOffer(approved,"OFF-EXP","accept","CANDIDATE-SESSION","2026-12-08T00:00:00.000Z")).toBe("offer_expired");
+    const expired=expireEmploymentOffer(approved,"OFF-EXP","HR-1","2026-12-08T00:00:00.000Z"); if(typeof expired==="string") throw new Error(expired);
+    expect(expired.offers[0]?.status).toBe("expired");
+    expect(expireEmploymentOffer(expired,"OFF-EXP","HR-1","2026-12-09T00:00:00.000Z")).toBe("invalid_transition");
+  });
+});
+\ndescribe("recruitment governance",()=>{
   it("requires independent requisition approval and accepted offer before hire",()=>{
     let s=createHrDevelopmentFixture(); const made=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof made==="string") throw new Error(made); const submitted=submitWorkforceRequisition(made,"REQ-1","MGR-1",at); if(typeof submitted==="string") throw new Error(submitted); s=submitted;
     expect(decideWorkforceRequisition(s,"REQ-1",true,"MGR-1","same person",at)).toBe("independent_approval_required");
