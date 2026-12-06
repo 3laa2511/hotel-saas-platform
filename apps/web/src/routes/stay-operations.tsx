@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { countNights, ratePlanCoversStay } from "@/services/reservation-booking";
+import { countNights, getPropertyLocalDate, ratePlanCoversStay } from "@/services/reservation-booking";
 import { formatMajorUnits, formatMinorUnits, getCurrencyMetadata } from "@/services/money";
 import { createStayEventId, applyRoomReleaseReadinessToStayRoomStates, buildRoomMoveAssignmentHistory, canReserveStayRooms, canCheckOutStayRooms, canMoveStayRoom, isCheckInDateAllowed, isNoShowDateAllowed, isStayDateAmendmentNoop, canTransitionReservation, findAvailableStayRooms, hasRoomConflict, mapPhysicalUnitsToStayRoomStates, validatePublicStayRequestAllocation, SAMPLE_TODAY, type BookingSource, type PayerKind, type ReservationStatus, type StayReservation, type StayRoomState } from "@/services/stay-operations";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -40,6 +40,8 @@ function StayOperationsPage() {
   const { locale } = usePreferences();
   const { canAccess, previewRole, propertyId, property } = useWorkspace();
   const ar = locale === "ar";
+  const businessDate = getPropertyLocalDate(new Date(), property?.timeZone); 
+  const defaultDeparture = getPropertyLocalDate(new Date(), property?.timeZone, 1);
   const { reservations, setReservations } = useStayOperationsPreview();
   const { ratePlans } = useRatePlanPreview();
   const { getPolicy } = usePropertyChargePolicies();
@@ -66,8 +68,8 @@ function StayOperationsPage() {
   const [guestProfileId, setGuestProfileId] = useState("");
   const [phone, setPhone] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
-  const [arrival, setArrival] = useState(SAMPLE_TODAY);
-  const [departure, setDeparture] = useState("2026-12-03");
+  const [arrival, setArrival] = useState(() => getPropertyLocalDate(new Date(), property?.timeZone));
+  const [departure, setDeparture] = useState(() => getPropertyLocalDate(new Date(), property?.timeZone, 1));
   const [roomTypeId, setRoomTypeId] = useState("RT-STD-K");
   const [selectedRatePlanId, setSelectedRatePlanId] = useState("");
   const [roomCount, setRoomCount] = useState("1");
@@ -80,7 +82,7 @@ function StayOperationsPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [amendmentReason, setAmendmentReason] = useState("");
   const [moveReason, setMoveReason] = useState("");
-  const [moveEffectiveNight, setMoveEffectiveNight] = useState(SAMPLE_TODAY);
+  const [moveEffectiveNight, setMoveEffectiveNight] = useState(() => getPropertyLocalDate(new Date(), property?.timeZone));
   const [extensionReason, setExtensionReason] = useState("");
   const [amendedArrival, setAmendedArrival] = useState("");
   const [amendedDeparture, setAmendedDeparture] = useState("");
@@ -94,11 +96,11 @@ function StayOperationsPage() {
     // Never carry a reservation selection, search result or guest draft across property scope.
     setSelectedId("RSV-26001"); setFilter("all"); setSearch("");
     setShowCreate(false); setGuestProfileId(""); setGuestName(""); setPhone(""); setGuestEmail("");
-    setArrival(SAMPLE_TODAY); setDeparture("2026-12-03"); setRoomTypeId("RT-STD-K");
+    setArrival(getPropertyLocalDate(new Date(), property?.timeZone)); setDeparture(getPropertyLocalDate(new Date(), property?.timeZone, 1)); setRoomTypeId("RT-STD-K");
     setSelectedRatePlanId(""); setRoomCount("1"); setGuestCount("2");
     setSource("direct"); setPayerKind("guest"); setPayerName("");
     setAvailableSelection([]); setIdentityReviewed(false); setSelectedPublicRequestId(null);
-    setCancelReason(""); setAmendmentReason(""); setMoveReason(""); setMoveEffectiveNight(SAMPLE_TODAY);
+    setCancelReason(""); setAmendmentReason(""); setMoveReason(""); setMoveEffectiveNight(getPropertyLocalDate(new Date(), property?.timeZone));
     setExtensionReason(""); setAmendedArrival(""); setAmendedDeparture(""); setExtensionDeparture("");
     setMoveFrom(""); setMoveTo(""); setNotice(""); setError("");
   }, [propertyId]);
@@ -156,11 +158,11 @@ function StayOperationsPage() {
     roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates,
   }));
   const selectedCheckInDateAllowed = Boolean(selected && isCheckInDateAllowed({
-    arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY,
+    arrival: selected.arrival, departure: selected.departure, businessDate,
   }));
   const checkInBlockReasons = selected?.status === "confirmed" ? [
     ...(!canOperateFrontDeskActions ? [ar ? "لا تملك صلاحية تنفيذ إجراءات الاستقبال." : "You do not have permission to perform front-desk operations."] : []),
-    ...(!selectedCheckInDateAllowed ? [ar ? "تاريخ تشغيل الفندق خارج فترة الإقامة؛ المعاينة تستخدم تاريخ تشغيل ثابتًا." : "The sample business date is outside the stay; this preview uses a fixed business date."] : []),
+    ...(!selectedCheckInDateAllowed ? [ar ? "تاريخ الفندق الحالي خارج فترة الإقامة المحجوزة." : "The current property business date is outside the reserved stay."] : []),
     ...(!selected.identityReviewed ? [ar ? "يجب تأكيد مراجعة هوية النزيل وفق سياسة الفندق." : "Confirm that the guest identity was reviewed under hotel policy."] : []),
     ...(!selectedRoomReady ? [ar ? "تخصيص الغرف غير جاهز: تحقق من وجود كل غرفة مرة واحدة، ونوعها وسعتها، وشغورها ونظافتها وسلامة الصيانة." : "Room allocation is not ready: verify every unit exists exactly once, matches type and capacity, is vacant and clean, and has clear maintenance."] : []),
   ] : [];
@@ -324,7 +326,7 @@ function StayOperationsPage() {
       arrival, departure, source, status, payerKind, payerName: resolvedPayerName,
        selectedRatePlanId: rateSnapshot.ratePlanId, rateSnapshot,
       paymentState: "unpaid", folioBalance: 0, identityReviewed: false,
-      ...(status === "hold" ? { holdExpiresAt: "Manual expiry policy not configured" } : {}),
+      // No expiry timestamp is fabricated: until the property configures a hold-duration policy, staff must expire holds explicitly with a reason.
       events: [{ id: "EV-1", at: new Date().toISOString(), action: status === "hold" ? "Temporary hold created — local preview" : "Reservation confirmed — local preview" }],
     };
     setReservations((items) => [next, ...items]);
@@ -337,7 +339,7 @@ function StayOperationsPage() {
   };
   const transition = (next: ReservationStatus, reason?: string) => {
     if (!selected || !canManage || !canTransitionReservation(selected.status, next)) return;
-    if (next === "noShow" && !isNoShowDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY })) { setError(ar ? "لا يمكن تسجيل عدم الحضور خارج فترة الإقامة؛ يجب أن يكون تاريخ التشغيل من يوم الوصول وحتى اليوم السابق للمغادرة." : "No-show can only be recorded during the reserved stay, from arrival through the day before departure."); return; }
+    if (next === "noShow" && !isNoShowDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate })) { setError(ar ? "لا يمكن تسجيل عدم الحضور خارج فترة الإقامة؛ يجب أن يكون تاريخ تشغيل الفندق من يوم الوصول وحتى اليوم السابق للمغادرة." : "No-show can only be recorded during the reserved stay, from arrival through the day before departure."); return; }
     if (next === "confirmed") {
       if (!canReserveStayRooms({ roomIds: selected.roomIds, roomTypeId: selected.roomTypeId, guestCount: selected.guestCount, roomStates })) { setError(ar ? "لا يمكن التأكيد: تحقق من تخصيص وحدات فريدة وجاهزة، ومن تطابق الفئة وكفاية السعة الإجمالية." : "Cannot confirm: verify unique, ready room assignments, matching category and sufficient aggregate capacity."); return; }
       if (hasRoomConflict({ roomIds: selected.roomIds, arrival: selected.arrival, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدات لم تعد متاحة؛ لا يمكن تأكيد الحجز." : "Units are no longer available; booking cannot be confirmed."); return; }
@@ -365,7 +367,7 @@ function StayOperationsPage() {
   };
   const checkIn = () => {
     if (!selected || !canOperateFrontDeskActions || selected.status !== "confirmed" || !selected.identityReviewed) return;
-    if (!isCheckInDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate: SAMPLE_TODAY })) {
+    if (!isCheckInDateAllowed({ arrival: selected.arrival, departure: selected.departure, businessDate })) {
       setError(ar ? "لا يمكن تسجيل الوصول خارج فترة الإقامة: يجب أن يكون تاريخ تشغيل الفندق من يوم الوصول وحتى اليوم السابق للمغادرة." : "Check-in is only allowed during the reserved stay: the property business date must be on or after arrival and before departure.");
       return;
     }
@@ -452,7 +454,7 @@ function StayOperationsPage() {
       toRoomReleaseBlocked: targetRoom?.releaseBlocked,
     })) { setError(ar ? "الغرفة الأصلية لم تعد مشغولة بهذا الحجز أو أن فئة الغرفة البديلة مختلفة؛ راجع التخصيص والتسعير أولًا." : "The source room is no longer occupied by this stay, or the replacement has a different room category. Review allocation and pricing first."); setMoveFrom(""); setMoveTo(""); return; }
     if (hasRoomConflict({ roomIds: [moveTo], arrival: moveEffectiveNight, departure: selected.departure, reservations, excludeReservationId: selected.id })) { setError(ar ? "الوحدة الجديدة متعارضة مع حجز آخر." : "The replacement unit conflicts with another reservation."); return; }
-    if (moveEffectiveNight !== SAMPLE_TODAY || moveEffectiveNight < selected.arrival || moveEffectiveNight >= selected.departure) {
+    if (moveEffectiveNight !== businessDate || moveEffectiveNight < selected.arrival || moveEffectiveNight >= selected.departure) {
       setError(ar ? "نقل الغرفة الفوري يجب أن يسري من تاريخ تشغيل الفندق الحالي. جدولة نقل مستقبلي تحتاج إجراءً منفصلًا." : "An immediate room move must take effect on the current property business date. Scheduling a future move requires a separate workflow.");
       return;
     }
@@ -502,9 +504,9 @@ function StayOperationsPage() {
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="reservations">{ar ? "سجل الحجوزات" : "Reservation register"}</TabsTrigger><TabsTrigger value="create">{ar ? "حجز جديد / حجز فوري" : "New / walk-in booking"}</TabsTrigger><TabsTrigger value="frontdesk">{ar ? "تشغيل الإقامة" : "Stay operations"}</TabsTrigger></TabsList>
         <TabsContent value="reservations" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={ar ? "ابحث برقم الحجز أو النزيل أو الدافع..." : "Search reservation, guest or payer..."} className="max-w-sm" /><div className="flex flex-wrap gap-1">{(["all", "inquiry", "hold", "pendingConfirmation", "confirmed", "checkedIn", "checkedOut", "cancelled", "noShow", "expired"] as const).map((value) => <Button key={value} size="sm" variant={filter === value ? "default" : "outline"} onClick={() => setFilter(value)}>{value === "all" ? (ar ? "الكل" : "All") : statusLabel(value)}</Button>)}</div></div>
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]"><div className="space-y-2">{filtered.map((item) => <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setMoveFrom(""); setMoveTo(""); setMoveReason(""); setMoveEffectiveNight(item.arrival > SAMPLE_TODAY ? item.arrival : SAMPLE_TODAY); setExtensionDeparture(""); setExtensionReason(""); setCancelReason(""); setAmendmentReason(""); setAmendedArrival(""); setAmendedDeparture(""); setError(""); }} aria-pressed={selectedId === item.id} className={"w-full rounded-lg border p-3 text-start " + (selectedId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.guestName}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {sourceLabel(item.source)} · {roomTypeLabel(item.roomTypeId)}</p></div><Badge variant={item.status === "confirmed" || item.status === "checkedIn" ? "default" : "outline"}>{statusLabel(item.status)}</Badge></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>{item.arrival} → {item.departure}</span><span>{item.roomIds.join(", ") || (ar ? "دون تخصيص وحدة" : "No unit assigned")}</span><span>{item.guestCount} {ar ? "نزيل" : "guests"}</span></div></button>)}</div>
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]"><div className="space-y-2">{filtered.map((item) => <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setMoveFrom(""); setMoveTo(""); setMoveReason(""); setMoveEffectiveNight(item.arrival > businessDate ? item.arrival : businessDate); setExtensionDeparture(""); setExtensionReason(""); setCancelReason(""); setAmendmentReason(""); setAmendedArrival(""); setAmendedDeparture(""); setError(""); }} aria-pressed={selectedId === item.id} className={"w-full rounded-lg border p-3 text-start " + (selectedId === item.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.guestName}</p><p className="mt-1 text-xs text-muted-foreground">{item.id} · {sourceLabel(item.source)} · {roomTypeLabel(item.roomTypeId)}</p></div><Badge variant={item.status === "confirmed" || item.status === "checkedIn" ? "default" : "outline"}>{statusLabel(item.status)}</Badge></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"><span>{item.arrival} → {item.departure}</span><span>{item.roomIds.join(", ") || (ar ? "دون تخصيص وحدة" : "No unit assigned")}</span><span>{item.guestCount} {ar ? "نزيل" : "guests"}</span></div></button>)}</div>
             {selected && <div className="space-y-3 rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">{selected.id}</p><h3 className="mt-1 font-semibold">{selected.guestName}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.phone}</p></div><Badge variant="outline">{statusLabel(selected.status)}</Badge></div><div className="grid grid-cols-2 gap-2"><Detail label={ar ? "الإقامة" : "Stay"} value={selected.arrival + " → " + selected.departure} /><Detail label={ar ? "الوحدات" : "Units"} value={selected.roomIds.join(", ") || "—"} /><Detail label={ar ? "الدافع" : "Payer"} value={selected.payerName + " · " + selected.payerKind} /><Detail label={ar ? "حالة الدفع" : "Payment state"} value={labelForPayment(selectedFolioPaymentState)} />{selected.guestProfileId && <Detail label={ar ? "ملف النزيل المرتبط" : "Linked guest profile"} value={selected.guestProfileId} />}</div><p className="text-xs text-muted-foreground">{selectedFolio ? (ar ? "الرصيد المستحق في حساب النزيل" : "Linked folio balance due") : (ar ? "رصيد توضيحي" : "Illustrative folio balance")}: <strong className="text-foreground">{selectedFolioBalance}</strong> · {ar ? "لا يحدد حالة الحجز." : "Independent of reservation status."} {selectedFolio && <Link to="/folios" search={{ folioId: selectedFolio.id }} className="font-medium text-primary underline-offset-4 hover:underline">{ar ? "فتح مساحة حساب النزيل" : "Open guest folio workspace"} · {selectedFolio.id}</Link>}</p>
-              <div className="flex flex-wrap gap-2">{selected.status === "hold" && <><Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد الحجز" : "Confirm reservation"}</Button><Button size="sm" variant="outline" onClick={() => transition("expired", "Manual hold expiry — sample")}>{ar ? "إنهاء الحجز المؤقت" : "Expire hold"}</Button></>}{selected.status === "confirmed" && <Button size="sm" onClick={() => transition("noShow")}>{ar ? "تسجيل عدم الحضور" : "Mark no-show"}</Button>}{["inquiry", "pendingConfirmation"].includes(selected.status) && <Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد" : "Confirm"}</Button>}{["inquiry", "hold", "pendingConfirmation", "confirmed"].includes(selected.status) && <Button size="sm" variant="outline" onClick={() => transition("cancelled", cancelReason)} disabled={!cancelReason.trim()}>{ar ? "إلغاء الحجز" : "Cancel reservation"}</Button>}</div>
+              <div className="flex flex-wrap gap-2">{selected.status === "hold" && <><Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد الحجز" : "Confirm reservation"}</Button><Button size="sm" variant="outline" disabled={!cancelReason.trim()} onClick={() => transition("expired", cancelReason)}>{ar ? "إنهاء الحجز المؤقت" : "Expire hold"}</Button></>}{selected.status === "confirmed" && <Button size="sm" onClick={() => transition("noShow")}>{ar ? "تسجيل عدم الحضور" : "Mark no-show"}</Button>}{["inquiry", "pendingConfirmation"].includes(selected.status) && <Button size="sm" onClick={() => transition("confirmed")}>{ar ? "تأكيد" : "Confirm"}</Button>}{["inquiry", "hold", "pendingConfirmation", "confirmed"].includes(selected.status) && <Button size="sm" variant="outline" onClick={() => transition("cancelled", cancelReason)} disabled={!cancelReason.trim()}>{ar ? "إلغاء الحجز" : "Cancel reservation"}</Button>}</div>
               {["inquiry", "confirmed", "hold", "pendingConfirmation"].includes(selected.status) && <Field label={ar ? "سبب الإلغاء / الانتهاء" : "Cancellation / expiry reason"} value={cancelReason} onChange={setCancelReason} placeholder={ar ? "سبب واضح مطلوب للإلغاء" : "Reason required for cancellation"} />}
               {["confirmed", "hold", "pendingConfirmation"].includes(selected.status) && <div className="grid grid-cols-2 gap-2"><Field label={ar ? "وصول جديد" : "Amended arrival"} value={amendedArrival || selected.arrival} onChange={setAmendedArrival} type="date" /><Field label={ar ? "مغادرة جديدة" : "Amended departure"} value={amendedDeparture || selected.departure} onChange={setAmendedDeparture} type="date" /><Field label={ar ? "سبب تعديل الإقامة" : "Amendment reason"} value={amendmentReason} onChange={setAmendmentReason} /><Button size="sm" variant="outline" className="col-span-2" disabled={!amendmentReason.trim()} onClick={saveAmendment}>{ar ? "حفظ تعديل التواريخ" : "Save date amendment"}</Button></div>}
               <div className="space-y-2 border-t pt-3"><p className="text-xs font-semibold">{ar ? "سجل الأحداث" : "Event history"}</p>{selected.events.map((event) => <div key={event.id} className="rounded bg-muted/40 p-2 text-xs"><p>{event.action}</p><p className="mt-1 text-[10px] text-muted-foreground">{event.at} {event.reason ? " · " + event.reason : ""}</p></div>)}</div>
