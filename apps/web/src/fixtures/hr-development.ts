@@ -32,7 +32,7 @@ export interface DocumentAccessEvent { id: string; documentId: string; actorId: 
 export interface LearningAssessment { id: string; sessionId: string; employeeId: string; title: string; criteria: Array<{ id: string; label: string; response: string; evidence?: string }>; submittedBy?: string; submittedAt?: string; status: "draft" | "submitted" | "passed" | "not_passed" }
 
 export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; interviews: RecruitmentInterview[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; preboarding: PreboardingRecord[]; retentionPolicies: DocumentRetentionPolicy[]; documentGrants: DocumentAccessGrant[]; documentAccess: DocumentAccessEvent[]; assessments: LearningAssessment[]; audit: HrAuditEvent[] }
-export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid" | "retention_policy_invalid" | "document_access_denied" | "document_legal_hold" | "preboarding_invalid" | "assessment_invalid";
+export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid" | "retention_policy_invalid" | "document_access_denied" | "document_legal_hold" | "preboarding_invalid" | "assessment_invalid" | "permission_denied";
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 const nonblank = (...values: string[]) => values.every((value) => value.trim().length > 0);
@@ -304,12 +304,18 @@ export function createDocumentRetentionPolicy(state: HrDevelopmentState, policy:
   return audit({ ...state, retentionPolicies: [...state.retentionPolicies, policy] }, { id: "AUD-" + policy.id + "-CREATE", actorId, action: "document_retention_policy_created", recordId: policy.id, occurredAt: at });
 }
 export function grantDocumentAccess(state: HrDevelopmentState, grant: DocumentAccessGrant, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
-  if (!state.documents.some((row) => row.id === grant.documentId) || !unique(state, grant.id) || !nonblank(grant.principalId, actorId) || grant.grantedBy !== actorId || !validTime(grant.grantedAt) || (grant.expiresAt && !validTime(grant.expiresAt)) || !validTime(at)) return "retention_policy_invalid";
+  const document = state.documents.find((row) => row.id === grant.documentId);
+  if (!document) return "not_found";
+  if (!unique(state, grant.id) || !nonblank(grant.principalId, actorId) || grant.grantedBy !== actorId || !validTime(grant.grantedAt) || !validTime(at) || Date.parse(grant.grantedAt) > Date.parse(at) || (grant.expiresAt && (!validTime(grant.expiresAt) || Date.parse(grant.expiresAt) <= Date.parse(at)))) return "retention_policy_invalid";
+  const canManage = document.ownerId === actorId || state.documentGrants.some((existing) => existing.documentId === grant.documentId && existing.principalId === actorId && existing.permission === "manage" && (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.parse(at)));
+  if (!canManage) return "permission_denied";
+  if (state.documentGrants.some((existing) => existing.documentId === grant.documentId && existing.principalId === grant.principalId && (!existing.expiresAt || Date.parse(existing.expiresAt) > Date.parse(at)))) return "duplicate_id";
   return audit({ ...state, documentGrants: [...state.documentGrants, grant] }, { id: "AUD-" + grant.id + "-GRANT", actorId, action: "document_access_granted", recordId: grant.documentId, occurredAt: at });
 }
 export function accessDevelopmentDocument(state: HrDevelopmentState, documentId: string, actorId: string, action: "view" | "manage", at: string): HrDevelopmentState | HrDevelopmentError {
   const document = state.documents.find((row) => row.id === documentId);
   if (!document) return "not_found";
+  if (!nonblank(actorId) || !validTime(at)) return "invalid_date";
   const allowed = document.ownerId === actorId || state.documentGrants.some((grant) => grant.documentId === documentId && grant.principalId === actorId && (grant.permission === "manage" || (grant.permission === "view" && action === "view")) && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.parse(at)));
   const event: DocumentAccessEvent = { id: "ACCESS-" + state.documentAccess.length + "-" + documentId, documentId, actorId, action: allowed ? action : "denied", occurredAt: at, reason: allowed ? "Local preview access decision" : "No matching active grant" };
   const next = { ...state, documentAccess: [...state.documentAccess, event] };
@@ -320,8 +326,11 @@ export function applyDocumentRetention(state: HrDevelopmentState, documentId: st
   const document = state.documents.find((row) => row.id === documentId);
   const policy = state.retentionPolicies.find((row) => row.id === policyId && row.active && row.category === document?.category);
   if (!document || !policy) return "not_found";
+  if (!nonblank(actorId) || !validTime(at)) return "invalid_date";
+  const canManage = document.ownerId === actorId || state.documentGrants.some((grant) => grant.documentId === documentId && grant.principalId === actorId && grant.permission === "manage" && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.parse(at)));
+  if (!canManage) return "permission_denied";
   if (policy.legalHold) return "document_legal_hold";
-  if (!document.issuedAt || !validDate(document.issuedAt) || Date.parse(at) < Date.parse(document.issuedAt + "T00:00:00.000Z") + policy.retentionDays * 86400000 || !validTime(at) || document.status === "void") return "retention_policy_invalid";
+  if (!document.issuedAt || !validDate(document.issuedAt) || Date.parse(at) < Date.parse(document.issuedAt + "T00:00:00.000Z") + policy.retentionDays * 86400000 || ["void", "archived"].includes(document.status)) return "retention_policy_invalid";
   const status = policy.action === "archive" ? "archived" as const : "void" as const;
   return audit({ ...state, documents: state.documents.map((row) => row.id === documentId ? { ...row, status } : row) }, { id: "AUD-" + documentId + "-RETENTION", actorId, action: "document_retention_" + policy.action, recordId: documentId, occurredAt: at, reason: "Retention period elapsed under " + policy.id });
 }
