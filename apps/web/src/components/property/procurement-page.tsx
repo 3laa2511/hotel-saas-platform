@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
 import {
   addProcurementQuote, addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
   issueProcurementOrder, receiveProcurementOrder,
@@ -23,6 +24,8 @@ export function ProcurementPage() {
   const { propertyId, properties, previewRole, canAccess } = useWorkspace();
   const ar = locale === "ar";
   const activePropertyId = propertyId || properties[0]?.id || "company-preview";
+  const activeProperty = properties.find((item) => item.id === activePropertyId);
+  const businessDate = getPropertyLocalDate(new Date(), activeProperty?.timeZone);
   const [stored, setStored] = useState<{ propertyId: string; state: ProcurementState }>(() => ({ propertyId: activePropertyId, state: createProcurementPreview(activePropertyId) }));
   const state = stored.propertyId === activePropertyId ? stored.state : createProcurementPreview(activePropertyId);
   const [department, setDepartment] = useState("Housekeeping");
@@ -30,7 +33,7 @@ export function ProcurementPage() {
   const [quantity, setQuantity] = useState("1");
   const [unit, setUnit] = useState("piece");
   const [estimatedCost, setEstimatedCost] = useState("0");
-  const [requiredBy, setRequiredBy] = useState("2026-12-20");
+  const [requiredBy, setRequiredBy] = useState("");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [justification, setJustification] = useState("");
   const [supplierName, setSupplierName] = useState("");
@@ -42,6 +45,8 @@ export function ProcurementPage() {
   const [quoteSupplierId, setQuoteSupplierId] = useState("");
   const [quoteCost, setQuoteCost] = useState("0");
   const [quoteDays, setQuoteDays] = useState("3");
+  const [quoteValidUntil, setQuoteValidUntil] = useState("");
+  const [supplierReviewReason, setSupplierReviewReason] = useState("");
   const [quoteReason, setQuoteReason] = useState("");
   const [receiveOrderId, setReceiveOrderId] = useState("");
   const [receiveQuantity, setReceiveQuantity] = useState("1");
@@ -75,6 +80,13 @@ export function ProcurementPage() {
         order_not_found: ar ? "أمر الشراء غير موجود." : "Purchase order not found.",
         invalid_receipt: ar ? "كمية الاستلام غير صالحة." : "Invalid receipt quantity.",
         receipt_exceeds_order: ar ? "كمية الاستلام تتجاوز الكمية المطلوبة." : "Receipt exceeds ordered quantity.",
+        actor_required: ar ? "هوية المنفذ مطلوبة." : "An actor identity is required.",
+        invalid_date: ar ? "التاريخ غير صالح." : "Date is invalid.",
+        quote_expired: ar ? "انتهت صلاحية عرض السعر." : "Quotation has expired.",
+        duplicate_quote_supplier: ar ? "لا يمكن تسجيل أكثر من عرض للمورد نفسه في الطلب." : "Only one quotation per supplier is allowed for a requisition.",
+        duplicate_invoice_reference: ar ? "مرجع فاتورة المورد مستخدم بالفعل." : "Supplier invoice reference already exists.",
+        multi_line_quote_unsupported: ar ? "هذا المسار التجريبي يدعم بندًا واحدًا لكل طلب حتى تتوفر تسعيرة مستقلة لكل بند." : "This preview supports one line per requisition until per-line quotation pricing is implemented.",
+        amount_out_of_range: ar ? "القيمة الإجمالية تتجاوز حدود الحساب الآمن." : "The calculated amount exceeds safe integer limits.",
       };
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
@@ -98,7 +110,8 @@ export function ProcurementPage() {
   };
   const approveSupplier = (supplierId: string, decision: "approve" | "suspend") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
-    commit(reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision }), ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
+    commit(reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision, ...(decision === "suspend" ? { reason: supplierReviewReason } : {}) }), ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
+    if (decision === "suspend") setSupplierReviewReason("");
   };
   const approveRequest = (requisitionId: string, decision: "approve" | "reject") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
@@ -107,15 +120,15 @@ export function ProcurementPage() {
   const addQuote = () => {
     const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
     if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
-    commit(addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: requiredBy, conditions: "" } }), ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
+    commit(addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate }), ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
   };
   const chooseQuote = (rfqId: string, supplierId: string) => {
-    commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
+    commit(selectProcurementQuote(state, { rfqId, supplierId, reason: quoteReason, businessDate }), ar ? "تم توثيق اختيار المورد." : "Supplier selection recorded.");
     if (state.rfqs.some((item) => item.id === rfqId)) setQuoteReason("");
   };
   const issueOrder = (requisitionId: string) => {
     if (!manager) return setNotice(ar ? "يلزم دور مخول لإصدار أمر الشراء." : "An authorized role is required to issue a PO.");
-    commit(issueProcurementOrder(state, { requisitionId, actorId: "PREVIEW-PROCUREMENT" }), ar ? "تم إصدار أمر الشراء في المعاينة." : "Purchase order issued in preview.");
+    commit(issueProcurementOrder(state, { requisitionId, actorId: "PREVIEW-PROCUREMENT", businessDate }), ar ? "تم إصدار أمر الشراء في المعاينة." : "Purchase order issued in preview.");
   };
   const receiveOrder = (orderId: string, quantityValue: string) => {
     commit(receiveProcurementOrder(state, { orderId, quantity: Number(quantityValue) }), ar ? "تم تسجيل الاستلام الجزئي أو الكامل." : "Partial or full receipt recorded.");
@@ -161,10 +174,10 @@ export function ProcurementPage() {
       </TabsContent>
       <TabsContent value="suppliers" className="space-y-4">
         <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل مورد" : "Register supplier"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "الاسم التجاري" : "Business name"}><Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} /></Field><Field label={ar ? "بيانات التواصل" : "Contact details"}><Input value={supplierContact} onChange={(e) => setSupplierContact(e.target.value)} /></Field><Field label={ar ? "الفئات (افصل بفاصلة)" : "Categories (comma separated)"}><Input value={supplierCategory} onChange={(e) => setSupplierCategory(e.target.value)} /></Field><Field label={ar ? "العملة" : "Currency"}><Input value={supplierCurrency} onChange={(e) => setSupplierCurrency(e.target.value)} /></Field><Field label={ar ? "شروط الدفع" : "Payment terms"}><Input value={supplierTerms} onChange={(e) => setSupplierTerms(e.target.value)} /></Field></div><Button onClick={createSupplier}>{ar ? "إضافة المورد" : "Add supplier"}</Button></section>
-        <Records empty={ar ? "لا يوجد موردون." : "No suppliers."}>{state.suppliers.map((supplier) => <article key={supplier.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"><div><strong>{supplier.name}</strong><p className="text-sm text-muted-foreground">{supplier.contact} · {supplier.categories.join("، ")} · {supplier.currency} · {supplier.paymentTerms}</p></div><div className="flex items-center gap-2"><Badge variant="outline">{supplier.status}</Badge>{manager && supplier.status === "pending_review" && <Button size="sm" onClick={() => approveSupplier(supplier.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button>}{manager && supplier.status === "approved" && <Button size="sm" variant="outline" onClick={() => approveSupplier(supplier.id, "suspend")}>{ar ? "تعليق" : "Suspend"}</Button>}</div></article>)}</Records>
+        <Field label={ar ? "سبب تعليق المورد" : "Supplier suspension reason"}><Input value={supplierReviewReason} onChange={(e) => setSupplierReviewReason(e.target.value)} /></Field><Records empty={ar ? "لا يوجد موردون." : "No suppliers."}>{state.suppliers.map((supplier) => <article key={supplier.id} className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"><div><strong>{supplier.name}</strong><p className="text-sm text-muted-foreground">{supplier.contact} · {supplier.categories.join("، ")} · {supplier.currency} · {supplier.paymentTerms}</p></div><div className="flex items-center gap-2"><Badge variant="outline">{supplier.status}</Badge>{manager && supplier.status === "pending_review" && <Button size="sm" onClick={() => approveSupplier(supplier.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button>}{manager && supplier.status === "approved" && <Button size="sm" variant="outline" disabled={!supplierReviewReason.trim()} onClick={() => approveSupplier(supplier.id, "suspend")}>{ar ? "تعليق" : "Suspend"}</Button>}</div></article>)}</Records>
       </TabsContent>
       <TabsContent value="quotes" className="space-y-4">
-        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل عرض مورد" : "Record supplier quotation"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "طلب معتمد" : "Approved requisition"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteRequisitionId} onChange={(e) => setQuoteRequisitionId(e.target.value)}><option value="">{ar ? "اختر الطلب" : "Select requisition"}</option>{state.requisitions.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></Field><Field label={ar ? "المورد المعتمد" : "Approved supplier"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteSupplierId} onChange={(e) => setQuoteSupplierId(e.target.value)}><option value="">{ar ? "اختر المورد" : "Select supplier"}</option>{state.suppliers.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label={ar ? "سعر الوحدة" : "Unit price"}><Input value={quoteCost} onChange={(e) => setQuoteCost(e.target.value)} /></Field><Field label={ar ? "مدة التوريد بالأيام" : "Lead time (days)"}><Input value={quoteDays} onChange={(e) => setQuoteDays(e.target.value)} /></Field></div><Button onClick={addQuote}>{ar ? "تسجيل العرض" : "Record quote"}</Button></section>
+        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل عرض مورد" : "Record supplier quotation"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><Field label={ar ? "طلب معتمد" : "Approved requisition"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteRequisitionId} onChange={(e) => setQuoteRequisitionId(e.target.value)}><option value="">{ar ? "اختر الطلب" : "Select requisition"}</option>{state.requisitions.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></Field><Field label={ar ? "المورد المعتمد" : "Approved supplier"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={quoteSupplierId} onChange={(e) => setQuoteSupplierId(e.target.value)}><option value="">{ar ? "اختر المورد" : "Select supplier"}</option>{state.suppliers.filter((item) => item.status === "approved").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label={ar ? "سعر الوحدة" : "Unit price"}><Input value={quoteCost} onChange={(e) => setQuoteCost(e.target.value)} /></Field><Field label={ar ? "مدة التوريد بالأيام" : "Lead time (days)"}><Input value={quoteDays} onChange={(e) => setQuoteDays(e.target.value)} /></Field><Field label={ar ? "العرض صالح حتى" : "Quote valid until"}><Input type="date" min={businessDate} value={quoteValidUntil} onChange={(e) => setQuoteValidUntil(e.target.value)} /></Field></div><Button onClick={addQuote}>{ar ? "تسجيل العرض" : "Record quote"}</Button></section>
         <Records empty={ar ? "لا توجد طلبات عروض." : "No RFQs yet."}>{state.rfqs.map((rfq) => <article key={rfq.id} className="rounded-lg border p-3 space-y-2"><strong>{rfq.id} · {rfq.requisitionId}</strong>{rfq.quotes.map((quote) => <div key={quote.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{state.suppliers.find((supplier) => supplier.id === quote.supplierId)?.name} · {(quote.unitCostMinor / 100).toFixed(2)} · {quote.deliveryDays} {ar ? "يوم" : "days"}</span><Button size="sm" variant="outline" disabled={!!rfq.selectedSupplierId} onClick={() => chooseQuote(rfq.id, quote.supplierId)}>{rfq.selectedSupplierId === quote.supplierId ? (ar ? "تم الاختيار" : "Selected") : (ar ? "اختيار العرض" : "Select quote")}</Button></div>)}<Field label={ar ? "مبرر الاختيار" : "Selection rationale"}><Input value={quoteReason} onChange={(e) => setQuoteReason(e.target.value)} /></Field>{rfq.selectedSupplierId && <Button size="sm" onClick={() => issueOrder(rfq.requisitionId)}>{ar ? "إصدار أمر الشراء" : "Issue purchase order"}</Button>}</article>)}</Records>
       </TabsContent>
       <TabsContent value="orders" className="space-y-3"><Records empty={ar ? "لا توجد أوامر شراء." : "No purchase orders."}>{state.orders.map((order) => <article key={order.id} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{order.id} · {order.supplierId}</strong><Badge variant="outline">{order.status}</Badge></div><p className="text-sm text-muted-foreground">{order.receivedQuantity} / {order.orderedQuantity} · {order.currency}</p>{order.status !== "received" && <div className="flex flex-wrap gap-2"><Input className="max-w-32" value={receiveOrderId === order.id ? receiveQuantity : String(order.orderedQuantity - order.receivedQuantity)} onChange={(e) => { setReceiveOrderId(order.id); setReceiveQuantity(e.target.value); }} /><Button size="sm" onClick={() => receiveOrder(order.id, receiveOrderId === order.id ? receiveQuantity : String(order.orderedQuantity - order.receivedQuantity))}>{ar ? "تسجيل استلام" : "Record receipt"}</Button></div>}</article>)}</Records></TabsContent>
