@@ -14,6 +14,8 @@ import { buildGuestServiceOperationalTask, canCompleteGuestService, canDeclineGu
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
+import { buildGuestServiceChargeDraft } from "@/services/folios";
+import { parseMoneyToMinorUnits } from "@/services/money";
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { type ComplaintSeverity, type GuestComplaint } from "@/services/guest-complaints";
 import { getAssignablePropertyStaff, type StaffDepartmentId } from "@/services/staff";
@@ -35,7 +37,7 @@ const guestDepartmentStaffId: Record<GuestServiceDepartment, StaffDepartmentId> 
 function GuestServicesPage() {
   const { locale } = usePreferences();
   const { workspace, previewRole, canAccess, propertyId, property } = useWorkspace();
-  const { folios } = useFolioPreview();
+  const { folios, setFolios } = useFolioPreview();
   const { requests, setRequests, complaints, setComplaints } = useGuestOperationsPreview();
   const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const { getStructure } = usePropertyAccommodation();
@@ -52,8 +54,10 @@ function GuestServicesPage() {
   const [internalNote, setInternalNote] = useState("");
   const [serviceId, setServiceId] = useState<string>(GUEST_SERVICE_CATALOG[0].id);
   const [guestNote, setGuestNote] = useState("");
+  const [serviceChargeAmount, setServiceChargeAmount] = useState("");
+  const [serviceChargeReason, setServiceChargeReason] = useState("");
   const [notice, setNotice] = useState("");
-  useEffect(() => { setSelectedId("GS-26045"); setGuestPortalVerified(false); setFilter("all"); setSearch(""); setReason(""); setEvidence(""); setInternalNote(""); setGuestNote(""); setNotice(""); }, [propertyId]);
+  useEffect(() => { setSelectedId("GS-26045"); setGuestPortalVerified(false); setFilter("all"); setSearch(""); setReason(""); setEvidence(""); setInternalNote(""); setGuestNote(""); setServiceChargeAmount(""); setServiceChargeReason(""); setNotice(""); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "frontDeskManager", "housekeepingManager", "maintenanceManager", "foodBeverageManager", "guestRelations"].includes(previewRole);
   const allowed = canAccess("guestServices") && ["company", "property", "guest"].includes(workspace);
   const propertyRequests = useMemo(() => requests.filter((item) => item.propertyId === propertyId), [requests, propertyId]);
@@ -119,6 +123,36 @@ function GuestServicesPage() {
     updateRequest(selected.id, { status: to, ...(to === "completed" ? { completionEvidence: evidence.trim() } : {}) }, labels[to][ar ? "ar" : "en"], "guest");
     setReason(""); setEvidence(""); setNotice(ar ? "تم تحديث الطلب في المعاينة المحلية." : "Request updated in local preview.");
   };
+  const approveAndPostServiceCharge = () => {
+    if (!selected || !canManage || selected.status !== "completed" || selected.priceType === "complimentary") return;
+    const folio = folios.find((item) => item.propertyId === propertyId && item.reservationId === selected.reservationRef);
+    if (!folio) {
+      setNotice(ar ? "لا يوجد ملف مالي مطابق للحجز والفندق؛ لم يتم إنشاء أي بند." : "No folio matches this reservation and property; no charge was created.");
+      return;
+    }
+    const amountPiasters = parseMoneyToMinorUnits(serviceChargeAmount, folio.currency);
+    if (amountPiasters === null || amountPiasters <= 0 || serviceChargeReason.trim().length < 8) {
+      setNotice(ar ? "أدخل سعرًا صالحًا وسبب اعتماد لا يقل عن 8 أحرف." : "Enter a valid price and an approval reason of at least 8 characters.");
+      return;
+    }
+    const result = buildGuestServiceChargeDraft({ folio, request: selected, priceApproved: true, approvedPricePiasters: amountPiasters });
+    if (!result.ok) {
+      const messages = {
+        folio_mismatch: ar ? "الحجز والعقار لا يطابقان الملف المالي." : "Reservation and property do not match the folio.",
+        service_not_fulfilled: ar ? "يجب إتمام الخدمة أولًا." : "The service must be completed first.",
+        service_not_chargeable: ar ? "الخدمة مجانية ولا يجوز ترحيل مبلغ لها." : "Complimentary services cannot be charged.",
+        price_not_approved: ar ? "اعتماد السعر مطلوب." : "Explicit price approval is required.",
+        invalid_price: ar ? "السعر غير صالح." : "Approved price is invalid.",
+        duplicate_source: ar ? "تم ترحيل بند هذه الخدمة بالفعل." : "This service has already been charged to the folio.",
+      };
+      setNotice(messages[result.reason]);
+      return;
+    }
+    const charge = { ...result.charge, source: result.charge.source + " — " + serviceChargeReason.trim() };
+    setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: [...item.charges, charge] } : item));
+    setServiceChargeAmount(""); setServiceChargeReason("");
+    setNotice(ar ? "تم إنشاء بند الخدمة في الفاتورة التجريبية بعد إدخال السعر وسبب الاعتماد. لا يوجد ترحيل محاسبي دائم." : "The service charge was added to the preview folio after explicit price and reason approval. No durable accounting posting occurred.");
+  };
   const createGuestRequest = () => {
     const service = GUEST_SERVICE_CATALOG.find((item) => item.id === serviceId);
     if (!service) return;
@@ -165,6 +199,7 @@ function GuestServicesPage() {
               <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">{selected.id} · {selected.reservationRef}</p><h2 className="mt-1 text-lg font-semibold">{selected.service}</h2><p className="text-sm text-muted-foreground">{selected.guestName} · {ar ? "غرفة" : "Room"} {selected.roomLabel}</p></div><Badge variant="outline">{labels[selected.status][ar ? "ar" : "en"]}</Badge></div>
               <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "القسم المسؤول" : "Responsible team"}</p><p className="mt-1 font-medium">{deptLabel(selected.department, ar)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{ar ? "قناة الاستقبال" : "Intake channel"}</p><p className="mt-1 font-medium">{selected.channel === "guestPortal" ? (ar ? "بوابة النزيل" : "Guest portal") : selected.channel === "frontDesk" ? (ar ? "الاستقبال" : "Front desk") : (ar ? "الهاتف" : "Phone")}</p></div><div className="col-span-2 rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "المعالجة المالية" : "Billing classification"}</p><p className="mt-1 font-medium">{selected.priceType === "complimentary" ? (ar ? "مجانية" : "Complimentary") : selected.priceType === "requestOnly" ? (ar ? "طلب يحتاج تسعيرًا واعتمادًا" : "Request-only · requires explicit pricing approval") : (ar ? "السعر يحتاج تأكيدًا قبل الترحيل" : "Price confirmation required before posting")}</p></div><div className="col-span-2 rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "حالة الربط بملف النزيل" : "Guest folio linkage"}</p><p className="mt-1 font-medium">{selectedFolioLinkState === "no_folio" ? (ar ? "لا يوجد ملف مالي مطابق للحجز والعقار" : "No folio matches this property and reservation") : selectedFolioLinkState === "not_completed" ? (ar ? "بانتظار إتمام الخدمة" : "Awaiting service completion") : selectedFolioLinkState === "no_charge" ? (ar ? "خدمة مجانية — لا تُنشئ بندًا ماليًا" : "Complimentary — no charge is created") : selectedFolioLinkState === "posted" ? (ar ? "تم ترحيل بند الخدمة في المعاينة" : "Service charge posted in preview") : (ar ? "تحتاج اعتماد سعر صريح قبل الترحيل" : "Explicit price approval required before posting")}</p></div></div>
               {selected.guestNote && <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{ar ? "رسالة النزيل" : "Guest message"}</p><p className="mt-1 text-sm">{selected.guestNote}</p></div>}
+              {selected.status === "completed" && selected.priceType !== "complimentary" && selectedFolioLinkState === "price_approval_required" && canManage && <div className="rounded-lg border border-amber-500/40 p-3 space-y-2"><p className="text-sm font-medium">{ar ? "اعتماد سعر خدمة النزيل" : "Approve guest-service price"}</p><p className="text-xs text-muted-foreground">{ar ? "لا يتم إضافة أي مبلغ تلقائيًا. أدخل السعر المعتمد وسبب القرار؛ سيتم إنشاء بند واحد مرتبط بمرجع الطلب." : "No amount is added automatically. Enter the approved price and decision reason; one charge linked to this request will be created."}</p><div className="grid gap-2 sm:grid-cols-2"><div><label className="mb-1 block text-xs">{ar ? "السعر" : "Price"}</label><Input inputMode="decimal" value={serviceChargeAmount} onChange={(event) => setServiceChargeAmount(event.target.value)} /></div><div><label className="mb-1 block text-xs">{ar ? "سبب اعتماد السعر" : "Price approval reason"}</label><Input value={serviceChargeReason} onChange={(event) => setServiceChargeReason(event.target.value)} /></div></div><Button size="sm" onClick={approveAndPostServiceCharge} disabled={!serviceChargeAmount.trim() || serviceChargeReason.trim().length < 8}>{ar ? "اعتماد وإضافة للفاتورة التجريبية" : "Approve & add to preview folio"}</Button></div>}
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "المسؤول" : "Assignee"}</label><select value={selected.assigneeEmployeeId ?? ""} disabled={!canManage || ["completed", "declined", "cancelled"].includes(selected.status)} onChange={(event) => { const employee = assignableStaff.find((item) => item.employeeId === event.target.value); updateRequest(selected.id, { assigneeEmployeeId: employee?.employeeId, assignee: employee?.name[ar ? "ar" : "en"] }, ar ? "تم إسناد الطلب لموظف نشط" : "Request assigned to active employee"); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "غير مسند" : "Unassigned"}</option>{assignableStaff.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name[ar ? "ar" : "en"]}</option>)}</select>{selected.assignee && !selected.assigneeEmployeeId && <p className="text-xs text-amber-600">{ar ? "الإسناد القديم نصّي وغير مربوط بحساب موظف؛ راجعه وأعد إسناده." : "Legacy text assignment is not linked to an employee account; review and reassign it."}</p> }</div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "سبب الإجراء / المطلوب من النزيل" : "Action reason / information needed"}</label><Textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder={ar ? "اكتب سبب التأجيل أو الرفض أو ما يحتاجه الفريق..." : "Explain delay, decline or what the team needs..."} rows={2}/></div>
               <div className="space-y-2"><label className="text-sm font-medium">{ar ? "دليل الإتمام / الإجراء المنفذ" : "Completion evidence / work performed"}</label><Textarea value={evidence} onChange={(event) => setEvidence(event.target.value)} placeholder={ar ? "وصف ما تم تنفيذه (مطلوب قبل الإغلاق)..." : "Describe the work completed (required before closing)..."} rows={2}/></div>
