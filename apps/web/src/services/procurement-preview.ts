@@ -8,6 +8,7 @@ export interface ProcurementRfq { id: string; requisitionId: string; quotes: Pro
 export interface ProcurementOrder { id: string; requisitionId: string; supplierId: string; orderedQuantity: number; receivedQuantity: number; unitCostMinor: number; currency: string; status: "ordered" | "partially_received" | "received" | "cancelled"; }
 export interface ProcurementInvoice { id: string; orderId: string; supplierReference: string; invoicedQuantity: number; invoicedTotalMinor: number; status: "pending_match" | "matched" | "discrepancy"; }
 export interface ProcurementState { suppliers: ProcurementSupplier[]; requisitions: ProcurementRequisition[]; rfqs: ProcurementRfq[]; orders: ProcurementOrder[]; invoices: ProcurementInvoice[]; }
+
 export function createProcurementPreview(propertyId: string): ProcurementState {
   return {
     suppliers: [
@@ -20,51 +21,108 @@ export function createProcurementPreview(propertyId: string): ProcurementState {
     rfqs: [], orders: [], invoices: [],
   };
 }
-export type ProcurementError = "missing_fields" | "invalid_lines" | "duplicate_supplier" | "supplier_not_approved" | "request_not_found" | "invalid_status" | "self_approval" | "missing_reason" | "quote_required" | "quote_invalid" | "order_not_found" | "invalid_receipt" | "receipt_exceeds_order" | "invoice_not_found" | "actor_required" | "invalid_date" | "quote_expired" | "duplicate_quote_supplier" | "duplicate_invoice_reference" | "multi_line_quote_unsupported" | "amount_out_of_range";
+export type ProcurementError =
+  | "missing_fields" | "invalid_lines" | "duplicate_supplier" | "supplier_not_approved"
+  | "request_not_found" | "invalid_status" | "self_approval" | "missing_reason"
+  | "quote_required" | "quote_invalid" | "order_not_found" | "invalid_receipt"
+  | "receipt_exceeds_order" | "invoice_not_found" | "actor_required" | "invalid_date"
+  | "quote_expired" | "duplicate_quote_supplier" | "duplicate_invoice_reference"
+  | "multi_line_quote_unsupported" | "amount_out_of_range";
 export type ProcurementResult<T> = { ok: true; state: ProcurementState; value: T } | { ok: false; error: ProcurementError };
 const fail = <T,>(error: ProcurementError): ProcurementResult<T> => ({ ok: false, error });
-const validDate = (value: string) => { if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false; const timestamp = Date.parse(value + "T00:00:00.000Z"); return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value; };\nconst validLine = (line: ProcurementLine) => !!line.description.trim() && !!line.unit.trim() && Number.isSafeInteger(line.quantity) && line.quantity > 0 && Number.isSafeInteger(line.estimatedUnitCostMinor) && line.estimatedUnitCostMinor >= 0 && Number.isSafeInteger(line.quantity * line.estimatedUnitCostMinor);
+const validDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(value + "T00:00:00.000Z");
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+};
+const validLine = (line: ProcurementLine) => !!line.description.trim() && !!line.unit.trim()
+  && Number.isSafeInteger(line.quantity) && line.quantity > 0
+  && Number.isSafeInteger(line.estimatedUnitCostMinor) && line.estimatedUnitCostMinor >= 0
+  && Number.isSafeInteger(line.quantity * line.estimatedUnitCostMinor);
+const nextId = (prefix: string, ids: readonly string[], first: number) => {
+  const highest = ids.reduce((max, id) => {
+    const match = id.match(new RegExp("^" + prefix + "(\\d+)$"));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, first - 1);
+  return prefix + String(highest + 1).padStart(3, "0");
+};
 export function addProcurementSupplier(state: ProcurementState, supplier: Omit<ProcurementSupplier, "id" | "status">): ProcurementResult<ProcurementSupplier> {
-  if (!supplier.name.trim() || !supplier.contact.trim() || !supplier.currency.trim()) return fail("missing_fields");
+  if (!supplier.name.trim() || !supplier.contact.trim() || !/^[A-Z]{3}$/.test(supplier.currency) || !supplier.paymentTerms.trim()) return fail("missing_fields");
   if (state.suppliers.some((item) => item.name.trim().toLocaleLowerCase() === supplier.name.trim().toLocaleLowerCase())) return fail("duplicate_supplier");
-  const value = { ...supplier, id: `SUP-${String(state.suppliers.length + 1).padStart(3, "0")}`, status: "pending_review" as const };
+  const value = { ...supplier, id: nextId("SUP-", state.suppliers.map((item) => item.id), 1), status: "pending_review" as const };
   return { ok: true, state: { ...state, suppliers: [...state.suppliers, value] }, value };
 }
 export function reviewProcurementSupplier(state: ProcurementState, input: { supplierId: string; actorId: string; decision: "approve" | "suspend"; reason?: string }): ProcurementResult<ProcurementSupplier> {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) return fail("request_not_found");
+  if (!input.actorId.trim()) return fail("actor_required");
+  if (input.decision === "suspend" && !input.reason?.trim()) return fail("missing_reason");
   if (supplier.status === "suspended" && input.decision === "suspend") return fail("invalid_status");
   const value = { ...supplier, status: input.decision === "approve" ? "approved" as const : "suspended" as const };
   return { ok: true, state: { ...state, suppliers: state.suppliers.map((item) => item.id === value.id ? value : item) }, value };
 }
 export function createProcurementRequisition(state: ProcurementState, input: Omit<ProcurementRequisition, "id" | "status" | "approverId">): ProcurementResult<ProcurementRequisition> {
-  if (!input.propertyId || !input.department.trim() || !input.requesterId.trim() || !input.requiredBy || !input.deliveryLocation.trim() || !input.justification.trim()) return fail("missing_fields");
-  if (!validDate(input.requiredBy)) return fail("invalid_date");\n  if (input.lines.length !== 1) return fail("multi_line_quote_unsupported");\n  if (!input.lines.length || !input.lines.every(validLine)) return fail("invalid_lines");
-  const value: ProcurementRequisition = { ...input, id: `PR-${1001 + state.requisitions.length}`, status: "pending_approval" };
+  if (!input.propertyId.trim() || !input.department.trim() || !input.requesterId.trim() || !input.deliveryLocation.trim() || !input.justification.trim()) return fail("missing_fields");
+  if (!validDate(input.requiredBy)) return fail("invalid_date");
+  // This preview PO model quotes one line at a time; fail closed instead of applying one unit price to several different items.
+  if (input.lines.length !== 1) return fail("multi_line_quote_unsupported");
+  if (!input.lines.every(validLine)) return fail("invalid_lines");
+  const value: ProcurementRequisition = { ...input, id: nextId("PR-", state.requisitions.map((item) => item.id), 1001), status: "pending_approval" };
   return { ok: true, state: { ...state, requisitions: [value, ...state.requisitions] }, value };
 }
 export function reviewProcurementRequisition(state: ProcurementState, input: { requisitionId: string; actorId: string; decision: "approve" | "reject"; reason: string }): ProcurementResult<ProcurementRequisition> {
   const request = state.requisitions.find((item) => item.id === input.requisitionId);
   if (!request) return fail("request_not_found");
   if (request.status !== "pending_approval") return fail("invalid_status");
+  if (!input.actorId.trim()) return fail("actor_required");
   if (request.requesterId === input.actorId) return fail("self_approval");
   if (input.decision === "reject" && !input.reason.trim()) return fail("missing_reason");
   const value = { ...request, status: input.decision === "approve" ? "approved" as const : "rejected" as const, approverId: input.actorId };
   return { ok: true, state: { ...state, requisitions: state.requisitions.map((item) => item.id === value.id ? value : item) }, value };
 }
+function validateQuote(state: ProcurementState, quote: ProcurementQuote, businessDate: string): ProcurementError | null {
+  if (!state.suppliers.some((supplier) => supplier.id === quote.supplierId && supplier.status === "approved")
+    || !Number.isSafeInteger(quote.unitCostMinor) || quote.unitCostMinor < 0
+    || !Number.isSafeInteger(quote.deliveryDays) || quote.deliveryDays < 0
+    || !validDate(quote.validUntil) || !validDate(businessDate)) return "quote_invalid";
+  if (quote.validUntil < businessDate) return "quote_expired";
+  return null;
+}
 export function createProcurementRfq(state: ProcurementState, input: { requisitionId: string; quotes: ProcurementQuote[]; businessDate: string }): ProcurementResult<ProcurementRfq> {
   const request = state.requisitions.find((item) => item.id === input.requisitionId);
   if (!request) return fail("request_not_found");
   if (request.status !== "approved" || state.rfqs.some((rfq) => rfq.requisitionId === request.id)) return fail("invalid_status");
-  if (input.quotes.length < 1 || input.quotes.some((quote) => !state.suppliers.some((supplier) => supplier.id === quote.supplierId && supplier.status === "approved") || !Number.isSafeInteger(quote.unitCostMinor) || quote.unitCostMinor < 0 || !Number.isSafeInteger(quote.deliveryDays) || quote.deliveryDays < 0 || !quote.validUntil)) return fail("quote_invalid");
-  const value = { id: `RFQ-${1001 + state.rfqs.length}`, requisitionId: request.id, quotes: input.quotes };
+  if (request.lines.length !== 1) return fail("multi_line_quote_unsupported");
+  if (input.quotes.length < 1) return fail("quote_invalid");
+  if (new Set(input.quotes.map((quote) => quote.supplierId)).size !== input.quotes.length) return fail("duplicate_quote_supplier");
+  for (const quote of input.quotes) {
+    const error = validateQuote(state, quote, input.businessDate);
+    if (error) return fail(error);
+  }
+  const value = { id: nextId("RFQ-", state.rfqs.map((item) => item.id), 1001), requisitionId: request.id, quotes: input.quotes };
   return { ok: true, state: { ...state, rfqs: [...state.rfqs, value] }, value };
+}
+export function addProcurementQuote(state: ProcurementState, input: { requisitionId: string; quote: ProcurementQuote; businessDate: string }): ProcurementResult<ProcurementRfq> {
+  const request = state.requisitions.find((item) => item.id === input.requisitionId);
+  if (!request || request.status !== "approved") return fail("invalid_status");
+  if (request.lines.length !== 1) return fail("multi_line_quote_unsupported");
+  const error = validateQuote(state, input.quote, input.businessDate);
+  if (error) return fail(error);
+  const existing = state.rfqs.find((item) => item.requisitionId === request.id);
+  if (!existing) return createProcurementRfq(state, { requisitionId: request.id, quotes: [input.quote], businessDate: input.businessDate });
+  if (existing.selectedSupplierId) return fail("invalid_status");
+  if (existing.quotes.some((quote) => quote.supplierId === input.quote.supplierId)) return fail("duplicate_quote_supplier");
+  const value = { ...existing, quotes: [...existing.quotes, input.quote] };
+  return { ok: true, state: { ...state, rfqs: state.rfqs.map((item) => item.id === value.id ? value : item) }, value };
 }
 export function selectProcurementQuote(state: ProcurementState, input: { rfqId: string; supplierId: string; reason: string; businessDate: string }): ProcurementResult<ProcurementRfq> {
   const rfq = state.rfqs.find((item) => item.id === input.rfqId);
   if (!rfq) return fail("request_not_found");
   if (rfq.selectedSupplierId) return fail("invalid_status");
-  if (!rfq.quotes.some((quote) => quote.supplierId === input.supplierId)) return fail("quote_required");
+  const quote = rfq.quotes.find((item) => item.supplierId === input.supplierId);
+  if (!quote) return fail("quote_required");
+  const error = validateQuote(state, quote, input.businessDate);
+  if (error) return fail(error);
   if (!input.reason.trim()) return fail("missing_reason");
   const value = { ...rfq, selectedSupplierId: input.supplierId };
   return { ok: true, state: { ...state, rfqs: state.rfqs.map((item) => item.id === value.id ? value : item) }, value };
@@ -73,12 +131,18 @@ export function issueProcurementOrder(state: ProcurementState, input: { requisit
   const request = state.requisitions.find((item) => item.id === input.requisitionId);
   if (!request) return fail("request_not_found");
   const rfq = state.rfqs.find((item) => item.requisitionId === request.id);
+  if (!input.actorId.trim()) return fail("actor_required");
   if (request.status !== "approved" || !request.approverId || request.approverId === input.actorId || !rfq?.selectedSupplierId) return fail("invalid_status");
+  if (request.lines.length !== 1) return fail("multi_line_quote_unsupported");
   const quote = rfq.quotes.find((item) => item.supplierId === rfq.selectedSupplierId);
+  if (!quote) return fail("quote_required");
+  const error = validateQuote(state, quote, input.businessDate);
+  if (error) return fail(error);
   const supplier = state.suppliers.find((item) => item.id === rfq.selectedSupplierId && item.status === "approved");
-  if (!quote || !supplier) return fail("supplier_not_approved");
-  const quantity = request.lines.reduce((sum, line) => sum + line.quantity, 0);\n  if (!Number.isSafeInteger(quantity)) return fail("amount_out_of_range");
-  const value: ProcurementOrder = { id: `PO-${1001 + state.orders.length}`, requisitionId: request.id, supplierId: supplier.id, orderedQuantity: quantity, receivedQuantity: 0, unitCostMinor: quote.unitCostMinor, currency: supplier.currency, status: "ordered" };
+  if (!supplier) return fail("supplier_not_approved");
+  const quantity = request.lines[0]!.quantity;
+  if (!Number.isSafeInteger(quantity) || !Number.isSafeInteger(quantity * quote.unitCostMinor)) return fail("amount_out_of_range");
+  const value: ProcurementOrder = { id: nextId("PO-", state.orders.map((item) => item.id), 1001), requisitionId: request.id, supplierId: supplier.id, orderedQuantity: quantity, receivedQuantity: 0, unitCostMinor: quote.unitCostMinor, currency: supplier.currency, status: "ordered" };
   const nextRequest = { ...request, supplierId: supplier.id, status: "ordered" as const };
   return { ok: true, state: { ...state, orders: [value, ...state.orders], requisitions: state.requisitions.map((item) => item.id === request.id ? nextRequest : item) }, value };
 }
@@ -86,8 +150,9 @@ export function receiveProcurementOrder(state: ProcurementState, input: { orderI
   const order = state.orders.find((item) => item.id === input.orderId);
   if (!order) return fail("order_not_found");
   if (order.status === "received" || order.status === "cancelled" || !Number.isSafeInteger(input.quantity) || input.quantity <= 0) return fail("invalid_receipt");
-  if (order.receivedQuantity + input.quantity > order.orderedQuantity) return fail("receipt_exceeds_order");
-  const receivedQuantity = order.receivedQuantity + input.quantity;\n  if (!Number.isSafeInteger(receivedQuantity)) return fail("amount_out_of_range");
+  const receivedQuantity = order.receivedQuantity + input.quantity;
+  if (!Number.isSafeInteger(receivedQuantity)) return fail("amount_out_of_range");
+  if (receivedQuantity > order.orderedQuantity) return fail("receipt_exceeds_order");
   const value = { ...order, receivedQuantity, status: receivedQuantity === order.orderedQuantity ? "received" as const : "partially_received" as const };
   const requisitions = state.requisitions.map((request) => request.id === order.requisitionId ? { ...request, status: value.status } : request);
   return { ok: true, state: { ...state, orders: state.orders.map((item) => item.id === order.id ? value : item), requisitions }, value };
@@ -96,22 +161,12 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
   const order = state.orders.find((item) => item.id === input.orderId);
   if (!order) return fail("order_not_found");
   if (!input.supplierReference.trim() || !Number.isSafeInteger(input.invoicedQuantity) || input.invoicedQuantity <= 0 || !Number.isSafeInteger(input.invoicedTotalMinor) || input.invoicedTotalMinor < 0) return fail("missing_fields");
-  if (state.invoices.some((invoice) => invoice.supplierReference === input.supplierReference.trim())) return fail("invalid_status");
+  const duplicateReference = state.invoices.some((invoice) => invoice.supplierReference.trim().toLocaleLowerCase() === input.supplierReference.trim().toLocaleLowerCase()
+    && state.orders.find((candidate) => candidate.id === invoice.orderId)?.supplierId === order.supplierId);
+  if (duplicateReference) return fail("duplicate_invoice_reference");
   const expectedTotal = input.invoicedQuantity * order.unitCostMinor;
+  if (!Number.isSafeInteger(expectedTotal)) return fail("amount_out_of_range");
   const status = input.invoicedQuantity === order.receivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
-  const value: ProcurementInvoice = { id: `INV-${1001 + state.invoices.length}`, orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
+  const value: ProcurementInvoice = { id: nextId("INV-", state.invoices.map((item) => item.id), 1001), orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
   return { ok: true, state: { ...state, invoices: [value, ...state.invoices] }, value };
-}
-
-export function addProcurementQuote(state: ProcurementState, input: { requisitionId: string; quote: ProcurementQuote; businessDate: string }): ProcurementResult<ProcurementRfq> {
-  const request = state.requisitions.find((item) => item.id === input.requisitionId);
-  if (!request || request.status !== "approved") return fail("invalid_status");
-  const supplier = state.suppliers.find((item) => item.id === input.quote.supplierId && item.status === "approved");
-  if (!supplier || !Number.isSafeInteger(input.quote.unitCostMinor) || input.quote.unitCostMinor < 0 || !Number.isSafeInteger(input.quote.deliveryDays) || input.quote.deliveryDays < 0 || !validDate(input.quote.validUntil) || !validDate(input.businessDate)) return fail("quote_invalid");\n  if (input.quote.validUntil < input.businessDate) return fail("quote_expired");
-  const existing = state.rfqs.find((item) => item.requisitionId === request.id);
-  if (!existing) return createProcurementRfq(state, { requisitionId: request.id, quotes: [input.quote], businessDate: input.businessDate });
-  if (existing.selectedSupplierId) return fail("invalid_status");
-  if (existing.quotes.some((quote) => quote.supplierId === input.quote.supplierId)) return fail("invalid_status");
-  const value = { ...existing, quotes: [...existing.quotes, input.quote] };
-  return { ok: true, state: { ...state, rfqs: state.rfqs.map((item) => item.id === value.id ? value : item) }, value };
 }
