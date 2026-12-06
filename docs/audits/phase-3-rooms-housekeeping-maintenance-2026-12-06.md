@@ -32,8 +32,8 @@ Branch: `feat/mvp-foundation`
 ## Verification status
 
 - Earlier runs for the housekeeping/maintenance identity UI changes passed lint, typecheck, unit tests and production build.
-- The property-timezone staff-registry change is awaiting its current-head CI result.
-- Existing unit coverage includes employee assignment eligibility, role effective dates, task identity filtering, housekeeping transitions, defect-to-work-order linkage and room release gates.
+- GitHub Actions run `47617608466` for commit `ba1cbb415105add3ddaa482bf8b931bd274e7d17` completed successfully: lint, typecheck, unit tests and production build all passed.
+- Final test result: 45 test files passed, 528 tests passed. Existing unit coverage includes employee assignment eligibility, role effective dates, task identity filtering, housekeeping transitions, defect-to-work-order linkage and room release gates.
 - No browser visual/E2E run is claimed here.
 
 ## Remaining explicit dependencies
