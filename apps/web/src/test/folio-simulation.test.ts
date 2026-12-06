@@ -403,8 +403,8 @@ describe("reservation snapshot and fulfilled service folio posting service", () 
 describe("property-wide transfer reference uniqueness", () => {
   it("rejects a transfer reference already used on another folio in the same property", () => {
     const folios = sampleFolioRecords;
-    const target = folios[1]!;
-    const reference = folios[0]!.payments.find((payment) => payment.method === "card_pos")!.reference ?? "POS-SAMPLE-002";
+    const target = folios[0]!;
+    const reference = folios[1]!.payments.find((payment) => payment.method === "bank_transfer")!.reference ?? "BANK-REF-SAMPLE";
     expect(buildFolioPaymentDraft({
       folio: target, id: "PAY-DUP-REF", method: "bank_transfer", amountPiasters: 1000,
       availablePiasters: 500000, payerType: "guest", payerName: "", reference,
