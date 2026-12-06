@@ -21,7 +21,8 @@ export function createSafetyIncident(input: {
 }): SafetyIncident | PropertyRiskError {
   if (!input.propertyId.trim()) return "property_required";
   if (!input.category.trim() || !input.location.trim() || input.description.trim().length < 8) return "required_fields";
-  if (!validActorTime(input.reporterId, input.at)) return "actor_required";
+  if (!input.reporterId.trim()) return "actor_required";
+  if (!Number.isFinite(Date.parse(input.at))) return "invalid_timestamp";
   return {
     id: input.id, propertyId: input.propertyId, category: input.category.trim(), severity: input.severity,
     location: input.location.trim(), description: input.description.trim(), reporterId: input.reporterId.trim(),
@@ -31,14 +32,16 @@ export function createSafetyIncident(input: {
 export function transitionSafetyIncident(input: {
   incident: SafetyIncident; to: SafetyStatus; actorId: string; at: string; assigneeId?: string; reason?: string;
 }): SafetyIncident | PropertyRiskError {
-  if (!validActorTime(input.actorId, input.at)) return "actor_required";
+  if (!input.actorId.trim()) return "actor_required";
+  if (!Number.isFinite(Date.parse(input.at))) return "invalid_timestamp";
   const allowed: Record<SafetyStatus, readonly SafetyStatus[]> = {
     reported: ["triaged"], triaged: ["assigned", "resolved"], assigned: ["resolved"], resolved: ["closed"], closed: [],
   };
   if (!allowed[input.incident.status].includes(input.to)) return "invalid_transition";
   if (input.to === "assigned" && !input.assigneeId?.trim()) return "assignee_required";
-  if ((input.to === "resolved" || input.to === "closed") && input.reason?.trim().length! < 8) return "resolution_required";
+  if ((input.to === "resolved" || input.to === "closed") && (!input.reason?.trim() || input.reason.trim().length < 8)) return "resolution_required";
   if (input.to === "closed" && (input.actorId === input.incident.reporterId || input.actorId === input.incident.assigneeId)) return "independent_reviewer_required";
+  if (input.to === "resolved" && ["high", "critical"].includes(input.incident.severity) && !input.incident.assigneeId && !input.assigneeId) return "assignee_required";
   const value: SafetyIncident = {
     ...input.incident, status: input.to,
     ...(input.assigneeId?.trim() ? { assigneeId: input.assigneeId.trim() } : {}),
@@ -75,9 +78,9 @@ export function transitionFacilityRequest(input: {
   };
   if (!allowed[input.request.status].includes(input.to)) return "invalid_transition";
   if (input.to === "assigned" && !input.assigneeId?.trim()) return "assignee_required";
-  if (input.to === "completed" && input.workPerformed?.trim().length! < 8) return "resolution_required";
+  if (input.to === "completed" && (!input.workPerformed?.trim() || input.workPerformed.trim().length < 8)) return "resolution_required";
   if (input.to === "closed" && (input.actorId === input.request.requesterId || input.actorId === input.request.assigneeId)) return "independent_reviewer_required";
-  if (input.to === "closed" && input.reason?.trim().length! < 8) return "resolution_required";
+  if (input.to === "closed" && (!input.reason?.trim() || input.reason.trim().length < 8)) return "resolution_required";
   return {
     ...input.request, status: input.to,
     ...(input.assigneeId?.trim() ? { assigneeId: input.assigneeId.trim() } : {}),
