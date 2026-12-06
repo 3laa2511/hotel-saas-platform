@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus, Scale, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -110,7 +110,7 @@ export function AccountingJournalPreview(props: {
         <Field label={ar ? "دائن (" + props.currency + ")" : "Credit (" + props.currency + ")"}><Input inputMode="decimal" value={line.credit} onChange={(event) => updateLine(line.id, { credit: event.target.value, debit: "" })} placeholder="0.00" /></Field>
         <div className="flex items-end"><Button size="icon" variant="ghost" disabled={lines.length <= 2} onClick={() => setLines((items) => items.filter((item) => item.id !== line.id))} aria-label={ar ? "حذف السطر" : "Remove line"}><Trash2 className="size-4" /></Button></div>
       </div>)}
-      <Button size="sm" variant="outline" onClick={() => setLines((items) => [...items, makeLine("L" + (items.length + 1))])}><Plus className="me-1 size-4" />{ar ? "إضافة سطر" : "Add line"}</Button>
+      <Button size="sm" variant="outline" onClick={() => setLines((items) => [...items, makeLine("L" + (Math.max(0, ...items.map((item) => Number(item.id.slice(1)) || 0)) + 1))])}><Plus className="me-1 size-4" />{ar ? "إضافة سطر" : "Add line"}</Button>
     </div>
     <div className="grid gap-2 sm:grid-cols-3">
       <Detail label={ar ? "إجمالي المدين" : "Total debit"} value={money(debitTotal)} />
@@ -123,7 +123,7 @@ export function AccountingJournalPreview(props: {
   </section>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0 space-y-1 text-xs font-medium"><span>{label}</span>{children}</label>;
 }
 function Detail({ label, value }: { label: string; value: string }) {
