@@ -23,15 +23,23 @@ export interface ImprovementPlan { id: string; reviewId: string; employeeId: str
 export interface ReviewAppeal { id: string; reviewId: string; employeeId: string; reason: string; submittedAt: string; status: "submitted" | "under_review" | "upheld" | "partially_upheld" | "rejected"; decidedBy?: string; decisionReason?: string; decidedAt?: string }
 export interface LearningCertificate { id: string; sessionId: string; employeeId: string; title: string; issuer: string; issuedAt: string; expiresAt?: string; evidenceDocumentId?: string; status: "current" | "expired" | "revoked" }
 export interface EmployeeDevelopmentPlan { id: string; employeeId: string; sourceReviewId?: string; title: string; ownerId: string; targetDate: string; status: "draft" | "active" | "completed" | "cancelled"; actions: Array<{ id: string; description: string; dueDate: string; status: "open" | "in_progress" | "completed"; evidenceRef?: string }> }
-export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; interviews: RecruitmentInterview[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; audit: HrAuditEvent[] }
-export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid";
+
+export interface PreboardingChecklistItem { id: string; label: string; required: boolean; status: "pending" | "completed"; completedBy?: string; completedAt?: string }
+export interface PreboardingRecord { id: string; candidateId: string; offerId: string; startDate: string; status: "in_progress" | "ready_for_conversion" | "converted" | "cancelled"; checklist: PreboardingChecklistItem[]; convertedEmployeeId?: string }
+export interface DocumentRetentionPolicy { id: string; category: string; retentionDays: number; action: "archive" | "dispose"; legalHold: boolean; active: boolean }
+export interface DocumentAccessGrant { id: string; documentId: string; principalId: string; permission: "view" | "manage"; grantedBy: string; grantedAt: string; expiresAt?: string }
+export interface DocumentAccessEvent { id: string; documentId: string; actorId: string; action: "view" | "manage" | "denied"; occurredAt: string; reason: string }
+export interface LearningAssessment { id: string; sessionId: string; employeeId: string; title: string; criteria: Array<{ id: string; label: string; response: string; evidence?: string }>; submittedBy?: string; submittedAt?: string; status: "draft" | "submitted" | "passed" | "not_passed" }
+
+export interface HrDevelopmentState { requisitions: Requisition[]; vacancies: Vacancy[]; candidates: Candidate[]; offers: Offer[]; interviews: RecruitmentInterview[]; templates: ReviewTemplate[]; reviews: PerformanceReview[]; improvementPlans: ImprovementPlan[]; appeals: ReviewAppeal[]; programmes: TrainingProgramme[]; sessions: TrainingSession[]; certificates: LearningCertificate[]; developmentPlans: EmployeeDevelopmentPlan[]; documents: DevelopmentDocument[]; preboarding: PreboardingRecord[]; retentionPolicies: DocumentRetentionPolicy[]; documentGrants: DocumentAccessGrant[]; documentAccess: DocumentAccessEvent[]; assessments: LearningAssessment[]; audit: HrAuditEvent[] }
+export type HrDevelopmentError = "required_field" | "invalid_date" | "invalid_count" | "duplicate_id" | "not_found" | "invalid_transition" | "independent_approval_required" | "consent_required" | "vacancy_not_open" | "headcount_exceeded" | "offer_not_accepted" | "review_not_editable" | "template_invalid" | "session_capacity_exceeded" | "completion_evidence_required" | "document_version_invalid" | "document_reason_required" | "document_expiry_invalid" | "review_not_published" | "appeal_not_allowed" | "plan_invalid" | "certificate_not_eligible" | "certificate_expiry_invalid" | "retention_policy_invalid" | "document_access_denied" | "document_legal_hold" | "preboarding_invalid" | "assessment_invalid";
 const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 const validTime = (value: string) => Number.isFinite(Date.parse(value));
 const nonblank = (...values: string[]) => values.every((value) => value.trim().length > 0);
 function audit(state: HrDevelopmentState, event: HrAuditEvent): HrDevelopmentState { return { ...state, audit: [...state.audit, event] }; }
-function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.interviews, ...state.reviews, ...state.improvementPlans, ...state.appeals, ...state.programmes, ...state.sessions, ...state.certificates, ...state.developmentPlans, ...state.documents].some((item) => item.id === id); }
+function unique(state: HrDevelopmentState, id: string): boolean { return ![...state.requisitions, ...state.vacancies, ...state.candidates, ...state.offers, ...state.interviews, ...state.reviews, ...state.improvementPlans, ...state.appeals, ...state.programmes, ...state.sessions, ...state.certificates, ...state.developmentPlans, ...state.documents, ...state.preboarding, ...state.retentionPolicies, ...state.assessments].some((item) => item.id === id); }
 export function createHrDevelopmentFixture(): HrDevelopmentState {
-  return { requisitions: [], vacancies: [], candidates: [], offers: [], interviews: [], templates: [], reviews: [], improvementPlans: [], appeals: [], programmes: [], sessions: [], certificates: [], developmentPlans: [], documents: [], audit: [] };
+  return { requisitions: [], vacancies: [], candidates: [], offers: [], interviews: [], templates: [], reviews: [], improvementPlans: [], appeals: [], programmes: [], sessions: [], certificates: [], developmentPlans: [], documents: [], preboarding: [], retentionPolicies: [], documentGrants: [], documentAccess: [], assessments: [], audit: [] };
 }
 export function createWorkforceRequisition(state: HrDevelopmentState, item: Requisition, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   if (!unique(state, item.id)) return "duplicate_id";
@@ -265,3 +273,84 @@ export function listExpiringDocuments(state: HrDevelopmentState, fromDate: strin
   if (!validDate(fromDate) || !validDate(throughDate) || throughDate < fromDate) return [];
   return state.documents.filter((row) => row.status === "current" && row.expiresAt && row.expiresAt >= fromDate && row.expiresAt <= throughDate);
 }
+
+export function createPreboarding(state: HrDevelopmentState, record: PreboardingRecord, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const offer = state.offers.find((row) => row.id === record.offerId && row.candidateId === record.candidateId);
+  if (!offer || offer.status !== "accepted" || !state.candidates.some((row) => row.id === record.candidateId)) return "offer_not_accepted";
+  if (!unique(state, record.id) || !validDate(record.startDate) || !nonblank(actorId) || record.status !== "in_progress" || record.checklist.length === 0 || record.checklist.some((item) => !nonblank(item.id, item.label) || item.status !== "pending") || new Set(record.checklist.map((item) => item.id)).size !== record.checklist.length || !validTime(at)) return "preboarding_invalid";
+  if (state.preboarding.some((row) => row.candidateId === record.candidateId && row.status !== "cancelled")) return "preboarding_invalid";
+  return audit({ ...state, preboarding: [...state.preboarding, record] }, { id: "AUD-" + record.id + "-CREATE", actorId, action: "preboarding_created", recordId: record.id, occurredAt: at });
+}
+export function completePreboardingItem(state: HrDevelopmentState, id: string, itemId: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const record = state.preboarding.find((row) => row.id === id);
+  if (!record) return "not_found";
+  const item = record.checklist.find((row) => row.id === itemId);
+  if (!item || item.status !== "pending" || record.status !== "in_progress" || !nonblank(actorId) || !validTime(at)) return "preboarding_invalid";
+  const checklist = record.checklist.map((row) => row.id === itemId ? { ...row, status: "completed" as const, completedBy: actorId, completedAt: at } : row);
+  const status = checklist.every((row) => !row.required || row.status === "completed") ? "ready_for_conversion" as const : "in_progress" as const;
+  return audit({ ...state, preboarding: state.preboarding.map((row) => row.id === id ? { ...row, checklist, status } : row) }, { id: "AUD-" + id + "-ITEM-" + itemId, actorId, action: "preboarding_item_completed", recordId: id, occurredAt: at });
+}
+export function convertPreboardingToEmployee(state: HrDevelopmentState, id: string, employeeId: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const record = state.preboarding.find((row) => row.id === id);
+  if (!record) return "not_found";
+  const candidate = state.candidates.find((row) => row.id === record.candidateId);
+  if (!candidate || record.status !== "ready_for_conversion" || !nonblank(employeeId, actorId) || state.preboarding.some((row) => row.convertedEmployeeId === employeeId) || !validTime(at)) return "preboarding_invalid";
+  const moved = moveCandidateStage(state, candidate.id, "hired", actorId, "Accepted offer and required preboarding checklist completed", at);
+  if (typeof moved === "string") return moved;
+  return audit({ ...moved, preboarding: moved.preboarding.map((row) => row.id === id ? { ...row, status: "converted" as const, convertedEmployeeId: employeeId } : row) }, { id: "AUD-" + id + "-CONVERT", actorId, action: "preboarding_converted_to_employee", recordId: id, occurredAt: at });
+}
+export function createDocumentRetentionPolicy(state: HrDevelopmentState, policy: DocumentRetentionPolicy, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  if (!unique(state, policy.id) || !nonblank(policy.category, actorId) || !Number.isSafeInteger(policy.retentionDays) || policy.retentionDays < 1 || !policy.active || !validTime(at)) return "retention_policy_invalid";
+  return audit({ ...state, retentionPolicies: [...state.retentionPolicies, policy] }, { id: "AUD-" + policy.id + "-CREATE", actorId, action: "document_retention_policy_created", recordId: policy.id, occurredAt: at });
+}
+export function grantDocumentAccess(state: HrDevelopmentState, grant: DocumentAccessGrant, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  if (!state.documents.some((row) => row.id === grant.documentId) || !unique(state, grant.id) || !nonblank(grant.principalId, actorId) || grant.grantedBy !== actorId || !validTime(grant.grantedAt) || (grant.expiresAt && !validTime(grant.expiresAt)) || !validTime(at)) return "retention_policy_invalid";
+  return audit({ ...state, documentGrants: [...state.documentGrants, grant] }, { id: "AUD-" + grant.id + "-GRANT", actorId, action: "document_access_granted", recordId: grant.documentId, occurredAt: at });
+}
+export function accessDevelopmentDocument(state: HrDevelopmentState, documentId: string, actorId: string, action: "view" | "manage", at: string): HrDevelopmentState | HrDevelopmentError {
+  const document = state.documents.find((row) => row.id === documentId);
+  if (!document) return "not_found";
+  const allowed = document.ownerId === actorId || state.documentGrants.some((grant) => grant.documentId === documentId && grant.principalId === actorId && (grant.permission === "manage" || (grant.permission === "view" && action === "view")) && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.parse(at)));
+  const event: DocumentAccessEvent = { id: "ACCESS-" + state.documentAccess.length + "-" + documentId, documentId, actorId, action: allowed ? action : "denied", occurredAt: at, reason: allowed ? "Local preview access decision" : "No matching active grant" };
+  const next = { ...state, documentAccess: [...state.documentAccess, event] };
+  if (!allowed) return audit(next, { id: "AUD-" + event.id, actorId, action: "document_access_denied", recordId: documentId, occurredAt: at, reason: event.reason });
+  return audit(next, { id: "AUD-" + event.id, actorId, action: "document_" + action, recordId: documentId, occurredAt: at });
+}
+export function applyDocumentRetention(state: HrDevelopmentState, documentId: string, policyId: string, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const document = state.documents.find((row) => row.id === documentId);
+  const policy = state.retentionPolicies.find((row) => row.id === policyId && row.active && row.category === document?.category);
+  if (!document || !policy) return "not_found";
+  if (policy.legalHold) return "document_legal_hold";
+  if (!document.issuedAt || !validDate(document.issuedAt) || Date.parse(at) < Date.parse(document.issuedAt + "T00:00:00.000Z") + policy.retentionDays * 86400000 || !validTime(at) || document.status === "void") return "retention_policy_invalid";
+  const status = policy.action === "archive" ? "archived" as const : "void" as const;
+  return audit({ ...state, documents: state.documents.map((row) => row.id === documentId ? { ...row, status } : row) }, { id: "AUD-" + documentId + "-RETENTION", actorId, action: "document_retention_" + policy.action, recordId: documentId, occurredAt: at, reason: "Retention period elapsed under " + policy.id });
+}
+export function createLearningAssessment(state: HrDevelopmentState, assessment: LearningAssessment): HrDevelopmentState | HrDevelopmentError {
+  const session = state.sessions.find((row) => row.id === assessment.sessionId);
+  if (!session || !session.enrolments.some((row) => row.employeeId === assessment.employeeId) || !unique(state, assessment.id) || !nonblank(assessment.title) || assessment.criteria.length === 0 || assessment.criteria.some((row) => !nonblank(row.id, row.label) || row.response.trim()) || new Set(assessment.criteria.map((row) => row.id)).size !== assessment.criteria.length || assessment.status !== "draft") return "assessment_invalid";
+  return { ...state, assessments: [...state.assessments, structuredClone(assessment)] };
+}
+export function submitLearningAssessment(state: HrDevelopmentState, id: string, actorId: string, at: string, passed: boolean): HrDevelopmentState | HrDevelopmentError {
+  const assessment = state.assessments.find((row) => row.id === id);
+  if (!assessment) return "not_found";
+  if (assessment.status !== "draft" || !nonblank(actorId) || !validTime(at) || assessment.criteria.some((row) => !nonblank(row.response))) return "assessment_invalid";
+  const next = { ...assessment, status: passed ? "passed" as const : "not_passed" as const, submittedBy: actorId, submittedAt: at };
+  return audit({ ...state, assessments: state.assessments.map((row) => row.id === id ? next : row) }, { id: "AUD-" + id + "-SUBMIT", actorId, action: "learning_assessment_" + next.status, recordId: id, occurredAt: at });
+}
+export function changeLearningCertificateStatus(state: HrDevelopmentState, id: string, status: "revoked" | "expired", actorId: string, reason: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const certificate = state.certificates.find((row) => row.id === id);
+  if (!certificate) return "not_found";
+  if (certificate.status !== "current" || !nonblank(actorId, reason) || !validTime(at) || (status === "expired" && (!certificate.expiresAt || certificate.expiresAt > at.slice(0, 10)))) return "certificate_expiry_invalid";
+  return audit({ ...state, certificates: state.certificates.map((row) => row.id === id ? { ...row, status } : row) }, { id: "AUD-" + id + "-" + status, actorId, action: "learning_certificate_" + status, recordId: id, occurredAt: at, reason });
+}
+export function listCertificatesNeedingRenewal(state: HrDevelopmentState, fromDate: string, throughDate: string): LearningCertificate[] {
+  if (!validDate(fromDate) || !validDate(throughDate) || throughDate < fromDate) return [];
+  return state.certificates.filter((row) => row.status === "current" && row.expiresAt && row.expiresAt >= fromDate && row.expiresAt <= throughDate);
+}
+
+export interface PreboardingChecklistItem { id: string; label: string; required: boolean; status: "pending" | "completed"; completedBy?: string; completedAt?: string }
+export interface PreboardingRecord { id: string; candidateId: string; offerId: string; startDate: string; status: "in_progress" | "ready_for_conversion" | "converted" | "cancelled"; checklist: PreboardingChecklistItem[]; convertedEmployeeId?: string }
+export interface DocumentRetentionPolicy { id: string; category: string; retentionDays: number; action: "archive" | "dispose"; legalHold: boolean; active: boolean }
+export interface DocumentAccessGrant { id: string; documentId: string; principalId: string; permission: "view" | "manage"; grantedBy: string; grantedAt: string; expiresAt?: string }
+export interface DocumentAccessEvent { id: string; documentId: string; actorId: string; action: "view" | "manage" | "denied"; occurredAt: string; reason: string }
+export interface LearningAssessment { id: string; sessionId: string; employeeId: string; title: string; criteria: Array<{ id: string; label: string; response: string; evidence?: string }>; submittedBy?: string; submittedAt?: string; status: "draft" | "submitted" | "passed" | "not_passed" }
