@@ -8,6 +8,7 @@
 ## Implemented
 
 - Data-driven policy shape with operation, company/property scope, policy version, ordered stages, eligible role identifiers, and separation-of-duties flags.
+- Policy validation rejects blank identity/scope fields, invalid versions, incomplete stage labels/role gates, and duplicate stage IDs.
 - Request submission captures requester, policy version, scope, operation, summary/details, material version, and initial audit event.
 - Sequential approval/rejection with stage order, role eligibility, requester self-approval prevention, reviewer separation, reason requirement, expected request-version check, and timestamp validation.
 - Material edits increment the request version, clear previous decisions, restart at the first stage, and append a material-change audit event.
