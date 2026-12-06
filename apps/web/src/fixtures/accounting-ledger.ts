@@ -25,7 +25,7 @@ export interface JournalEntry {
 }
 export type JournalDraftError =
   | "property_required" | "entry_date_invalid" | "currency_invalid" | "description_required"
-  | "source_reference_required" | "source_reference_duplicate" | "actor_required"
+  | "source_reference_required" | "source_reference_duplicate" | "entry_id_duplicate" | "actor_required"
   | "period_closed" | "too_few_lines" | "duplicate_line_id" | "account_required"
   | "line_amount_invalid" | "line_side_invalid" | "journal_out_of_range" | "journal_unbalanced";
 
@@ -49,6 +49,8 @@ export function buildJournalEntryDraft(input: {
   lines: readonly JournalLineDraft[];
   existingEntries?: readonly JournalEntry[];
 }): JournalEntry | JournalDraftError {
+  if (!input.id.trim()) return "entry_id_duplicate";
+  if ((input.existingEntries ?? []).some((entry) => entry.propertyId === input.propertyId && entry.id === input.id)) return "entry_id_duplicate";
   if (!input.propertyId.trim()) return "property_required";
   if (!validDate(input.entryDate)) return "entry_date_invalid";
   if (!/^[A-Z]{3}$/.test(input.currency)) return "currency_invalid";
@@ -136,6 +138,7 @@ export function buildJournalReversalDraft(input: {
   createdBy: string;
   createdAt: string;
   reason: string;
+  reversalDate: string;
   periodOpen: boolean;
   existingEntries?: readonly JournalEntry[];
 }): JournalEntry | JournalDraftError | "original_not_posted" | "reversal_reason_required" {
@@ -144,7 +147,7 @@ export function buildJournalReversalDraft(input: {
   const reversal = buildJournalEntryDraft({
     id: input.id,
     propertyId: input.original.propertyId,
-    entryDate: input.original.entryDate,
+    entryDate: input.reversalDate,
     currency: input.original.currency,
     description: "Reversal of " + input.original.id + ": " + input.reason.trim(),
     sourceReference: "reversal:" + input.original.id,
