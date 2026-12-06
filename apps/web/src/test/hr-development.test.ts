@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createHrDevelopmentFixture, createWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
   createTrainingProgramme, scheduleTrainingSession, enrolEmployee, recordTrainingOutcome,
@@ -12,7 +12,7 @@ const req = { id:"REQ-1", role:"Receptionist", departmentId:"FRONT", propertyId:
 function hiringState() {
   let s=createHrDevelopmentFixture();
   const created=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof created==="string") throw new Error(created); s=created;
-  s={...s,requisitions:s.requisitions.map(x=>({...x,status:"submitted" as const}))};
+  const submitted=submitWorkforceRequisition(s,"REQ-1","MGR-1",at); if(typeof submitted==="string") throw new Error(submitted); s=submitted;
   const approved=decideWorkforceRequisition(s,"REQ-1",true,"HR-1","Headcount checked",at); if(typeof approved==="string") throw new Error(approved);
   const posted=publishVacancy(approved,{id:"VAC-1",requisitionId:"REQ-1",title:"Receptionist",visibility:"external",status:"open",headcount:1},"HR-1",at); if(typeof posted==="string") throw new Error(posted);
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
@@ -20,7 +20,7 @@ function hiringState() {
 }
 describe("recruitment governance",()=>{
   it("requires independent requisition approval and accepted offer before hire",()=>{
-    let s=createHrDevelopmentFixture(); const made=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof made==="string") throw new Error(made); s={...made,requisitions:made.requisitions.map(x=>({...x,status:"submitted" as const}))};
+    let s=createHrDevelopmentFixture(); const made=createWorkforceRequisition(s,req,"MGR-1",at); if(typeof made==="string") throw new Error(made); const submitted=submitWorkforceRequisition(made,"REQ-1","MGR-1",at); if(typeof submitted==="string") throw new Error(submitted); s=submitted;
     expect(decideWorkforceRequisition(s,"REQ-1",true,"MGR-1","same person",at)).toBe("independent_approval_required");
     let state=hiringState(); for(const stage of ["screening","shortlisted","interview","offer"] as const){const next=moveCandidateStage(state,"CAN-1",stage,"HR-1","screen complete",at); if(typeof next==="string") throw new Error(next); state=next;}
     expect(moveCandidateStage(state,"CAN-1","hired","HR-1","hire",at)).toBe("offer_not_accepted");
