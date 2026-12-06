@@ -49,7 +49,7 @@ function HousekeepingOperationsPage() {
   useEffect(() => { setSelectedId(""); setFilter("all"); setSearch(""); setShowCreate(false); setRoomId(""); setTaskType("departureClean"); setPriority("normal"); setAssigneeEmployeeId(""); setTaskNote(""); setReason(""); setDefectDescription(""); setDefectSeverity("moderate"); setDefectOwner("maintenance"); setNotice(""); }, [propertyId]);
   const canManage = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "propertyManager", "housekeepingManager", "housekeepingSupervisor"].includes(previewRole);
   const allowed = workspace === "property" && canAccess("housekeeping");
-  const currentEmployeeId = activeEmployeeId || staffRegistry.find((employee) => employee.role === previewRole)?.employeeId || "";
+  const currentEmployeeId = activeEmployeeId ?? "";
   const employeeTasks = canManage ? tasks : filterHousekeepingTasksForEmployee(
     tasks,
     currentEmployeeId,
