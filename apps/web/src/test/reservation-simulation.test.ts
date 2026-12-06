@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   countNights,
   datesOverlap,
+  isBookingArrivalAllowed,
   findSampleAvailableRooms,
   SAMPLE_NIGHTLY_RATES,
   SAMPLE_STAY_RESTRICTIONS,
@@ -11,6 +12,14 @@ import {
 import { getPropertyLocalDate } from "@/services/reservation-booking";
 
 describe("reservation availability simulation", () => {
+  it("allows arrivals today or later and rejects past or malformed booking dates", () => {
+    expect(isBookingArrivalAllowed({ arrival: "2026-12-06", businessDate: "2026-12-06" })).toBe(true);
+    expect(isBookingArrivalAllowed({ arrival: "2026-12-07", businessDate: "2026-12-06" })).toBe(true);
+    expect(isBookingArrivalAllowed({ arrival: "2026-12-05", businessDate: "2026-12-06" })).toBe(false);
+    expect(isBookingArrivalAllowed({ arrival: "2026-02-30", businessDate: "2026-02-28" })).toBe(false);
+    expect(isBookingArrivalAllowed({ arrival: "2026-12-06", businessDate: "invalid" })).toBe(false);
+  });
+
   it("derives booking calendar dates from the property's timezone and offsets calendar days safely", () => {
     const instant = new Date("2026-12-04T23:30:00.000Z");
     expect(getPropertyLocalDate(instant, "Asia/Riyadh")).toBe("2026-12-05");
