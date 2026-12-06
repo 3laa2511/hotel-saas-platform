@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createPeopleAccessFixture } from "@/fixtures/people-access";
 import { createOrganizationFixture } from "@/fixtures/organization-structure";
 import { DEMO_PILOT_PROPERTY_ID } from "@/fixtures/properties";
+import { validateRoleAssignmentEligibility } from "@/services/people-access";
 
 describe("people, identity and access model", () => {
   it("uses canonical property and department ids across employees and role assignments", () => {
