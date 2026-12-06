@@ -25,6 +25,8 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   const [role, setRole] = useState("Front Desk Agent");
   const [department, setDepartment] = useState("PILOT-FRONT");
   const [positions, setPositions] = useState("1");
+  const [employmentType, setEmploymentType] = useState("full_time");
+  const [desiredStartDate, setDesiredStartDate] = useState(today());
   const [reason, setReason] = useState("");
   const [vacancyTitle, setVacancyTitle] = useState("Front Desk Agent");
   const [candidateName, setCandidateName] = useState("");
@@ -34,6 +36,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   const [reviewEmployee, setReviewEmployee] = useState(employees[0]?.id ?? "");
   const [assessment, setAssessment] = useState("");
   const [programmeTitle, setProgrammeTitle] = useState("");
+  const [programmeFormat, setProgrammeFormat] = useState<"in_person" | "online" | "self_paced" | "on_the_job" | "workshop">("in_person");
   const [trainingEmployee, setTrainingEmployee] = useState(employees[0]?.id ?? "");
   const [documentTitle, setDocumentTitle] = useState("");
   const [documentCategory, setDocumentCategory] = useState("certificate");
@@ -49,7 +52,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   };
   const submitRequisition = () => {
     const id = "REQ-" + (state.requisitions.length + 1);
-    const result = createWorkforceRequisition(state, { id, role, departmentId: department, positions: Number(positions), reason, employmentType: "full_time", desiredStartDate: today(), status: "draft", requestedBy: actor }, actor, stamp);
+    const result = createWorkforceRequisition(state, { id, role, departmentId: department, positions: Number(positions), reason, employmentType, desiredStartDate, status: "draft", requestedBy: actor }, actor, stamp);
     if (typeof result === "string") return apply(result);
     apply(submitWorkforceRequisition(result, id, actor, stamp));
   };
@@ -63,7 +66,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   const draftOffer = (candidateId: string) => {
     const candidate = state.candidates.find((item) => item.id === candidateId);
     if (!candidate || candidate.stage !== "offer") return;
-    apply(createEmploymentOffer(state, { id: "OFF-" + (state.offers.length + 1), candidateId, role: role, employmentType: "full_time", startDate: today(), status: "draft" }, actor, stamp));
+    apply(createEmploymentOffer(state, { id: "OFF-" + (state.offers.length + 1), candidateId, role: role, employmentType, startDate: desiredStartDate, status: "draft" }, actor, stamp));
   };
   const createReview = () => {
     const templateId = "TPL-" + (state.templates.length + 1);
@@ -85,7 +88,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
   };
   const createProgramme = () => {
     const id = "TR-" + (state.programmes.length + 1);
-    const result = createTrainingProgramme(state, { id, title: programmeTitle, format: "in_person", mandatory: false, completionRule: "attendance", active: true });
+    const result = createTrainingProgramme(state, { id, title: programmeTitle, format: programmeFormat, mandatory: false, completionRule: "attendance", active: true });
     apply(result); setProgrammeTitle("");
   };
   const scheduleSession = (programmeId: string) => apply(scheduleTrainingSession(state, { id: "SES-" + (state.sessions.length + 1), programmeId, startsAt: stamp, endsAt: new Date(Date.now() + 3600000).toISOString(), trainer: actor, enrolments: [] }, actor, stamp));
@@ -100,7 +103,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
       <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="recruitment">{ar ? "التوظيف" : "Recruitment"}</TabsTrigger><TabsTrigger value="performance">{ar ? "الأداء" : "Performance"}</TabsTrigger><TabsTrigger value="learning">{ar ? "التدريب" : "Learning"}</TabsTrigger><TabsTrigger value="documents">{ar ? "المستندات" : "Documents"}</TabsTrigger></TabsList>
       <TabsContent value="recruitment" className="space-y-4">
         <Panel title={ar ? "طلب احتياج وظيفي" : "Workforce requisition"}>
-          <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوظيفة" : "Role"} value={role} onChange={setRole} /><Field label={ar ? "القسم" : "Department"} value={department} onChange={setDepartment} /><Field label={ar ? "عدد الوظائف" : "Positions"} value={positions} onChange={setPositions} type="number" /><Field label={ar ? "سبب الاحتياج" : "Business reason"} value={reason} onChange={setReason} /></div>
+          <div className="grid gap-3 sm:grid-cols-2"><Field label={ar ? "الوظيفة" : "Role"} value={role} onChange={setRole} /><Field label={ar ? "القسم" : "Department"} value={department} onChange={setDepartment} /><Field label={ar ? "عدد الوظائف" : "Positions"} value={positions} onChange={setPositions} type="number" /><Field label={ar ? "تاريخ بدء العمل المطلوب" : "Desired start date"} value={desiredStartDate} onChange={setDesiredStartDate} type="date" /><label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "نوع التوظيف" : "Employment type"}</span><select value={employmentType} onChange={(event) => setEmploymentType(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="full_time">Full time</option><option value="part_time">Part time</option><option value="temporary">Temporary</option><option value="contract">Contract</option><option value="seasonal">Seasonal</option></select></label><Field label={ar ? "سبب الاحتياج" : "Business reason"} value={reason} onChange={setReason} /></div>
           <Button size="sm" disabled={!role.trim() || !reason.trim()} onClick={submitRequisition}>{ar ? "إرسال طلب الاحتياج" : "Submit requisition"}</Button>
         </Panel>
         <div className="space-y-2">{state.requisitions.map((req) => <div key={req.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">{req.role} · {req.id}</p><p className="text-xs text-muted-foreground">{req.departmentId} · {req.positions} · {req.reason}</p></div><Badge variant="outline">{req.status}</Badge></div><div className="mt-2 flex flex-wrap gap-2">{req.status === "submitted" && <Button size="sm" onClick={() => apply(decideWorkforceRequisition(state, req.id, true, "HR-APPROVER", "Headcount and budget checked in preview", stamp))}>{ar ? "اعتماد مستقل" : "Approve independently"}</Button>}{req.status === "approved" && <Button size="sm" onClick={() => createVacancy(req.id)}>{ar ? "إنشاء شاغر" : "Create vacancy"}</Button>}</div></div>)}</div>
@@ -115,7 +118,7 @@ export function HrDevelopmentPreview({ ar, employees }: { ar: boolean; employees
         {state.reviews.map((review) => <div key={review.id} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between gap-2"><p className="font-medium">{review.employeeId} · {review.id}</p><Badge variant="outline">{review.status}</Badge></div><div className="flex flex-wrap gap-2">{review.status === "planned" && <Button size="sm" onClick={() => reviewStep(review.id,"self_assessment")}>Self assessment</Button>}{review.status === "self_assessment" && <Button size="sm" onClick={() => reviewStep(review.id,"manager_assessment")}>Manager assessment</Button>}{review.status === "manager_assessment" && <Button size="sm" onClick={() => reviewStep(review.id,"discussion")}>Discussion</Button>}{review.status === "discussion" && <Button size="sm" onClick={() => reviewStep(review.id,"pending_approval")}>Submit for approval</Button>}{review.status === "pending_approval" && <Button size="sm" onClick={() => reviewStep(review.id,"published")}>Publish final review</Button>}{review.status === "published" && <Button size="sm" variant="outline" onClick={() => apply(acknowledgePerformanceReview(state,review.id,review.employeeId,"Acknowledged receipt; agreement is not implied",stamp))}>{ar ? "إقرار بالاستلام" : "Acknowledge receipt"}</Button>}</div><p className="text-xs text-muted-foreground">{review.employeeResponse}</p></div>)}
       </TabsContent>
       <TabsContent value="learning" className="space-y-4">
-        <Panel title={ar ? "برنامج تدريبي" : "Training programme"}><Field label={ar ? "اسم البرنامج" : "Programme title"} value={programmeTitle} onChange={setProgrammeTitle} /><Button size="sm" disabled={!programmeTitle.trim()} onClick={createProgramme}>{ar ? "إنشاء البرنامج" : "Create programme"}</Button></Panel>
+        <Panel title={ar ? "برنامج تدريبي" : "Training programme"}><Field label={ar ? "اسم البرنامج" : "Programme title"} value={programmeTitle} onChange={setProgrammeTitle} /><label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "طريقة التدريب" : "Training format"}</span><select value={programmeFormat} onChange={(event) => setProgrammeFormat(event.target.value as typeof programmeFormat)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="in_person">In person</option><option value="online">Online</option><option value="self_paced">Self paced</option><option value="on_the_job">On the job</option><option value="workshop">Workshop</option></select></label><Button size="sm" disabled={!programmeTitle.trim()} onClick={createProgramme}>{ar ? "إنشاء البرنامج" : "Create programme"}</Button></Panel>
         {state.programmes.map((programme) => <div key={programme.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{programme.title}</p><Badge variant="outline">{programme.completionRule}</Badge></div><Button size="sm" className="mt-2" onClick={() => scheduleSession(programme.id)}>{ar ? "جدولة جلسة" : "Schedule session"}</Button></div>)}
         {state.sessions.map((session) => <div key={session.id} className="space-y-2 rounded-lg border p-3"><p className="font-medium">{session.id} · {session.trainer}</p><div className="flex flex-wrap gap-2"><Field label={ar ? "كود الموظف" : "Employee ID"} value={trainingEmployee} onChange={setTrainingEmployee} /><Button size="sm" onClick={() => apply(enrolEmployee(state,session.id,trainingEmployee,actor,stamp))}>{ar ? "تسجيل موظف" : "Enrol employee"}</Button></div>{session.enrolments.map((enrolment) => <div key={enrolment.employeeId} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{enrolment.employeeId} · {enrolment.status}</span><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => apply(recordTrainingOutcome(state,session.id,enrolment.employeeId,"attended",actor,stamp))}>{ar ? "حضر" : "Attended"}</Button><Button size="sm" onClick={() => apply(recordTrainingOutcome(state,session.id,enrolment.employeeId,"completed",actor,stamp))}>{ar ? "إكمال" : "Complete"}</Button></div></div>)}</div>)}
       </TabsContent>
