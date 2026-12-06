@@ -4,7 +4,7 @@ import { addFnbMenuItem, buildFnbRoomServiceCharge, createFnbOrder, transitionFn
 
 const outlet: FnbOutlet = { id: "OUT-1", propertyId: "P1", name: "Restaurant", status: "open", currency: "EGP" };
 const menuItem: FnbMenuItem = { id: "MENU-1", outletId: "OUT-1", name: "Breakfast plate", priceMinor: 12500, station: "Hot kitchen", available: true };
-const stay = { id: "RSV-1", propertyId: "P1", guestName: "Guest", roomLabel: "101", status: "inHouse" as const };
+const stay = { id: "RSV-1", propertyId: "P1", guestName: "Guest", roomLabel: "101", status: "checkedIn" as const };
 const base = { id: "FNB-1", propertyId: "P1", outlet, serviceMode: "roomService" as const, currency: "EGP", items: [menuItem], selections: [{ menuItemId: menuItem.id, quantity: 2 }], createdBy: "FNB-1", createdAt: "2026-12-06T10:00:00.000Z", reservation: stay };
 
 describe("F&B menu, order and kitchen workflow", () => {
