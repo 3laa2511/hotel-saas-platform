@@ -22,8 +22,8 @@ Branch: `feat/mvp-foundation`
 
 ## Verification status
 
-- The latest CI run for the new folio/cashier validation changes is pending. Do not mark this phase code-verified until the current-head lint, typecheck, unit tests and production build all pass.
-- Existing and added tests cover cashier refund arithmetic, shift opening snapshots, safe cash movement validation, folio overpayment credit and cross-folio duplicate transfer references.
+- GitHub Actions run `47618127388` for commit `2a86cb1aa7203289576b334511759fdc7b1c475b` completed successfully: lint, typecheck, unit tests and production build all passed.
+- Final test result: 45 test files passed, 532 tests passed. Coverage includes cashier refund arithmetic, shift opening snapshots, safe cash movement validation, folio overpayment credit and cross-folio duplicate transfer references.
 - No browser visual/E2E run is claimed here.
 
 ## Remaining explicit dependencies
