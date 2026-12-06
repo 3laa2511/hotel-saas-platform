@@ -49,7 +49,7 @@ describe("learning and training",()=>{
     expect(recordTrainingOutcome(s,"SES-1","EMP-1","completed","EMP-1",at,"Practical task")).toBe("completion_evidence_required");
     const attended=recordTrainingOutcome(s,"SES-1","EMP-1","attended","TRAINER-1",at); if(typeof attended==="string") throw new Error(attended); s=attended;
     const completed=recordTrainingOutcome(s,"SES-1","EMP-1","completed","TRAINER-1",at,"Practical sign-off"); if(typeof completed==="string") throw new Error(completed);
-    expect(completed.sessions[0].enrolments[0]).toMatchObject({status:"completed",signedOffBy:"TRAINER-1"});
+    expect(completed.sessions[0]?.enrolments[0]).toMatchObject({status:"completed",signedOffBy:"TRAINER-1"});
   });
 });
 describe("document metadata and version history",()=>{
@@ -58,9 +58,9 @@ describe("document metadata and version history",()=>{
     expect(listExpiringDocuments(s,"2026-12-01","2027-01-31")).toHaveLength(1);
     expect(addDocumentVersion(s,"DOC-1",{version:3,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Update"},"HR-1",at)).toBe("document_version_invalid");
     const version=addDocumentVersion(s,"DOC-1",{version:2,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Renewed licence"},"HR-1",at); if(typeof version==="string") throw new Error(version); s=version;
-    expect(s.documents[0].versions).toHaveLength(2);
+    expect(s.documents[0]?.versions).toHaveLength(2);
     expect(changeDocumentStatus(s,"DOC-1","archived","HR-1","",at)).toBe("document_reason_required");
     const archived=changeDocumentStatus(s,"DOC-1","archived","HR-1","Superseded by new policy",at); if(typeof archived==="string") throw new Error(archived);
-    expect(archived.documents[0].status).toBe("archived");
+    expect(archived.documents[0]?.status).toBe("archived");
   });
 });
