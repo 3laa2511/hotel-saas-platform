@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getRoleDefinition, ROLE_DEFINITIONS, ROLE_MODULE_ACCESS } from "@/config/access";
 import { moduleHead } from "@/config/head";
-import { canTransitionLoginAccountStatus, getAllowedLoginAccountTransitions, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment } from "@/services/people-access";
+import { canTransitionLoginAccountStatus, getAllowedLoginAccountTransitions, validateEmployeePlacement, validateRoleAssignmentPlacement, type AccountStatus, type EmploymentStatus, type EmployeeRecord, type LoginAccount, type RoleAssignment, validateRoleAssignmentEligibility } from "@/services/people-access";
 import { canManagePeopleAccessPreview } from "@/config/access";
 import { usePreferences } from "@/providers/preferences-provider";
 import { createOrganizationFixture } from "@/services/organization-structure";
@@ -171,6 +171,15 @@ function PeopleAccessPage() {
   };
   const addAssignment = () => {
     if (!selected || !account || !canManage || !assignmentScopeRef.trim()) return;
+    const eligibilityError = validateRoleAssignmentEligibility(selected, account);
+    if (eligibilityError) {
+      setNotice(eligibilityError === "employee_not_active"
+        ? (ar ? "لا يمكن منح دور جديد إلا لموظف على رأس العمل." : "A new role can only be granted to an actively employed person.")
+        : eligibilityError === "account_not_active"
+          ? (ar ? "يجب تفعيل حساب الدخول أولًا قبل إضافة تعيين دور." : "The login account must be active before adding a role assignment.")
+          : (ar ? "ارتباط حساب الدخول بالملف الوظيفي غير متطابق." : "The login account is not linked to this employee record."));
+      return;
+    }
     if (effectiveTo && effectiveTo < effectiveFrom) { setNotice(ar ? "تاريخ الانتهاء يجب ألا يسبق تاريخ البداية." : "The end date cannot be earlier than the start date."); return; }
     const placementError = validateRoleAssignmentPlacement({ scope: assignmentScope, scopeRef: assignmentScopeRef.trim(), employee: selected, roleScope: getRoleDefinition(assignmentRole).scope, properties: organization.properties });
     if (placementError) { setNotice(ar ? "نطاق الدور لا يطابق الموظف أو العقار أو القسم المحدد." : "The selected role scope does not match this employee, property or department."); return; }
