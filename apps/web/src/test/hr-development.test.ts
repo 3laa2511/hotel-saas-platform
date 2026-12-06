@@ -179,7 +179,8 @@ describe("learning assessment response capture",()=>{
   });
 });
 
-describe("document authorization delegation",()=>{\n  it("requires document owners or active managers to grant access and apply retention",()=>{
+describe("document authorization delegation",()=>{
+  it("requires document owners or active managers to grant access and apply retention",()=>{
     let s=createHrDevelopmentFixture();
     const doc=registerDevelopmentDocument(s,{id:"DOC-OWNER",title:"Payroll record",category:"payroll",scope:"employee",scopeRef:"EMP-1",classification:"restricted",ownerId:"OWNER",issuedAt:"2025-01-01",status:"current",versions:[{version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"OWNER",uploadedAt:at,changeDescription:"metadata"}]},"OWNER",at); if(typeof doc==="string") throw new Error(doc); s=doc;
     expect(grantDocumentAccess(s,{id:"GR-UNAUTH",documentId:"DOC-OWNER",principalId:"OTHER",permission:"manage",grantedBy:"INTRUDER",grantedAt:at},"INTRUDER",at)).toBe("permission_denied");
@@ -192,7 +193,8 @@ describe("document authorization delegation",()=>{\n  it("requires document owne
     expect(archived.documents[0]?.status).toBe("archived");
     expect(applyDocumentRetention(archived,"DOC-OWNER","POL-OWNER","MANAGER","2025-03-01T00:00:00.000Z")).toBe("retention_policy_invalid");
   });
-\ndescribe("document grant least privilege",()=>{
+
+describe("document grant least privilege",()=>{
   it("does not allow a view-only or expired grant to manage a document",()=>{
     let s=createHrDevelopmentFixture();
     const doc=registerDevelopmentDocument(s,{id:"DOC-ACL",title:"Employee record",category:"personnel",scope:"employee",scopeRef:"EMP-ACL",classification:"restricted",ownerId:"OWNER",issuedAt:"2025-01-01",status:"current",versions:[{version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"OWNER",uploadedAt:at,changeDescription:"metadata"}]},"OWNER",at); if(typeof doc==="string") throw new Error(doc); s=doc;
