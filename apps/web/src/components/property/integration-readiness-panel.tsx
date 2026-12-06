@@ -9,7 +9,7 @@ export function IntegrationReadinessPanel(props: { locale: "ar" | "en"; property
   const ar = props.locale === "ar";
   const [category, setCategory] = useState<IntegrationCategory>("payment");
   const [providerName, setProviderName] = useState("");
-  const [scope, setScope] = useState<IntegrationScope>("property");
+  const [scope, setScope] = useState<IntegrationScope>(props.propertyId ? "property" : "company");
   const [endpointUrl, setEndpointUrl] = useState("");
   const [owner, setOwner] = useState("");
   const [drafts, setDrafts] = useState<IntegrationDraft[]>([]);
