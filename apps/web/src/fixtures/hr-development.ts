@@ -341,8 +341,11 @@ export function listExpiringDocuments(state: HrDevelopmentState, fromDate: strin
 
 export function createPreboarding(state: HrDevelopmentState, record: PreboardingRecord, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const offer = state.offers.find((row) => row.id === record.offerId && row.candidateId === record.candidateId);
-  if (!offer || offer.status !== "accepted" || !state.candidates.some((row) => row.id === record.candidateId)) return "offer_not_accepted";
-  if (!unique(state, record.id) || !validDate(record.startDate) || !nonblank(actorId) || record.status !== "in_progress" || record.checklist.length === 0 || record.checklist.some((item) => !nonblank(item.id, item.label) || item.status !== "pending") || new Set(record.checklist.map((item) => item.id)).size !== record.checklist.length || !validTime(at)) return "preboarding_invalid";
+  const candidate = state.candidates.find((row) => row.id === record.candidateId);
+  if (!offer || offer.status !== "accepted" || !candidate) return "offer_not_accepted";
+  if (candidate.consentWithdrawnAt) return "consent_required";
+  if (candidate.stage !== "offer" || record.startDate !== offer.startDate || !validDate(record.startDate)) return "preboarding_invalid";
+  if (!unique(state, record.id) || !nonblank(actorId) || record.status !== "in_progress" || record.checklist.length === 0 || record.checklist.some((item) => !nonblank(item.id, item.label) || item.status !== "pending" || item.completedBy || item.completedAt) || new Set(record.checklist.map((item) => item.id)).size !== record.checklist.length || !validTime(at)) return "preboarding_invalid";
   if (state.preboarding.some((row) => row.candidateId === record.candidateId && row.status !== "cancelled")) return "preboarding_invalid";
   return audit({ ...state, preboarding: [...state.preboarding, record] }, { id: "AUD-" + record.id + "-CREATE", actorId, action: "preboarding_created", recordId: record.id, occurredAt: at });
 }
