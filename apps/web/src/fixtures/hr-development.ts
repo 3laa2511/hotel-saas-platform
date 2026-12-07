@@ -13,7 +13,7 @@ export interface Candidate { id: string; name: string; email: string; phone?: st
 export interface Offer { id: string; candidateId: string; role: string; propertyId?: string; compensationProposal?: string; employmentType: string; startDate: string; expiresAt?: string; status: OfferStatus; approvedBy?: string; candidateDecisionAt?: string }
 export interface RecruitmentInterview { id: string; candidateId: string; scheduledAt: string; durationMinutes: number; locationOrLink?: string; panelMemberIds: string[]; status: "scheduled" | "completed" | "cancelled"; feedback: Array<{ interviewerId: string; submittedAt: string; strengths: string; concerns: string; recommendation: "proceed" | "hold" | "reject" }> }
 export interface CandidateReferenceCheck { id: string; candidateId: string; referenceName: string; relationship: string; contact: string; requestedAt: string; status: "requested" | "verified" | "unable_to_verify" | "declined"; outcomeNote?: string; completedBy?: string; completedAt?: string }
-export interface CandidateCommunication { id: string; candidateId: string; channel: "email" | "phone" | "portal" | "in_person"; direction: "outbound" | "inbound"; subject: string; summary: string; recordedBy: string; recordedAt: string; followUpAt?: string }
+export interface CandidateCommunication { id: string; candidateId: string; channel: "email" | "phone" | "portal" | "in_person"; direction: "outbound" | "inbound"; subject: string; summary: string; recordedBy: string; recordedAt: string; followUpAt?: string; followUpStatus?: "pending" | "completed"; followUpCompletedAt?: string; followUpCompletedBy?: string; followUpOutcome?: string }
 export interface PerformanceCriterion { id: string; label: string; kind: "qualitative" | "kpi"; description: string; target?: string; weight?: number }
 export interface ReviewTemplate { id: string; name: string; version: number; roleFamily: string; criteria: PerformanceCriterion[]; active: boolean }
 export type ReviewStatus = "planned" | "self_assessment" | "manager_assessment" | "calibration" | "discussion" | "pending_approval" | "published" | "closed";
@@ -127,6 +127,15 @@ export function recordCandidateCommunication(state: HrDevelopmentState, item: Ca
   if (!nonblank(item.id, item.subject, item.summary, item.recordedBy) || !validTime(item.recordedAt)) return "required_field";
   if (item.followUpAt && (!validTime(item.followUpAt) || Date.parse(item.followUpAt) <= Date.parse(item.recordedAt))) return "invalid_date";
   return audit({ ...state, communications: [...state.communications, item] }, { id: "AUD-" + item.id + "-RECORDED", actorId: item.recordedBy, action: "candidate_communication_recorded", recordId: item.id, occurredAt: item.recordedAt, reason: item.subject });
+}
+export function completeCandidateFollowUp(state: HrDevelopmentState, communicationId: string, actorId: string, outcome: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const item = state.communications.find((row) => row.id === communicationId);
+  if (!item) return "not_found";
+  if (!item.followUpAt || (item.followUpStatus ?? "pending") !== "pending" || item.followUpCompletedAt || item.followUpCompletedBy || item.followUpOutcome) return "invalid_transition";
+  if (!nonblank(actorId, outcome) || !validTime(at) || Date.parse(at) < Date.parse(item.recordedAt)) return "invalid_transition";
+  const auditId = "AUD-" + communicationId + "-FOLLOWUP-COMPLETE";
+  if (state.audit.some((event) => event.id === auditId)) return "duplicate_id";
+  return audit({ ...state, communications: state.communications.map((row) => row.id === communicationId ? { ...row, followUpStatus: "completed" as const, followUpCompletedAt: at, followUpCompletedBy: actorId, followUpOutcome: outcome.trim() } : row) }, { id: auditId, actorId, action: "candidate_follow_up_completed", recordId: communicationId, occurredAt: at, reason: outcome.trim() });
 }
 export function scheduleRecruitmentInterview(state: HrDevelopmentState, interview: RecruitmentInterview, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const candidate = state.candidates.find((row) => row.id === interview.candidateId);
