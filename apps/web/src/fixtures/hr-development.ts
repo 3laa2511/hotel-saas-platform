@@ -313,6 +313,14 @@ export function registerDevelopmentDocument(state: HrDevelopmentState, document:
   if (!version || !nonblank(version.fileName, version.integrityHash, version.uploadedBy, version.changeDescription) || version.uploadedBy !== actorId || !validTime(version.uploadedAt) || !validTime(at)) return "document_version_invalid";
   return audit({ ...state, documents: [...state.documents, document] }, { id: "AUD-" + document.id + "-CREATE", actorId, action: "document_metadata_registered", recordId: document.id, occurredAt: at });
 }
+export function registerCandidateDocument(state: HrDevelopmentState, candidateId: string, document: DevelopmentDocument, actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
+  const candidate = state.candidates.find((row) => row.id === candidateId);
+  if (!candidate) return "not_found";
+  if (candidate.consentWithdrawnAt) return "consent_required";
+  if (document.scope !== "candidate" || document.scopeRef !== candidateId || document.classification !== "restricted" || document.status !== "current" || document.ownerId !== actorId || !document.issuedAt || !validDate(document.issuedAt)) return "document_version_invalid";
+  if (document.expiresAt && (!validDate(document.expiresAt) || document.expiresAt < document.issuedAt)) return "document_expiry_invalid";
+  return registerDevelopmentDocument(state, document, actorId, at);
+}
 export function addDocumentVersion(state: HrDevelopmentState, id: string, version: DevelopmentDocument["versions"][number], actorId: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const item = state.documents.find((row) => row.id === id);
   if (!item) return "not_found";
