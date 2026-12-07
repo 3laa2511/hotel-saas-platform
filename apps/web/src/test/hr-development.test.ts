@@ -202,6 +202,9 @@ describe("preboarding and employee conversion",()=>{
     const pending=submitEmploymentOffer(draft,"OFF-PB","HR-1",at); if(typeof pending==="string") throw new Error(pending);
     const approved=decideEmploymentOffer(pending,"OFF-PB","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
     const accepted=decideEmploymentOffer(approved,"OFF-PB","accept","candidate-session",at); if(typeof accepted==="string") throw new Error(accepted); s=accepted;
+
+    expect(createPreboarding({...s,candidates:s.candidates.map((candidate)=>candidate.id==="CAN-1"?{...candidate,consentWithdrawnAt:at}:candidate)},{id:"PB-WITHDRAWN",candidateId:"CAN-1",offerId:"OFF-PB",startDate:"2027-01-01",status:"in_progress",checklist:[{id:"ID",label:"Identity verification",required:true,status:"pending"}]},"HR-1",at)).toBe("consent_required");
+    expect(createPreboarding(s,{id:"PB-WRONG-DATE",candidateId:"CAN-1",offerId:"OFF-PB",startDate:"2027-02-01",status:"in_progress",checklist:[{id:"ID",label:"Identity verification",required:true,status:"pending"}]},"HR-1",at)).toBe("preboarding_invalid");
     const created=createPreboarding(s,{id:"PB-1",candidateId:"CAN-1",offerId:"OFF-PB",startDate:"2027-01-01",status:"in_progress",checklist:[{id:"ID",label:"Identity verification",required:true,status:"pending"},{id:"KIT",label:"Welcome pack",required:false,status:"pending"}]},"HR-1",at); if(typeof created==="string") throw new Error(created); s=created;
     const optional=completePreboardingItem(s,"PB-1","KIT","HR-1",at); if(typeof optional==="string") throw new Error(optional); s=optional;
     expect(s.preboarding[0]?.status).toBe("in_progress");
