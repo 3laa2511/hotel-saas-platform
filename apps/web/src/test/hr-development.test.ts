@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
+  recordCandidateCommunication,
   expireEmploymentOffer, withdrawCandidateConsent, createCandidateReferenceCheck, recordCandidateReferenceOutcome, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
@@ -19,6 +20,21 @@ function hiringState() {
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
   return candidate;
 }
+describe("candidate communication history",()=>{
+  it("records inbound and outbound contact with follow-up, audit evidence and consent guards",()=>{
+    let s=hiringState();
+    const item={id:"COM-1",candidateId:"CAN-1",channel:"email" as const,direction:"outbound" as const,subject:"Interview invitation",summary:"Invitation details shared by HR through the preview log",recordedBy:"HR-1",recordedAt:at,followUpAt:"2026-12-07T10:00:00.000Z"};
+    const recorded=recordCandidateCommunication(s,item); if(typeof recorded==="string") throw new Error(recorded); s=recorded;
+    expect(s.communications).toHaveLength(1);
+    expect(s.communications[0]).toMatchObject({candidateId:"CAN-1",channel:"email",direction:"outbound",followUpAt:item.followUpAt});
+    expect(s.audit.at(-1)).toMatchObject({action:"candidate_communication_recorded",recordId:"COM-1"});
+    expect(recordCandidateCommunication(s,item)).toBe("duplicate_id");
+    expect(recordCandidateCommunication(s,{...item,id:"COM-2",followUpAt:"2026-12-06T09:00:00.000Z"})).toBe("invalid_date");
+    const withdrawn=withdrawCandidateConsent(s,"CAN-1","HR-1","2026-12-06T11:00:00.000Z"); if(typeof withdrawn==="string") throw new Error(withdrawn);
+    expect(recordCandidateCommunication(withdrawn,{...item,id:"COM-3",recordedAt:"2026-12-06T12:00:00.000Z"})).toBe("consent_required");
+  });
+});
+
 describe("candidate consent withdrawal",()=>{
   it("stops further recruitment processing after consent is withdrawn",()=>{
     let s=hiringState();
