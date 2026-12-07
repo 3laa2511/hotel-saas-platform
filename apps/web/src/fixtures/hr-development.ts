@@ -359,7 +359,11 @@ export function convertPreboardingToEmployee(state: HrDevelopmentState, id: stri
   const record = state.preboarding.find((row) => row.id === id);
   if (!record) return "not_found";
   const candidate = state.candidates.find((row) => row.id === record.candidateId);
-  if (!candidate || record.status !== "ready_for_conversion" || !nonblank(employeeId, actorId) || existingEmployeeIds.includes(employeeId) || state.preboarding.some((row) => row.convertedEmployeeId === employeeId) || !validTime(at)) return "preboarding_invalid";
+  const offer = state.offers.find((row) => row.id === record.offerId && row.candidateId === record.candidateId);
+  if (!candidate || candidate.consentWithdrawnAt || !offer || offer.status !== "accepted" || record.status !== "ready_for_conversion" || record.startDate !== offer.startDate || !validDate(record.startDate) || !nonblank(employeeId, actorId) || existingEmployeeIds.includes(employeeId) || state.preboarding.some((row) => row.convertedEmployeeId === employeeId) || !validTime(at)) return "preboarding_invalid";
+  if (record.checklist.length === 0 || record.checklist.some((item) => !nonblank(item.id, item.label) || (item.required && (item.status !== "completed" || !nonblank(item.completedBy) || !validTime(item.completedAt ?? ""))) || (item.status === "pending" && (item.completedBy || item.completedAt)) || (item.status === "completed" && (!nonblank(item.completedBy) || !validTime(item.completedAt ?? ""))))) return "preboarding_invalid";
+  const stageAuditId = "AUD-" + candidate.id + "-STAGE-" + (candidate.history.length + 1);
+  if (state.audit.some((event) => event.id === stageAuditId || event.id === "AUD-" + id + "-CONVERT")) return "preboarding_invalid";
   const moved = moveCandidateStage(state, candidate.id, "hired", actorId, "Accepted offer and required preboarding checklist completed", at);
   if (typeof moved === "string") return moved;
   return audit({ ...moved, preboarding: moved.preboarding.map((row) => row.id === id ? { ...row, status: "converted" as const, convertedEmployeeId: employeeId } : row) }, { id: "AUD-" + id + "-CONVERT", actorId, action: "preboarding_converted_to_employee", recordId: id, occurredAt: at });
