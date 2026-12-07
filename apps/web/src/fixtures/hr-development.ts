@@ -124,9 +124,15 @@ export function recordCandidateCommunication(state: HrDevelopmentState, item: Ca
   if (!candidate) return "not_found";
   if (candidate.consentWithdrawnAt) return "consent_required";
   if (!unique(state, item.id)) return "duplicate_id";
-  if (!nonblank(item.id, item.subject, item.summary, item.recordedBy) || !validTime(item.recordedAt)) return "required_field";
+  if (!nonblank(item.id, item.candidateId, item.subject, item.summary, item.recordedBy) || !validTime(item.recordedAt)) return "required_field";
+  if (!validTime(candidate.consentRecordedAt) || Date.parse(item.recordedAt) < Date.parse(candidate.consentRecordedAt)) return "invalid_date";
+  if (!["email", "phone", "portal", "in_person"].includes(item.channel) || !["outbound", "inbound"].includes(item.direction)) return "invalid_transition";
   if (item.followUpAt && (!validTime(item.followUpAt) || Date.parse(item.followUpAt) <= Date.parse(item.recordedAt))) return "invalid_date";
-  return audit({ ...state, communications: [...state.communications, item] }, { id: "AUD-" + item.id + "-RECORDED", actorId: item.recordedBy, action: "candidate_communication_recorded", recordId: item.id, occurredAt: item.recordedAt, reason: item.subject });
+  if (item.followUpStatus || item.followUpCompletedAt || item.followUpCompletedBy || item.followUpOutcome) return "invalid_transition";
+  const auditId = "AUD-" + item.id + "-RECORDED";
+  if (state.audit.some((event) => event.id === auditId)) return "duplicate_id";
+  const communication = item.followUpAt ? { ...item, followUpStatus: "pending" as const } : item;
+  return audit({ ...state, communications: [...state.communications, communication] }, { id: auditId, actorId: item.recordedBy, action: "candidate_communication_recorded", recordId: item.id, occurredAt: item.recordedAt, reason: item.subject });
 }
 export function completeCandidateFollowUp(state: HrDevelopmentState, communicationId: string, actorId: string, outcome: string, at: string): HrDevelopmentState | HrDevelopmentError {
   const item = state.communications.find((row) => row.id === communicationId);
