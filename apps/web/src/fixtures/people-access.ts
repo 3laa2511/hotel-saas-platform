@@ -7,6 +7,7 @@ export type AssignmentStatus = "scheduled" | "active" | "expired" | "revoked";
 export interface EmployeeRecord {
   id: string; name: { ar: string; en: string }; jobTitle: string; departmentId: string;
   propertyId?: string; employmentStatus: EmploymentStatus; accountId?: string;
+  email?: string; phone?: string; hireDate?: string; employmentType?: string; sourceCandidateId?: string; sourceOfferId?: string;
 }
 export interface LoginAccount {
   id: string; identifier: string; status: AccountStatus; employeeId?: string;
