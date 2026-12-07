@@ -217,7 +217,7 @@ describe("preboarding and employee conversion",()=>{
     expect(convertPreboardingToEmployee(converted,"PB-1","EMP-AGAIN","HR-1",at,[])).toBe("preboarding_invalid");
     expect(convertPreboardingToEmployee({...s,candidates:s.candidates.map((candidate)=>candidate.id==="CAN-1"?{...candidate,consentWithdrawnAt:at}:candidate)},"PB-1","EMP-WITHDRAWN","HR-1",at,[])).toBe("preboarding_invalid");
     expect(convertPreboardingToEmployee({...s,offers:s.offers.map((offer)=>offer.id==="OFF-PB"?{...offer,status:"withdrawn" as const}:offer)},"PB-1","EMP-WITHDRAWN-OFFER","HR-1",at,[])).toBe("preboarding_invalid");
-    expect(convertPreboardingToEmployee({...s,preboarding:s.preboarding.map((record)=>record.id==="PB-1"?{...record,checklist:record.checklist.map((item)=>item.id==="ID"?{...item,status:"pending" as const,completedBy:undefined,completedAt:undefined}:item)}:record)},"PB-1","EMP-INCOMPLETE","HR-1",at,[])).toBe("preboarding_invalid");
+    expect(convertPreboardingToEmployee({...s,preboarding:s.preboarding.map((record)=>record.id==="PB-1"?{...record,checklist:record.checklist.map((item)=>item.id==="ID"?{id:item.id,label:item.label,required:item.required,status:"pending" as const}:item)}:record)},"PB-1","EMP-INCOMPLETE","HR-1",at,[])).toBe("preboarding_invalid");
     expect(convertPreboardingToEmployee({...s,preboarding:s.preboarding.map((record)=>record.id==="PB-1"?{...record,startDate:"2027-02-01"}:record)},"PB-1","EMP-START-DATE","HR-1",at,[])).toBe("preboarding_invalid");
   });
 });
