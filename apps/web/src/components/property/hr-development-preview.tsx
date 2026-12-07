@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  createHrDevelopmentFixture, withdrawCandidateConsent, createCandidateReferenceCheck, recordCandidateReferenceOutcome, expireEmploymentOffer, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
+  createHrDevelopmentFixture, withdrawCandidateConsent, createCandidateReferenceCheck, recordCandidateReferenceOutcome, recordCandidateCommunication, expireEmploymentOffer, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, scheduleRecruitmentInterview, submitInterviewFeedback, completeRecruitmentInterview, createEmploymentOffer, submitEmploymentOffer, decideEmploymentOffer, createReviewTemplate, createPerformanceReview,
   advancePerformanceReview, acknowledgePerformanceReview, createImprovementPlan, updateImprovementPlan, submitReviewAppeal, decideReviewAppeal, createEmployeeDevelopmentPlan, issueLearningCertificate, createTrainingProgramme, scheduleTrainingSession,
   enrolEmployee, recordTrainingOutcome, registerDevelopmentDocument, addDocumentVersion,
@@ -65,6 +65,12 @@ export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated }: { ar:
   const [referenceRelationship, setReferenceRelationship] = useState("Previous manager");
   const [referenceContact, setReferenceContact] = useState("");
   const [referenceNote, setReferenceNote] = useState("");
+  const [communicationCandidate, setCommunicationCandidate] = useState("");
+  const [communicationChannel, setCommunicationChannel] = useState<"email" | "phone" | "portal" | "in_person">("email");
+  const [communicationDirection, setCommunicationDirection] = useState<"outbound" | "inbound">("outbound");
+  const [communicationSubject, setCommunicationSubject] = useState("");
+  const [communicationSummary, setCommunicationSummary] = useState("");
+  const [communicationFollowUpAt, setCommunicationFollowUpAt] = useState("");
   const actor = "HR-PREVIEW-USER";
   const stamp = now();
   const expiring = useMemo(() => listExpiringDocuments(state, today(), new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)), [state]);
@@ -88,6 +94,28 @@ export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated }: { ar:
   };
   const advanceCandidate = (candidateId: string, stage: CandidateStage) => apply(moveCandidateStage(state, candidateId, stage, actor, "Recorded through HR preview workflow", stamp));
   const scheduleInterview = (candidateId: string) => apply(scheduleRecruitmentInterview(state,{id:"INT-"+(state.interviews.length+1),candidateId,scheduledAt:new Date(interviewAt).toISOString(),durationMinutes:45,panelMemberIds:[interviewerId],status:"scheduled",feedback:[]},actor,stamp));
+
+  const recordCommunication = () => {
+    const candidateId = communicationCandidate;
+    if (!candidateId) return;
+    const result = recordCandidateCommunication(state, {
+      id: "COM-" + (state.communications.length + 1),
+      candidateId,
+      channel: communicationChannel,
+      direction: communicationDirection,
+      subject: communicationSubject,
+      summary: communicationSummary,
+      recordedBy: actor,
+      recordedAt: stamp,
+      ...(communicationFollowUpAt ? { followUpAt: new Date(communicationFollowUpAt).toISOString() } : {}),
+    });
+    apply(result);
+    if (typeof result !== "string") {
+      setCommunicationSubject("");
+      setCommunicationSummary("");
+      setCommunicationFollowUpAt("");
+    }
+  };
 
   const draftOffer = (candidateId: string) => {
     const candidate = state.candidates.find((item) => item.id === candidateId);
@@ -146,6 +174,19 @@ export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated }: { ar:
           <Field label={ar ? "ملاحظة نتيجة التحقق" : "Reference outcome note"} value={referenceNote} onChange={setReferenceNote} />
           {state.referenceChecks.map((check) => <div key={check.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div><p className="font-medium">{check.referenceName} · {check.candidateId}</p><p className="text-xs text-muted-foreground">{check.relationship} · {check.status} · {check.contact}</p>{check.outcomeNote && <p className="text-xs">{check.outcomeNote}</p>}</div>{check.status==="requested" && <div className="flex flex-wrap gap-1"><Button size="sm" disabled={!referenceNote.trim()} onClick={() => apply(recordCandidateReferenceOutcome(state,check.id,"verified",actor,referenceNote,stamp))}>{ar ? "تم التحقق" : "Verified"}</Button><Button size="sm" variant="outline" disabled={!referenceNote.trim()} onClick={() => apply(recordCandidateReferenceOutcome(state,check.id,"unable_to_verify",actor,referenceNote,stamp))}>{ar ? "تعذر التحقق" : "Unable to verify"}</Button><Button size="sm" variant="outline" disabled={!referenceNote.trim()} onClick={() => apply(recordCandidateReferenceOutcome(state,check.id,"declined",actor,referenceNote,stamp))}>{ar ? "رفض المرجع" : "Declined"}</Button></div>}</div>)}
           <p className="text-xs text-muted-foreground">{ar ? "تسجيل محلي فقط؛ لا يتم إرسال رسائل أو إجراء اتصال تلقائي." : "Local metadata only; no messages are sent and no calls are made automatically."}</p>
+        </Panel>
+        <Panel title={ar ? "سجل التواصل مع المرشحين والمتابعة" : "Candidate communications & follow-up"}>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "المرشح" : "Candidate"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={communicationCandidate} onChange={(event) => setCommunicationCandidate(event.target.value)}><option value="">{ar ? "اختر مرشحًا" : "Select candidate"}</option>{state.candidates.filter((candidate) => !candidate.consentWithdrawnAt).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.id}</option>)}</select></label>
+            <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "القناة" : "Channel"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={communicationChannel} onChange={(event) => setCommunicationChannel(event.target.value as typeof communicationChannel)}><option value="email">Email</option><option value="phone">{ar ? "هاتف" : "Phone"}</option><option value="portal">Portal</option><option value="in_person">{ar ? "مقابلة شخصية" : "In person"}</option></select></label>
+            <label className="block min-w-0"><span className="mb-1 block text-xs font-medium">{ar ? "اتجاه التواصل" : "Direction"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={communicationDirection} onChange={(event) => setCommunicationDirection(event.target.value as typeof communicationDirection)}><option value="outbound">{ar ? "صادر من الشركة" : "Outbound"}</option><option value="inbound">{ar ? "وارد من المرشح" : "Inbound"}</option></select></label>
+            <Field label={ar ? "عنوان التواصل" : "Subject"} value={communicationSubject} onChange={setCommunicationSubject} />
+            <Field label={ar ? "ملخص ما حدث" : "Interaction summary"} value={communicationSummary} onChange={setCommunicationSummary} />
+            <Field label={ar ? "موعد المتابعة (اختياري)" : "Follow-up due (optional)"} value={communicationFollowUpAt} onChange={setCommunicationFollowUpAt} type="datetime-local" />
+          </div>
+          <Button size="sm" disabled={!communicationCandidate || !communicationSubject.trim() || !communicationSummary.trim()} onClick={recordCommunication}>{ar ? "تسجيل التواصل والمتابعة" : "Record interaction"}</Button>
+          <p className="text-xs text-muted-foreground">{ar ? "هذا سجل توثيقي فقط؛ لا يرسل بريدًا أو يجري مكالمات أو ينشئ تذكيرًا آليًا." : "This records an interaction only. It does not send email, place calls or deliver automatic reminders."}</p>
+          <div className="space-y-2">{state.communications.map((item) => <div key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{item.subject} · {item.candidateId}</p><Badge variant="outline">{item.direction} · {item.channel}</Badge></div><p className="text-sm text-muted-foreground">{item.summary}</p><p className="text-xs text-muted-foreground">{new Date(item.recordedAt).toLocaleString(ar ? "ar-EG" : "en-US")} · {item.recordedBy}{item.followUpAt ? " · " + (ar ? "متابعة: " : "Follow-up: ") + new Date(item.followUpAt).toLocaleString(ar ? "ar-EG" : "en-US") : ""}</p></div>)}</div>
         </Panel>
         {state.candidates.filter((candidate) => candidate.stage === "offer" && !state.offers.some((offer) => offer.candidateId === candidate.id)).map((candidate) => <Button key={candidate.id} size="sm" onClick={() => draftOffer(candidate.id)}>{ar ? "إعداد عرض للمرشح " : "Draft offer for "}{candidate.name}</Button>)}
         {state.offers.map((offer) => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div><p className="font-medium">{offer.role} · {offer.id}</p><p className="text-xs text-muted-foreground">{offer.candidateId} · {offer.status} · {offer.startDate}</p></div><div className="flex flex-wrap gap-1">{offer.status === "draft" && <Button size="sm" onClick={() => apply(submitEmploymentOffer(state,offer.id,actor,stamp))}>{ar ? "إرسال للاعتماد" : "Submit for approval"}</Button>}{offer.status === "pending_approval" && <Button size="sm" onClick={() => apply(decideEmploymentOffer(state,offer.id,"approve","HR-APPROVER",stamp))}>{ar ? "اعتماد العرض" : "Approve offer"}</Button>}{offer.status === "approved" && <><Button size="sm" onClick={() => apply(decideEmploymentOffer(state,offer.id,"accept","CANDIDATE-SESSION",stamp))}>{ar ? "قبول المرشح" : "Candidate accepts"}</Button><Button size="sm" variant="outline" onClick={() => apply(decideEmploymentOffer(state,offer.id,"reject","CANDIDATE-SESSION",stamp))}>{ar ? "رفض العرض" : "Candidate rejects"}</Button>{offer.expiresAt && Date.parse(stamp) > Date.parse(offer.expiresAt + "T23:59:59.999Z") && <Button size="sm" variant="destructive" onClick={() => apply(expireEmploymentOffer(state,offer.id,actor,stamp))}>{ar ? "تسجيل انتهاء العرض" : "Mark expired"}</Button>}</>}</div></div>)}
