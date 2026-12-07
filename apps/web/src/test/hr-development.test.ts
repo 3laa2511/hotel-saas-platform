@@ -32,7 +32,9 @@ describe("candidate communication history",()=>{
     expect(recordCandidateCommunication(s,{...item,id:"COM-2",followUpAt:"2026-12-06T09:00:00.000Z"})).toBe("invalid_date");
     const withdrawn=withdrawCandidateConsent(s,"CAN-1","HR-1","2026-12-06T11:00:00.000Z"); if(typeof withdrawn==="string") throw new Error(withdrawn);
     expect(recordCandidateCommunication(withdrawn,{...item,id:"COM-3",recordedAt:"2026-12-06T12:00:00.000Z"})).toBe("consent_required");
-    expect(recordCandidateCommunication(s,{...item,id:"COM-4",recordedAt:"2026-12-05T10:00:00.000Z"})).toBe("required_field");
+    expect(recordCandidateCommunication(s,{...item,id:"COM-4",recordedAt:"2026-12-05T10:00:00.000Z"})).toBe("invalid_date");
+    expect(recordCandidateCommunication(s,{...item,id:"COM-5",channel:"fax" as never})).toBe("invalid_transition");
+    expect(recordCandidateCommunication(s,{...item,id:"COM-6",followUpStatus:"completed",followUpCompletedBy:"HR-2",followUpCompletedAt:"2026-12-07T11:00:00.000Z",followUpOutcome:"spoofed"})).toBe("invalid_transition");
     const completed=completeCandidateFollowUp(s,"COM-1","HR-2","Candidate confirmed attendance","2026-12-07T11:00:00.000Z"); if(typeof completed==="string") throw new Error(completed);
     expect(completed.communications[0]).toMatchObject({followUpStatus:"completed",followUpCompletedBy:"HR-2",followUpOutcome:"Candidate confirmed attendance"});
     expect(completed.audit.at(-1)).toMatchObject({action:"candidate_follow_up_completed",recordId:"COM-1"});
