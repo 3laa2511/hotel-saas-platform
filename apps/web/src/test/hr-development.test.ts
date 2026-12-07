@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPreboarding, completePreboardingItem, convertPreboardingToEmployee, createDocumentRetentionPolicy, grantDocumentAccess, accessDevelopmentDocument, applyDocumentRetention, createLearningAssessment, recordLearningAssessmentResponse, submitLearningAssessment, changeLearningCertificateStatus, listCertificatesNeedingRenewal,
-  recordCandidateCommunication, completeCandidateFollowUp,
+  recordCandidateCommunication, completeCandidateFollowUp, registerCandidateDocument,
   expireEmploymentOffer, withdrawCandidateConsent, createCandidateReferenceCheck, recordCandidateReferenceOutcome, createHrDevelopmentFixture, createWorkforceRequisition, submitWorkforceRequisition, decideWorkforceRequisition, publishVacancy,
   addRecruitmentCandidate, moveCandidateStage, createEmploymentOffer, decideEmploymentOffer,
   createReviewTemplate, createPerformanceReview, advancePerformanceReview, acknowledgePerformanceReview,
@@ -20,6 +20,19 @@ function hiringState() {
   const candidate=addRecruitmentCandidate(posted,{id:"CAN-1",name:"Candidate",email:"candidate@example.test",consentRecordedAt:at,vacancyId:"VAC-1",stage:"received",notes:"Application",history:[{stage:"received",actorId:"HR-1",at}]},"HR-1",at); if(typeof candidate==="string") throw new Error(candidate);
   return candidate;
 }
+describe("candidate document controls",()=>{
+  it("registers restricted candidate-scoped metadata only while consent remains active",()=>{
+    const s=hiringState();
+    const document={id:"DOC-CAN-1",title:"Identity document",category:"identity",scope:"candidate" as const,scopeRef:"CAN-1",classification:"restricted" as const,ownerId:"HR-1",issuedAt:"2026-12-01",expiresAt:"2027-12-01",status:"current" as const,versions:[{version:1,fileName:"metadata-only.pdf",integrityHash:"preview-only-no-file-bytes",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Metadata only; no file uploaded"}]};
+    const registered=registerCandidateDocument(s,"CAN-1",document,"HR-1",at); if(typeof registered==="string") throw new Error(registered);
+    expect(registered.documents[0]).toMatchObject({scope:"candidate",scopeRef:"CAN-1",classification:"restricted",status:"current"});
+    expect(registerCandidateDocument(s,"CAN-1",{...document,id:"DOC-CAN-2",scope:"company"},"HR-1",at)).toBe("document_version_invalid");
+    expect(registerCandidateDocument(s,"CAN-1",{...document,id:"DOC-CAN-3",expiresAt:"2026-11-30"},"HR-1",at)).toBe("document_expiry_invalid");
+    const withdrawn=withdrawCandidateConsent(s,"CAN-1","HR-1","2026-12-06T11:00:00.000Z"); if(typeof withdrawn==="string") throw new Error(withdrawn);
+    expect(registerCandidateDocument(withdrawn,"CAN-1",{...document,id:"DOC-CAN-4"},"HR-1",at)).toBe("consent_required");
+  });
+});
+
 describe("candidate communication history",()=>{
   it("records inbound and outbound contact with follow-up, audit evidence and consent guards",()=>{
     let s=hiringState();
