@@ -41,7 +41,8 @@ describe("candidate communication history",()=>{
     expect(completeCandidateFollowUp(completed,"COM-1","HR-2","Duplicate completion","2026-12-07T12:00:00.000Z")).toBe("invalid_transition");
     expect(completeCandidateFollowUp(s,"COM-1","HR-2","","2026-12-07T11:00:00.000Z")).toBe("invalid_transition");
     expect(completeCandidateFollowUp(s,"COM-1","HR-2","Too early","2026-12-06T09:00:00.000Z")).toBe("invalid_transition");
-    expect(completeCandidateFollowUp(s,"COM-1","HR-2","No follow-up exists","2026-12-07T11:00:00.000Z")).toBe("invalid_transition");
+    const noFollowUp=recordCandidateCommunication(s,{id:"COM-NO-FOLLOWUP",candidateId:item.candidateId,channel:item.channel,direction:item.direction,subject:"No follow-up",summary:"Contact without a scheduled follow-up",recordedBy:item.recordedBy,recordedAt:item.recordedAt}); if(typeof noFollowUp==="string") throw new Error(noFollowUp);
+    expect(completeCandidateFollowUp(noFollowUp,"COM-NO-FOLLOWUP","HR-2","No follow-up exists","2026-12-07T11:00:00.000Z")).toBe("invalid_transition");
   });
 });
 
