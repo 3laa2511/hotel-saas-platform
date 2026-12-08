@@ -268,14 +268,19 @@ export function getSupplierInvoiceBalance(state: ProcurementState, invoiceId: st
 export function getSupplierPayablesSummary(state: ProcurementState, asOfDate: string) {
   const validAsOfDate = validDate(asOfDate);
   const invoices = state.invoices.filter((invoice) => ["approved", "partially_paid", "paid"].includes(invoice.status));
-  return invoices.reduce((summary, invoice) => {
+  const byCurrency: Record<string, { invoiceCount: number; totalInvoicedMinor: number; totalPaidMinor: number; outstandingMinor: number; overdueMinor: number; notDueMinor: number }> = {};
+  for (const invoice of invoices) {
+    const order = state.orders.find((item) => item.id === invoice.orderId);
+    if (!order) continue;
+    const summary = byCurrency[order.currency] ??= { invoiceCount: 0, totalInvoicedMinor: 0, totalPaidMinor: 0, outstandingMinor: 0, overdueMinor: 0, notDueMinor: 0 };
     const balance = getSupplierInvoiceBalance(state, invoice.id) ?? 0;
     const paid = invoice.invoicedTotalMinor - balance;
+    summary.invoiceCount += 1;
     summary.totalInvoicedMinor += invoice.invoicedTotalMinor;
     summary.totalPaidMinor += paid;
     summary.outstandingMinor += balance;
     if (balance > 0 && validAsOfDate && invoice.dueDate && invoice.dueDate < asOfDate) summary.overdueMinor += balance;
     else summary.notDueMinor += balance;
-    return summary;
-  }, { invoiceCount: invoices.length, totalInvoicedMinor: 0, totalPaidMinor: 0, outstandingMinor: 0, overdueMinor: 0, notDueMinor: 0 });
+  }
+  return { invoiceCount: invoices.length, byCurrency };
 }
