@@ -98,10 +98,18 @@ export function moveCandidateStage(state: HrDevelopmentState, id: string, nextSt
   const item = state.candidates.find((row) => row.id === id);
   if (!item) return "not_found";
   if (item.consentWithdrawnAt && nextStage !== "withdrawn") return "consent_required";
+  // Consent withdrawal and employee conversion have dedicated, auditable workflows.
+  if (nextStage === "withdrawn") return "invalid_transition";
   if (!candidateTransitions[item.stage].includes(nextStage) || !nonblank(actorId, reason) || !validTime(at)) return "invalid_transition";
+  if (nextStage === "offer") {
+    const unfinishedInterview = state.interviews.some((row) => row.candidateId === id && row.status !== "completed");
+    const pendingReference = state.referenceChecks.some((row) => row.candidateId === id && row.status === "requested");
+    if (unfinishedInterview || pendingReference) return "invalid_transition";
+  }
   if (nextStage === "hired") {
     const offer = state.offers.find((row) => row.candidateId === id && row.status === "accepted");
     if (!offer) return "offer_not_accepted";
+    if (!state.preboarding.some((row) => row.candidateId === id && row.status === "ready_for_conversion")) return "preboarding_invalid";
   }
   const history = [...item.history, { stage: nextStage, actorId, at, reason }];
   return audit({ ...state, candidates: state.candidates.map((row) => row.id === id ? { ...row, stage: nextStage, history } : row) }, { id: "AUD-" + id + "-STAGE-" + history.length, actorId, action: "candidate_stage_changed", recordId: id, occurredAt: at, reason });
