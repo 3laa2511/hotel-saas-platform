@@ -6,8 +6,11 @@ export interface ProcurementRequisition { id: string; propertyId: string; depart
 export interface ProcurementQuote { supplierId: string; unitCostMinor: number; deliveryDays: number; validUntil: string; conditions: string; }
 export interface ProcurementRfq { id: string; requisitionId: string; quotes: ProcurementQuote[]; selectedSupplierId?: string; }
 export interface ProcurementOrder { id: string; requisitionId: string; supplierId: string; orderedQuantity: number; receivedQuantity: number; unitCostMinor: number; currency: string; status: "ordered" | "partially_received" | "received" | "cancelled"; }
-export interface ProcurementInvoice { id: string; orderId: string; supplierReference: string; invoicedQuantity: number; invoicedTotalMinor: number; status: "pending_match" | "matched" | "discrepancy"; }
-export interface ProcurementState { suppliers: ProcurementSupplier[]; requisitions: ProcurementRequisition[]; rfqs: ProcurementRfq[]; orders: ProcurementOrder[]; invoices: ProcurementInvoice[]; }
+export interface ProcurementInvoice { id: string; orderId: string; supplierReference: string; invoicedQuantity: number; invoicedTotalMinor: number; status: "pending_match" | "matched" | "discrepancy" | "approved" | "partially_paid" | "paid"; dueDate?: string; approvedBy?: string; approvedAt?: string; }
+export type SupplierPaymentMethod = "cash" | "bank_transfer" | "card_pos" | "instapay_wallet";
+export type SupplierPaymentStatus = "pending_confirmation" | "confirmed" | "rejected";
+export interface SupplierPaymentPreview { id: string; invoiceId: string; amountMinor: number; method: SupplierPaymentMethod; reference: string; status: SupplierPaymentStatus; createdBy: string; createdAt: string; confirmedBy?: string; confirmedAt?: string; rejectedBy?: string; rejectedAt?: string; rejectionReason?: string; }
+export interface ProcurementState { suppliers: ProcurementSupplier[]; requisitions: ProcurementRequisition[]; rfqs: ProcurementRfq[]; orders: ProcurementOrder[]; invoices: ProcurementInvoice[]; payments: SupplierPaymentPreview[]; }
 
 export function createProcurementPreview(propertyId: string): ProcurementState {
   return {
@@ -18,7 +21,7 @@ export function createProcurementPreview(propertyId: string): ProcurementState {
     requisitions: [
       { id: "PR-1001", propertyId, department: "Housekeeping", requesterId: "EMP-REQ-01", lines: [{ description: "منظف متعدد الاستخدام", quantity: 12, unit: "عبوة", estimatedUnitCostMinor: 1800 }], requiredBy: "2026-12-15", deliveryLocation: "المخزن الرئيسي", justification: "إعادة توازن مخزون التشغيل", status: "pending_approval" },
     ],
-    rfqs: [], orders: [], invoices: [],
+    rfqs: [], orders: [], invoices: [], payments: [],
   };
 }
 export type ProcurementError =
@@ -27,7 +30,7 @@ export type ProcurementError =
   | "quote_required" | "quote_invalid" | "order_not_found" | "invalid_receipt"
   | "receipt_exceeds_order" | "invoice_not_found" | "actor_required" | "invalid_date"
   | "quote_expired" | "duplicate_quote_supplier" | "duplicate_invoice_reference"
-  | "multi_line_quote_unsupported" | "amount_out_of_range";
+  | "multi_line_quote_unsupported" | "amount_out_of_range" | "invoice_not_matched" | "invoice_already_approved" | "invoice_due_date_invalid" | "invoice_not_approved" | "payment_amount_invalid" | "payment_exceeds_balance" | "payment_reference_required" | "duplicate_payment_reference" | "payment_not_found" | "payment_not_pending" | "payment_reason_required" | "payment_timestamp_invalid";
 export type ProcurementResult<T> = { ok: true; state: ProcurementState; value: T } | { ok: false; error: ProcurementError };
 const fail = <T,>(error: ProcurementError): ProcurementResult<T> => ({ ok: false, error });
 const validDate = (value: string) => {
@@ -169,4 +172,108 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
   const status = input.invoicedQuantity === order.receivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
   const value: ProcurementInvoice = { id: nextId("INV-", state.invoices.map((item) => item.id), 1001), orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
   return { ok: true, state: { ...state, invoices: [value, ...state.invoices] }, value };
+}
+
+function confirmedSupplierPayments(state: ProcurementState, invoiceId: string): number {
+  return state.payments.filter((payment) => payment.invoiceId === invoiceId && payment.status === "confirmed")
+    .reduce((total, payment) => total + payment.amountMinor, 0);
+}
+
+/** A matched supplier invoice needs independent finance approval before it becomes payable. */
+export function approveProcurementInvoice(state: ProcurementState, input: {
+  invoiceId: string; actorId: string; dueDate: string; approvedAt: string;
+}): ProcurementResult<ProcurementInvoice> {
+  const invoice = state.invoices.find((item) => item.id === input.invoiceId);
+  if (!invoice) return fail("invoice_not_found");
+  if (invoice.status !== "matched") return fail(invoice.status === "approved" || invoice.status === "partially_paid" || invoice.status === "paid" ? "invoice_already_approved" : "invoice_not_matched");
+  if (!input.actorId.trim()) return fail("actor_required");
+  if (!validDate(input.dueDate)) return fail("invoice_due_date_invalid");
+  if (!Number.isFinite(Date.parse(input.approvedAt))) return fail("payment_timestamp_invalid");
+  const order = state.orders.find((item) => item.id === invoice.orderId);
+  const requisition = order && state.requisitions.find((item) => item.id === order.requisitionId);
+  if (!order || !requisition) return fail("order_not_found");
+  if (input.actorId.trim() === requisition.requesterId) return fail("self_approval");
+  const value: ProcurementInvoice = { ...invoice, status: "approved", dueDate: input.dueDate, approvedBy: input.actorId.trim(), approvedAt: input.approvedAt };
+  return { ok: true, state: { ...state, invoices: state.invoices.map((item) => item.id === value.id ? value : item) }, value };
+}
+
+/** Payment initiation records an instruction only; it does not execute or confirm an external transfer. */
+export function createSupplierPaymentDraft(state: ProcurementState, input: {
+  invoiceId: string; amountMinor: number; method: SupplierPaymentMethod; reference: string;
+  createdBy: string; createdAt: string;
+}): ProcurementResult<SupplierPaymentPreview> {
+  const invoice = state.invoices.find((item) => item.id === input.invoiceId);
+  if (!invoice) return fail("invoice_not_found");
+  if (invoice.status !== "approved" && invoice.status !== "partially_paid") return fail("invoice_not_approved");
+  if (!input.createdBy.trim()) return fail("actor_required");
+  if (!Number.isFinite(Date.parse(input.createdAt))) return fail("payment_timestamp_invalid");
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) return fail("payment_amount_invalid");
+  if (!["cash", "bank_transfer", "card_pos", "instapay_wallet"].includes(input.method)) return fail("payment_amount_invalid");
+  const reference = input.reference.trim();
+  if (input.method !== "cash" && !reference) return fail("payment_reference_required");
+  const order = state.orders.find((item) => item.id === invoice.orderId);
+  if (!order) return fail("order_not_found");
+  const duplicateReference = reference && state.payments.some((payment) => payment.reference.toLocaleLowerCase() === reference.toLocaleLowerCase()
+    && state.invoices.find((candidate) => candidate.id === payment.invoiceId)
+    && state.orders.find((candidate) => candidate.id === state.invoices.find((candidate) => candidate.id === payment.invoiceId)!.orderId)?.supplierId === order.supplierId);
+  if (duplicateReference) return fail("duplicate_payment_reference");
+  const alreadyPaid = confirmedSupplierPayments(state, invoice.id);
+  if (!Number.isSafeInteger(alreadyPaid) || !Number.isSafeInteger(alreadyPaid + input.amountMinor)) return fail("amount_out_of_range");
+  if (alreadyPaid + input.amountMinor > invoice.invoicedTotalMinor) return fail("payment_exceeds_balance");
+  const value: SupplierPaymentPreview = {
+    id: nextId("SPAY-", state.payments.map((item) => item.id), 1001),
+    invoiceId: invoice.id, amountMinor: input.amountMinor, method: input.method, reference,
+    status: "pending_confirmation", createdBy: input.createdBy.trim(), createdAt: input.createdAt,
+  };
+  return { ok: true, state: { ...state, payments: [value, ...state.payments] }, value };
+}
+
+/** Independent confirmation/rejection records evidence; only confirmed amounts reduce the payable balance. */
+export function reviewSupplierPayment(state: ProcurementState, input: {
+  paymentId: string; actorId: string; decision: "confirm" | "reject"; reason?: string; reviewedAt: string;
+}): ProcurementResult<SupplierPaymentPreview> {
+  const payment = state.payments.find((item) => item.id === input.paymentId);
+  if (!payment) return fail("payment_not_found");
+  if (payment.status !== "pending_confirmation") return fail("payment_not_pending");
+  if (!input.actorId.trim()) return fail("actor_required");
+  if (input.actorId.trim() === payment.createdBy) return fail("self_approval");
+  if (!Number.isFinite(Date.parse(input.reviewedAt))) return fail("payment_timestamp_invalid");
+  if (input.decision === "reject" && !input.reason?.trim()) return fail("payment_reason_required");
+  const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
+  if (!invoice) return fail("invoice_not_found");
+  if (input.decision === "confirm") {
+    const alreadyPaid = confirmedSupplierPayments(state, invoice.id);
+    if (!Number.isSafeInteger(alreadyPaid + payment.amountMinor) || alreadyPaid + payment.amountMinor > invoice.invoicedTotalMinor) return fail("payment_exceeds_balance");
+  }
+  const value: SupplierPaymentPreview = input.decision === "confirm"
+    ? { ...payment, status: "confirmed", confirmedBy: input.actorId.trim(), confirmedAt: input.reviewedAt }
+    : { ...payment, status: "rejected", rejectedBy: input.actorId.trim(), rejectedAt: input.reviewedAt, rejectionReason: input.reason!.trim() };
+  let invoices = state.invoices;
+  if (input.decision === "confirm") {
+    const paid = confirmedSupplierPayments(state, invoice.id) + payment.amountMinor;
+    const status = paid === invoice.invoicedTotalMinor ? "paid" as const : "partially_paid" as const;
+    invoices = state.invoices.map((item) => item.id === invoice.id ? { ...item, status } : item);
+  }
+  return { ok: true, state: { ...state, payments: state.payments.map((item) => item.id === value.id ? value : item), invoices }, value };
+}
+
+export function getSupplierInvoiceBalance(state: ProcurementState, invoiceId: string): number | null {
+  const invoice = state.invoices.find((item) => item.id === invoiceId);
+  if (!invoice) return null;
+  return invoice.invoicedTotalMinor - confirmedSupplierPayments(state, invoiceId);
+}
+
+export function getSupplierPayablesSummary(state: ProcurementState, asOfDate: string) {
+  const validAsOfDate = validDate(asOfDate);
+  const invoices = state.invoices.filter((invoice) => ["approved", "partially_paid", "paid"].includes(invoice.status));
+  return invoices.reduce((summary, invoice) => {
+    const balance = getSupplierInvoiceBalance(state, invoice.id) ?? 0;
+    const paid = invoice.invoicedTotalMinor - balance;
+    summary.totalInvoicedMinor += invoice.invoicedTotalMinor;
+    summary.totalPaidMinor += paid;
+    summary.outstandingMinor += balance;
+    if (balance > 0 && validAsOfDate && invoice.dueDate && invoice.dueDate < asOfDate) summary.overdueMinor += balance;
+    else summary.notDueMinor += balance;
+    return summary;
+  }, { invoiceCount: invoices.length, totalInvoicedMinor: 0, totalPaidMinor: 0, outstandingMinor: 0, overdueMinor: 0, notDueMinor: 0 });
 }
