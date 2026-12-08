@@ -10,7 +10,8 @@ export interface ProcurementInvoice { id: string; orderId: string; supplierRefer
 export type SupplierPaymentMethod = "cash" | "bank_transfer" | "card_pos" | "instapay_wallet";
 export type SupplierPaymentStatus = "pending_confirmation" | "confirmed" | "rejected";
 export interface SupplierPaymentPreview { id: string; invoiceId: string; amountMinor: number; method: SupplierPaymentMethod; reference: string; status: SupplierPaymentStatus; createdBy: string; createdAt: string; confirmedBy?: string; confirmedAt?: string; rejectedBy?: string; rejectedAt?: string; rejectionReason?: string; }
-export interface ProcurementState { suppliers: ProcurementSupplier[]; requisitions: ProcurementRequisition[]; rfqs: ProcurementRfq[]; orders: ProcurementOrder[]; invoices: ProcurementInvoice[]; payments: SupplierPaymentPreview[]; }
+export interface SupplierCreditNotePreview { id: string; invoiceId: string; reference: string; amountMinor: number; reason: string; status: "pending_review" | "approved" | "rejected"; createdBy: string; createdAt: string; approvedBy?: string; approvedAt?: string; rejectedBy?: string; rejectedAt?: string; rejectionReason?: string; }
+export interface ProcurementState { suppliers: ProcurementSupplier[]; requisitions: ProcurementRequisition[]; rfqs: ProcurementRfq[]; orders: ProcurementOrder[]; invoices: ProcurementInvoice[]; payments: SupplierPaymentPreview[]; creditNotes: SupplierCreditNotePreview[]; }
 
 export function createProcurementPreview(propertyId: string): ProcurementState {
   return {
@@ -21,7 +22,7 @@ export function createProcurementPreview(propertyId: string): ProcurementState {
     requisitions: [
       { id: "PR-1001", propertyId, department: "Housekeeping", requesterId: "EMP-REQ-01", lines: [{ description: "منظف متعدد الاستخدام", quantity: 12, unit: "عبوة", estimatedUnitCostMinor: 1800 }], requiredBy: "2026-12-15", deliveryLocation: "المخزن الرئيسي", justification: "إعادة توازن مخزون التشغيل", status: "pending_approval" },
     ],
-    rfqs: [], orders: [], invoices: [], payments: [],
+    rfqs: [], orders: [], invoices: [], payments: [], creditNotes: [],
   };
 }
 export type ProcurementError =
@@ -30,7 +31,7 @@ export type ProcurementError =
   | "quote_required" | "quote_invalid" | "order_not_found" | "invalid_receipt"
   | "receipt_exceeds_order" | "invoice_not_found" | "actor_required" | "invalid_date"
   | "quote_expired" | "duplicate_quote_supplier" | "duplicate_invoice_reference"
-  | "multi_line_quote_unsupported" | "amount_out_of_range" | "invoice_not_matched" | "invoice_already_approved" | "invoice_due_date_invalid" | "invoice_not_approved" | "payment_amount_invalid" | "payment_exceeds_balance" | "payment_reference_required" | "duplicate_payment_reference" | "payment_not_found" | "payment_not_pending" | "payment_reason_required" | "payment_timestamp_invalid" | "invoice_exceeds_received_quantity";
+  | "multi_line_quote_unsupported" | "amount_out_of_range" | "invoice_not_matched" | "invoice_already_approved" | "invoice_due_date_invalid" | "invoice_not_approved" | "payment_amount_invalid" | "payment_exceeds_balance" | "payment_reference_required" | "duplicate_payment_reference" | "payment_not_found" | "payment_not_pending" | "payment_reason_required" | "payment_timestamp_invalid" | "invoice_exceeds_received_quantity" | "credit_note_amount_invalid" | "credit_note_reference_required" | "duplicate_credit_note_reference" | "credit_note_reason_required" | "credit_note_not_found" | "credit_note_not_pending" | "credit_note_exceeds_balance";
 export type ProcurementResult<T> = { ok: true; state: ProcurementState; value: T } | { ok: false; error: ProcurementError };
 const fail = <T,>(error: ProcurementError): ProcurementResult<T> => ({ ok: false, error });
 const validDate = (value: string) => {
@@ -182,6 +183,19 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
 function confirmedSupplierPayments(state: ProcurementState, invoiceId: string): number {
   return state.payments.filter((payment) => payment.invoiceId === invoiceId && payment.status === "confirmed")
     .reduce((total, payment) => total + payment.amountMinor, 0);
+}
+function approvedSupplierCredits(state: ProcurementState, invoiceId: string): number {
+  return state.creditNotes.filter((credit) => credit.invoiceId === invoiceId && credit.status === "approved")
+    .reduce((total, credit) => total + credit.amountMinor, 0);
+}
+function committedSupplierAmounts(state: ProcurementState, invoiceId: string): number {
+  const payments = state.payments.filter((payment) => payment.invoiceId === invoiceId
+    && (payment.status === "confirmed" || payment.status === "pending_confirmation"))
+    .reduce((total, payment) => total + payment.amountMinor, 0);
+  const credits = state.creditNotes.filter((credit) => credit.invoiceId === invoiceId
+    && (credit.status === "approved" || credit.status === "pending_review"))
+    .reduce((total, credit) => total + credit.amountMinor, 0);
+  return payments + credits;
 }
 
 /** A matched supplier invoice needs independent finance approval before it becomes payable. */
