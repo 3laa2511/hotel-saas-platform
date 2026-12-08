@@ -251,7 +251,7 @@ describe("supplier accounts payable lifecycle", () => {
     const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-07", approvedAt: "2026-12-08T10:00:00.000Z" });
     if (!approved.ok) throw new Error("Invoice approval failed");
     const summary = getSupplierPayablesSummary(approved.state, "2026-12-08");
-    expect(summary).toMatchObject({ invoiceCount: 1, totalInvoicedMinor: 12000, totalPaidMinor: 0, outstandingMinor: 12000, overdueMinor: 12000, notDueMinor: 0 });
+    expect(summary).toMatchObject({ invoiceCount: 1, byCurrency: { SAR: { invoiceCount: 1, totalInvoicedMinor: 12000, totalPaidMinor: 0, outstandingMinor: 12000, overdueMinor: 12000, notDueMinor: 0 } } });
   });
 
   it("prevents duplicate payment references for the same supplier", () => {
