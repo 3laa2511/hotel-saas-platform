@@ -112,7 +112,7 @@ describe("procurement preview workflows", () => {
     if (!order.ok) throw new Error("PO failed");
     const received = receiveProcurementOrder(order.state, { orderId: order.value.id, quantity: 10 });
     if (!received.ok) throw new Error("Receipt failed");
-    expect(recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "INV-100", invoicedQuantity: 9, invoicedTotalMinor: 10800 })).toMatchObject({ ok: true, value: { status: "discrepancy" } });
+    expect(recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "INV-100", invoicedQuantity: 9, invoicedTotalMinor: 11000 })).toMatchObject({ ok: true, value: { status: "discrepancy" } });
     expect(recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "INV-101", invoicedQuantity: 10, invoicedTotalMinor: 12000 })).toMatchObject({ ok: true, value: { status: "matched" } });
   });
 });
