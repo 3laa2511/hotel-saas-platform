@@ -297,7 +297,7 @@ describe("supplier accounts payable lifecycle", () => {
     if (reviewed.ok) {
       expect(getSupplierInvoiceBalance(reviewed.state, setup.invoiceId)).toBe(9000);
       expect(reviewed.state.invoices.find((item) => item.id === setup.invoiceId)?.status).toBe("partially_paid");
-      expect(getSupplierPayablesSummary(reviewed.state, "2026-12-08").byCurrency.SAR?.totalCreditsMinor).toBe(3000);
+      expect(getSupplierPayablesSummary(reviewed.state, "2026-12-08").byCurrency["SAR"]?.totalCreditsMinor).toBe(3000);
     }
   });
 
