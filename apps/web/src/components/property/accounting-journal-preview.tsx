@@ -4,7 +4,7 @@ import { Plus, Scale, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildJournalEntryDraft, buildJournalReversalDraft, postJournalEntry, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
+import { buildJournalEntryDraft, buildJournalReversalDraft, postJournalEntry, createChartAccountPreview, isChartAccountPostingEligible, type ChartAccountPreview, type ChartAccountType, type ChartAccountScope, type ChartAccountError, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
 import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 
@@ -27,6 +27,15 @@ export function AccountingJournalPreview(props: {
   const [approverId, setApproverId] = useState("");
   const [reversalReason, setReversalReason] = useState("");
   const [reversalDate, setReversalDate] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
+  const [accounts, setAccounts] = useState<ChartAccountPreview[]>([]);
+  const [accountCode, setAccountCode] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [accountType, setAccountType] = useState<ChartAccountType>("asset");
+  const [accountScope, setAccountScope] = useState<ChartAccountScope>("property");
+  const [accountParentId, setAccountParentId] = useState("");
+  const [accountActiveFrom, setAccountActiveFrom] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
+  const [accountActiveTo, setAccountActiveTo] = useState("");
+  const [accountPostingAllowed, setAccountPostingAllowed] = useState(true);
   const [lines, setLines] = useState<DraftLineInput[]>([makeLine("L1"), makeLine("L2")]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [message, setMessage] = useState("");
@@ -41,6 +50,8 @@ export function AccountingJournalPreview(props: {
   const debitTotal = parsedLines.reduce((sum, item) => sum + (item.debit ?? 0), 0);
   const creditTotal = parsedLines.reduce((sum, item) => sum + (item.credit ?? 0), 0);
   const money = (value: number) => formatMinorUnits(value, props.currency, props.locale);
+  const postingAccounts = accounts.filter((account) => isChartAccountPostingEligible(account, entryDate, props.propertyId));
+  const accountParents = accounts.filter((account) => account.status === "active" && account.type === accountType && (account.scope === "company" || (account.scope === "property" && account.propertyId === props.propertyId)) && (accountScope === "property" || account.scope === "company"));
   const updateLine = (id: string, patch: Partial<DraftLineInput>) => setLines((items) => items.map((line) => line.id === id ? { ...line, ...patch } : line));
   const errorText: Record<JournalDraftError, string> = {
     property_required: ar ? "الفندق غير محدد." : "Property is missing.",
@@ -69,6 +80,11 @@ export function AccountingJournalPreview(props: {
       setMessageIsError(true);
       return;
     }
+    if (parsedLines.some(({ line }) => !postingAccounts.some((account) => account.id === line.accountId))) {
+      setMessage(ar ? "اختر حسابًا نشطًا قابلًا للترحيل ضمن نطاق الفندق وتاريخ القيد." : "Select an active posting account within this property's scope and the journal date.");
+      setMessageIsError(true);
+      return;
+    }
     const id = "JE-PREVIEW-" + String(entries.length + 1).padStart(4, "0");
     const journalLines: JournalLineDraft[] = parsedLines.map(({ line, debit, credit }) => ({
       id: line.id, accountId: line.accountId, memo: line.memo,
@@ -91,6 +107,42 @@ export function AccountingJournalPreview(props: {
     setLines([makeLine("L1"), makeLine("L2")]);
     setPeriodOpenConfirmed(false);
     setMessage(ar ? "تم إنشاء مسودة قيد متوازنة في المعاينة المحلية فقط؛ لم يتم ترحيلها." : "A balanced journal draft was created in local preview only; it was not posted.");
+  };
+
+  const chartAccountErrors: Record<ChartAccountError, string> = {
+    account_id_required: ar ? "معرّف الحساب مفقود أو مكرر." : "Account ID is missing or duplicated.",
+    account_code_required: ar ? "كود الحساب مطلوب." : "Account code is required.",
+    account_name_required: ar ? "اسم الحساب مطلوب." : "Account name is required.",
+    account_type_invalid: ar ? "نوع الحساب غير صالح." : "Account type is invalid.",
+    account_scope_invalid: ar ? "نطاق الحساب غير صالح." : "Account scope is invalid.",
+    account_property_required: ar ? "حدد الفندق للحساب ذي النطاق العقاري." : "A property is required for a property-scoped account.",
+    account_company_scope_invalid: ar ? "الحساب المركزي لا يرتبط بفندق." : "A company account cannot be linked to a property.",
+    account_code_duplicate: ar ? "كود الحساب مستخدم بالفعل في النطاق نفسه." : "This account code already exists in the same scope.",
+    account_date_invalid: ar ? "تاريخ سريان الحساب غير صالح." : "Account effective date is invalid.",
+    account_period_invalid: ar ? "تاريخ نهاية الحساب يسبق تاريخ بدايته." : "Account end date precedes its start date.",
+    account_parent_not_found: ar ? "الحساب الأب غير موجود." : "Parent account was not found.",
+    account_parent_type_mismatch: ar ? "نوع الحساب الفرعي يجب أن يطابق نوع الحساب الأب." : "Child and parent account types must match.",
+    account_parent_scope_mismatch: ar ? "نطاق الحساب الفرعي لا يتوافق مع نطاق الحساب الأب." : "Child account scope is incompatible with its parent.",
+    account_parent_period_mismatch: ar ? "فترة الحساب الفرعي تتجاوز فترة الحساب الأب." : "Child account dates exceed the parent account's effective period.",
+    account_parent_must_not_post: ar ? "الحساب الذي له حساب أب لا يمكنه استقبال الترحيل." : "A child account cannot itself be a posting parent.",
+    account_parent_has_postings: ar ? "الحساب الأب مستخدم في قيود موجودة؛ لا يمكن تحويله إلى حساب تجميعي." : "The parent account already appears in journal entries and cannot become a header account.",
+    account_parent_inactive: ar ? "لا يمكن اختيار حساب أب غير نشط." : "An inactive account cannot be used as a parent.",
+  };
+  const createAccount = () => {
+    const id = "ACC-PREVIEW-" + String(accounts.length + 1).padStart(4, "0");
+    const account: ChartAccountPreview = {
+      id, code: accountCode, name: accountName, type: accountType, scope: accountScope,
+      ...(accountScope === "property" ? { propertyId: props.propertyId } : {}),
+      ...(accountParentId ? { parentId: accountParentId } : {}),
+      activeFrom: accountActiveFrom, ...(accountActiveTo ? { activeTo: accountActiveTo } : {}),
+      status: "active", postingAllowed: accountParentId ? false : accountPostingAllowed,
+    };
+    const result = createChartAccountPreview({ account, existing: accounts, existingEntries: entries });
+    if (typeof result === "string") { setMessage(chartAccountErrors[result]); setMessageIsError(true); return; }
+    setAccounts((items) => [...items.map((item) => item.id === accountParentId ? { ...item, postingAllowed: false } : item), result]);
+    setAccountCode(""); setAccountName(""); setAccountParentId(""); setAccountActiveTo(""); setAccountPostingAllowed(true);
+    setMessage(ar ? "تمت إضافة الحساب إلى دليل المعاينة المحلي." : "Account added to the local preview chart.");
+    setMessageIsError(false);
   };
 
   const postDraft = (entry: JournalEntry) => {
@@ -131,9 +183,24 @@ export function AccountingJournalPreview(props: {
       <Field label={ar ? "وصف القيد" : "Journal description"}><Input value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
       <Field label={ar ? "مرجع المصدر الفريد" : "Unique source reference"}><Input value={sourceReference} onChange={(event) => setSourceReference(event.target.value)} placeholder="e.g. folio-payment:PAY-001" /></Field>
     </div>
+    <section className="space-y-3 rounded-lg border p-3">
+      <div><h3 className="text-sm font-semibold">{ar ? "دليل الحسابات" : "Chart of accounts"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "أنشئ حسابات مركزية أو امتدادات خاصة بالفندق، وحدد الحسابات التجميعية والقابلة للترحيل." : "Create company accounts or property extensions and distinguish header accounts from posting accounts."}</p></div>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <Field label={ar ? "كود الحساب" : "Account code"}><Input value={accountCode} onChange={(event) => setAccountCode(event.target.value)} /></Field>
+        <Field label={ar ? "اسم الحساب" : "Account name"}><Input value={accountName} onChange={(event) => setAccountName(event.target.value)} /></Field>
+        <Field label={ar ? "نوع الحساب" : "Account type"}><select value={accountType} onChange={(event) => { setAccountType(event.target.value as ChartAccountType); setAccountParentId(""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="asset">{ar ? "أصول" : "Asset"}</option><option value="liability">{ar ? "التزامات" : "Liability"}</option><option value="equity">{ar ? "حقوق ملكية" : "Equity"}</option><option value="revenue">{ar ? "إيرادات" : "Revenue"}</option><option value="expense">{ar ? "مصروفات" : "Expense"}</option></select></Field>
+        <Field label={ar ? "النطاق" : "Scope"}><select value={accountScope} onChange={(event) => { setAccountScope(event.target.value as ChartAccountScope); setAccountParentId(""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="company">{ar ? "مركزي للشركة" : "Company-wide"}</option><option value="property">{ar ? "خاص بهذا الفندق" : "This property"}</option></select></Field>
+        <Field label={ar ? "الحساب الأب (اختياري)" : "Parent account (optional)"}><select value={accountParentId} onChange={(event) => { setAccountParentId(event.target.value); if (event.target.value) setAccountPostingAllowed(false); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "حساب رئيسي" : "Root account"}</option>{accountParents.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
+        <Field label={ar ? "ساري من" : "Active from"}><Input type="date" value={accountActiveFrom} onChange={(event) => setAccountActiveFrom(event.target.value)} /></Field>
+        <Field label={ar ? "ساري حتى (اختياري)" : "Active until (optional)"}><Input type="date" value={accountActiveTo} onChange={(event) => setAccountActiveTo(event.target.value)} /></Field>
+        <label className="flex items-center gap-2 self-end pb-2 text-xs"><input type="checkbox" checked={accountPostingAllowed && !accountParentId} disabled={Boolean(accountParentId)} onChange={(event) => setAccountPostingAllowed(event.target.checked)} /><span>{ar ? "يسمح بالترحيل" : "Allow posting"}</span></label>
+      </div>
+      <Button size="sm" variant="outline" disabled={!accountCode.trim() || !accountName.trim() || !accountActiveFrom} onClick={createAccount}>{ar ? "إضافة حساب" : "Add account"}</Button>
+      {accounts.length > 0 ? <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[620px] text-xs"><thead className="bg-muted/40"><tr>{[ar ? "الكود" : "Code", ar ? "الحساب" : "Account", ar ? "النوع" : "Type", ar ? "النطاق" : "Scope", ar ? "الحالة" : "Posting"].map((label) => <th key={label} className="px-3 py-2 text-start">{label}</th>)}</tr></thead><tbody>{accounts.map((account) => <tr key={account.id} className="border-t"><td className="px-3 py-2 font-medium">{account.code}</td><td className="px-3 py-2">{account.name}</td><td className="px-3 py-2">{account.type}</td><td className="px-3 py-2">{account.scope === "company" ? (ar ? "الشركة" : "Company") : (ar ? "الفندق" : "Property")}</td><td className="px-3 py-2">{account.postingAllowed ? (ar ? "قابل للترحيل" : "Posting") : (ar ? "تجميعي" : "Header")}</td></tr>)}</tbody></table></div> : <p className="text-xs text-muted-foreground">{ar ? "ابدأ بإضافة حسابات؛ لا يمكن إنشاء قيد باستخدام معرف حساب حر غير موجود في الدليل." : "Add accounts first. Journals cannot use free-text account identifiers that are absent from the chart."}</p>}
+    </section>
     <div className="space-y-2">
       {lines.map((line, index) => <div key={line.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-        <Field label={(ar ? "الحساب " : "Account ") + (index + 1)}><Input value={line.accountId} onChange={(event) => updateLine(line.id, { accountId: event.target.value })} placeholder={ar ? "معرف الحساب" : "Account ID"} /></Field>
+        <Field label={(ar ? "الحساب " : "Account ") + (index + 1)}><select value={line.accountId} onChange={(event) => updateLine(line.id, { accountId: event.target.value })} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "اختر حسابًا قابلًا للترحيل" : "Select posting account"}</option>{postingAccounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
         <Field label={ar ? "البيان" : "Memo"}><Input value={line.memo} onChange={(event) => updateLine(line.id, { memo: event.target.value })} /></Field>
         <Field label={ar ? "مدين (" + props.currency + ")" : "Debit (" + props.currency + ")"}><Input inputMode="decimal" value={line.debit} onChange={(event) => updateLine(line.id, { debit: event.target.value, credit: "" })} placeholder="0.00" /></Field>
         <Field label={ar ? "دائن (" + props.currency + ")" : "Credit (" + props.currency + ")"}><Input inputMode="decimal" value={line.credit} onChange={(event) => updateLine(line.id, { credit: event.target.value, debit: "" })} placeholder="0.00" /></Field>
