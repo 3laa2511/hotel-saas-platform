@@ -79,3 +79,33 @@ describe("double-entry journal preview", () => {
     expect(buildJournalReversalDraft({ original: draft, id: "JE-REV-002", createdBy: "FIN-3", createdAt: "2026-12-06T12:00:00.000Z", reason: "Bad draft", reversalDate: "2026-12-07", periodOpen: true })).toBe("original_not_posted");
   });
 });
+
+describe("scoped chart of accounts preview", () => {
+  const account = (overrides: Partial<import("@/services/accounting-ledger").ChartAccountPreview> = {}) => ({ id: "ACC-1000", code: "1000", name: "Cash and bank", type: "asset" as const, scope: "company" as const, activeFrom: "2026-01-01", status: "active" as const, postingAllowed: true, ...overrides });
+  it("creates company and property accounts with scope-aware unique codes", async () => {
+    const { createChartAccountPreview } = await import("@/services/accounting-ledger");
+    const company = createChartAccountPreview({ account: account(), existing: [] });
+    expect(company).toMatchObject({ code: "1000", scope: "company" });
+    const property = createChartAccountPreview({ account: account({ id: "ACC-2000", code: "2000", scope: "property", propertyId: "P-1" }), existing: company && typeof company !== "string" ? [company] : [] });
+    expect(property).toMatchObject({ scope: "property", propertyId: "P-1" });
+    expect(createChartAccountPreview({ account: account({ id: "ACC-1001", code: "1000" }), existing: company && typeof company !== "string" ? [company] : [] })).toBe("account_code_duplicate");
+  });
+  it("validates account dates, property scope and parent account consistency", async () => {
+    const { createChartAccountPreview } = await import("@/services/accounting-ledger");
+    const parent = account({ postingAllowed: false });
+    expect(createChartAccountPreview({ account: account({ activeTo: "2025-12-31" }), existing: [] })).toBe("account_period_invalid");
+    expect(createChartAccountPreview({ account: account({ scope: "property" }), existing: [] })).toBe("account_property_required");
+    expect(createChartAccountPreview({ account: account({ parentId: "MISSING", postingAllowed: false }), existing: [] })).toBe("account_parent_not_found");
+    expect(createChartAccountPreview({ account: account({ id: "ACC-CHILD", code: "1001", parentId: parent.id, postingAllowed: false, type: "revenue" }), existing: [parent] })).toBe("account_parent_type_mismatch");
+    expect(createChartAccountPreview({ account: account({ id: "ACC-CHILD", code: "1001", parentId: parent.id, postingAllowed: false }), existing: [parent] })).toMatchObject({ parentId: parent.id, postingAllowed: false });
+  });
+  it("allows journal selection only for active, posting-enabled accounts in scope and date", async () => {
+    const { isChartAccountPostingEligible } = await import("@/services/accounting-ledger");
+    const baseAccount = account();
+    expect(isChartAccountPostingEligible(baseAccount, "2026-12-06", "P-1")).toBe(true);
+    expect(isChartAccountPostingEligible(account({ scope: "property", propertyId: "P-2" }), "2026-12-06", "P-1")).toBe(false);
+    expect(isChartAccountPostingEligible(account({ status: "inactive" }), "2026-12-06", "P-1")).toBe(false);
+    expect(isChartAccountPostingEligible(account({ postingAllowed: false }), "2026-12-06", "P-1")).toBe(false);
+    expect(isChartAccountPostingEligible(account({ activeFrom: "2027-01-01" }), "2026-12-06", "P-1")).toBe(false);
+  });
+});
