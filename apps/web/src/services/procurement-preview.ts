@@ -217,9 +217,11 @@ export function createSupplierPaymentDraft(state: ProcurementState, input: {
     && state.invoices.find((candidate) => candidate.id === payment.invoiceId)
     && state.orders.find((candidate) => candidate.id === state.invoices.find((candidate) => candidate.id === payment.invoiceId)!.orderId)?.supplierId === order.supplierId);
   if (duplicateReference) return fail("duplicate_payment_reference");
-  const alreadyPaid = confirmedSupplierPayments(state, invoice.id);
-  if (!Number.isSafeInteger(alreadyPaid) || !Number.isSafeInteger(alreadyPaid + input.amountMinor)) return fail("amount_out_of_range");
-  if (alreadyPaid + input.amountMinor > invoice.invoicedTotalMinor) return fail("payment_exceeds_balance");
+  const alreadyCommitted = state.payments.filter((payment) => payment.invoiceId === invoice.id
+    && (payment.status === "confirmed" || payment.status === "pending_confirmation"))
+    .reduce((total, payment) => total + payment.amountMinor, 0);
+  if (!Number.isSafeInteger(alreadyCommitted) || !Number.isSafeInteger(alreadyCommitted + input.amountMinor)) return fail("amount_out_of_range");
+  if (alreadyCommitted + input.amountMinor > invoice.invoicedTotalMinor) return fail("payment_exceeds_balance");
   const value: SupplierPaymentPreview = {
     id: nextId("SPAY-", state.payments.map((item) => item.id), 1001),
     invoiceId: invoice.id, amountMinor: input.amountMinor, method: input.method, reference,
