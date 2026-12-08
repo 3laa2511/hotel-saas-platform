@@ -4,7 +4,7 @@ import { Plus, Scale, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildJournalEntryDraft, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
+import { buildJournalEntryDraft, buildJournalReversalDraft, postJournalEntry, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
 import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 
@@ -24,6 +24,9 @@ export function AccountingJournalPreview(props: {
   const [description, setDescription] = useState("");
   const [sourceReference, setSourceReference] = useState("");
   const [periodOpenConfirmed, setPeriodOpenConfirmed] = useState(false);
+  const [approverId, setApproverId] = useState("");
+  const [reversalReason, setReversalReason] = useState("");
+  const [reversalDate, setReversalDate] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
   const [lines, setLines] = useState<DraftLineInput[]>([makeLine("L1"), makeLine("L2")]);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [message, setMessage] = useState("");
@@ -90,12 +93,37 @@ export function AccountingJournalPreview(props: {
     setMessage(ar ? "تم إنشاء مسودة قيد متوازنة في المعاينة المحلية فقط؛ لم يتم ترحيلها." : "A balanced journal draft was created in local preview only; it was not posted.");
   };
 
+  const postDraft = (entry: JournalEntry) => {
+    const result = postJournalEntry({ entry, periodOpen: periodOpenConfirmed, approverId, postedAt: new Date().toISOString() });
+    if (typeof result === "string") {
+      setMessage(result === "posting_timestamp_invalid" ? (ar ? "توقيت الترحيل غير صالح." : "Posting timestamp is invalid.") : (ar ? "يلزم تأكيد الفترة المفتوحة ومراجع مستقل مختلف عن منشئ القيد." : "An open period and an independent approver different from the creator are required."));
+      setMessageIsError(true);
+      return;
+    }
+    setEntries((items) => items.map((item) => item.id === entry.id ? result : item));
+    setMessage(ar ? "تم ترحيل القيد داخل المعاينة المحلية فقط؛ لا يوجد ترحيل دائم على الخادم." : "Entry posted in local preview only; no durable server-side posting occurred.");
+    setMessageIsError(false);
+  };
+
+  const createReversal = (entry: JournalEntry) => {
+    const result = buildJournalReversalDraft({ original: entry, id: "JE-PREVIEW-REV-" + String(entries.length + 1).padStart(4, "0"), createdBy: props.actorId, createdAt: new Date().toISOString(), reason: reversalReason, reversalDate, periodOpen: periodOpenConfirmed, existingEntries: entries });
+    if (typeof result === "string") {
+      setMessage(result === "original_not_posted" ? (ar ? "لا يمكن عكس قيد غير مُرحّل." : "Only a posted entry can be reversed.") : result === "reversal_reason_required" ? (ar ? "سبب العكس مطلوب." : "A reversal reason is required.") : errorText[result]);
+      setMessageIsError(true);
+      return;
+    }
+    setEntries((items) => [result, ...items]);
+    setReversalReason("");
+    setMessage(ar ? "تم إنشاء مسودة عكس مستقلة؛ القيد الأصلي لم يتغير." : "A separate reversal draft was created; the original entry remains unchanged.");
+    setMessageIsError(false);
+  };
+
   return <section className="space-y-4 rounded-xl border bg-card p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-sm font-semibold"><Scale className="size-4" />{ar ? "مسودة قيد محاسبي مزدوج" : "Double-entry journal draft"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تحقق من توازن المدين والدائن ومرجع المصدر قبل المراجعة المستقلة." : "Validate debit/credit balance and source idempotency before independent review."}</p></div>
       <Badge variant="outline">{ar ? "معاينة فقط" : "Preview only"}</Badge>
     </div>
-    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "دليل الحسابات، إقفال الفترات، صلاحية الاعتماد والترحيل الدائم غير متصلة بعد. أسماء الحسابات هنا معرفات يحددها المستخدم وليست دليل حسابات معتمدًا." : "The chart of accounts, accounting-period lock, approval authority and durable posting are not connected. Account identifiers are user-entered references, not an approved chart of accounts."}</div>
+    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "يمكن إنشاء المسودات وترحيلها وعكسها داخل المعاينة المحلية فقط. دليل الحسابات وقفل الفترات والصلاحيات والترحيل الدائم على الخادم غير متصلة؛ معرفات الحسابات يحددها المستخدم وليست دليل حسابات معتمدًا." : "Draft, posting and reversal actions run in local preview only. The chart of accounts, period lock, authorization and durable server ledger are not connected; account identifiers are user-entered, not an approved chart of accounts."}</div>
     {!props.actorId && <p role="status" className="rounded-lg border p-3 text-xs">{ar ? "اختر حساب موظف نشط من مساحة عملي قبل إنشاء قيد." : "Select an active employee identity in My Work before creating a journal draft."}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Field label={ar ? "تاريخ القيد" : "Entry date"}><Input type="date" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} /></Field>
@@ -120,7 +148,7 @@ export function AccountingJournalPreview(props: {
     </div>
     <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={periodOpenConfirmed} onChange={(event) => setPeriodOpenConfirmed(event.target.checked)} /><span>{ar ? "أؤكد أن الفترة المحاسبية مفتوحة — إقرار للمعاينة فقط وليس قفل فترة فعليًا." : "I confirm the accounting period is open — preview acknowledgement only, not an actual period lock."}</span></label>
     <div className="flex flex-wrap items-center gap-3"><Button onClick={createDraft} disabled={!props.actorId || !props.currency}>{ar ? "إنشاء مسودة متوازنة" : "Create balanced draft"}</Button>{message && <p role="status" className={"text-xs " + (messageIsError ? "text-destructive" : "text-muted-foreground")}>{message}</p>}</div>
-    {entries.length > 0 && <div className="space-y-2 border-t pt-3"><h3 className="text-xs font-semibold">{ar ? "مسودات القيود في الجلسة" : "Journal drafts in this session"}</h3>{entries.map((entry) => <article key={entry.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{entry.id} · {entry.description}</p><p className="mt-1 text-xs text-muted-foreground">{entry.entryDate} · {entry.sourceReference}</p></div><Badge variant="outline">{entry.status}</Badge></div><div className="mt-2 flex flex-wrap gap-4 text-xs"><span>{ar ? "مدين" : "Debit"}: {money(entry.debitTotalPiasters)}</span><span>{ar ? "دائن" : "Credit"}: {money(entry.creditTotalPiasters)}</span></div></article>)}</div>}
+    {entries.length > 0 && <div className="space-y-3 border-t pt-3"><h3 className="text-xs font-semibold">{ar ? "القيود وحركة الترحيل في الجلسة" : "Session journals & posting activity"}</h3><div className="grid gap-3 sm:grid-cols-3"><Field label={ar ? "معرّف المراجع المستقل" : "Independent approver ID"}><Input value={approverId} onChange={(event) => setApproverId(event.target.value)} placeholder={ar ? "حساب موظف مختلف" : "A different employee identity"} /></Field><Field label={ar ? "تاريخ العكس" : "Reversal date"}><Input type="date" value={reversalDate} onChange={(event) => setReversalDate(event.target.value)} /></Field><Field label={ar ? "سبب العكس" : "Reversal reason"}><Input value={reversalReason} onChange={(event) => setReversalReason(event.target.value)} /></Field></div>{entries.map((entry) => <article key={entry.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{entry.id} · {entry.description}</p><p className="mt-1 text-xs text-muted-foreground">{entry.entryDate} · {entry.sourceReference}{entry.reversedEntryId ? " · " + (ar ? "عكس القيد: " : "Reversal of: ") + entry.reversedEntryId : ""}</p>{entry.postedBy && <p className="mt-1 text-xs text-muted-foreground">{ar ? "رحّله: " : "Posted by: "}{entry.postedBy} · {entry.postedAt ? new Date(entry.postedAt).toLocaleString(ar ? "ar-EG" : "en-US") : ""}</p>}</div><Badge variant="outline">{entry.status}</Badge></div><div className="mt-2 flex flex-wrap gap-4 text-xs"><span>{ar ? "مدين" : "Debit"}: {money(entry.debitTotalPiasters)}</span><span>{ar ? "دائن" : "Credit"}: {money(entry.creditTotalPiasters)}</span></div><div className="mt-3 flex flex-wrap gap-2">{entry.status === "draft" && <Button size="sm" disabled={!periodOpenConfirmed || !approverId.trim()} onClick={() => postDraft(entry)}>{ar ? "ترحيل بموافقة مستقلة" : "Post with independent approval"}</Button>}{entry.status === "posted" && <Button size="sm" variant="outline" disabled={!periodOpenConfirmed || !reversalReason.trim() || !reversalDate} onClick={() => createReversal(entry)}>{ar ? "إنشاء قيد عكس" : "Create reversal draft"}</Button>}</div></article>)}</div>}
   </section>;
 }
 
