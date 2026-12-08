@@ -1,0 +1,232 @@
+export type ReceivableAccountType = "corporate" | "travel_agent" | "partner" | "other";
+export type ReceivableInvoiceStatus = "open" | "partially_paid" | "paid" | "voided";
+export type ReceivablePaymentMethod = "cash" | "bank_transfer" | "card_pos" | "instapay_wallet";
+export type ReceivablePaymentStatus = "pending_confirmation" | "confirmed" | "rejected";
+
+export interface ReceivableAccount {
+  id: string;
+  propertyId: string;
+  name: string;
+  type: ReceivableAccountType;
+  currency: string;
+  active: boolean;
+  contactName?: string;
+  email?: string;
+  phone?: string;
+}
+export interface ReceivableInvoice {
+  id: string;
+  propertyId: string;
+  accountId: string;
+  accountName: string;
+  reservationId: string;
+  folioId: string;
+  guestName: string;
+  currency: string;
+  amountMinor: number;
+  issueDate: string;
+  dueDate: string;
+  status: ReceivableInvoiceStatus;
+  createdBy: string;
+  createdAt: string;
+}
+export interface ReceivablePayment {
+  id: string;
+  invoiceId: string;
+  method: ReceivablePaymentMethod;
+  amountMinor: number;
+  reference?: string;
+  status: ReceivablePaymentStatus;
+  createdBy: string;
+  createdAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  rejectionReason?: string;
+}
+export interface ReceivableEvent {
+  id: string;
+  entityType: "account" | "invoice" | "payment";
+  entityId: string;
+  action: string;
+  actorId: string;
+  at: string;
+  reason?: string;
+}
+export interface ReceivablesPreviewState {
+  propertyId: string;
+  accounts: ReceivableAccount[];
+  invoices: ReceivableInvoice[];
+  payments: ReceivablePayment[];
+  events: ReceivableEvent[];
+}
+export interface ReceivableFolioSource {
+  propertyId: string;
+  id: string;
+  reservationId: string;
+  guestName: string;
+  currency: string;
+  charges: readonly { amountPiasters: number }[];
+  payments: readonly { amountPiasters: number; status: string }[];
+}
+export type ReceivableResult<T, R extends string> = { ok: true; state: ReceivablesPreviewState; value: T } | { ok: false; reason: R };
+
+const validDate = (value: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+const receivedFolioPayment = (status: string) => status === "received_preview" || status === "verified_preview";
+
+/** Derives the unpaid folio amount without counting pending or refunded receipts as settled. */
+export function getReceivableEligibleFolioBalance(folio: ReceivableFolioSource): number {
+  const charges = folio.charges.reduce((sum, charge) => sum + charge.amountPiasters, 0);
+  const collected = folio.payments.reduce((sum, payment) => sum + (receivedFolioPayment(payment.status) ? payment.amountPiasters : 0), 0);
+  return Math.max(0, charges - collected);
+}
+export function createReceivablesPreview(propertyId: string): ReceivablesPreviewState {
+  return { propertyId, accounts: [], invoices: [], payments: [], events: [] };
+}
+function event(state: ReceivablesPreviewState, input: Omit<ReceivableEvent, "id">): ReceivablesPreviewState {
+  return { ...state, events: [...state.events, { ...input, id: "AR-EVT-" + (state.events.length + 1) }] };
+}
+export function addReceivableAccount(
+  state: ReceivablesPreviewState,
+  input: Omit<ReceivableAccount, "id" | "propertyId" | "active"> & { id: string; actorId: string; at?: string },
+): ReceivableResult<ReceivableAccount, "invalid_account" | "duplicate_account" | "invalid_currency" | "actor_required"> {
+  const name = input.name.trim();
+  if (!name || name.length < 2 || !input.id.trim() || !input.currency.trim()) return { ok: false, reason: "invalid_account" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!/^[A-Z]{3}$/.test(input.currency)) return { ok: false, reason: "invalid_currency" };
+  if (state.accounts.some((account) => account.id === input.id || (account.name.toLocaleLowerCase() === name.toLocaleLowerCase() && account.type === input.type))) return { ok: false, reason: "duplicate_account" };
+  const account: ReceivableAccount = { ...input, name, propertyId: state.propertyId, active: true };
+  const next = { ...state, accounts: [...state.accounts, account] };
+  return { ok: true, state: event(next, { entityType: "account", entityId: account.id, action: "Receivable account created — preview only", actorId: input.actorId, at: input.at ?? new Date().toISOString() }), value: account };
+}
+export function setReceivableAccountActive(
+  state: ReceivablesPreviewState,
+  input: { accountId: string; active: boolean; actorId: string; reason: string; at?: string },
+): ReceivableResult<ReceivableAccount, "account_not_found" | "actor_required" | "reason_required"> {
+  const account = state.accounts.find((item) => item.id === input.accountId);
+  if (!account) return { ok: false, reason: "account_not_found" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.reason.trim()) return { ok: false, reason: "reason_required" };
+  const updated = { ...account, active: input.active };
+  const next = { ...state, accounts: state.accounts.map((item) => item.id === account.id ? updated : item) };
+  return { ok: true, state: event(next, { entityType: "account", entityId: account.id, action: input.active ? "Receivable account activated" : "Receivable account suspended", actorId: input.actorId, at: input.at ?? new Date().toISOString(), reason: input.reason.trim() }), value: updated };
+}
+export type CreateReceivableInvoiceInput = {
+  id: string; accountId: string; folio: ReceivableFolioSource; amountMinor: number;
+  issueDate: string; dueDate: string; actorId: string; at?: string;
+};
+/** Amount of a folio not already allocated to active receivable invoices in this property ledger. */
+export function getReceivableUnbilledFolioBalance(state: ReceivablesPreviewState, folio: ReceivableFolioSource): number {
+  if (folio.propertyId !== state.propertyId) return 0;
+  const allocated = state.invoices
+    .filter((invoice) => invoice.propertyId === folio.propertyId && invoice.folioId === folio.id && invoice.status !== "voided")
+    .reduce((sum, invoice) => sum + invoice.amountMinor, 0);
+  return Math.max(0, getReceivableEligibleFolioBalance(folio) - allocated);
+}
+export function createReceivableInvoice(
+  state: ReceivablesPreviewState,
+  input: CreateReceivableInvoiceInput,
+): ReceivableResult<ReceivableInvoice, "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "actor_required"> {
+  const account = state.accounts.find((item) => item.id === input.accountId);
+  if (!account) return { ok: false, reason: "account_not_found" };
+  if (!account.active) return { ok: false, reason: "account_inactive" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (input.folio.propertyId !== state.propertyId || input.folio.propertyId !== account.propertyId) return { ok: false, reason: "scope_mismatch" };
+  if (input.folio.currency !== account.currency) return { ok: false, reason: "currency_mismatch" };
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) return { ok: false, reason: "invalid_amount" };
+  if (!validDate(input.issueDate) || !validDate(input.dueDate) || input.dueDate < input.issueDate) return { ok: false, reason: "invalid_dates" };
+  if (!input.id.trim() || state.invoices.some((invoice) => invoice.id === input.id)) return { ok: false, reason: "duplicate_invoice" };
+  const unbilledBalance = getReceivableUnbilledFolioBalance(state, input.folio);
+  if (input.amountMinor > unbilledBalance) return { ok: false, reason: "exceeds_folio_balance" };
+  const invoice: ReceivableInvoice = {
+    id: input.id, propertyId: state.propertyId, accountId: account.id, accountName: account.name,
+    reservationId: input.folio.reservationId, folioId: input.folio.id, guestName: input.folio.guestName,
+    currency: account.currency, amountMinor: input.amountMinor, issueDate: input.issueDate, dueDate: input.dueDate,
+    status: "open", createdBy: input.actorId, createdAt: input.at ?? new Date().toISOString(),
+  };
+  const next = { ...state, invoices: [...state.invoices, invoice] };
+  return { ok: true, state: event(next, { entityType: "invoice", entityId: invoice.id, action: "Corporate folio receivable issued — preview only; source folio balance must be reconciled by the operational posting", actorId: input.actorId, at: invoice.createdAt }), value: invoice };
+}
+export function getReceivableInvoiceBalance(state: ReceivablesPreviewState, invoiceId: string): number {
+  const invoice = state.invoices.find((item) => item.id === invoiceId);
+  if (!invoice || invoice.status === "voided") return 0;
+  const confirmed = state.payments.filter((payment) => payment.invoiceId === invoiceId && payment.status === "confirmed").reduce((sum, payment) => sum + payment.amountMinor, 0);
+  return Math.max(0, invoice.amountMinor - confirmed);
+}
+export function createReceivablePaymentDraft(
+  state: ReceivablesPreviewState,
+  input: { id: string; invoiceId: string; method: ReceivablePaymentMethod; amountMinor: number; reference?: string; actorId: string; at?: string },
+): ReceivableResult<ReceivablePayment, "invoice_not_found" | "invoice_voided" | "invalid_amount" | "exceeds_balance" | "reference_required" | "duplicate_reference" | "actor_required"> {
+  const invoice = state.invoices.find((item) => item.id === input.invoiceId);
+  if (!invoice) return { ok: false, reason: "invoice_not_found" };
+  if (invoice.status === "voided") return { ok: false, reason: "invoice_voided" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.id.trim() || !Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) return { ok: false, reason: "invalid_amount" };
+  const reference = input.reference?.trim();
+  if ((input.method === "bank_transfer" || input.method === "instapay_wallet") && !reference) return { ok: false, reason: "reference_required" };
+  if (reference && state.payments.some((payment) => payment.reference?.toLocaleLowerCase() === reference.toLocaleLowerCase() && payment.status !== "rejected")) return { ok: false, reason: "duplicate_reference" };
+  const reserved = state.payments.filter((payment) => payment.invoiceId === invoice.id && payment.status === "pending_confirmation").reduce((sum, payment) => sum + payment.amountMinor, 0);
+  if (input.amountMinor > getReceivableInvoiceBalance(state, invoice.id) - reserved) return { ok: false, reason: "exceeds_balance" };
+  const payment: ReceivablePayment = {
+    id: input.id, invoiceId: invoice.id, method: input.method, amountMinor: input.amountMinor,
+    status: input.method === "cash" || input.method === "card_pos" ? "confirmed" : "pending_confirmation",
+    createdBy: input.actorId, createdAt: input.at ?? new Date().toISOString(), ...(reference ? { reference } : {}),
+    ...(input.method === "cash" || input.method === "card_pos" ? { reviewedBy: input.actorId, reviewedAt: input.at ?? new Date().toISOString() } : {}),
+  };
+  let next = { ...state, payments: [...state.payments, payment] };
+  if (payment.status === "confirmed") next = { ...next, invoices: next.invoices.map((item) => item.id === invoice.id ? { ...item, status: getReceivableInvoiceBalance({ ...next, payments: [...next.payments] }, invoice.id) === 0 ? "paid" : "partially_paid" } : item) };
+  next = event(next, { entityType: "payment", entityId: payment.id, action: payment.status === "confirmed" ? "Cash/POS receipt recorded — preview only" : "Payment submitted for independent confirmation", actorId: input.actorId, at: payment.createdAt });
+  return { ok: true, state: next, value: payment };
+}
+export function reviewReceivablePayment(
+  state: ReceivablesPreviewState,
+  input: { paymentId: string; actorId: string; decision: "confirm" | "reject"; reason?: string; at?: string },
+): ReceivableResult<ReceivablePayment, "payment_not_found" | "not_pending" | "self_review" | "actor_required" | "reason_required" | "exceeds_balance"> {
+  const payment = state.payments.find((item) => item.id === input.paymentId);
+  if (!payment) return { ok: false, reason: "payment_not_found" };
+  if (payment.status !== "pending_confirmation") return { ok: false, reason: "not_pending" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (payment.createdBy === input.actorId) return { ok: false, reason: "self_review" };
+  if (input.decision === "reject" && !input.reason?.trim()) return { ok: false, reason: "reason_required" };
+  const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
+  if (!invoice || invoice.status === "voided") return { ok: false, reason: "not_pending" };
+  if (input.decision === "confirm") {
+    const otherConfirmed = state.payments.filter((item) => item.invoiceId === invoice.id && item.id !== payment.id && item.status === "confirmed").reduce((sum, item) => sum + item.amountMinor, 0);
+    if (otherConfirmed + payment.amountMinor > invoice.amountMinor) return { ok: false, reason: "exceeds_balance" };
+  }
+  const at = input.at ?? new Date().toISOString();
+  const updated: ReceivablePayment = input.decision === "confirm"
+    ? { ...payment, status: "confirmed", reviewedBy: input.actorId, reviewedAt: at }
+    : { ...payment, status: "rejected", reviewedBy: input.actorId, reviewedAt: at, rejectionReason: input.reason!.trim() };
+  let next = { ...state, payments: state.payments.map((item) => item.id === payment.id ? updated : item) };
+  if (input.decision === "confirm") {
+    const paid = next.payments.filter((item) => item.invoiceId === invoice.id && item.status === "confirmed").reduce((sum, item) => sum + item.amountMinor, 0);
+    next = { ...next, invoices: next.invoices.map((item) => item.id === invoice.id ? { ...item, status: paid >= item.amountMinor ? "paid" : "partially_paid" } : item) };
+  }
+  next = event(next, { entityType: "payment", entityId: payment.id, action: input.decision === "confirm" ? "Receivable payment independently confirmed" : "Receivable payment rejected", actorId: input.actorId, at, ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}) });
+  return { ok: true, state: next, value: updated };
+}
+export function getReceivablesSummary(state: ReceivablesPreviewState, asOfDate: string) {
+  const byCurrency: Record<string, { invoiceCount: number; openMinor: number; currentMinor: number; days1To30Minor: number; days31To60Minor: number; days61To90Minor: number; over90Minor: number }> = {};
+  if (!validDate(asOfDate)) return { byCurrency };
+  for (const invoice of state.invoices) {
+    if (invoice.status === "voided") continue;
+    const outstanding = getReceivableInvoiceBalance(state, invoice.id);
+    if (!outstanding) continue;
+    const bucket = byCurrency[invoice.currency] ??= { invoiceCount: 0, openMinor: 0, currentMinor: 0, days1To30Minor: 0, days31To60Minor: 0, days61To90Minor: 0, over90Minor: 0 };
+    bucket.invoiceCount += 1;
+    bucket.openMinor += outstanding;
+    const due = new Date(invoice.dueDate + "T00:00:00.000Z");
+    const asOf = new Date(asOfDate + "T00:00:00.000Z");
+    const daysOverdue = Math.max(0, Math.floor((asOf.getTime() - due.getTime()) / 86400000));
+    if (daysOverdue === 0) bucket.currentMinor += outstanding;
+    else if (daysOverdue <= 30) bucket.days1To30Minor += outstanding;
+    else if (daysOverdue <= 60) bucket.days31To60Minor += outstanding;
+    else if (daysOverdue <= 90) bucket.days61To90Minor += outstanding;
+    else bucket.over90Minor += outstanding;
+  }
+  return { byCurrency };
+}

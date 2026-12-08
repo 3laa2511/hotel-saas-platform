@@ -17,6 +17,7 @@ import { useStayOperationsPreview } from "@/providers/stay-operations-preview-pr
 import { useGuestOperationsPreview } from "@/providers/guest-operations-preview-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { AccountingJournalPreview } from "@/components/property/accounting-journal-preview";
+import { AccountsReceivablePanel } from "@/components/property/accounts-receivable-panel";
 
 const methodLabels = {
   cash: { ar: "نقدي", en: "Cash" }, card_pos: { ar: "بطاقة عبر ماكينة POS", en: "Card via POS terminal" },
@@ -302,6 +303,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
       <section className="rounded-xl border bg-card p-4"><h2 className="text-sm font-semibold">{ar ? "سجل أحداث الحساب" : "Folio event history"}</h2><div className="mt-3 space-y-2">{folio.events.map((event) => <div key={event.id} className="rounded-lg bg-muted/40 p-2 text-xs"><p>{event.action}</p><p className="mt-1 text-[10px] text-muted-foreground">{event.at}{event.reason ? " · " + event.reason : ""}</p></div>)}</div></section></div>
     <div className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground"><div className="flex items-start gap-2"><CircleAlert className="mt-0.5 size-4 shrink-0" /><p>{ar ? "الرصيد صفر لا يعني تلقائيًا أن الحساب مغلق أو أن الدفع تمت تسويته. الدفعات المعلقة لا تخفض الرصيد المحصل، والاسترداد لا يمحو سجل الدفع. تقسيم فاتورة واحدة بين عدة نزلاء ما زال اختياريًا وغير محسوم. لا توجد بوابة دفع عن بُعد." : "Zero balance does not automatically mean the folio is closed or payment reconciled. Pending payments do not count as collected, and refunds preserve the original payment row. Splitting one folio among multiple guests remains optional and undecided. No remote payment gateway is active."}</p></div></div>
     <AccountingJournalPreview key={propertyId + ":" + folio.currency} locale={locale} propertyId={propertyId} currency={folio.currency} {...(property?.timeZone ? { timeZone: property.timeZone } : {})} actorId={activeEmployeeId} enabled={canMutateFolio && !currencyMismatch && Boolean(currencyMetadata)} />
+    <AccountsReceivablePanel key={propertyId} propertyId={propertyId} currency={property?.currency ?? folio.currency} folios={folios} locale={locale} actorId={activeEmployeeId ?? ""} canMutate={canMutateFolio} />
   </div>;
 }
 function Summary({ icon: Icon, label, value }: { icon: typeof ReceiptText; label: string; value: string }) {
