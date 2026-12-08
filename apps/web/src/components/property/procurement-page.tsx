@@ -121,6 +121,7 @@ export function ProcurementPage() {
         payment_not_pending: ar ? "الدفعة ليست في انتظار التأكيد." : "Payment is not awaiting confirmation.",
         payment_reason_required: ar ? "سبب رفض الدفعة مطلوب." : "A rejection reason is required.",
         payment_timestamp_invalid: ar ? "توقيت العملية غير صالح." : "Action timestamp is invalid.",
+        invoice_exceeds_received_quantity: ar ? "كمية الفاتورة تتجاوز الكمية المستلمة غير المفوترة من أمر الشراء." : "Invoice quantity exceeds the uninvoiced quantity already received against this purchase order.",
       };
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
