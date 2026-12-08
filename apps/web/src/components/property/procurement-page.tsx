@@ -134,6 +134,13 @@ export function ProcurementPage() {
         credit_note_not_found: ar ? "الإشعار الدائن غير موجود." : "Credit note was not found.",
         credit_note_not_pending: ar ? "الإشعار الدائن ليس في انتظار المراجعة." : "Credit note is not pending review.",
         credit_note_exceeds_balance: ar ? "قيمة الإشعار تتجاوز رصيد الفاتورة المتاح." : "Credit note exceeds the available invoice balance.",
+        credit_note_amount_invalid: ar ? "قيمة الإشعار الدائن غير صالحة." : "Credit note amount is invalid.",
+        credit_note_reference_required: ar ? "مرجع الإشعار الدائن مطلوب." : "Credit note reference is required.",
+        duplicate_credit_note_reference: ar ? "مرجع الإشعار الدائن مستخدم بالفعل لهذا المورد." : "This credit note reference already exists for this supplier.",
+        credit_note_reason_required: ar ? "سبب الإشعار الدائن مطلوب." : "Credit note reason is required.",
+        credit_note_not_found: ar ? "الإشعار الدائن غير موجود." : "Credit note was not found.",
+        credit_note_not_pending: ar ? "الإشعار الدائن ليس في انتظار المراجعة." : "Credit note is not pending review.",
+        credit_note_exceeds_balance: ar ? "قيمة الإشعار تتجاوز رصيد الفاتورة المتاح." : "Credit note exceeds the available invoice balance.",
       };
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
@@ -217,7 +224,7 @@ export function ProcurementPage() {
     if (amountMinor === null) return setNotice(ar ? "أدخل قيمة صحيحة للإشعار الدائن." : "Enter a valid credit note amount.");
     const result = createSupplierCreditNoteDraft(state, { invoiceId: invoice.id, reference: creditNoteReference, amountMinor, reason: creditNoteReason, createdBy: "PREVIEW-AP-CLERK", createdAt: new Date().toISOString() });
     commit(result, ar ? "تم تسجيل الإشعار الدائن في انتظار اعتماد مالي مستقل." : "Credit note recorded pending independent finance approval.");
-    if (result.ok) { setCreditNoteReference(""); setCreditNoteAmount(""); setCreditNoteReason(""); }
+    if (result.ok) { setCreditNoteInvoiceId(""); setCreditNoteReference(""); setCreditNoteAmount(""); setCreditNoteReason(""); }
   };
   const reviewCreditNote = (creditNoteId: string, decision: "approve" | "reject") => {
     if (!financeManager) return setNotice(ar ? "الصلاحية المالية مطلوبة لمراجعة الإشعارات الدائنة." : "Finance permission is required to review credit notes.");
