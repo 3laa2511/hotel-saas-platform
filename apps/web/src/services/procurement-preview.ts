@@ -174,7 +174,7 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
   if (input.invoicedQuantity > uninvoicedReceivedQuantity) return fail("invoice_exceeds_received_quantity");
   const expectedTotal = input.invoicedQuantity * order.unitCostMinor;
   if (!Number.isSafeInteger(expectedTotal)) return fail("amount_out_of_range");
-  const status = input.invoicedQuantity === uninvoicedReceivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
+  const status = input.invoicedQuantity <= uninvoicedReceivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
   const value: ProcurementInvoice = { id: nextId("INV-", state.invoices.map((item) => item.id), 1001), orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
   return { ok: true, state: { ...state, invoices: [value, ...state.invoices] }, value };
 }
