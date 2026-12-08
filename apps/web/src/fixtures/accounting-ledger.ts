@@ -169,3 +169,56 @@ export function buildJournalReversalDraft(input: {
     events: [{ ...reversal.events[0]!, reason: input.reason.trim() }],
   };
 }
+
+export type ChartAccountType = "asset" | "liability" | "equity" | "revenue" | "expense";
+export type ChartAccountScope = "company" | "property";
+export interface ChartAccountPreview {
+  id: string;
+  code: string;
+  name: string;
+  type: ChartAccountType;
+  scope: ChartAccountScope;
+  propertyId?: string;
+  parentId?: string;
+  activeFrom: string;
+  activeTo?: string;
+  status: "active" | "inactive";
+  postingAllowed: boolean;
+}
+export type ChartAccountError = "account_id_required" | "account_code_required" | "account_name_required" | "account_type_invalid" | "account_scope_invalid" | "account_property_required" | "account_company_scope_invalid" | "account_code_duplicate" | "account_date_invalid" | "account_period_invalid" | "account_parent_not_found" | "account_parent_type_mismatch" | "account_parent_scope_mismatch" | "account_parent_period_mismatch" | "account_parent_must_not_post" | "account_parent_has_postings" | "account_parent_inactive";
+
+/** Creates a chart-account preview record; it does not change a statutory or server-owned chart. */
+export function createChartAccountPreview(input: { account: ChartAccountPreview; existing: readonly ChartAccountPreview[]; existingEntries?: readonly JournalEntry[] }): ChartAccountPreview | ChartAccountError {
+  const account = input.account;
+  if (!account.id.trim()) return "account_id_required";
+  if (input.existing.some((item) => item.id === account.id)) return "account_id_required";
+  if (!account.code.trim()) return "account_code_required";
+  if (!account.name.trim()) return "account_name_required";
+  if (!["asset", "liability", "equity", "revenue", "expense"].includes(account.type)) return "account_type_invalid";
+  if (account.scope !== "company" && account.scope !== "property") return "account_scope_invalid";
+  if (account.scope === "property" && !account.propertyId?.trim()) return "account_property_required";
+  if (account.scope === "company" && account.propertyId) return "account_company_scope_invalid";
+  const normalizedCode = account.code.trim().toLocaleLowerCase();
+  if (input.existing.some((item) => item.code.trim().toLocaleLowerCase() === normalizedCode && item.scope === account.scope && (account.scope === "company" || item.propertyId === account.propertyId))) return "account_code_duplicate";
+  if (!validDate(account.activeFrom) || (account.activeTo && !validDate(account.activeTo))) return "account_date_invalid";
+  if (account.activeTo && account.activeTo < account.activeFrom) return "account_period_invalid";
+  if (account.status !== "active" && account.status !== "inactive") return "account_scope_invalid";
+  if (account.parentId) {
+    const parent = input.existing.find((item) => item.id === account.parentId);
+    if (!parent) return "account_parent_not_found";
+    if (parent.status !== "active") return "account_parent_inactive";
+    if (parent.type !== account.type) return "account_parent_type_mismatch";
+    if (parent.scope === "property" && (account.scope !== "property" || account.propertyId !== parent.propertyId)) return "account_parent_scope_mismatch";
+    if (account.postingAllowed) return "account_parent_must_not_post";
+    if (parent.activeFrom > account.activeFrom || (parent.activeTo && (!account.activeTo || parent.activeTo < account.activeTo))) return "account_parent_period_mismatch";
+    if ((input.existingEntries ?? []).some((entry) => entry.lines.some((line) => line.accountId === parent.id))) return "account_parent_has_postings";
+  }
+  return { ...account, code: account.code.trim(), name: account.name.trim() };
+}
+
+/** An account can be selected for a journal only when its scope, status and effective dates match. */
+export function isChartAccountPostingEligible(account: ChartAccountPreview, entryDate: string, propertyId: string): boolean {
+  if (account.status !== "active" || !account.postingAllowed || !validDate(entryDate)) return false;
+  if (account.activeFrom > entryDate || (account.activeTo && account.activeTo < entryDate)) return false;
+  return account.scope === "company" || (account.scope === "property" && account.propertyId === propertyId);
+}
