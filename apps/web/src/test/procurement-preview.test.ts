@@ -246,6 +246,28 @@ describe("supplier accounts payable lifecycle", () => {
     }
   });
 
+  it("matches sequential partial invoices without allowing cumulative quantity overbilling", () => {
+    const req = approvedRequisition();
+    const supplier = approvedSupplier();
+    const state = { ...req.state, suppliers: supplier.state.suppliers };
+    const quote = addProcurementQuote(state, { requisitionId: req.requisitionId, quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-12-20", conditions: "" }, businessDate: "2026-12-06" });
+    if (!quote.ok) throw new Error("Quote failed");
+    const selected = selectProcurementQuote(quote.state, { rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Approved vendor", businessDate: "2026-12-06" });
+    if (!selected.ok) throw new Error("Selection failed");
+    const order = issueProcurementOrder(selected.state, { requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06" });
+    if (!order.ok) throw new Error("PO failed");
+    const partialReceipt = receiveProcurementOrder(order.state, { orderId: order.value.id, quantity: 4 });
+    if (!partialReceipt.ok) throw new Error("Partial receipt failed");
+    const firstInvoice = recordProcurementInvoice(partialReceipt.state, { orderId: order.value.id, supplierReference: "PART-INV-1", invoicedQuantity: 4, invoicedTotalMinor: 4800 });
+    expect(firstInvoice).toMatchObject({ ok: true, value: { status: "matched" } });
+    if (!firstInvoice.ok) return;
+    const finalReceipt = receiveProcurementOrder(firstInvoice.state, { orderId: order.value.id, quantity: 6 });
+    if (!finalReceipt.ok) throw new Error("Final receipt failed");
+    const secondInvoice = recordProcurementInvoice(finalReceipt.state, { orderId: order.value.id, supplierReference: "PART-INV-2", invoicedQuantity: 6, invoicedTotalMinor: 7200 });
+    expect(secondInvoice).toMatchObject({ ok: true, value: { status: "matched" } });
+    if (secondInvoice.ok) expect(recordProcurementInvoice(secondInvoice.state, { orderId: order.value.id, supplierReference: "PART-INV-3", invoicedQuantity: 1, invoicedTotalMinor: 1200 })).toMatchObject({ ok: false, error: "invoice_exceeds_received_quantity" });
+  });
+
   it("prevents invoicing received quantities twice against the same purchase order", () => {
     const setup = matchedSupplierInvoice();
     expect(recordProcurementInvoice(setup.state, { orderId: setup.orderId, supplierReference: "SUP-INV-101", invoicedQuantity: 1, invoicedTotalMinor: 1200 })).toMatchObject({ ok: false, error: "invoice_exceeds_received_quantity" });
