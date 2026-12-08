@@ -13,11 +13,15 @@ import {
   addProcurementQuote, addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
   issueProcurementOrder, receiveProcurementOrder,
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
-  selectProcurementQuote, type ProcurementState,
+  selectProcurementQuote, approveProcurementInvoice, createSupplierPaymentDraft, reviewSupplierPayment,
+  getSupplierInvoiceBalance, getSupplierPayablesSummary,
+  type ProcurementState, type SupplierPaymentMethod,
 } from "@/services/procurement-preview";
+import { formatMinorUnits, parseMoneyToMinorUnits, getCurrencyMetadata } from "@/services/money";
 
 const APPROVER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 const PROCUREMENT_ROLES = [...APPROVER_ROLES, "financeDirector", "hrManager", "foodBeverageManager", "maintenanceManager"];
+const FINANCE_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "financeDirector"];
 
 export function ProcurementPage() {
   const { locale } = usePreferences();
@@ -54,6 +58,12 @@ export function ProcurementPage() {
   const [invoiceReference, setInvoiceReference] = useState("");
   const [invoiceQuantity, setInvoiceQuantity] = useState("1");
   const [invoiceTotal, setInvoiceTotal] = useState("0");
+  const [invoiceDueDate, setInvoiceDueDate] = useState("");
+  const [paymentInvoiceId, setPaymentInvoiceId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<SupplierPaymentMethod>("bank_transfer");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentReviewReason, setPaymentReviewReason] = useState("");
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState("requisitions");
   useEffect(() => {
@@ -63,11 +73,13 @@ export function ProcurementPage() {
     setSupplierCategory(""); setSupplierCurrency("SAR"); setSupplierTerms("Net 30"); setQuoteRequisitionId("");
     setQuoteSupplierId(""); setQuoteCost("0"); setQuoteDays("3"); setQuoteValidUntil(""); setQuoteReason("");
     setSupplierReviewReason(""); setReceiveOrderId(""); setReceiveQuantity("1"); setInvoiceOrderId("");
-    setInvoiceReference(""); setInvoiceQuantity("1"); setInvoiceTotal("0"); setNotice(""); setActiveTab("requisitions");
+    setInvoiceReference(""); setInvoiceQuantity("1"); setInvoiceTotal("0"); setInvoiceDueDate(""); setPaymentInvoiceId(""); setPaymentAmount(""); setPaymentMethod("bank_transfer"); setPaymentReference(""); setPaymentReviewReason(""); setNotice(""); setActiveTab("requisitions");
   }, [activePropertyId]);
 
   const manager = APPROVER_ROLES.includes(previewRole);
+  const financeManager = FINANCE_ROLES.includes(previewRole);
   const allowed = canAccess("procurement");
+  const payables = getSupplierPayablesSummary(state, businessDate);
   const totals = useMemo(() => ({
     pending: state.requisitions.filter((item) => item.status === "pending_approval").length,
     orders: state.orders.filter((item) => item.status === "ordered" || item.status === "partially_received").length,
@@ -97,6 +109,18 @@ export function ProcurementPage() {
         duplicate_invoice_reference: ar ? "مرجع فاتورة المورد مستخدم بالفعل." : "Supplier invoice reference already exists.",
         multi_line_quote_unsupported: ar ? "هذا المسار التجريبي يدعم بندًا واحدًا لكل طلب حتى تتوفر تسعيرة مستقلة لكل بند." : "This preview supports one line per requisition until per-line quotation pricing is implemented.",
         amount_out_of_range: ar ? "القيمة الإجمالية تتجاوز حدود الحساب الآمن." : "The calculated amount exceeds safe integer limits.",
+        invoice_not_matched: ar ? "لا يمكن اعتماد فاتورة غير مطابقة." : "Only a matched invoice can be approved.",
+        invoice_already_approved: ar ? "الفاتورة سبق اعتمادها." : "Invoice has already been approved.",
+        invoice_due_date_invalid: ar ? "تاريخ الاستحقاق غير صالح." : "Invoice due date is invalid.",
+        invoice_not_approved: ar ? "الفاتورة لم تعتمد ماليًا بعد." : "Invoice has not been approved by finance.",
+        payment_amount_invalid: ar ? "قيمة الدفعة غير صالحة." : "Payment amount is invalid.",
+        payment_exceeds_balance: ar ? "الدفعة تتجاوز الرصيد المتبقي بعد احتساب الدفعات المعلقة." : "Payment exceeds the remaining balance after pending payments.",
+        payment_reference_required: ar ? "مرجع التحويل أو الدفع مطلوب لهذه الطريقة." : "A payment reference is required for this method.",
+        duplicate_payment_reference: ar ? "مرجع الدفع مستخدم بالفعل لهذا المورد." : "This payment reference is already used for this supplier.",
+        payment_not_found: ar ? "سجل الدفعة غير موجود." : "Payment record was not found.",
+        payment_not_pending: ar ? "الدفعة ليست في انتظار التأكيد." : "Payment is not awaiting confirmation.",
+        payment_reason_required: ar ? "سبب رفض الدفعة مطلوب." : "A rejection reason is required.",
+        payment_timestamp_invalid: ar ? "توقيت العملية غير صالح." : "Action timestamp is invalid.",
       };
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
@@ -151,6 +175,38 @@ export function ProcurementPage() {
     const result = recordProcurementInvoice(state, { orderId: invoiceOrderId, supplierReference: invoiceReference, invoicedQuantity: Number(invoiceQuantity), invoicedTotalMinor: Math.round(Number(invoiceTotal) * 100) });
     commit(result, result.ok && result.value.status === "matched" ? (ar ? "الفاتورة متطابقة مبدئيًا وجاهزة لتسليمها للمالية." : "Invoice provisionally matched and ready for finance handoff.") : (ar ? "تم تسجيل الفاتورة مع وجود فرق يحتاج مراجعة المالية." : "Invoice recorded with a discrepancy for finance review."));
   };
+  const approveInvoice = (invoiceId: string) => {
+    if (!financeManager) return setNotice(ar ? "اعتماد الفاتورة يتطلب صلاحية مالية." : "Finance permission is required to approve an invoice.");
+    const result = approveProcurementInvoice(state, { invoiceId, actorId: "PREVIEW-FINANCE", dueDate: invoiceDueDate, approvedAt: new Date().toISOString() });
+    commit(result, ar ? "تم اعتماد الفاتورة في المعاينة فقط؛ لم ينشأ قيد أو تحويل." : "Invoice approved in preview only; no journal or transfer was created.");
+  };
+  const createPayment = () => {
+    const invoice = state.invoices.find((item) => item.id === paymentInvoiceId);
+    const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+    if (!invoice || !order) return setNotice(ar ? "اختر فاتورة معتمدة." : "Select an approved invoice.");
+    const amountMinor = parseMoneyToMinorUnits(paymentAmount, order.currency);
+    if (amountMinor === null) return setNotice(ar ? "أدخل مبلغًا صحيحًا وفق دقة العملة." : "Enter a valid amount using the currency precision.");
+    const result = createSupplierPaymentDraft(state, { invoiceId: invoice.id, amountMinor, method: paymentMethod, reference: paymentReference, createdBy: "PREVIEW-TREASURY", createdAt: new Date().toISOString() });
+    commit(result, ar ? "تم تسجيل تعليمات الدفع في انتظار التحقق؛ لم يتم تنفيذ تحويل خارجي." : "Payment instruction recorded pending verification; no external transfer was executed.");
+    if (result.ok) { setPaymentAmount(""); setPaymentReference(""); }
+  };
+  const reviewPayment = (paymentId: string, decision: "confirm" | "reject") => {
+    if (!financeManager) return setNotice(ar ? "الصلاحية المالية مطلوبة لمراجعة الدفعات." : "Finance permission is required to review payments.");
+    const result = reviewSupplierPayment(state, { paymentId, actorId: "PREVIEW-FINANCE-REVIEWER", decision, ...(decision === "reject" ? { reason: paymentReviewReason } : {}), reviewedAt: new Date().toISOString() });
+    commit(result, decision === "confirm" ? (ar ? "تم تأكيد الدفعة يدويًا وتحديث رصيد المورد." : "Payment manually confirmed and supplier balance updated.") : (ar ? "تم رفض الدفعة مع حفظ السبب." : "Payment rejected and reason recorded."));
+    if (result.ok && decision === "reject") setPaymentReviewReason("");
+  };
+  const money = (amountMinor: number, currency: string) => formatMinorUnits(amountMinor, currency, locale);
+  const selectInvoiceForPayment = (invoiceId: string) => {
+    const invoice = state.invoices.find((item) => item.id === invoiceId);
+    const balance = invoice ? getSupplierInvoiceBalance(state, invoice.id) : null;
+    const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+    if (balance === null || !order) return;
+    const exponent = getCurrencyMetadata(order.currency)?.minorUnitExponent ?? 2;
+    setPaymentInvoiceId(invoiceId);
+    setPaymentAmount((balance / (10 ** exponent)).toFixed(exponent));
+    setActiveTab("invoices");
+  };
   if (!allowed || !PROCUREMENT_ROLES.includes(previewRole)) return <div className="panel p-6"><PermissionDenied /></div>;
 
   return <main className="space-y-5">
@@ -195,7 +251,60 @@ export function ProcurementPage() {
         <Records empty={ar ? "لا توجد طلبات عروض." : "No RFQs yet."}>{state.rfqs.map((rfq) => <article key={rfq.id} className="rounded-lg border p-3 space-y-2"><strong>{rfq.id} · {rfq.requisitionId}</strong>{rfq.quotes.map((quote) => <div key={quote.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{state.suppliers.find((supplier) => supplier.id === quote.supplierId)?.name} · {(quote.unitCostMinor / 100).toFixed(2)} · {quote.deliveryDays} {ar ? "يوم" : "days"}</span><Button size="sm" variant="outline" disabled={!!rfq.selectedSupplierId} onClick={() => chooseQuote(rfq.id, quote.supplierId)}>{rfq.selectedSupplierId === quote.supplierId ? (ar ? "تم الاختيار" : "Selected") : (ar ? "اختيار العرض" : "Select quote")}</Button></div>)}<Field label={ar ? "مبرر الاختيار" : "Selection rationale"}><Input value={quoteReason} onChange={(e) => setQuoteReason(e.target.value)} /></Field>{rfq.selectedSupplierId && <Button size="sm" onClick={() => issueOrder(rfq.requisitionId)}>{ar ? "إصدار أمر الشراء" : "Issue purchase order"}</Button>}</article>)}</Records>
       </TabsContent>
       <TabsContent value="orders" className="space-y-3"><Records empty={ar ? "لا توجد أوامر شراء." : "No purchase orders."}>{state.orders.map((order) => <article key={order.id} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{order.id} · {order.supplierId}</strong><Badge variant="outline">{order.status}</Badge></div><p className="text-sm text-muted-foreground">{order.receivedQuantity} / {order.orderedQuantity} · {order.currency}</p>{order.status !== "received" && <div className="flex flex-wrap gap-2"><Input className="max-w-32" value={receiveOrderId === order.id ? receiveQuantity : String(order.orderedQuantity - order.receivedQuantity)} onChange={(e) => { setReceiveOrderId(order.id); setReceiveQuantity(e.target.value); }} /><Button size="sm" onClick={() => receiveOrder(order.id, receiveOrderId === order.id ? receiveQuantity : String(order.orderedQuantity - order.receivedQuantity))}>{ar ? "تسجيل استلام" : "Record receipt"}</Button></div>}</article>)}</Records></TabsContent>
-      <TabsContent value="invoices" className="space-y-4"><section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل فاتورة مورد للمطابقة" : "Record supplier invoice for matching"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Field label={ar ? "أمر الشراء" : "Purchase order"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={invoiceOrderId} onChange={(e) => setInvoiceOrderId(e.target.value)}><option value="">{ar ? "اختر أمرًا" : "Select order"}</option>{state.orders.map((order) => <option key={order.id} value={order.id}>{order.id}</option>)}</select></Field><Field label={ar ? "مرجع فاتورة المورد" : "Supplier invoice reference"}><Input value={invoiceReference} onChange={(e) => setInvoiceReference(e.target.value)} /></Field><Field label={ar ? "الكمية المفوترة" : "Invoiced quantity"}><Input value={invoiceQuantity} onChange={(e) => setInvoiceQuantity(e.target.value)} /></Field><Field label={ar ? "إجمالي الفاتورة" : "Invoice total"}><Input value={invoiceTotal} onChange={(e) => setInvoiceTotal(e.target.value)} /></Field></div><Button onClick={recordInvoice}>{ar ? "تسجيل وفحص المطابقة" : "Record & check match"}</Button></section><Records empty={ar ? "لا توجد فواتير." : "No invoices."}>{state.invoices.map((invoice) => <article key={invoice.id} className="rounded-lg border p-3 flex flex-wrap justify-between gap-2"><span>{invoice.id} · {invoice.supplierReference} · {invoice.orderId}</span><Badge variant="outline">{invoice.status}</Badge></article>)}</Records></TabsContent>
+      <TabsContent value="invoices" className="space-y-4">
+        <section className="rounded-lg border p-4 space-y-3"><h2 className="font-semibold">{ar ? "تسجيل فاتورة مورد للمطابقة" : "Record supplier invoice for matching"}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label={ar ? "أمر الشراء" : "Purchase order"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={invoiceOrderId} onChange={(e) => setInvoiceOrderId(e.target.value)}><option value="">{ar ? "اختر أمرًا" : "Select order"}</option>{state.orders.map((order) => <option key={order.id} value={order.id}>{order.id}</option>)}</select></Field>
+          <Field label={ar ? "مرجع فاتورة المورد" : "Supplier invoice reference"}><Input value={invoiceReference} onChange={(e) => setInvoiceReference(e.target.value)} /></Field>
+          <Field label={ar ? "الكمية المفوترة" : "Invoiced quantity"}><Input value={invoiceQuantity} onChange={(e) => setInvoiceQuantity(e.target.value)} /></Field>
+          <Field label={ar ? "إجمالي الفاتورة" : "Invoice total"}><Input value={invoiceTotal} onChange={(e) => setInvoiceTotal(e.target.value)} /></Field>
+        </div><Button onClick={recordInvoice}>{ar ? "تسجيل وفحص المطابقة" : "Record & check match"}</Button></section>
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric icon={FileCheck2} label={ar ? "إجمالي الفواتير المعتمدة" : "Approved invoices"} value={state.invoices.filter((item) => ["approved", "partially_paid", "paid"].includes(item.status)).length} />
+          <Metric icon={ClipboardList} label={ar ? "إجمالي المستحق" : "Outstanding payable (minor units)" } value={payables.outstandingMinor} />
+          <Metric icon={Truck} label={ar ? "متأخر السداد" : "Overdue payable (minor units)"} value={payables.overdueMinor} />
+          <Metric icon={Users} label={ar ? "فواتير غير مطابقة" : "Disputed invoices"} value={totals.discrepancies} />
+        </section>
+        <Records empty={ar ? "لا توجد فواتير." : "No invoices."}>{state.invoices.map((invoice) => {
+          const order = state.orders.find((item) => item.id === invoice.orderId);
+          const balance = getSupplierInvoiceBalance(state, invoice.id) ?? invoice.invoicedTotalMinor;
+          return <article key={invoice.id} className="rounded-lg border p-3 space-y-2">
+            <div className="flex flex-wrap justify-between gap-2"><strong>{invoice.id} · {invoice.supplierReference} · {invoice.orderId}</strong><Badge variant="outline">{invoice.status}</Badge></div>
+            <p className="text-sm text-muted-foreground">{ar ? "المورد" : "Supplier"}: {state.suppliers.find((item) => item.id === order?.supplierId)?.name ?? order?.supplierId} · {ar ? "إجمالي الفاتورة" : "Invoice total"}: {order ? money(invoice.invoicedTotalMinor, order.currency) : invoice.invoicedTotalMinor} · {ar ? "المتبقي" : "Balance"}: {order ? money(balance, order.currency) : balance} · {invoice.dueDate ? (ar ? "الاستحقاق" : "Due") + ": " + invoice.dueDate : ""}</p>
+            <div className="flex flex-wrap gap-2">
+              {invoice.status === "matched" && financeManager && <Button size="sm" onClick={() => approveInvoice(invoice.id)}>{ar ? "اعتماد مالي" : "Finance approve"}</Button>}
+              {["approved", "partially_paid"].includes(invoice.status) && balance > 0 && <Button size="sm" variant="outline" onClick={() => selectInvoiceForPayment(invoice.id)}>{ar ? "تسجيل دفعة" : "Record payment"}</Button>}
+            </div>
+          </article>;
+        })}</Records>
+        {paymentInvoiceId && (() => {
+          const invoice = state.invoices.find((item) => item.id === paymentInvoiceId);
+          const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+          if (!invoice || !order || !["approved", "partially_paid"].includes(invoice.status)) return null;
+          return <section className="rounded-lg border p-4 space-y-3">
+            <h2 className="font-semibold">{ar ? "تسجيل دفعة للمورد" : "Record supplier payment"} · {invoice.id}</h2>
+            <p className="text-xs text-muted-foreground">{ar ? "هذه تعليمات دفع تجريبية؛ لا يتم إرسال تحويل أو تنفيذ سداد خارجي." : "This is a preview payment instruction; no external transfer or settlement is executed."}</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label={ar ? "المبلغ" : "Amount"}><Input value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} /></Field>
+              <Field label={ar ? "طريقة الدفع" : "Payment method"}><select className="h-10 w-full rounded-lg border bg-background px-3 text-sm" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as SupplierPaymentMethod)}><option value="bank_transfer">{ar ? "تحويل بنكي" : "Bank transfer"}</option><option value="cash">{ar ? "نقدي" : "Cash"}</option><option value="card_pos">{ar ? "بطاقة / POS" : "Card / POS"}</option><option value="instapay_wallet">{ar ? "إنستاباي / محفظة" : "Instapay / wallet"}</option></select></Field>
+              <Field label={ar ? "مرجع العملية (إلزامي لغير النقدي)" : "Transaction reference (required except cash)"}><Input value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} /></Field>
+            </div>
+            <div className="flex flex-wrap gap-2"><Button onClick={createPayment}>{ar ? "حفظ تعليمات الدفع" : "Save payment instruction"}</Button><Button variant="outline" onClick={() => setPaymentInvoiceId("")}>{ar ? "إغلاق" : "Close"}</Button></div>
+          </section>;
+        })()}
+        {state.payments.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{ar ? "سجل دفعات الموردين" : "Supplier payment register"}</h2>
+          <Field label={ar ? "سبب رفض الدفعة" : "Payment rejection reason"}><Input value={paymentReviewReason} onChange={(e) => setPaymentReviewReason(e.target.value)} /></Field>
+          {state.payments.map((payment) => {
+            const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
+            const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+            return <article key={payment.id} className="rounded-lg border p-3 space-y-2">
+              <div className="flex flex-wrap justify-between gap-2"><strong>{payment.id} · {invoice?.supplierReference ?? payment.invoiceId}</strong><Badge variant="outline">{payment.status}</Badge></div>
+              <p className="text-sm text-muted-foreground">{order ? money(payment.amountMinor, order.currency) : payment.amountMinor} · {payment.method} · {payment.reference || (ar ? "دون مرجع نقدي" : "Cash — no external reference")} · {payment.createdAt}</p>
+              {payment.status === "pending_confirmation" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => reviewPayment(payment.id, "confirm")}>{ar ? "تأكيد بعد التحقق" : "Confirm after verification"}</Button><Button size="sm" variant="outline" disabled={!paymentReviewReason.trim()} onClick={() => reviewPayment(payment.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
+              {payment.rejectionReason && <p className="text-xs text-muted-foreground">{payment.rejectionReason}</p>}
+            </article>;
+          })}
+        </section>}
+      </TabsContent>
     </Tabs>
     <p className="text-xs text-muted-foreground">{ar ? "الاستلام هنا يسجل محضرًا تجريبيًا فقط؛ لا يغير أرصدة المخزون. تسليم الاستلام إلى وحدة المخزون والاعتماد المالي الحقيقي يتطلبان تكامل الخادم لاحقًا." : "Receiving here records a preview receipt only; it does not change inventory balances. Posting to inventory and real finance approval require a future server integration."}</p>
   </main>;
