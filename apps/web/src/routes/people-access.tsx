@@ -209,6 +209,7 @@ function PeopleAccessPage() {
       reason: employmentChangeReason,
       actorEmployeeId: "preview-manager",
       occurredAt: new Date().toISOString(),
+      businessDate: new Intl.DateTimeFormat("en-CA", { timeZone: organization.properties.find((property) => property.id === selected.propertyId)?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()),
       eventId: "EMP-EVT-" + Date.now(),
     });
     if (typeof result === "string") {
@@ -217,6 +218,8 @@ function PeopleAccessPage() {
         employment_transition_not_allowed: { ar: "الانتقال بين حالتي العمل غير مسموح. لا يمكن إعادة تفعيل سجل انتهت خدمته؛ أنشئ علاقة عمل جديدة.", en: "This employment transition is not allowed. Ended employment cannot be reactivated; create a new employment relationship." },
         employment_reason_required: { ar: "سبب تغيير حالة العمل إلزامي.", en: "A reason is required to change employment status." },
         employment_timestamp_invalid: { ar: "تعذر تسجيل هوية المنفذ أو توقيت التغيير.", en: "The actor identity or change timestamp is invalid." },
+        employment_start_date_invalid: { ar: "تاريخ بدء العمل المسجل غير صالح؛ صحح بيانات العرض قبل التفعيل.", en: "The recorded hire date is invalid; correct the offer data before activation." },
+        employment_start_date_not_reached: { ar: "لا يمكن تفعيل الموظف قبل تاريخ بدء العمل المحدد في العرض المقبول.", en: "The employee cannot become active before the accepted offer start date." },
       };
       setNotice(errors[result][locale]);
       return;
