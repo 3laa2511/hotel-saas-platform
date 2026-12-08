@@ -28,6 +28,8 @@ describe("workspace and navigation architecture", () => {
     expect(getRoleDefinition("ownerInvestor").workspace).toBe("owner");
     expect(ROLE_MODULE_ACCESS.platformSuperAdmin).not.toEqual(ROLE_MODULE_ACCESS.companyOwner);
     expect(ROLE_MODULE_ACCESS.companyOwner).not.toEqual(ROLE_MODULE_ACCESS.propertyManager);
+    expect(canAccessModule("financeDirector", "procurement")).toBe(true);
+    expect(canAccessModule("internalAuditor", "procurement")).toBe(false);
   });
 
   it("defines every catalogue module once and keeps only real routes navigable", () => {
