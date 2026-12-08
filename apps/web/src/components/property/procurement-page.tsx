@@ -257,13 +257,13 @@ export function ProcurementPage() {
           <Field label={ar ? "مرجع فاتورة المورد" : "Supplier invoice reference"}><Input value={invoiceReference} onChange={(e) => setInvoiceReference(e.target.value)} /></Field>
           <Field label={ar ? "الكمية المفوترة" : "Invoiced quantity"}><Input value={invoiceQuantity} onChange={(e) => setInvoiceQuantity(e.target.value)} /></Field>
           <Field label={ar ? "إجمالي الفاتورة" : "Invoice total"}><Input value={invoiceTotal} onChange={(e) => setInvoiceTotal(e.target.value)} /></Field>
+          <Field label={ar ? "تاريخ استحقاق الفاتورة" : "Invoice due date"}><Input type="date" value={invoiceDueDate} onChange={(e) => setInvoiceDueDate(e.target.value)} /></Field>
         </div><Button onClick={recordInvoice}>{ar ? "تسجيل وفحص المطابقة" : "Record & check match"}</Button></section>
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric icon={FileCheck2} label={ar ? "إجمالي الفواتير المعتمدة" : "Approved invoices"} value={state.invoices.filter((item) => ["approved", "partially_paid", "paid"].includes(item.status)).length} />
-          <Metric icon={ClipboardList} label={ar ? "إجمالي المستحق" : "Outstanding payable (minor units)" } value={payables.outstandingMinor} />
-          <Metric icon={Truck} label={ar ? "متأخر السداد" : "Overdue payable (minor units)"} value={payables.overdueMinor} />
+          <Metric icon={FileCheck2} label={ar ? "إجمالي الفواتير المعتمدة" : "Approved invoices"} value={payables.invoiceCount} />
           <Metric icon={Users} label={ar ? "فواتير غير مطابقة" : "Disputed invoices"} value={totals.discrepancies} />
         </section>
+        {Object.keys(payables.byCurrency).length > 0 && <section className="space-y-2"><h3 className="font-semibold">{ar ? "أرصدة الموردين حسب العملة" : "Supplier payables by currency"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Object.entries(payables.byCurrency).map(([currency, summary]) => <article key={currency} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{currency}</strong><Badge variant="outline">{summary.invoiceCount} {ar ? "فاتورة" : "invoices"}</Badge></div><p className="text-sm">{ar ? "إجمالي الفواتير" : "Invoiced"}: {money(summary.totalInvoicedMinor, currency)}</p><p className="text-sm">{ar ? "المدفوع" : "Paid"}: {money(summary.totalPaidMinor, currency)}</p><p className="text-sm font-semibold">{ar ? "المتبقي" : "Outstanding"}: {money(summary.outstandingMinor, currency)}</p><p className="text-xs text-muted-foreground">{ar ? "متأخر" : "Overdue"}: {money(summary.overdueMinor, currency)} · {ar ? "غير مستحق" : "Not due"}: {money(summary.notDueMinor, currency)}</p></article>)}</div></section>}
         <Records empty={ar ? "لا توجد فواتير." : "No invoices."}>{state.invoices.map((invoice) => {
           const order = state.orders.find((item) => item.id === invoice.orderId);
           const balance = getSupplierInvoiceBalance(state, invoice.id) ?? invoice.invoicedTotalMinor;
