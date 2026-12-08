@@ -110,7 +110,23 @@ describe("recruitment governance",()=>{
     const pending=submitEmploymentOffer(draft,"OFF-1","HR-1",at); if(typeof pending==="string") throw new Error(pending);
     const approved=decideEmploymentOffer(pending,"OFF-1","approve","HR-2",at); if(typeof approved==="string") throw new Error(approved);
     const accepted=decideEmploymentOffer(approved,"OFF-1","accept","candidate-session",at); if(typeof accepted==="string") throw new Error(accepted);
-    expect(moveCandidateStage(accepted,"CAN-1","hired","HR-1","accepted offer",at)).not.toBe("offer_not_accepted");
+    expect(moveCandidateStage(accepted,"CAN-1","hired","HR-1","accepted offer",at)).toBe("preboarding_invalid");
+  });
+});
+describe("recruitment stage governance",()=>{
+  it("requires interview and reference work to be completed before an offer, and prevents bypassing consent withdrawal or preboarding",()=>{
+    let s=hiringState();
+    for(const stage of ["screening","shortlisted","interview"] as const){const next=moveCandidateStage(s,"CAN-1",stage,"HR-1","progressed",at); if(typeof next==="string") throw new Error(next); s=next;}
+    expect(moveCandidateStage(s,"CAN-1","withdrawn","HR-1","withdraw",at)).toBe("invalid_transition");
+    const scheduled=scheduleRecruitmentInterview(s,{id:"INT-GOV",candidateId:"CAN-1",scheduledAt:"2026-12-07T10:00:00.000Z",durationMinutes:45,panelMemberIds:["PANEL-1"],status:"scheduled",feedback:[]},"HR-1",at); if(typeof scheduled==="string") throw new Error(scheduled); s=scheduled;
+    expect(moveCandidateStage(s,"CAN-1","offer","HR-1","skip interview",at)).toBe("invalid_transition");
+    const feedback=submitInterviewFeedback(s,"INT-GOV","PANEL-1",{interviewerId:"PANEL-1",submittedAt:"2026-12-06T11:00:00.000Z",strengths:"Strong guest service",concerns:"None recorded",recommendation:"proceed"},"2026-12-06T11:00:00.000Z"); if(typeof feedback==="string") throw new Error(feedback); s=feedback;
+    const completed=completeRecruitmentInterview(s,"INT-GOV","PANEL-1","2026-12-06T11:01:00.000Z"); if(typeof completed==="string") throw new Error(completed); s=completed;
+    const references=moveCandidateStage(s,"CAN-1","reference_checks","HR-1","Interview completed", "2026-12-06T11:02:00.000Z"); if(typeof references==="string") throw new Error(references); s=references;
+    const check=createCandidateReferenceCheck(s,{id:"REF-GOV",candidateId:"CAN-1",referenceName:"Previous manager",relationship:"Manager",contact:"manager@example.test",requestedAt:"2026-12-06T11:03:00.000Z",status:"requested"},"HR-1","2026-12-06T11:03:00.000Z"); if(typeof check==="string") throw new Error(check); s=check;
+    expect(moveCandidateStage(s,"CAN-1","offer","HR-1","skip reference outcome","2026-12-06T11:04:00.000Z")).toBe("invalid_transition");
+    const verified=recordCandidateReferenceOutcome(s,"REF-GOV","verified","HR-2","Employment confirmed","2026-12-06T11:05:00.000Z"); if(typeof verified==="string") throw new Error(verified); s=verified;
+    expect(moveCandidateStage(s,"CAN-1","offer","HR-1","Interview and references complete","2026-12-06T11:06:00.000Z")).not.toBe("invalid_transition");
   });
 });
 describe("performance review lifecycle",()=>{
