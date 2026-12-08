@@ -14,7 +14,7 @@ import {
   issueProcurementOrder, receiveProcurementOrder,
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
   selectProcurementQuote, approveProcurementInvoice, createSupplierPaymentDraft, reviewSupplierPayment,
-  getSupplierInvoiceBalance, getSupplierPayablesSummary,
+  getSupplierInvoiceBalance, getSupplierPayablesSummary, createSupplierCreditNoteDraft, reviewSupplierCreditNote,
   type ProcurementState, type SupplierPaymentMethod,
 } from "@/services/procurement-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits, getCurrencyMetadata } from "@/services/money";
@@ -64,6 +64,11 @@ export function ProcurementPage() {
   const [paymentMethod, setPaymentMethod] = useState<SupplierPaymentMethod>("bank_transfer");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentReviewReason, setPaymentReviewReason] = useState("");
+  const [creditNoteInvoiceId, setCreditNoteInvoiceId] = useState("");
+  const [creditNoteReference, setCreditNoteReference] = useState("");
+  const [creditNoteAmount, setCreditNoteAmount] = useState("");
+  const [creditNoteReason, setCreditNoteReason] = useState("");
+  const [creditNoteReviewReason, setCreditNoteReviewReason] = useState("");
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState("requisitions");
   useEffect(() => {
@@ -73,7 +78,7 @@ export function ProcurementPage() {
     setSupplierCategory(""); setSupplierCurrency("SAR"); setSupplierTerms("Net 30"); setQuoteRequisitionId("");
     setQuoteSupplierId(""); setQuoteCost("0"); setQuoteDays("3"); setQuoteValidUntil(""); setQuoteReason("");
     setSupplierReviewReason(""); setReceiveOrderId(""); setReceiveQuantity("1"); setInvoiceOrderId("");
-    setInvoiceReference(""); setInvoiceQuantity("1"); setInvoiceTotal("0"); setInvoiceDueDate(""); setPaymentInvoiceId(""); setPaymentAmount(""); setPaymentMethod("bank_transfer"); setPaymentReference(""); setPaymentReviewReason(""); setNotice(""); setActiveTab("requisitions");
+    setInvoiceReference(""); setInvoiceQuantity("1"); setInvoiceTotal("0"); setInvoiceDueDate(""); setPaymentInvoiceId(""); setPaymentAmount(""); setPaymentMethod("bank_transfer"); setPaymentReference(""); setPaymentReviewReason(""); setCreditNoteInvoiceId(""); setCreditNoteReference(""); setCreditNoteAmount(""); setCreditNoteReason(""); setCreditNoteReviewReason(""); setNotice(""); setActiveTab("requisitions");
   }, [activePropertyId]);
 
   const manager = APPROVER_ROLES.includes(previewRole);
@@ -122,6 +127,13 @@ export function ProcurementPage() {
         payment_reason_required: ar ? "سبب رفض الدفعة مطلوب." : "A rejection reason is required.",
         payment_timestamp_invalid: ar ? "توقيت العملية غير صالح." : "Action timestamp is invalid.",
         invoice_exceeds_received_quantity: ar ? "كمية الفاتورة تتجاوز الكمية المستلمة غير المفوترة من أمر الشراء." : "Invoice quantity exceeds the uninvoiced quantity already received against this purchase order.",
+        credit_note_amount_invalid: ar ? "قيمة الإشعار الدائن غير صالحة." : "Credit note amount is invalid.",
+        credit_note_reference_required: ar ? "مرجع الإشعار الدائن مطلوب." : "Credit note reference is required.",
+        duplicate_credit_note_reference: ar ? "مرجع الإشعار الدائن مستخدم بالفعل لهذا المورد." : "This credit note reference already exists for this supplier.",
+        credit_note_reason_required: ar ? "سبب الإشعار الدائن مطلوب." : "Credit note reason is required.",
+        credit_note_not_found: ar ? "الإشعار الدائن غير موجود." : "Credit note was not found.",
+        credit_note_not_pending: ar ? "الإشعار الدائن ليس في انتظار المراجعة." : "Credit note is not pending review.",
+        credit_note_exceeds_balance: ar ? "قيمة الإشعار تتجاوز رصيد الفاتورة المتاح." : "Credit note exceeds the available invoice balance.",
       };
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
@@ -197,6 +209,22 @@ export function ProcurementPage() {
     commit(result, decision === "confirm" ? (ar ? "تم تأكيد الدفعة يدويًا وتحديث رصيد المورد." : "Payment manually confirmed and supplier balance updated.") : (ar ? "تم رفض الدفعة مع حفظ السبب." : "Payment rejected and reason recorded."));
     if (result.ok && decision === "reject") setPaymentReviewReason("");
   };
+  const createCreditNote = () => {
+    const invoice = state.invoices.find((item) => item.id === creditNoteInvoiceId);
+    const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+    if (!invoice || !order) return setNotice(ar ? "اختر فاتورة معتمدة." : "Select an approved invoice.");
+    const amountMinor = parseMoneyToMinorUnits(creditNoteAmount, order.currency);
+    if (amountMinor === null) return setNotice(ar ? "أدخل قيمة صحيحة للإشعار الدائن." : "Enter a valid credit note amount.");
+    const result = createSupplierCreditNoteDraft(state, { invoiceId: invoice.id, reference: creditNoteReference, amountMinor, reason: creditNoteReason, createdBy: "PREVIEW-AP-CLERK", createdAt: new Date().toISOString() });
+    commit(result, ar ? "تم تسجيل الإشعار الدائن في انتظار اعتماد مالي مستقل." : "Credit note recorded pending independent finance approval.");
+    if (result.ok) { setCreditNoteReference(""); setCreditNoteAmount(""); setCreditNoteReason(""); }
+  };
+  const reviewCreditNote = (creditNoteId: string, decision: "approve" | "reject") => {
+    if (!financeManager) return setNotice(ar ? "الصلاحية المالية مطلوبة لمراجعة الإشعارات الدائنة." : "Finance permission is required to review credit notes.");
+    const result = reviewSupplierCreditNote(state, { creditNoteId, actorId: "PREVIEW-FINANCE-REVIEWER", decision, ...(decision === "reject" ? { reason: creditNoteReviewReason } : {}), reviewedAt: new Date().toISOString() });
+    commit(result, decision === "approve" ? (ar ? "تم اعتماد الإشعار الدائن وتحديث المستحق." : "Credit note approved and payable balance updated.") : (ar ? "تم رفض الإشعار الدائن مع حفظ السبب." : "Credit note rejected with reason recorded."));
+    if (result.ok && decision === "reject") setCreditNoteReviewReason("");
+  };
   const money = (amountMinor: number, currency: string) => formatMinorUnits(amountMinor, currency, locale);
   const selectInvoiceForPayment = (invoiceId: string) => {
     const invoice = state.invoices.find((item) => item.id === invoiceId);
@@ -264,7 +292,7 @@ export function ProcurementPage() {
           <Metric icon={FileCheck2} label={ar ? "إجمالي الفواتير المعتمدة" : "Approved invoices"} value={payables.invoiceCount} />
           <Metric icon={Users} label={ar ? "فواتير غير مطابقة" : "Disputed invoices"} value={totals.discrepancies} />
         </section>
-        {Object.keys(payables.byCurrency).length > 0 && <section className="space-y-2"><h3 className="font-semibold">{ar ? "أرصدة الموردين حسب العملة" : "Supplier payables by currency"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Object.entries(payables.byCurrency).map(([currency, summary]) => <article key={currency} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{currency}</strong><Badge variant="outline">{summary.invoiceCount} {ar ? "فاتورة" : "invoices"}</Badge></div><p className="text-sm">{ar ? "إجمالي الفواتير" : "Invoiced"}: {money(summary.totalInvoicedMinor, currency)}</p><p className="text-sm">{ar ? "المدفوع" : "Paid"}: {money(summary.totalPaidMinor, currency)}</p><p className="text-sm font-semibold">{ar ? "المتبقي" : "Outstanding"}: {money(summary.outstandingMinor, currency)}</p><p className="text-xs text-muted-foreground">{ar ? "متأخر" : "Overdue"}: {money(summary.overdueMinor, currency)} · {ar ? "غير مستحق" : "Not due"}: {money(summary.notDueMinor, currency)}</p></article>)}</div></section>}
+        {Object.keys(payables.byCurrency).length > 0 && <section className="space-y-2"><h3 className="font-semibold">{ar ? "أرصدة الموردين حسب العملة" : "Supplier payables by currency"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Object.entries(payables.byCurrency).map(([currency, summary]) => <article key={currency} className="rounded-lg border p-3 space-y-2"><div className="flex justify-between gap-2"><strong>{currency}</strong><Badge variant="outline">{summary.invoiceCount} {ar ? "فاتورة" : "invoices"}</Badge></div><p className="text-sm">{ar ? "إجمالي الفواتير" : "Invoiced"}: {money(summary.totalInvoicedMinor, currency)}</p><p className="text-sm">{ar ? "المدفوع" : "Paid"}: {money(summary.totalPaidMinor, currency)}</p><p className="text-sm">{ar ? "إشعارات دائنة معتمدة" : "Approved credits"}: {money(summary.totalCreditsMinor, currency)}</p><p className="text-sm font-semibold">{ar ? "المتبقي" : "Outstanding"}: {money(summary.outstandingMinor, currency)}</p><p className="text-xs text-muted-foreground">{ar ? "متأخر" : "Overdue"}: {money(summary.overdueMinor, currency)} · {ar ? "غير مستحق" : "Not due"}: {money(summary.notDueMinor, currency)}</p></article>)}</div></section>}
         <Records empty={ar ? "لا توجد فواتير." : "No invoices."}>{state.invoices.map((invoice) => {
           const order = state.orders.find((item) => item.id === invoice.orderId);
           const balance = getSupplierInvoiceBalance(state, invoice.id) ?? invoice.invoicedTotalMinor;
@@ -273,7 +301,7 @@ export function ProcurementPage() {
             <p className="text-sm text-muted-foreground">{ar ? "المورد" : "Supplier"}: {state.suppliers.find((item) => item.id === order?.supplierId)?.name ?? order?.supplierId} · {ar ? "إجمالي الفاتورة" : "Invoice total"}: {order ? money(invoice.invoicedTotalMinor, order.currency) : invoice.invoicedTotalMinor} · {ar ? "المتبقي" : "Balance"}: {order ? money(balance, order.currency) : balance} · {invoice.dueDate ? (ar ? "الاستحقاق" : "Due") + ": " + invoice.dueDate : ""}</p>
             <div className="flex flex-wrap gap-2">
               {invoice.status === "matched" && financeManager && <Button size="sm" onClick={() => approveInvoice(invoice.id)}>{ar ? "اعتماد مالي" : "Finance approve"}</Button>}
-              {["approved", "partially_paid"].includes(invoice.status) && balance > 0 && <Button size="sm" variant="outline" onClick={() => selectInvoiceForPayment(invoice.id)}>{ar ? "تسجيل دفعة" : "Record payment"}</Button>}
+              {["approved", "partially_paid"].includes(invoice.status) && balance > 0 && <><Button size="sm" variant="outline" onClick={() => selectInvoiceForPayment(invoice.id)}>{ar ? "تسجيل دفعة" : "Record payment"}</Button><Button size="sm" variant="outline" onClick={() => { setCreditNoteInvoiceId(invoice.id); setActiveTab("invoices"); }}>{ar ? "إشعار دائن" : "Credit note"}</Button></>}
             </div>
           </article>;
         })}</Records>
@@ -292,6 +320,34 @@ export function ProcurementPage() {
             <div className="flex flex-wrap gap-2"><Button onClick={createPayment}>{ar ? "حفظ تعليمات الدفع" : "Save payment instruction"}</Button><Button variant="outline" onClick={() => setPaymentInvoiceId("")}>{ar ? "إغلاق" : "Close"}</Button></div>
           </section>;
         })()}
+        {creditNoteInvoiceId && (() => {
+          const invoice = state.invoices.find((item) => item.id === creditNoteInvoiceId);
+          const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+          if (!invoice || !order || !["approved", "partially_paid"].includes(invoice.status)) return null;
+          return <section className="rounded-lg border p-4 space-y-3">
+            <h2 className="font-semibold">{ar ? "تسجيل إشعار دائن للمورد" : "Record supplier credit note"} · {invoice.id}</h2>
+            <p className="text-xs text-muted-foreground">{ar ? "الإشعار لا يخفض المستحق إلا بعد مراجعة واعتماد مستقلين." : "A credit note does not reduce the payable until independently reviewed and approved."}</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label={ar ? "مرجع الإشعار" : "Credit note reference"}><Input value={creditNoteReference} onChange={(e) => setCreditNoteReference(e.target.value)} /></Field>
+              <Field label={ar ? "قيمة الإشعار" : "Credit amount"}><Input value={creditNoteAmount} onChange={(e) => setCreditNoteAmount(e.target.value)} /></Field>
+              <Field label={ar ? "سبب الإشعار" : "Reason"}><Input value={creditNoteReason} onChange={(e) => setCreditNoteReason(e.target.value)} /></Field>
+            </div>
+            <div className="flex flex-wrap gap-2"><Button onClick={createCreditNote}>{ar ? "حفظ الإشعار" : "Save credit note"}</Button><Button variant="outline" onClick={() => setCreditNoteInvoiceId("")}>{ar ? "إغلاق" : "Close"}</Button></div>
+          </section>;
+        })()}
+        {state.creditNotes.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{ar ? "سجل الإشعارات الدائنة" : "Supplier credit notes"}</h2>
+          <Field label={ar ? "سبب رفض الإشعار" : "Credit note rejection reason"}><Input value={creditNoteReviewReason} onChange={(e) => setCreditNoteReviewReason(e.target.value)} /></Field>
+          {state.creditNotes.map((credit) => {
+            const invoice = state.invoices.find((item) => item.id === credit.invoiceId);
+            const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
+            return <article key={credit.id} className="rounded-lg border p-3 space-y-2">
+              <div className="flex flex-wrap justify-between gap-2"><strong>{credit.id} · {credit.reference} · {invoice?.supplierReference ?? credit.invoiceId}</strong><Badge variant="outline">{credit.status}</Badge></div>
+              <p className="text-sm text-muted-foreground">{order ? money(credit.amountMinor, order.currency) : credit.amountMinor} · {credit.reason} · {credit.createdAt}</p>
+              {credit.status === "pending_review" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => reviewCreditNote(credit.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" disabled={!creditNoteReviewReason.trim()} onClick={() => reviewCreditNote(credit.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
+              {credit.rejectionReason && <p className="text-xs text-muted-foreground">{credit.rejectionReason}</p>}
+            </article>;
+          })}
+        </section>}
         {state.payments.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{ar ? "سجل دفعات الموردين" : "Supplier payment register"}</h2>
           <Field label={ar ? "سبب رفض الدفعة" : "Payment rejection reason"}><Input value={paymentReviewReason} onChange={(e) => setPaymentReviewReason(e.target.value)} /></Field>
           {state.payments.map((payment) => {
