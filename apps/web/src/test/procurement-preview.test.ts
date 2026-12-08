@@ -246,6 +246,11 @@ describe("supplier accounts payable lifecycle", () => {
     }
   });
 
+  it("prevents invoicing received quantities twice against the same purchase order", () => {
+    const setup = matchedSupplierInvoice();
+    expect(recordProcurementInvoice(setup.state, { orderId: setup.orderId, supplierReference: "SUP-INV-101", invoicedQuantity: 1, invoicedTotalMinor: 1200 })).toMatchObject({ ok: false, error: "invoice_exceeds_received_quantity" });
+  });
+
   it("summarizes approved payables and overdue balances without treating unmatched invoices as payable", () => {
     const setup = matchedSupplierInvoice();
     const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-07", approvedAt: "2026-12-08T10:00:00.000Z" });
