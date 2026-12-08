@@ -66,6 +66,13 @@ describe("reasoned employment lifecycle", () => {
       expect(transitionEmploymentStatus({ ...base, employee: ended.employee, nextStatus: "active" })).toBe("employment_transition_not_allowed");
     }
   });
+  it("does not activate an onboarding employee before the accepted offer hire date", () => {
+    const onboarding = { ...employee, employmentStatus: "onboarding" as const, hireDate: "2027-01-01" };
+    const input = { ...base, employee: onboarding, nextStatus: "active" as const };
+    expect(transitionEmploymentStatus({ ...input, businessDate: "2026-12-31" })).toBe("employment_start_date_not_reached");
+    expect(transitionEmploymentStatus({ ...input, businessDate: "2027-01-01" })).toMatchObject({ employee: { employmentStatus: "active" } });
+    expect(transitionEmploymentStatus({ ...input, employee: { ...onboarding, hireDate: "2027-02-30" }, businessDate: "2027-03-01" })).toBe("employment_start_date_invalid");
+  });
   it("preserves login access as a separate explicit review instead of silently revoking it", () => {
     const result = transitionEmploymentStatus({ ...base, nextStatus: "ended" });
     expect(result).toMatchObject({ accessReviewRequired: true, event: { employeeId: employee.id } });
