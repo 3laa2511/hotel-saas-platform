@@ -61,7 +61,7 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
   companyOwner: COMPANY_LEAD,
   headOfficeAdmin: COMPANY_LEAD,
   operationsDirector: ["overview", "myWork", "companyPortfolio", "centralDepartments", "peopleAccess", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "scheduling", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
-  financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "documents"],
+  financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "documents", "procurement"],
   hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "reports"],
   revenueManager: ["overview", "reservations", "folios", "reports", "revenueManagement", "groupBookings", "directBooking", "analytics"],
   propertyManager: [...PROPERTY_LEAD, "myWork"],
