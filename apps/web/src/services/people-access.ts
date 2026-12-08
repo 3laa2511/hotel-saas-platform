@@ -95,7 +95,7 @@ export function getRoleAssignmentLifecycleStatus(
 }
 
 
-export type EmploymentTransitionError = "employee_not_found" | "employment_transition_not_allowed" | "employment_reason_required" | "employment_timestamp_invalid";
+export type EmploymentTransitionError = "employee_not_found" | "employment_transition_not_allowed" | "employment_reason_required" | "employment_timestamp_invalid" | "employment_start_date_invalid" | "employment_start_date_not_reached";
 
 /** Employment status changes are explicit, reasoned and auditable. Ending employment triggers a separate access review; it does not silently mutate login identity. */
 export function transitionEmploymentStatus(input: {
@@ -105,11 +105,20 @@ export function transitionEmploymentStatus(input: {
   actorEmployeeId: string;
   occurredAt: string;
   eventId: string;
+  businessDate?: string;
 }): { employee: import("@/fixtures/people-access").EmployeeRecord; event: import("@/fixtures/people-access").PeopleEvent; accessReviewRequired: boolean } | EmploymentTransitionError {
   const employee = input.employee;
   if (!employee) return "employee_not_found";
   if (!input.reason.trim()) return "employment_reason_required";
   if (!input.actorEmployeeId.trim() || !Number.isFinite(Date.parse(input.occurredAt))) return "employment_timestamp_invalid";
+  const validBusinessDate = (value: string) => /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) && Number.isFinite(Date.parse(value + "T00:00:00.000Z")) && new Date(value + "T00:00:00.000Z").toISOString().slice(0, 10) === value;
+  if (input.businessDate && !validBusinessDate(input.businessDate)) return "employment_timestamp_invalid";
+  if (input.nextStatus === "active" && employee.employmentStatus === "onboarding" && employee.hireDate) {
+    if (!validBusinessDate(employee.hireDate)) return "employment_start_date_invalid";
+    const businessDate = input.businessDate ?? input.occurredAt.slice(0, 10);
+    if (!validBusinessDate(businessDate)) return "employment_timestamp_invalid";
+    if (businessDate < employee.hireDate) return "employment_start_date_not_reached";
+  }
   const transitions: Record<import("@/fixtures/people-access").EmploymentStatus, readonly import("@/fixtures/people-access").EmploymentStatus[]> = {
     applicant: ["onboarding", "ended"],
     onboarding: ["active", "ended"],
