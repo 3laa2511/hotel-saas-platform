@@ -30,7 +30,7 @@ export type ProcurementError =
   | "quote_required" | "quote_invalid" | "order_not_found" | "invalid_receipt"
   | "receipt_exceeds_order" | "invoice_not_found" | "actor_required" | "invalid_date"
   | "quote_expired" | "duplicate_quote_supplier" | "duplicate_invoice_reference"
-  | "multi_line_quote_unsupported" | "amount_out_of_range" | "invoice_not_matched" | "invoice_already_approved" | "invoice_due_date_invalid" | "invoice_not_approved" | "payment_amount_invalid" | "payment_exceeds_balance" | "payment_reference_required" | "duplicate_payment_reference" | "payment_not_found" | "payment_not_pending" | "payment_reason_required" | "payment_timestamp_invalid";
+  | "multi_line_quote_unsupported" | "amount_out_of_range" | "invoice_not_matched" | "invoice_already_approved" | "invoice_due_date_invalid" | "invoice_not_approved" | "payment_amount_invalid" | "payment_exceeds_balance" | "payment_reference_required" | "duplicate_payment_reference" | "payment_not_found" | "payment_not_pending" | "payment_reason_required" | "payment_timestamp_invalid" | "invoice_exceeds_received_quantity";
 export type ProcurementResult<T> = { ok: true; state: ProcurementState; value: T } | { ok: false; error: ProcurementError };
 const fail = <T,>(error: ProcurementError): ProcurementResult<T> => ({ ok: false, error });
 const validDate = (value: string) => {
@@ -167,9 +167,14 @@ export function recordProcurementInvoice(state: ProcurementState, input: { order
   const duplicateReference = state.invoices.some((invoice) => invoice.supplierReference.trim().toLocaleLowerCase() === input.supplierReference.trim().toLocaleLowerCase()
     && state.orders.find((candidate) => candidate.id === invoice.orderId)?.supplierId === order.supplierId);
   if (duplicateReference) return fail("duplicate_invoice_reference");
+  const previouslyInvoicedQuantity = state.invoices.filter((invoice) => invoice.orderId === order.id)
+    .reduce((total, invoice) => total + invoice.invoicedQuantity, 0);
+  if (!Number.isSafeInteger(previouslyInvoicedQuantity) || !Number.isSafeInteger(previouslyInvoicedQuantity + input.invoicedQuantity)) return fail("amount_out_of_range");
+  const uninvoicedReceivedQuantity = order.receivedQuantity - previouslyInvoicedQuantity;
+  if (input.invoicedQuantity > uninvoicedReceivedQuantity) return fail("invoice_exceeds_received_quantity");
   const expectedTotal = input.invoicedQuantity * order.unitCostMinor;
   if (!Number.isSafeInteger(expectedTotal)) return fail("amount_out_of_range");
-  const status = input.invoicedQuantity === order.receivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
+  const status = input.invoicedQuantity === uninvoicedReceivedQuantity && input.invoicedTotalMinor === expectedTotal ? "matched" as const : "discrepancy" as const;
   const value: ProcurementInvoice = { id: nextId("INV-", state.invoices.map((item) => item.id), 1001), orderId: order.id, supplierReference: input.supplierReference.trim(), invoicedQuantity: input.invoicedQuantity, invoicedTotalMinor: input.invoicedTotalMinor, status };
   return { ok: true, state: { ...state, invoices: [value, ...state.invoices] }, value };
 }
