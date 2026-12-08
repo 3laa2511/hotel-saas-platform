@@ -3,7 +3,8 @@ import {
   addProcurementQuote, addProcurementSupplier, createProcurementPreview,
   createProcurementRequisition, issueProcurementOrder, receiveProcurementOrder,
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
-  selectProcurementQuote,
+  selectProcurementQuote, approveProcurementInvoice, createSupplierPaymentDraft,
+  reviewSupplierPayment, getSupplierInvoiceBalance, getSupplierPayablesSummary,
 } from "@/services/procurement-preview";
 
 function approvedSupplier() {
@@ -26,6 +27,24 @@ function approvedRequisition() {
   const approved = reviewProcurementRequisition(created.state, { requisitionId: created.value.id, actorId: "APPROVER", decision: "approve", reason: "" });
   if (!approved.ok) throw new Error("Requisition approval failed");
   return { state: approved.state, requisitionId: created.value.id };
+}
+
+
+function matchedSupplierInvoice() {
+  const req = approvedRequisition();
+  const supplier = approvedSupplier();
+  const state = { ...req.state, suppliers: supplier.state.suppliers };
+  const quote = addProcurementQuote(state, { requisitionId: req.requisitionId, quote: { supplierId: supplier.supplierId, unitCostMinor: 1200, deliveryDays: 2, validUntil: "2026-12-20", conditions: "" }, businessDate: "2026-12-06" });
+  if (!quote.ok) throw new Error("Quote failed");
+  const selected = selectProcurementQuote(quote.state, { rfqId: quote.value.id, supplierId: supplier.supplierId, reason: "Approved vendor", businessDate: "2026-12-06" });
+  if (!selected.ok) throw new Error("Selection failed");
+  const order = issueProcurementOrder(selected.state, { requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06" });
+  if (!order.ok) throw new Error("PO failed");
+  const received = receiveProcurementOrder(order.state, { orderId: order.value.id, quantity: 10 });
+  if (!received.ok) throw new Error("Receipt failed");
+  const invoice = recordProcurementInvoice(received.state, { orderId: order.value.id, supplierReference: "SUP-INV-100", invoicedQuantity: 10, invoicedTotalMinor: 12000 });
+  if (!invoice.ok) throw new Error("Invoice matching failed");
+  return { state: invoice.state, invoiceId: invoice.value.id, orderId: order.value.id, supplierId: supplier.supplierId };
 }
 
 describe("procurement preview workflows", () => {
@@ -171,5 +190,76 @@ describe("procurement quote and amount integrity", () => {
     expect(issueProcurementOrder(selected.state, {
       requisitionId: req.requisitionId, actorId: "PROCUREMENT", businessDate: "2026-12-06",
     })).toMatchObject({ ok: false, error: "amount_out_of_range" });
+  });
+});
+
+
+describe("supplier accounts payable lifecycle", () => {
+  it("requires a matched invoice, valid due date and independent finance approver", () => {
+    const setup = matchedSupplierInvoice();
+    const invoice = setup.state.invoices.find((item) => item.id === setup.invoiceId)!;
+    const discrepancy = { ...setup.state, invoices: setup.state.invoices.map((item) => item.id === invoice.id ? { ...item, status: "discrepancy" as const } : item) };
+    expect(approveProcurementInvoice(discrepancy, { invoiceId: invoice.id, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" })).toMatchObject({ ok: false, error: "invoice_not_matched" });
+    expect(approveProcurementInvoice(setup.state, { invoiceId: invoice.id, actorId: "REQUESTER", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" })).toMatchObject({ ok: false, error: "self_approval" });
+    expect(approveProcurementInvoice(setup.state, { invoiceId: invoice.id, actorId: "FINANCE", dueDate: "2026-02-30", approvedAt: "2026-12-08T10:00:00.000Z" })).toMatchObject({ ok: false, error: "invoice_due_date_invalid" });
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: invoice.id, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    expect(approved).toMatchObject({ ok: true, value: { status: "approved", approvedBy: "FINANCE", dueDate: "2026-12-30" } });
+    if (approved.ok) expect(approveProcurementInvoice(approved.state, { invoiceId: invoice.id, actorId: "FINANCE-2", dueDate: "2026-12-30", approvedAt: "2026-12-08T11:00:00.000Z" })).toMatchObject({ ok: false, error: "invoice_already_approved" });
+  });
+
+  it("reserves pending payments, blocks overpayment and requires independent confirmation", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const first = createSupplierPaymentDraft(approved.state, { invoiceId: setup.invoiceId, amountMinor: 7000, method: "bank_transfer", reference: "BANK-001", createdBy: "TREASURY", createdAt: "2026-12-08T10:10:00.000Z" });
+    if (!first.ok) throw new Error("First payment draft failed");
+    expect(createSupplierPaymentDraft(first.state, { invoiceId: setup.invoiceId, amountMinor: 6000, method: "cash", reference: "", createdBy: "TREASURY-2", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "payment_exceeds_balance" });
+    expect(createSupplierPaymentDraft(first.state, { invoiceId: setup.invoiceId, amountMinor: 1000, method: "bank_transfer", reference: "", createdBy: "TREASURY-2", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "payment_reference_required" });
+    expect(reviewSupplierPayment(first.state, { paymentId: first.value.id, actorId: "TREASURY", decision: "confirm", reviewedAt: "2026-12-08T10:15:00.000Z" })).toMatchObject({ ok: false, error: "self_approval" });
+    const confirmed = reviewSupplierPayment(first.state, { paymentId: first.value.id, actorId: "FINANCE-2", decision: "confirm", reviewedAt: "2026-12-08T10:15:00.000Z" });
+    expect(confirmed).toMatchObject({ ok: true, value: { status: "confirmed", confirmedBy: "FINANCE-2" } });
+    if (!confirmed.ok) return;
+    expect(getSupplierInvoiceBalance(confirmed.state, setup.invoiceId)).toBe(5000);
+    expect(confirmed.state.invoices.find((item) => item.id === setup.invoiceId)?.status).toBe("partially_paid");
+    const last = createSupplierPaymentDraft(confirmed.state, { invoiceId: setup.invoiceId, amountMinor: 5000, method: "cash", reference: "", createdBy: "TREASURY", createdAt: "2026-12-08T10:20:00.000Z" });
+    if (!last.ok) throw new Error("Final payment draft failed");
+    const paid = reviewSupplierPayment(last.state, { paymentId: last.value.id, actorId: "FINANCE-2", decision: "confirm", reviewedAt: "2026-12-08T10:25:00.000Z" });
+    expect(paid).toMatchObject({ ok: true, value: { status: "confirmed" } });
+    if (paid.ok) {
+      expect(getSupplierInvoiceBalance(paid.state, setup.invoiceId)).toBe(0);
+      expect(paid.state.invoices.find((item) => item.id === setup.invoiceId)?.status).toBe("paid");
+    }
+  });
+
+  it("requires a reason to reject a payment and leaves the payable open", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const draft = createSupplierPaymentDraft(approved.state, { invoiceId: setup.invoiceId, amountMinor: 3000, method: "cash", reference: "", createdBy: "TREASURY", createdAt: "2026-12-08T10:10:00.000Z" });
+    if (!draft.ok) throw new Error("Payment draft failed");
+    expect(reviewSupplierPayment(draft.state, { paymentId: draft.value.id, actorId: "FINANCE-2", decision: "reject", reviewedAt: "2026-12-08T10:15:00.000Z" })).toMatchObject({ ok: false, error: "payment_reason_required" });
+    const rejected = reviewSupplierPayment(draft.state, { paymentId: draft.value.id, actorId: "FINANCE-2", decision: "reject", reason: "Invalid payment evidence", reviewedAt: "2026-12-08T10:15:00.000Z" });
+    expect(rejected).toMatchObject({ ok: true, value: { status: "rejected", rejectionReason: "Invalid payment evidence" } });
+    if (rejected.ok) {
+      expect(getSupplierInvoiceBalance(rejected.state, setup.invoiceId)).toBe(12000);
+      expect(rejected.state.invoices.find((item) => item.id === setup.invoiceId)?.status).toBe("approved");
+    }
+  });
+
+  it("summarizes approved payables and overdue balances without treating unmatched invoices as payable", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-07", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const summary = getSupplierPayablesSummary(approved.state, "2026-12-08");
+    expect(summary).toMatchObject({ invoiceCount: 1, totalInvoicedMinor: 12000, totalPaidMinor: 0, outstandingMinor: 12000, overdueMinor: 12000, notDueMinor: 0 });
+  });
+
+  it("prevents duplicate payment references for the same supplier", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const first = createSupplierPaymentDraft(approved.state, { invoiceId: setup.invoiceId, amountMinor: 1000, method: "bank_transfer", reference: "TRACE-001", createdBy: "TREASURY", createdAt: "2026-12-08T10:10:00.000Z" });
+    if (!first.ok) throw new Error("Payment draft failed");
+    expect(createSupplierPaymentDraft(first.state, { invoiceId: setup.invoiceId, amountMinor: 1000, method: "bank_transfer", reference: "trace-001", createdBy: "TREASURY-2", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "duplicate_payment_reference" });
   });
 });
