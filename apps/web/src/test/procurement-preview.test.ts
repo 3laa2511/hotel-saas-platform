@@ -5,6 +5,7 @@ import {
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
   selectProcurementQuote, approveProcurementInvoice, createSupplierPaymentDraft,
   reviewSupplierPayment, getSupplierInvoiceBalance, getSupplierPayablesSummary,
+  createSupplierCreditNoteDraft, reviewSupplierCreditNote,
 } from "@/services/procurement-preview";
 
 function approvedSupplier() {
@@ -279,6 +280,52 @@ describe("supplier accounts payable lifecycle", () => {
     if (!approved.ok) throw new Error("Invoice approval failed");
     const summary = getSupplierPayablesSummary(approved.state, "2026-12-08");
     expect(summary).toMatchObject({ invoiceCount: 1, byCurrency: { SAR: { invoiceCount: 1, totalInvoicedMinor: 12000, totalPaidMinor: 0, outstandingMinor: 12000, overdueMinor: 12000, notDueMinor: 0 } } });
+  });
+
+  it("reserves supplier credit notes and applies them only after independent approval", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const credit = createSupplierCreditNoteDraft(approved.state, { invoiceId: setup.invoiceId, reference: "CN-001", amountMinor: 3000, reason: "Damaged goods returned", createdBy: "AP-CLERK", createdAt: "2026-12-08T10:10:00.000Z" });
+    expect(credit).toMatchObject({ ok: true, value: { status: "pending_review", amountMinor: 3000 } });
+    if (!credit.ok) return;
+    expect(getSupplierInvoiceBalance(credit.state, setup.invoiceId)).toBe(12000);
+    expect(createSupplierPaymentDraft(credit.state, { invoiceId: setup.invoiceId, amountMinor: 10000, method: "cash", reference: "", createdBy: "TREASURY", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "payment_exceeds_balance" });
+    expect(reviewSupplierCreditNote(credit.state, { creditNoteId: credit.value.id, actorId: "AP-CLERK", decision: "approve", reviewedAt: "2026-12-08T10:15:00.000Z" })).toMatchObject({ ok: false, error: "self_approval" });
+    const reviewed = reviewSupplierCreditNote(credit.state, { creditNoteId: credit.value.id, actorId: "FINANCE-2", decision: "approve", reviewedAt: "2026-12-08T10:15:00.000Z" });
+    expect(reviewed).toMatchObject({ ok: true, value: { status: "approved", approvedBy: "FINANCE-2" } });
+    if (reviewed.ok) {
+      expect(getSupplierInvoiceBalance(reviewed.state, setup.invoiceId)).toBe(9000);
+      expect(reviewed.state.invoices.find((item) => item.id === setup.invoiceId)?.status).toBe("partially_paid");
+      expect(getSupplierPayablesSummary(reviewed.state, "2026-12-08").byCurrency.SAR?.totalCreditsMinor).toBe(3000);
+    }
+  });
+
+  it("requires a reason to reject credit notes and prevents duplicate credit references", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const credit = createSupplierCreditNoteDraft(approved.state, { invoiceId: setup.invoiceId, reference: "CN-DUP", amountMinor: 1000, reason: "Price correction", createdBy: "AP-CLERK", createdAt: "2026-12-08T10:10:00.000Z" });
+    if (!credit.ok) throw new Error("Credit note draft failed");
+    expect(createSupplierCreditNoteDraft(credit.state, { invoiceId: setup.invoiceId, reference: "cn-dup", amountMinor: 1000, reason: "Duplicate", createdBy: "AP-CLERK-2", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "duplicate_credit_note_reference" });
+    expect(reviewSupplierCreditNote(credit.state, { creditNoteId: credit.value.id, actorId: "FINANCE-2", decision: "reject", reviewedAt: "2026-12-08T10:15:00.000Z" })).toMatchObject({ ok: false, error: "payment_reason_required" });
+    const rejected = reviewSupplierCreditNote(credit.state, { creditNoteId: credit.value.id, actorId: "FINANCE-2", decision: "reject", reason: "Insufficient evidence", reviewedAt: "2026-12-08T10:15:00.000Z" });
+    expect(rejected).toMatchObject({ ok: true, value: { status: "rejected", rejectionReason: "Insufficient evidence" } });
+    if (rejected.ok) expect(getSupplierInvoiceBalance(rejected.state, setup.invoiceId)).toBe(12000);
+  });
+
+  it("settles an invoice through a fully approved credit note without recording a cash payment", () => {
+    const setup = matchedSupplierInvoice();
+    const approved = approveProcurementInvoice(setup.state, { invoiceId: setup.invoiceId, actorId: "FINANCE", dueDate: "2026-12-30", approvedAt: "2026-12-08T10:00:00.000Z" });
+    if (!approved.ok) throw new Error("Invoice approval failed");
+    const credit = createSupplierCreditNoteDraft(approved.state, { invoiceId: setup.invoiceId, reference: "CN-FULL", amountMinor: 12000, reason: "Full supplier credit", createdBy: "AP-CLERK", createdAt: "2026-12-08T10:10:00.000Z" });
+    if (!credit.ok) throw new Error("Credit note draft failed");
+    const settled = reviewSupplierCreditNote(credit.state, { creditNoteId: credit.value.id, actorId: "FINANCE-2", decision: "approve", reviewedAt: "2026-12-08T10:15:00.000Z" });
+    expect(settled).toMatchObject({ ok: true, state: { invoices: expect.arrayContaining([expect.objectContaining({ id: setup.invoiceId, status: "settled" })]) } });
+    if (settled.ok) {
+      expect(getSupplierInvoiceBalance(settled.state, setup.invoiceId)).toBe(0);
+      expect(settled.state.payments).toHaveLength(0);
+    }
   });
 
   it("prevents duplicate payment references for the same supplier", () => {
