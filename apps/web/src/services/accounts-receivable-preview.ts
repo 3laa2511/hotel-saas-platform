@@ -110,7 +110,7 @@ function event(state: ReceivablesPreviewState, input: Omit<ReceivableEvent, "id"
 export function addReceivableAccount(
   state: ReceivablesPreviewState,
   input: Omit<ReceivableAccount, "id" | "propertyId" | "active"> & { id: string; actorId: string; at?: string },
-): ReceivableResult<ReceivableAccount, "invalid_account" | "duplicate_account" | "invalid_currency" | "actor_required"> {
+): ReceivableResult<ReceivableAccount, "invalid_account" | "duplicate_account" | "invalid_currency" | "actor_required" | "invalid_account"> {
   const name = input.name.trim();
   if (!name || name.length < 2 || !input.id.trim() || !input.currency.trim()) return { ok: false, reason: "invalid_account" };
   if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
