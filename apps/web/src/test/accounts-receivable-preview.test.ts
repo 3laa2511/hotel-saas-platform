@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableEligibleFolioBalance,
-  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, reviewReceivablePayment, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
+  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, getOverdueReceivables,
+  updateReceivableAccountControls, recordReceivableCollectionFollowUp, reviewReceivablePayment, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
 } from "@/services/accounts-receivable-preview";
 import type { ReceivableFolioSource } from "@/services/accounts-receivable-preview";
 import { getFolioTotals } from "@/services/folios";
@@ -161,6 +162,32 @@ describe("accounts receivable preview", () => {
     expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(40000);
   });
 
+  it("enforces account credit limits against confirmed outstanding exposure, not pending receipts", () => {
+    const initial = createReceivablesPreview("PROPERTY-1");
+    const account = addReceivableAccount(initial, { id: "LIMITED", name: "Limited Corp", type: "corporate", currency: "SAR", creditLimitMinor: 90000, paymentTermsDays: 45, actorId: "FIN" });
+    if (!account.ok) throw new Error("Limited account fixture failed");
+    const issued = createReceivableInvoice(account.state, { id: "LIMIT-INV-1", accountId: "LIMITED", folio, amountMinor: 80000, issueDate: "2026-12-01", dueDate: "2027-01-15", actorId: "FIN" });
+    if (!issued.ok) throw new Error("First limited invoice failed");
+    const pending = createReceivablePaymentDraft(issued.state, { id: "LIMIT-PENDING", invoiceId: "LIMIT-INV-1", method: "bank_transfer", amountMinor: 80000, reference: "LIMIT-REF", actorId: "CASH" });
+    if (!pending.ok) throw new Error("Pending payment fixture failed");
+    const secondFolio = { ...folio, id: "FOLIO-2" };
+    expect(createReceivableInvoice(pending.state, { id: "LIMIT-INV-2", accountId: "LIMITED", folio: secondFolio, amountMinor: 10001, issueDate: "2026-12-02", dueDate: "2027-01-16", actorId: "FIN" })).toMatchObject({ ok: false, reason: "credit_limit_exceeded" });
+    expect(updateReceivableAccountControls(issued.state, { accountId: "LIMITED", creditLimitMinor: 79999, paymentTermsDays: 30, actorId: "FIN" })).toMatchObject({ ok: false, reason: "credit_limit_below_exposure" });
+    expect(updateReceivableAccountControls(issued.state, { accountId: "LIMITED", creditLimitMinor: null, paymentTermsDays: 0, actorId: "FIN" }).ok).toBe(true);
+    expect(account.value.paymentTermsDays).toBe(45);
+  });
+  it("lists overdue open balances and records auditable manual collection follow-ups", () => {
+    const { state, account } = setup();
+    const issued = createReceivableInvoice(state, { id: "OVERDUE-1", accountId: account.id, folio, amountMinor: 50000, issueDate: "2026-11-01", dueDate: "2026-11-10", actorId: "FIN" });
+    if (!issued.ok) throw new Error("Overdue invoice failed");
+    expect(getOverdueReceivables(issued.state, "2026-12-01")).toHaveLength(1);
+    expect(getOverdueReceivables(issued.state, "2026-11-10")).toHaveLength(0);
+    const logged = recordReceivableCollectionFollowUp(issued.state, { id: "FU-1", invoiceId: "OVERDUE-1", contactMethod: "phone", outcome: "promised", summary: "Client promised payment next week", nextFollowUpDate: "2026-12-08", assignedTo: "FIN", actorId: "FIN", at: "2026-12-01T10:00:00.000Z" });
+    expect(logged.ok).toBe(true);
+    if (logged.ok) expect(logged.state.events.at(-1)).toMatchObject({ entityType: "follow_up", entityId: "FU-1", actorId: "FIN" });
+    expect(recordReceivableCollectionFollowUp(issued.state, { id: "FU-2", invoiceId: "OVERDUE-1", contactMethod: "phone", outcome: "reached", summary: " ", assignedTo: "FIN", actorId: "FIN", at: "2026-12-01T10:00:00.000Z" })).toMatchObject({ ok: false, reason: "invalid_follow_up" });
+    expect(recordReceivableCollectionFollowUp(issued.state, { id: "FU-3", invoiceId: "OVERDUE-1", contactMethod: "phone", outcome: "reached", summary: "Reached", assignedTo: "FIN", actorId: "FIN", nextFollowUpDate: "2026-11-30", at: "2026-12-01T10:00:00.000Z" })).toMatchObject({ ok: false, reason: "invalid_follow_up" });
+  });
   it("builds a customer statement with opening balance, confirmed receipts and non-posting pending rows", () => {
     const { state, account } = setup();
     const issued = createReceivableInvoice(state, {

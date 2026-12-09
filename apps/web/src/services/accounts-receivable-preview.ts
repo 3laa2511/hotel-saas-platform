@@ -11,6 +11,8 @@ export interface ReceivableAccount {
   type: ReceivableAccountType;
   currency: string;
   active: boolean;
+  creditLimitMinor?: number | null;
+  paymentTermsDays?: number;
   contactName?: string;
   email?: string;
   phone?: string;
@@ -44,9 +46,22 @@ export interface ReceivablePayment {
   reviewedAt?: string;
   rejectionReason?: string;
 }
+export interface ReceivableCollectionFollowUp {
+  id: string;
+  propertyId: string;
+  accountId: string;
+  invoiceId: string;
+  contactMethod: "phone" | "email" | "in_person" | "other";
+  outcome: "reached" | "no_answer" | "promised" | "disputed" | "other";
+  summary: string;
+  nextFollowUpDate?: string;
+  assignedTo: string;
+  actorId: string;
+  at: string;
+}
 export interface ReceivableEvent {
   id: string;
-  entityType: "account" | "invoice" | "payment";
+  entityType: "account" | "invoice" | "payment" | "follow_up";
   entityId: string;
   action: string;
   actorId: string;
@@ -58,6 +73,7 @@ export interface ReceivablesPreviewState {
   accounts: ReceivableAccount[];
   invoices: ReceivableInvoice[];
   payments: ReceivablePayment[];
+  followUps: ReceivableCollectionFollowUp[];
   events: ReceivableEvent[];
 }
 export interface ReceivableFolioSource {
@@ -86,7 +102,7 @@ export function getReceivableEligibleFolioBalance(folio: ReceivableFolioSource):
   return Math.max(0, charges - collected);
 }
 export function createReceivablesPreview(propertyId: string): ReceivablesPreviewState {
-  return { propertyId, accounts: [], invoices: [], payments: [], events: [] };
+  return { propertyId, accounts: [], invoices: [], payments: [], followUps: [], events: [] };
 }
 function event(state: ReceivablesPreviewState, input: Omit<ReceivableEvent, "id">): ReceivablesPreviewState {
   return { ...state, events: [...state.events, { ...input, id: "AR-EVT-" + (state.events.length + 1) }] };
@@ -100,7 +116,11 @@ export function addReceivableAccount(
   if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
   if (!/^[A-Z]{3}$/.test(input.currency)) return { ok: false, reason: "invalid_currency" };
   if (state.accounts.some((account) => account.id === input.id || (account.name.toLocaleLowerCase() === name.toLocaleLowerCase() && account.type === input.type))) return { ok: false, reason: "duplicate_account" };
-  const account: ReceivableAccount = { ...input, name, propertyId: state.propertyId, active: true };
+  const creditLimitMinor = input.creditLimitMinor ?? null;
+  const paymentTermsDays = input.paymentTermsDays ?? 30;
+  if (creditLimitMinor !== null && (!Number.isSafeInteger(creditLimitMinor) || creditLimitMinor < 0)) return { ok: false, reason: "invalid_account" };
+  if (!Number.isSafeInteger(paymentTermsDays) || paymentTermsDays < 0 || paymentTermsDays > 3650) return { ok: false, reason: "invalid_account" };
+  const account: ReceivableAccount = { ...input, creditLimitMinor, paymentTermsDays, name, propertyId: state.propertyId, active: true };
   const next = { ...state, accounts: [...state.accounts, account] };
   return { ok: true, state: event(next, { entityType: "account", entityId: account.id, action: "Receivable account created — preview only", actorId: input.actorId, at: input.at ?? new Date().toISOString() }), value: account };
 }
@@ -145,6 +165,12 @@ export function createReceivableInvoice(
   if (!input.id.trim() || state.invoices.some((invoice) => invoice.id === input.id)) return { ok: false, reason: "duplicate_invoice" };
   const unbilledBalance = getReceivableUnbilledFolioBalance(state, input.folio);
   if (input.amountMinor > unbilledBalance) return { ok: false, reason: "exceeds_folio_balance" };
+  const currentExposure = state.invoices
+    .filter((invoice) => invoice.accountId === account.id && invoice.propertyId === account.propertyId && invoice.currency === account.currency && invoice.status !== "voided")
+    .reduce((sum, invoice) => sum + getReceivableInvoiceBalance(state, invoice.id), 0);
+  if (account.creditLimitMinor !== null && account.creditLimitMinor !== undefined && currentExposure + input.amountMinor > account.creditLimitMinor) {
+    return { ok: false, reason: "credit_limit_exceeded" };
+  }
   const invoice: ReceivableInvoice = {
     id: input.id, propertyId: state.propertyId, accountId: account.id, accountName: account.name,
     reservationId: input.folio.reservationId, folioId: input.folio.id, guestName: input.folio.guestName,
@@ -154,7 +180,7 @@ export function createReceivableInvoice(
   const next = { ...state, invoices: [...state.invoices, invoice] };
   return { ok: true, state: event(next, { entityType: "invoice", entityId: invoice.id, action: "Corporate folio receivable issued — preview only; source folio balance must be reconciled by the operational posting", actorId: input.actorId, at: invoice.createdAt }), value: invoice };
 }
-export type FolioReceivableTransferFailure = "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "actor_required";
+export type FolioReceivableTransferFailure = "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "credit_limit_exceeded" | "actor_required";
 
 /** Creates the corporate invoice and matching guest-folio allocation in one preview state transition. */
 export function transferFolioBalanceToReceivable(
@@ -327,3 +353,50 @@ export function getReceivableCustomerStatement(
   return { account, fromDate, toDate, openingBalanceMinor, closingBalanceMinor: running, entries };
 }
 
+
+export function updateReceivableAccountControls(
+  state: ReceivablesPreviewState,
+  input: { accountId: string; creditLimitMinor: number | null; paymentTermsDays: number; actorId: string; at?: string },
+): ReceivableResult<ReceivableAccount, "account_not_found" | "actor_required" | "invalid_account" | "credit_limit_below_exposure"> {
+  const account = state.accounts.find((item) => item.id === input.accountId && item.propertyId === state.propertyId);
+  if (!account) return { ok: false, reason: "account_not_found" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (input.creditLimitMinor !== null && (!Number.isSafeInteger(input.creditLimitMinor) || input.creditLimitMinor < 0)) return { ok: false, reason: "invalid_account" };
+  if (!Number.isSafeInteger(input.paymentTermsDays) || input.paymentTermsDays < 0 || input.paymentTermsDays > 3650) return { ok: false, reason: "invalid_account" };
+  const exposure = state.invoices.filter((invoice) => invoice.accountId === account.id && invoice.propertyId === account.propertyId && invoice.currency === account.currency && invoice.status !== "voided")
+    .reduce((sum, invoice) => sum + getReceivableInvoiceBalance(state, invoice.id), 0);
+  if (input.creditLimitMinor !== null && input.creditLimitMinor < exposure) return { ok: false, reason: "credit_limit_below_exposure" };
+  const updated = { ...account, creditLimitMinor: input.creditLimitMinor, paymentTermsDays: input.paymentTermsDays };
+  const next = { ...state, accounts: state.accounts.map((item) => item.id === account.id ? updated : item) };
+  return { ok: true, state: event(next, { entityType: "account", entityId: account.id, action: "Receivable credit controls updated — preview only", actorId: input.actorId, at: input.at ?? new Date().toISOString() }), value: updated };
+}
+
+export function getOverdueReceivables(state: ReceivablesPreviewState, asOfDate: string) {
+  if (!validDate(asOfDate)) return [];
+  return state.invoices.filter((invoice) => invoice.propertyId === state.propertyId && invoice.status !== "voided" && invoice.dueDate < asOfDate)
+    .map((invoice) => ({ invoice, outstandingMinor: getReceivableInvoiceBalance(state, invoice.id), account: state.accounts.find((account) => account.id === invoice.accountId) }))
+    .filter((item) => item.outstandingMinor > 0 && item.account)
+    .sort((a, b) => a.invoice.dueDate.localeCompare(b.invoice.dueDate));
+}
+
+export function recordReceivableCollectionFollowUp(
+  state: ReceivablesPreviewState,
+  input: { id: string; invoiceId: string; contactMethod: ReceivableCollectionFollowUp["contactMethod"]; outcome: ReceivableCollectionFollowUp["outcome"]; summary: string; nextFollowUpDate?: string; assignedTo: string; actorId: string; at?: string },
+): ReceivableResult<ReceivableCollectionFollowUp, "invoice_not_found" | "invoice_not_overdue" | "invalid_follow_up" | "actor_required" | "duplicate_follow_up"> {
+  const invoice = state.invoices.find((item) => item.id === input.invoiceId && item.propertyId === state.propertyId);
+  if (!invoice) return { ok: false, reason: "invoice_not_found" };
+  const date = (input.at ?? new Date().toISOString()).slice(0, 10);
+  if (invoice.status === "voided" || getReceivableInvoiceBalance(state, invoice.id) <= 0 || invoice.dueDate >= date) return { ok: false, reason: "invoice_not_overdue" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.id.trim() || state.followUps.some((item) => item.id === input.id) || !input.summary.trim() || !input.assignedTo.trim() ||
+      (input.nextFollowUpDate !== undefined && (!validDate(input.nextFollowUpDate) || input.nextFollowUpDate < date))) return { ok: false, reason: "invalid_follow_up" };
+  if (state.followUps.some((item) => item.invoiceId === invoice.id && item.at === (input.at ?? item.at) && item.summary.trim().toLocaleLowerCase() === input.summary.trim().toLocaleLowerCase())) return { ok: false, reason: "duplicate_follow_up" };
+  const followUp: ReceivableCollectionFollowUp = {
+    id: input.id, propertyId: state.propertyId, accountId: invoice.accountId, invoiceId: invoice.id,
+    contactMethod: input.contactMethod, outcome: input.outcome, summary: input.summary.trim(),
+    ...(input.nextFollowUpDate ? { nextFollowUpDate: input.nextFollowUpDate } : {}),
+    assignedTo: input.assignedTo.trim(), actorId: input.actorId, at: input.at ?? new Date().toISOString(),
+  };
+  const next = { ...state, followUps: [...state.followUps, followUp] };
+  return { ok: true, state: event(next, { entityType: "follow_up", entityId: followUp.id, action: "Collection follow-up recorded — manual preview only", actorId: input.actorId, at: followUp.at, reason: followUp.summary }), value: followUp };
+}

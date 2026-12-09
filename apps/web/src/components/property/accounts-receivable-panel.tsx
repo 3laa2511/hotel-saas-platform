@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
-  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, reviewReceivablePayment,
+  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, getOverdueReceivables,
+  updateReceivableAccountControls, recordReceivableCollectionFollowUp, reviewReceivablePayment,
   type ReceivableAccountType, type ReceivablesPreviewState,
 } from "@/services/accounts-receivable-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
@@ -22,6 +23,15 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<ReceivableAccountType>("corporate");
   const [accountContact, setAccountContact] = useState("");
+  const [accountCreditLimit, setAccountCreditLimit] = useState("");
+  const [accountPaymentTerms, setAccountPaymentTerms] = useState("30");
+  const [controlCreditLimit, setControlCreditLimit] = useState("");
+  const [controlPaymentTerms, setControlPaymentTerms] = useState("30");
+  const [followUpInvoiceId, setFollowUpInvoiceId] = useState("");
+  const [followUpMethod, setFollowUpMethod] = useState<"phone" | "email" | "in_person" | "other">("phone");
+  const [followUpOutcome, setFollowUpOutcome] = useState<"reached" | "no_answer" | "promised" | "disputed" | "other">("reached");
+  const [followUpSummary, setFollowUpSummary] = useState("");
+  const [followUpNextDate, setFollowUpNextDate] = useState("");
   const [selectedAccountId, setSelectedAccountId] = useState("");
   const [selectedFolioId, setSelectedFolioId] = useState("");
   const [invoiceAmount, setInvoiceAmount] = useState("");
@@ -41,6 +51,8 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const scopedFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId && folio.currency === currency), [folios, propertyId, currency]);
   const selectedFolio = scopedFolios.find((folio) => folio.id === selectedFolioId);
   const selectedInvoice = state.invoices.find((invoice) => invoice.id === selectedInvoiceId);
+  const selectedAccount = state.accounts.find((account) => account.id === selectedAccountId);
+  const overdue = getOverdueReceivables(state, new Date().toISOString().slice(0, 10));
   const statement = useMemo(() => selectedAccountId ? getReceivableCustomerStatement(state, selectedAccountId, statementFrom, statementTo) : null, [state, selectedAccountId, statementFrom, statementTo]);
   const summary = getReceivablesSummary(state, new Date().toISOString().slice(0, 10));
   const money = (minor: number, code: string) => formatMinorUnits(minor, code, locale);
@@ -51,10 +63,15 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
     if (!actorId.trim()) { report(ar ? "لا يوجد موظف نشط مسجل لتنفيذ العملية." : "No active staff actor is available.", true); return; }
     const result = addReceivableAccount(state, {
       id: "AR-ACC-" + String(state.accounts.length + 1).padStart(3, "0"),
-      name: accountName, type: accountType, currency, actorId, ...(accountContact.trim() ? { contactName: accountContact.trim() } : {}),
+      name: accountName, type: accountType, currency, actorId,
+      creditLimitMinor: accountCreditLimit.trim() ? (parseMoneyToMinorUnits(accountCreditLimit, currency) ?? -1) : null,
+      paymentTermsDays: Number(accountPaymentTerms),
+      ...(accountContact.trim() ? { contactName: accountContact.trim() } : {}),
     });
     if (!result.ok) { report(ar ? "تعذر إنشاء الحساب؛ راجع الاسم والعملة وعدم التكرار." : "Account could not be created. Check its name, currency and duplicates.", true); return; }
-    setState(result.state); setSelectedAccountId(result.value.id); setAccountName(""); setAccountContact("");
+    setState(result.state); setSelectedAccountId(result.value.id); setAccountName(""); setAccountContact(""); setAccountCreditLimit(""); setAccountPaymentTerms("30");
+    setControlCreditLimit(result.value.creditLimitMinor == null ? "" : formatMinorUnits(result.value.creditLimitMinor, currency, locale));
+    setControlPaymentTerms(String(result.value.paymentTermsDays ?? 30));
     report(ar ? "تم إنشاء حساب العميل في المعاينة المحلية فقط." : "Customer account created in local preview only.");
   };
   const createInvoice = () => {
@@ -75,6 +92,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         invalid_dates: ar ? "راجع تاريخ الإصدار والاستحقاق." : "Review issue and due dates.",
         duplicate_invoice: ar ? "رقم الفاتورة مستخدم بالفعل." : "Invoice ID already exists.",
         exceeds_folio_balance: ar ? "المبلغ يتجاوز الرصيد المؤهل أو المبلغ الذي لم تتم فوترته بعد." : "Amount exceeds the eligible folio balance or the remaining unbilled amount.",
+        credit_limit_exceeded: ar ? "الفاتورة ستتجاوز الحد الائتماني المتاح للعميل." : "Invoice would exceed the customer's available credit limit.",
         actor_required: ar ? "الموظف المنفذ مطلوب." : "An acting employee is required.",
       };
       report(errors[result.reason] ?? (ar ? "تعذر تنفيذ العملية." : "The operation could not be completed."), true); return;
@@ -109,6 +127,36 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
       ? (ar ? "سجل التحصيل النقدي/POS كعينة مؤكدة فقط." : "Cash/POS receipt recorded as a confirmed sample only.")
       : (ar ? "تم إنشاء تحصيل معلق يحتاج مراجعة موظف آخر." : "Pending receipt created; a different employee must review it."));
   };
+  const saveAccountControls = () => {
+    if (!canMutate || !selectedAccount || !actorId.trim()) return;
+    const parsedLimit = controlCreditLimit.trim() ? parseMoneyToMinorUnits(controlCreditLimit, selectedAccount.currency) : null;
+    const result = updateReceivableAccountControls(state, {
+      accountId: selectedAccount.id, creditLimitMinor: controlCreditLimit.trim() ? (parsedLimit ?? -1) : null,
+      paymentTermsDays: Number(controlPaymentTerms), actorId,
+    });
+    if (!result.ok) {
+      const messages: Record<string, string> = {
+        account_not_found: ar ? "الحساب غير موجود." : "Account not found.",
+        actor_required: ar ? "الموظف المنفذ مطلوب." : "An acting employee is required.",
+        invalid_account: ar ? "راجع الحد الائتماني وعدد أيام السداد." : "Check the credit limit and payment terms.",
+        credit_limit_below_exposure: ar ? "لا يمكن خفض الحد عن إجمالي المديونية الحالية." : "Credit limit cannot be lower than current outstanding exposure.",
+      };
+      report(messages[result.reason] ?? (ar ? "تعذر تحديث الضوابط." : "Could not update account controls."), true); return;
+    }
+    setState(result.state); report(ar ? "تم تحديث الحد الائتماني وشروط السداد في المعاينة." : "Credit limit and payment terms updated in preview.");
+  };
+  const saveFollowUp = () => {
+    if (!canMutate || !followUpInvoiceId || !actorId.trim()) return;
+    const result = recordReceivableCollectionFollowUp(state, {
+      id: "AR-FU-" + String(state.followUps.length + 1).padStart(4, "0"),
+      invoiceId: followUpInvoiceId, contactMethod: followUpMethod, outcome: followUpOutcome,
+      summary: followUpSummary, ...(followUpNextDate ? { nextFollowUpDate: followUpNextDate } : {}),
+      assignedTo: actorId, actorId,
+    });
+    if (!result.ok) { report(ar ? "تعذر حفظ المتابعة؛ تأكد أن الفاتورة متأخرة وأن ملخص المتابعة صحيح." : "Follow-up could not be saved. Check that the invoice is overdue and the summary is valid.", true); return; }
+    setState(result.state); setFollowUpSummary(""); setFollowUpNextDate("");
+    report(ar ? "تم تسجيل متابعة التحصيل يدويًا في المعاينة." : "Manual collection follow-up recorded in preview.");
+  };
   const reviewPayment = (paymentId: string, decision: "confirm" | "reject") => {
     if (!canMutate) return;
     const result = reviewReceivablePayment(state, {
@@ -135,8 +183,19 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
           <Input value={accountName} onChange={(event) => setAccountName(event.target.value)} placeholder={ar ? "اسم الشركة أو الوكيل" : "Company or agency name"} />
           <select value={accountType} onChange={(event) => setAccountType(event.target.value as ReceivableAccountType)} className="h-10 rounded-md border bg-background px-3 text-sm"><option value="corporate">{ar ? "شركة" : "Corporate"}</option><option value="travel_agent">{ar ? "وكيل سفر" : "Travel agent"}</option><option value="partner">{ar ? "شريك" : "Partner"}</option><option value="other">{ar ? "أخرى" : "Other"}</option></select>
           <Input value={accountContact} onChange={(event) => setAccountContact(event.target.value)} placeholder={ar ? "اسم مسؤول التواصل (اختياري)" : "Contact person (optional)"} />
+          <Input value={accountCreditLimit} onChange={(event) => setAccountCreditLimit(event.target.value)} placeholder={ar ? "حد ائتماني (اتركه فارغًا بلا حد)" : "Credit limit (blank = unlimited)"} inputMode="decimal" />
+          <Input value={accountPaymentTerms} onChange={(event) => setAccountPaymentTerms(event.target.value)} placeholder={ar ? "أيام السداد" : "Payment terms (days)"} inputMode="numeric" />
           <Button onClick={createAccount} disabled={!canMutate || !accountName.trim() || !actorId.trim()}>{ar ? "إنشاء حساب" : "Create account"}</Button>
         </div>
+        {selectedAccount && <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+          <p className="text-xs font-semibold">{ar ? "ضوابط الحساب المحدد" : "Selected account controls"}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Input value={controlCreditLimit} onChange={(event) => setControlCreditLimit(event.target.value)} placeholder={ar ? "حد ائتماني — فارغ = بلا حد" : "Credit limit — blank = unlimited"} inputMode="decimal" />
+            <Input value={controlPaymentTerms} onChange={(event) => setControlPaymentTerms(event.target.value)} placeholder={ar ? "أيام السداد" : "Payment terms (days)"} inputMode="numeric" />
+          </div>
+          <p className="text-[10px] text-muted-foreground">{ar ? "المديونية القائمة لا تشمل التحصيلات المعلقة؛ لا يتحرر الحد إلا بعد تأكيد التحصيل." : "Pending receipts do not reduce exposure; credit is released only after confirmation."}</p>
+          <Button size="sm" variant="outline" onClick={saveAccountControls} disabled={!canMutate || !actorId.trim()}>{ar ? "حفظ الضوابط" : "Save controls"}</Button>
+        </div>}
         <div className="space-y-2">{state.accounts.map((account) => <button key={account.id} type="button" onClick={() => setSelectedAccountId(account.id)} aria-pressed={selectedAccountId === account.id} className={"flex w-full items-center justify-between gap-2 rounded-lg border p-3 text-start " + (selectedAccountId === account.id ? "border-primary bg-primary/5" : "hover:bg-muted/40")}><span className="min-w-0"><span className="block truncate text-sm font-medium">{account.name}</span><span className="text-[10px] text-muted-foreground">{account.type} · {account.currency}</span></span><Badge variant={account.active ? "outline" : "secondary"}>{account.active ? (ar ? "نشط" : "Active") : (ar ? "موقوف" : "Inactive")}</Badge></button>)}</div>
       </div>
       <div className="space-y-3 rounded-xl border p-3">
@@ -148,6 +207,20 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <Button className="w-full" onClick={createInvoice} disabled={!canMutate || !selectedFolio || !selectedAccountId || !invoiceAmount || !actorId.trim()}>{ar ? "إصدار فاتورة مدينة" : "Issue receivable invoice"}</Button>
       </div>
     </div>
+    <section className="space-y-3 rounded-xl border p-3">
+      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "متابعة التحصيلات المتأخرة" : "Overdue collection follow-up"}</h3><Badge variant="outline">{overdue.length}</Badge></div>
+      <p className="text-xs text-muted-foreground">{ar ? "قائمة بالفواتير المتأخرة ذات الرصيد المفتوح. سجّل نتيجة التواصل يدويًا؛ لا تُرسل اتصالات أو تذكيرات تلقائية." : "Open overdue invoices. Log contact outcomes manually; no calls or reminders are sent automatically."}</p>
+      {overdue.length === 0 ? <p className="rounded-lg bg-muted/30 p-3 text-xs text-muted-foreground">{ar ? "لا توجد فواتير متأخرة." : "No overdue invoices."}</p> : <div className="space-y-2">{overdue.map(({ invoice, outstandingMinor }) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"><div><p className="font-semibold">{invoice.id} · {invoice.accountName}</p><p className="text-muted-foreground">{ar ? "الاستحقاق" : "Due"} {invoice.dueDate} · {money(outstandingMinor, invoice.currency)}</p><p className="text-[10px] text-muted-foreground">{state.followUps.filter((item) => item.invoiceId === invoice.id).length} {ar ? "متابعة مسجلة" : "follow-ups logged"}</p></div><Button size="sm" variant="outline" onClick={() => setFollowUpInvoiceId(invoice.id)}>{ar ? "تسجيل متابعة" : "Log follow-up"}</Button></div>)}</div>}
+      {followUpInvoiceId && <div className="grid gap-2 rounded-lg bg-muted/20 p-3 sm:grid-cols-2">
+        <p className="text-xs font-semibold sm:col-span-2">{ar ? "متابعة يدوية للفاتورة" : "Manual invoice follow-up"}</p>
+        <select value={followUpMethod} onChange={(event) => setFollowUpMethod(event.target.value as typeof followUpMethod)} className="h-10 rounded-md border bg-background px-2 text-xs"><option value="phone">{ar ? "هاتف" : "Phone"}</option><option value="email">Email</option><option value="in_person">{ar ? "مقابلة" : "In person"}</option><option value="other">{ar ? "أخرى" : "Other"}</option></select>
+        <select value={followUpOutcome} onChange={(event) => setFollowUpOutcome(event.target.value as typeof followUpOutcome)} className="h-10 rounded-md border bg-background px-2 text-xs"><option value="reached">{ar ? "تم التواصل" : "Reached"}</option><option value="no_answer">{ar ? "لا رد" : "No answer"}</option><option value="promised">{ar ? "وعد بالسداد" : "Payment promised"}</option><option value="disputed">{ar ? "اعتراض" : "Disputed"}</option><option value="other">{ar ? "أخرى" : "Other"}</option></select>
+        <Input value={followUpSummary} onChange={(event) => setFollowUpSummary(event.target.value)} placeholder={ar ? "ملخص التواصل" : "Contact summary"} />
+        <Input type="date" value={followUpNextDate} onChange={(event) => setFollowUpNextDate(event.target.value)} />
+        <div className="flex gap-2 sm:col-span-2"><Button size="sm" onClick={saveFollowUp} disabled={!canMutate || !followUpSummary.trim() || !actorId.trim()}>{ar ? "حفظ المتابعة" : "Save follow-up"}</Button><Button size="sm" variant="ghost" onClick={() => setFollowUpInvoiceId("")}>{ar ? "إلغاء" : "Cancel"}</Button></div>
+      </div>}
+      {state.followUps.length > 0 && <div className="space-y-1">{state.followUps.map((item) => <p key={item.id} className="rounded bg-muted/30 p-2 text-[10px]">{item.at.slice(0, 10)} · {item.invoiceId} · {item.contactMethod} · {item.outcome} · {item.summary}{item.nextFollowUpDate ? " · " + (ar ? "المتابعة التالية" : "Next") + " " + item.nextFollowUpDate : ""}</p>)}</div>}
+    </section>
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="space-y-3 rounded-xl border p-3">
         <h3 className="text-sm font-semibold">{ar ? "فواتير العملاء" : "Customer invoices"}</h3>
