@@ -127,12 +127,11 @@ export function createFolioPaymentId(folio: Pick<FolioRecord, "id" | "propertyId
 
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
 export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments" | "receivableAllocations">): FolioTotals { return calculateTotals(folio.charges, folio.payments, folio.receivableAllocations ?? []); }
-export type FolioPaymentState = "unpaid" | "partial" | "paid" | "billed_to_company" | "refunded" | "notApplicable";
+export type FolioPaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
 /** Derives the reservation-facing payment state from its folio, never from a separate editable flag. */
 export function getFolioPaymentState(folio: Pick<FolioRecord, "charges" | "payments" | "receivableAllocations">): FolioPaymentState {
  const totals = getFolioTotals(folio);
  if (totals.chargesPiasters <= 0) return "notApplicable";
- if (totals.balanceDuePiasters === 0 && totals.receivableTransferredPiasters > 0) return "billed_to_company";
  if (totals.collectedPiasters >= totals.chargesPiasters) return "paid";
  if (totals.collectedPiasters > 0 || totals.receivableTransferredPiasters > 0) return "partial";
  if (totals.refundedPiasters > 0) return "refunded";

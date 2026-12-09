@@ -124,7 +124,8 @@ describe("accounts receivable preview", () => {
   it("transfers a folio balance to corporate receivables atomically without treating it as cash", () => {
     const { state, account } = setup();
     const fullFolio: FolioRecord = {
-      ...folio, stayDates: "2026-12-01 → 2026-12-03",
+      propertyId: "PROPERTY-1", currency: "SAR", id: "FOLIO-1", reservationId: "RES-1",
+      guestName: "Guest A", stayDates: "2026-12-01 → 2026-12-03",
       charges: [{ id: "CH-1", description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 110000 }],
       payments: [{ id: "PAY-1", method: "cash", amountPiasters: 20000, payerType: "guest", payerName: "Guest A", status: "received_preview" }],
       events: [],
@@ -144,7 +145,8 @@ describe("accounts receivable preview", () => {
   it("keeps the remaining guest balance after a partial corporate transfer", () => {
     const { state, account } = setup();
     const fullFolio: FolioRecord = {
-      ...folio, stayDates: "2026-12-01 → 2026-12-03",
+      propertyId: "PROPERTY-1", currency: "SAR", id: "FOLIO-1", reservationId: "RES-1",
+      guestName: "Guest A", stayDates: "2026-12-01 → 2026-12-03",
       charges: [{ id: "CH-1", description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 110000 }],
       payments: [{ id: "PAY-1", method: "cash", amountPiasters: 20000, payerType: "guest", payerName: "Guest A", status: "received_preview" }],
       events: [],
