@@ -273,3 +273,57 @@ export function getReceivablesSummary(state: ReceivablesPreviewState, asOfDate: 
   }
   return { byCurrency };
 }
+
+export type ReceivableStatementEntryType = "invoice" | "payment" | "pending_payment" | "rejected_payment";
+export interface ReceivableStatementEntry {
+  id: string; date: string; type: ReceivableStatementEntryType; description: string;
+  debitMinor: number; creditMinor: number; balanceMinor: number;
+  reference?: string;
+}
+export interface ReceivableCustomerStatement {
+  account: ReceivableAccount; fromDate: string; toDate: string;
+  openingBalanceMinor: number; closingBalanceMinor: number; entries: ReceivableStatementEntry[];
+}
+
+/** Builds a date-bounded customer statement; pending/rejected receipts are visible but never change the balance. */
+export function getReceivableCustomerStatement(
+  state: ReceivablesPreviewState, accountId: string, fromDate: string, toDate: string,
+): ReceivableCustomerStatement | null {
+  const account = state.accounts.find((item) => item.id === accountId && item.propertyId === state.propertyId);
+  if (!account || !validDate(fromDate) || !validDate(toDate) || toDate < fromDate) return null;
+  type RawEntry = Omit<ReceivableStatementEntry, "balanceMinor">;
+  const rows: RawEntry[] = [];
+  const accountInvoices = state.invoices.filter((invoice) => invoice.accountId === account.id && invoice.propertyId === account.propertyId && invoice.status !== "voided");
+  const invoiceIds = new Set(accountInvoices.map((invoice) => invoice.id));
+  for (const invoice of accountInvoices) rows.push({
+    id: "invoice:" + invoice.id, date: invoice.issueDate, type: "invoice",
+    description: invoice.id + " · " + invoice.reservationId + " · " + invoice.guestName,
+    debitMinor: invoice.amountMinor, creditMinor: 0,
+  });
+  for (const payment of state.payments) {
+    if (!invoiceIds.has(payment.invoiceId)) continue;
+    const effectiveDate = payment.status === "confirmed"
+      ? (payment.reviewedAt ?? payment.createdAt).slice(0, 10)
+      : payment.createdAt.slice(0, 10);
+    const type: ReceivableStatementEntryType = payment.status === "confirmed"
+      ? "payment" : payment.status === "pending_confirmation" ? "pending_payment" : "rejected_payment";
+    const methodLabel = payment.method.replaceAll("_", " ");
+    rows.push({
+      id: "payment:" + payment.id, date: effectiveDate, type,
+      description: payment.id + " · " + methodLabel,
+      debitMinor: 0, creditMinor: payment.status === "confirmed" ? payment.amountMinor : 0,
+      ...(payment.reference ? { reference: payment.reference } : {}),
+    });
+  }
+  const before = rows.filter((row) => row.date < fromDate);
+  const openingBalanceMinor = before.reduce((balance, row) => balance + row.debitMinor - row.creditMinor, 0);
+  const ordered = rows.filter((row) => row.date >= fromDate && row.date <= toDate).sort((a, b) =>
+    a.date.localeCompare(b.date) || (a.type === "invoice" ? -1 : b.type === "invoice" ? 1 : 0) || a.id.localeCompare(b.id));
+  let running = openingBalanceMinor;
+  const entries = ordered.map((row) => {
+    running += row.debitMinor - row.creditMinor;
+    return { ...row, balanceMinor: running };
+  });
+  return { account, fromDate, toDate, openingBalanceMinor, closingBalanceMinor: running, entries };
+}
+

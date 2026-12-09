@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableEligibleFolioBalance,
-  getReceivableInvoiceBalance, getReceivablesSummary, reviewReceivablePayment, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
+  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, reviewReceivablePayment, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
 } from "@/services/accounts-receivable-preview";
 import type { ReceivableFolioSource } from "@/services/accounts-receivable-preview";
 import { getFolioTotals } from "@/services/folios";
@@ -159,6 +159,35 @@ describe("accounts receivable preview", () => {
     if (!result.ok) return;
     expect(getFolioTotals(result.value.folio)).toMatchObject({ receivableTransferredPiasters: 50000, balanceDuePiasters: 40000, unallocatedPiasters: 40000 });
     expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(40000);
+  });
+
+  it("builds a customer statement with opening balance, confirmed receipts and non-posting pending rows", () => {
+    const { state, account } = setup();
+    const issued = createReceivableInvoice(state, {
+      id: "AR-STMT-1", accountId: account.id, folio, amountMinor: 90000,
+      issueDate: "2026-12-01", dueDate: "2026-12-30", actorId: "FINANCE-1", at: "2026-12-01T09:00:00.000Z",
+    });
+    if (!issued.ok) throw new Error("Statement invoice could not be issued");
+    const cash = createReceivablePaymentDraft(issued.state, {
+      id: "AR-STMT-CASH", invoiceId: issued.value.id, method: "cash", amountMinor: 20000,
+      actorId: "CASHIER", at: "2026-12-05T10:00:00.000Z",
+    });
+    if (!cash.ok) throw new Error("Statement cash receipt could not be recorded");
+    const transfer = createReceivablePaymentDraft(cash.state, {
+      id: "AR-STMT-BANK", invoiceId: issued.value.id, method: "bank_transfer", amountMinor: 10000,
+      reference: "BANK-STMT-1", actorId: "CASHIER", at: "2026-12-06T10:00:00.000Z",
+    });
+    if (!transfer.ok) throw new Error("Statement transfer could not be drafted");
+    const reviewed = reviewReceivablePayment(transfer.state, {
+      paymentId: "AR-STMT-BANK", actorId: "FINANCE-REVIEWER", decision: "confirm", at: "2026-12-08T10:00:00.000Z",
+    });
+    if (!reviewed.ok) throw new Error("Statement transfer could not be confirmed");
+    const statement = getReceivableCustomerStatement(reviewed.state, account.id, "2026-12-05", "2026-12-08");
+    expect(statement).not.toBeNull();
+    expect(statement).toMatchObject({ openingBalanceMinor: 90000, closingBalanceMinor: 60000 });
+    expect(statement?.entries.map((entry) => entry.type)).toEqual(["payment", "payment"]);
+    expect(statement?.entries.map((entry) => entry.balanceMinor)).toEqual([70000, 60000]);
+    expect(getReceivableCustomerStatement(reviewed.state, account.id, "2026-12-09", "2026-12-08")).toBeNull();
   });
 
 });

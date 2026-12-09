@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
-  getReceivableInvoiceBalance, getReceivablesSummary, reviewReceivablePayment,
+  getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, reviewReceivablePayment,
   type ReceivableAccountType, type ReceivablesPreviewState,
 } from "@/services/accounts-receivable-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
@@ -31,6 +31,8 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "bank_transfer" | "card_pos" | "instapay_wallet">("bank_transfer");
   const [paymentReference, setPaymentReference] = useState("");
+  const [statementFrom, setStatementFrom] = useState("2026-12-01");
+  const [statementTo, setStatementTo] = useState("2026-12-31");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
@@ -39,6 +41,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const scopedFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId && folio.currency === currency), [folios, propertyId, currency]);
   const selectedFolio = scopedFolios.find((folio) => folio.id === selectedFolioId);
   const selectedInvoice = state.invoices.find((invoice) => invoice.id === selectedInvoiceId);
+  const statement = useMemo(() => selectedAccountId ? getReceivableCustomerStatement(state, selectedAccountId, statementFrom, statementTo) : null, [state, selectedAccountId, statementFrom, statementTo]);
   const summary = getReceivablesSummary(state, new Date().toISOString().slice(0, 10));
   const money = (minor: number, code: string) => formatMinorUnits(minor, code, locale);
   const report = (text: string, failed = false) => { setMessage(text); setError(failed); };
@@ -160,6 +163,31 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <div className="space-y-2">{state.payments.map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 p-2 text-xs"><div><p className="font-medium">{payment.id} · {money(payment.amountMinor, state.invoices.find((invoice) => invoice.id === payment.invoiceId)?.currency ?? currency)}</p><p className="text-[10px] text-muted-foreground">{payment.method} · {payment.status}{payment.reference ? " · " + payment.reference : ""}</p></div>{payment.status === "pending_confirmation" && <div className="flex gap-1"><Button size="sm" variant="outline" disabled={!canMutate || !actorId || payment.createdBy === actorId} onClick={() => reviewPayment(payment.id, "confirm")}>{ar ? "تأكيد" : "Confirm"}</Button><Button size="sm" variant="ghost" disabled={!actorId || payment.createdBy === actorId} onClick={() => reviewPayment(payment.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}</div>)}</div>
       </div>
     </div>
+    {selectedAccountId && <section className="space-y-3 rounded-xl border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h3 className="text-sm font-semibold">{ar ? "كشف حساب العميل" : "Customer account statement"}</h3><p className="text-xs text-muted-foreground">{state.accounts.find((item) => item.id === selectedAccountId)?.name}</p></div>
+        <Badge variant="outline">{ar ? "حسب الفترة المحددة" : "Selected period"}</Badge>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1 text-xs"><span className="text-muted-foreground">{ar ? "من تاريخ" : "From"}</span><Input type="date" value={statementFrom} onChange={(event) => setStatementFrom(event.target.value)} /></label>
+        <label className="space-y-1 text-xs"><span className="text-muted-foreground">{ar ? "إلى تاريخ" : "To"}</span><Input type="date" value={statementTo} onChange={(event) => setStatementTo(event.target.value)} /></label>
+      </div>
+      {statement ? <>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-lg bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{ar ? "رصيد أول المدة" : "Opening balance"}</p><p className="mt-1 font-semibold tabular-nums">{money(statement.openingBalanceMinor, statement.account.currency)}</p></div>
+          <div className="rounded-lg bg-muted/40 p-3"><p className="text-[10px] text-muted-foreground">{ar ? "رصيد آخر المدة" : "Closing balance"}</p><p className="mt-1 font-semibold tabular-nums">{money(statement.closingBalanceMinor, statement.account.currency)}</p></div>
+        </div>
+        <div className="space-y-2">
+          {statement.entries.length === 0 && <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">{ar ? "لا توجد حركات في الفترة المحددة." : "No activity in the selected period."}</p>}
+          {statement.entries.map((entry) => <div key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg border p-3 text-xs sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
+            <div className="min-w-0"><p className="font-medium">{entry.type === "invoice" ? (ar ? "فاتورة مدينة" : "Receivable invoice") : entry.type === "payment" ? (ar ? "تحصيل مؤكد" : "Confirmed collection") : entry.type === "pending_payment" ? (ar ? "تحصيل معلق — لا يؤثر على الرصيد" : "Pending collection — no balance impact") : (ar ? "تحصيل مرفوض — لا يؤثر على الرصيد" : "Rejected collection — no balance impact")}</p><p className="mt-1 break-words text-[10px] text-muted-foreground">{entry.date} · {entry.description}{entry.reference ? " · " + entry.reference : ""}</p></div>
+            <div><p className="text-[9px] text-muted-foreground">{ar ? "مدين" : "Debit"}</p><p className="font-semibold tabular-nums">{entry.debitMinor ? money(entry.debitMinor, statement.account.currency) : "—"}</p></div>
+            <div><p className="text-[9px] text-muted-foreground">{ar ? "دائن" : "Credit"}</p><p className="font-semibold tabular-nums">{entry.creditMinor ? money(entry.creditMinor, statement.account.currency) : "—"}</p></div>
+            <div className="col-span-2 sm:col-span-1"><p className="text-[9px] text-muted-foreground">{ar ? "الرصيد" : "Balance"}</p><p className="font-semibold tabular-nums">{money(entry.balanceMinor, statement.account.currency)}</p></div>
+          </div>)}
+        </div>
+      </> : <p role="alert" className="text-xs text-destructive">{ar ? "الحساب أو نطاق التواريخ غير صالح." : "The account or date range is invalid."}</p>}
+    </section>}
     {message && <p role="status" className={"rounded-lg border p-3 text-xs " + (error ? "border-destructive/30 text-destructive" : "text-muted-foreground")}>{message}</p>}
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{Object.entries(summary.byCurrency).flatMap(([code, item]) => [
       { label: ar ? "غير مستحق / مستحق اليوم" : "Current", value: item.currentMinor },
