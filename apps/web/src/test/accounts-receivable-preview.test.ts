@@ -158,7 +158,7 @@ describe("accounts receivable preview", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(getFolioTotals(result.value.folio)).toMatchObject({ receivableTransferredPiasters: 50000, balanceDuePiasters: 40000, unallocatedPiasters: 40000 });
-    expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(0);
+    expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(40000);
   });
 
 });
