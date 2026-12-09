@@ -14,16 +14,17 @@ export type FolioPayment = {
   payerName: string; status: PaymentStatus; reference?: string; reason?: string;
 };
 export type FolioEvent = { id: string; action: string; reason?: string; at: string; };
+export type FolioReceivableAllocation = { id: string; invoiceId: string; accountId: string; accountName: string; amountPiasters: number; actorId: string; at: string; };
 export type FolioRecord = {
   propertyId: string;
   /** Currency is snapshotted on the folio so historical values are never reinterpreted. */
   currency: string;
   id: string; reservationId: string; guestName: string; stayDates: string;
-  charges: FolioCharge[]; payments: FolioPayment[]; events: FolioEvent[];
+  charges: FolioCharge[]; payments: FolioPayment[]; events: FolioEvent[]; receivableAllocations?: FolioReceivableAllocation[];
 };
 export type FolioTotals = {
   chargesPiasters: number; collectedPiasters: number; pendingPiasters: number;
-  refundedPiasters: number; balanceDuePiasters: number; unallocatedPiasters: number; creditBalancePiasters: number;
+  refundedPiasters: number; receivableTransferredPiasters: number; balanceDuePiasters: number; unallocatedPiasters: number; creditBalancePiasters: number;
 };
 
 export const sampleFolioCharges: readonly FolioCharge[] = [
@@ -68,15 +69,16 @@ export function createEmptyFolioForReservation(input: {
   };
 }
 
-export function calculateFolioTotals(charges: readonly FolioCharge[], payments: readonly FolioPayment[]): FolioTotals {
+export function calculateFolioTotals(charges: readonly FolioCharge[], payments: readonly FolioPayment[], receivableAllocations: readonly FolioReceivableAllocation[] = []): FolioTotals {
   const chargesPiasters = charges.reduce((total, charge) => total + charge.amountPiasters, 0);
   const collectedPiasters = payments.reduce((total, payment) => total + (payment.status === "received_preview" || payment.status === "verified_preview" ? payment.amountPiasters : 0), 0);
   const pendingPiasters = payments.reduce((total, payment) => total + (payment.status === "pending_verification" ? payment.amountPiasters : 0), 0);
   const refundedPiasters = payments.reduce((total, payment) => total + (payment.status === "refunded_preview" ? payment.amountPiasters : 0), 0);
+  const receivableTransferredPiasters = receivableAllocations.reduce((total, allocation) => total + allocation.amountPiasters, 0);
   return {
-    chargesPiasters, collectedPiasters, pendingPiasters, refundedPiasters,
-    balanceDuePiasters: Math.max(0, chargesPiasters - collectedPiasters),
-    unallocatedPiasters: Math.max(0, chargesPiasters - collectedPiasters - pendingPiasters),
+    chargesPiasters, collectedPiasters, pendingPiasters, refundedPiasters, receivableTransferredPiasters,
+    balanceDuePiasters: Math.max(0, chargesPiasters - collectedPiasters - receivableTransferredPiasters),
+    unallocatedPiasters: Math.max(0, chargesPiasters - collectedPiasters - pendingPiasters - receivableTransferredPiasters),
     creditBalancePiasters: Math.max(0, collectedPiasters - chargesPiasters),
   };
 }

@@ -1,3 +1,4 @@
+import type { FolioRecord, FolioReceivableAllocation } from "@/fixtures/folio-simulation";
 export type ReceivableAccountType = "corporate" | "travel_agent" | "partner" | "other";
 export type ReceivableInvoiceStatus = "open" | "partially_paid" | "paid" | "voided";
 export type ReceivablePaymentMethod = "cash" | "bank_transfer" | "card_pos" | "instapay_wallet";
@@ -67,6 +68,7 @@ export interface ReceivableFolioSource {
   currency: string;
   charges: readonly { amountPiasters: number }[];
   payments: readonly { amountPiasters: number; status: string }[];
+  receivableAllocations?: readonly Pick<FolioReceivableAllocation, "invoiceId" | "amountPiasters">[];
 }
 export type ReceivableResult<T, R extends string> = { ok: true; state: ReceivablesPreviewState; value: T } | { ok: false; reason: R };
 
@@ -121,10 +123,12 @@ export type CreateReceivableInvoiceInput = {
 /** Amount of a folio not already allocated to active receivable invoices in this property ledger. */
 export function getReceivableUnbilledFolioBalance(state: ReceivablesPreviewState, folio: ReceivableFolioSource): number {
   if (folio.propertyId !== state.propertyId) return 0;
-  const allocated = state.invoices
+  const invoiceAllocations = state.invoices
     .filter((invoice) => invoice.propertyId === folio.propertyId && invoice.folioId === folio.id && invoice.status !== "voided")
     .reduce((sum, invoice) => sum + invoice.amountMinor, 0);
-  return Math.max(0, getReceivableEligibleFolioBalance(folio) - allocated);
+  const folioAllocations = (folio.receivableAllocations ?? []).reduce((sum, allocation) => sum + allocation.amountPiasters, 0);
+  // Both ledgers record the same transfer; subtract the larger total, never both totals.
+  return Math.max(0, getReceivableEligibleFolioBalance(folio) - Math.max(invoiceAllocations, folioAllocations));
 }
 export function createReceivableInvoice(
   state: ReceivablesPreviewState,
@@ -150,6 +154,45 @@ export function createReceivableInvoice(
   const next = { ...state, invoices: [...state.invoices, invoice] };
   return { ok: true, state: event(next, { entityType: "invoice", entityId: invoice.id, action: "Corporate folio receivable issued — preview only; source folio balance must be reconciled by the operational posting", actorId: input.actorId, at: invoice.createdAt }), value: invoice };
 }
+export type FolioReceivableTransferFailure = "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "actor_required";
+
+/** Creates the corporate invoice and matching guest-folio allocation in one preview state transition. */
+export function transferFolioBalanceToReceivable(
+  state: ReceivablesPreviewState,
+  input: { id: string; accountId: string; folio: FolioRecord; amountMinor: number; issueDate: string; dueDate: string; actorId: string; at?: string },
+): ReceivableResult<{ invoice: ReceivableInvoice; folio: FolioRecord }, FolioReceivableTransferFailure> {
+  const source: ReceivableFolioSource = {
+    propertyId: input.folio.propertyId, id: input.folio.id, reservationId: input.folio.reservationId,
+    guestName: input.folio.guestName, currency: input.folio.currency,
+    charges: input.folio.charges, payments: input.folio.payments,
+    receivableAllocations: input.folio.receivableAllocations ?? [],
+  };
+  const invoiceResult = createReceivableInvoice(state, {
+    id: input.id, accountId: input.accountId, folio: source, amountMinor: input.amountMinor,
+    issueDate: input.issueDate, dueDate: input.dueDate, actorId: input.actorId, ...(input.at ? { at: input.at } : {}),
+  });
+  if (!invoiceResult.ok) return invoiceResult;
+  const at = input.at ?? invoiceResult.value.createdAt;
+  const allocation: FolioReceivableAllocation = {
+    id: "FOLIO-AR-" + invoiceResult.value.id, invoiceId: invoiceResult.value.id,
+    accountId: invoiceResult.value.accountId, accountName: invoiceResult.value.accountName,
+    amountPiasters: input.amountMinor, actorId: input.actorId, at,
+  };
+  const updatedFolio: FolioRecord = {
+    ...input.folio,
+    receivableAllocations: [...(input.folio.receivableAllocations ?? []), allocation],
+    events: [...input.folio.events, { id: "FE-AR-" + invoiceResult.value.id, at,
+      action: "Folio balance transferred to corporate receivable — preview only",
+      reason: "Invoice " + invoiceResult.value.id + " · " + invoiceResult.value.accountName }],
+  };
+  const next = event(invoiceResult.state, {
+    entityType: "invoice", entityId: invoiceResult.value.id,
+    action: "Guest folio and corporate receivable allocated together — preview only",
+    actorId: input.actorId, at,
+  });
+  return { ok: true, state: next, value: { invoice: invoiceResult.value, folio: updatedFolio } };
+}
+
 export function getReceivableInvoiceBalance(state: ReceivablesPreviewState, invoiceId: string): number {
   const invoice = state.invoices.find((item) => item.id === invoiceId);
   if (!invoice || invoice.status === "voided") return 0;

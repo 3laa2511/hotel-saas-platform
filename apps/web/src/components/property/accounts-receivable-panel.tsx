@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { AlertCircle, Building2, FileText, Plus, Wallet } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -6,16 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
-  createReceivablePaymentDraft, getReceivableUnbilledFolioBalance,
+  createReceivablePaymentDraft, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
   getReceivableInvoiceBalance, getReceivablesSummary, reviewReceivablePayment,
-  type ReceivableAccountType, type ReceivableFolioSource, type ReceivablesPreviewState,
+  type ReceivableAccountType, type ReceivablesPreviewState,
 } from "@/services/accounts-receivable-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
+import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 type Locale = "ar" | "en";
-type Props = { propertyId: string; currency: string; folios: readonly ReceivableFolioSource[]; locale: Locale; actorId: string; canMutate: boolean };
+type Props = { propertyId: string; currency: string; folios: readonly FolioRecord[]; setFolios: Dispatch<SetStateAction<FolioRecord[]>>; locale: Locale; actorId: string; canMutate: boolean };
 
-export function AccountsReceivablePanel({ propertyId, currency, folios, locale, actorId, canMutate }: Props) {
+export function AccountsReceivablePanel({ propertyId, currency, folios, setFolios, locale, actorId, canMutate }: Props) {
   const ar = locale === "ar";
   const [state, setState] = useState<ReceivablesPreviewState>(() => createReceivablesPreview(propertyId));
   const [accountName, setAccountName] = useState("");
@@ -56,7 +57,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, locale, 
   const createInvoice = () => {
     if (!canMutate || !selectedFolio || !selectedAccountId || !actorId.trim()) return;
     const amountMinor = parseMoneyToMinorUnits(invoiceAmount, selectedFolio.currency);
-    const result = createReceivableInvoice(state, {
+    const result = transferFolioBalanceToReceivable(state, {
       id: "AR-INV-" + String(state.invoices.length + 1).padStart(4, "0"),
       accountId: selectedAccountId, folio: selectedFolio, amountMinor: amountMinor ?? 0,
       issueDate, dueDate, actorId,
@@ -75,8 +76,10 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, locale, 
       };
       report(errors[result.reason] ?? (ar ? "تعذر تنفيذ العملية." : "The operation could not be completed."), true); return;
     }
-    setState(result.state); setSelectedInvoiceId(result.value.id); setInvoiceAmount("");
-    report(ar ? "تم إنشاء فاتورة مدينة تجريبية مرتبطة بالحجز. لم يتغير دفتر النزيل أو أي رصيد فعلي." : "Preview receivable invoice created and linked to the stay. No guest ledger or real balance was changed.");
+    setState(result.state);
+    setFolios((current) => current.map((item) => item.propertyId === result.value.folio.propertyId && item.id === result.value.folio.id ? result.value.folio : item));
+    setSelectedInvoiceId(result.value.invoice.id); setInvoiceAmount("");
+    report(ar ? "تم تحويل المبلغ من رصيد النزيل إلى حساب الشركة في الدفترين التجريبيين معًا؛ لم يُسجل كتحصيل نقدي." : "The amount was transferred from the guest folio to the company receivable in both preview ledgers; it was not recorded as cash.");
   };
   const addPayment = () => {
     if (!canMutate || !selectedInvoice || !actorId.trim()) return;
@@ -117,7 +120,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, locale, 
       <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2"><Building2 className="size-5 text-primary" /></div><div><h2 className="font-semibold">{ar ? "الحسابات المدينة والعملاء المؤسسيون" : "Accounts receivable & corporate clients"}</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">{ar ? "فواتير الجهات والشركات المرتبطة بحسابات النزلاء، والتحصيلات الجزئية ومتابعة الاستحقاق." : "Company and agency invoices linked to guest stays, partial collections and due-date follow-up."}</p></div></div>
       <Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>
     </div>
-    <div className="rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground"><div className="flex items-center gap-2 font-semibold text-foreground"><AlertCircle className="size-4" />{ar ? "حدود المعاينة الحالية" : "Preview boundary"}</div><p className="mt-1">{ar ? "هذه السجلات مؤقتة داخل الجلسة ولا تُحفظ في قاعدة البيانات. إصدار الفاتورة هنا يسجل تخصيصًا تجريبيًا في سجل الحسابات المدينة فقط؛ لا يرحّل قيدًا ولا يخصم الرصيد من دفتر النزيل تلقائيًا. لا يوجد إرسال فاتورة أو تحصيل بنكي فعلي." : "These records are session-local and are not persisted. Invoice issuance records a preview allocation in this receivables ledger only; it does not post a journal or automatically reduce the guest folio. No invoice delivery or real bank collection occurs."}</p></div>
+    <div className="rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground"><div className="flex items-center gap-2 font-semibold text-foreground"><AlertCircle className="size-4" />{ar ? "حدود المعاينة الحالية" : "Preview boundary"}</div><p className="mt-1">{ar ? "هذه السجلات مؤقتة داخل الجلسة ولا تُحفظ في قاعدة البيانات. إصدار الفاتورة يحوّل المبلغ في دفتري النزيل والحسابات المدينة معًا؛ ولا يُسجل كتحصيل نقدي أو قيد دائم. لا يوجد إرسال فاتورة أو تحصيل بنكي فعلي." : "These records are session-local and are not persisted. Invoice issuance transfers the amount in both preview ledgers together; it is not a cash receipt or permanent journal posting. No invoice delivery or real bank collection occurs."}</p></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {Object.entries(summary.byCurrency).map(([code, item]) => <div key={code} className="rounded-xl bg-muted/40 p-3 sm:col-span-1"><p className="text-xs text-muted-foreground">{ar ? "إجمالي المستحق" : "Outstanding"} · {code}</p><p className="mt-2 text-lg font-semibold tabular-nums">{money(item.openMinor, code)}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.invoiceCount} {ar ? "فاتورة" : "invoices"}</p></div>)}
       {Object.keys(summary.byCurrency).length === 0 && <p className="rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground">{ar ? "لا توجد فواتير مدينة بعد." : "No receivable invoices yet."}</p>}

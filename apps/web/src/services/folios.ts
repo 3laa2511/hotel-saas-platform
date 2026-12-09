@@ -1,4 +1,4 @@
-import { buildFulfilledServiceCharge, buildRoomNightCharge, calculateFolioTotals as calculateTotals, canVerifyTransfer, createManualChargeSourceReference, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type FolioTotals, type PaymentMethod, type PayerType } from "@/fixtures/folio-simulation";
+import { buildFulfilledServiceCharge, buildRoomNightCharge, calculateFolioTotals as calculateTotals, canVerifyTransfer, createManualChargeSourceReference, getPaymentPreviewStatus, validatePaymentPreview, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type FolioTotals, type PaymentMethod, type PayerType, type FolioReceivableAllocation } from "@/fixtures/folio-simulation";
 import type { GuestServiceRequest } from "@/fixtures/guest-services";
 import type { StayReservation } from "@/fixtures/stay-operations";
 export type { FolioCharge, FolioChargeCategory, FolioPayment, FolioRecord, FolioTotals, PaymentMethod, PayerType };
@@ -126,14 +126,15 @@ export function createFolioPaymentId(folio: Pick<FolioRecord, "id" | "propertyId
 }
 
 export function getPropertyFolios(folios: readonly FolioRecord[], propertyId: string): FolioRecord[] { return folios.filter((folio) => folio.propertyId === propertyId); }
-export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments">): FolioTotals { return calculateTotals(folio.charges, folio.payments); }
-export type FolioPaymentState = "unpaid" | "partial" | "paid" | "refunded" | "notApplicable";
+export function getFolioTotals(folio: Pick<FolioRecord, "charges" | "payments" | "receivableAllocations">): FolioTotals { return calculateTotals(folio.charges, folio.payments, folio.receivableAllocations ?? []); }
+export type FolioPaymentState = "unpaid" | "partial" | "paid" | "billed_to_company" | "refunded" | "notApplicable";
 /** Derives the reservation-facing payment state from its folio, never from a separate editable flag. */
-export function getFolioPaymentState(folio: Pick<FolioRecord, "charges" | "payments">): FolioPaymentState {
+export function getFolioPaymentState(folio: Pick<FolioRecord, "charges" | "payments" | "receivableAllocations">): FolioPaymentState {
  const totals = getFolioTotals(folio);
  if (totals.chargesPiasters <= 0) return "notApplicable";
+ if (totals.balanceDuePiasters === 0 && totals.receivableTransferredPiasters > 0) return "billed_to_company";
  if (totals.collectedPiasters >= totals.chargesPiasters) return "paid";
- if (totals.collectedPiasters > 0) return "partial";
+ if (totals.collectedPiasters > 0 || totals.receivableTransferredPiasters > 0) return "partial";
  if (totals.refundedPiasters > 0) return "refunded";
  return "unpaid";
 }

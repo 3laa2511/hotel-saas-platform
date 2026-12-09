@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableEligibleFolioBalance,
-  getReceivableInvoiceBalance, getReceivablesSummary, reviewReceivablePayment, getReceivableUnbilledFolioBalance,
+  getReceivableInvoiceBalance, getReceivablesSummary, reviewReceivablePayment, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
 } from "@/services/accounts-receivable-preview";
 import type { ReceivableFolioSource } from "@/services/accounts-receivable-preview";
+import { getFolioTotals } from "@/services/folios";
+import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 const folio: ReceivableFolioSource = {
   propertyId: "PROPERTY-1", id: "FOLIO-1", reservationId: "RES-1", guestName: "Guest A", currency: "SAR",
@@ -119,4 +121,42 @@ describe("accounts receivable preview", () => {
     expect(summary.byCurrency["SAR"]).toMatchObject({ openMinor: 50000, days31To60Minor: 50000 });
     expect(summary.byCurrency["EGP"]).toMatchObject({ openMinor: 30000, currentMinor: 30000 });
   });
+  it("transfers a folio balance to corporate receivables atomically without treating it as cash", () => {
+    const { state, account } = setup();
+    const fullFolio: FolioRecord = {
+      ...folio, stayDates: "2026-12-01 → 2026-12-03",
+      charges: [{ id: "CH-1", description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 110000 }],
+      payments: [{ id: "PAY-1", method: "cash", amountPiasters: 20000, payerType: "guest", payerName: "Guest A", status: "received_preview" }],
+      events: [],
+    };
+    const result = transferFolioBalanceToReceivable(state, {
+      id: "AR-ATOMIC-1", accountId: account.id, folio: fullFolio, amountMinor: 90000,
+      issueDate: "2026-12-01", dueDate: "2026-12-15", actorId: "FINANCE-1", at: "2026-12-01T10:00:00.000Z",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.invoice).toMatchObject({ folioId: fullFolio.id, accountId: account.id, amountMinor: 90000 });
+    expect(result.value.folio.receivableAllocations).toHaveLength(1);
+    expect(getFolioTotals(result.value.folio)).toMatchObject({ chargesPiasters: 110000, collectedPiasters: 20000, receivableTransferredPiasters: 90000, balanceDuePiasters: 0 });
+    expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(0);
+    expect(result.state.events.some((item) => item.action.includes("allocated together"))).toBe(true);
+  });
+  it("keeps the remaining guest balance after a partial corporate transfer", () => {
+    const { state, account } = setup();
+    const fullFolio: FolioRecord = {
+      ...folio, stayDates: "2026-12-01 → 2026-12-03",
+      charges: [{ id: "CH-1", description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 110000 }],
+      payments: [{ id: "PAY-1", method: "cash", amountPiasters: 20000, payerType: "guest", payerName: "Guest A", status: "received_preview" }],
+      events: [],
+    };
+    const result = transferFolioBalanceToReceivable(state, {
+      id: "AR-PARTIAL-1", accountId: account.id, folio: fullFolio, amountMinor: 50000,
+      issueDate: "2026-12-01", dueDate: "2026-12-15", actorId: "FINANCE-1",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(getFolioTotals(result.value.folio)).toMatchObject({ receivableTransferredPiasters: 50000, balanceDuePiasters: 40000, unallocatedPiasters: 40000 });
+    expect(getReceivableUnbilledFolioBalance(result.state, result.value.folio)).toBe(0);
+  });
+
 });
