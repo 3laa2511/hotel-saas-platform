@@ -153,7 +153,7 @@ export function getReceivableUnbilledFolioBalance(state: ReceivablesPreviewState
 export function createReceivableInvoice(
   state: ReceivablesPreviewState,
   input: CreateReceivableInvoiceInput,
-): ReceivableResult<ReceivableInvoice, "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "actor_required"> {
+): ReceivableResult<ReceivableInvoice, "account_not_found" | "account_inactive" | "scope_mismatch" | "currency_mismatch" | "invalid_amount" | "invalid_dates" | "duplicate_invoice" | "exceeds_folio_balance" | "credit_limit_exceeded" | "actor_required"> {
   const account = state.accounts.find((item) => item.id === input.accountId);
   if (!account) return { ok: false, reason: "account_not_found" };
   if (!account.active) return { ok: false, reason: "account_inactive" };
