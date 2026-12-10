@@ -13,7 +13,7 @@ export type GroupExperienceKind = "arrival" | "departure" | "meal" | "activity" 
 export interface GroupExperienceSummary {
   id: string; propertyId: string; name: string; arrival: string; departure: string;
   roomCount: number; participantCount: number; inHouseCount: number; cancelledRoomCount: number;
-  status: "expected" | "inHouse" | "departed" | "cancelled";
+  status: "expected" | "inHouse" | "departed" | "cancelled" | "inactive";
 }
 export interface GroupExperienceEvent { action: string; actorId: string; at: string; reason?: string }
 export interface GroupExperienceItem {
@@ -46,7 +46,7 @@ export function listGroupExperienceSummaries(propertyId: string, reservations: r
       id, propertyId, name: first.groupPreview!.name, arrival: arrivals[0]!, departure: departures[departures.length - 1]!,
       roomCount: active.length, participantCount: active.reduce((sum, item) => sum + item.guestCount, 0), inHouseCount,
       cancelledRoomCount: members.filter((item) => item.status === "cancelled").length,
-      status: !active.length ? "cancelled" as const : inHouseCount ? "inHouse" as const : active.every((item) => item.status === "checkedOut") ? "departed" as const : "expected" as const,
+      status: !active.length ? (members.every((item) => item.status === "cancelled") ? "cancelled" as const : "inactive" as const) : inHouseCount ? "inHouse" as const : active.every((item) => item.status === "checkedOut") ? "departed" as const : "expected" as const,
     }];
   }).sort((a, b) => a.arrival.localeCompare(b.arrival) || a.id.localeCompare(b.id));
 }
@@ -64,7 +64,7 @@ function guard(input: Context): GroupExperienceFailure | null {
 }
 function validateDraft(input: Context, draft: GroupExperienceDraft): GroupExperienceFailure | null {
   const group = listGroupExperienceSummaries(input.propertyId, input.reservations).find((item) => item.id === input.groupId);
-  if (!group || group.status === "cancelled" || group.status === "departed") return "group_unavailable";
+  if (!group || group.status === "cancelled" || group.status === "departed" || group.status === "inactive") return "group_unavailable";
   if (!kinds.includes(draft.kind) || !draft.title.trim() || draft.title.trim().length > 120 || !draft.location.trim() || draft.location.trim().length > 160
     || draft.note.length > 500 || !isValidCalendarDate(draft.date) || draft.date < group.arrival || draft.date > group.departure
     || !validTime(draft.start) || !validTime(draft.end) || draft.start >= draft.end) return "invalid_details";
@@ -103,7 +103,7 @@ export function transitionGroupExperienceItem(items: readonly GroupExperienceIte
     if (invalid) return { ok: false, reason: invalid };
   }
   const group = listGroupExperienceSummaries(input.propertyId, input.reservations).find((row) => row.id === input.groupId);
-  if (group?.status === "cancelled" && input.status !== "cancelled") return { ok: false, reason: "group_unavailable" };
+  if ((group?.status === "cancelled" || group?.status === "inactive") && input.status !== "cancelled") return { ok: false, reason: "group_unavailable" };
   const item: GroupExperienceItem = { ...existing, status: input.status, events: [...existing.events, { action: "Local itinerary: " + input.status, actorId: input.actorId, at: input.at, ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}) }] };
   return { ok: true, item, items: items.map((row) => row.id === item.id ? item : row) };
 }

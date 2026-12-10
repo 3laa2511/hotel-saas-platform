@@ -18,6 +18,7 @@ describe("group experience preview", () => {
     expect(result[0]).toMatchObject({ status: "inHouse", roomCount: 1, participantCount: 2, inHouseCount: 2, cancelledRoomCount: 1 });
     expect(result[0]).not.toHaveProperty("guestName");
     expect(listGroupExperienceSummaries("hotel-a", [member(1)])).toEqual([]);
+    expect(listGroupExperienceSummaries("hotel-a", [member(1, "noShow"), member(2, "cancelled")])[0]?.status).toBe("inactive");
   });
   it("creates a scoped itinerary and links an existing task without mutation", () => {
     const original: never[] = [], result = saveGroupExperienceItem(original, { ...context(), id: "I-1", draft, editing: false });
