@@ -24,9 +24,11 @@ import { usePropertyAccommodation } from "@/providers/property-accommodation-pre
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { FoodBeveragePreview } from "@/components/property/food-beverage-preview";
+import { GroupExperiencePanel } from "@/components/property/group-experience-panel";
+import { canViewGroupExperience } from "@/services/group-experience-preview";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
-type View = "inbox" | "guest" | "complaints" | "fnb";
+type View = "inbox" | "guest" | "complaints" | "fnb" | "groupExperience";
 const labels = {
   submitted: { ar: "جديد", en: "Submitted" }, acknowledged: { ar: "تم الاستلام", en: "Acknowledged" },
   inProgress: { ar: "قيد التنفيذ", en: "In progress" }, waitingForGuest: { ar: "بانتظار النزيل", en: "Waiting for guest" },
@@ -201,7 +203,7 @@ function GuestServicesPage() {
       <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(propertyRequests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}</TabsList>
+      <TabsList><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}{canViewGroupExperience(previewRole) && <TabsTrigger value="groupExperience">{ar ? "تجربة المجموعات" : "Group experience"}</TabsTrigger>}</TabsList>
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
@@ -228,6 +230,7 @@ function GuestServicesPage() {
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} requests={propertyRequests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint}/></TabsContent>
       <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={complaints} setCases={setComplaints}/></TabsContent>
+      {canViewGroupExperience(previewRole) && <TabsContent value="groupExperience"><GroupExperiencePanel key={propertyId} ar={ar} /></TabsContent>}
       {canManageFnb && <TabsContent value="fnb"><FoodBeveragePreview key={propertyId} locale={locale} propertyId={propertyId} currency={property?.currency ?? ""} actorId={activeEmployeeId} enabled={canManageFnb && Boolean(property?.currency)} stays={eligibleFnbStays} folios={folios} setFolios={setFolios} /></TabsContent>}
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}

@@ -32,6 +32,7 @@ import { GuestDirectoryPreviewProvider } from "@/providers/guest-directory-previ
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
 import { StayOperationsPreviewProvider } from "@/providers/stay-operations-preview-provider";
 import { GroupDraftPreviewProvider } from "@/providers/group-draft-preview-provider";
+import { GroupExperiencePreviewProvider } from "@/providers/group-experience-preview-provider";
 import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
@@ -172,6 +173,7 @@ function RootComponent() {
               <PeopleAccessPreviewProvider>
               <StayOperationsPreviewProvider>
               <GroupDraftPreviewProvider>
+              <GroupExperiencePreviewProvider>
               <FolioPreviewProvider>
               <AccountsReceivablePreviewProvider>
               <RoomOperationsPreviewProvider>
@@ -190,6 +192,7 @@ function RootComponent() {
               </RoomOperationsPreviewProvider>
               </AccountsReceivablePreviewProvider>
               </FolioPreviewProvider>
+              </GroupExperiencePreviewProvider>
               </GroupDraftPreviewProvider>
               </StayOperationsPreviewProvider>
               </PeopleAccessPreviewProvider>
