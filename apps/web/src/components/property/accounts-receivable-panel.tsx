@@ -258,7 +258,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
     setState(result.state); report(ar ? "تم تحديث حالة التحصيل في المعاينة." : "Receipt review updated in preview.");
   };
 
-  return <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
+  return <section data-testid="accounts-receivable" className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2"><Building2 className="size-5 text-primary" /></div><div><h2 className="font-semibold">{ar ? "الحسابات المدينة والعملاء المؤسسيون" : "Accounts receivable & corporate clients"}</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">{ar ? "فواتير الجهات والشركات المرتبطة بحسابات النزلاء، والتحصيلات الجزئية ومتابعة الاستحقاق." : "Company and agency invoices linked to guest stays, partial collections and due-date follow-up."}</p></div></div>
       <Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>
@@ -299,7 +299,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <Button className="w-full" onClick={createInvoice} disabled={!canMutate || !selectedFolio || !selectedAccountId || !invoiceAmount || !actorId.trim()}>{ar ? "إصدار فاتورة مدينة" : "Issue receivable invoice"}</Button>
       </div>
     </div>
-    {groups.length > 0 && <section className="space-y-3 rounded-xl border p-3">
+    {groups.length > 0 && <section data-testid="group-ar-handoff" className="space-y-3 rounded-xl border p-3">
       <div><h3 className="text-sm font-semibold">{ar ? "تحويل حسابات المجموعة للحسابات المدينة" : "Group folio receivables handoff"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "معاينة محلية: تُحوّل الأرصدة المرحلة غير المفوترة فقط، وليس أسعار الحجوزات. كل الغرف المتبقية أو لا شيء؛ تُستبعد الحسابات الفارغة للغرف الملغاة." : "Local preview: only posted, unbilled balances are transferred, not booking quotes. All remaining rooms or none; cancelled blank folios are excluded."}</p></div>
       <label className="block space-y-1 text-xs"><span>{ar ? "المجموعة" : "Group"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={groupId} onChange={(event) => { setGroupId(event.target.value); setGroupMessage(""); setGroupError(false); setVoidIds([]); setVoidReason(""); setRefundPaymentId(""); setRefundAmount(""); setRefundReason(""); }}><option value="">{ar ? "اختر المجموعة" : "Select group"}</option>{groups.map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}</select></label>
       {groupId && <>
@@ -355,7 +355,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <div className="space-y-2">{state.payments.map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 p-2 text-xs"><div><p className="font-medium">{payment.id} · {money(payment.amountMinor, state.invoices.find((invoice) => invoice.id === payment.invoiceId)?.currency ?? currency)}</p><p className="text-[10px] text-muted-foreground">{payment.method} · {payment.status}{payment.reference ? " · " + payment.reference : ""}</p></div>{payment.status === "pending_confirmation" && <div className="flex gap-1"><Button size="sm" variant="outline" disabled={!canMutate || !actorId || payment.createdBy === actorId} onClick={() => reviewPayment(payment.id, "confirm")}>{ar ? "تأكيد" : "Confirm"}</Button><Button size="sm" variant="ghost" disabled={!actorId || payment.createdBy === actorId} onClick={() => reviewPayment(payment.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}</div>)}</div>
       </div>
     </div>
-    {selectedAccountId && <section className="space-y-3 rounded-xl border p-3">
+    {selectedAccountId && <section data-testid="customer-statement" className="space-y-3 rounded-xl border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h3 className="text-sm font-semibold">{ar ? "كشف حساب العميل" : "Customer account statement"}</h3><p className="text-xs text-muted-foreground">{state.accounts.find((item) => item.id === selectedAccountId)?.name}</p></div>
         <Badge variant="outline">{ar ? "حسب الفترة المحددة" : "Selected period"}</Badge>

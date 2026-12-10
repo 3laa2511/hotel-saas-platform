@@ -49,8 +49,10 @@ jobs:
       - name: Production build
         run: bun run build
 
-      - name: Install Chromium for browser smoke checks
-        run: bunx --package playwright playwright install chromium --with-deps
+      - name: Install Chromium for browser checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hotel-e2e" --no-package-lock --no-save playwright@1.57.0
+          node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" install chromium --with-deps
 
       - name: Start production preview
         run: bun run preview -- --host 127.0.0.1 --port 4173 > /tmp/hotel-preview.log 2>&1 &
@@ -68,13 +70,17 @@ jobs:
 
       - name: Capture desktop browser smoke screenshots
         run: |
-          bunx --package playwright playwright screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-desktop.png
-          bunx --package playwright playwright screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-desktop.png
+          node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-desktop.png
+          node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="1440,1000" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-desktop.png
 
       - name: Capture narrow mobile-viewport smoke screenshots
         run: |
-          bunx --package playwright playwright screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-mobile.png
-          bunx --package playwright playwright screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-mobile.png
+          node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-mobile.png
+          node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-mobile.png
+
+      - name: Exercise group reservation to receivables browser journey
+        timeout-minutes: 8
+        run: node scripts/group-journey-browser.mjs
 
       - name: Upload browser smoke screenshots
         if: always()

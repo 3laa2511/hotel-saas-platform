@@ -348,7 +348,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const allRoomsQuoted = rooms.every((room) => Boolean(quoteForRoom(room)));
   const canReview = allocationReady && allGuestsNamed && payerReady && duplicateNamesReviewed && profileAssignmentsValid && allRoomsQuoted;
 
-  return <section className="overflow-hidden rounded-xl border bg-card">
+  return <section data-testid="group-reservation-builder" className="overflow-hidden rounded-xl border bg-card">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4">
       <div><h2 className="text-sm font-semibold">{ar ? "حجز جماعي / عدة غرف" : "Group reservation / multiple rooms"}</h2>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">{ar ? "وزّع النزلاء وحدد خطة أسعار مستقلة لكل غرفة، ثم راجع مسؤول السداد." : "Assign guests and select an independent rate plan for each room before reviewing payer responsibility."}</p></div>
@@ -522,7 +522,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent || alreadySaved} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{alreadySaved ? (ar ? "المسودة محفوظة بالفعل" : "Draft already saved") : ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
     </div>}
     {confirmationNotice && <p role="status" className="border-t bg-muted/20 p-4 text-sm">{confirmationNotice}</p>}
-    {groupIds.length > 0 && <div className="space-y-3 border-t p-4">
+    {groupIds.length > 0 && <div data-testid="group-confirmed-review" className="space-y-3 border-t p-4">
       <h3 className="text-sm font-semibold">{ar ? "مراجعة حجوزات وحسابات المجموعات المحلية" : "Local group reservation & folio review"}</h3>
       <p className="text-xs text-muted-foreground">{ar ? "تعرض هذه القائمة الحالة المشتركة الحالية. أسعار الغرف المتفق عليها لا تُعد مبالغ مرحلة، ولا توجد فواتير مدينة تلقائية." : "This list reflects the current shared preview state. Quoted rates are not posted charges, and no receivable invoices are created automatically."}</p>
       {groupIds.map((id) => {
