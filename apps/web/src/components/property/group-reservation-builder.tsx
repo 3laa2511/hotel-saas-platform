@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
 import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { useAccountsReceivablePreview } from "@/providers/accounts-receivable-preview-provider";
+import { readGroupPayerAccountLink, writeGroupPayerAccountLink } from "@/services/group-payer-account-links";
 import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
 
 interface RoomTypeOption { id: string; label: string; maxOccupancy: number; baseOccupancy: number }
@@ -68,6 +69,9 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [draftError, setDraftError] = useState("");
   const [draftSummary, setDraftSummary] = useState<ReviewedGroupSummary | null>(null);
   const [reviewedSourceKey, setReviewedSourceKey] = useState<string | null>(null);
+  const reviewInstance = useId();
+  const reviewSequence = useRef(0);
+  const [payerReviewId, setPayerReviewId] = useState<string | null>(null);
   const [reviewedDraft, setReviewedDraft] = useState<GroupReservationDraft | null>(null);
   const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; sourceKey: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary; sourceDraft: GroupReservationDraft }>>([]);
   const draftSequence = useRef(0);
@@ -223,6 +227,8 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       })),
     });
     setReviewedSourceKey(reviewSourceKey);
+    reviewSequence.current += 1;
+    setPayerReviewId(reviewInstance + ":" + reviewSequence.current);
     setReviewedDraft(result.draft);
     setReviewed(true);
   };
@@ -418,14 +424,15 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
           <p className="mt-2 border-t pt-2 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p>
         </article>)}
       </div>
-      {reviewedDraft && (() => {
+      {reviewedDraft && payerReviewId && (() => {
+        const payerLinkScope = { propertyId, currency, reviewKey: payerReviewId };
         const billing = buildGroupBillingPreview(reviewedDraft);
         if (!billing.ok) return <p role="alert" className="text-destructive">{ar ? "خطة الفوترة غير صالحة؛ أعد مراجعة المجموعة." : "Billing plan is invalid; review the group again."}</p>;
         return <div className="space-y-2 rounded-lg border border-dashed p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{ar ? "خطة الفوترة والتحويل للحسابات المدينة" : "Billing plan & receivables handoff"}</p><Badge variant="outline">{ar ? "بانتظار Folios وربط الحساب" : "Awaiting folios & account link"}</Badge></div>
           <p className="text-muted-foreground">{billing.preview.invoiceCount} {ar ? "فواتير مخططة (فاتورة لكل غرفة)" : "planned invoices (one per room)"} · {ar ? "الإجمالي" : "Total"}: <strong className="text-foreground tabular-nums">{billing.preview.totalMinor.toLocaleString()} {billing.preview.currency}</strong></p>
-          {billing.preview.invoices.map((invoice) => <div key={invoice.payerId} className="grid gap-2 rounded-md bg-muted/30 p-2 sm:grid-cols-[1fr_auto] sm:items-center"><div><span>{invoice.payerName} · {ar ? "الغرفة" : "Room"} {invoice.roomIndexes.map((index) => index + 1).join(", ")}</span><label className="mt-2 block text-[11px] text-muted-foreground">{ar ? "ربط بحساب العميل في الحسابات المدينة" : "Map to receivables customer account"}</label><select aria-label={ar ? "حساب العميل لجهة السداد " + invoice.payerName : "Receivables account for " + invoice.payerName} className="mt-1 min-h-9 w-full rounded-md border bg-background px-2 text-xs" value={payerAccountLinks[invoice.payerId] ?? ""} onChange={(event) => setPayerAccountLinks((current) => ({ ...current, [invoice.payerId]: event.target.value }))}><option value="">{ar ? "اختر حسابًا معتمدًا" : "Select an approved account"}</option>{eligibleReceivableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></div><strong className="tabular-nums">{invoice.amountMinor.toLocaleString()} {invoice.currency}</strong></div>)}
-          <p className="text-[11px] leading-5 text-muted-foreground">{ar ? "الخطة تُبقي فاتورة مستقلة لكل غرفة. اختيار الحساب يُحفظ في حالة المعاينة المشتركة للعقار ويظهر أيضًا في شاشة الحسابات المدينة؛ لا تُنشأ فاتورة حتى يتم تأكيد الحجز وإنشاء Folio فعلي لكل غرفة." : "The plan keeps one invoice per room. Account mapping is shared with the property's receivables screen in this local preview; no invoice is created until the reservation is confirmed and a real folio exists for each room."}</p>
+          {billing.preview.invoices.map((invoice) => <div key={JSON.stringify([invoice.payerId, invoice.roomIndexes])} className="grid gap-2 rounded-md bg-muted/30 p-2 sm:grid-cols-[1fr_auto] sm:items-center"><div><span>{invoice.payerName} · {ar ? "الغرفة" : "Room"} {invoice.roomIndexes.map((index) => index + 1).join(", ")}</span><label className="mt-2 block text-[11px] text-muted-foreground">{ar ? "ربط بحساب العميل في الحسابات المدينة" : "Map to receivables customer account"}</label><select aria-label={ar ? "حساب العميل لجهة السداد " + invoice.payerName : "Receivables account for " + invoice.payerName} className="mt-1 min-h-9 w-full rounded-md border bg-background px-2 text-xs" value={readGroupPayerAccountLink(payerAccountLinks, payerLinkScope, invoice.payerId, eligibleReceivableAccounts)} onChange={(event) => { const accountId = event.target.value; setPayerAccountLinks((current) => writeGroupPayerAccountLink(current, payerLinkScope, invoice.payerId, accountId, eligibleReceivableAccounts)); }}><option value="">{ar ? "اختر حسابًا معتمدًا" : "Select an approved account"}</option>{eligibleReceivableAccounts.map((account) => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></div><strong className="tabular-nums">{invoice.amountMinor.toLocaleString()} {invoice.currency}</strong></div>)}
+          <p className="text-[11px] leading-5 text-muted-foreground">{ar ? "الخطة تُبقي فاتورة مستقلة لكل غرفة. اختيار الحساب يخص هذه المراجعة المحلية فقط؛ عند إعادة المراجعة اختر الحساب من جديد. لم يتم إنشاء أي فاتورة أو تحويل مالي." : "The plan keeps one invoice per room. Account links belong to this local review only; select the accounts again after a new review. No invoice or financial transfer has been created."}</p>
         </div>;
       })()}
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
