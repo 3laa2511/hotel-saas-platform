@@ -553,7 +553,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
             {!activeEmployeeId.trim() && <p className="text-muted-foreground">{ar ? "اختر موظفًا نشطًا لتنفيذ الإلغاء." : "Select an active staff actor before cancellation."}</p>}
           </div>}
           {cancelNotice[id] && <p role="status" className="text-xs text-muted-foreground">{cancelNotice[id]}</p>}
-          {members.some((member) => member.status === "cancelled") && canAccess("folios") && <Link to="/folios" className="block text-xs font-medium text-primary hover:underline">{ar ? "مراجعة الفواتير والاسترداد في الحسابات المدينة" : "Review invoices and refunds in receivables"}</Link>}
+          {members.some((member) => member.status === "cancelled") && canAccess("folios") && <Link to="/folios" search={{ folioId: members.find((member) => member.status === "cancelled")?.folioId }} className="block text-xs font-medium text-primary hover:underline">{ar ? "مراجعة الفواتير والاسترداد في الحسابات المدينة" : "Review invoices and refunds in receivables"}</Link>}
           <Link to="/stay-operations" className="text-xs font-medium text-primary hover:underline">{ar ? "فتح دورة الحجز والإقامة" : "Open reservation-to-stay workspace"}</Link>
         </article>;
       })}
