@@ -345,6 +345,7 @@ export function ReservationBookingPage() {
           propertyId={propertyId}
           arrival={checkIn}
           departure={checkOut}
+          onStayDatesChange={(nextArrival, nextDeparture) => { setCheckIn(nextArrival); setCheckOut(nextDeparture); resetResults(); }}
           roomTypes={roomTypes.map((item) => ({ id: item.id, label: item.name[locale], maxOccupancy: item.maxOccupancy, baseOccupancy: item.baseOccupancy }))}
           roomStates={roomStates.filter((room) => !room.releaseBlocked)}
           reservations={reservations}
