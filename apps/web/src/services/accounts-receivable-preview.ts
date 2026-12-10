@@ -60,6 +60,7 @@ export interface ReceivableCollectionFollowUp {
   actorId: string;
   at: string;
 }
+export interface ReceivableRefund { id: string; invoiceId: string; paymentId: string; amountMinor: number; reason: string; actorId: string; createdAt: string; }
 export interface ReceivableEvent {
   id: string;
   entityType: "account" | "invoice" | "payment" | "follow_up";
@@ -70,6 +71,7 @@ export interface ReceivableEvent {
   reason?: string;
 }
 export interface ReceivablesPreviewState {
+  refunds?: ReceivableRefund[];
   propertyId: string;
   accounts: ReceivableAccount[];
   invoices: ReceivableInvoice[];
@@ -103,7 +105,7 @@ export function getReceivableEligibleFolioBalance(folio: ReceivableFolioSource):
   return Math.max(0, charges - collected);
 }
 export function createReceivablesPreview(propertyId: string): ReceivablesPreviewState {
-  return { propertyId, accounts: [], invoices: [], payments: [], followUps: [], events: [] };
+  return { propertyId, accounts: [], invoices: [], payments: [], refunds: [], followUps: [], events: [] };
 }
 function event(state: ReceivablesPreviewState, input: Omit<ReceivableEvent, "id">): ReceivablesPreviewState {
   return { ...state, events: [...state.events, { ...input, id: "AR-EVT-" + (state.events.length + 1) }] };
@@ -224,7 +226,8 @@ export function getReceivableInvoiceBalance(state: ReceivablesPreviewState, invo
   const invoice = state.invoices.find((item) => item.id === invoiceId);
   if (!invoice || invoice.status === "voided") return 0;
   const confirmed = state.payments.filter((payment) => payment.invoiceId === invoiceId && payment.status === "confirmed").reduce((sum, payment) => sum + payment.amountMinor, 0);
-  return Math.max(0, invoice.amountMinor - confirmed);
+  const refunded = (state.refunds ?? []).filter((refund) => refund.invoiceId === invoiceId).reduce((sum, refund) => sum + refund.amountMinor, 0);
+  return Math.max(0, invoice.amountMinor - confirmed + refunded);
 }
 export function createReceivablePaymentDraft(
   state: ReceivablesPreviewState,
@@ -264,7 +267,8 @@ export function reviewReceivablePayment(
   const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
   if (!invoice || invoice.status === "voided") return { ok: false, reason: "not_pending" };
   if (input.decision === "confirm") {
-    const otherConfirmed = state.payments.filter((item) => item.invoiceId === invoice.id && item.id !== payment.id && item.status === "confirmed").reduce((sum, item) => sum + item.amountMinor, 0);
+    const otherConfirmed = state.payments.filter((item) => item.invoiceId === invoice.id && item.id !== payment.id && item.status === "confirmed")
+      .reduce((sum, item) => sum + item.amountMinor - (state.refunds ?? []).filter((refund) => refund.paymentId === item.id).reduce((refundSum, refund) => refundSum + refund.amountMinor, 0), 0);
     if (otherConfirmed + payment.amountMinor > invoice.amountMinor) return { ok: false, reason: "exceeds_balance" };
   }
   const at = input.at ?? new Date().toISOString();
@@ -301,7 +305,7 @@ export function getReceivablesSummary(state: ReceivablesPreviewState, asOfDate: 
   return { byCurrency };
 }
 
-export type ReceivableStatementEntryType = "invoice" | "payment" | "pending_payment" | "rejected_payment";
+export type ReceivableStatementEntryType = "invoice" | "payment" | "refund" | "pending_payment" | "rejected_payment";
 export interface ReceivableStatementEntry {
   id: string; date: string; type: ReceivableStatementEntryType; description: string;
   debitMinor: number; creditMinor: number; balanceMinor: number;
@@ -341,6 +345,10 @@ export function getReceivableCustomerStatement(
       debitMinor: 0, creditMinor: payment.status === "confirmed" ? payment.amountMinor : 0,
       ...(payment.reference ? { reference: payment.reference } : {}),
     });
+  }
+  for (const refund of state.refunds ?? []) {
+    if (!invoiceIds.has(refund.invoiceId)) continue;
+    rows.push({ id: "refund:" + refund.id, date: refund.createdAt.slice(0, 10), type: "refund", description: refund.id + " · refund for " + refund.paymentId, debitMinor: refund.amountMinor, creditMinor: 0, reference: refund.paymentId });
   }
   const before = rows.filter((row) => row.date < fromDate);
   const openingBalanceMinor = before.reduce((balance, row) => balance + row.debitMinor - row.creditMinor, 0);
@@ -485,4 +493,50 @@ function addDays(date: string, days: number): string {
   const value = new Date(date + "T00:00:00.000Z");
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
+}
+
+export function recordReceivableRefund(
+  state: ReceivablesPreviewState,
+  input: { id: string; paymentId: string; amountMinor: number; reason: string; actorId: string; at?: string },
+): ReceivableResult<ReceivableRefund, "payment_not_found" | "payment_not_confirmed" | "invalid_refund" | "refund_exceeds_payment" | "actor_required"> {
+  const payment = state.payments.find((item) => item.id === input.paymentId);
+  if (!payment) return { ok: false, reason: "payment_not_found" };
+  if (payment.status !== "confirmed") return { ok: false, reason: "payment_not_confirmed" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.id.trim() || !input.reason.trim() || !Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0
+    || (state.refunds ?? []).some((refund) => refund.id === input.id)) return { ok: false, reason: "invalid_refund" };
+  const alreadyRefunded = (state.refunds ?? []).filter((refund) => refund.paymentId === payment.id).reduce((sum, refund) => sum + refund.amountMinor, 0);
+  if (alreadyRefunded + input.amountMinor > payment.amountMinor) return { ok: false, reason: "refund_exceeds_payment" };
+  const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
+  if (!invoice || invoice.status === "voided") return { ok: false, reason: "payment_not_confirmed" };
+  const refund: ReceivableRefund = { id: input.id, invoiceId: invoice.id, paymentId: payment.id, amountMinor: input.amountMinor, reason: input.reason.trim(), actorId: input.actorId, createdAt: input.at ?? new Date().toISOString() };
+  let next: ReceivablesPreviewState = { ...state, refunds: [...(state.refunds ?? []), refund] };
+  const outstanding = getReceivableInvoiceBalance(next, invoice.id);
+  next = { ...next, invoices: next.invoices.map((item) => item.id === invoice.id ? { ...item, status: outstanding === 0 ? "paid" : outstanding >= item.amountMinor ? "open" : "partially_paid" } : item) };
+  next = event(next, { entityType: "payment", entityId: payment.id, action: "Receivable refund recorded — preview only; no payment-provider refund executed", actorId: input.actorId, at: refund.createdAt, reason: refund.reason });
+  return { ok: true, state: next, value: refund };
+}
+
+export function cancelGroupReceivableInvoices(
+  state: ReceivablesPreviewState,
+  input: { groupId: string; actorId: string; reason: string; at?: string },
+): ReceivableResult<ReceivableInvoice[], "group_invoice_not_found" | "actor_required" | "reason_required" | "pending_payment_exists" | "refund_required"> {
+  const invoices = state.invoices.filter((invoice) => invoice.groupId === input.groupId && invoice.propertyId === state.propertyId);
+  if (invoices.length === 0) return { ok: false, reason: "group_invoice_not_found" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.reason.trim()) return { ok: false, reason: "reason_required" };
+  for (const invoice of invoices) {
+    if (invoice.status === "voided") continue;
+    const payments = state.payments.filter((payment) => payment.invoiceId === invoice.id);
+    if (payments.some((payment) => payment.status === "pending_confirmation")) return { ok: false, reason: "pending_payment_exists" };
+    for (const payment of payments.filter((item) => item.status === "confirmed")) {
+      const refunded = (state.refunds ?? []).filter((refund) => refund.paymentId === payment.id).reduce((sum, refund) => sum + refund.amountMinor, 0);
+      if (refunded !== payment.amountMinor) return { ok: false, reason: "refund_required" };
+    }
+  }
+  const at = input.at ?? new Date().toISOString();
+  const voided = invoices.map((invoice) => ({ ...invoice, status: "voided" as const }));
+  let next = { ...state, invoices: state.invoices.map((invoice) => voided.find((item) => item.id === invoice.id) ?? invoice) };
+  next = event(next, { entityType: "invoice", entityId: input.groupId, action: "Group receivable invoices canceled — preview only", actorId: input.actorId, at, reason: input.reason.trim() });
+  return { ok: true, state: next, value: voided };
 }

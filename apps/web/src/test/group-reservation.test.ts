@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
-import { addReceivableAccount, createReceivablesPreview, transferConfirmedGroupFoliosToReceivables, getReceivableCustomerStatement, createReceivablePaymentDraft } from "@/services/accounts-receivable-preview";
+import { addReceivableAccount, createReceivablesPreview, transferConfirmedGroupFoliosToReceivables, getReceivableCustomerStatement, createReceivablePaymentDraft, recordReceivableRefund, cancelGroupReceivableInvoices } from "@/services/accounts-receivable-preview";
 import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
@@ -346,6 +346,63 @@ describe("confirmed group receivables handoff", () => {
       expect(payment.state.invoices.find((invoice) => invoice.id === issued.value.invoices[0]!.id)?.status).toBe("partially_paid");
       const statement = getReceivableCustomerStatement(payment.state, "AR-COMPANY-1", "2026-12-10", "2026-12-10");
       expect(statement?.closingBalanceMinor).toBe(80000);
+    }
+  });
+});
+
+describe("group receivable cancellation and refunds", () => {
+  const group = draft({
+    payerScope: "group", groupPayerName: "Conference Ltd", groupPayerContact: "accounts@example.com",
+    rooms: draft().rooms.map((room) => ({ ...room, payerScope: "group", payerId: "company-1", payerName: "Conference Ltd", payerContact: "accounts@example.com", quotedAmountMinor: 50000, currency: "EGP" })),
+  });
+  const makeFolio = (id: string, reservationId: string): FolioRecord => ({
+    propertyId: "property-1", currency: "EGP", id, reservationId, guestName: "Group Guest",
+    stayDates: "2026-12-10 → 2026-12-12",
+    charges: [{ id: "CH-" + id, description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 50000 }],
+    payments: [], events: [],
+  });
+  function issueGroup() {
+    const initial = createReceivablesPreview("property-1");
+    const account = addReceivableAccount(initial, { id: "AR-COMPANY-1", name: "Conference Ltd", type: "corporate", currency: "EGP", paymentTermsDays: 15, actorId: "FINANCE" });
+    if (!account.ok) throw new Error("AR account setup failed");
+    const issued = transferConfirmedGroupFoliosToReceivables(account.state, {
+      groupId: "GRP-CANCEL", confirmed: true, idempotencyKey: "GRP-CANCEL-1", draft: group,
+      folios: [{ roomIndex: 0, folio: makeFolio("FOL-C1", "RSV-C1") }, { roomIndex: 1, folio: makeFolio("FOL-C2", "RSV-C2") }],
+      accountIdByPayerId: { "company-1": "AR-COMPANY-1" }, issueDate: "2026-12-10", actorId: "FINANCE",
+      at: "2026-12-10T10:00:00.000Z",
+    });
+    if (!issued.ok) throw new Error("Group transfer failed");
+    return issued;
+  }
+  it("requires confirmed receipts to be fully refunded before canceling a group, then voids every invoice atomically", () => {
+    const issued = issueGroup();
+    const paid = createReceivablePaymentDraft(issued.state, {
+      id: "GROUP-FULL-PAY", invoiceId: issued.value.invoices[0]!.id,
+      method: "cash", amountMinor: 50000, actorId: "CASHIER", at: "2026-12-11T09:00:00.000Z",
+    });
+    if (!paid.ok) throw new Error("Payment failed");
+    expect(cancelGroupReceivableInvoices(paid.state, {
+      groupId: "GRP-CANCEL", actorId: "FINANCE", reason: "Group canceled",
+    })).toMatchObject({ ok: false, reason: "refund_required" });
+    const refund = recordReceivableRefund(paid.state, {
+      id: "GROUP-REFUND-1", paymentId: "GROUP-FULL-PAY", amountMinor: 50000,
+      reason: "Refund after group cancellation", actorId: "FINANCE", at: "2026-12-12T10:00:00.000Z",
+    });
+    expect(refund.ok).toBe(true);
+    if (!refund.ok) return;
+    expect(recordReceivableRefund(refund.state, {
+      id: "GROUP-REFUND-OVER", paymentId: "GROUP-FULL-PAY", amountMinor: 1,
+      reason: "Over refund", actorId: "FINANCE",
+    })).toMatchObject({ ok: false, reason: "refund_exceeds_payment" });
+    const canceled = cancelGroupReceivableInvoices(refund.state, {
+      groupId: "GRP-CANCEL", actorId: "FINANCE", reason: "Approved group cancellation",
+      at: "2026-12-12T11:00:00.000Z",
+    });
+    expect(canceled.ok).toBe(true);
+    if (canceled.ok) {
+      expect(canceled.value.every((invoice) => invoice.status === "voided")).toBe(true);
+      expect(canceled.state.invoices.every((invoice) => invoice.status === "voided")).toBe(true);
+      expect(getReceivableCustomerStatement(canceled.state, "AR-COMPANY-1", "2026-12-10", "2026-12-13")?.closingBalanceMinor).toBe(0);
     }
   });
 });
