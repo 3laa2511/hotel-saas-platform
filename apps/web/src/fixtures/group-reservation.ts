@@ -149,3 +149,62 @@ export function createGroupReservationPreviewId(timestamp: number, sequence: num
   }
   return "GRP-DRAFT-" + timestamp.toString(36).toUpperCase() + "-" + sequence.toString(36).toUpperCase();
 }
+
+
+export interface GroupBillingInvoicePlan {
+  payerId: string;
+  payerName: string;
+  roomIndexes: number[];
+  amountMinor: number;
+  currency: string;
+}
+export interface GroupBillingPreview {
+  propertyId: string;
+  groupName: string;
+  currency: string;
+  totalMinor: number;
+  invoiceCount: number;
+  invoices: GroupBillingInvoicePlan[];
+  status: "awaiting_folios_and_account_link";
+}
+
+/**
+ * Produces a billing handoff plan from immutable room quotes.
+ * It deliberately does not create AR invoices: actual receivables require posted folios and a mapped account.
+ */
+export function buildGroupBillingPreview(input: GroupReservationDraft):
+  | { ok: true; preview: GroupBillingPreview }
+  | { ok: false; reason: "invalid_group" | "missing_room_quote" | "currency_mismatch" | "invalid_amount" | "inconsistent_payer" } {
+  const validated = buildGroupReservationDraft(input);
+  if (!validated.ok) return { ok: false, reason: "invalid_group" };
+  const invoices = new Map<string, GroupBillingInvoicePlan>();
+  let currency: string | null = null;
+  let totalMinor = 0;
+  for (const [index, room] of validated.draft.rooms.entries()) {
+    const amount = room.rateSnapshot?.subtotalPiasters ?? room.quotedAmountMinor;
+    const roomCurrency = room.rateSnapshot?.currency ?? room.currency;
+    if (amount === undefined || !Number.isSafeInteger(amount) || amount <= 0) return { ok: false, reason: "missing_room_quote" };
+    if (!roomCurrency || !/^[A-Z]{3}$/.test(roomCurrency)) return { ok: false, reason: "currency_mismatch" };
+    if (currency !== null && currency !== roomCurrency) return { ok: false, reason: "currency_mismatch" };
+    currency = roomCurrency;
+    if (!Number.isSafeInteger(totalMinor + amount)) return { ok: false, reason: "invalid_amount" };
+    totalMinor += amount;
+    const key = validated.draft.payerScope === "group" ? "GROUP:" + room.payerId : room.payerId;
+    const existing = invoices.get(key);
+    const payerName = room.payerName?.trim() || validated.draft.groupPayerName?.trim() || "";
+    if (existing && existing.payerName !== payerName) return { ok: false, reason: "inconsistent_payer" };
+    if (existing) {
+      if (!Number.isSafeInteger(existing.amountMinor + amount)) return { ok: false, reason: "invalid_amount" };
+      existing.amountMinor += amount;
+      existing.roomIndexes.push(index);
+    } else {
+      invoices.set(key, { payerId: room.payerId, payerName, roomIndexes: [index], amountMinor: amount, currency: roomCurrency });
+    }
+  }
+  if (!currency || !Number.isSafeInteger(totalMinor) || totalMinor <= 0) return { ok: false, reason: "invalid_amount" };
+  return { ok: true, preview: {
+    propertyId: validated.draft.propertyId, groupName: validated.draft.groupName, currency,
+    totalMinor, invoiceCount: invoices.size, invoices: [...invoices.values()],
+    status: "awaiting_folios_and_account_link",
+  } };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
+import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
@@ -175,6 +175,40 @@ describe("group reservation draft", () => {
     const result = buildGroupReservationDraft(source);
     expect(result.ok).toBe(true);
     expect(source.rooms[0]!.assignedGuests).toEqual(original);
+  });
+});
+
+describe("group reservation billing handoff preview", () => {
+  it("creates one consolidated invoice plan for a group payer and reconciles the total", () => {
+    const source = draft({
+      payerScope: "group", groupPayerName: "Acme Group", groupPayerContact: "billing@acme.example",
+      rooms: draft().rooms.map((room, index) => ({
+        ...room, payerScope: "group", payerId: "ACME-ACCOUNT", payerName: "Acme Group",
+        payerContact: "billing@acme.example", currency: "EGP",
+        quotedAmountMinor: index === 0 ? 50000 : 30000,
+      })),
+    });
+    const result = buildGroupBillingPreview(source);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.preview).toMatchObject({
+      totalMinor: 80000, invoiceCount: 1, currency: "EGP",
+      status: "awaiting_folios_and_account_link",
+      invoices: [{ payerId: "ACME-ACCOUNT", payerName: "Acme Group", amountMinor: 80000, roomIndexes: [0, 1] }],
+    });
+  });
+  it("keeps separate payer invoices and never combines different currencies", () => {
+    const source = draft({ rooms: draft().rooms.map((room, index) => ({ ...room, quotedAmountMinor: 50000 + index * 1000, currency: "EGP" })) });
+    const result = buildGroupBillingPreview(source);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.preview).toMatchObject({ totalMinor: 101000, invoiceCount: 2 });
+    const mixed = buildGroupBillingPreview({ ...source, rooms: source.rooms.map((room, index) => index === 1 ? { ...room, currency: "SAR" } : room) });
+    expect(mixed).toEqual({ ok: false, reason: "currency_mismatch" });
+  });
+  it("rejects missing room quotes and unsafe totals", () => {
+    const missing = draft({ rooms: draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: undefined } : room) });
+    expect(buildGroupBillingPreview(missing)).toEqual({ ok: false, reason: "missing_room_quote" });
+    const overflow = draft({ rooms: draft().rooms.map((room) => ({ ...room, quotedAmountMinor: Number.MAX_SAFE_INTEGER })) });
+    expect(buildGroupBillingPreview(overflow)).toEqual({ ok: false, reason: "invalid_amount" });
   });
 });
 

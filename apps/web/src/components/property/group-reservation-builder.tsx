@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
+import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { buildReservationRateSnapshot, ratePlanCoversStay } from "@/services/reservation-quote";
@@ -183,6 +183,18 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
       setReviewed(false);
       setDraftSummary(null);
       return;
+    }
+    const billing = buildGroupBillingPreview(result.draft);
+    if (!billing.ok) {
+      const billingMessages: Record<string, string> = {
+        invalid_group: ar ? "بيانات المجموعة غير صالحة لخطة الفوترة." : "Group data is invalid for billing.",
+        missing_room_quote: ar ? "هناك غرفة بدون عرض سعر معتمد." : "A room is missing a validated quote.",
+        currency_mismatch: ar ? "لا يمكن دمج غرف بعملات مختلفة في خطة فوترة واحدة." : "Rooms with different currencies cannot share one billing plan.",
+        invalid_amount: ar ? "إجمالي الفوترة غير صالح أو يتجاوز الحدود الآمنة." : "Billing total is invalid or exceeds safe numeric limits.",
+        inconsistent_payer: ar ? "بيانات جهة السداد غير متسقة." : "Payer details are inconsistent.",
+      };
+      setDraftError(billingMessages[billing.reason] ?? (ar ? "تعذر تجهيز خطة الفوترة." : "Could not prepare the billing plan."));
+      setReviewed(false); setDraftSummary(null); return;
     }
     if (!allocation.ok) return;
     const allocationByRequest = new Map(allocation.allocations.map(({ requestIndex, room }) => [requestIndex, room.id]));
@@ -402,6 +414,16 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
           <p className="mt-2 border-t pt-2 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p>
         </article>)}
       </div>
+      {reviewedDraft && (() => {
+        const billing = buildGroupBillingPreview(reviewedDraft);
+        if (!billing.ok) return <p role="alert" className="text-destructive">{ar ? "خطة الفوترة غير صالحة؛ أعد مراجعة المجموعة." : "Billing plan is invalid; review the group again."}</p>;
+        return <div className="space-y-2 rounded-lg border border-dashed p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{ar ? "خطة الفوترة والتحويل للحسابات المدينة" : "Billing plan & receivables handoff"}</p><Badge variant="outline">{ar ? "بانتظار Folios وربط الحساب" : "Awaiting folios & account link"}</Badge></div>
+          <p className="text-muted-foreground">{billing.preview.invoiceCount} {ar ? "فاتورة مخططة حسب جهات السداد" : "planned invoice(s) by payer"} · {ar ? "الإجمالي" : "Total"}: <strong className="text-foreground tabular-nums">{billing.preview.totalMinor.toLocaleString()} {billing.preview.currency}</strong></p>
+          {billing.preview.invoices.map((invoice) => <div key={invoice.payerId} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/30 p-2"><span>{invoice.payerName} · {ar ? "الغرف" : "Rooms"} {invoice.roomIndexes.map((index) => index + 1).join(", ")}</span><strong className="tabular-nums">{invoice.amountMinor.toLocaleString()} {invoice.currency}</strong></div>)}
+          <p className="text-[11px] leading-5 text-muted-foreground">{ar ? "الخطة تجمع عروض الأسعار حسب جهة السداد وتجهز بيانات التسليم للحسابات المدينة. لا تُنشأ فاتورة AR الآن: يلزم إنشاء Folio فعلي لكل غرفة وربط جهة السداد بحساب شركة معتمد أولًا." : "This groups room quotes by payer and prepares the receivables handoff. No AR invoice is created yet: each room needs a real folio and the payer must be mapped to an approved receivables account."}</p>
+        </div>;
+      })()}
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent || alreadySaved} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{alreadySaved ? (ar ? "المسودة محفوظة بالفعل" : "Draft already saved") : ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
     </div>}
