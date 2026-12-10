@@ -317,6 +317,17 @@ describe("confirmed group receivables handoff", () => {
       expect(replay.value.invoices).toHaveLength(2);
     }
   });
+  it("rejects reuse of an idempotency key with a changed folio or payer mapping", () => {
+    const first = transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input());
+    if (!first.ok) throw new Error("Group transfer failed");
+    expect(transferConfirmedGroupFoliosToReceivables(first.state, input({
+      folios: [{ roomIndex: 0, folio: folio("FOL-CHANGED", "RSV-G1") }, { roomIndex: 1, folio: folio("FOL-G2", "RSV-G2") }],
+    }))).toMatchObject({ ok: false, reason: "idempotency_conflict" });
+    expect(transferConfirmedGroupFoliosToReceivables(first.state, input({
+      idempotencyKey: "different-key",
+    }))).toMatchObject({ ok: false, reason: "idempotency_conflict" });
+    expect(first.state.invoices).toHaveLength(2);
+  });
   it("rolls back the entire group when one room exceeds account credit or has no payer mapping", () => {
     const initial = stateWithAccount(75000);
     const result = transferConfirmedGroupFoliosToReceivables(initial, input());

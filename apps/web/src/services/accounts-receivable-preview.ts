@@ -423,7 +423,7 @@ export interface GroupReceivableTransferInput {
 export type GroupReceivableTransferFailure =
   | "group_not_confirmed" | "invalid_group" | "invalid_idempotency_key"
   | "folio_count_mismatch" | "invalid_room_index" | "duplicate_folio"
-  | "folio_mismatch" | "payer_account_missing" | FolioReceivableTransferFailure;
+  | "folio_mismatch" | "payer_account_missing" | "idempotency_conflict" | FolioReceivableTransferFailure;
 
 /** Atomic all-room preview handoff. Each invoice remains attached to exactly one folio. */
 export function transferConfirmedGroupFoliosToReceivables(
@@ -435,11 +435,21 @@ export function transferConfirmedGroupFoliosToReceivables(
   if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 160) return { ok: false, reason: "invalid_idempotency_key" };
   const marker = "group-transfer:" + input.groupId + ":" + input.idempotencyKey;
   const prior = state.events.find((item) => item.action === "Confirmed group folios transferred to receivables — preview only" && item.reason === marker);
-  if (prior) return { ok: true, state, value: {
-    groupId: input.groupId,
-    invoices: state.invoices.filter((invoice) => invoice.groupId === input.groupId && invoice.groupTransferKey === input.idempotencyKey),
-    folios: input.folios.map(({ folio }) => folio), replayed: true,
-  } };
+  if (prior) {
+    const invoices = state.invoices.filter((invoice) => invoice.groupId === input.groupId && invoice.groupTransferKey === input.idempotencyKey);
+    const expected = [...input.folios].sort((a, b) => a.roomIndex - b.roomIndex);
+    const matches = invoices.length === expected.length && expected.every((item) => {
+      const room = input.draft.rooms[item.roomIndex];
+      const invoice = invoices.find((candidate) => candidate.folioId === item.folio.id);
+      return Boolean(room && invoice && invoice.accountId === input.accountIdByPayerId[room.payerId]
+        && invoice.propertyId === item.folio.propertyId && invoice.currency === item.folio.currency);
+    });
+    if (!matches) return { ok: false, reason: "idempotency_conflict" };
+    return { ok: true, state, value: {
+      groupId: input.groupId, invoices, folios: expected.map(({ folio }) => folio), replayed: true,
+    } };
+  }
+  if (state.invoices.some((invoice) => invoice.groupId === input.groupId)) return { ok: false, reason: "idempotency_conflict" };
   const validated = buildGroupReservationDraft(input.draft);
   const billing = buildGroupBillingPreview(input.draft);
   if (!validated.ok || !billing.ok || input.draft.propertyId !== state.propertyId) return { ok: false, reason: "invalid_group" };
