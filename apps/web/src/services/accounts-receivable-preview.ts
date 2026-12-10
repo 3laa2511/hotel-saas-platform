@@ -18,7 +18,9 @@ export interface ReceivableAccount {
   email?: string;
   phone?: string;
 }
-export interface ReceivableInvoice {\n  groupId?: string;\n  groupTransferKey?: string;
+export interface ReceivableInvoice {
+  groupId?: string;
+  groupTransferKey?: string;
   id: string;
   propertyId: string;
   accountId: string;
