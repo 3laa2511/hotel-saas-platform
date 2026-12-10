@@ -13,6 +13,10 @@ import {
 } from "@/services/accounts-receivable-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 import { useAccountsReceivablePreview } from "@/providers/accounts-receivable-preview-provider";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
+import { transferLinkedGroupFoliosToReceivables, type LinkedGroupTransferFailure } from "@/services/accounts-receivable-preview";
 import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 type Locale = "ar" | "en";
@@ -21,6 +25,64 @@ type Props = { propertyId: string; currency: string; folios: readonly FolioRecor
 export function AccountsReceivablePanel({ propertyId, currency, folios, setFolios, locale, actorId, canMutate }: Props) {
   const ar = locale === "ar";
   const { state, setState } = useAccountsReceivablePreview();
+  const { reservations } = useStayOperationsPreview();
+  const { previewRole, property } = useWorkspace();
+  const [groupId, setGroupId] = useState("");
+  const [groupAccountLinks, setGroupAccountLinks] = useState<Record<string, string>>({});
+  const [groupIssueDate, setGroupIssueDate] = useState(() => getPropertyLocalDate(new Date(), property?.timeZone));
+  const [groupMessage, setGroupMessage] = useState("");
+  const [groupError, setGroupError] = useState(false);
+  const groupReservations = reservations.filter((item) => item.groupPreview?.propertyId === propertyId);
+  const groups = [...new Map(groupReservations.map((item) => [item.groupPreview!.id, item.groupPreview!.name])).entries()];
+  const groupMembers = groupReservations.filter((item) => item.groupPreview?.id === groupId).sort((a, b) => a.groupPreview!.roomIndex - b.groupPreview!.roomIndex);
+  const groupInvoices = state.invoices.filter((invoice) => invoice.groupId === groupId && invoice.propertyId === propertyId);
+  const groupAccounts = state.accounts.filter((account) => account.active && account.propertyId === propertyId && account.currency === currency);
+  const mappingKey = (payerId: string) => JSON.stringify([propertyId, currency, groupId, payerId]);
+  const groupPayers = [...new Set(groupMembers.map((member) => member.groupPreview!.payerId))];
+  const savedAccountFor = (payerId: string) => {
+    const ids = [...new Set(groupMembers.filter((member) => member.groupPreview?.payerId === payerId).map((member) => member.groupPreview?.receivableAccountId).filter((id): id is string => Boolean(id)))];
+    return ids.length === 1 && groupAccounts.some((account) => account.id === ids[0]) ? ids[0]! : "";
+  };
+  const accountIdByPayerId = Object.fromEntries(groupPayers.map((payerId) => [payerId, savedAccountFor(payerId) || groupAccountLinks[mappingKey(payerId)] || ""]));
+  const groupRows = groupMembers.map((member) => {
+    const folio = folios.find((item) => item.propertyId === propertyId && item.reservationId === member.id && item.id === member.folioId && item.currency === currency);
+    return { member, folio, amount: folio ? getReceivableUnbilledFolioBalance(state, folio) : 0 };
+  });
+  const groupTotal = groupRows.reduce((sum, row) => sum + row.amount, 0);
+  const transferGroup = () => {
+    if (!canMutate || !groupId || !actorId.trim()) return;
+    const result = transferLinkedGroupFoliosToReceivables(state, {
+      groupId, propertyId, currency, role: previewRole, actorId, reservations, folios,
+      accountIdByPayerId, issueDate: groupIssueDate, at: new Date().toISOString(),
+    });
+    if (!result.ok) {
+      const messages: Partial<Record<LinkedGroupTransferFailure, [string, string]>> = {
+        forbidden: ["صلاحية الحسابات مطلوبة.", "Folio permission required."],
+        invalid_membership: ["بيانات المجموعة غير مكتملة أو متكررة.", "Group membership is incomplete or duplicated."],
+        group_not_confirmed: ["جميع الحجوزات يجب أن تكون مؤكدة أو ضمن الإقامة أو مغادرة.", "All group bookings must be confirmed, in-house or checked out."],
+        folio_mismatch: ["ربط حسابات الغرف أو العملة غير صحيح.", "Room folio links or currency do not match."],
+        payer_account_missing: ["اختر حسابًا معتمدًا لكل جهة سداد.", "Select an approved account for every payer."],
+        account_not_found: ["حساب العميل غير نشط أو غير متاح.", "Customer account is inactive or unavailable."],
+        pending_folio_payment: ["راجع المدفوعات المعلقة في الحسابات أولًا.", "Resolve pending folio payments first."],
+        existing_folio_invoice: ["يوجد تحويل سابق لإحدى الغرف؛ راجع الحسابات قبل التحويل الجماعي.", "A room already has a receivable transfer; reconcile before batch transfer."],
+        invalid_amount: ["كل غرفة تحتاج رصيدًا مرحلًا موجبًا غير مفوتر.", "Every room needs a positive posted, unbilled balance."],
+        credit_limit_exceeded: ["التحويل يتجاوز حد ائتمان العميل؛ لم تُنشأ أي فاتورة.", "Credit limit exceeded; no invoices were created."],
+        invalid_dates: ["راجع تاريخ الإصدار.", "Review the issue date."],
+        already_transferred: ["تم تحويل هذه المجموعة من قبل.", "This group has already been transferred."],
+        idempotency_conflict: ["تعارض مع حساب السداد المعتمد؛ راجع الربط.", "Approved payer mapping conflicts; review the link."],
+      };
+      setGroupError(true);
+      setGroupMessage(messages[result.reason]?.[ar ? 0 : 1] ?? (ar ? "تعذر تحويل المجموعة؛ لم يتم تغيير الحسابات." : "Group transfer failed; no ledger changes were made."));
+      return;
+    }
+    setState(result.state);
+    setFolios((current) => current.map((folio) => result.value.folios.find((updated) => updated.propertyId === folio.propertyId && updated.id === folio.id) ?? folio));
+    setSelectedAccountId(result.value.invoices[0]?.accountId ?? "");
+    setStatementFrom(groupIssueDate);
+    setStatementTo(groupIssueDate);
+    setGroupError(false);
+    setGroupMessage(ar ? "تم تحويل المجموعة محليًا، بفاتورة مستقلة لكل غرفة. لم تُسجل دفعة فعلية." : "Group transferred locally, one invoice per room. No actual payment was recorded.");
+  };
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<ReceivableAccountType>("corporate");
   const [accountContact, setAccountContact] = useState("");
@@ -208,6 +270,21 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <Button className="w-full" onClick={createInvoice} disabled={!canMutate || !selectedFolio || !selectedAccountId || !invoiceAmount || !actorId.trim()}>{ar ? "إصدار فاتورة مدينة" : "Issue receivable invoice"}</Button>
       </div>
     </div>
+    {groups.length > 0 && <section className="space-y-3 rounded-xl border p-3">
+      <div><h3 className="text-sm font-semibold">{ar ? "تحويل حسابات المجموعة للحسابات المدينة" : "Group folio receivables handoff"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "معاينة محلية: تُحوّل الأرصدة المرحلة غير المفوترة فقط، وليس أسعار الحجوزات. إما كل الغرف أو لا شيء." : "Local preview: only posted, unbilled balances are transferred, not booking quotes. All rooms or none."}</p></div>
+      <label className="block space-y-1 text-xs"><span>{ar ? "المجموعة" : "Group"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={groupId} onChange={(event) => { setGroupId(event.target.value); setGroupMessage(""); setGroupError(false); }}><option value="">{ar ? "اختر المجموعة" : "Select group"}</option>{groups.map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}</select></label>
+      {groupId && <>
+        {groupInvoices.length > 0 ? <div className="space-y-2 rounded-md bg-muted/30 p-3"><p className="text-xs font-medium">{ar ? "فواتير المجموعة المسجلة محليًا" : "Group invoices recorded locally"}</p>{groupInvoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="break-all">{invoice.folioId} · {invoice.accountName} · {invoice.status}</span><button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSelectedAccountId(invoice.accountId); setStatementFrom(invoice.issueDate); setStatementTo(getPropertyLocalDate(new Date(), property?.timeZone) < invoice.issueDate ? invoice.issueDate : getPropertyLocalDate(new Date(), property?.timeZone)); }}>{money(invoice.amountMinor, invoice.currency)} · {ar ? "كشف الحساب" : "Statement"}</button></div>)}</div> : <>
+          <div className="grid gap-2 sm:grid-cols-2">{groupPayers.map((payerId) => <label key={payerId} className="space-y-1 rounded-md border p-2 text-xs"><span>{groupMembers.find((member) => member.groupPreview?.payerId === payerId)?.payerName}</span><select className="h-10 w-full rounded-md border bg-background px-2 text-sm" disabled={!canMutate || Boolean(savedAccountFor(payerId))} value={accountIdByPayerId[payerId] ?? ""} onChange={(event) => { const value = event.target.value; setGroupAccountLinks((current) => ({ ...current, [mappingKey(payerId)]: value })); setGroupMessage(""); }}><option value="">{ar ? "اختر حساب العميل" : "Select customer account"}</option>{groupAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select>{savedAccountFor(payerId) && <span className="block text-muted-foreground">{ar ? "الربط المعتمد عند التأكيد" : "Account linked at confirmation"}</span>}</label>)}</div>
+          <div className="space-y-1">{groupRows.map(({ member, folio, amount }) => <div key={member.id} className="flex flex-wrap justify-between gap-2 rounded-md bg-muted/30 p-2 text-xs"><span className="min-w-0 break-all">{member.guestName} · {folio?.id ?? (ar ? "حساب مفقود" : "Folio missing")}</span><strong className="tabular-nums">{money(amount, currency)}</strong></div>)}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{ar ? "الإجمالي المؤهل للتحويل" : "Total unbilled balance"}</span><strong className="tabular-nums">{money(groupTotal, currency)}</strong></div>
+          <label className="block space-y-1 text-xs"><span>{ar ? "تاريخ الإصدار" : "Issue date"}</span><Input type="date" value={groupIssueDate} onChange={(event) => setGroupIssueDate(event.target.value)} /></label>
+          <Button className="w-full" disabled={!canMutate || !actorId.trim() || !groupIssueDate || groupRows.length === 0 || groupRows.some((row) => !row.folio || row.amount <= 0) || groupPayers.some((payer) => !accountIdByPayerId[payer])} onClick={transferGroup}>{ar ? "تحويل كل حسابات المجموعة محليًا" : "Transfer all group folios locally"}</Button>
+          {!actorId.trim() && <p className="text-xs text-muted-foreground">{ar ? "اختر موظفًا نشطًا قبل التحويل." : "Select an active staff actor before transfer."}</p>}
+        </>}
+      </>}
+      {groupMessage && <p role={groupError ? "alert" : "status"} className={groupError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{groupMessage}</p>}
+    </section>}
     <section className="space-y-3 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold">{ar ? "متابعة التحصيلات المتأخرة" : "Overdue collection follow-up"}</h3><Badge variant="outline">{overdue.length}</Badge></div>
       <p className="text-xs text-muted-foreground">{ar ? "قائمة بالفواتير المتأخرة ذات الرصيد المفتوح. سجّل نتيجة التواصل يدويًا؛ لا تُرسل اتصالات أو تذكيرات تلقائية." : "Open overdue invoices. Log contact outcomes manually; no calls or reminders are sent automatically."}</p>

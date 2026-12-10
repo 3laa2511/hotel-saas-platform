@@ -1,4 +1,7 @@
 import type { FolioRecord, FolioReceivableAllocation } from "@/fixtures/folio-simulation";
+import type { StayReservation } from "@/fixtures/stay-operations";
+import type { Role } from "@/types";
+import { canMutateFolioPreview } from "@/config/access";
 import { buildGroupReservationDraft, buildGroupBillingPreview } from "@/fixtures/group-reservation";
 export type ReceivableAccountType = "corporate" | "travel_agent" | "partner" | "other";
 export type ReceivableInvoiceStatus = "open" | "partially_paid" | "paid" | "voided";
@@ -466,10 +469,22 @@ export function transferConfirmedGroupFoliosToReceivables(
     if (!input.accountIdByPayerId[room.payerId]?.trim()) return { ok: false, reason: "payer_account_missing" };
   }
   if (!validDate(input.issueDate)) return { ok: false, reason: "invalid_dates" };
+  return transferGroupFolioBatch(state, {
+    groupId: input.groupId, idempotencyKey: input.idempotencyKey, issueDate: input.issueDate,
+    actorId: input.actorId, ...(input.at ? { at: input.at } : {}),
+    folios: input.folios.map((item) => ({ ...item, accountId: input.accountIdByPayerId[validated.draft.rooms[item.roomIndex]!.payerId]! })),
+  });
+}
+
+type GroupTransferValue = { groupId: string; invoices: ReceivableInvoice[]; folios: FolioRecord[]; replayed: boolean };
+function transferGroupFolioBatch(state: ReceivablesPreviewState, input: {
+  groupId: string; idempotencyKey: string; issueDate: string; actorId: string; at?: string;
+  folios: Array<GroupReceivableFolioInput & { accountId: string }>;
+}): ReceivableResult<GroupTransferValue, GroupReceivableTransferFailure> {
+  const marker = "group-transfer:" + input.groupId + ":" + input.idempotencyKey;
   let working = state;
   const transferred: Array<{ invoice: ReceivableInvoice; folio: FolioRecord }> = [];
   for (const item of [...input.folios].sort((a, b) => a.roomIndex - b.roomIndex)) {
-    const room = validated.draft.rooms[item.roomIndex]!;
     const source: ReceivableFolioSource = {
       propertyId: item.folio.propertyId, id: item.folio.id, reservationId: item.folio.reservationId,
       guestName: item.folio.guestName, currency: item.folio.currency, charges: item.folio.charges,
@@ -477,7 +492,7 @@ export function transferConfirmedGroupFoliosToReceivables(
     };
     const amountMinor = getReceivableUnbilledFolioBalance(working, source);
     if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return { ok: false, reason: "invalid_amount" };
-    const accountId = input.accountIdByPayerId[room.payerId]!;
+    const accountId = item.accountId;
     const account = working.accounts.find((candidate) => candidate.id === accountId);
     if (!account) return { ok: false, reason: "account_not_found" };
     const invoiceId = ("AR-GRP-" + input.groupId + "-" + item.folio.id).replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 120);
@@ -501,6 +516,53 @@ export function transferConfirmedGroupFoliosToReceivables(
     folios: transferred.map((item) => item.folio), replayed: false,
   } };
 }
+export type LinkedGroupTransferFailure = GroupReceivableTransferFailure | "forbidden" | "already_transferred" | "invalid_membership" | "pending_folio_payment" | "existing_folio_invoice";
+
+/** Resolve the authoritative local reservation-to-folio linkage before planning a batch.
+ * Rates are deliberately not used as posted charges. Both resulting ledgers are staged
+ * in memory, with no mutation of the inputs and no real payment or financial posting.
+ */
+export function transferLinkedGroupFoliosToReceivables(state: ReceivablesPreviewState, input: {
+  groupId: string; propertyId: string; currency: string; role: Role; actorId: string;
+  reservations: readonly StayReservation[]; folios: readonly FolioRecord[];
+  accountIdByPayerId: Readonly<Record<string, string>>; issueDate: string; at?: string;
+}): ReceivableResult<GroupTransferValue, LinkedGroupTransferFailure> {
+  if (!canMutateFolioPreview(input.role)) return { ok: false, reason: "forbidden" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.propertyId || state.propertyId !== input.propertyId || !/^[A-Z]{3}$/.test(input.currency)) return { ok: false, reason: "scope_mismatch" };
+  if (!/^[A-Za-z0-9-]{1,100}$/.test(input.groupId)) return { ok: false, reason: "invalid_membership" };
+  if (state.invoices.some((invoice) => invoice.groupId === input.groupId && invoice.propertyId === input.propertyId)) return { ok: false, reason: "already_transferred" };
+  if (!validDate(input.issueDate)) return { ok: false, reason: "invalid_dates" };
+  const members = input.reservations.filter((item) => item.groupPreview?.id === input.groupId && item.groupPreview.propertyId === input.propertyId);
+  const count = members[0]?.groupPreview?.roomCount;
+  if (!count || !Number.isSafeInteger(count) || count !== members.length) return { ok: false, reason: "invalid_membership" };
+  const indexes = new Set<number>(), reservationIds = new Set<string>(), folioIds = new Set<string>();
+  const rows: Array<GroupReceivableFolioInput & { accountId: string }> = [];
+  for (const member of members) {
+    const group = member.groupPreview!;
+    if (group.roomCount !== count || group.name !== members[0]!.groupPreview!.name || !group.payerId.trim() || !Number.isSafeInteger(group.roomIndex)
+      || group.roomIndex < 0 || group.roomIndex >= count || indexes.has(group.roomIndex) || reservationIds.has(member.id)) return { ok: false, reason: "invalid_membership" };
+    if (!["confirmed", "checkedIn", "checkedOut"].includes(member.status)) return { ok: false, reason: "group_not_confirmed" };
+    indexes.add(group.roomIndex); reservationIds.add(member.id);
+    const linked = input.folios.filter((folio) => folio.propertyId === input.propertyId && folio.reservationId === member.id);
+    const folio = linked.length === 1 ? linked[0] : undefined;
+    if (!folio || folio.id !== member.folioId || folio.currency !== input.currency || folioIds.has(folio.id)) return { ok: false, reason: "folio_mismatch" };
+    folioIds.add(folio.id);
+    if (folio.payments.some((payment) => payment.status === "pending_verification")) return { ok: false, reason: "pending_folio_payment" };
+    if ((folio.receivableAllocations ?? []).length || state.invoices.some((invoice) => invoice.propertyId === input.propertyId && invoice.folioId === folio.id && invoice.status !== "voided")) return { ok: false, reason: "existing_folio_invoice" };
+    const accountId = input.accountIdByPayerId[group.payerId];
+    if (!accountId?.trim()) return { ok: false, reason: "payer_account_missing" };
+    // A previously approved, active mapping cannot be silently replaced at handoff.
+    const saved = state.accounts.find((account) => account.id === group.receivableAccountId && account.active && account.propertyId === input.propertyId && account.currency === input.currency);
+    if (saved && saved.id !== accountId) return { ok: false, reason: "idempotency_conflict" };
+    const account = state.accounts.find((candidate) => candidate.id === accountId && candidate.propertyId === input.propertyId && candidate.currency === input.currency && candidate.active);
+    if (!account) return { ok: false, reason: "account_not_found" };
+    if (!Number.isSafeInteger(getReceivableUnbilledFolioBalance(state, folio)) || getReceivableUnbilledFolioBalance(state, folio) <= 0) return { ok: false, reason: "invalid_amount" };
+    rows.push({ roomIndex: group.roomIndex, folio, accountId });
+  }
+  return transferGroupFolioBatch(state, { groupId: input.groupId, idempotencyKey: "linked-local-v1", issueDate: input.issueDate, actorId: input.actorId, ...(input.at ? { at: input.at } : {}), folios: rows });
+}
+
 function addDays(date: string, days: number): string {
   const value = new Date(date + "T00:00:00.000Z");
   value.setUTCDate(value.getUTCDate() + days);

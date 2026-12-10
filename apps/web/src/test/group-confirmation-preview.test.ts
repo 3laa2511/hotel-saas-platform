@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addReceivableAccount, createReceivablesPreview, getReceivableCustomerStatement, transferLinkedGroupFoliosToReceivables } from "@/services/accounts-receivable-preview";
 import { buildGroupConfirmationPreview, type GroupConfirmationInput } from "@/services/group-confirmation-preview";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import type { GroupReservationDraft } from "@/fixtures/group-reservation";
@@ -74,5 +75,72 @@ describe("group confirmation preview", () => {
     const first = buildGroupConfirmationPreview(input);
     if (!first.ok) throw new Error(first.reason);
     expect(buildGroupConfirmationPreview({ ...input, groupId: "GRP-DRAFT-2", reservations: first.reservations })).toEqual({ ok: false, reason: "stale_allocation" });
+  });
+});
+
+describe("confirmed group linked receivables handoff", () => {
+  function handoff() {
+    const confirmed = buildGroupConfirmationPreview(setup());
+    if (!confirmed.ok) throw new Error(confirmed.reason);
+    const account = addReceivableAccount(createReceivablesPreview("hotel-1"), { id: "company-1", name: "Company", type: "corporate", currency: "SAR", actorId: "staff", creditLimitMinor: 100000, paymentTermsDays: 14 });
+    if (!account.ok) throw new Error(account.reason);
+    const folios = confirmed.folios.map((folio) => ({ ...folio, charges: [{ id: "charge", description: { ar: "غرفة", en: "Room" }, category: "room" as const, amountPiasters: 30000 }] }));
+    return { state: account.state, input: { groupId: "GRP-DRAFT-1", propertyId: "hotel-1", currency: "SAR", role: "frontDesk" as const, actorId: "staff", reservations: confirmed.reservations, folios, accountIdByPayerId: { "GROUP-PAYER": "company-1" }, issueDate: "2026-12-10", at } };
+  }
+  it("uses posted charges, creates separate invoices and aggregates the company statement", () => {
+    const { state, input } = handoff();
+    const result = transferLinkedGroupFoliosToReceivables(state, input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.invoices.map((invoice) => invoice.amountMinor)).toEqual([30000, 30000]);
+    expect(new Set(result.value.invoices.map((invoice) => invoice.folioId)).size).toBe(2);
+    expect(result.value.invoices.every((invoice) => invoice.dueDate === "2026-12-24")).toBe(true);
+    expect(result.value.folios.every((folio) => folio.receivableAllocations?.length === 1 && !folio.payments.length)).toBe(true);
+    expect(getReceivableCustomerStatement(result.state, "company-1", "2026-12-10", "2026-12-31")?.closingBalanceMinor).toBe(60000);
+    expect(state.invoices).toEqual([]);
+    expect(transferLinkedGroupFoliosToReceivables(result.state, { ...input, folios: result.value.folios })).toEqual({ ok: false, reason: "already_transferred" });
+  });
+  it("rejects blank folios even with a captured room quote", () => {
+    const { state, input } = handoff();
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.map((folio) => ({ ...folio, charges: [] })) })).toEqual({ ok: false, reason: "invalid_amount" });
+  });
+  it("rolls back the entire group if the cumulative credit limit would be exceeded", () => {
+    const { state, input } = handoff();
+    const limited = { ...state, accounts: state.accounts.map((account) => ({ ...account, creditLimitMinor: 40000 })) };
+    expect(transferLinkedGroupFoliosToReceivables(limited, input)).toEqual({ ok: false, reason: "credit_limit_exceeded" });
+    expect(limited.invoices).toEqual([]);
+    expect(input.folios.every((folio) => !folio.receivableAllocations?.length)).toBe(true);
+  });
+  it("rejects missing members and mismatched folio linkage", () => {
+    const { state, input } = handoff();
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, reservations: input.reservations.slice(0, 1) })).toEqual({ ok: false, reason: "invalid_membership" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.slice(0, 1) })).toEqual({ ok: false, reason: "folio_mismatch" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.map((folio, i) => i === 1 ? { ...folio, currency: "EGP" } : folio) })).toEqual({ ok: false, reason: "folio_mismatch" });
+  });
+  it("rejects cancelled members and pending guest payments", () => {
+    const { state, input } = handoff();
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, reservations: input.reservations.map((member, i) => i === 1 ? { ...member, status: "cancelled" } : member) })).toEqual({ ok: false, reason: "group_not_confirmed" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.map((folio) => ({ ...folio, payments: [{ id: "pending", method: "bank_transfer", amountPiasters: 1000, payerType: "guest", payerName: "Guest", status: "pending_verification" }] })) })).toEqual({ ok: false, reason: "pending_folio_payment" });
+  });
+  it("subtracts verified payments and refuses existing allocations", () => {
+    const { state, input } = handoff();
+    const partial = input.folios.map((folio) => ({ ...folio, payments: [{ id: "paid", method: "cash" as const, amountPiasters: 5000, payerType: "guest" as const, payerName: "Guest", status: "received_preview" as const }] }));
+    const result = transferLinkedGroupFoliosToReceivables(state, { ...input, folios: partial });
+    expect(result.ok && result.value.invoices.map((invoice) => invoice.amountMinor)).toEqual([25000, 25000]);
+    if (!result.ok) return;
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: result.value.folios })).toEqual({ ok: false, reason: "existing_folio_invoice" });
+  });
+  it("requires authorized role, active actor and scoped account mapping", () => {
+    const { state, input } = handoff();
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, role: "guest" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, actorId: "" })).toEqual({ ok: false, reason: "actor_required" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, accountIdByPayerId: {} })).toEqual({ ok: false, reason: "payer_account_missing" });
+    expect(transferLinkedGroupFoliosToReceivables(state, { ...input, accountIdByPayerId: { "GROUP-PAYER": "unknown" } })).toEqual({ ok: false, reason: "account_not_found" });
+  });
+  it("does not silently replace the previously mapped active company", () => {
+    const { state, input } = handoff();
+    const other = addReceivableAccount(state, { id: "company-2", name: "Other company", type: "corporate", currency: "SAR", actorId: "staff" });
+    if (!other.ok) throw new Error(other.reason);
+    expect(transferLinkedGroupFoliosToReceivables(other.state, { ...input, reservations: input.reservations.map((member) => ({ ...member, groupPreview: { ...member.groupPreview!, receivableAccountId: "company-1" } })), accountIdByPayerId: { "GROUP-PAYER": "company-2" } })).toEqual({ ok: false, reason: "idempotency_conflict" });
   });
 });
