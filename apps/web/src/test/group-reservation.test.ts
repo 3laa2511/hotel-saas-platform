@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
+import { addReceivableAccount, createReceivablesPreview, transferConfirmedGroupFoliosToReceivables, getReceivableCustomerStatement, createReceivablePaymentDraft } from "@/services/accounts-receivable-preview";
+import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 function draft(overrides: Partial<GroupReservationDraft> = {}): GroupReservationDraft {
   return {
@@ -258,5 +260,92 @@ describe("group reservation local draft identifiers", () => {
     expect(() => createGroupReservationPreviewId(-1, 1)).toThrow(RangeError);
     expect(() => createGroupReservationPreviewId(1, 0)).toThrow(RangeError);
     expect(() => createGroupReservationPreviewId(Number.MAX_SAFE_INTEGER + 1, 1)).toThrow(RangeError);
+  });
+});
+
+describe("confirmed group receivables handoff", () => {
+  const confirmedGroup = draft({
+    payerScope: "group", groupPayerName: "Conference Ltd", groupPayerContact: "accounts@example.com",
+    rooms: draft().rooms.map((room) => ({
+      ...room, payerScope: "group", payerId: "company-1", payerName: "Conference Ltd",
+      payerContact: "accounts@example.com", quotedAmountMinor: 50000, currency: "EGP",
+    })),
+  });
+  const folio = (id: string, reservationId: string): FolioRecord => ({
+    propertyId: "property-1", currency: "EGP", id, reservationId, guestName: "Group Guest",
+    stayDates: "2026-12-10 → 2026-12-12",
+    charges: [{ id: "CH-" + id, description: { ar: "إقامة", en: "Stay" }, category: "room", amountPiasters: 50000 }],
+    payments: [], events: [],
+  });
+  function stateWithAccount(creditLimitMinor: number | null = null) {
+    const initial = createReceivablesPreview("property-1");
+    const result = addReceivableAccount(initial, {
+      id: "AR-COMPANY-1", name: "Conference Ltd", type: "corporate", currency: "EGP",
+      creditLimitMinor, paymentTermsDays: 15, actorId: "FINANCE",
+      at: "2026-12-01T10:00:00.000Z",
+    });
+    if (!result.ok) throw new Error("AR account setup failed");
+    return result.state;
+  }
+  const input = (overrides: Partial<Parameters<typeof transferConfirmedGroupFoliosToReceivables>[1]> = {}) => ({
+    groupId: "GRP-100", confirmed: true, idempotencyKey: "GRP-100-CONFIRM-1",
+    draft: confirmedGroup,
+    folios: [{ roomIndex: 0, folio: folio("FOL-G1", "RSV-G1") }, { roomIndex: 1, folio: folio("FOL-G2", "RSV-G2") }],
+    accountIdByPayerId: { "company-1": "AR-COMPANY-1" },
+    issueDate: "2026-12-10", actorId: "FINANCE", at: "2026-12-10T10:00:00.000Z",
+    ...overrides,
+  });
+  it("creates one invoice per confirmed room folio and groups them on the same company statement", () => {
+    const result = transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.invoices).toHaveLength(2);
+    expect(result.value.invoices.map((invoice) => invoice.folioId)).toEqual(["FOL-G1", "FOL-G2"]);
+    expect(result.value.invoices.every((invoice) => invoice.accountId === "AR-COMPANY-1" && invoice.groupId === "GRP-100")).toBe(true);
+    const statement = getReceivableCustomerStatement(result.state, "AR-COMPANY-1", "2026-12-10", "2026-12-10");
+    expect(statement?.entries.filter((entry) => entry.type === "invoice")).toHaveLength(2);
+    expect(statement?.closingBalanceMinor).toBe(100000);
+  });
+  it("replays the same idempotency key without creating duplicate invoices", () => {
+    const first = transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input());
+    if (!first.ok) throw new Error("Group transfer failed");
+    const replay = transferConfirmedGroupFoliosToReceivables(first.state, input());
+    expect(replay.ok).toBe(true);
+    if (replay.ok) {
+      expect(replay.value.replayed).toBe(true);
+      expect(replay.state.invoices).toHaveLength(2);
+      expect(replay.value.invoices).toHaveLength(2);
+    }
+  });
+  it("rolls back the entire group when one room exceeds account credit or has no payer mapping", () => {
+    const initial = stateWithAccount(75000);
+    const result = transferConfirmedGroupFoliosToReceivables(initial, input());
+    expect(result).toMatchObject({ ok: false, reason: "credit_limit_exceeded" });
+    expect(initial.invoices).toHaveLength(0);
+    expect(initial.events).toHaveLength(1);
+    expect(transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input({
+      accountIdByPayerId: {},
+    }))).toMatchObject({ ok: false, reason: "payer_account_missing" });
+  });
+  it("rejects an unconfirmed group, incomplete folio set and duplicate folio identifiers", () => {
+    expect(transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input({ confirmed: false }))).toMatchObject({ ok: false, reason: "group_not_confirmed" });
+    expect(transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input({ folios: [] }))).toMatchObject({ ok: false, reason: "folio_count_mismatch" });
+    expect(transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input({
+      folios: [{ roomIndex: 0, folio: folio("DUP", "RSV-1") }, { roomIndex: 1, folio: folio("DUP", "RSV-2") }],
+    }))).toMatchObject({ ok: false, reason: "duplicate_folio" });
+  });
+  it("supports partial payment on one room invoice while the other room remains open", () => {
+    const issued = transferConfirmedGroupFoliosToReceivables(stateWithAccount(), input());
+    if (!issued.ok) throw new Error("Group transfer failed");
+    const payment = createReceivablePaymentDraft(issued.state, {
+      id: "GROUP-PAY-1", invoiceId: issued.value.invoices[0]!.id,
+      method: "cash", amountMinor: 20000, actorId: "CASHIER",
+    });
+    expect(payment.ok).toBe(true);
+    if (payment.ok) {
+      expect(payment.state.invoices.find((invoice) => invoice.id === issued.value.invoices[0]!.id)?.status).toBe("partially_paid");
+      const statement = getReceivableCustomerStatement(payment.state, "AR-COMPANY-1", "2026-12-10", "2026-12-10");
+      expect(statement?.closingBalanceMinor).toBe(80000);
+    }
   });
 });
