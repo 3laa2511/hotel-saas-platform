@@ -11,6 +11,7 @@ describe("property-scoped group drafts", () => {
     const rows = upsertLocalGroupDraft(upsertLocalGroupDraft([], "hotel-a", first), "hotel-a", second);
     expect(rows.map((row) => row.id)).toEqual(["second", "first"]);
     expect(findReviewedGroupDraft(rows, { propertyId: "hotel-a", currency: "EGP", sourceKey: "review-v1", editingId: "first" })?.id).toBe("first");
+    expect(findReviewedGroupDraft(rows, { propertyId: "hotel-a", currency: "EGP", sourceKey: "review-v1", editingId: null })).toBeUndefined();
   });
   it("updates the same draft after a fresh review and preserves creation time", () => {
     const first = draft("first"), second = draft("second");

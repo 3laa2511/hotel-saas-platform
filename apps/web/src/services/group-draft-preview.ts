@@ -36,6 +36,6 @@ export function upsertLocalGroupDraft(current: readonly SavedGroupDraft[], prope
 }
 
 export function findReviewedGroupDraft(current: readonly SavedGroupDraft[], scope: { propertyId: string; currency: string; sourceKey: string | null; editingId: string | null }): SavedGroupDraft | undefined {
-  if (!scope.sourceKey) return undefined;
-  return current.find((draft) => draft.propertyId === scope.propertyId && draft.currency === scope.currency && draft.sourceKey === scope.sourceKey && (!scope.editingId || draft.id === scope.editingId));
+  if (!scope.sourceKey || !scope.editingId) return undefined;
+  return current.find((draft) => draft.propertyId === scope.propertyId && draft.currency === scope.currency && draft.sourceKey === scope.sourceKey && draft.id === scope.editingId);
 }
