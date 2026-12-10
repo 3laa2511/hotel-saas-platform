@@ -24,6 +24,8 @@ export interface ReceivableAccount {
 export interface ReceivableInvoice {
   groupId?: string;
   groupTransferKey?: string;
+  voidedAt?: string;
+  voidReason?: string;
   id: string;
   propertyId: string;
   accountId: string;
@@ -310,7 +312,7 @@ export function getReceivablesSummary(state: ReceivablesPreviewState, asOfDate: 
   return { byCurrency };
 }
 
-export type ReceivableStatementEntryType = "invoice" | "payment" | "refund" | "pending_payment" | "rejected_payment";
+export type ReceivableStatementEntryType = "invoice" | "payment" | "refund" | "pending_payment" | "rejected_payment" | "void";
 export interface ReceivableStatementEntry {
   id: string; date: string; type: ReceivableStatementEntryType; description: string;
   debitMinor: number; creditMinor: number; balanceMinor: number;
@@ -329,7 +331,7 @@ export function getReceivableCustomerStatement(
   if (!account || !validDate(fromDate) || !validDate(toDate) || toDate < fromDate) return null;
   type RawEntry = Omit<ReceivableStatementEntry, "balanceMinor">;
   const rows: RawEntry[] = [];
-  const accountInvoices = state.invoices.filter((invoice) => invoice.accountId === account.id && invoice.propertyId === account.propertyId && invoice.status !== "voided");
+  const accountInvoices = state.invoices.filter((invoice) => invoice.accountId === account.id && invoice.propertyId === account.propertyId && (invoice.status !== "voided" || Boolean(invoice.voidedAt)));
   const invoiceIds = new Set(accountInvoices.map((invoice) => invoice.id));
   for (const invoice of accountInvoices) rows.push({
     id: "invoice:" + invoice.id, date: invoice.issueDate, type: "invoice",
@@ -354,6 +356,13 @@ export function getReceivableCustomerStatement(
   for (const refund of state.refunds ?? []) {
     if (!invoiceIds.has(refund.invoiceId)) continue;
     rows.push({ id: "refund:" + refund.id, date: refund.createdAt.slice(0, 10), type: "refund", description: refund.id + " · refund for " + refund.paymentId, debitMinor: refund.amountMinor, creditMinor: 0, reference: refund.paymentId });
+  }
+  for (const invoice of accountInvoices) {
+    if (invoice.status === "voided" && invoice.voidedAt) rows.push({
+      id: "void:" + invoice.id, date: invoice.voidedAt.slice(0, 10), type: "void",
+      description: invoice.id + " · void / reversal · " + (invoice.voidReason ?? ""),
+      debitMinor: 0, creditMinor: invoice.amountMinor, reference: invoice.id,
+    });
   }
   const before = rows.filter((row) => row.date < fromDate);
   const openingBalanceMinor = before.reduce((balance, row) => balance + row.debitMinor - row.creditMinor, 0);
@@ -613,4 +622,41 @@ export function cancelGroupReceivableInvoices(
   let next = { ...state, invoices: state.invoices.map((invoice) => voided.find((item) => item.id === invoice.id) ?? invoice) };
   next = event(next, { entityType: "invoice", entityId: input.groupId, action: "Group receivable invoices canceled — preview only", actorId: input.actorId, at, reason: input.reason.trim() });
   return { ok: true, state: next, value: voided };
+}
+
+export type LinkedGroupVoidFailure = "forbidden" | "actor_required" | "reason_required" | "invalid_selection" | "not_cancelled" | "folio_mismatch" | "pending_payment_exists" | "refund_required" | "invalid_dates";
+/** Explicit finance-only preview reversal; preserves invoices, payments, charges and audit history. */
+export function voidCancelledGroupInvoices(state: ReceivablesPreviewState, input: {
+  propertyId: string; groupId: string; role: Role; actorId: string; reason: string; at: string;
+  invoiceIds: readonly string[]; reservations: readonly StayReservation[]; folios: readonly FolioRecord[];
+}): ReceivableResult<{ invoices: ReceivableInvoice[]; folios: FolioRecord[] }, LinkedGroupVoidFailure> {
+  if (!canMutateFolioPreview(input.role)) return { ok: false, reason: "forbidden" };
+  if (!input.actorId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.reason.trim()) return { ok: false, reason: "reason_required" };
+  if (!validDate(input.at.slice(0, 10))) return { ok: false, reason: "invalid_dates" };
+  const ids = new Set(input.invoiceIds);
+  if (!input.groupId.trim() || !input.propertyId.trim() || state.propertyId !== input.propertyId || !ids.size || ids.size !== input.invoiceIds.length) return { ok: false, reason: "invalid_selection" };
+  const invoices = state.invoices.filter((invoice) => ids.has(invoice.id) && invoice.groupId === input.groupId && invoice.propertyId === input.propertyId && invoice.status !== "voided");
+  if (invoices.length !== ids.size || new Set(invoices.map((invoice) => invoice.id)).size !== ids.size || new Set(invoices.map((invoice) => invoice.folioId)).size !== ids.size) return { ok: false, reason: "invalid_selection" };
+  const folios: FolioRecord[] = [];
+  for (const invoice of invoices) {
+    if (input.at.slice(0, 10) < invoice.issueDate) return { ok: false, reason: "invalid_dates" };
+    const members = input.reservations.filter((member) => member.id === invoice.reservationId && member.groupPreview?.id === input.groupId && member.groupPreview.propertyId === input.propertyId);
+    if (members.length !== 1 || members[0]!.status !== "cancelled") return { ok: false, reason: "not_cancelled" };
+    const linked = input.folios.filter((folio) => folio.id === invoice.folioId && folio.propertyId === input.propertyId && folio.reservationId === invoice.reservationId && folio.currency === invoice.currency);
+    if (linked.length !== 1 || members[0]!.folioId !== invoice.folioId) return { ok: false, reason: "folio_mismatch" };
+    const folio = linked[0]!;
+    const allocations = (folio.receivableAllocations ?? []).filter((allocation) => allocation.invoiceId === invoice.id);
+    if (allocations.length !== 1 || allocations[0]!.amountPiasters !== invoice.amountMinor || allocations[0]!.accountId !== invoice.accountId) return { ok: false, reason: "folio_mismatch" };
+    const payments = state.payments.filter((payment) => payment.invoiceId === invoice.id);
+    if (payments.some((payment) => payment.status === "pending_confirmation")) return { ok: false, reason: "pending_payment_exists" };
+    if (payments.some((payment) => payment.status === "confirmed" && (state.refunds ?? []).filter((refund) => refund.paymentId === payment.id && refund.invoiceId === invoice.id).reduce((sum, refund) => sum + refund.amountMinor, 0) !== payment.amountMinor)) return { ok: false, reason: "refund_required" };
+    const eventId = "FE-VOID-" + invoice.id;
+    if (folio.events.some((entry) => entry.id === eventId)) return { ok: false, reason: "folio_mismatch" };
+    folios.push({ ...folio, receivableAllocations: (folio.receivableAllocations ?? []).filter((allocation) => allocation.invoiceId !== invoice.id), events: [...folio.events, { id: eventId, at: input.at, action: "Corporate receivable allocation reversed — local preview", reason: invoice.id + " · " + input.reason.trim() }] });
+  }
+  const voided = invoices.map((invoice) => ({ ...invoice, status: "voided" as const, voidedAt: input.at, voidReason: input.reason.trim() }));
+  let next = { ...state, invoices: state.invoices.map((invoice) => voided.find((item) => item.id === invoice.id) ?? invoice) };
+  for (const invoice of voided) next = event(next, { entityType: "invoice", entityId: invoice.id, action: "Cancelled group room invoice reversed — preview only", actorId: input.actorId, at: input.at, reason: input.reason.trim() });
+  return { ok: true, state: next, value: { invoices: voided, folios } };
 }

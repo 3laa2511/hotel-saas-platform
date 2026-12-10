@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addReceivableAccount, createReceivablesPreview, getReceivableCustomerStatement, transferLinkedGroupFoliosToReceivables } from "@/services/accounts-receivable-preview";
+import { addReceivableAccount, createReceivablesPreview, getReceivableCustomerStatement, transferLinkedGroupFoliosToReceivables, voidCancelledGroupInvoices, createReceivablePaymentDraft, recordReceivableRefund } from "@/services/accounts-receivable-preview";
+import { cancelLinkedGroupReservations } from "@/services/group-cancellation-preview";
 import { buildGroupConfirmationPreview, type GroupConfirmationInput } from "@/services/group-confirmation-preview";
 import { buildReservationRateSnapshot } from "@/services/reservation-quote";
 import type { GroupReservationDraft } from "@/fixtures/group-reservation";
@@ -142,5 +143,92 @@ describe("confirmed group linked receivables handoff", () => {
     const other = addReceivableAccount(state, { id: "company-2", name: "Other company", type: "corporate", currency: "SAR", actorId: "staff" });
     if (!other.ok) throw new Error(other.reason);
     expect(transferLinkedGroupFoliosToReceivables(other.state, { ...input, reservations: input.reservations.map((member) => ({ ...member, groupPreview: { ...member.groupPreview!, receivableAccountId: "company-1" } })), accountIdByPayerId: { "GROUP-PAYER": "company-2" } })).toEqual({ ok: false, reason: "idempotency_conflict" });
+  });
+});
+
+describe("group cancellation and finance reversal", () => {
+  const cancellation = (ids: string[], reservations: GroupConfirmationInput["reservations"], folios: GroupConfirmationInput["folios"]) => ({ propertyId: "hotel-1", groupId: "GRP-DRAFT-1", role: "frontDesk" as const, actorId: "staff", reason: "Requested cancellation", at, reservationIds: ids, reservations, folios });
+  function booked() {
+    const result = buildGroupConfirmationPreview(setup());
+    if (!result.ok) throw new Error(result.reason);
+    return result;
+  }
+  function billed() {
+    const result = booked();
+    const account = addReceivableAccount(createReceivablesPreview("hotel-1"), { id: "company-1", name: "Company", type: "corporate", currency: "SAR", actorId: "staff" });
+    if (!account.ok) throw new Error(account.reason);
+    const folios = result.folios.map((folio) => ({ ...folio, charges: [{ id: "charge", description: { ar: "غرفة", en: "Room" }, category: "room" as const, amountPiasters: 30000 }] }));
+    const transfer = transferLinkedGroupFoliosToReceivables(account.state, { groupId: "GRP-DRAFT-1", propertyId: "hotel-1", currency: "SAR", role: "frontDesk", actorId: "staff", reservations: result.reservations, folios, accountIdByPayerId: { "GROUP-PAYER": "company-1" }, issueDate: "2026-12-10", at });
+    if (!transfer.ok) throw new Error(transfer.reason);
+    const cancelled = cancelLinkedGroupReservations(cancellation(result.reservations.map((member) => member.id), result.reservations, transfer.value.folios));
+    if (!cancelled.ok) throw new Error(cancelled.reason);
+    const input = { propertyId: "hotel-1", groupId: "GRP-DRAFT-1", role: "frontDesk" as const, actorId: "staff", reason: "Approved reversal", at: "2026-12-11T10:00:00.000Z", invoiceIds: transfer.value.invoices.map((invoice) => invoice.id), reservations: cancelled.reservations, folios: cancelled.folios };
+    return { state: transfer.state, input };
+  }
+  it("cancels selected rooms only and preserves charges, folios and history", () => {
+    const result = booked();
+    const cancelled = cancelLinkedGroupReservations(cancellation([result.reservations[0]!.id], result.reservations, result.folios));
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) return;
+    expect(cancelled.reservations).toHaveLength(1);
+    expect(cancelled.reservations[0]?.status).toBe("cancelled");
+    expect(cancelled.reservations[0]?.events).toHaveLength(2);
+    expect(cancelled.folios[0]?.id).toBe(result.folios[0]?.id);
+    expect(result.reservations.every((member) => member.status === "confirmed")).toBe(true);
+  });
+  it("rejects an entire cancellation if one selected room has checked in", () => {
+    const result = booked();
+    const reservations = result.reservations.map((member, i) => i === 1 ? { ...member, status: "checkedIn" as const } : member);
+    expect(cancelLinkedGroupReservations(cancellation(reservations.map((member) => member.id), reservations, result.folios))).toEqual({ ok: false, reason: "not_cancellable" });
+  });
+  it("requires a valid selection, actor, reason and reservation permission", () => {
+    const result = booked(), input = cancellation([result.reservations[0]!.id], result.reservations, result.folios);
+    expect(cancelLinkedGroupReservations({ ...input, role: "guest" })).toEqual({ ok: false, reason: "forbidden" });
+    expect(cancelLinkedGroupReservations({ ...input, actorId: "" })).toEqual({ ok: false, reason: "actor_required" });
+    expect(cancelLinkedGroupReservations({ ...input, reason: "" })).toEqual({ ok: false, reason: "reason_required" });
+    expect(cancelLinkedGroupReservations({ ...input, reservationIds: ["unrelated"] })).toEqual({ ok: false, reason: "invalid_selection" });
+  });
+  it("reverses only selected cancelled invoices, releases their allocations and preserves statement history", () => {
+    const { state, input } = billed();
+    const reversed = voidCancelledGroupInvoices(state, { ...input, invoiceIds: [input.invoiceIds[0]!] });
+    expect(reversed.ok).toBe(true);
+    if (!reversed.ok) return;
+    expect(reversed.value.invoices[0]?.status).toBe("voided");
+    expect(reversed.value.folios[0]?.receivableAllocations).toEqual([]);
+    expect(reversed.value.folios[0]?.charges[0]?.amountPiasters).toBe(30000);
+    expect(reversed.state.invoices[1]?.status).toBe("open");
+    expect(getReceivableCustomerStatement(reversed.state, "company-1", "2026-12-10", "2026-12-10")?.closingBalanceMinor).toBe(60000);
+    const statement = getReceivableCustomerStatement(reversed.state, "company-1", "2026-12-10", "2026-12-31");
+    expect(statement?.closingBalanceMinor).toBe(30000);
+    expect(statement?.entries.some((entry) => entry.type === "void" && entry.creditMinor === 30000)).toBe(true);
+    expect(state.invoices[0]?.status).toBe("open");
+  });
+  it("blocks reversal of an active room or a mismatched allocation without changing any invoice", () => {
+    const { state, input } = billed();
+    expect(voidCancelledGroupInvoices(state, { ...input, reservations: input.reservations.map((member, i) => i === 1 ? { ...member, status: "confirmed" } : member) })).toEqual({ ok: false, reason: "not_cancelled" });
+    expect(voidCancelledGroupInvoices(state, { ...input, folios: input.folios.map((folio, i) => i === 1 ? { ...folio, receivableAllocations: [] } : folio) })).toEqual({ ok: false, reason: "folio_mismatch" });
+    expect(state.invoices.every((invoice) => invoice.status === "open")).toBe(true);
+  });
+  it("requires confirmed payments to be fully refunded before reversal", () => {
+    const { state, input } = billed();
+    const paid = createReceivablePaymentDraft(state, { id: "PAY-X", invoiceId: input.invoiceIds[0]!, method: "cash", amountMinor: 10000, actorId: "staff", at });
+    if (!paid.ok) throw new Error(paid.reason);
+    expect(voidCancelledGroupInvoices(paid.state, input)).toEqual({ ok: false, reason: "refund_required" });
+    const refunded = recordReceivableRefund(paid.state, { id: "REF-X", paymentId: "PAY-X", amountMinor: 10000, reason: "Approved", actorId: "staff", at });
+    if (!refunded.ok) throw new Error(refunded.reason);
+    const reversed = voidCancelledGroupInvoices(refunded.state, input);
+    expect(reversed.ok).toBe(true);
+    if (!reversed.ok) return;
+    expect(getReceivableCustomerStatement(reversed.state, "company-1", "2026-12-10", "2026-12-31")?.closingBalanceMinor).toBe(0);
+    expect(reversed.state.refunds).toHaveLength(1);
+  });
+  it("blocks pending payments and repeated reversals", () => {
+    const { state, input } = billed();
+    const pending = createReceivablePaymentDraft(state, { id: "PAY-Y", invoiceId: input.invoiceIds[0]!, method: "bank_transfer", amountMinor: 1000, reference: "REF-Y", actorId: "staff", at });
+    if (!pending.ok) throw new Error(pending.reason);
+    expect(voidCancelledGroupInvoices(pending.state, input)).toEqual({ ok: false, reason: "pending_payment_exists" });
+    const reversed = voidCancelledGroupInvoices(state, input);
+    if (!reversed.ok) throw new Error(reversed.reason);
+    expect(voidCancelledGroupInvoices(reversed.state, input)).toEqual({ ok: false, reason: "invalid_selection" });
   });
 });

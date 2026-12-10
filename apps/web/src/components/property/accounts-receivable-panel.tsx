@@ -16,7 +16,7 @@ import { useAccountsReceivablePreview } from "@/providers/accounts-receivable-pr
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { getPropertyLocalDate } from "@/services/reservation-booking";
-import { transferLinkedGroupFoliosToReceivables, type LinkedGroupTransferFailure } from "@/services/accounts-receivable-preview";
+import { transferLinkedGroupFoliosToReceivables, recordReceivableRefund, voidCancelledGroupInvoices, type LinkedGroupTransferFailure } from "@/services/accounts-receivable-preview";
 import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 type Locale = "ar" | "en";
@@ -31,12 +31,40 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const [groupAccountLinks, setGroupAccountLinks] = useState<Record<string, string>>({});
   const [groupIssueDate, setGroupIssueDate] = useState(() => getPropertyLocalDate(new Date(), property?.timeZone));
   const [groupMessage, setGroupMessage] = useState("");
+  const [voidIds, setVoidIds] = useState<string[]>([]);
+  const [voidReason, setVoidReason] = useState("");
+  const [refundPaymentId, setRefundPaymentId] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
   const [groupError, setGroupError] = useState(false);
   const groupReservations = reservations.filter((item) => item.groupPreview?.propertyId === propertyId);
   const groups = [...new Map(groupReservations.map((item) => [item.groupPreview!.id, item.groupPreview!.name])).entries()];
   const groupMembers = groupReservations.filter((item) => item.groupPreview?.id === groupId).sort((a, b) => a.groupPreview!.roomIndex - b.groupPreview!.roomIndex);
   const groupInvoices = state.invoices.filter((invoice) => invoice.groupId === groupId && invoice.propertyId === propertyId);
   const groupAccounts = state.accounts.filter((account) => account.active && account.propertyId === propertyId && account.currency === currency);
+  const cancelledInvoices = groupInvoices.filter((invoice) => invoice.status !== "voided" && groupMembers.some((member) => member.id === invoice.reservationId && member.status === "cancelled"));
+  const refundablePayments = state.payments.filter((payment) => payment.status === "confirmed" && cancelledInvoices.some((invoice) => invoice.id === payment.invoiceId) && payment.amountMinor > (state.refunds ?? []).filter((refund) => refund.paymentId === payment.id).reduce((sum, refund) => sum + refund.amountMinor, 0));
+  const refundSelected = () => {
+    if (!canMutate || !actorId.trim() || !refundablePayments.some((payment) => payment.id === refundPaymentId)) return;
+    const amountMinor = parseMoneyToMinorUnits(refundAmount, currency);
+    const result = recordReceivableRefund(state, { id: "AR-REF-" + crypto.randomUUID(), paymentId: refundPaymentId, amountMinor: amountMinor ?? 0, reason: refundReason, actorId, at: new Date().toISOString() });
+    setGroupError(!result.ok);
+    setGroupMessage(result.ok ? (ar ? "تم تسجيل الاسترداد محليًا فقط." : "Refund recorded locally only.") : (ar ? "تعذر تسجيل الاسترداد؛ راجع الرصيد والسبب." : "Refund blocked; review remaining refundable amount and reason."));
+    if (result.ok) { setState(result.state); setRefundAmount(""); setRefundReason(""); setRefundPaymentId(""); }
+  };
+  const reverseSelected = () => {
+    if (!canMutate || !actorId.trim()) return;
+    const result = voidCancelledGroupInvoices(state, { propertyId, groupId, role: previewRole, actorId, reason: voidReason, at: new Date().toISOString(), invoiceIds: voidIds, reservations, folios });
+    setGroupError(!result.ok);
+    if (!result.ok) {
+      setGroupMessage(result.reason === "refund_required" ? (ar ? "يجب تسجيل استرداد الدفعات المؤكدة بالكامل أولًا." : "Record full refunds of confirmed payments first.") : result.reason === "pending_payment_exists" ? (ar ? "راجع الدفعات المعلقة أولًا." : "Resolve pending payments first.") : (ar ? "تعذر عكس الفواتير؛ راجع الربط والحالة والسبب." : "Invoice reversal blocked; review linkage, status and reason."));
+      return;
+    }
+    setState(result.state);
+    setFolios((current) => current.map((folio) => result.value.folios.find((updated) => updated.propertyId === folio.propertyId && updated.id === folio.id) ?? folio));
+    setVoidIds([]); setVoidReason("");
+    setGroupMessage(ar ? "تم عكس الفواتير المختارة وإزالة تخصيصها فقط. الرسوم الأصلية باقية في حساب النزيل للمراجعة." : "Selected invoices reversed and allocations released. Original guest folio charges remain for review.");
+  };
   const mappingKey = (payerId: string) => JSON.stringify([propertyId, currency, groupId, payerId]);
   const groupPayers = [...new Set(groupMembers.map((member) => member.groupPreview!.payerId))];
   const savedAccountFor = (payerId: string) => {
@@ -272,7 +300,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
     </div>
     {groups.length > 0 && <section className="space-y-3 rounded-xl border p-3">
       <div><h3 className="text-sm font-semibold">{ar ? "تحويل حسابات المجموعة للحسابات المدينة" : "Group folio receivables handoff"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "معاينة محلية: تُحوّل الأرصدة المرحلة غير المفوترة فقط، وليس أسعار الحجوزات. إما كل الغرف أو لا شيء." : "Local preview: only posted, unbilled balances are transferred, not booking quotes. All rooms or none."}</p></div>
-      <label className="block space-y-1 text-xs"><span>{ar ? "المجموعة" : "Group"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={groupId} onChange={(event) => { setGroupId(event.target.value); setGroupMessage(""); setGroupError(false); }}><option value="">{ar ? "اختر المجموعة" : "Select group"}</option>{groups.map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}</select></label>
+      <label className="block space-y-1 text-xs"><span>{ar ? "المجموعة" : "Group"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={groupId} onChange={(event) => { setGroupId(event.target.value); setGroupMessage(""); setGroupError(false); setVoidIds([]); setVoidReason(""); setRefundPaymentId(""); setRefundAmount(""); setRefundReason(""); }}><option value="">{ar ? "اختر المجموعة" : "Select group"}</option>{groups.map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}</select></label>
       {groupId && <>
         {groupInvoices.length > 0 ? <div className="space-y-2 rounded-md bg-muted/30 p-3"><p className="text-xs font-medium">{ar ? "فواتير المجموعة المسجلة محليًا" : "Group invoices recorded locally"}</p>{groupInvoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="break-all">{invoice.folioId} · {invoice.accountName} · {invoice.status}</span><button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSelectedAccountId(invoice.accountId); setStatementFrom(invoice.issueDate); setStatementTo(getPropertyLocalDate(new Date(), property?.timeZone) < invoice.issueDate ? invoice.issueDate : getPropertyLocalDate(new Date(), property?.timeZone)); }}>{money(invoice.amountMinor, invoice.currency)} · {ar ? "كشف الحساب" : "Statement"}</button></div>)}</div> : <>
           <div className="grid gap-2 sm:grid-cols-2">{groupPayers.map((payerId) => <label key={payerId} className="space-y-1 rounded-md border p-2 text-xs"><span>{groupMembers.find((member) => member.groupPreview?.payerId === payerId)?.payerName}</span><select className="h-10 w-full rounded-md border bg-background px-2 text-sm" disabled={!canMutate || Boolean(savedAccountFor(payerId))} value={accountIdByPayerId[payerId] ?? ""} onChange={(event) => { const value = event.target.value; setGroupAccountLinks((current) => ({ ...current, [mappingKey(payerId)]: value })); setGroupMessage(""); }}><option value="">{ar ? "اختر حساب العميل" : "Select customer account"}</option>{groupAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select>{savedAccountFor(payerId) && <span className="block text-muted-foreground">{ar ? "الربط المعتمد عند التأكيد" : "Account linked at confirmation"}</span>}</label>)}</div>
@@ -283,6 +311,18 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
           {!actorId.trim() && <p className="text-xs text-muted-foreground">{ar ? "اختر موظفًا نشطًا قبل التحويل." : "Select an active staff actor before transfer."}</p>}
         </>}
       </>}
+      {cancelledInvoices.length > 0 && <div className="space-y-3 rounded-md border p-3">
+        <h4 className="text-sm font-medium">{ar ? "تسوية فواتير الغرف الملغاة" : "Cancelled room invoice review"}</h4>
+        <p className="text-xs text-muted-foreground">{ar ? "لا تُرد مبالغ حقيقية ولا تُلغى رسوم الإقامة تلقائيًا. سجّل أي استرداد معتمد أولًا ثم اعكس الفواتير المختارة." : "No real refund or automatic charge waiver. Record approved refunds first, then reverse selected invoices."}</p>
+        {refundablePayments.length > 0 && <div className="grid gap-2 rounded-md bg-muted/20 p-2 sm:grid-cols-2">
+          <label className="space-y-1 text-xs"><span>{ar ? "الدفعة" : "Payment"}</span><select className="h-10 w-full rounded-md border bg-background px-2" value={refundPaymentId} onChange={(event) => setRefundPaymentId(event.target.value)}><option value="">{ar ? "اختر دفعة" : "Select payment"}</option>{refundablePayments.map((payment) => <option key={payment.id} value={payment.id}>{payment.id} · {money(payment.amountMinor - (state.refunds ?? []).filter((refund) => refund.paymentId === payment.id).reduce((sum, refund) => sum + refund.amountMinor, 0), currency)}</option>)}</select></label>
+          <label className="space-y-1 text-xs"><span>{ar ? "مبلغ الاسترداد" : "Refund amount"}</span><Input inputMode="decimal" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} /></label>
+          <label className="space-y-1 text-xs"><span>{ar ? "سبب الاسترداد المعتمد" : "Approved refund reason"}</span><Input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label><Button disabled={!canMutate || !actorId.trim() || !refundPaymentId || !refundAmount || !refundReason.trim()} onClick={refundSelected}>{ar ? "تسجيل استرداد محلي" : "Record local refund"}</Button>
+        </div>}
+        {cancelledInvoices.map((invoice) => <label key={invoice.id} className="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" checked={voidIds.includes(invoice.id)} disabled={!canMutate} onChange={(event) => { const checked = event.target.checked; setVoidIds((current) => checked ? [...current, invoice.id] : current.filter((id) => id !== invoice.id)); }} /><span className="break-all">{invoice.id}</span><strong>{money(invoice.amountMinor, invoice.currency)}</strong></label>)}
+        <label className="block space-y-1 text-xs"><span>{ar ? "سبب عكس الفواتير" : "Invoice reversal reason"}</span><Input value={voidReason} onChange={(event) => setVoidReason(event.target.value)} /></label>
+        <Button variant="outline" disabled={!canMutate || !actorId.trim() || !voidIds.length || !voidReason.trim()} onClick={reverseSelected}>{ar ? "عكس الفواتير المختارة محليًا" : "Reverse selected invoices locally"}</Button>
+      </div>}
       {groupMessage && <p role={groupError ? "alert" : "status"} className={groupError ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{groupMessage}</p>}
     </section>}
     <section className="space-y-3 rounded-xl border p-3">

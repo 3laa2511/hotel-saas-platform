@@ -2,6 +2,8 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { canManageStayReservations } from "@/config/access";
 import { useWorkspace } from "@/providers/workspace-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { cancelLinkedGroupReservations } from "@/services/group-cancellation-preview";
 import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { buildGroupConfirmationPreview, type GroupConfirmationResult } from "@/services/group-confirmation-preview";
@@ -69,6 +71,23 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const confirmedGroups = reservations.filter((reservation) => reservation.groupPreview?.propertyId === propertyId);
   const groupIds = [...new Set(confirmedGroups.map((reservation) => reservation.groupPreview!.id))];
   const [confirmationNotice, setConfirmationNotice] = useState("");
+  const { activeEmployeeId } = useStaffWorkPreview();
+  const [cancelSelections, setCancelSelections] = useState<Record<string, string[]>>({});
+  const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({});
+  const [cancelNotice, setCancelNotice] = useState<Record<string, string>>({});
+  const cancelGroupRooms = (id: string, ids: string[]) => {
+    if (!canConfirm) return;
+    const result = cancelLinkedGroupReservations({ propertyId, groupId: id, role: previewRole, actorId: activeEmployeeId, reason: cancelReasons[id] ?? "", at: new Date().toISOString(), reservationIds: ids, reservations, folios });
+    if (!result.ok) {
+      setCancelNotice((current) => ({ ...current, [id]: ar ? "تعذر الإلغاء؛ تحقق من الموظف والسبب وحالة الغرف وربط الحسابات. لم تتغير البيانات." : "Cancellation blocked; review actor, reason, room status and folio links. Nothing changed." }));
+      return;
+    }
+    setReservations((current) => current.map((item) => result.reservations.find((changed) => changed.id === item.id) ?? item));
+    setFolios((current) => current.map((item) => result.folios.find((changed) => changed.id === item.id && changed.propertyId === item.propertyId) ?? item));
+    setCancelSelections((current) => ({ ...current, [id]: [] }));
+    setCancelReasons((current) => ({ ...current, [id]: "" }));
+    setCancelNotice((current) => ({ ...current, [id]: ar ? "تم إلغاء الغرف المختارة محليًا. راجع الرسوم والمدفوعات والفواتير بشكل منفصل؛ لم يتم رد أي أموال." : "Selected rooms cancelled locally. Review charges, payments and invoices separately; no refund was made." }));
+  };
   const { profiles } = useGuestDirectoryPreview();
   const { ratePlans } = useRatePlanPreview();
   const { state: receivables, payerAccountLinks, setPayerAccountLinks } = useAccountsReceivablePreview();
@@ -525,6 +544,16 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
               {folio && totals && canAccess("folios") ? <><p>{ar ? "الرصيد المرحل المستحق" : "Posted balance due"}: {formatMinorUnits(totals.balanceDuePiasters, folio.currency, ar ? "ar" : "en")}</p><Link to="/folios" search={{ folioId: folio.id }} className="block break-all font-medium text-primary hover:underline">{ar ? "فتح الحساب" : "Open folio"} · {folio.id}</Link></> : <p className="text-muted-foreground">{!canAccess("folios") ? (ar ? "صلاحية الحسابات مطلوبة" : "Folio permission required") : (ar ? "الحساب غير موجود؛ راجع الربط" : "Folio missing; review linkage")}</p>}
             </div>;
           })}</div>
+          {members.some((member) => member.status === "confirmed") && <div className="space-y-2 rounded-md border p-3 text-xs">
+            <p className="font-medium">{ar ? "إلغاء غرف المجموعة — معاينة" : "Cancel group rooms — preview"}</p>
+            <p className="text-muted-foreground">{ar ? "الإلغاء يحرر تخصيص الغرف المؤكدة محليًا فقط. لا يحذف الرسوم أو يحول الأموال؛ الغرف التي بدأت إقامتها لا تُلغى من هنا." : "Cancellation releases confirmed room allocations locally only. No charges are erased or money moved; in-house stays cannot be cancelled here."}</p>
+            {members.filter((member) => member.status === "confirmed").map((member) => <label key={member.id} className="flex items-center gap-2"><input type="checkbox" disabled={!canConfirm} checked={(cancelSelections[id] ?? []).includes(member.id)} onChange={(event) => { const checked = event.target.checked; setCancelSelections((current) => ({ ...current, [id]: checked ? [...(current[id] ?? []), member.id] : (current[id] ?? []).filter((value) => value !== member.id) })); }} />{member.guestName} · {member.roomIds.join(", ")}</label>)}
+            <label className="block space-y-1"><span>{ar ? "سبب الإلغاء" : "Cancellation reason"}</span><input className="h-10 w-full rounded-md border bg-background px-3" value={cancelReasons[id] ?? ""} onChange={(event) => setCancelReasons((current) => ({ ...current, [id]: event.target.value }))} /></label>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={!canConfirm || !activeEmployeeId.trim() || !(cancelReasons[id] ?? "").trim() || !(cancelSelections[id] ?? []).length} onClick={() => cancelGroupRooms(id, cancelSelections[id] ?? [])} className="min-h-10 rounded-md border px-3 font-medium disabled:opacity-40">{ar ? "إلغاء الغرف المختارة" : "Cancel selected rooms"}</button><button type="button" disabled={!canConfirm || !activeEmployeeId.trim() || !(cancelReasons[id] ?? "").trim() || members.some((member) => member.status !== "confirmed" && member.status !== "cancelled")} onClick={() => cancelGroupRooms(id, members.filter((member) => member.status === "confirmed").map((member) => member.id))} className="min-h-10 rounded-md border px-3 font-medium disabled:opacity-40">{ar ? "إلغاء كل الغرف المتبقية" : "Cancel all remaining rooms"}</button></div>
+            {!activeEmployeeId.trim() && <p className="text-muted-foreground">{ar ? "اختر موظفًا نشطًا لتنفيذ الإلغاء." : "Select an active staff actor before cancellation."}</p>}
+          </div>}
+          {cancelNotice[id] && <p role="status" className="text-xs text-muted-foreground">{cancelNotice[id]}</p>}
+          {members.some((member) => member.status === "cancelled") && canAccess("folios") && <Link to="/folios" className="block text-xs font-medium text-primary hover:underline">{ar ? "مراجعة الفواتير والاسترداد في الحسابات المدينة" : "Review invoices and refunds in receivables"}</Link>}
           <Link to="/stay-operations" className="text-xs font-medium text-primary hover:underline">{ar ? "فتح دورة الحجز والإقامة" : "Open reservation-to-stay workspace"}</Link>
         </article>;
       })}
