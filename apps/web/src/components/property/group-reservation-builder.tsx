@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
 import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";

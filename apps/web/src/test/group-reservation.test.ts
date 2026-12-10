@@ -208,7 +208,10 @@ describe("group reservation billing handoff preview", () => {
     expect(mixed).toEqual({ ok: false, reason: "currency_mismatch" });
   });
   it("rejects missing room quotes and unsafe totals", () => {
-    const missing = draft({ rooms: draft().rooms.map((room, index) => index === 0 ? { ...room, quotedAmountMinor: undefined } : room) });
+    const missing = draft();
+    const roomWithoutQuote = { ...missing.rooms[0]! };
+    delete roomWithoutQuote.quotedAmountMinor;
+    missing.rooms[0] = roomWithoutQuote;
     expect(buildGroupBillingPreview(missing)).toEqual({ ok: false, reason: "missing_room_quote" });
     const overflow = draft({ rooms: draft().rooms.map((room) => ({ ...room, quotedAmountMinor: Number.MAX_SAFE_INTEGER })) });
     expect(buildGroupBillingPreview(overflow)).toEqual({ ok: false, reason: "invalid_amount" });
