@@ -118,6 +118,14 @@ describe("confirmed group linked receivables handoff", () => {
     expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.slice(0, 1) })).toEqual({ ok: false, reason: "folio_mismatch" });
     expect(transferLinkedGroupFoliosToReceivables(state, { ...input, folios: input.folios.map((folio, i) => i === 1 ? { ...folio, currency: "EGP" } : folio) })).toEqual({ ok: false, reason: "folio_mismatch" });
   });
+  it("excludes a cancelled blank folio and bills remaining active rooms", () => {
+    const { state, input } = handoff();
+    const result = transferLinkedGroupFoliosToReceivables(state, { ...input, reservations: input.reservations.map((member, i) => i === 1 ? { ...member, status: "cancelled" } : member), folios: input.folios.map((folio, i) => i === 1 ? { ...folio, charges: [] } : folio) });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.invoices).toHaveLength(1);
+    expect(result.value.invoices[0]?.folioId).toBe(input.folios[0]?.id);
+  });
   it("rejects cancelled members and pending guest payments", () => {
     const { state, input } = handoff();
     expect(transferLinkedGroupFoliosToReceivables(state, { ...input, reservations: input.reservations.map((member, i) => i === 1 ? { ...member, status: "cancelled" } : member) })).toEqual({ ok: false, reason: "group_not_confirmed" });

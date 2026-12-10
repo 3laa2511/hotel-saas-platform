@@ -66,13 +66,14 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
     setGroupMessage(ar ? "تم عكس الفواتير المختارة وإزالة تخصيصها فقط. الرسوم الأصلية باقية في حساب النزيل للمراجعة." : "Selected invoices reversed and allocations released. Original guest folio charges remain for review.");
   };
   const mappingKey = (payerId: string) => JSON.stringify([propertyId, currency, groupId, payerId]);
-  const groupPayers = [...new Set(groupMembers.map((member) => member.groupPreview!.payerId))];
+  const activeGroupMembers = groupMembers.filter((member) => member.status !== "cancelled");
+  const groupPayers = [...new Set(activeGroupMembers.map((member) => member.groupPreview!.payerId))];
   const savedAccountFor = (payerId: string) => {
     const ids = [...new Set(groupMembers.filter((member) => member.groupPreview?.payerId === payerId).map((member) => member.groupPreview?.receivableAccountId).filter((id): id is string => Boolean(id)))];
     return ids.length === 1 && groupAccounts.some((account) => account.id === ids[0]) ? ids[0]! : "";
   };
   const accountIdByPayerId = Object.fromEntries(groupPayers.map((payerId) => [payerId, savedAccountFor(payerId) || groupAccountLinks[mappingKey(payerId)] || ""]));
-  const groupRows = groupMembers.map((member) => {
+  const groupRows = activeGroupMembers.map((member) => {
     const folio = folios.find((item) => item.propertyId === propertyId && item.reservationId === member.id && item.id === member.folioId && item.currency === currency);
     return { member, folio, amount: folio ? getReceivableUnbilledFolioBalance(state, folio) : 0 };
   });
@@ -87,7 +88,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
       const messages: Partial<Record<LinkedGroupTransferFailure, [string, string]>> = {
         forbidden: ["صلاحية الحسابات مطلوبة.", "Folio permission required."],
         invalid_membership: ["بيانات المجموعة غير مكتملة أو متكررة.", "Group membership is incomplete or duplicated."],
-        group_not_confirmed: ["جميع الحجوزات يجب أن تكون مؤكدة أو ضمن الإقامة أو مغادرة.", "All group bookings must be confirmed, in-house or checked out."],
+        group_not_confirmed: ["راجع أي نشاط مالي للغرف الملغاة؛ يجب أن تكون الحجوزات المتبقية مؤكدة أو ضمن الإقامة أو مغادرة.", "Review cancelled rooms for financial activity; remaining bookings must be confirmed, in-house or checked out."],
         folio_mismatch: ["ربط حسابات الغرف أو العملة غير صحيح.", "Room folio links or currency do not match."],
         payer_account_missing: ["اختر حسابًا معتمدًا لكل جهة سداد.", "Select an approved account for every payer."],
         account_not_found: ["حساب العميل غير نشط أو غير متاح.", "Customer account is inactive or unavailable."],
@@ -299,7 +300,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
       </div>
     </div>
     {groups.length > 0 && <section className="space-y-3 rounded-xl border p-3">
-      <div><h3 className="text-sm font-semibold">{ar ? "تحويل حسابات المجموعة للحسابات المدينة" : "Group folio receivables handoff"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "معاينة محلية: تُحوّل الأرصدة المرحلة غير المفوترة فقط، وليس أسعار الحجوزات. إما كل الغرف أو لا شيء." : "Local preview: only posted, unbilled balances are transferred, not booking quotes. All rooms or none."}</p></div>
+      <div><h3 className="text-sm font-semibold">{ar ? "تحويل حسابات المجموعة للحسابات المدينة" : "Group folio receivables handoff"}</h3><p className="mt-1 text-xs text-muted-foreground">{ar ? "معاينة محلية: تُحوّل الأرصدة المرحلة غير المفوترة فقط، وليس أسعار الحجوزات. كل الغرف المتبقية أو لا شيء؛ تُستبعد الحسابات الفارغة للغرف الملغاة." : "Local preview: only posted, unbilled balances are transferred, not booking quotes. All remaining rooms or none; cancelled blank folios are excluded."}</p></div>
       <label className="block space-y-1 text-xs"><span>{ar ? "المجموعة" : "Group"}</span><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={groupId} onChange={(event) => { setGroupId(event.target.value); setGroupMessage(""); setGroupError(false); setVoidIds([]); setVoidReason(""); setRefundPaymentId(""); setRefundAmount(""); setRefundReason(""); }}><option value="">{ar ? "اختر المجموعة" : "Select group"}</option>{groups.map(([id, name]) => <option key={id} value={id}>{name} · {id}</option>)}</select></label>
       {groupId && <>
         {groupInvoices.length > 0 ? <div className="space-y-2 rounded-md bg-muted/30 p-3"><p className="text-xs font-medium">{ar ? "فواتير المجموعة المسجلة محليًا" : "Group invoices recorded locally"}</p>{groupInvoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="break-all">{invoice.folioId} · {invoice.accountName} · {invoice.status}</span><button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSelectedAccountId(invoice.accountId); setStatementFrom(invoice.issueDate); setStatementTo(getPropertyLocalDate(new Date(), property?.timeZone) < invoice.issueDate ? invoice.issueDate : getPropertyLocalDate(new Date(), property?.timeZone)); }}>{money(invoice.amountMinor, invoice.currency)} · {ar ? "كشف الحساب" : "Statement"}</button></div>)}</div> : <>
@@ -371,7 +372,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
         <div className="space-y-2">
           {statement.entries.length === 0 && <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">{ar ? "لا توجد حركات في الفترة المحددة." : "No activity in the selected period."}</p>}
           {statement.entries.map((entry) => <div key={entry.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg border p-3 text-xs sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
-            <div className="min-w-0"><p className="font-medium">{entry.type === "invoice" ? (ar ? "فاتورة مدينة" : "Receivable invoice") : entry.type === "payment" ? (ar ? "تحصيل مؤكد" : "Confirmed collection") : entry.type === "pending_payment" ? (ar ? "تحصيل معلق — لا يؤثر على الرصيد" : "Pending collection — no balance impact") : (ar ? "تحصيل مرفوض — لا يؤثر على الرصيد" : "Rejected collection — no balance impact")}</p><p className="mt-1 break-words text-[10px] text-muted-foreground">{entry.date} · {entry.description}{entry.reference ? " · " + entry.reference : ""}</p></div>
+            <div className="min-w-0"><p className="font-medium">{entry.type === "invoice" ? (ar ? "فاتورة مدينة" : "Receivable invoice") : entry.type === "payment" ? (ar ? "تحصيل مؤكد" : "Confirmed collection") : entry.type === "refund" ? (ar ? "استرداد مسجل" : "Recorded refund") : entry.type === "void" ? (ar ? "عكس فاتورة مدينة" : "Receivable invoice reversal") : entry.type === "pending_payment" ? (ar ? "تحصيل معلق — لا يؤثر على الرصيد" : "Pending collection — no balance impact") : (ar ? "تحصيل مرفوض — لا يؤثر على الرصيد" : "Rejected collection — no balance impact")}</p><p className="mt-1 break-words text-[10px] text-muted-foreground">{entry.date} · {entry.description}{entry.reference ? " · " + entry.reference : ""}</p></div>
             <div><p className="text-[9px] text-muted-foreground">{ar ? "مدين" : "Debit"}</p><p className="font-semibold tabular-nums">{entry.debitMinor ? money(entry.debitMinor, statement.account.currency) : "—"}</p></div>
             <div><p className="text-[9px] text-muted-foreground">{ar ? "دائن" : "Credit"}</p><p className="font-semibold tabular-nums">{entry.creditMinor ? money(entry.creditMinor, statement.account.currency) : "—"}</p></div>
             <div className="col-span-2 sm:col-span-1"><p className="text-[9px] text-muted-foreground">{ar ? "الرصيد" : "Balance"}</p><p className="font-semibold tabular-nums">{money(entry.balanceMinor, statement.account.currency)}</p></div>

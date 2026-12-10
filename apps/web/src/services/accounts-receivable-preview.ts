@@ -551,12 +551,17 @@ export function transferLinkedGroupFoliosToReceivables(state: ReceivablesPreview
     const group = member.groupPreview!;
     if (group.roomCount !== count || group.name !== members[0]!.groupPreview!.name || !group.payerId.trim() || !Number.isSafeInteger(group.roomIndex)
       || group.roomIndex < 0 || group.roomIndex >= count || indexes.has(group.roomIndex) || reservationIds.has(member.id)) return { ok: false, reason: "invalid_membership" };
-    if (!["confirmed", "checkedIn", "checkedOut"].includes(member.status)) return { ok: false, reason: "group_not_confirmed" };
+    if (!["confirmed", "checkedIn", "checkedOut", "cancelled"].includes(member.status)) return { ok: false, reason: "group_not_confirmed" };
     indexes.add(group.roomIndex); reservationIds.add(member.id);
     const linked = input.folios.filter((folio) => folio.propertyId === input.propertyId && folio.reservationId === member.id);
     const folio = linked.length === 1 ? linked[0] : undefined;
     if (!folio || folio.id !== member.folioId || folio.currency !== input.currency || folioIds.has(folio.id)) return { ok: false, reason: "folio_mismatch" };
     folioIds.add(folio.id);
+    // A cancelled room can be omitted only when its financial state needs no further review.
+    if (member.status === "cancelled") {
+      if (folio.charges.length || folio.payments.length || (folio.receivableAllocations ?? []).length || state.invoices.some((invoice) => invoice.propertyId === input.propertyId && invoice.folioId === folio.id)) return { ok: false, reason: "group_not_confirmed" };
+      continue;
+    }
     if (folio.payments.some((payment) => payment.status === "pending_verification")) return { ok: false, reason: "pending_folio_payment" };
     if ((folio.receivableAllocations ?? []).length || state.invoices.some((invoice) => invoice.propertyId === input.propertyId && invoice.folioId === folio.id && invoice.status !== "voided")) return { ok: false, reason: "existing_folio_invoice" };
     const accountId = input.accountIdByPayerId[group.payerId];
@@ -569,6 +574,7 @@ export function transferLinkedGroupFoliosToReceivables(state: ReceivablesPreview
     if (!Number.isSafeInteger(getReceivableUnbilledFolioBalance(state, folio)) || getReceivableUnbilledFolioBalance(state, folio) <= 0) return { ok: false, reason: "invalid_amount" };
     rows.push({ roomIndex: group.roomIndex, folio, accountId });
   }
+  if (!rows.length) return { ok: false, reason: "group_not_confirmed" };
   return transferGroupFolioBatch(state, { groupId: input.groupId, idempotencyKey: "linked-local-v1", issueDate: input.issueDate, actorId: input.actorId, ...(input.at ? { at: input.at } : {}), folios: rows });
 }
 
