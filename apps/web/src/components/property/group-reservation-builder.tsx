@@ -1,4 +1,13 @@
 import { useId, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { canManageStayReservations } from "@/config/access";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { useStayOperationsPreview } from "@/providers/stay-operations-preview-provider";
+import { useFolioPreview } from "@/providers/folio-preview-provider";
+import { buildGroupConfirmationPreview, type GroupConfirmationResult } from "@/services/group-confirmation-preview";
+import { getPropertyLocalDate } from "@/services/reservation-booking";
+import { getFolioTotals } from "@/services/folios";
+import { formatMinorUnits } from "@/services/money";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
 import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
@@ -53,6 +62,13 @@ interface ReviewedGroupSummary {
 const guestId = (roomId: number, index: number) => "GROUP-ROOM-" + roomId + "-GUEST-" + (index + 1);
 
 export function GroupReservationBuilder({ propertyId, arrival, departure, roomTypes, roomStates, reservations, ar, currency }: GroupReservationBuilderProps) {
+  const { previewRole, property, canAccess, propertyId: activePropertyId } = useWorkspace();
+  const { setReservations } = useStayOperationsPreview();
+  const { folios, setFolios } = useFolioPreview();
+  const canConfirm = activePropertyId === propertyId && canAccess("reservations") && canManageStayReservations(previewRole);
+  const confirmedGroups = reservations.filter((reservation) => reservation.groupPreview?.propertyId === propertyId);
+  const groupIds = [...new Set(confirmedGroups.map((reservation) => reservation.groupPreview!.id))];
+  const [confirmationNotice, setConfirmationNotice] = useState("");
   const { profiles } = useGuestDirectoryPreview();
   const { ratePlans } = useRatePlanPreview();
   const { state: receivables, payerAccountLinks, setPayerAccountLinks } = useAccountsReceivablePreview();
@@ -232,7 +248,49 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
     setReviewedDraft(result.draft);
     setReviewed(true);
   };
-  const alreadySaved = Boolean(reviewedSourceKey && savedDrafts.some((draft) => draft.sourceKey === reviewedSourceKey));
+  const currentSavedDraft = savedDrafts.find((draft) => draft.sourceKey === reviewedSourceKey);
+  const alreadySaved = Boolean(currentSavedDraft);
+  const confirmGroup = () => {
+    if (!canConfirm || !reviewIsCurrent || !reviewedDraft || !draftSummary || !payerReviewId || !currentSavedDraft) return;
+    const groupId = currentSavedDraft.id;
+    const scope = { propertyId, currency, reviewKey: payerReviewId };
+    const accountIdByPayerId: Record<string, string> = {};
+    for (const room of reviewedDraft.rooms) {
+      const accountId = readGroupPayerAccountLink(payerAccountLinks, scope, room.payerId, eligibleReceivableAccounts);
+      if (accountId) accountIdByPayerId[room.payerId] = accountId;
+    }
+    const now = new Date();
+    const result = buildGroupConfirmationPreview({
+      groupId, draft: reviewedDraft, propertyId, currency, role: previewRole,
+      businessDate: getPropertyLocalDate(now, property?.timeZone), now: now.toISOString(),
+      reviewedRoomIds: draftSummary.rooms.map((room) => room.physicalRoomId),
+      reservations, folios, roomStates, roomTypes, ratePlans,
+      guestProfileIds: selectableProfiles.map((profile) => profile.id),
+      accounts: eligibleReceivableAccounts, accountIdByPayerId,
+    });
+    if (!result.ok) {
+      const errors: Record<Extract<GroupConfirmationResult, { ok: false }>["reason"], [string, string]> = {
+        forbidden: ["ليس لديك صلاحية تأكيد المجموعة.", "You cannot confirm this group."],
+        invalid_group: ["مسودة المجموعة غير صالحة.", "The group draft is invalid."],
+        wrong_property: ["المجموعة تخص عقارًا آخر.", "The group belongs to another property."],
+        invalid_dates: ["راجع تواريخ الإقامة وتاريخ تشغيل الفندق.", "Review the stay dates and property business date."],
+        invalid_currency: ["عملة المجموعة غير صالحة.", "The group currency is invalid."],
+        duplicate_group: ["تم تأكيد هذه المجموعة من قبل.", "This group is already confirmed."],
+        stale_allocation: ["تغيرت إتاحة الغرف أو جاهزيتها؛ أعد المراجعة.", "Room availability or readiness changed; review again."],
+        stale_quote: ["تغيرت خطة الأسعار؛ أعد المراجعة.", "The rate changed; review again."],
+        invalid_profile: ["راجع ملفات النزلاء المرتبطة.", "Review linked guest profiles."],
+        invalid_account: ["راجع حسابات جهات السداد.", "Review payer accounts."],
+      };
+      setDraftError(errors[result.reason][ar ? 0 : 1]);
+      setConfirmationNotice("");
+      return;
+    }
+    setReservations((current) => current.some((item) => item.groupPreview?.id === groupId) ? current : [...result.reservations, ...current]);
+    setFolios((current) => current.some((item) => result.folios.some((folio) => folio.id === item.id && folio.propertyId === item.propertyId)) ? current : [...result.folios, ...current]);
+    setSavedDrafts((current) => current.filter((item) => item.id !== groupId));
+    invalidate();
+    setConfirmationNotice(ar ? "تم تأكيد المجموعة محليًا وفتح حساب مستقل لكل غرفة. لا يوجد حجز أو تحصيل حقيقي." : "Group confirmed locally with a separate blank folio per room. No live booking or payment was made.");
+  };
   const saveGroupDraft = () => {
     if (!reviewIsCurrent || !draftSummary || !reviewedDraft || !reviewedSourceKey || alreadySaved) return;
     draftSequence.current += 1;
@@ -436,7 +494,40 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         </div>;
       })()}
       <p className="text-muted-foreground">{ar ? "هذه مراجعة لمسودة محلية فقط؛ لم يتم حفظ أي بيانات أو إنشاء حجز فعلي أو حجز مخزون." : "This is a local draft review only; no server data, live reservation or inventory hold has been created."}</p>
+      {alreadySaved && <div className="space-y-2 rounded-lg border bg-card p-3">
+        <p className="font-medium">{ar ? "تأكيد المجموعة — معاينة محلية" : "Confirm group — local preview"}</p>
+        <p className="text-muted-foreground">{ar ? "يُعاد فحص الغرف والأسعار، ثم تُنشأ حجوزات محلية وحسابات فارغة لكل غرفة. لن تُرحّل رسوم أو مدفوعات أو فواتير تلقائيًا." : "Rooms and prices are revalidated, then one local reservation and blank folio are created per room. No charges, payments or invoices are posted automatically."}</p>
+        {!canConfirm && <p role="status" className="text-muted-foreground">{ar ? "صلاحية تأكيد الحجوزات مطلوبة." : "Reservation management permission required."}</p>}
+        <button type="button" disabled={!canConfirm} onClick={confirmGroup} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{ar ? "تأكيد المجموعة وفتح الحسابات محليًا" : "Confirm group & open folios locally"}</button>
+      </div>}
       <button type="button" onClick={saveGroupDraft} disabled={!reviewIsCurrent || alreadySaved} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">{alreadySaved ? (ar ? "المسودة محفوظة بالفعل" : "Draft already saved") : ar ? "حفظ مسودة المجموعة محليًا" : "Save local group draft"}</button>
+    </div>}
+    {confirmationNotice && <p role="status" className="border-t bg-muted/20 p-4 text-sm">{confirmationNotice}</p>}
+    {groupIds.length > 0 && <div className="space-y-3 border-t p-4">
+      <h3 className="text-sm font-semibold">{ar ? "مراجعة حجوزات وحسابات المجموعات المحلية" : "Local group reservation & folio review"}</h3>
+      <p className="text-xs text-muted-foreground">{ar ? "تعرض هذه القائمة الحالة المشتركة الحالية. أسعار الغرف المتفق عليها لا تُعد مبالغ مرحلة، ولا توجد فواتير مدينة تلقائية." : "This list reflects the current shared preview state. Quoted rates are not posted charges, and no receivable invoices are created automatically."}</p>
+      {groupIds.map((id) => {
+        const members = confirmedGroups.filter((item) => item.groupPreview?.id === id).sort((a, b) => a.groupPreview!.roomIndex - b.groupPreview!.roomIndex);
+        return <article key={id} className="space-y-2 rounded-lg border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{members[0]?.groupPreview?.name}</strong><Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge></div>
+          <p className="text-xs text-muted-foreground">{id} · {members.length} {ar ? "غرف" : "rooms"}</p>
+          <div className="grid gap-2 sm:grid-cols-2">{members.map((member) => {
+            const folio = folios.find((item) => item.propertyId === propertyId && item.reservationId === member.id && item.id === member.folioId);
+            const account = eligibleReceivableAccounts.find((item) => item.id === member.groupPreview?.receivableAccountId);
+            const totals = folio ? getFolioTotals(folio) : null;
+            return <div key={member.id} className="space-y-1 rounded-md bg-muted/30 p-3 text-xs">
+              <p className="font-medium">{member.guestName} · {member.roomIds.join(", ")}</p>
+              <p className="break-all text-muted-foreground">{member.id}</p>
+              <p>{ar ? "الحالة" : "Status"}: {member.status === "confirmed" ? (ar ? "مؤكد محليًا" : "Confirmed locally") : member.status}</p>
+              <p>{ar ? "جهة السداد" : "Payer"}: {member.payerName}</p>
+              {member.groupPreview?.receivableAccountId && <p>{account ? account.name : (ar ? "الحساب المرتبط لم يعد متاحًا" : "Linked account is no longer available")}</p>}
+              <p>{ar ? "السعر المتفق عليه" : "Captured room quote"}: {member.rateSnapshot ? formatMinorUnits(member.rateSnapshot.subtotalPiasters, currency, ar ? "ar" : "en") : "—"}</p>
+              {folio && totals && canAccess("folios") ? <><p>{ar ? "الرصيد المرحل المستحق" : "Posted balance due"}: {formatMinorUnits(totals.balanceDuePiasters, folio.currency, ar ? "ar" : "en")}</p><Link to="/folios" search={{ folioId: folio.id }} className="block break-all font-medium text-primary hover:underline">{ar ? "فتح الحساب" : "Open folio"} · {folio.id}</Link></> : <p className="text-muted-foreground">{!canAccess("folios") ? (ar ? "صلاحية الحسابات مطلوبة" : "Folio permission required") : (ar ? "الحساب غير موجود؛ راجع الربط" : "Folio missing; review linkage")}</p>}
+            </div>;
+          })}</div>
+          <Link to="/stay-operations" className="text-xs font-medium text-primary hover:underline">{ar ? "فتح دورة الحجز والإقامة" : "Open reservation-to-stay workspace"}</Link>
+        </article>;
+      })}
     </div>}
     {savedDrafts.length > 0 && <div className="space-y-2 border-t p-4"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{ar ? "مسودات المجموعات المحفوظة في هذه الجلسة" : "Group drafts saved in this session"}</p><span className="text-xs text-muted-foreground">{savedDrafts.length}</span></div>{savedDrafts.map((draft) => <article key={draft.id} className="space-y-3 rounded-lg border p-3 text-xs"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="font-semibold">{draft.summary.groupName}</p><p className="mt-1 text-muted-foreground">{draft.id} · {new Date(draft.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB")}</p><p className="mt-1 text-muted-foreground">{draft.propertyId} · {draft.arrival} → {draft.departure} · {draft.summary.roomCount} {ar ? "غرف" : "rooms"} · {draft.summary.guestCount} {ar ? "نزلاء" : "guests"}</p><p className="mt-1 font-medium tabular-nums">{draft.summary.roomSubtotalPiasters.toLocaleString()} {draft.currency} · {ar ? "قبل الضرائب والرسوم" : "before taxes & fees"}</p></div><div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-muted-foreground">{ar ? "مسودة محلية" : "Local draft"}</span><button type="button" onClick={() => reopenSavedDraft(draft)} disabled={!canReopenSavedDraft(draft)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40" title={!canReopenSavedDraft(draft) ? (ar ? "المسودة تخص عقارًا أو تواريخ أو عملة مختلفة" : "Draft belongs to a different property, stay date or currency") : undefined}>{ar ? "فتح للتعديل" : "Reopen to edit"}</button><button type="button" onClick={() => setSavedDrafts((current) => current.filter((item) => item.id !== draft.id))} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-muted-foreground hover:bg-muted" aria-label={ar ? "حذف المسودة" : "Delete draft"}><Trash2 className="size-3.5" /><span>{ar ? "حذف" : "Delete"}</span></button></div></div><details className="rounded-md bg-muted/30 p-3"><summary className="cursor-pointer font-medium">{ar ? "تفاصيل الغرف والنزلاء والأسعار" : "Room, guest and rate details"}</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{draft.summary.rooms.map((room) => <div key={room.requestIndex} className="rounded-md border bg-card p-3"><p className="font-semibold">{ar ? "الغرفة" : "Room"} {room.requestIndex + 1} · {room.physicalRoomId}</p><p className="mt-1 text-muted-foreground">{roomTypes.find((type) => type.id === room.roomTypeId)?.label ?? room.roomTypeId} · {room.adults} {ar ? "بالغ" : "adults"} · {room.children} {ar ? "طفل" : "children"}</p><p className="mt-1 font-medium">{room.ratePlanName} · {room.rateSnapshot.subtotalPiasters.toLocaleString()} {draft.currency}</p><p className="mt-1 text-muted-foreground">{ar ? "جهة السداد" : "Payer"}: {room.payerName}</p><div className="mt-2 space-y-1 border-t pt-2">{room.guests.map((guest, guestIndex) => <p key={guestIndex}>{guest.displayName} <span className="text-muted-foreground">({guest.occupantType === "adult" ? (ar ? "بالغ" : "Adult") : (ar ? "طفل" : "Child")})</span></p>)}</div><div className="mt-2 flex flex-wrap gap-1 border-t pt-2">{room.rateSnapshot.nightlyRates.map((night) => <span key={night.date} className="rounded border bg-muted/30 px-1.5 py-1">{night.date}: {night.amountPiasters.toLocaleString()}</span>)}</div></div>)}</div><p className="mt-2 text-muted-foreground">{ar ? "مسودة محفوظة في ذاكرة الجلسة فقط؛ لا يمكن استعادتها بعد تحديث الصفحة." : "Saved in session memory only; it cannot be restored after a page refresh."}</p></details></article>)}</div>}
     {!allGuestsNamed && <p className="px-4 pb-3 text-[11px] text-muted-foreground">{ar ? "أكمل أسماء جميع النزلاء قبل اعتماد مراجعة المسودة." : "Enter every guest name before reviewing the draft."}</p>}

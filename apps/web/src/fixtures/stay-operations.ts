@@ -50,7 +50,14 @@ export interface StayCommercialQuoteSnapshot {
   version: 1; currency: string; arrival: string; departure: string;
   roomSubtotalPiasters: number; taxesPiasters: number; feesPiasters: number; totalPiasters: number; capturedAt: string;
 }
+/** Local group membership; not a persisted contract or financial record. */
+export interface StayGroupPreview {
+  id: string; propertyId: string; name: string; contactName: string; roomIndex: number; roomCount: number;
+  payerId: string; receivableAccountId?: string;
+  guests: { draftId: string; displayName: string; occupantType: "adult" | "child"; profileId?: string }[];
+}
 export interface StayReservation {
+  groupPreview?: StayGroupPreview;
   id: string; guestName: string; phone: string; guestCount: number; adults: number; children: number;
   roomTypeId: string; roomIds: string[]; arrival: string; departure: string; roomAssignmentHistory?: RoomAssignmentPeriod[];
   source: BookingSource; status: ReservationStatus; payerKind: PayerKind; payerName: string;
