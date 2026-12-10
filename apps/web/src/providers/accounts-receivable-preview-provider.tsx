@@ -3,11 +3,12 @@ import { createContext, useContext, useMemo, useState, type Dispatch, type React
 import { createReceivablesPreview, type ReceivablesPreviewState } from "@/services/accounts-receivable-preview";
 import { useWorkspace } from "@/providers/workspace-provider";
 
-interface Value { state: ReceivablesPreviewState; setState: Dispatch<SetStateAction<ReceivablesPreviewState>> }
+interface Value { state: ReceivablesPreviewState; setState: Dispatch<SetStateAction<ReceivablesPreviewState>>; payerAccountLinks: Record<string, string>; setPayerAccountLinks: Dispatch<SetStateAction<Record<string, string>>> }
 const Context = createContext<Value | null>(null);
 function PropertyReceivablesScope({ propertyId, children }: { propertyId: string; children: ReactNode }) {
   const [state, setState] = useState<ReceivablesPreviewState>(() => createReceivablesPreview(propertyId));
-  const value = useMemo(() => ({ state, setState }), [state]);
+  const [payerAccountLinks, setPayerAccountLinks] = useState<Record<string, string>>({});
+  const value = useMemo(() => ({ state, setState, payerAccountLinks, setPayerAccountLinks }), [state, payerAccountLinks]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 /** Property-scoped shared receivables preview state. Local session only; not persisted. */
