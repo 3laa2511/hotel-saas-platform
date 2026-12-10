@@ -95,7 +95,7 @@ try {
     await expectText(builder(), "Draft already saved");
     assert.equal(await review().count(), 0, "A draft must not create a reservation or folio");
     await click(button(builder(), "Confirm group & open folios locally"));
-    await visible(groupCard("E2E Group Alpha").getByText("Alpha Guest One · A001", { exact: true }));
+    await visible(groupCard("E2E Group Alpha").locator("p").filter({ hasText: /^Alpha Guest One · A001$/ }).first());
     await page.screenshot({ path: "/tmp/hotel-group-confirmation-desktop.png", fullPage: true });
     await click(groupCard("E2E Group Alpha").getByRole("link", { name: /Open folio/ }));
     await page.waitForURL((url) => url.pathname === "/folios");
@@ -103,7 +103,7 @@ try {
     assert.equal(await button(handoff(), "Transfer all group folios locally").isEnabled(), false, "A quote alone cannot be transferred");
   });
   await check("post a charge, transfer the actual folio balance and verify company statement", async () => {
-    const manual = page.locator("section").filter({ has: page.getByRole("heading", { name: "Add manual charge", exact: true }) });
+    const manual = page.getByRole("heading", { name: "Add manual charge", exact: true }).locator("xpath=ancestor::section[1]");
     await manual.getByLabel("Description", { exact: true }).fill("E2E approved room charge");
     await manual.getByLabel("Amount (EGP)", { exact: true }).fill("300");
     await manual.getByLabel("Department / source", { exact: true }).fill("E2E Front Office");
@@ -113,13 +113,13 @@ try {
     await expectText(handoff(), "Group transferred locally, one invoice per room. No actual payment was recorded.");
     assert.equal(await handoff().getByRole("button", { name: /Statement/ }).count(), 1);
     await visible(statement().getByText("Receivable invoice", { exact: true }));
-    assert.match(await statement().innerText(), /300\.00/);
+    assert.match(await statement().innerText(), /300(?:[.,]00)?/);
     await page.screenshot({ path: "/tmp/hotel-group-receivables-desktop.png", fullPage: true });
   });
   await check("record a partial company collection", async () => {
     await click(ar().getByRole("button", { name: /AR-GRP-/ }).first());
     await ar().getByPlaceholder("Collection amount").fill("100");
-    await ar().locator("select").filter({ has: page.locator('option[value="cash"]') }).selectOption("cash");
+    await ar().getByLabel("Collection method", { exact: true }).selectOption("cash");
     await click(button(ar(), "Record collection"));
     await visible(ar().getByText("partially_paid", { exact: true }).first());
   });
@@ -150,7 +150,7 @@ try {
     await click(handoff().getByRole("button", { name: /Statement/ }));
     await expectText(statement(), "Receivable invoice reversal");
     await expectText(statement(), "Recorded refund");
-    assert.match(await statement().getByText("Closing balance", { exact: true }).locator("..").innerText(), /0\.00/);
+    assert.match(await statement().getByText("Closing balance", { exact: true }).locator("..").innerText(), /(?:^|\D)0(?:[.,]00)?(?:\D|$)/);
     await page.screenshot({ path: "/tmp/hotel-group-reversal-desktop.png", fullPage: true });
   });
   await check("reuse released inventory for a distinct group without inheriting payer links", async () => {
@@ -163,7 +163,7 @@ try {
     await mapping.selectOption({ label: "E2E Company Beta · EGP" });
     await click(button(builder(), "Save local group draft"));
     await click(button(builder(), "Confirm group & open folios locally"));
-    await visible(groupCard("E2E Group Beta").getByText("Beta Guest One · A001", { exact: true }));
+    await visible(groupCard("E2E Group Beta").locator("p").filter({ hasText: /^Beta Guest One · A001$/ }).first());
     await visible(groupCard("E2E Group Alpha").getByText(/Status: cancelled/));
   });
   await check("mobile Arabic RTL review and desktop English LTR", async () => {

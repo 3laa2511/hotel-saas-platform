@@ -369,7 +369,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         <button type="button" onClick={() => removeRoom(room.id)} disabled={rooms.length === 1} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted disabled:opacity-40"><Trash2 className="size-3.5" />{ar ? "حذف" : "Remove"}</button></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block text-xs text-muted-foreground">{ar ? "نوع الغرفة" : "Room type"}
-            <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2 text-sm text-foreground" value={room.roomTypeId} onChange={(event) => updateRoom(room.id, { roomTypeId: event.target.value })}>
+            <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2 text-sm text-foreground" aria-label={ar ? "نوع الغرفة" : "Room type"} value={room.roomTypeId} onChange={(event) => updateRoom(room.id, { roomTypeId: event.target.value })}>
               {roomTypes.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
             </select>
           </label>
@@ -382,7 +382,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
         </div>
         <div className="mt-4 grid gap-3 border-t pt-3 sm:grid-cols-2">
           <label className="block text-xs text-muted-foreground">{ar ? "خطة أسعار الغرفة" : "Room rate plan"}
-            <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2 text-sm text-foreground" value={room.ratePlanId} onChange={(event) => updateRoom(room.id, { ratePlanId: event.target.value })}>
+            <select className="mt-1 h-10 w-full rounded-lg border bg-background px-2 text-sm text-foreground" aria-label={ar ? "خطة أسعار الغرفة" : "Room rate plan"} value={room.ratePlanId} onChange={(event) => updateRoom(room.id, { ratePlanId: event.target.value })}>
               <option value="">{ar ? "اختر خطة منشورة لهذه الغرفة" : "Select a published plan for this room"}</option>
               {plansForRoom(room.roomTypeId).map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.currency}</option>)}
             </select>
