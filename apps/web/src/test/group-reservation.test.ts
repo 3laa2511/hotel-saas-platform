@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
+import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createUniqueGroupReservationPreviewId, createGroupReservationReviewFingerprint, type GroupReservationDraft } from "@/fixtures/group-reservation";
 import type { ReservationRateSnapshot } from "@/fixtures/stay-operations";
 import { addReceivableAccount, createReceivablesPreview, transferConfirmedGroupFoliosToReceivables, getReceivableCustomerStatement, createReceivablePaymentDraft, recordReceivableRefund, cancelGroupReceivableInvoices } from "@/services/accounts-receivable-preview";
 import type { FolioRecord } from "@/fixtures/folio-simulation";
@@ -416,4 +416,12 @@ describe("group receivable cancellation and refunds", () => {
       expect(getReceivableCustomerStatement(canceled.state, "AR-COMPANY-1", "2026-12-10", "2026-12-13")?.closingBalanceMinor).toBe(0);
     }
   });
+});
+
+ it("creates distinct group references independently of the component clock or sequence", () => {
+  const first = createUniqueGroupReservationPreviewId();
+  const second = createUniqueGroupReservationPreviewId();
+  expect(first).not.toBe(second);
+  expect(first).toMatch(/^GRP-DRAFT-[0-9a-f-]{36}$/);
+  expect(second).toMatch(/^GRP-DRAFT-[0-9a-f-]{36}$/);
 });

@@ -142,7 +142,12 @@ export function buildGroupReservationDraft(input: GroupReservationDraft): GroupR
 }
 
 
-/** Creates a collision-resistant session preview reference; persistence IDs are assigned by the backend later. */
+/** Generates an independent local group reference even across component remounts and equal clocks. */
+export function createUniqueGroupReservationPreviewId(): string {
+  return "GRP-DRAFT-" + crypto.randomUUID();
+}
+
+/** Deterministic timestamp/sequence reference retained for legacy preview fixtures. */
 export function createGroupReservationPreviewId(timestamp: number, sequence: number): string {
   if (!Number.isSafeInteger(timestamp) || timestamp < 0 || !Number.isSafeInteger(sequence) || sequence < 1) {
     throw new RangeError("A non-negative timestamp and positive safe sequence are required.");

@@ -12,7 +12,7 @@ import { getFolioTotals } from "@/services/folios";
 import { formatMinorUnits } from "@/services/money";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Users, BedDouble, ShieldCheck, UserRound, CreditCard } from "lucide-react";
-import { buildGroupReservationDraft, buildGroupBillingPreview, createGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
+import { buildGroupReservationDraft, buildGroupBillingPreview, createUniqueGroupReservationPreviewId, createGroupReservationReviewFingerprint, findGuestNameDuplicateCandidates, planGroupRoomAllocation, type GroupPayerScope, type GroupReservationDraft, type StayReservation, type StayRoomState } from "@/services/group-reservations";
 import { useGuestDirectoryPreview } from "@/providers/guest-directory-preview-provider";
 import { useRatePlanPreview } from "@/providers/rate-plan-preview-provider";
 import { useAccountsReceivablePreview } from "@/providers/accounts-receivable-preview-provider";
@@ -109,7 +109,6 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   const [payerReviewId, setPayerReviewId] = useState<string | null>(null);
   const [reviewedDraft, setReviewedDraft] = useState<GroupReservationDraft | null>(null);
   const [savedDrafts, setSavedDrafts] = useState<Array<{ id: string; createdAt: string; sourceKey: string; propertyId: string; arrival: string; departure: string; currency: string; summary: ReviewedGroupSummary; sourceDraft: GroupReservationDraft }>>([]);
-  const draftSequence = useRef(0);
   const [distinctNameConfirmations, setDistinctNameConfirmations] = useState<Set<string>>(() => new Set());
   const nextId = rooms.reduce((max, room) => Math.max(max, room.id), 0) + 1;
   const roomTypeInputs = useMemo(() => roomTypes.map(({ id, maxOccupancy }) => ({ id, maxOccupancy })), [roomTypes]);
@@ -312,8 +311,7 @@ export function GroupReservationBuilder({ propertyId, arrival, departure, roomTy
   };
   const saveGroupDraft = () => {
     if (!reviewIsCurrent || !draftSummary || !reviewedDraft || !reviewedSourceKey || alreadySaved) return;
-    draftSequence.current += 1;
-    const id = createGroupReservationPreviewId(Date.now(), draftSequence.current);
+    const id = createUniqueGroupReservationPreviewId();
     setSavedDrafts((current) => [{ id, createdAt: new Date().toISOString(), sourceKey: reviewedSourceKey, propertyId, arrival, departure, currency, summary: draftSummary, sourceDraft: reviewedDraft }, ...current]);
     setDraftError("");
   };
