@@ -1,4 +1,5 @@
 import type { FolioRecord, FolioReceivableAllocation } from "@/fixtures/folio-simulation";
+import { buildGroupReservationDraft, buildGroupBillingPreview } from "@/fixtures/group-reservation";
 export type ReceivableAccountType = "corporate" | "travel_agent" | "partner" | "other";
 export type ReceivableInvoiceStatus = "open" | "partially_paid" | "paid" | "voided";
 export type ReceivablePaymentMethod = "cash" | "bank_transfer" | "card_pos" | "instapay_wallet";
@@ -17,7 +18,7 @@ export interface ReceivableAccount {
   email?: string;
   phone?: string;
 }
-export interface ReceivableInvoice {
+export interface ReceivableInvoice {\n  groupId?: string;\n  groupTransferKey?: string;
   id: string;
   propertyId: string;
   accountId: string;
@@ -399,4 +400,89 @@ export function recordReceivableCollectionFollowUp(
   };
   const next = { ...state, followUps: [...state.followUps, followUp] };
   return { ok: true, state: event(next, { entityType: "follow_up", entityId: followUp.id, action: "Collection follow-up recorded — manual preview only", actorId: input.actorId, at: followUp.at, reason: followUp.summary }), value: followUp };
+}
+
+export interface GroupReceivableFolioInput { roomIndex: number; folio: FolioRecord; }
+export interface GroupReceivableTransferInput {
+  groupId: string; confirmed: boolean; idempotencyKey: string;
+  draft: import("@/fixtures/group-reservation").GroupReservationDraft;
+  folios: GroupReceivableFolioInput[];
+  accountIdByPayerId: Readonly<Record<string, string>>;
+  issueDate: string; actorId: string; at?: string;
+}
+export type GroupReceivableTransferFailure =
+  | "group_not_confirmed" | "invalid_group" | "invalid_idempotency_key"
+  | "folio_count_mismatch" | "invalid_room_index" | "duplicate_folio"
+  | "folio_mismatch" | "payer_account_missing" | FolioReceivableTransferFailure;
+
+/** Atomic all-room preview handoff. Each invoice remains attached to exactly one folio. */
+export function transferConfirmedGroupFoliosToReceivables(
+  state: ReceivablesPreviewState,
+  input: GroupReceivableTransferInput,
+): ReceivableResult<{ groupId: string; invoices: ReceivableInvoice[]; folios: FolioRecord[]; replayed: boolean }, GroupReceivableTransferFailure> {
+  if (!input.confirmed) return { ok: false, reason: "group_not_confirmed" };
+  if (!input.actorId.trim() || !input.groupId.trim()) return { ok: false, reason: "actor_required" };
+  if (!input.idempotencyKey.trim() || input.idempotencyKey.length > 160) return { ok: false, reason: "invalid_idempotency_key" };
+  const marker = "group-transfer:" + input.groupId + ":" + input.idempotencyKey;
+  const prior = state.events.find((item) => item.action === "Confirmed group folios transferred to receivables — preview only" && item.reason === marker);
+  if (prior) return { ok: true, state, value: {
+    groupId: input.groupId,
+    invoices: state.invoices.filter((invoice) => invoice.groupId === input.groupId && invoice.groupTransferKey === input.idempotencyKey),
+    folios: input.folios.map(({ folio }) => folio), replayed: true,
+  } };
+  const validated = buildGroupReservationDraft(input.draft);
+  const billing = buildGroupBillingPreview(input.draft);
+  if (!validated.ok || !billing.ok || input.draft.propertyId !== state.propertyId) return { ok: false, reason: "invalid_group" };
+  if (input.folios.length !== validated.roomCount) return { ok: false, reason: "folio_count_mismatch" };
+  const indexes = new Set<number>();
+  const folioIds = new Set<string>();
+  for (const item of input.folios) {
+    if (!Number.isSafeInteger(item.roomIndex) || item.roomIndex < 0 || item.roomIndex >= validated.roomCount || indexes.has(item.roomIndex)) return { ok: false, reason: "invalid_room_index" };
+    indexes.add(item.roomIndex);
+    if (!item.folio.id.trim() || folioIds.has(item.folio.id)) return { ok: false, reason: "duplicate_folio" };
+    folioIds.add(item.folio.id);
+    const room = validated.draft.rooms[item.roomIndex];
+    if (!room || item.folio.propertyId !== input.draft.propertyId || item.folio.currency !== (room.rateSnapshot?.currency ?? room.currency) || !item.folio.reservationId.trim()) return { ok: false, reason: "folio_mismatch" };
+    if (!input.accountIdByPayerId[room.payerId]?.trim()) return { ok: false, reason: "payer_account_missing" };
+  }
+  if (!validDate(input.issueDate)) return { ok: false, reason: "invalid_dates" };
+  let working = state;
+  const transferred: Array<{ invoice: ReceivableInvoice; folio: FolioRecord }> = [];
+  for (const item of [...input.folios].sort((a, b) => a.roomIndex - b.roomIndex)) {
+    const room = validated.draft.rooms[item.roomIndex]!;
+    const source: ReceivableFolioSource = {
+      propertyId: item.folio.propertyId, id: item.folio.id, reservationId: item.folio.reservationId,
+      guestName: item.folio.guestName, currency: item.folio.currency, charges: item.folio.charges,
+      payments: item.folio.payments, receivableAllocations: item.folio.receivableAllocations ?? [],
+    };
+    const amountMinor = getReceivableUnbilledFolioBalance(working, source);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return { ok: false, reason: "invalid_amount" };
+    const accountId = input.accountIdByPayerId[room.payerId]!;
+    const account = working.accounts.find((candidate) => candidate.id === accountId);
+    if (!account) return { ok: false, reason: "account_not_found" };
+    const invoiceId = ("AR-GRP-" + input.groupId + "-" + item.folio.id).replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 120);
+    const result = transferFolioBalanceToReceivable(working, {
+      id: invoiceId, accountId, folio: item.folio, amountMinor, issueDate: input.issueDate,
+      dueDate: addDays(input.issueDate, account.paymentTermsDays ?? 30),
+      actorId: input.actorId, ...(input.at ? { at: input.at } : {}),
+    });
+    if (!result.ok) return result;
+    const invoice = { ...result.value.invoice, groupId: input.groupId, groupTransferKey: input.idempotencyKey };
+    working = { ...result.state, invoices: result.state.invoices.map((entry) => entry.id === invoice.id ? invoice : entry) };
+    transferred.push({ invoice, folio: result.value.folio });
+  }
+  const completed = event(working, {
+    entityType: "invoice", entityId: input.groupId,
+    action: "Confirmed group folios transferred to receivables — preview only",
+    actorId: input.actorId, at: input.at ?? new Date().toISOString(), reason: marker,
+  });
+  return { ok: true, state: completed, value: {
+    groupId: input.groupId, invoices: transferred.map((item) => item.invoice),
+    folios: transferred.map((item) => item.folio), replayed: false,
+  } };
+}
+function addDays(date: string, days: number): string {
+  const value = new Date(date + "T00:00:00.000Z");
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
 }
