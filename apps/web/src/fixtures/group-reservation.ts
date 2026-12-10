@@ -177,7 +177,8 @@ export function buildGroupBillingPreview(input: GroupReservationDraft):
   | { ok: false; reason: "invalid_group" | "missing_room_quote" | "currency_mismatch" | "invalid_amount" | "inconsistent_payer" } {
   const validated = buildGroupReservationDraft(input);
   if (!validated.ok) return { ok: false, reason: "invalid_group" };
-  const invoices = new Map<string, GroupBillingInvoicePlan>();
+  const invoices: GroupBillingInvoicePlan[] = [];
+  const payerNames = new Map<string, string>();
   let currency: string | null = null;
   let totalMinor = 0;
   for (const [index, room] of validated.draft.rooms.entries()) {
@@ -189,22 +190,18 @@ export function buildGroupBillingPreview(input: GroupReservationDraft):
     currency = roomCurrency;
     if (!Number.isSafeInteger(totalMinor + amount)) return { ok: false, reason: "invalid_amount" };
     totalMinor += amount;
-    const key = validated.draft.payerScope === "group" ? "GROUP:" + room.payerId : room.payerId;
-    const existing = invoices.get(key);
     const payerName = room.payerName?.trim() || validated.draft.groupPayerName?.trim() || "";
-    if (existing && existing.payerName !== payerName) return { ok: false, reason: "inconsistent_payer" };
-    if (existing) {
-      if (!Number.isSafeInteger(existing.amountMinor + amount)) return { ok: false, reason: "invalid_amount" };
-      existing.amountMinor += amount;
-      existing.roomIndexes.push(index);
-    } else {
-      invoices.set(key, { payerId: room.payerId, payerName, roomIndexes: [index], amountMinor: amount, currency: roomCurrency });
-    }
+    const previousPayerName = payerNames.get(room.payerId);
+    if (previousPayerName !== undefined && previousPayerName !== payerName) return { ok: false, reason: "inconsistent_payer" };
+    payerNames.set(room.payerId, payerName);
+    // Receivables are currently folio-scoped, so retain one planned invoice per room.
+    // A shared payer is grouped by account in the customer statement, not merged across folios.
+    invoices.push({ payerId: room.payerId, payerName, roomIndexes: [index], amountMinor: amount, currency: roomCurrency });
   }
   if (!currency || !Number.isSafeInteger(totalMinor) || totalMinor <= 0) return { ok: false, reason: "invalid_amount" };
   return { ok: true, preview: {
     propertyId: validated.draft.propertyId, groupName: validated.draft.groupName, currency,
-    totalMinor, invoiceCount: invoices.size, invoices: [...invoices.values()],
+    totalMinor, invoiceCount: invoices.length, invoices,
     status: "awaiting_folios_and_account_link",
   } };
 }

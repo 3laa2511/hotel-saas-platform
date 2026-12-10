@@ -179,7 +179,7 @@ describe("group reservation draft", () => {
 });
 
 describe("group reservation billing handoff preview", () => {
-  it("creates one consolidated invoice plan for a group payer and reconciles the total", () => {
+  it("keeps one invoice per room while grouping both under the same group payer account", () => {
     const source = draft({
       payerScope: "group", groupPayerName: "Acme Group", groupPayerContact: "billing@acme.example",
       rooms: draft().rooms.map((room, index) => ({
@@ -191,9 +191,12 @@ describe("group reservation billing handoff preview", () => {
     const result = buildGroupBillingPreview(source);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.preview).toMatchObject({
-      totalMinor: 80000, invoiceCount: 1, currency: "EGP",
+      totalMinor: 80000, invoiceCount: 2, currency: "EGP",
       status: "awaiting_folios_and_account_link",
-      invoices: [{ payerId: "ACME-ACCOUNT", payerName: "Acme Group", amountMinor: 80000, roomIndexes: [0, 1] }],
+      invoices: [
+        { payerId: "ACME-ACCOUNT", payerName: "Acme Group", amountMinor: 50000, roomIndexes: [0] },
+        { payerId: "ACME-ACCOUNT", payerName: "Acme Group", amountMinor: 30000, roomIndexes: [1] },
+      ],
     });
   });
   it("keeps separate payer invoices and never combines different currencies", () => {
