@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { AlertCircle, Building2, FileText, Plus, Wallet } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  addReceivableAccount, createReceivablesPreview, createReceivableInvoice,
+  addReceivableAccount, createReceivableInvoice,
   createReceivablePaymentDraft, getReceivableUnbilledFolioBalance, transferFolioBalanceToReceivable,
   getReceivableInvoiceBalance, getReceivablesSummary, getReceivableCustomerStatement, getOverdueReceivables,
   updateReceivableAccountControls, recordReceivableCollectionFollowUp, reviewReceivablePayment,
-  type ReceivableAccountType, type ReceivablesPreviewState,
+  type ReceivableAccountType,
 } from "@/services/accounts-receivable-preview";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
+import { useAccountsReceivablePreview } from "@/providers/accounts-receivable-preview-provider";
 import type { FolioRecord } from "@/fixtures/folio-simulation";
 
 type Locale = "ar" | "en";
@@ -19,7 +20,7 @@ type Props = { propertyId: string; currency: string; folios: readonly FolioRecor
 
 export function AccountsReceivablePanel({ propertyId, currency, folios, setFolios, locale, actorId, canMutate }: Props) {
   const ar = locale === "ar";
-  const [state, setState] = useState<ReceivablesPreviewState>(() => createReceivablesPreview(propertyId));
+  const { state, setState } = useAccountsReceivablePreview();
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<ReceivableAccountType>("corporate");
   const [accountContact, setAccountContact] = useState("");
@@ -46,7 +47,7 @@ export function AccountsReceivablePanel({ propertyId, currency, folios, setFolio
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
-  useEffect(() => { setState(createReceivablesPreview(propertyId)); setSelectedAccountId(""); setSelectedFolioId(""); setSelectedInvoiceId(""); setMessage(null); }, [propertyId]);
+
 
   const scopedFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId && folio.currency === currency), [folios, propertyId, currency]);
   const selectedFolio = scopedFolios.find((folio) => folio.id === selectedFolioId);
