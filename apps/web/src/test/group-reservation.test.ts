@@ -213,7 +213,7 @@ describe("group reservation billing handoff preview", () => {
     delete roomWithoutQuote.quotedAmountMinor;
     missing.rooms[0] = roomWithoutQuote;
     expect(buildGroupBillingPreview(missing)).toEqual({ ok: false, reason: "missing_room_quote" });
-    const overflow = draft({ rooms: draft().rooms.map((room) => ({ ...room, quotedAmountMinor: Number.MAX_SAFE_INTEGER })) });
+    const overflow = draft({ rooms: draft().rooms.map((room) => ({ ...room, quotedAmountMinor: Number.MAX_SAFE_INTEGER, currency: "EGP" })) });
     expect(buildGroupBillingPreview(overflow)).toEqual({ ok: false, reason: "invalid_amount" });
   });
 });
