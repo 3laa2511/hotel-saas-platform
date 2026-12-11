@@ -18,7 +18,7 @@ function guard(input: Context): PaymentControlFailure | null {
 }
 export function recordControlledFolioPayment(input: Context & { id: string; method: PaymentMethod; amountPiasters: number; payerType: PayerType; payerName: string; reference?: string; propertyFolios: readonly FolioRecord[] }): Result {
   const denied = guard(input); if (denied) return fail(denied);
-  if (!["cash", "card_pos", "bank_transfer", "instapay_wallet"].includes(input.method) || !["guest", "individual", "company"].includes(input.payerType)) return fail("invalid_details");
+  if (!["cash", "card_pos", "bank_transfer", "instapay_wallet"].includes(input.method) || !["guest", "person", "company"].includes(input.payerType)) return fail("invalid_details");
   const payments = input.propertyFolios.filter((row) => row.propertyId === input.propertyId).flatMap((row) => row.payments);
   if (!input.id.trim() || payments.some((row) => row.id === input.id) || input.folio.payments.some((row) => row.id === input.id)) return fail("duplicate_id");
   const totals = getFolioTotals(input.folio);

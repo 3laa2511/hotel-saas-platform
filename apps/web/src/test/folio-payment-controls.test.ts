@@ -19,6 +19,11 @@ describe("controlled local folio payments", () => {
     expect(f.payments[0]).toMatchObject({ recordedBy: "a", recordedAt: at, status: "pending_verification" });
     expect(getFolioTotals(f)).toMatchObject({ balanceDuePiasters: 100000, unallocatedPiasters: 60000 });
   });
+  it("retains the supported third-party person payer without changing the guest", () => {
+    const result = recordControlledFolioPayment({ ...draft, payerType: "person", payerName: "Sample sponsor" });
+    expect(result.ok && result.payment.payerName).toBe("Sample sponsor");
+    expect(folio.guestName).toBe("Guest");
+  });
   it("requires a distinct reviewer with review permission and evidence", () => {
     expect(reviewControlledFolioPayment(review())).toEqual({ ok: false, reason: "self_review" });
     expect(reviewControlledFolioPayment({ ...review(), actorId: "b", role: "frontDesk" })).toEqual({ ok: false, reason: "forbidden" });
