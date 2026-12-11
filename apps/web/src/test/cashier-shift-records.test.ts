@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createClosedCashierShift } from "@/services/cashier-shift-records";
+import { createClosedCashierShift, signOffCashierShift } from "@/services/cashier-shift-records";
 import type { FolioPayment } from "@/services/folios";
 const payment: FolioPayment = { id: "P1", method: "cash", amountPiasters: 60000, payerType: "guest", payerName: "Guest", status: "received_preview" };
 const input = () => ({ opening: { id: "S", propertyId: "hotel", currency: "EGP", openedBy: "A", openedAt: "2026-12-11T09:00:00Z", openingFloatPiasters: 100000 }, propertyId: "hotel", currency: "EGP", actorId: "B", at: "2026-12-11T12:00:00Z", payments: [{ ...payment }], drops: [{ id: "D", amountPiasters: 20000, note: "Safe" }], payouts: [], refunds: [], countedClosingCashPiasters: 140000, varianceReason: "", handoverNote: "Handover" });
@@ -21,4 +21,18 @@ describe("closed cashier shift snapshot", () => {
     expect(createClosedCashierShift({ ...input(), payments: [payment, payment] })).toBeNull();
     expect(createClosedCashierShift({ ...input(), propertyId: "other" })).toBeNull();
   });
+});
+
+ it("requires a third active independent manager preview actor and records evidence once", () => {
+  const record = createClosedCashierShift(input())!;
+  const staff = ["A", "B", "C"].map((id) => ({ employeeId: id, accountId: id, email: id + "@example.test", name: { ar: id, en: id }, jobTitle: { ar: id, en: id }, role: "frontDesk" as const, propertyId: "hotel", departmentId: "PILOT-FRONT" as const, accountStatus: "active" as const, employmentStatus: "active" as const }));
+  const args = { record, staff, propertyId: "hotel", currency: "EGP", role: "propertyManager" as const, actorId: "C", at: "2026-12-11T13:00:00Z", evidence: "Reviewed count" };
+  expect(signOffCashierShift({ ...args, actorId: "A" })).toBeNull();
+  expect(signOffCashierShift({ ...args, actorId: "B" })).toBeNull();
+  expect(signOffCashierShift({ ...args, actorId: "D" })).toBeNull();
+  expect(signOffCashierShift({ ...args, evidence: "" })).toBeNull();
+  const signed = signOffCashierShift(args)!;
+  expect(signed.signoff?.actorId).toBe("C");
+  expect(signOffCashierShift({ ...args, record: signed })).toBeNull();
+  expect(record.signoff).toBeUndefined();
 });

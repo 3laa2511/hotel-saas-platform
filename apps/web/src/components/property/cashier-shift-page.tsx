@@ -1,9 +1,9 @@
 import { useCashierShiftPreview } from "@/providers/cashier-shift-preview-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { isActivePaymentActor } from "@/services/folio-payment-controls";
-import { createClosedCashierShift } from "@/services/cashier-shift-records";
+import { createClosedCashierShift, signOffCashierShift } from "@/services/cashier-shift-records";
 import { Link } from "@tanstack/react-router";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Banknote, ClipboardCheck, LockKeyhole, Wallet } from "lucide-react";
 import { PermissionDenied } from "@/components/states";
 import { canOperateCashierShift } from "@/config/access";
@@ -30,6 +30,8 @@ export function CashierShiftPage() {
   const { opening, setOpening, counted, setCounted, dropAmount, setDropAmount, dropNote, setDropNote, payoutAmount, setPayoutAmount, payoutReason, setPayoutReason, varianceReason, setVarianceReason, handoverNote, setHandoverNote, cashDrops, setCashDrops, cashPayouts, setCashPayouts, opened, setOpened, openingPaymentIds, setOpeningPaymentIds, openingPaymentStatuses, setOpeningPaymentStatuses, closed, setClosed, notice, setNotice, openingRecord, setOpeningRecord, history, setHistory, closedRecord, setClosedRecord } = useCashierShiftPreview();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const actorActive = isActivePaymentActor(staff, propertyId, activeEmployeeId);
+  const [signoffEvidence, setSignoffEvidence] = useState("");
+  const canSign = Boolean(closedRecord && !closedRecord.signoff && actorActive && ["propertyManager", "frontDeskManager"].includes(previewRole) && closedRecord.openedBy !== activeEmployeeId && closedRecord.closedBy !== activeEmployeeId);
   const propertyFolios = useMemo(() => folios.filter((folio) => folio.propertyId === propertyId), [folios, propertyId]);
   const folioCurrencyMismatch = propertyFolios.some((folio) => folio.currency !== currency);
   const payments = useMemo(() => getFolioPaymentsForProperty(folios, propertyId), [folios, propertyId]);
@@ -96,8 +98,15 @@ export function CashierShiftPage() {
     setClosedRecord(record); setHistory((items) => [record, ...items]);
     setClosed(true); setNotice(ar ? "تم إغلاق الوردية في المعاينة فقط." : "Shift closed in preview only.");
   }
+  function signOff() {
+    if (!closedRecord) return;
+    const signed = signOffCashierShift({ record: closedRecord, propertyId, currency, role: previewRole, staff, actorId: activeEmployeeId, at: new Date().toISOString(), evidence: signoffEvidence });
+    if (!signed) { setNotice(ar ? "يلزم مراجع مستقل ودليل مراجعة." : "Independent reviewer and evidence required."); return; }
+    setClosedRecord(signed); setHistory((items) => items.map((item) => item.id === signed.id ? signed : item)); setSignoffEvidence("");
+    setNotice(ar ? "تم اعتماد الإغلاق محليًا." : "Shift signed off locally.");
+  }
   function startNextShift() {
-    if (!canOperateShift || !actorActive || !closed) return;
+    if (!canOperateShift || !actorActive || !closed || !closedRecord?.signoff) return;
     setOpeningRecord(null); setClosedRecord(null);
     setOpened(false); setClosed(false); setOpeningPaymentIds([]); setOpeningPaymentStatuses({}); setOpening(defaultMoney(1000)); setCounted(defaultMoney(1000));
     setDropAmount(""); setDropNote(""); setPayoutAmount(""); setPayoutReason("");
@@ -113,7 +122,7 @@ export function CashierShiftPage() {
       <Summary icon={Banknote} label={ar ? "مقبوضات نقدية" : "Cash receipts"} value={money(totals.cashReceiptsPiasters)} />
       <Summary icon={ArrowDownToLine} label={ar ? "توريدات الخزنة" : "Safe deposits"} value={money(totals.cashDropsPiasters)} />
       <Summary icon={ArrowUpFromLine} label={ar ? "مصروفات واستردادات نقدية" : "Cash payouts & refunds"} value={money(totals.cashPayoutsPiasters + totals.cashRefundsPiasters)} />
-      <Summary icon={ClipboardCheck} label={ar ? "النقدية المتوقعة" : "Expected drawer cash"} value={money(totals.expectedClosingCashPiasters)} />
+      <Summary testId="expected-drawer-cash" icon={ClipboardCheck} label={ar ? "النقدية المتوقعة" : "Expected drawer cash"} value={money(totals.expectedClosingCashPiasters)} />
     </section>
     <section className="grid gap-5 lg:grid-cols-2">
       <article className="panel space-y-4 p-5"><div><h2 className="font-semibold">{ar ? "فتح الوردية والحركات النقدية" : "Shift opening & cash movements"}</h2><p className="mt-1 text-sm text-muted-foreground">{ar ? "البطاقة والتحويل والمحفظة لا تدخل درج النقدية." : "Card, bank transfer and wallet tender never enter the cash drawer."}</p></div>
@@ -129,18 +138,19 @@ export function CashierShiftPage() {
         {variance !== 0 && <Field label={ar ? "سبب فرق الجرد (مطلوب)" : "Variance explanation (required)"}><Input value={varianceReason} disabled={closed} onChange={(e) => setVarianceReason(e.target.value)} /></Field>}
         <Field label={ar ? "ملاحظات التسليم بين أمناء الخزينة" : "Cashier handover notes"}><textarea className="min-h-20 w-full rounded-lg border bg-background px-3 py-2 text-sm" value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} disabled={closed} /></Field>
         {opened && !closed && <Button onClick={closeShift} disabled={!actorActive || folioCurrencyMismatch || Boolean(closeError)}><LockKeyhole className="me-1 size-4" />{ar ? "إغلاق الوردية (معاينة)" : "Close shift (preview)"}</Button>}
-        {closed && <Button variant="outline" onClick={startNextShift} disabled={!actorActive}>{ar ? "بدء وردية جديدة" : "Start next shift"}</Button>}
+        {closed && closedRecord && !closedRecord.signoff && <div className="space-y-2 rounded-lg border p-3"><p className="text-xs">{ar ? "يلزم اعتماد مدير مستقل عن الفتح والإغلاق قبل بدء وردية جديدة." : "A manager independent of opening and closing must review before the next shift."}</p><Field label={ar ? "دليل مراجعة الإغلاق" : "Shift review evidence"}><Input value={signoffEvidence} onChange={(event) => setSignoffEvidence(event.target.value)} /></Field><Button onClick={signOff} disabled={!canSign || !signoffEvidence.trim()}>{ar ? "اعتماد الإغلاق محليًا" : "Sign off shift locally"}</Button></div>}
+        {closed && <Button variant="outline" onClick={startNextShift} disabled={!actorActive || !closedRecord?.signoff}>{ar ? "بدء وردية جديدة" : "Start next shift"}</Button>}
         {closeError && <p className="text-xs text-destructive">{closeError === "variance_reason_required" ? (ar ? "سبب فرق الجرد مطلوب." : "A variance explanation is required.") : closeError === "pending_movement" ? (ar ? "أضف أو امسح الحركة النقدية غير المسجلة قبل الإغلاق." : "Add or clear the unposted cash movement before closing.") : closeError === "cash_shortage" ? (ar ? "النقدية المتوقعة سالبة؛ راجع المرتجعات والتوريدات والمصروفات." : "Expected drawer cash is negative; review refunds, deposits and payouts.") : closeError === "calculation_out_of_range" ? (ar ? "تجاوزت إحدى المجاميع حدود الحساب الآمن؛ راجع مبالغ الحركات." : "A cash total exceeded safe calculation limits; review movement amounts.") : closeError === "invalid_payment_amount" || closeError === "invalid_cash_movement" || closeError === "invalid_opening_float" || closeError === "invalid_count" ? (ar ? "يوجد مبلغ غير صالح في الوردية؛ راجع القيم المدخلة." : "The shift contains an invalid amount; review entered values.") : ar ? "أكمل فتح الوردية والجرد والحركات النقدية أولًا." : "Complete shift opening, count and cash movements first."}</p>}
       </article>
     </section>
     <section className="panel space-y-3 p-5"><h2 className="font-semibold">{ar ? "سجل الحركات النقدية" : "Cash movement log"}</h2>{movements.length ? <div className="divide-y">{movements.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div><p className="font-medium">{item.direction === "drop" ? (ar ? "توريد للخزنة" : "Safe deposit") : item.direction === "refund" ? (ar ? "استرداد نقدي" : "Cash refund") : (ar ? "صرف نقدي" : "Cash payout")}</p><p className="text-xs text-muted-foreground">{item.note} · {item.id}</p></div><strong>{money(item.amountPiasters)}</strong></div>)}</div> : <p className="text-sm text-muted-foreground">{ar ? "لا توجد حركات مسجلة في هذه الوردية بعد." : "No movements have been recorded for this shift yet."}</p>}{notice && <p role="status" className="rounded-lg bg-muted p-3 text-sm">{notice}</p>}<p className="text-xs text-muted-foreground">{ar ? "ملاحظة التسليم:" : "Handover note:"} {handoverNote || (ar ? "لا توجد." : "None.")}</p></section>
-    <section className="panel space-y-3 p-5" data-testid="closed-shift-history"><h2 className="font-semibold">{ar ? "سجل الورديات المغلقة" : "Closed shift history"}</h2>{history.length === 0 && <p className="text-xs text-muted-foreground">{ar ? "لا توجد ورديات مغلقة في هذه الجلسة." : "No closed shifts in this session."}</p>}{history.map((record) => <article key={record.id} className="rounded-lg border p-3 text-xs space-y-1"><p className="break-all font-medium">{record.id}</p><p>{ar ? "فتح بواسطة" : "Opened by"}: {record.openedBy} · {record.openedAt}</p><p>{ar ? "إغلاق بواسطة" : "Closed by"}: {record.closedBy} · {record.closedAt}</p><p>{ar ? "المتوقع" : "Expected"}: {money(record.totals.expectedClosingCashPiasters)} · {ar ? "المعدود" : "Counted"}: {money(record.totals.countedClosingCashPiasters ?? 0)} · {ar ? "الفرق" : "Variance"}: {money(record.totals.variancePiasters ?? 0)}</p>{record.varianceReason && <p>{record.varianceReason}</p>}{record.handoverNote && <p>{record.handoverNote}</p>}</article>)}</section>
+    <section className="panel space-y-3 p-5" data-testid="closed-shift-history"><h2 className="font-semibold">{ar ? "سجل الورديات المغلقة" : "Closed shift history"}</h2>{history.length === 0 && <p className="text-xs text-muted-foreground">{ar ? "لا توجد ورديات مغلقة في هذه الجلسة." : "No closed shifts in this session."}</p>}{history.map((record) => <article key={record.id} className="rounded-lg border p-3 text-xs space-y-1"><p className="break-all font-medium">{record.id}</p><p>{ar ? "فتح بواسطة" : "Opened by"}: {record.openedBy} · {record.openedAt}</p><p>{ar ? "إغلاق بواسطة" : "Closed by"}: {record.closedBy} · {record.closedAt}</p><p>{ar ? "المتوقع" : "Expected"}: {money(record.totals.expectedClosingCashPiasters)} · {ar ? "المعدود" : "Counted"}: {money(record.totals.countedClosingCashPiasters ?? 0)} · {ar ? "الفرق" : "Variance"}: {money(record.totals.variancePiasters ?? 0)}</p>{record.varianceReason && <p>{record.varianceReason}</p>}{record.handoverNote && <p>{record.handoverNote}</p>}<p>{record.signoff ? (ar ? "اعتماد: " : "Signed off by: ") + record.signoff.actorId + " · " + record.signoff.at + " · " + record.signoff.evidence : (ar ? "بانتظار اعتماد مستقل" : "Awaiting independent sign-off")}</p></article>)}</section>
     <section className="grid gap-3 sm:grid-cols-3"><Info title={ar ? "نقدي" : "Cash"} body={ar ? "يدخل الدرج عند الاستلام، وتخصم الاستردادات النقدية." : "Adds to drawer on receipt; cash refunds reduce it."} /><Info title={ar ? "بطاقة POS" : "POS card"} body={ar ? "لا تدخل درج النقدية." : "Excluded from physical drawer cash."} /><Info title={ar ? "تحويل / محفظة" : "Transfer / wallet"} body={ar ? "لا تدخل الدرج؛ تبقى معلقة حتى التحقق." : "Never enters the drawer; pending until verified."} /></section>
     <p className="text-xs text-muted-foreground">{ar ? "وردية تجريبية فقط. الإغلاق الحقيقي يحتاج ربط كل حركة نقدية بالمستخدم والدرج والحساب وسجل تدقيق خادمي." : "Preview only. A real close must link each movement to the cashier, drawer, folio and server-side audit trail."}</p>
   </main>;
 }
-function Summary({ icon: Icon, label, value }: { icon: typeof Wallet; label: string; value: string }) {
-  return <article className="panel p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{label}</p><Icon className="size-4 text-muted-foreground" /></div><p className="mt-3 text-xl font-semibold tabular-nums">{value}</p></article>;
+function Summary({ icon: Icon, label, value, testId }: { icon: typeof Wallet; label: string; value: string; testId?: string }) {
+  return <article data-testid={testId} className="panel p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{label}</p><Icon className="size-4 text-muted-foreground" /></div><p className="mt-3 text-xl font-semibold tabular-nums">{value}</p></article>;
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block space-y-1.5 text-xs font-medium"><span>{label}</span>{children}</label>;
