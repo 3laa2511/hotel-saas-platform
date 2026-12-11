@@ -18,7 +18,7 @@ import { useWorkspace } from "@/providers/workspace-provider";
 import { dashboardQueryOptions } from "@/services/dashboard";
 import { DEFAULT_PROPERTY_ID } from "@/services/properties";
 import type { WorkspaceKind } from "@/types";
-import { PROPERTY_STAFF, STAFF_DEPARTMENTS, type StaffTaskStatus } from "@/fixtures/staff-work";
+import { STAFF_DEPARTMENTS, type StaffTaskStatus } from "@/fixtures/staff-work";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 
 export const Route = createFileRoute("/")({
@@ -43,9 +43,9 @@ function OverviewPage() {
 function EmployeeOverview() {
   const { locale } = usePreferences();
   const { propertyId, properties, setPropertyId } = useWorkspace();
-  const { activeEmployeeId, setActiveEmployeeId, tasks } = useStaffWorkPreview();
+  const { activeEmployeeId, setActiveEmployeeId, tasks, staff } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const staffAccounts = PROPERTY_STAFF.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
+  const staffAccounts = staff.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
   const employee = staffAccounts.find((item) => item.employeeId === activeEmployeeId);
   const employeeProperty = properties.find((item) => item.id === employee?.propertyId);
   useEffect(() => { if (employee && propertyId !== employee.propertyId) setPropertyId(employee.propertyId); }, [employee?.propertyId, propertyId, setPropertyId]);
@@ -200,9 +200,9 @@ function WorkspaceLanding({ workspace }: { workspace: WorkspaceKind }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{locale === "ar" ? "استكشف وحدات مساحة العمل" : "Explore workspace modules"}</p>
         {workspace === "property" && <Link to="/operations" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">{locale === "ar" ? "فتح مركز العمليات" : "Open operations"}</Link>}
-        <Link to="/administration" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">
+        {(workspace==="platform"||workspace==="company")&&<Link to="/administration" className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3 text-xs font-medium transition-colors hover:bg-accent">
           {locale === "ar" ? "فتح مركز الإدارة" : "Open administration"}
-        </Link>
+        </Link>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {content.cards.map((card, index) => {

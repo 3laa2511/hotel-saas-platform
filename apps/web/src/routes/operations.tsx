@@ -8,17 +8,17 @@ import { useWorkspace } from "@/providers/workspace-provider";
 export const Route = createFileRoute("/operations")({ component: PropertyOperationsPage });
 
 const destinations = [
-  { to: "/rooms", icon: BedDouble, ar: "الغرف والإقامة", en: "Rooms & accommodation", descriptionAr: "سجل الوحدات وحالات الإشغال والنظافة والصيانة والجرد الفعلي.", descriptionEn: "Physical unit register, occupancy, housekeeping, maintenance and verification." },
-  { to: "/reservations", icon: CalendarDays, ar: "الحجوزات", en: "Reservations", descriptionAr: "البحث عن الإتاحة وإنشاء مسودة الحجز ومراجعة الأسعار والنزلاء.", descriptionEn: "Search availability, prepare booking drafts and review rates and guests." },
-  { to: "/front-desk", icon: ClipboardCheck, ar: "الاستقبال", en: "Front desk", descriptionAr: "قوائم الوصول والنزلاء المقيمين والمغادرة من سجل الإقامة المشترك.", descriptionEn: "Arrival, in-house and departure queues from the shared stay register." },
-  { to: "/folios", icon: Wallet, ar: "حسابات النزلاء والتحصيل", en: "Guest folios & cashiering", descriptionAr: "مراجعة الحسابات والرسوم والمدفوعات والتحويلات وتسوية التحصيل.", descriptionEn: "Review folios, charges, payments, transfers and cashier settlement." },
-  { to: "/housekeeping-operations", icon: ConciergeBell, ar: "التدبير الفندقي", en: "Housekeeping", descriptionAr: "توزيع مهام التنظيف وقوائم التنفيذ والفحص وإعادة التنظيف.", descriptionEn: "Assign cleaning tasks, complete checklists, inspect and request re-cleaning." },
-  { to: "/maintenance", icon: Wrench, ar: "الصيانة", en: "Maintenance", descriptionAr: "بلاغات الأعطال وأوامر العمل والإسناد ومراجعة الإغلاق.", descriptionEn: "Defect reports, work orders, assignments and closure review." },
+  { to: "/rooms", module:"rooms", icon: BedDouble, ar: "الغرف والإقامة", en: "Rooms & accommodation", descriptionAr: "سجل الوحدات وحالات الإشغال والنظافة والصيانة والجرد الفعلي.", descriptionEn: "Physical unit register, occupancy, housekeeping, maintenance and verification." },
+  { to: "/reservations", module:"reservations", icon: CalendarDays, ar: "الحجوزات", en: "Reservations", descriptionAr: "البحث عن الإتاحة وإنشاء مسودة الحجز ومراجعة الأسعار والنزلاء.", descriptionEn: "Search availability, prepare booking drafts and review rates and guests." },
+  { to: "/front-desk", module:"frontDesk", icon: ClipboardCheck, ar: "الاستقبال", en: "Front desk", descriptionAr: "قوائم الوصول والنزلاء المقيمين والمغادرة من سجل الإقامة المشترك.", descriptionEn: "Arrival, in-house and departure queues from the shared stay register." },
+  { to: "/folios", module:"folios", icon: Wallet, ar: "حسابات النزلاء والتحصيل", en: "Guest folios & cashiering", descriptionAr: "مراجعة الحسابات والرسوم والمدفوعات والتحويلات وتسوية التحصيل.", descriptionEn: "Review folios, charges, payments, transfers and cashier settlement." },
+  { to: "/housekeeping-operations", module:"housekeeping", icon: ConciergeBell, ar: "التدبير الفندقي", en: "Housekeeping", descriptionAr: "توزيع مهام التنظيف وقوائم التنفيذ والفحص وإعادة التنظيف.", descriptionEn: "Assign cleaning tasks, complete checklists, inspect and request re-cleaning." },
+  { to: "/maintenance", module:"maintenance", icon: Wrench, ar: "الصيانة", en: "Maintenance", descriptionAr: "بلاغات الأعطال وأوامر العمل والإسناد ومراجعة الإغلاق.", descriptionEn: "Defect reports, work orders, assignments and closure review." },
 ] as const;
 
 function PropertyOperationsPage() {
   const { locale } = usePreferences();
-  const { workspace } = useWorkspace();
+  const { workspace,canAccess } = useWorkspace();
   const ar = locale === "ar";
 
   if (workspace !== "property") {
@@ -40,7 +40,7 @@ function PropertyOperationsPage() {
         subtitle={ar ? "افتح مساحة العمل المتخصصة لكل عملية. كل شاشة تستخدم سجلها المشترك وصلاحياتها بدل عرض أرقام أو سجلات توضيحية منفصلة." : "Open the dedicated workspace for each operation. Each screen uses its shared preview records and access rules instead of a separate illustrative dataset."}
       />
       <section className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {destinations.map(({ to, icon: Icon, ar: titleAr, en, descriptionAr, descriptionEn }) => (
+        {destinations.filter(item=>canAccess(item.module)).map(({ to, icon: Icon, ar: titleAr, en, descriptionAr, descriptionEn }) => (
           <Link
             key={to}
             to={to}

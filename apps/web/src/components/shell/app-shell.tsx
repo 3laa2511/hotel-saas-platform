@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
+import { PermissionDenied } from "@/components/states";
+import { getModuleByPath } from "@/config/navigation";
+import { useWorkspace } from "@/providers/workspace-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePreferences } from "@/providers/preferences-provider";
 
@@ -14,9 +17,12 @@ import { TopBar } from "./top-bar";
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale } = usePreferences();
+  const {canAccess}=useWorkspace();
   const [collapsed, setCollapsed] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isPublicEntry = pathname === "/access" || pathname === "/book";
+  const module=getModuleByPath(pathname);
+  const blocked=Boolean(module&&!canAccess(module.key));
 
   if (isPublicEntry) {
     return (
@@ -50,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 overflow-x-clip px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 outline-hidden sm:px-4 sm:pt-5 md:px-6 lg:pb-10 md:pt-6"
           >
-            {children}
+            {blocked?<div className="panel"><PermissionDenied/></div>:children}
           </main>
         </div>
       </div>
