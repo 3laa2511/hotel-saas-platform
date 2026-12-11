@@ -14,7 +14,7 @@ import { PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
 import type { ModuleKey } from "@/types";
 
 export const Route = createFileRoute("/ui-states")({
-  validateSearch: (search: Record<string,unknown>): { module?: string } => typeof search.module === "string" ? {module:search.module} : {},
+  validateSearch: (search: Record<string,unknown>): { module?: string } => typeof search["module"] === "string" ? {module:search["module"]} : {},
   head: () =>
     pageHead(
       "حالات الواجهة",
