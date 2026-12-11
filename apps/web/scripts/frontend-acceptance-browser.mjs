@@ -30,7 +30,7 @@ try{
  const form=page.locator("section").filter({has:page.getByRole("heading",{name:"Document metadata record",exact:true})});
  await form.getByLabel("Document title",{exact:true}).fill("E2E unified HR document");
  await form.getByRole("button",{name:"Register document",exact:true}).click();
- await page.getByText("E2E unified HR document",{exact:true}).waitFor();
+ await page.getByTestId("hr-document-record").filter({hasText:"E2E unified HR document"}).waitFor();
  await button("Global search").click();
  await page.getByRole("option",{name:/Documents & Records/}).click();
  await page.waitForURL(url=>url.searchParams.get("module")==="documents");
@@ -39,9 +39,9 @@ try{
  await nav("/people-access");
  await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).click();
  await page.getByRole("tab",{name:"Documents",exact:true}).click();
- await page.getByText("E2E unified HR document",{exact:true}).waitFor();
+ await page.getByTestId("hr-document-record").filter({hasText:"E2E unified HR document"}).waitFor();
  await identity.selectOption(options[1]);
- assert.equal(await page.getByText("E2E unified HR document",{exact:true}).count(),0);
+ assert.equal(await page.getByTestId("hr-document-record").filter({hasText:"E2E unified HR document"}).count(),0);
  await identity.selectOption(options[0]);
  await nav("/ui-states?module=documents");
  await row.waitFor();
