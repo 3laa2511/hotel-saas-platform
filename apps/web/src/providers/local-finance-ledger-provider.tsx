@@ -1,3 +1,4 @@
+import type {CollectionMapping} from "@/services/collection-gl-mapping";
 import type {RevenueMapping} from "@/services/revenue-gl-mapping";
 import type {SettlementMapping} from "@/services/settlement-gl-mapping";
 /* eslint-disable react-refresh/only-export-components */
@@ -11,7 +12,8 @@ function useFinanceState() {
  const [periods,setPeriods] = useState<LocalPeriod[]>([]);
  const [mappings,setMappings]=useState<SettlementMapping[]>([]);
  const [revenueMappings,setRevenueMappings]=useState<RevenueMapping[]>([]);
- return { accounts,setAccounts,entries,setEntries,periods,setPeriods,mappings,setMappings,revenueMappings,setRevenueMappings };
+ const [collectionMappings,setCollectionMappings]=useState<CollectionMapping[]>([]);
+ return { accounts,setAccounts,entries,setEntries,periods,setPeriods,mappings,setMappings,revenueMappings,setRevenueMappings,collectionMappings,setCollectionMappings };
 }
 const Context = createContext<ReturnType<typeof useFinanceState> | null>(null);
 function Scope({children}:{children:ReactNode}) {
