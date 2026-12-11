@@ -1,0 +1,31 @@
+import {it,expect} from "vitest";
+import {createRevenueMapping,approveRevenueMapping,generateRevenueDraft,revenueDraftStillValid,revenueSources,revenueSourceReference} from "@/services/revenue-gl-mapping";
+import type {ChartAccountPreview} from "@/services/accounting-ledger";
+import type {FinanceContext,LocalPeriod} from "@/services/local-finance-ledger";
+import type {FolioRecord} from "@/services/folios";
+const staff=["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
+const c:FinanceContext={propertyId:"P",currency:"SAR",role:"propertyManager",actorId:"A",staff,at:"2026-12-11T10:00:00Z"};
+const accounts:ChartAccountPreview[]=["AR","REV"].map(id=>({id,code:id,name:id,type:id==="REV"?"revenue":"asset",scope:"property",propertyId:"P",activeFrom:"2026-01-01",status:"active",postingAllowed:true}));
+const d={id:"M",category:"room" as const,receivableAccountId:"AR",revenueAccountId:"REV",effectiveFrom:"2026-12-01",reason:"Sample policy"};
+const f:FolioRecord={id:"F",propertyId:"P",currency:"SAR",reservationId:"R",guestName:"Sample",stayDates:"",payments:[],events:[],charges:[{id:"C",category:"room",description:{ar:"إقامة",en:"Room"},amountPiasters:1000},{id:"T",category:"taxes",description:{ar:"ضريبة",en:"Tax"},amountPiasters:150},{id:"D",category:"discount",description:{ar:"خصم",en:"Discount"},amountPiasters:-100}]};
+const periods:LocalPeriod[]=[{propertyId:"P",currency:"SAR",month:"2026-12",status:"open",events:[]}];
+it("limits eligible charges and independently approves typed mappings",()=>{
+ expect(revenueSources("P","SAR",[f,{...f,propertyId:"Q"}]).map(s=>s.charge.id)).toEqual(["C"]);
+ expect(createRevenueMapping(c,{accounts,revenueMappings:[]},{...d,revenueAccountId:"AR"})).toBeNull();
+ const m=createRevenueMapping(c,{accounts,revenueMappings:[]},d)!;
+ expect(approveRevenueMapping(c,{accounts,revenueMappings:[m]},"M","Self")).toBeNull();
+ expect(approveRevenueMapping({...c,actorId:"B"},{accounts,revenueMappings:[m]},"M","Review")?.status).toBe("approved");
+});
+it("generates one balanced source draft and revalidates it against current folio and period",()=>{
+ const m=createRevenueMapping(c,{accounts,revenueMappings:[]},d)!;
+ const approved=approveRevenueMapping({...c,actorId:"B"},{accounts,revenueMappings:[m]},"M","Review")!;
+ const input={accounts,revenueMappings:[approved],folios:[f],periods,entries:[]};
+ const ref=revenueSourceReference("F","C"),entry=generateRevenueDraft(c,input,ref,"2026-12-10","J")!;
+ expect(entry.status).toBe("draft");
+ expect(entry.lines.map(l=>[l.accountId,l.debitPiasters,l.creditPiasters])).toEqual([["AR",1000,0],["REV",0,1000]]);
+ expect(generateRevenueDraft(c,{...input,entries:[entry]},ref,"2026-12-10","J2")).toBeNull();
+ expect(generateRevenueDraft(c,{...input,periods:[]},ref,"2026-12-10","J")).toBeNull();
+ expect(generateRevenueDraft(c,input,revenueSourceReference("F","T"),"2026-12-10","J")).toBeNull();
+ expect(revenueDraftStillValid({...c,actorId:"B"},{...input,entries:[entry]},entry)).toBe(true);
+ expect(revenueDraftStillValid({...c,actorId:"B"},{...input,entries:[entry],folios:[]},entry)).toBe(false);
+});

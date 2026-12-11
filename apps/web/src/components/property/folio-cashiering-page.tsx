@@ -1,3 +1,4 @@
+import {RevenueGlPanel} from "@/components/property/revenue-gl-panel";
 import {SettlementGlPanel} from "@/components/property/settlement-gl-panel";
 import {BankReconciliationPanel} from "@/components/property/bank-reconciliation-panel";
 import { Link } from "@tanstack/react-router";
@@ -293,6 +294,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     <div id="finance-journal-section" className="min-w-0 scroll-mt-20"><AccountingJournalPreview key={propertyId + ":" + folio.currency} locale={locale} propertyId={propertyId} currency={folio.currency} {...(property?.timeZone ? { timeZone: property.timeZone } : {})} actorId={activeEmployeeId} enabled={canMutateFolio && !currencyMismatch && Boolean(currencyMetadata)} /></div>
     <BankReconciliationPanel key={propertyId}/>
     <SettlementGlPanel key={propertyId+":"+property?.currency}/>
+    <RevenueGlPanel key={propertyId+":"+property?.currency}/>
     <div id="receivables-section" className="min-w-0 scroll-mt-20"><AccountsReceivablePanel key={propertyId} propertyId={propertyId} currency={property?.currency ?? folio.currency} folios={folios} setFolios={setFolios} locale={locale} actorId={activeEmployeeId ?? ""} canMutate={canMutateFolio} /></div>
   </div>;
 }

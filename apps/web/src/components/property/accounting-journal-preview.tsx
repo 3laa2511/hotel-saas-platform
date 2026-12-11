@@ -1,3 +1,4 @@
+import {revenueDraftStillValid,revenueSourcePrefix} from "@/services/revenue-gl-mapping";
 import {settlementDraftStillValid,settlementSourcePrefix} from "@/services/settlement-gl-mapping";
 import {reconciliationReceipts} from "@/services/bank-reconciliation-preview";
 import {useFolioPreview} from "@/providers/folio-preview-provider";
@@ -33,7 +34,7 @@ export function AccountingJournalPreview(props: {
   const [sourceReference, setSourceReference] = useState("");
   const { previewRole } = useWorkspace();
   const { staff } = useStaffWorkPreview();
-  const { accounts, setAccounts, entries, setEntries, periods, setPeriods,mappings } = useLocalFinanceLedger();
+  const { accounts, setAccounts, entries, setEntries, periods, setPeriods,mappings,revenueMappings } = useLocalFinanceLedger();
   const {folios,statementRows}=useFolioPreview();
   const {state:arState}=useAccountsReceivablePreview();
   const [periodMonth,setPeriodMonth] = useState(() => getPropertyLocalDate(new Date(), props.timeZone).slice(0,7));
@@ -88,7 +89,7 @@ export function AccountingJournalPreview(props: {
 
   const createDraft = () => {
     if (!authorized) return;
-    if(sourceReference.trim().toLowerCase().startsWith(settlementSourcePrefix)){setMessage(ar?"مرجع التسوية محجوز للربط المعتمد.":"Settlement references are reserved for approved mapping.");setMessageIsError(true);return;}
+    if([settlementSourcePrefix,revenueSourcePrefix].some(prefix=>sourceReference.trim().toLowerCase().startsWith(prefix))){setMessage(ar?"مرجع المصدر محجوز للربط المعتمد.":"Operational source references are reserved for approved mapping.");setMessageIsError(true);return;}
     setMessage("");
     setMessageIsError(false);
     if (parsedLines.some((item) => item.debit === null || item.credit === null)) {
@@ -163,6 +164,7 @@ export function AccountingJournalPreview(props: {
 
   const postDraft = (entry: JournalEntry) => {
     if(!settlementDraftStillValid(context(),{accounts,mappings,entries,periods,rows:statementRows,receipts:reconciliationReceipts(props.propertyId,props.currency,folios,arState)},entry)){setMessage(ar?"تغير مصدر التسوية أو الربط؛ لا يمكن الترحيل.":"Settlement source or mapping is no longer valid; posting blocked.");setMessageIsError(true);return;}
+    if(!revenueDraftStillValid(context(),{accounts,revenueMappings,entries,periods,folios},entry)){setMessage(ar?"تغير مصدر الإيراد أو الربط؛ لا يمكن الترحيل.":"Revenue source or mapping is no longer valid; posting blocked.");setMessageIsError(true);return;}
     const result = postControlledJournal({ ...context(), entry, entries, accounts, periods });
     if (!result) {
       setMessage(ar ? "يلزم فترة مفتوحة وحسابات صالحة ومراجع مستقل نشط." : "An open period, valid accounts and a distinct active reviewer are required.");
