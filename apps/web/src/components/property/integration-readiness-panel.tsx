@@ -47,7 +47,7 @@ export function IntegrationReadinessPanel(props: { locale: "ar" | "en"; property
     setProviderName(""); setEndpointUrl(""); setOwner("");
     setNotice(ar ? "تم حفظ مسودة تكامل محلية فقط؛ لم يتم الاتصال بالموفر." : "Local integration draft saved only; no provider connection was made.");
   };
-  return <section className="space-y-4 rounded-xl border bg-card p-4">
+  return <section data-testid="integration-workspace" className="space-y-4 rounded-xl border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><PlugZap className="size-4"/>{ar ? "جاهزية التكاملات والذكاء الاصطناعي" : "Integrations & AI readiness"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "سجل موفرين ومسودات إعداد آمنة دون تخزين أسرار أو ادعاء اتصال." : "Provider registry and safe setup drafts without storing secrets or claiming connectivity."}</p></div><Badge variant="outline">{ar ? "غير متصل" : "Not connected"}</Badge></div>
     <p className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"><ShieldAlert className="size-4 shrink-0"/>{ar ? "لا تدخل مفاتيح API أو كلمات مرور هنا. لا يوجد اختبار اتصال أو webhook أو إرسال فعلي. يجب حفظ الأسرار في خزنة الخادم وتطبيق التحقق والتوقيع والصلاحيات قبل التفعيل." : "Do not enter API keys or passwords here. No connection test, webhook or outbound action exists. Secrets must live in a server-side vault with verification, signing and authorization before activation."}</p>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
