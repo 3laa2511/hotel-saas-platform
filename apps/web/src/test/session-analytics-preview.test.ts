@@ -1,0 +1,6 @@
+import {describe,it,expect} from "vitest";
+import {buildSessionAnalytics} from "@/services/session-analytics-preview";
+import {sampleFolioRecords} from "@/fixtures/folio-simulation";
+import {createReceivablesPreview} from "@/services/accounts-receivable-preview";
+import {createStayOperationsFixture} from "@/fixtures/stay-operations";
+describe("local analytics",()=>{it("isolates folio property and currency and does not expose guest identifiers",()=>{const p="demo-pilot-property",folio=sampleFolioRecords[0]!;const report=buildSessionAnalytics({propertyId:p,reservations:createStayOperationsFixture().reservations,folios:[folio,{...folio,id:"OTHER",propertyId:"X"},{...folio,id:"USD",currency:"USD"}],receivables:createReceivablesPreview(p),unitCount:8});expect(report.currencies.map(row=>[row.currency,row.folioCount])).toEqual([["EGP",1],["USD",1]]);expect(report.currencies[0]?.collectedPiasters).toBe(500000);expect(JSON.stringify(report)).not.toContain(folio.guestName);expect(report.unitCount).toBe(8);});it("flags duplicated folios and unsafe sums rather than claiming a valid total",()=>{const p="demo-pilot-property",folio=sampleFolioRecords[0]!;const report=buildSessionAnalytics({propertyId:p,reservations:[],folios:[folio,folio],receivables:createReceivablesPreview(p),unitCount:null});expect(report.currencies[0]?.valid).toBe(false);});});

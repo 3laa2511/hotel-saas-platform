@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { SessionAnalyticsWorkspace } from "@/components/modules/session-analytics-workspace";
 import { DirectBookingWorkspace } from "@/components/modules/direct-booking-workspace";
 import { GuestServicesPage } from "@/routes/guest-services";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -50,6 +51,7 @@ function UiStatesPage() {
   if (moduleKey === "foodBeverage") return <FoodBeverageWorkspace />;
   if (moduleKey === "groupBookings") return <GroupSalesWorkspace />;
   if (moduleKey === "directBooking") return <DirectBookingWorkspace />;
+  if (moduleKey === "analytics" || moduleKey === "ownerReports") return <SessionAnalyticsWorkspace mode={moduleKey}/>;
   if (moduleKey === "guestPortal") return workspace==="guest"&&canAccess("guestPortal")?<GuestServicesPage/>:<div className="panel"><PermissionDenied/></div>;
   if (moduleKey) return <PlannedModuleBlueprintView moduleKey={moduleKey} />;
 
