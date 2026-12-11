@@ -24,3 +24,17 @@ it("projects only eligible existing receipts without changing payment state",()=
  expect(reconciliationReceipts("P","SAR",[f,{...f,propertyId:"Q"}],createReceivablesPreview("P"))).toEqual([p]);
  expect(f.payments[1]?.status).toBe("pending_verification");
 });
+
+it("matches a POS batch with explicit fees and prevents double allocation",()=>{
+ const p2={...p,key:"ar:I:P2",reference:"pos-2",amountMinor:500};
+ const batch={...d,id:"BATCH",reference:"SETTLE-1",amountMinor:1500,batchReferences:["pos-1","pos-2"],feeMinor:30,netMinor:1470};
+ expect(addStatementRow([],c,{...batch,netMinor:1460})).toBeNull();
+ expect(addStatementRow([],c,{...batch,batchReferences:["pos-1","POS-1"]})).toBeNull();
+ const rows=addStatementRow(addStatementRow([],c,d)!,c,batch)!;
+ const proposed=changeReconciliation(rows,c,"BATCH","propose","Sample batch",[p,p2])!;
+ expect(changeReconciliation(proposed,c,"S","propose","Duplicate allocation",[p,p2])).toBeNull();
+ expect(changeReconciliation(proposed,{...c,actor:"B"},"BATCH","approve","Changed receipts",[{...p,amountMinor:900},{...p2,amountMinor:600}])).toBeNull();
+ const matched=changeReconciliation(proposed,{...c,actor:"B"},"BATCH","approve","Independent review",[p,p2])!;
+ expect(isCurrentReconciliation(matched.find(x=>x.id==="BATCH")!,[p,p2])).toBe(true);
+ expect(isCurrentReconciliation(matched.find(x=>x.id==="BATCH")!,[p])).toBe(false);
+});
