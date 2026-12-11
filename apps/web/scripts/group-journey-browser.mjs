@@ -88,6 +88,7 @@ try {
     await page.getByLabel("Plan name",{exact:true}).fill("E2E separate draft");
     await page.getByLabel("Base nightly rate (EGP)",{exact:true}).fill("750");
     await click(button(page,"Save local draft"));
+    await click(button(page,"Request approval"));
     await click(page.getByRole("button",{name:/E2E Deluxe Twin/}));
     assert.equal(await page.getByLabel("Base nightly rate (EGP)",{exact:true}).inputValue(),"500.00");
     assert.equal(await button(page,"Save local draft").isEnabled(),false);
@@ -531,6 +532,17 @@ try {
     await role("Property General Manager");
     if(new URL(page.url()).pathname!=="/inventory") await nav("/inventory");
     assert.equal(Number((await local.innerText()).replace(/,/g,"")),original+5);
+    await nav("/reservations");
+  });
+  await check("local approval inbox preserves source state across catalogue navigation",async()=>{
+    await click(page.locator('a[href="/ui-states?module=approvals"]:visible').first());
+    await page.waitForURL(url=>url.pathname==="/ui-states"&&url.searchParams.get("module")==="approvals");
+    const inbox=page.getByTestId("approval-inbox-preview");
+    const pending=inbox.getByTestId("approval-inbox-row").filter({hasText:"E2E separate draft"});
+    await visible(pending);
+    await click(pending.getByRole("link",{name:"Open source register",exact:true}));
+    await page.waitForURL(url=>url.pathname==="/revenue-management");
+    await visible(page.getByRole("button",{name:/E2E separate draft.*Pending approval/}));
     await nav("/reservations");
   });
   await check("mobile Arabic RTL review and desktop English LTR", async () => {
