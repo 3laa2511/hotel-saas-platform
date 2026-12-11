@@ -1,0 +1,34 @@
+import {it,expect} from "vitest";
+import {createSettlementMapping,approveSettlementMapping,generateSettlementDraft,settlementDraftStillValid} from "@/services/settlement-gl-mapping";
+import {addStatementRow,changeReconciliation,type ReconciliationReceipt} from "@/services/bank-reconciliation-preview";
+import type {ChartAccountPreview} from "@/services/accounting-ledger";
+import type {FinanceContext,LocalPeriod} from "@/services/local-finance-ledger";
+const staff=["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
+const c:FinanceContext={propertyId:"P",currency:"SAR",role:"propertyManager",actorId:"A",staff,at:"2026-12-11T10:00:00Z"};
+const accounts:ChartAccountPreview[]=["BANK","CLEAR","FEE"].map(id=>({id,code:id,name:id,type:id==="FEE"?"expense":"asset",scope:"property",propertyId:"P",activeFrom:"2026-01-01",status:"active",postingAllowed:true}));
+const d={id:"M",method:"card_pos" as const,bankAccountId:"BANK",clearingAccountId:"CLEAR",feeAccountId:"FEE",effectiveFrom:"2026-12-01",reason:"Sample mapping"};
+const context={...c,actor:"A",allowed:true,activeStaffIds:["A","B"]};
+const receipts:ReconciliationReceipt[]=[{key:"folio:F:P",method:"card_pos",reference:"POS1",amountMinor:1000}];
+const row=addStatementRow([],context,{id:"S",method:"card_pos",reference:"BATCH",date:"2026-12-10",amountMinor:1000,batchReferences:["POS1"],feeMinor:20,netMinor:980})!;
+const proposed=changeReconciliation(row,context,"S","propose","Review",receipts)!;
+const rows=changeReconciliation(proposed,{...context,actor:"B"},"S","approve","Approve",receipts)!;
+const periods:LocalPeriod[]=[{propertyId:"P",currency:"SAR",month:"2026-12",status:"open",events:[]}];
+it("requires distinct, active scoped accounts and independent mapping approval",()=>{
+ expect(createSettlementMapping(c,{accounts,mappings:[]},{...d,bankAccountId:"CLEAR"})).toBeNull();
+ expect(createSettlementMapping(c,{accounts,mappings:[]},{...d,feeAccountId:"BANK"})).toBeNull();
+ const m=createSettlementMapping(c,{accounts,mappings:[]},d)!;
+ expect(approveSettlementMapping(c,{accounts,mappings:[m]},"M","Self")).toBeNull();
+ expect(approveSettlementMapping({...c,actorId:"B"},{accounts,mappings:[m]},"M","Approved")?.status).toBe("approved");
+});
+it("generates one balanced settlement draft and detects stale sources before posting",()=>{
+ const m=createSettlementMapping(c,{accounts,mappings:[]},d)!;
+ const approved=approveSettlementMapping({...c,actorId:"B"},{accounts,mappings:[m]},"M","Approved")!;
+ const input={accounts,mappings:[approved],rows,receipts,periods,entries:[]};
+ const entry=generateSettlementDraft(c,input,"S","J")!;
+ expect(entry.status).toBe("draft");
+ expect(entry.lines.map(l=>[l.accountId,l.debitPiasters,l.creditPiasters])).toEqual([["BANK",980,0],["FEE",20,0],["CLEAR",0,1000]]);
+ expect(generateSettlementDraft(c,{...input,entries:[entry]},"S","J2")).toBeNull();
+ expect(generateSettlementDraft(c,{...input,periods:[]},"S","J")).toBeNull();
+ expect(settlementDraftStillValid({...c,actorId:"B"},{...input,entries:[entry]},entry)).toBe(true);
+ expect(settlementDraftStillValid({...c,actorId:"B"},{...input,entries:[entry],receipts:[]},entry)).toBe(false);
+});

@@ -1,3 +1,4 @@
+import {SettlementGlPanel} from "@/components/property/settlement-gl-panel";
 import {BankReconciliationPanel} from "@/components/property/bank-reconciliation-panel";
 import { Link } from "@tanstack/react-router";
 import { recordControlledFolioPayment, reviewControlledFolioPayment, isActivePaymentActor, canReviewFolioPayment, type PaymentControlFailure } from "@/services/folio-payment-controls";
@@ -291,6 +292,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     <div className="rounded-xl border border-dashed p-4 text-xs leading-6 text-muted-foreground"><div className="flex items-start gap-2"><CircleAlert className="mt-0.5 size-4 shrink-0" /><p>{ar ? "الرصيد صفر لا يعني تلقائيًا أن الحساب مغلق أو أن الدفع تمت تسويته. الدفعات المعلقة لا تخفض الرصيد المحصل، والاسترداد لا يمحو سجل الدفع. تقسيم فاتورة واحدة بين عدة نزلاء ما زال اختياريًا وغير محسوم. لا توجد بوابة دفع عن بُعد." : "Zero balance does not automatically mean the folio is closed or payment reconciled. Pending payments do not count as collected, and refunds preserve the original payment row. Splitting one folio among multiple guests remains optional and undecided. No remote payment gateway is active."}</p></div></div>
     <div id="finance-journal-section" className="min-w-0 scroll-mt-20"><AccountingJournalPreview key={propertyId + ":" + folio.currency} locale={locale} propertyId={propertyId} currency={folio.currency} {...(property?.timeZone ? { timeZone: property.timeZone } : {})} actorId={activeEmployeeId} enabled={canMutateFolio && !currencyMismatch && Boolean(currencyMetadata)} /></div>
     <BankReconciliationPanel key={propertyId}/>
+    <SettlementGlPanel key={propertyId+":"+property?.currency}/>
     <div id="receivables-section" className="min-w-0 scroll-mt-20"><AccountsReceivablePanel key={propertyId} propertyId={propertyId} currency={property?.currency ?? folio.currency} folios={folios} setFolios={setFolios} locale={locale} actorId={activeEmployeeId ?? ""} canMutate={canMutateFolio} /></div>
   </div>;
 }

@@ -1,3 +1,7 @@
+import {settlementDraftStillValid,settlementSourcePrefix} from "@/services/settlement-gl-mapping";
+import {reconciliationReceipts} from "@/services/bank-reconciliation-preview";
+import {useFolioPreview} from "@/providers/folio-preview-provider";
+import {useAccountsReceivablePreview} from "@/providers/accounts-receivable-preview-provider";
 import { useLocalFinanceLedger } from "@/providers/local-finance-ledger-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -29,7 +33,9 @@ export function AccountingJournalPreview(props: {
   const [sourceReference, setSourceReference] = useState("");
   const { previewRole } = useWorkspace();
   const { staff } = useStaffWorkPreview();
-  const { accounts, setAccounts, entries, setEntries, periods, setPeriods } = useLocalFinanceLedger();
+  const { accounts, setAccounts, entries, setEntries, periods, setPeriods,mappings } = useLocalFinanceLedger();
+  const {folios,statementRows}=useFolioPreview();
+  const {state:arState}=useAccountsReceivablePreview();
   const [periodMonth,setPeriodMonth] = useState(() => getPropertyLocalDate(new Date(), props.timeZone).slice(0,7));
   const [periodReason,setPeriodReason] = useState("");
   const context = () => ({ propertyId: props.propertyId, currency: props.currency, role: previewRole, actorId: props.actorId, staff, at: new Date().toISOString() });
@@ -82,6 +88,7 @@ export function AccountingJournalPreview(props: {
 
   const createDraft = () => {
     if (!authorized) return;
+    if(sourceReference.trim().toLowerCase().startsWith(settlementSourcePrefix)){setMessage(ar?"مرجع التسوية محجوز للربط المعتمد.":"Settlement references are reserved for approved mapping.");setMessageIsError(true);return;}
     setMessage("");
     setMessageIsError(false);
     if (parsedLines.some((item) => item.debit === null || item.credit === null)) {
@@ -155,6 +162,7 @@ export function AccountingJournalPreview(props: {
   };
 
   const postDraft = (entry: JournalEntry) => {
+    if(!settlementDraftStillValid(context(),{accounts,mappings,entries,periods,rows:statementRows,receipts:reconciliationReceipts(props.propertyId,props.currency,folios,arState)},entry)){setMessage(ar?"تغير مصدر التسوية أو الربط؛ لا يمكن الترحيل.":"Settlement source or mapping is no longer valid; posting blocked.");setMessageIsError(true);return;}
     const result = postControlledJournal({ ...context(), entry, entries, accounts, periods });
     if (!result) {
       setMessage(ar ? "يلزم فترة مفتوحة وحسابات صالحة ومراجع مستقل نشط." : "An open period, valid accounts and a distinct active reviewer are required.");

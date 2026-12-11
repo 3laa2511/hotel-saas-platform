@@ -1,3 +1,4 @@
+import type {SettlementMapping} from "@/services/settlement-gl-mapping";
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -7,7 +8,8 @@ function useFinanceState() {
  const [accounts,setAccounts] = useState<ChartAccountPreview[]>([]);
  const [entries,setEntries] = useState<JournalEntry[]>([]);
  const [periods,setPeriods] = useState<LocalPeriod[]>([]);
- return { accounts,setAccounts,entries,setEntries,periods,setPeriods };
+ const [mappings,setMappings]=useState<SettlementMapping[]>([]);
+ return { accounts,setAccounts,entries,setEntries,periods,setPeriods,mappings,setMappings };
 }
 const Context = createContext<ReturnType<typeof useFinanceState> | null>(null);
 function Scope({children}:{children:ReactNode}) {
