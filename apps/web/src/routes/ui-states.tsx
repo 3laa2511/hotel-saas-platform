@@ -8,11 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { DirectBookingWorkspace } from "@/components/modules/direct-booking-workspace";
+import { GuestServicesPage } from "@/routes/guest-services";
+import { useWorkspace } from "@/providers/workspace-provider";
 import { GroupSalesWorkspace } from "@/components/modules/group-sales-workspace";
 import { FoodBeverageWorkspace } from "@/components/modules/food-beverage-workspace";
 import { ApprovalInboxPreview } from "@/components/modules/approval-inbox-preview";
 import { PlannedModuleBlueprintView } from "@/components/modules/planned-module-blueprint-view";
-import { PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
+import { CATALOGUE_MODULE_KEYS } from "@/config/module-blueprints";
 import type { ModuleKey } from "@/types";
 
 export const Route = createFileRoute("/ui-states")({
@@ -38,13 +41,16 @@ function Example({ title, children }: { title: string; children: ReactNode }) {
 /** Developer reference: every shared state component in one place. Not part of the product navigation. */
 function UiStatesPage() {
   const { t } = usePreferences();
+  const {canAccess,workspace}=useWorkspace();
   const routeSearch = useRouterState({ select: (state) => state.location.search as Record<string, unknown> });
   const requestedModule = routeSearch["module"];
-  const moduleKey = typeof requestedModule === "string" && PLANNED_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
+  const moduleKey = typeof requestedModule === "string" && CATALOGUE_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
   const copy = t.uiStates;
   if (moduleKey === "approvals") return <ApprovalInboxPreview />;
   if (moduleKey === "foodBeverage") return <FoodBeverageWorkspace />;
   if (moduleKey === "groupBookings") return <GroupSalesWorkspace />;
+  if (moduleKey === "directBooking") return <DirectBookingWorkspace />;
+  if (moduleKey === "guestPortal") return workspace==="guest"&&canAccess("guestPortal")?<GuestServicesPage/>:<div className="panel"><PermissionDenied/></div>;
   if (moduleKey) return <PlannedModuleBlueprintView moduleKey={moduleKey} />;
 
   return (

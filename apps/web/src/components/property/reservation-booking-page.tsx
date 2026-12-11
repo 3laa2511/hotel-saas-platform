@@ -37,7 +37,7 @@ const labelClass = "block text-xs font-medium text-muted-foreground";
 
 export function ReservationBookingPage() {
   const { locale } = usePreferences();
-  const { canAccess, property, propertyId } = useWorkspace();
+  const { canAccess, property, propertyId, workspace } = useWorkspace();
   const { profiles } = useGuestDirectoryPreview();
   const propertyGuestProfiles = profiles.filter((profile) => profile.propertyId === propertyId);
   const { ratePlans } = useRatePlanPreview();
@@ -205,7 +205,7 @@ export function ReservationBookingPage() {
     setReviewedDraftFingerprint(draftReviewFingerprint);
   };
 
-  if (!canAccess("reservations")) return <div className="panel"><PermissionDenied /></div>;
+  if (!canAccess("reservations") || workspace==="guest") return <div className="panel"><PermissionDenied /></div>;
 
   return (
     <div className="space-y-5">

@@ -94,7 +94,7 @@ export function MobileNav() {
               );
               return (
                 <li key={module.key}>
-                  {module.status === "planned" ? (
+                  {module.catalogue ? (
                     <Link to="/ui-states" search={{module:module.key}} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>
                   ) : module.to ? (
                     <Link to={module.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>

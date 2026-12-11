@@ -1,4 +1,5 @@
 import type { ModuleKey } from "@/types";
+import { MODULES } from "@/config/navigation";
 
 export interface ModuleBlueprint {
   key: ModuleKey;
@@ -168,7 +169,8 @@ export const MODULE_BLUEPRINTS: Partial<Record<ModuleKey, ModuleBlueprint>> = {
   },
 };
 
-export const PLANNED_MODULE_KEYS = (Object.keys(MODULE_BLUEPRINTS) as ModuleKey[]).filter((key) => key !== "scheduling" && key !== "attendance" && key !== "inventory" && key !== "procurement");
+export const CATALOGUE_MODULE_KEYS = MODULES.filter(module=>module.catalogue).map(module=>module.key);
+export const PLANNED_MODULE_KEYS = MODULES.filter(module=>module.status==="planned").map(module=>module.key);
 
 /** Explicit navigation relationships between modules; these are not permission grants. */
 export const MODULE_RELATIONSHIPS: Partial<Record<ModuleKey, ModuleKey[]>> = {
