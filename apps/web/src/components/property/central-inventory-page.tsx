@@ -1,3 +1,4 @@
+import { useInventoryPortfolioPreview } from "@/providers/inventory-portfolio-preview-provider";
 import { useState, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowLeftRight, Boxes, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -6,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePreferences } from "@/providers/preferences-provider";
 import {
-  createInventoryPreview,
-  createInventoryPortfolioState,
   createInventoryPortfolioTransfer,
   createInventoryPortfolioReturnTransfer,
   reviewInventoryPortfolioTransfer,
@@ -38,7 +37,7 @@ export function CentralInventoryPage({
   const { locale } = usePreferences();
   const ar = locale === "ar";
   const canApproveTransfer = canApproveInventoryPortfolioTransfer(actorRole);
-  const [portfolio, setPortfolio] = useState<InventoryPortfolioState>(() => buildPortfolio(properties));
+  const { portfolio, setPortfolio } = useInventoryPortfolioPreview();
   const [sourceNodeId, setSourceNodeId] = useState(CENTRAL_NODE_ID);
   const [destinationNodeId, setDestinationNodeId] = useState(properties[0]?.id ?? "");
   const [itemSku, setItemSku] = useState("LIN-001");
@@ -281,18 +280,6 @@ export function CentralInventoryPage({
   );
 }
 
-function buildPortfolio(properties: Property[]): InventoryPortfolioState {
-  const central = createInventoryPreview("CENTRAL-WAREHOUSE");
-  const nodes: InventoryNetworkNode[] = [
-    { id: CENTRAL_NODE_ID, type: "central_warehouse", inventory: central },
-    ...properties.map((property) => ({
-      id: property.id,
-      type: "property_warehouse" as const,
-      inventory: createInventoryPreview(property.id),
-    })),
-  ];
-  return createInventoryPortfolioState("PREVIEW-COMPANY", nodes);
-}
 
 function Metric({ icon: Icon, label, value }: { icon: typeof Warehouse; label: string; value: number }) {
   return <article className="panel p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">{label}</p><Icon className="size-4" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value.toLocaleString()}</p></article>;

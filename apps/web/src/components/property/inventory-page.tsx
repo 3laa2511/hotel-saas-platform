@@ -1,3 +1,4 @@
+import { useInventoryPortfolioPreview } from "@/providers/inventory-portfolio-preview-provider";
 import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Package, ShieldCheck, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -10,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { createInventoryItem, createInventorySubStore, createInventoryPreview, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, type InventoryPreviewState } from "@/services/inventory-preview";
+import { createInventoryItem, createInventorySubStore, createInventoryPreview, replacePropertyInventory, inspectQuarantinedStock, availableQuantity, postInventoryMovement, createDepartmentIssueRequest, reviewDepartmentIssueRequest, fulfillDepartmentIssueRequest, createInventoryTransfer, reviewInventoryTransfer, dispatchInventoryTransfer, receiveInventoryTransfer, submitInventoryStockCount, reviewInventoryStockCount, postApprovedInventoryStockCountAdjustment, type InventoryPreviewState } from "@/services/inventory-preview";
 
 const MANAGER_ROLES = ["platformSuperAdmin", "companyOwner", "headOfficeAdmin", "operationsDirector", "propertyManager", "inventoryManager"];
 
@@ -19,8 +20,10 @@ export function InventoryPage() {
   const { workspace, previewRole, canAccess, propertyId, properties } = useWorkspace();
   const { staff, activeEmployeeId } = useStaffWorkPreview();
   const ar = locale === "ar";
-  const [stored, setStored] = useState<{ propertyId: string; state: InventoryPreviewState }>(() => ({ propertyId, state: createInventoryPreview(propertyId) }));
-  const state = stored.propertyId === propertyId ? stored.state : createInventoryPreview(propertyId);
+  const { portfolio, setPortfolio } = useInventoryPortfolioPreview();
+  const scopedInventory = portfolio.nodes.find((node) => node.id === propertyId && node.type === "property_warehouse")?.inventory;
+  const state = scopedInventory ?? createInventoryPreview(propertyId);
+  const setPropertyInventory = (next: InventoryPreviewState) => setPortfolio((current) => replacePropertyInventory(current, propertyId, next) ?? current);
   const [movementType, setMovementType] = useState<"receipt" | "issue" | "return">("receipt");
   const [itemId, setItemId] = useState("ITM-HSK-002");
   const [unitCode, setUnitCode] = useState("litre");
@@ -109,6 +112,7 @@ export function InventoryPage() {
 
   if (!allowed) return <div className="panel p-6"><PermissionDenied /></div>;
   if (workspace !== "property") return <CentralInventoryPage properties={properties} actorEmployeeId={portfolioActor?.employeeId} actorRole={previewRole} />;
+  if (!scopedInventory) return <div className="panel p-6 text-sm">{ar ? "لا يوجد مخزون مرتبط بالعقار الحالي." : "No inventory linked to the current property."}</div>;
 
   const submitMovement = () => {
     if (!manager || !actor) {
@@ -141,7 +145,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الحركة." : "Unable to post movement."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setReason("");
     setQuantity("1");
     setNotice(ar ? "تم تسجيل الحركة في المعاينة المحلية فقط." : "Movement recorded in local preview only.");
@@ -174,7 +178,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء الصنف." : "Unable to create item."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setItemId(result.item.id);
     setUnitCode(result.item.baseUnit);
     setNewSku("");
@@ -206,7 +210,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء موقع التخزين." : "Unable to create storage location."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setNewLocationAr("");
     setNewLocationEn("");
     setNotice(ar ? "تمت إضافة المخزن الفرعي إلى المعاينة المحلية." : "Sub-store added to the local preview.");
@@ -241,7 +245,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء الطلب." : "Unable to create request."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setRequestQuantity("1");
     setRequestPurpose("");
     setNotice(ar ? "تم إنشاء طلب الصرف وهو في انتظار مراجعة مدير المخزون. لم يتغير الرصيد." : "Issue request created and awaiting inventory-manager review. Stock balances are unchanged.");
@@ -267,7 +271,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة الطلب." : "Unable to review request."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setNotice(ar ? (decision === "approve" ? "تمت الموافقة؛ الصرف الفعلي لم يحدث بعد." : "تم رفض طلب الصرف.") : (decision === "approve" ? "Request approved; no stock has been issued yet." : "Issue request rejected."));
   };
 
@@ -291,7 +295,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تنفيذ الصرف." : "Unable to fulfill request."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setNotice(ar ? `تم صرف الطلب ${requestId} وتسجيل الحركة ${result.request.movementId} باسم أمين المخزن.` : `Request ${requestId} fulfilled; movement ${result.request.movementId} recorded under the issuing employee.`);
   };
 
@@ -323,7 +327,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إنشاء طلب التحويل." : "Unable to create transfer request."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setTransferQuantity("1");
     setTransferPurpose("");
     setNotice(ar ? "تم إنشاء طلب التحويل دون تغيير الأرصدة. ينتظر اعتماد مدير المخزون." : "Transfer request created without changing balances. Awaiting inventory-manager approval.");
@@ -348,7 +352,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة التحويل." : "Unable to review transfer."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setTransferReviewNotes((current) => { const next = { ...current }; delete next[transferId]; return next; });
     setNotice(ar ? (decision === "approve" ? "تم اعتماد التحويل؛ لم يتم خصم المخزون بعد." : "تم رفض التحويل مع حفظ السبب.") : (decision === "approve" ? "Transfer approved; stock has not been dispatched yet." : "Transfer rejected with the reason recorded."));
   };
@@ -382,7 +386,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر إرسال التحويل." : "Unable to dispatch transfer."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setReceiveTransferId(result.transfer.id);
     setReceiveAccepted("0");
     setReceiveDamaged("0");
@@ -420,7 +424,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الاستلام." : "Unable to record receipt."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setReceiveAccepted("0");
     setReceiveDamaged("0");
     setReceiveMissing("0");
@@ -452,7 +456,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل الجرد." : "Unable to submit stock count."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setCountReason("");
     setRecountOfCountId(undefined);
     setNotice(ar ? "تم حفظ قراءة الجرد كلقطة مستقلة. الرصيد لم يتغير، وبانتظار المراجعة." : "Count snapshot submitted. Stock remains unchanged pending review.");
@@ -480,7 +484,7 @@ export function InventoryPage() {
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذرت مراجعة الجرد." : "Unable to review count."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setNotice(decision === "approve"
       ? (ar ? "تم اعتماد نتيجة الجرد. أي فرق غير صفري ينتظر تنفيذ تسوية مستقلة." : "Count result approved. Any non-zero variance remains pending a separate adjustment posting.")
       : (ar ? "تم رفض قراءة الجرد دون تغيير الرصيد. يلزم إعادة العد والتحقيق." : "Count rejected without changing stock. Recount and investigation are required."));
@@ -507,11 +511,11 @@ export function InventoryPage() {
         insufficient_stock: { ar: "التسوية ستؤدي إلى رصيد متاح سالب؛ يلزم التحقيق أولًا.", en: "Adjustment would make available stock negative; investigate first." },
         stale_snapshot: { ar: "تغير الرصيد بعد الجرد؛ أُغلقت القراءة القديمة كمتقادمة. ابدأ إعادة عد جديدة قبل أي تسوية.", en: "Stock changed after the count. The old count is now stale; submit a fresh recount before posting any adjustment." },
       };
-      if (result.error === "stale_snapshot" && result.state) setStored({ propertyId, state: result.state });
+      if (result.error === "stale_snapshot" && result.state) setPropertyInventory(result.state);
       setNotice(messages[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تنفيذ التسوية." : "Unable to post adjustment."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setNotice(ar ? "تم تنفيذ تسوية الجرد بحركة مخزنية مرتبطة، مع تسجيل منفذ التسوية." : "Stock count adjustment posted as a linked inventory movement with a separate posting actor.");
   };
 
@@ -545,7 +549,7 @@ export function InventoryPage() {
       setNotice(errors[result.error]?.[ar ? "ar" : "en"] ?? (ar ? "تعذر تسجيل نتيجة الفحص." : "Unable to record inspection result."));
       return;
     }
-    setStored({ propertyId, state: result.state });
+    setPropertyInventory(result.state);
     setInspectionReason("");
     setInspectionQuantity("1");
     setNotice(ar

@@ -1564,3 +1564,10 @@ export function createInventoryPortfolioReturnTransfer(
     },
   };
 }
+
+/** Replace just one property node while retaining the company transfer register and other property balances. */
+export function replacePropertyInventory(portfolio: InventoryPortfolioState, propertyId: string, next: InventoryPreviewState): InventoryPortfolioState | null {
+  const matches = portfolio.nodes.filter(node => node.id === propertyId && node.type === "property_warehouse");
+  if (!propertyId || matches.length !== 1 || next.propertyId !== propertyId || next.items.some(item=>item.propertyId!==propertyId) || next.locations.some(location=>location.propertyId!==propertyId)) return null;
+  return { ...portfolio, nodes: portfolio.nodes.map(node=>node===matches[0]?{...node,inventory:next}:node) };
+}
