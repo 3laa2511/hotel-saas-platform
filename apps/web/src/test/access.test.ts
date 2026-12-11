@@ -65,6 +65,7 @@ describe("workspace and navigation architecture", () => {
     expect(MODULES.find((module) => module.key === "housekeeping")?.status).toBe("partial");
     expect(MODULES.find((module) => module.key === "procurement")?.status).toBe("preview");
     expect(MODULES.find((module) => module.key === "procurement")?.to).toBe("/procurement");
+    expect(MODULES.find((module) => module.key === "hr")?.to).toBe("/leave-management");
     for (const module of MODULES.filter((item) => item.status === "planned")) {
       expect(module.to).toBeUndefined();
     }

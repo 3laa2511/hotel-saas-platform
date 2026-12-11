@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarDays, Check, Clock3, Plus, ShieldAlert, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { moduleHead } from "@/config/head";
 import { canManageLeaveManagementPreview } from "@/config/access";
-import { buildLeaveRequestPreview, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, updateLeaveTypeWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
+import { buildLeaveRequestPreview, canIndependentlyReviewLeave, canTransitionLeaveRequest, countLeaveCalendarDays, getLeaveShiftConflicts, getVisibleLeaveRequests, transitionLeaveRequestWithAudit, updateLeaveTypeWithAudit, type LeavePayTreatment, type LeaveRequestPreview, type LeaveRequestStatus, type LeaveTypePreview } from "@/services/leave-management";
 import { getActivePropertyStaff } from "@/services/staff";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
@@ -48,6 +48,7 @@ function LeaveManagementPage() {
     const active = staffRegistry.filter((item) => item.employmentStatus === "active" && item.accountStatus === "active");
     return workspace === "company" ? active : getActivePropertyStaff(propertyId, active);
   }, [staffRegistry, workspace, propertyId]);
+  const actor = staff.find(item=>item.employeeId===activeEmployeeId);
   const [employeeId, setEmployeeId] = useState(activeEmployeeId || "");
   const [leaveTypeId, setLeaveTypeId] = useState("ANNUAL");
   const [startDate, setStartDate] = useState("");
@@ -74,7 +75,6 @@ function LeaveManagementPage() {
   };
   const typeName = (id: string) => leaveTypes.find((item) => item.id === id)?.name[locale] ?? id;
   const submitRequest = () => {
-    const actor = staffRegistry.find((item) => item.employeeId === activeEmployeeId && item.employmentStatus === "active" && item.accountStatus === "active");
     if (!actor) { setNotice(ar ? "يلزم حساب موظف نشط لصاحب الإجراء قبل تقديم الطلب." : "An active employee account is required to identify who submitted the request."); return; }
     const person = staff.find((item) => item.employeeId === selfEmployeeId);
     if (!person) { setNotice(ar ? "لازم تختار حساب موظف نشط تابع للنطاق الحالي." : "Choose an active employee account in the current scope."); return; }
@@ -100,7 +100,8 @@ function LeaveManagementPage() {
   };
   const transitionRequest = (request: LeaveRequestPreview, next: LeaveRequestStatus) => {
     const isSelfWithdrawal = workspace === "employee" && request.employeeId === activeEmployeeId && next === "withdrawn";
-    if ((manager && next === "withdrawn") || (!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
+    if (!allowed || !actor || !visibleRequests.some(item=>item.id===request.id) || (manager && next === "withdrawn") || (!manager && !isSelfWithdrawal) || !canTransitionLeaveRequest(request.status, next)) return;
+    if (manager && !canIndependentlyReviewLeave(request,activeEmployeeId)) { setNotice(ar ? "يلزم مراجع مستقل عن الموظف ومقدم الطلب." : "An independent reviewer different from the employee and submitter is required."); return; }
     const requestConflicts = shiftConflicts.filter((conflict) => conflict.requestId === request.id);
     if (next === "approved" && requestConflicts.length > 0 && !shiftCoverageReviewed[request.id]) {
       setNotice(ar ? "راجع تعارضات الورديات وحدد تأكيد مراجعة التغطية قبل اعتماد الإجازة." : "Review the related shifts and confirm coverage review before approving this leave.");
@@ -131,7 +132,7 @@ function LeaveManagementPage() {
   const addLeaveType = () => {
     const name = newTypeName.trim();
     if (!manager || !name) return;
-    if (!activeEmployeeId) { setNotice(ar ? "يلزم حساب موظف نشط لتسجيل منشئ نوع الإجازة." : "An active staff account is required to record the leave type creator."); return; }
+    if (!actor) { setNotice(ar ? "يلزم حساب موظف نشط لتسجيل منشئ نوع الإجازة." : "An active staff account is required to record the leave type creator."); return; }
     const id = "CUSTOM-" + Date.now();
     setLeaveTypes((current) => [...current, {
       id, name: { ar: name, en: name }, payTreatment: "unconfigured",
@@ -149,7 +150,7 @@ function LeaveManagementPage() {
   };
   const updateType = (id: string, patch: Partial<Omit<LeaveTypePreview, "id" | "history">>) => {
     if (!manager) return;
-    if (!activeEmployeeId) {
+    if (!actor) {
       setNotice(ar ? "يلزم حساب موظف نشط لتسجيل صاحب تعديل السياسة." : "An active staff account is required to record the policy editor.");
       return;
     }
@@ -178,6 +179,7 @@ function LeaveManagementPage() {
 
   return <main className="space-y-5">
     <PageHeader crumb={ar ? "الموارد البشرية" : "Human Resources"} title={ar ? "إدارة الإجازات والغياب" : "Leave & Absence Management"} subtitle={ar ? "طلبات الإجازات ومراجعتها وتنسيقها مع الورديات — معاينة محلية ببيانات تجريبية." : "Leave requests, review and shift coordination — local preview with sample data."} />
+    <div className="flex flex-wrap gap-2 text-sm">{canAccess("peopleAccess") && <Link to="/people-access" className="rounded-lg border px-3 py-2 hover:bg-accent">{ar?"الموظفون والتطوير":"People & development"}</Link>}{canAccess("attendance") && <Link to="/attendance" className="rounded-lg border px-3 py-2 hover:bg-accent">{ar?"الحضور":"Attendance"}</Link>}{canAccess("scheduling") && <Link to="/shift-scheduling" className="rounded-lg border px-3 py-2 hover:bg-accent">{ar?"الورديات":"Scheduling"}</Link>}{canAccess("myWork") && <Link to="/my-work" className="rounded-lg border px-3 py-2 hover:bg-accent">{ar?"اختيار الموظف":"Select staff actor"}</Link>}</div>
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">
       <div className="flex items-start gap-2"><ShieldAlert className="mt-0.5 size-4 shrink-0" /><p>{ar ? "سياسات الاستحقاق والأرصدة والمعاملة القانونية غير محددة بعد. الأيام المعروضة أيام تقويمية تقديرية وليست أيام عمل أو خصمًا من رصيد. لا توجد مرفقات فعلية أو حفظ على الخادم." : "Entitlement, balance and legal treatment policies are not configured. Displayed duration is an indicative calendar-day count, not working days or a balance deduction. No actual attachments or server persistence are enabled."}</p></div>
     </div>
@@ -205,13 +207,14 @@ function LeaveManagementPage() {
       {visibleRequests.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center"><CalendarDays className="mx-auto size-7 text-muted-foreground" /><p className="mt-2 text-sm font-medium">{ar ? "لا توجد طلبات بعد" : "No leave requests yet"}</p><p className="mt-1 text-xs text-muted-foreground">{ar ? "ستظهر الطلبات المقدمة في هذه القائمة." : "Submitted requests will appear here."}</p></div> : <div className="space-y-3">{visibleRequests.map((item) => {
         const requestShiftConflicts = shiftConflicts.filter((conflict) => conflict.requestId === item.id);
         const overlapping = requests.some((other) => other.id !== item.id && other.employeeId === item.employeeId && other.propertyId === item.propertyId && !["rejected", "cancelled", "withdrawn"].includes(other.status) && item.startDate <= other.endDate && other.startDate <= item.endDate);
-        return <article key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{manager ? employeeName(item.employeeId) : (ar ? "طلبك" : "Your request")} · {typeName(item.leaveTypeId)}</p><p className="mt-1 text-xs text-muted-foreground">{item.startDate} → {item.endDate} · {item.calendarDays} {ar ? "يوم تقويمي" : "calendar days"}</p></div><Badge variant={item.status === "approved" ? "default" : item.status === "rejected" ? "destructive" : "outline"}>{statusLabels[item.status][locale]}</Badge></div>
+        return <article data-testid="leave-request-record" key={item.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{manager ? employeeName(item.employeeId) : (ar ? "طلبك" : "Your request")} · {typeName(item.leaveTypeId)}</p><p className="mt-1 text-xs text-muted-foreground">{item.startDate} → {item.endDate} · {item.calendarDays} {ar ? "يوم تقويمي" : "calendar days"}</p></div><Badge variant={item.status === "approved" ? "default" : item.status === "rejected" ? "destructive" : "outline"}>{statusLabels[item.status][locale]}</Badge></div>
           {overlapping && <p className="mt-2 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Clock3 className="size-3.5" />{ar ? "يوجد تعارض زمني يحتاج مراجعة" : "Date overlap requires reviewer attention"}</p>}
           {requestShiftConflicts.length > 0 && <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-medium text-amber-800 dark:text-amber-300">{ar ? "تعارضات الورديات المرتبطة بالطلب" : "Related shift conflicts"} ({requestShiftConflicts.length})</p><ul className="mt-2 space-y-1">{requestShiftConflicts.map((conflict) => <li key={conflict.assignmentId + "-" + conflict.requestId} className="text-xs text-muted-foreground">{conflict.workDate} · {conflict.shiftStart}–{conflict.shiftEnd} · {conflict.assignmentStatus === "published" ? (ar ? "وردية منشورة" : "Published shift") : (ar ? "مسودة وردية" : "Draft shift")} · {conflict.leaveStatus === "approved" ? (ar ? "إجازة معتمدة" : "Approved leave") : (ar ? "طلب قيد المراجعة" : "Pending leave")}</li>)}</ul><p className="mt-2 text-[11px] text-muted-foreground">{ar ? "التعارض لا يرفض الطلب تلقائيًا ولا يعدّل الجدول. يلزم توثيق مراجعة التغطية قبل الاعتماد." : "A conflict does not automatically reject the request or edit the schedule. Coverage review must be acknowledged before approval."}</p>{manager && ["submitted", "underReview"].includes(item.status) && <label className="mt-2 flex items-start gap-2 text-xs"><input type="checkbox" checked={!!shiftCoverageReviewed[item.id]} onChange={(event) => setShiftCoverageReviewed((current) => ({ ...current, [item.id]: event.target.checked }))} className="mt-0.5" /><span>{ar ? "راجعت الورديات المتعارضة وخطة التغطية التشغيلية لهذا الطلب" : "I reviewed the conflicting shifts and operational coverage plan for this request"}</span></label>}</div>}
           <p className="mt-2 text-xs text-muted-foreground">{workspace === "employee" || previewRole === "hrManager" ? item.reason : (ar ? "تفاصيل السبب متاحة لموظف الموارد البشرية المخول فقط." : "Reason details are restricted to authorized HR staff.")}</p>
           {item.decisionComment && <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs">{ar ? "تعليق القرار: " : "Decision note: "}{item.decisionComment}</p>}
           {item.history && item.history.length > 0 && <div className="mt-3 space-y-1 border-t pt-2"><p className="text-xs font-medium">{ar ? "سجل الطلب" : "Request history"}</p>{item.history.map((event, index) => <p key={item.id + "-history-" + index} className="text-xs text-muted-foreground">{statusLabels[event.status][locale]} · {event.actorId} · {new Date(event.occurredAt).toLocaleString(locale === "ar" ? "ar-EG" : "en")} {event.shiftCoverageReviewed ? "· " + (ar ? "تمت مراجعة تغطية الورديات" : "Shift coverage reviewed") : ""} {event.comment ? "· " + event.comment : ""}</p>)}</div>}
-          {manager && <div className="mt-3 flex flex-wrap gap-2"><Input className="min-w-40 flex-1" value={decisionComment} onChange={(event) => setDecisionComment(event.target.value)} placeholder={ar ? "تعليق المراجع" : "Reviewer comment"} />{item.status === "submitted" && <Button size="sm" variant="outline" onClick={() => transitionRequest(item, "underReview")}>{ar ? "بدء المراجعة" : "Start review"}</Button>}{["submitted", "underReview"].includes(item.status) && <><Button size="sm" onClick={() => transitionRequest(item, "approved")}><Check className="me-1 size-3.5" />{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="destructive" onClick={() => transitionRequest(item, "rejected")}><X className="me-1 size-3.5" />{ar ? "رفض" : "Reject"}</Button></>}</div>}
+          {manager && !canIndependentlyReviewLeave(item,activeEmployeeId) && ["submitted","underReview"].includes(item.status) && <p className="mt-2 text-xs text-muted-foreground">{ar?"يلزم مراجع مستقل عن الموظف ومقدم الطلب.":"Independent reviewer required."}</p>}
+          {manager && <div className="mt-3 flex flex-wrap gap-2"><Input className="min-w-40 flex-1" value={decisionComment} onChange={(event) => setDecisionComment(event.target.value)} placeholder={ar ? "تعليق المراجع" : "Reviewer comment"} />{item.status === "submitted" && <Button size="sm" variant="outline" disabled={!actor || !canIndependentlyReviewLeave(item,activeEmployeeId)} onClick={() => transitionRequest(item, "underReview")}>{ar ? "بدء المراجعة" : "Start review"}</Button>}{["submitted", "underReview"].includes(item.status) && <><Button size="sm" disabled={!actor || !canIndependentlyReviewLeave(item,activeEmployeeId) || !decisionComment.trim()} onClick={() => transitionRequest(item, "approved")}><Check className="me-1 size-3.5" />{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="destructive" disabled={!actor || !canIndependentlyReviewLeave(item,activeEmployeeId) || !decisionComment.trim()} onClick={() => transitionRequest(item, "rejected")}><X className="me-1 size-3.5" />{ar ? "رفض" : "Reject"}</Button></>}</div>}
           {!manager && item.status === "submitted" && <div className="mt-3"><Button size="sm" variant="outline" onClick={() => transitionRequest(item, "withdrawn")}>{ar ? "سحب الطلب" : "Withdraw request"}</Button></div>}
         </article>;
       })}</div>}

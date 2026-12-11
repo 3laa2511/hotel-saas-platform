@@ -150,7 +150,7 @@ export function updateLeaveTypeWithAudit(input: {
   };
 }
 
-export type LeaveRequestTransitionError = "invalidTransition" | "actorRequired" | "timestampInvalid" | "decisionCommentRequired";
+export type LeaveRequestTransitionError = "invalidTransition" | "actorRequired" | "timestampInvalid" | "decisionCommentRequired" | "selfApproval";
 export function transitionLeaveRequestWithAudit(input: {
   request: LeaveRequestPreview;
   nextStatus: LeaveRequestStatus;
@@ -162,6 +162,7 @@ export function transitionLeaveRequestWithAudit(input: {
   if (!canTransitionLeaveRequest(input.request.status, input.nextStatus)) return "invalidTransition";
   if (!input.actorId.trim()) return "actorRequired";
   if (!Number.isFinite(Date.parse(input.occurredAt))) return "timestampInvalid";
+  if (["underReview","approved","rejected"].includes(input.nextStatus) && !canIndependentlyReviewLeave(input.request,input.actorId)) return "selfApproval";
   const comment = input.comment?.trim() ?? "";
   if (["approved", "rejected"].includes(input.nextStatus) && !comment) return "decisionCommentRequired";
   const event: LeaveRequestAuditEvent = {
@@ -284,4 +285,9 @@ export function getLeaveAttendanceConflicts(input: {
     }
   }
   return conflicts.sort((a, b) => a.localDate.localeCompare(b.localDate) || a.employeeId.localeCompare(b.employeeId));
+}
+
+export function canIndependentlyReviewLeave(request: LeaveRequestPreview, actorId: string): boolean {
+  const actor=actorId.trim();
+  return !!actor && actor!==request.employeeId && !(request.history??[]).some(event=>event.status==="submitted"&&event.actorId===actor);
 }

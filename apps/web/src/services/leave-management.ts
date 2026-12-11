@@ -9,6 +9,7 @@ export {
   getLeaveShiftConflicts,
   getLeaveAttendanceConflicts,
   transitionLeaveRequestWithAudit,
+  canIndependentlyReviewLeave,
   updateLeaveTypeWithAudit,
 } from "@/fixtures/leave-management";
 export type {

@@ -68,7 +68,8 @@ export type ModulePath =
   | "/people-access"
   | "/my-work"
   | "/shift-scheduling"
-  | "/attendance";
+  | "/attendance"
+  | "/leave-management";
 
 export const MODULES: readonly ModuleDefinition[] = [
   { key: "overview", to: "/", icon: LayoutDashboard, group: "operations", workspaces: ["platform", "company", "property", "employee", "guest", "owner"], status: "preview" },
@@ -77,7 +78,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "peopleAccess", to: "/people-access", icon: Users, group: "company", workspaces: ["platform", "company"], status: "preview" },
   { key: "centralDepartments", to: "/organization-structure", icon: Network, group: "company", workspaces: ["company"], status: "preview" },
   { key: "approvals", catalogue: true, icon: ClipboardCheck, group: "governance", workspaces: ["company", "property"], status: "planned" },
-  { key: "hr", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
+  { key: "hr", to: "/leave-management", icon: ContactRound, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
   { key: "myWork", to: "/my-work", icon: ClipboardList, group: "people", workspaces: ["company", "property", "employee"], status: "preview" },
   { key: "attendance", to: "/attendance", icon: CalendarClock, group: "people", workspaces: ["company", "property", "employee"], status: "partial" },
   { key: "scheduling", to: "/shift-scheduling", icon: CalendarRange, group: "people", workspaces: ["company", "property", "employee"], status: "preview" },

@@ -272,3 +272,5 @@ describe("leave type policy change audit preview", () => {
     }
   });
 });
+
+it("requires an independent reviewer different from both employee and submitting actor",()=>{const r=request({history:[{status:"submitted",actorId:"HR-SUBMIT",occurredAt:"2026-12-01T10:00:00Z"}]});const base={request:r,nextStatus:"approved" as const,occurredAt:"2026-12-02T10:00:00Z",comment:"Reviewed"};expect(transitionLeaveRequestWithAudit({...base,actorId:"E-1"})).toBe("selfApproval");expect(transitionLeaveRequestWithAudit({...base,actorId:"HR-SUBMIT"})).toBe("selfApproval");expect(transitionLeaveRequestWithAudit({...base,actorId:"HR-OTHER"})).toMatchObject({status:"approved"});});
