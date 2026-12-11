@@ -7,7 +7,10 @@ import { emptyLostFound,type LostFoundPreview } from "@/services/lost-found-prev
 
 import type {TransferRequest} from "@/services/transfer-request-preview";
 import {emptyFleet,type FleetPreview} from "@/services/fleet-preview";
+import {emptyEvents,type EventPreview} from "@/services/event-preview";
 interface GuestOperationsValue {
+ eventPreview:EventPreview;
+ setEventPreview:Dispatch<SetStateAction<EventPreview>>;
  fleet:FleetPreview;
  setFleet:Dispatch<SetStateAction<FleetPreview>>;
  transfers:TransferRequest[];
@@ -22,6 +25,7 @@ interface GuestOperationsValue {
 const Context = createContext<GuestOperationsValue | null>(null);
 export function GuestOperationsPreviewProvider({ children }: { children: ReactNode }) {
   const { propertyId } = useWorkspace();
+  const [eventPreview,setEventPreview]=useState(emptyEvents);
   const [fleet,setFleet]=useState(emptyFleet);
   const [transfers,setTransfers]=useState<TransferRequest[]>([]);
   const [lostFound,setLostFound]=useState(emptyLostFound);
@@ -31,10 +35,11 @@ export function GuestOperationsPreviewProvider({ children }: { children: ReactNo
     setLostFound(emptyLostFound());
     setTransfers([]);
     setFleet(emptyFleet());
+    setEventPreview(emptyEvents());
     setRequests(createGuestServiceFixture(propertyId));
     setComplaints(createGuestComplaintFixture(propertyId));
   }, [propertyId]);
-  const value = useMemo(() => ({ requests, setRequests, complaints, setComplaints,lostFound,setLostFound,transfers,setTransfers,fleet,setFleet }), [requests, complaints,lostFound,transfers,fleet]);
+  const value = useMemo(() => ({ requests, setRequests, complaints, setComplaints,lostFound,setLostFound,transfers,setTransfers,fleet,setFleet,eventPreview,setEventPreview }), [requests, complaints,lostFound,transfers,fleet,eventPreview]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export function useGuestOperationsPreview() {

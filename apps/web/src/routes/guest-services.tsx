@@ -1,3 +1,4 @@
+import {EventBookingPanel} from "@/components/property/event-booking-panel";
 import {GuestTransferPanel} from "@/components/property/guest-transfer-panel";
 import {ArrivalDeparturePanel} from "@/components/property/arrival-departure-panel";
 import { useEffect, useMemo, useState } from "react";
@@ -29,10 +30,10 @@ import { useStayOperationsPreview } from "@/providers/stay-operations-preview-pr
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
 import { FoodBeveragePreview } from "@/components/property/food-beverage-preview";
 import { GroupExperiencePanel } from "@/components/property/group-experience-panel";
-import { canViewGroupExperience } from "@/services/group-experience-preview";
+import { canViewGroupExperience, canManageGroupExperience } from "@/services/group-experience-preview";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
-type View = "inbox" | "guest" | "complaints" | "fnb" | "groupExperience" | "lostFound" | "transfers" | "arrivalDeparture";
+type View = "inbox" | "guest" | "complaints" | "fnb" | "groupExperience" | "lostFound" | "transfers" | "arrivalDeparture" | "events";
 const labels = {
   submitted: { ar: "جديد", en: "Submitted" }, acknowledged: { ar: "تم الاستلام", en: "Acknowledged" },
   inProgress: { ar: "قيد التنفيذ", en: "In progress" }, waitingForGuest: { ar: "بانتظار النزيل", en: "Waiting for guest" },
@@ -213,7 +214,8 @@ export function GuestServicesPage() {
       <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(propertyRequests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1"><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsTrigger value="transfers">{ar?"طلبات النقل":"Transfer requests"}</TabsTrigger>}{canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsTrigger value="arrivalDeparture">{ar?"الوصول والمغادرة":"Arrival & departure"}</TabsTrigger>}{canViewLostFound&&<TabsTrigger value="lostFound">{ar?"المفقودات":"Lost & found"}</TabsTrigger>}{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}{canViewGroupExperience(previewRole) && <TabsTrigger value="groupExperience">{ar ? "تجربة المجموعات" : "Group experience"}</TabsTrigger>}</TabsList>
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1"><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsTrigger value="transfers">{ar?"طلبات النقل":"Transfer requests"}</TabsTrigger>}{canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsTrigger value="arrivalDeparture">{ar?"الوصول والمغادرة":"Arrival & departure"}</TabsTrigger>}{canViewLostFound&&<TabsTrigger value="lostFound">{ar?"المفقودات":"Lost & found"}</TabsTrigger>}{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}{canManageGroupExperience(previewRole)&&<TabsTrigger value="events">{ar?"الفعاليات والمؤتمرات":"Events & conferences"}</TabsTrigger>}{canViewGroupExperience(previewRole) && <TabsTrigger value="groupExperience">{ar ? "تجربة المجموعات" : "Group experience"}</TabsTrigger>}</TabsList>
+      {canManageGroupExperience(previewRole)&&<TabsContent value="events"><EventBookingPanel key={propertyId}/></TabsContent>}
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
