@@ -1,3 +1,4 @@
+import type {EventQuote} from "@/services/event-commercial-preview";
 import type {FnbOrder} from "@/services/food-beverage";
 import type {MaintenanceAsset,WorkOrder} from "@/services/maintenance";
 import type {StaffWorkTask} from "@/services/staff";
@@ -7,7 +8,7 @@ import {listGroupExperienceSummaries} from "@/services/group-experience-preview"
 export interface EventVenue {id:string;propertyId:string;name:string;layout:string;capacity:number;available:boolean}
 export type EventStatus="enquiry"|"held"|"scheduled"|"ready"|"inProgress"|"completed"|"cancelled";
 export interface EventAttendee {id:string;reference:string;status:"invited"|"accepted"|"declined"|"checkedIn";events:{actor:string;at:string;action:string;reason:string}[]}
-export interface EventBooking {id:string;propertyId:string;venueId:string;title:string;organizer:string;groupId:string;attendees:number;start:string;end:string;status:EventStatus;holdUntil?:string;taskIds?:string[];assetIds?:string[];cateringOrderIds?:string[];attendeeRegister?:EventAttendee[];events:{actor:string;at:string;action:string;reason:string}[]}
+export interface EventBooking {id:string;propertyId:string;venueId:string;title:string;organizer:string;groupId:string;attendees:number;start:string;end:string;status:EventStatus;holdUntil?:string;taskIds?:string[];assetIds?:string[];cateringOrderIds?:string[];attendeeRegister?:EventAttendee[];quotes?:EventQuote[];events:{actor:string;at:string;action:string;reason:string}[]}
 export interface EventPreview {venues:EventVenue[];bookings:EventBooking[]}
 export const emptyEvents=():EventPreview=>({venues:[],bookings:[]});
 type Context={propertyId:string;actor:string;allowed:boolean;activeStaffIds:readonly string[];at:string;reservations:readonly StayReservation[]};
@@ -20,7 +21,7 @@ export function addEventVenue(f:EventPreview,c:Context,v:Omit<EventVenue,"proper
  if(!permitted(c)||!v.id.trim()||!v.name.trim()||v.name.length>120||!v.layout.trim()||v.layout.length>80||!Number.isSafeInteger(v.capacity)||v.capacity<1||f.venues.some(x=>x.id===v.id||x.propertyId===c.propertyId&&x.name.toLowerCase()===v.name.trim().toLowerCase()))return null;
  return {...f,venues:[...f.venues,{...v,name:v.name.trim(),layout:v.layout.trim(),propertyId:c.propertyId,available:true}]};
 }
-export function recordEventEnquiry(f:EventPreview,c:Context,d:Omit<EventBooking,"propertyId"|"status"|"events"|"holdUntil"|"taskIds"|"assetIds"|"cateringOrderIds"|"attendeeRegister">):EventPreview|null{
+export function recordEventEnquiry(f:EventPreview,c:Context,d:Omit<EventBooking,"propertyId"|"status"|"events"|"holdUntil"|"taskIds"|"assetIds"|"cateringOrderIds"|"attendeeRegister"|"quotes">):EventPreview|null{
  const venue=f.venues.find(v=>v.id===d.venueId&&v.propertyId===c.propertyId&&v.available);
  if(!permitted(c)||!venue||!d.id.trim()||f.bookings.some(b=>b.id===d.id)||!d.title.trim()||d.title.length>120||!d.organizer.trim()||d.organizer.length>120||!eligible(c,d.groupId)||!Number.isSafeInteger(d.attendees)||d.attendees<1||d.attendees>venue.capacity||!timeValid(d.start)||!timeValid(d.end)||d.start>=d.end)return null;
  return {...f,bookings:[...f.bookings,{...d,title:d.title.trim(),organizer:d.organizer.trim(),propertyId:c.propertyId,status:"enquiry",events:[{actor:c.actor,at:c.at,action:"enquiry",reason:""}]}]};
