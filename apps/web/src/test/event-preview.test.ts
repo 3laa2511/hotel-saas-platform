@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking} from "@/services/event-preview";
+import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent} from "@/services/event-preview";
 const c={propertyId:"P",actor:"A",allowed:true,activeStaffIds:["A","B"],at:"2026-12-11T10:00:00Z",reservations:[]};
 const v=addEventVenue(emptyEvents(),c,{id:"V",name:"Hall",layout:"Theatre",capacity:30})!;
 const draft={id:"E",venueId:"V",title:"Sample conference",organizer:"Sample organizer",groupId:"",attendees:20,start:"2026-12-12T10:00",end:"2026-12-12T12:00"};
@@ -24,4 +24,23 @@ describe("event preview",()=>{
  const held=changeEventBooking(a,c,"E","held","Option","2026-12-11T11:00:00Z")!;
  expect(changeEventBooking(held,{...c,actor:"B",at:"2026-12-11T12:00:00Z"},"E","scheduled","Review")).toBeNull();
  });
+});
+
+it("requires independently reviewed, verified preparation tasks before execution",()=>{
+ const a=recordEventEnquiry(v,c,draft)!;
+ const h=changeEventBooking(a,c,"E","held","Option","2026-12-11T12:00:00Z")!;
+ const b=changeEventBooking(h,{...c,actor:"B"},"E","scheduled","Review")!;
+ const task={id:"TASK-E",propertyId:"P",source:"general" as const,title:"Setup",description:"Setup",location:"Hall",priority:"normal" as const,targetDepartmentId:"PILOT-HK" as const,assignedEmployeeId:"A",reportedByEmployeeId:"A",status:"assigned" as const,createdAt:c.at,events:[]};
+ expect(advanceEvent(b,c,"E","ready","Inspect",[])).toBeNull();
+ expect(linkEventTask(b,c,"E",task.id,[{...task,propertyId:"Q"}])).toBeNull();
+ const linked=linkEventTask(b,c,"E",task.id,[task])!;
+ expect(linkEventTask(linked,c,"E",task.id,[task])).toBeNull();
+ expect(advanceEvent(linked,{...c,actor:"B"},"E","ready","Inspect",[task])).toBeNull();
+ const tasks=[{...task,status:"verified" as const}];
+ expect(advanceEvent(linked,c,"E","ready","Inspect",tasks)).toBeNull();
+ const ready=advanceEvent(linked,{...c,actor:"B"},"E","ready","Inspect",tasks)!;
+ expect(advanceEvent(ready,c,"E","completed","Skip",tasks)).toBeNull();
+ const live=advanceEvent(ready,c,"E","inProgress","Start",tasks)!;
+ expect(changeEventBooking(live,c,"E","cancelled","Cancel")).toBeNull();
+ expect(advanceEvent(live,c,"E","completed","Close",tasks)?.bookings[0]?.status).toBe("completed");
 });

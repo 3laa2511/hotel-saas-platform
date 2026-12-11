@@ -1,29 +1,30 @@
+import type {StaffWorkTask} from "@/services/staff";
 import type {StayReservation} from "@/fixtures/stay-operations";
 import {isValidCalendarDate} from "@/fixtures/reservation-simulation";
 import {listGroupExperienceSummaries} from "@/services/group-experience-preview";
 export interface EventVenue {id:string;propertyId:string;name:string;layout:string;capacity:number;available:boolean}
-export type EventStatus="enquiry"|"held"|"scheduled"|"cancelled";
-export interface EventBooking {id:string;propertyId:string;venueId:string;title:string;organizer:string;groupId:string;attendees:number;start:string;end:string;status:EventStatus;holdUntil?:string;events:{actor:string;at:string;action:string;reason:string}[]}
+export type EventStatus="enquiry"|"held"|"scheduled"|"ready"|"inProgress"|"completed"|"cancelled";
+export interface EventBooking {id:string;propertyId:string;venueId:string;title:string;organizer:string;groupId:string;attendees:number;start:string;end:string;status:EventStatus;holdUntil?:string;taskIds?:string[];events:{actor:string;at:string;action:string;reason:string}[]}
 export interface EventPreview {venues:EventVenue[];bookings:EventBooking[]}
 export const emptyEvents=():EventPreview=>({venues:[],bookings:[]});
 type Context={propertyId:string;actor:string;allowed:boolean;activeStaffIds:readonly string[];at:string;reservations:readonly StayReservation[]};
 const permitted=(c:Context)=>c.allowed&&!!c.propertyId&&c.activeStaffIds.includes(c.actor)&&Number.isFinite(Date.parse(c.at));
 const timeValid=(s:string)=>/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(s)&&isValidCalendarDate(s.slice(0,10));
-const blocks=(b:EventBooking,at:string)=>b.status==="scheduled"||b.status==="held"&&Date.parse(b.holdUntil??"")>Date.parse(at);
+const blocks=(b:EventBooking,at:string)=>["scheduled","ready","inProgress","completed"].includes(b.status)||b.status==="held"&&Date.parse(b.holdUntil??"")>Date.parse(at);
 const conflict=(f:EventPreview,b:EventBooking,c:Context)=>f.bookings.some(x=>x.id!==b.id&&x.propertyId===c.propertyId&&x.venueId===b.venueId&&blocks(x,c.at)&&x.start<b.end&&b.start<x.end);
 const eligible=(c:Context,groupId:string)=>!groupId||listGroupExperienceSummaries(c.propertyId,c.reservations).some(g=>g.id===groupId&&["expected","inHouse"].includes(g.status));
 export function addEventVenue(f:EventPreview,c:Context,v:Omit<EventVenue,"propertyId"|"available">):EventPreview|null{
  if(!permitted(c)||!v.id.trim()||!v.name.trim()||v.name.length>120||!v.layout.trim()||v.layout.length>80||!Number.isSafeInteger(v.capacity)||v.capacity<1||f.venues.some(x=>x.id===v.id||x.propertyId===c.propertyId&&x.name.toLowerCase()===v.name.trim().toLowerCase()))return null;
  return {...f,venues:[...f.venues,{...v,name:v.name.trim(),layout:v.layout.trim(),propertyId:c.propertyId,available:true}]};
 }
-export function recordEventEnquiry(f:EventPreview,c:Context,d:Omit<EventBooking,"propertyId"|"status"|"events"|"holdUntil">):EventPreview|null{
+export function recordEventEnquiry(f:EventPreview,c:Context,d:Omit<EventBooking,"propertyId"|"status"|"events"|"holdUntil"|"taskIds">):EventPreview|null{
  const venue=f.venues.find(v=>v.id===d.venueId&&v.propertyId===c.propertyId&&v.available);
  if(!permitted(c)||!venue||!d.id.trim()||f.bookings.some(b=>b.id===d.id)||!d.title.trim()||d.title.length>120||!d.organizer.trim()||d.organizer.length>120||!eligible(c,d.groupId)||!Number.isSafeInteger(d.attendees)||d.attendees<1||d.attendees>venue.capacity||!timeValid(d.start)||!timeValid(d.end)||d.start>=d.end)return null;
  return {...f,bookings:[...f.bookings,{...d,title:d.title.trim(),organizer:d.organizer.trim(),propertyId:c.propertyId,status:"enquiry",events:[{actor:c.actor,at:c.at,action:"enquiry",reason:""}]}]};
 }
 export function changeEventBooking(f:EventPreview,c:Context,id:string,status:"held"|"scheduled"|"cancelled",reason:string,holdUntil=""):EventPreview|null{
  const b=f.bookings.find(x=>x.id===id&&x.propertyId===c.propertyId);
- if(!permitted(c)||!b||b.status==="cancelled"||!reason.trim()||reason.length>500)return null;
+ if(!permitted(c)||!b||!["enquiry","held","scheduled","ready"].includes(b.status)||!reason.trim()||reason.length>500)return null;
  if(status!=="cancelled"){
  const venue=f.venues.find(v=>v.id===b.venueId&&v.propertyId===c.propertyId&&v.available);
  if(!venue||venue.capacity<b.attendees||!eligible(c,b.groupId)||conflict(f,b,c))return null;
@@ -32,4 +33,24 @@ export function changeEventBooking(f:EventPreview,c:Context,id:string,status:"he
  }
  const next:EventBooking={...b,status,...(status==="held"?{holdUntil}:{}),events:[...b.events,{actor:c.actor,at:c.at,action:status,reason:reason.trim()}]};
  return {...f,bookings:f.bookings.map(x=>x===b?next:x)};
+}
+
+export function linkEventTask(f:EventPreview,c:Context,id:string,taskId:string,tasks:readonly StaffWorkTask[]):EventPreview|null{
+ const b=f.bookings.find(x=>x.id===id&&x.propertyId===c.propertyId&&x.status==="scheduled");
+ const task=tasks.find(t=>t.id===taskId&&t.propertyId===c.propertyId&&t.status!=="cancelled"&&t.source==="general"&&!t.sourceReference);
+ if(!permitted(c)||!b||!task||f.bookings.some(x=>x.propertyId===c.propertyId&&x.taskIds?.includes(taskId)))return null;
+ const next:EventBooking={...b,taskIds:[...(b.taskIds??[]),taskId],events:[...b.events,{actor:c.actor,at:c.at,action:"taskLinked",reason:taskId}]};
+ return {...f,bookings:f.bookings.map(x=>x===b?next:x)};
+}
+export function eventTasksVerified(b:EventBooking,tasks:readonly StaffWorkTask[]):boolean{
+ return !!b.taskIds?.length&&b.taskIds.every(id=>tasks.some(t=>t.id===id&&t.propertyId===b.propertyId&&t.status==="verified"));
+}
+export function advanceEvent(f:EventPreview,c:Context,id:string,status:"ready"|"inProgress"|"completed",reason:string,tasks:readonly StaffWorkTask[]):EventPreview|null{
+ const b=f.bookings.find(x=>x.id===id&&x.propertyId===c.propertyId);
+ if(!permitted(c)||!b||!reason.trim()||reason.length>500)return null;
+ const valid=(b.status==="scheduled"&&status==="ready")||(b.status==="ready"&&status==="inProgress")||(b.status==="inProgress"&&status==="completed");
+ if(!valid)return null;
+ if(status!=="completed"&&(!eventTasksVerified(b,tasks)||!eligible(c,b.groupId)||!f.venues.some(v=>v.id===b.venueId&&v.propertyId===c.propertyId&&v.available)))return null;
+ if(status==="ready"&&(b.events.filter(e=>e.action==="taskLinked").some(e=>e.actor===c.actor)||tasks.some(t=>b.taskIds?.includes(t.id)&&t.assignedEmployeeId===c.actor)))return null;
+ return {...f,bookings:f.bookings.map(x=>x===b?{...b,status,events:[...b.events,{actor:c.actor,at:c.at,action:status,reason:reason.trim()}]}:x)};
 }
