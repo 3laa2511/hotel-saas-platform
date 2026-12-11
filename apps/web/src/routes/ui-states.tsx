@@ -52,6 +52,7 @@ function UiStatesPage() {
   const requestedModule = routeSearch["module"];
   const moduleKey = typeof requestedModule === "string" && CATALOGUE_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
   const copy = t.uiStates;
+  if(requestedModule!==undefined&&(!moduleKey||!canAccess(moduleKey)))return <div className="panel"><PermissionDenied/></div>;
   if (moduleKey === "safety" || moduleKey === "assetsFacilities" || moduleKey === "integrations") return <RiskIntegrationWorkspace mode={moduleKey}/>;
   if (moduleKey === "loyalty") return <LoyaltyWorkspace/>;
   if (moduleKey === "guestMessaging" || moduleKey === "contactCenter") return <ContactWorkspace key={workspace+moduleKey} mode={moduleKey}/>;

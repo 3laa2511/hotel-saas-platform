@@ -26,7 +26,7 @@ export function PermissionDenied({
       body={t.states.deniedBody}
       compact={compact}
     >
-      <p className="max-w-md rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
+      <p data-testid="permission-denied-preview" className="max-w-md rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
         {t.states.deniedPreviewNote}
       </p>
       {showHomeLink ? (

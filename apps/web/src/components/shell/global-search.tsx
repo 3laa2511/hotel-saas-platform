@@ -69,7 +69,7 @@ export function GlobalSearch() {
                       disabled={!module.to && !module.catalogue}
                       onSelect={() => {
                         setOpen(false);
-                        if (module.catalogue) { window.location.assign(`/ui-states?module=${module.key}`); return; }
+                        if (module.catalogue) { void navigate({to:"/ui-states",search:{module:module.key}}); return; }
                         if (module.to) void navigate({ to: module.to });
                       }}
                     >
