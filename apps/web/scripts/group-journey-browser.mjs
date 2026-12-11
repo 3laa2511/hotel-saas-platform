@@ -171,7 +171,8 @@ try {
     await click(button(savedCard,"Reopen to edit"));
     await click(button(builder(),"Review group & rates"));
     await builder().getByLabel("Receivables account for E2E Company Alpha",{exact:true}).selectOption({label:"E2E Company Alpha · EGP"});
-    await click(button(builder(),"Save local group draft"));
+    if(await button(builder(),"Save local group draft").count()) await click(button(builder(),"Save local group draft"));
+    await expectText(builder(),"Draft already saved");
     await click(button(builder(), "Confirm group & open folios locally"));
     await visible(groupCard("E2E Group Alpha").locator("p").filter({ hasText: /^Alpha Guest One · A001$/ }).first());
     await page.screenshot({ path: "/tmp/hotel-group-confirmation-desktop.png", fullPage: true });
