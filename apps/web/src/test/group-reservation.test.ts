@@ -350,7 +350,7 @@ describe("confirmed group receivables handoff", () => {
     if (!issued.ok) throw new Error("Group transfer failed");
     const payment = createReceivablePaymentDraft(issued.state, {
       id: "GROUP-PAY-1", invoiceId: issued.value.invoices[0]!.id,
-      method: "cash", amountMinor: 20000, actorId: "CASHIER",
+      method: "cash", amountMinor: 20000, actorId: "CASHIER", at: "2026-12-10T12:00:00.000Z",
     });
     expect(payment.ok).toBe(true);
     if (payment.ok) {
