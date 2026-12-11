@@ -697,7 +697,7 @@ try {
   await check("loyalty changes wait for distinct reviewer and keep local balance",async()=>{
     await nav("/guest-directory");
     await page.getByLabel("Display name *",{exact:true}).fill("E2E Loyalty Guest");
-    await page.getByRole("button",{name:/Create (local |preview )?(guest )?profile/i}).click();
+    await click(button(page,"Add preview profile"));
     const relationship=page.getByTestId("guest-relationship-workspace");
     const guest=relationship.getByLabel("Guest",{exact:true});
     const id=await guest.locator("option").filter({hasText:"E2E Loyalty Guest"}).getAttribute("value");
