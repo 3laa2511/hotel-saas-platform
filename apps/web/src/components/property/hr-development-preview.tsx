@@ -24,7 +24,7 @@ function Field({ label, value, onChange, type = "text", placeholder }: { label: 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="space-y-3 rounded-xl border p-4"><h3 className="font-semibold">{title}</h3>{children}</section>;
 }
-export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated }: { ar: boolean; employees: EmployeeRecord[]; onEmployeeCreated: (employee: EmployeeRecord) => void }) {
+export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated,initialTab="recruitment" }: { ar: boolean; employees: EmployeeRecord[]; onEmployeeCreated: (employee: EmployeeRecord) => void;initialTab?:"recruitment"|"documents" }) {
   const {state,setState}=useHrDevelopmentPreview();
   const {propertyId,previewRole,workspace}=useWorkspace();
   const {staff,activeEmployeeId,setActiveEmployeeId}=useStaffWorkPreview();
@@ -182,7 +182,7 @@ export function HrDevelopmentPreview({ ar, employees, onEmployeeCreated }: { ar:
     <p className="text-xs text-muted-foreground">{ar?"اختر منفذًا مختلفًا للمراجعات المستقلة؛ الهوية تجريبية وليست تسجيل دخول.":"Select a distinct actor for independent reviews; preview identity is not authentication."}</p>
     <fieldset disabled={!actor} className="min-w-0 space-y-4">
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">{ar ? "وحدات الموارد البشرية الأربع تعمل بمعاينة محلية فقط. لا توجد ملفات مرفوعة أو رسائل مرسلة أو اعتماد خادمي أو حفظ دائم. لا يتم إنشاء موظف أو حساب دخول تلقائيًا من مرشح." : "These four HR modules are local previews only. No files are uploaded, messages sent, server approvals performed or durable data saved. A candidate never becomes an employee or login account automatically."}</div>
-    <Tabs defaultValue="recruitment" dir={ar ? "rtl" : "ltr"}>
+    <Tabs defaultValue={initialTab} dir={ar ? "rtl" : "ltr"}>
       <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="recruitment">{ar ? "التوظيف" : "Recruitment"}</TabsTrigger><TabsTrigger value="performance">{ar ? "الأداء" : "Performance"}</TabsTrigger><TabsTrigger value="learning">{ar ? "التدريب" : "Learning"}</TabsTrigger><TabsTrigger value="documents">{ar ? "المستندات" : "Documents"}</TabsTrigger></TabsList>
       <TabsContent value="recruitment" className="space-y-4">
         <Panel title={ar ? "طلب احتياج وظيفي" : "Workforce requisition"}>

@@ -22,6 +22,7 @@ import { HrDevelopmentPreview } from "@/components/property/hr-development-previ
 
 export const Route = createFileRoute("/people-access")({
   head: () => moduleHead("peopleAccess"),
+  validateSearch:(search:Record<string,unknown>):{section?:"hr-development";hrTab?:"documents"}=>search["section"]==="hr-development"?{section:"hr-development",...(search["hrTab"]==="documents"?{hrTab:"documents" as const}:{})}:{},
   component: PeopleAccessPage,
 });
 
@@ -60,6 +61,7 @@ const employmentStatuses: EmploymentStatus[] = ["applicant", "onboarding", "acti
 const scopes: ScopeKind[] = ["platform", "company", "group", "property", "department", "self", "guest", "owner"];
 
 function PeopleAccessPage() {
+  const {section,hrTab}=Route.useSearch();
   const { locale } = usePreferences();
   const { workspace, previewRole, canAccess } = useWorkspace();
   const ar = locale === "ar";
@@ -252,7 +254,7 @@ function PeopleAccessPage() {
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "لا توجد مصادقة أو دعوات فعلية أو صلاحيات خادمية. كل التغييرات محلية ومؤقتة. انتهاء العمل لا يحذف السجل، ولا يغيّر الحساب تلقائيًا دون مراجعة وصول." : "There is no real authentication, invitation delivery or server authorization. All changes are temporary local state. Ending employment preserves the record and does not silently change account status without an access review."}</div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Users} label={ar ? "ملفات الموظفين" : "Employee records"} value={employees.length} detail={ar ? "مستقلة عن حسابات الدخول" : "Separate from login accounts"} /><Metric icon={Users} label={ar ? "موظفون نشطون" : "Active employees"} value={activeEmployees} detail={ar ? "حسب حالة العمل" : "By employment status"} /><Metric icon={KeyRound} label={ar ? "حسابات مرتبطة" : "Linked accounts"} value={linkedAccounts} detail={ar ? "الربط اختياري" : "Link is optional"} /><Metric icon={ShieldCheck} label={ar ? "تعيينات أدوار نشطة" : "Active role assignments"} value={activeAssignments} detail={ar ? "كل تعيين له نطاق مستقل" : "Each assignment has its own scope"} /></div>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
-      <Tabs defaultValue="employees" dir={ar ? "rtl" : "ltr"}>
+      <Tabs key={section??"employees"} defaultValue={section??"employees"} dir={ar ? "rtl" : "ltr"}>
         <TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="employees">{ar ? "الموظفون" : "Employees"}</TabsTrigger><TabsTrigger value="accounts">{ar ? "حسابات الدخول" : "Login accounts"}</TabsTrigger><TabsTrigger value="roles">{ar ? "الأدوار" : "Roles"}</TabsTrigger><TabsTrigger value="hr-development">{ar ? "التوظيف والأداء والتدريب والمستندات" : "Recruitment, performance, learning & documents"}</TabsTrigger><TabsTrigger value="permissions">{ar ? "محرر الصلاحيات" : "Permission editor"}</TabsTrigger></TabsList>
         <TabsContent value="employees" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">{ar ? "دليل الموظفين" : "Employee directory"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "إنشاء ملف موظف لا ينشئ حسابًا أو صلاحية." : "Creating an employee never creates a login or grants access."}</p></div><Button size="sm" onClick={() => setShowNewEmployee((v) => !v)} disabled={!canManage}><Plus className="me-1 size-4" />{ar ? "موظف جديد" : "New employee"}</Button></div>
@@ -275,7 +277,7 @@ function PeopleAccessPage() {
           <div className="space-y-2"><h3 className="font-semibold">{ar ? "قوالب الأدوار" : "Role templates"}</h3>{ROLE_DEFINITIONS.map((definition) => <div key={definition.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{definition.name[locale]}</p><p className="mt-1 text-xs text-muted-foreground">{definition.description[locale]} · {definition.scope}</p></div><Badge variant="outline">{ROLE_MODULE_ACCESS[definition.id].length} {ar ? "أقسام ظاهرة في المعاينة" : "preview modules"}</Badge></div>)}</div>
 
         </TabsContent>
-        <TabsContent value="hr-development" className="space-y-4"><HrDevelopmentPreview ar={ar} employees={employees} onEmployeeCreated={(employee) => { setEmployees((items) => [...items, employee]); setEvents((items) => [{ id: "EVT-" + employee.id + "-PREBOARDING", employeeId: employee.id, message: { ar: "تم إنشاء ملف الموظف من تهيئة مرشح مقبول؛ لم يتم إنشاء حساب دخول.", en: "Employee record created from accepted candidate preboarding; no login account was created." } }, ...items]); }} /></TabsContent>
+        <TabsContent value="hr-development" className="space-y-4"><HrDevelopmentPreview key={hrTab??"recruitment"} initialTab={hrTab??"recruitment"} ar={ar} employees={employees} onEmployeeCreated={(employee) => { setEmployees((items) => [...items, employee]); setEvents((items) => [{ id: "EVT-" + employee.id + "-PREBOARDING", employeeId: employee.id, message: { ar: "تم إنشاء ملف الموظف من تهيئة مرشح مقبول؛ لم يتم إنشاء حساب دخول.", en: "Employee record created from accepted candidate preboarding; no login account was created." } }, ...items]); }} /></TabsContent>
         <TabsContent value="permissions" className="space-y-4">
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-muted-foreground">{ar ? "محرر الصلاحيات في وضع المعاينة المحلية. التغييرات لا تُحفظ في الخادم ولا تمنح وصولًا فعليًا. لا يمكن لأي موظف منح نفسه صلاحيات أو تجاوز نطاق تفويضه." : "Permission editing is a local preview. Changes are not persisted on a server and do not grant real access. Employees cannot grant themselves permissions or exceed their delegation scope."}</div>
           <div className="grid gap-3 rounded-xl border p-4 md:grid-cols-2">
