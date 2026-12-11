@@ -1,0 +1,19 @@
+import type { StayReservation } from "@/fixtures/stay-operations";
+import { isValidCalendarDate } from "@/fixtures/reservation-simulation";
+export interface TransferRequest {
+ id:string; propertyId:string; reservationId:string; direction:"pickup"|"dropoff"; date:string; time:string; origin:string; destination:string; passengers:number; luggage:number; travelRef:string; status:"requested"|"reviewed"|"cancelled"; events:{actor:string;at:string;action:string;reason:string}[];
+}
+type Context={propertyId:string;actor:string;activeStaffIds:readonly string[];allowed:boolean;at:string;reservations:readonly StayReservation[]};
+type Draft=Omit<TransferRequest,"propertyId"|"status"|"events">;
+const authorized=(c:Context)=>c.allowed&&!!c.propertyId&&!!c.actor&&c.activeStaffIds.includes(c.actor)&&Number.isFinite(Date.parse(c.at));
+export function requestTransfer(rows:readonly TransferRequest[],c:Context,d:Draft):TransferRequest[]|null {
+ const stay=c.reservations.find(s=>s.id===d.reservationId);
+ if(!authorized(c)||!stay||!["confirmed","checkedIn"].includes(stay.status)||!d.id.trim()||rows.some(x=>x.id===d.id)||!["pickup","dropoff"].includes(d.direction)||!isValidCalendarDate(d.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time)||!d.origin.trim()||!d.destination.trim()||d.origin.trim().toLowerCase()===d.destination.trim().toLowerCase()||d.origin.length>160||d.destination.length>160||d.travelRef.length>80||!Number.isSafeInteger(d.passengers)||d.passengers<1||d.passengers>stay.guestCount||!Number.isSafeInteger(d.luggage)||d.luggage<0) return null;
+ if(rows.some(x=>x.propertyId===c.propertyId&&x.reservationId===d.reservationId&&x.direction===d.direction&&x.date===d.date&&x.time===d.time&&x.status!=="cancelled"))return null;
+ return [...rows,{...d,origin:d.origin.trim(),destination:d.destination.trim(),travelRef:d.travelRef.trim(),propertyId:c.propertyId,status:"requested",events:[{actor:c.actor,at:c.at,action:"requested",reason:""}]}];
+}
+export function reviewTransfer(rows:readonly TransferRequest[],c:Context,id:string,status:"reviewed"|"cancelled",reason:string):TransferRequest[]|null {
+ const row=rows.find(x=>x.id===id&&x.propertyId===c.propertyId);
+ if(!authorized(c)||!row||row.status==="cancelled"||!reason.trim()||reason.length>500||!["reviewed","cancelled"].includes(status)||status==="reviewed"&&(row.status!=="requested"||row.events[0]?.actor===c.actor||!c.reservations.some(s=>s.id===row.reservationId&&["confirmed","checkedIn"].includes(s.status))))return null;
+ return rows.map(x=>x===row?{...x,status,events:[...x.events,{actor:c.actor,at:c.at,action:status,reason:reason.trim()}]}:x);
+}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { BellRing, CheckCircle2, Clock3, Plus, Search, Send } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
+import { TransferRequestPanel } from "@/components/property/transfer-request-panel";
 import { LostFoundPanel } from "@/components/property/lost-found-panel";
 import { GuestComplaintsPanel } from "@/components/property/guest-complaints-panel";
 import { PermissionDenied } from "@/components/states";
@@ -29,7 +30,7 @@ import { GroupExperiencePanel } from "@/components/property/group-experience-pan
 import { canViewGroupExperience } from "@/services/group-experience-preview";
 
 export const Route = createFileRoute("/guest-services")({ head: () => moduleHead("guestServices"), component: GuestServicesPage });
-type View = "inbox" | "guest" | "complaints" | "fnb" | "groupExperience" | "lostFound";
+type View = "inbox" | "guest" | "complaints" | "fnb" | "groupExperience" | "lostFound" | "transfers";
 const labels = {
   submitted: { ar: "جديد", en: "Submitted" }, acknowledged: { ar: "تم الاستلام", en: "Acknowledged" },
   inProgress: { ar: "قيد التنفيذ", en: "In progress" }, waitingForGuest: { ar: "بانتظار النزيل", en: "Waiting for guest" },
@@ -210,7 +211,7 @@ export function GuestServicesPage() {
       <Metric icon={CheckCircle2} label={ar ? "مكتملة" : "Completed"} value={String(propertyRequests.filter((item) => item.status === "completed").length)} />
     </div>
     <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1"><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canViewLostFound&&<TabsTrigger value="lostFound">{ar?"المفقودات":"Lost & found"}</TabsTrigger>}{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}{canViewGroupExperience(previewRole) && <TabsTrigger value="groupExperience">{ar ? "تجربة المجموعات" : "Group experience"}</TabsTrigger>}</TabsList>
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1"><TabsTrigger value="inbox">{ar ? "صندوق الفريق" : "Team inbox"}</TabsTrigger><TabsTrigger value="guest">{ar ? "معاينة بوابة النزيل" : "Guest portal preview"}</TabsTrigger><TabsTrigger value="complaints">{ar ? "الشكاوى واستعادة الخدمة" : "Complaints & recovery"}</TabsTrigger>{canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsTrigger value="transfers">{ar?"طلبات النقل":"Transfer requests"}</TabsTrigger>}{canViewLostFound&&<TabsTrigger value="lostFound">{ar?"المفقودات":"Lost & found"}</TabsTrigger>}{canManageFnb && <TabsTrigger value="fnb">{ar ? "الأغذية والمشروبات" : "Food & Beverage"}</TabsTrigger>}{canViewGroupExperience(previewRole) && <TabsTrigger value="groupExperience">{ar ? "تجربة المجموعات" : "Group experience"}</TabsTrigger>}</TabsList>
       <TabsContent value="inbox" className="space-y-4">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
           <section className="rounded-xl border bg-card p-4 md:p-5">
@@ -236,7 +237,7 @@ export function GuestServicesPage() {
         </div>
       </TabsContent>
       <TabsContent value="guest"><GuestPortal ar={ar} stay={guestStay} requests={propertyRequests.filter((item) => item.reservationRef === guestStay?.reservationRef)} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={cancelGuestRequest} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === guestStay?.reservationRef)} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint}/></TabsContent>
-      {canViewLostFound&&<TabsContent value="lostFound"><LostFoundPanel key={propertyId}/></TabsContent>}
+      {canViewLostFound&&previewRole!=="housekeepingManager"&&<TabsContent value="transfers"><TransferRequestPanel key={propertyId}/></TabsContent>}{canViewLostFound&&<TabsContent value="lostFound"><LostFoundPanel key={propertyId}/></TabsContent>}
       <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={complaints} setCases={setComplaints}/></TabsContent>
       {canViewGroupExperience(previewRole) && <TabsContent value="groupExperience"><GroupExperiencePanel key={propertyId} ar={ar} /></TabsContent>}
       {canManageFnb && <TabsContent value="fnb"><FoodBeveragePreview key={propertyId} locale={locale} propertyId={propertyId} currency={property?.currency ?? ""} actorId={activeActor?.employeeId??""} enabled={canManageFnb && Boolean(property?.currency)} stays={eligibleFnbStays} folios={folios} setFolios={setFolios} /></TabsContent>}
