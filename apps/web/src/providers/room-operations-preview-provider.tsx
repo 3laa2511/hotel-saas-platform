@@ -5,7 +5,7 @@ import { createRoomOperationsPreviewState } from "@/fixtures/room-operations-pre
 
 import type { VerificationRound } from "@/services/physical-inventory";
 import type { HousekeepingDefect, HousekeepingTask } from "@/fixtures/housekeeping-operations";
-import type { WorkOrder } from "@/fixtures/maintenance-operations";
+import type { WorkOrder, MaintenanceAsset } from "@/fixtures/maintenance-operations";
 
 interface RoomOperationsPreviewContextValue {
   verificationRound: VerificationRound;
@@ -14,6 +14,8 @@ interface RoomOperationsPreviewContextValue {
   setHousekeepingTasks: Dispatch<SetStateAction<HousekeepingTask[]>>;
   housekeepingDefects: HousekeepingDefect[];
   setHousekeepingDefects: Dispatch<SetStateAction<HousekeepingDefect[]>>;
+  maintenanceAssets: MaintenanceAsset[];
+  setMaintenanceAssets: Dispatch<SetStateAction<MaintenanceAsset[]>>;
   maintenanceOrders: WorkOrder[];
   setMaintenanceOrders: Dispatch<SetStateAction<WorkOrder[]>>;
 }
@@ -31,10 +33,11 @@ function PropertyRoomOperationsPreview({ propertyId, children }: { propertyId: s
   const [verificationRound, setVerificationRound] = useState<VerificationRound>(initial.verificationRound);
   const [housekeepingTasks, setHousekeepingTasks] = useState<HousekeepingTask[]>(initial.housekeepingTasks);
   const [housekeepingDefects, setHousekeepingDefects] = useState<HousekeepingDefect[]>(initial.housekeepingDefects);
+  const [maintenanceAssets,setMaintenanceAssets]=useState<MaintenanceAsset[]>(initial.maintenanceAssets);
   const [maintenanceOrders, setMaintenanceOrders] = useState<WorkOrder[]>(initial.maintenanceOrders);
   const value = useMemo(() => ({
-    verificationRound, setVerificationRound, housekeepingTasks, setHousekeepingTasks, housekeepingDefects, setHousekeepingDefects, maintenanceOrders, setMaintenanceOrders,
-  }), [verificationRound, housekeepingTasks, housekeepingDefects, maintenanceOrders]);
+    verificationRound, setVerificationRound, housekeepingTasks, setHousekeepingTasks, housekeepingDefects, setHousekeepingDefects, maintenanceAssets,setMaintenanceAssets,maintenanceOrders, setMaintenanceOrders,
+  }), [verificationRound, housekeepingTasks, housekeepingDefects, maintenanceAssets, maintenanceOrders]);
   return <RoomOperationsPreviewContext.Provider value={value}>{children}</RoomOperationsPreviewContext.Provider>;
 }
 

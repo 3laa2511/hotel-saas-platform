@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { moduleHead } from "@/config/head";
-import { canAssignWorkOrder, canCloseWorkOrder, canSubmitWorkOrderForReview, canTransitionWork, createMaintenanceFixture, filterWorkOrdersForTechnician, getRoomMaintenanceStateAfterWorkOrderChange, maintenanceCost, type MaintenanceAsset, type PreventivePlan, type WorkOrder, type WorkPriority, type WorkStatus } from "@/services/maintenance";
+import { canAssignWorkOrder, canCloseWorkOrder, canSubmitWorkOrderForReview, canTransitionWork, createMaintenanceFixture, filterWorkOrdersForTechnician, getRoomMaintenanceStateAfterWorkOrderChange, maintenanceCost, type PreventivePlan, type WorkOrder, type WorkPriority, type WorkStatus } from "@/services/maintenance";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { hasOperationalPreview } from "@/services/properties";
@@ -21,7 +21,7 @@ export const Route=createFileRoute("/maintenance")({head:()=>moduleHead("mainten
 const priorities:WorkPriority[]=["urgent","high","normal","low"];
 function MaintenancePage(){
  const {locale}=usePreferences();const {workspace,previewRole,canAccess,propertyId,property}=useWorkspace();const ar=locale==="ar";
- const {staff:staffRegistry,activeEmployeeId}=useStaffWorkPreview();const [seed]=useState(createMaintenanceFixture);const [assets,setAssets]=useState<MaintenanceAsset[]>(seed.assets);const maintenanceStaff=getAssignablePropertyStaff(propertyId,"PILOT-ENG",staffRegistry);const {maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
+ const {staff:staffRegistry,activeEmployeeId}=useStaffWorkPreview();const [seed]=useState(createMaintenanceFixture);const maintenanceStaff=getAssignablePropertyStaff(propertyId,"PILOT-ENG",staffRegistry);const {maintenanceAssets:assets,setMaintenanceAssets:setAssets,maintenanceOrders:orders,setMaintenanceOrders:setOrders}=useRoomOperationsPreview();const [plans,setPlans]=useState<PreventivePlan[]>(seed.plans);
  const [selectedId,setSelectedId]=useState("WO-1038");const [q,setQ]=useState("");const [reason,setReason]=useState("");const [diagnosis,setDiagnosis]=useState("");const [workPerformed,setWorkPerformed]=useState("");const [notice,setNotice]=useState("");const [newIssue,setNewIssue]=useState("");const [newUnitId,setNewUnitId]=useState("");const {getStructure,updateStructure}=usePropertyAccommodation();const accommodation=getStructure(propertyId);const roomOptions=(accommodation?.units??[]).map(unit=>[unit.id,`${unit.code} · ${accommodation?.categories.find(category=>category.id===unit.categoryId)?.name[ar?"ar":"en"]??unit.categoryId}`] as [string,string]);const [newPriority,setNewPriority]=useState<WorkPriority>("normal");const [showNew,setShowNew]=useState(false);
  useEffect(()=>{setSelectedId("WO-1038");setQ("");setReason("");setDiagnosis("");setWorkPerformed("");setNotice("");setNewIssue("");setNewUnitId("");setNewPriority("normal");setShowNew(false);},[propertyId]);
  const manager=["platformSuperAdmin","companyOwner","headOfficeAdmin","operationsDirector","propertyManager","maintenanceManager"].includes(previewRole);

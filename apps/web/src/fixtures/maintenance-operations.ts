@@ -78,6 +78,7 @@ export function createMaintenanceWorkOrderFromHousekeepingDefect(input: {
 }
 export function createMaintenanceFixture() {
  const assets: MaintenanceAsset[] = [
+  {id:"AST-EVT-001",name:"Sample portable projector",category:"Event equipment",location:"Sample AV store",status:"inService",custodian:"Engineering",events:[]},
   { id:"AST-001",name:"HVAC Unit 207",category:"HVAC",location:"Building A · Floor 2 · Room 207",serial:"SAMPLE-HVAC-207",warrantyUntil:"2027-06-30",status:"underMaintenance",custodian:"Engineering",events:[{id:"AE1",action:"Asset registered — sample",actor:"Sample Engineer",at:"2026-11-01"}]},
   { id:"AST-002",name:"Walk-in Cold Room",category:"Kitchen equipment",location:"Main Kitchen",serial:"SAMPLE-CR-02",status:"inService",custodian:"Food & Beverage",events:[{id:"AE2",action:"Asset registered — sample",actor:"Sample Engineer",at:"2026-10-12"}]},
   { id:"AST-003",name:"Passenger Elevator",category:"Elevator",location:"Building A · Core",status:"inService",custodian:"Engineering",events:[{id:"AE3",action:"Inspection recorded — sample",actor:"Sample Engineer",at:"2026-11-15"}]},

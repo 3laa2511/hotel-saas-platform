@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent} from "@/services/event-preview";
+import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent,linkEventResource,eventResourcesReady,eventCateringReference} from "@/services/event-preview";
 const c={propertyId:"P",actor:"A",allowed:true,activeStaffIds:["A","B"],at:"2026-12-11T10:00:00Z",reservations:[]};
 const v=addEventVenue(emptyEvents(),c,{id:"V",name:"Hall",layout:"Theatre",capacity:30})!;
 const draft={id:"E",venueId:"V",title:"Sample conference",organizer:"Sample organizer",groupId:"",attendees:20,start:"2026-12-12T10:00",end:"2026-12-12T12:00"};
@@ -43,4 +43,23 @@ it("requires independently reviewed, verified preparation tasks before execution
  const live=advanceEvent(ready,c,"E","inProgress","Start",tasks)!;
  expect(changeEventBooking(live,c,"E","cancelled","Cancel")).toBeNull();
  expect(advanceEvent(live,c,"E","completed","Close",tasks)?.bookings[0]?.status).toBe("completed");
+});
+
+it("links only scoped event resources and rechecks live source status",()=>{
+ const a=recordEventEnquiry(v,c,draft)!;
+ const h=changeEventBooking(a,c,"E","held","Option","2026-12-11T12:00:00Z")!;
+ const b=changeEventBooking(h,{...c,actor:"B"},"E","scheduled","Review")!;
+ const asset={id:"AV",name:"Projector",category:"Event equipment",location:"Store",status:"inService" as const,custodian:"Engineering",events:[]};
+ const order={id:"FNB",propertyId:"P",outletId:"OUT",serviceMode:"dineIn" as const,currency:"SAR",tableLabel:eventCateringReference("E"),status:"draft" as const,items:[],createdAt:c.at,createdBy:"A",events:[]};
+ const res={assets:[asset],orders:[order],workOrders:[]};
+ const equipped=linkEventResource(b,c,"E","asset","AV",res)!;
+ expect(linkEventResource(equipped,c,"E","asset","AV",res)).toBeNull();
+ expect(linkEventResource(equipped,c,"E","catering","FNB",{...res,orders:[{...order,propertyId:"Q"}]})).toBeNull();
+ const linked=linkEventResource(equipped,c,"E","catering","FNB",res)!;
+ expect(eventResourcesReady(linked,linked.bookings[0]!,c,res)).toBe(false);
+ const accepted={...res,orders:[{...order,status:"accepted" as const}]};
+ expect(eventResourcesReady(linked,linked.bookings[0]!,c,accepted)).toBe(true);
+ expect(eventResourcesReady(linked,linked.bookings[0]!,c,accepted,true)).toBe(false);
+ expect(eventResourcesReady(linked,linked.bookings[0]!,c,{...accepted,assets:[{...asset,status:"underMaintenance"}]})).toBe(false);
+ expect(eventResourcesReady(linked,linked.bookings[0]!,c,{...res,orders:[{...order,status:"served"}]},true)).toBe(true);
 });
