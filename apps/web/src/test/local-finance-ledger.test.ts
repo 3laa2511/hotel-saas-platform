@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { changeLocalPeriod,isLocalPeriodOpen,postControlledJournal,buildLocalTrialBalance } from "@/services/local-finance-ledger";
+import { changeLocalPeriod,isLocalPeriodOpen,postControlledJournal,buildLocalTrialBalance,buildLocalLedgerDetail } from "@/services/local-finance-ledger";
 import { buildJournalEntryDraft, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
 const staff = ["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
 const c={propertyId:"P",currency:"EGP",role:"propertyManager" as const,actorId:"A",staff,at:"2026-12-11T10:00:00Z"};
@@ -13,3 +13,5 @@ describe("local finance period and reporting",()=>{
  it("validates actual actor, current period, accounts and balance at posting",()=>{const entry=draft(),input={...c,entry,entries:[entry],accounts,periods:open()};expect(postControlledJournal(input)).toBeNull();expect(postControlledJournal({...input,actorId:"B",periods:[]})).toBeNull();expect(postControlledJournal({...input,actorId:"B",accounts:[]})).toBeNull();expect(postControlledJournal({...input,actorId:"B"})?.postedBy).toBe("B");});
  it("reports only posted period activity in the selected property and currency",()=>{const entry=draft(),posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts,periods:open()})!;const result=buildLocalTrialBalance({...c,month:"2026-12",accounts,entries:[posted,{...posted,id:"foreign",propertyId:"X"},{...entry,id:"draft"}]});expect(result).toMatchObject({postedCount:1,totalDebit:10000,totalCredit:10000});expect(result?.rows.map(row=>row.balance)).toEqual([10000,-10000]);});
 });
+
+ it("derives ledger movement detail and net revenue only from posted scoped lines",()=>{const entry=draft(), chart=accounts.map(a=>a.id==="B"?{...a,type:"revenue" as const}:a),posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts:chart,periods:open()})!;const detail=buildLocalLedgerDetail({...c,month:"2026-12",accounts:chart,entries:[posted,{...entry,id:"draft"}]});expect(detail).toMatchObject({revenue:10000,expense:0,net:10000});expect(detail?.rows).toHaveLength(2);});

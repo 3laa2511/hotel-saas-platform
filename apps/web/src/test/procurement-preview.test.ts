@@ -337,3 +337,21 @@ describe("supplier accounts payable lifecycle", () => {
     expect(createSupplierPaymentDraft(first.state, { invoiceId: setup.invoiceId, amountMinor: 1000, method: "bank_transfer", reference: "trace-001", createdBy: "TREASURY-2", createdAt: "2026-12-08T10:11:00.000Z" })).toMatchObject({ ok: false, error: "duplicate_payment_reference" });
   });
 });
+
+ it("retains actual supplier invoice recorder and review evidence without self approval", () => {
+  const setup = matchedSupplierInvoice();
+  const original = setup.state.invoices.find(row=>row.id===setup.invoiceId)!;
+  const state = {...setup.state, invoices: []};
+  const recorded = recordProcurementInvoice(state, {orderId: original.orderId, supplierReference: original.supplierReference, invoicedQuantity: original.invoicedQuantity, invoicedTotalMinor: original.invoicedTotalMinor, recordedBy:"RECORDER", recordedAt:"2026-12-11T09:00:00Z"});
+  if(!recorded.ok) throw Error(recorded.error);
+  expect(recorded.value.recordedBy).toBe("RECORDER");
+  const approval = {invoiceId:recorded.value.id,dueDate:"2026-12-30",approvedAt:"2026-12-11T10:00:00Z"};
+  expect(approveProcurementInvoice(recorded.state,{...approval,actorId:"RECORDER"})).toMatchObject({ok:false,error:"self_approval"});
+  const approved = approveProcurementInvoice(recorded.state,{...approval,actorId:"FINANCE"});
+  if(!approved.ok) throw Error(approved.error);
+  const payment = createSupplierPaymentDraft(approved.state,{invoiceId:approved.value.id,amountMinor:5000,method:"bank_transfer",reference:"BANK-1",createdBy:"RECORDER",createdAt:"2026-12-11T11:00:00Z"});
+  if(!payment.ok) throw Error(payment.error);
+  const reviewed = reviewSupplierPayment(payment.state,{paymentId:payment.value.id,actorId:"FINANCE",decision:"confirm",reason:"Sample statement evidence",reviewedAt:"2026-12-11T12:00:00Z"});
+  expect(reviewed).toMatchObject({ok:true,value:{reviewEvidence:"Sample statement evidence",confirmedBy:"FINANCE"}});
+  if(reviewed.ok) expect(getSupplierInvoiceBalance(reviewed.state,approved.value.id)).toBe(7000);
+});

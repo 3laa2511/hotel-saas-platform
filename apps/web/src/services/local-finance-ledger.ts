@@ -51,3 +51,14 @@ export function buildLocalTrialBalance(input: { propertyId: string; currency: st
   }
   return { rows: [...rows.values()].sort((a,b) => a.code.localeCompare(b.code)), totalDebit, totalCredit, postedCount: posted.length };
 }
+
+/** Posted movement detail for the same property, currency and period; no inferred opening balance. */
+export function buildLocalLedgerDetail(input: { propertyId:string; currency:string; month:string; accounts:readonly ChartAccountPreview[]; entries:readonly JournalEntry[] }) {
+ const report=buildLocalTrialBalance(input); if(!report) return null;
+ const posted=input.entries.filter(e=>e.propertyId===input.propertyId && e.currency===input.currency && e.entryDate.slice(0,7)===input.month && e.status==="posted").sort((a,b)=>a.entryDate.localeCompare(b.entryDate)||a.id.localeCompare(b.id));
+ const rows=posted.flatMap(e=>e.lines.map(line=>({entryId:e.id,date:e.entryDate,reference:e.sourceReference,description:e.description,accountId:line.accountId,lineId:line.id,debit:line.debitPiasters,credit:line.creditPiasters})));
+ let revenue=0,expense=0;
+ for(const row of report.rows){const a=input.accounts.find(a=>a.id===row.accountId);if(a?.type==="revenue") revenue-=row.balance;if(a?.type==="expense") expense+=row.balance;if(!Number.isSafeInteger(revenue)||!Number.isSafeInteger(expense))return null;}
+ const net=revenue-expense;if(!Number.isSafeInteger(net))return null;
+ return {rows,revenue,expense,net};
+}
