@@ -62,7 +62,7 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   if (plan.minimumNights !== null && plan.maximumNights !== null && plan.minimumNights > plan.maximumNights) errors.push("stay_range_conflict");
   if (plan.cancellationDeadlineHours !== null && (!Number.isInteger(plan.cancellationDeadlineHours) || plan.cancellationDeadlineHours < 0)) errors.push("invalid_cancellation_deadline");
   if (plan.depositPiasters !== null && (!Number.isSafeInteger(plan.depositPiasters) || plan.depositPiasters < 0)) errors.push("invalid_deposit");
-  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
+  for (const rule of plan.calendarRules ?? []) { errors.push(...validateRateCalendarRule(rule)); if (rule.validFrom < plan.validFrom || rule.validTo > plan.validTo) errors.push("outside_plan_dates"); }
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
   const occupancyKeys = (plan.occupancyRates ?? []).map((rule) => rule.occupancy);
   if (new Set(occupancyKeys).size !== occupancyKeys.length) errors.push("duplicate_occupancy_rate");
@@ -70,6 +70,10 @@ export function validateRatePlan(plan: RatePlanDraft): string[] {
   if (plan.supplements?.extraBedPiasters !== null && plan.supplements?.extraBedPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraBedPiasters) || plan.supplements.extraBedPiasters <= 0)) errors.push("invalid_extra_bed_rate");
   if (plan.supplements?.childPolicy === "custom" && (plan.supplements.childRatePiasters === null || !Number.isSafeInteger(plan.supplements.childRatePiasters) || plan.supplements.childRatePiasters <= 0)) errors.push("invalid_child_rate");
   return errors;
+}
+
+export function canEditRatePlan(plan: RatePlanDraft, propertyId: string, currency: string): boolean {
+  return plan.status === "draft" && plan.propertyId === propertyId && plan.currency === currency;
 }
 
 export function canSubmitRatePlan(plan: RatePlanDraft): boolean {
@@ -163,7 +167,7 @@ export function calculateRatePlanQuote(plan: RatePlanDraft, input: RatePlanQuote
   if (plan.status !== "published") errors.push("rate_plan_not_published");
   if (!Number.isSafeInteger(input.adults) || input.adults < 1 || !Number.isSafeInteger(input.children) || input.children < 0 || !Number.isSafeInteger(input.adults + input.children)) errors.push("invalid_guest_count");
   if (!Number.isInteger(input.baseOccupancy) || input.baseOccupancy < 1) errors.push("invalid_base_occupancy");
-  for (const rule of plan.calendarRules ?? []) errors.push(...validateRateCalendarRule(rule));
+  for (const rule of plan.calendarRules ?? []) { errors.push(...validateRateCalendarRule(rule)); if (rule.validFrom < plan.validFrom || rule.validTo > plan.validTo) errors.push("outside_plan_dates"); }
   for (const rule of plan.occupancyRates ?? []) errors.push(...validateOccupancyRate(rule));
   if (plan.supplements?.extraPersonPiasters !== null && plan.supplements?.extraPersonPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraPersonPiasters) || plan.supplements.extraPersonPiasters <= 0)) errors.push("invalid_extra_person_rate");
   if (plan.supplements?.extraBedPiasters !== null && plan.supplements?.extraBedPiasters !== undefined && (!Number.isSafeInteger(plan.supplements.extraBedPiasters) || plan.supplements.extraBedPiasters <= 0)) errors.push("invalid_extra_bed_rate");

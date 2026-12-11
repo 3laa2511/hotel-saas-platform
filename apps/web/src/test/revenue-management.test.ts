@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateStayQuote, calculateRatePlanQuote, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, ratePlanCoversStay, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
+import { calculateStayQuote, calculateRatePlanQuote, canEditRatePlan, canPublishRatePlan, canSubmitRatePlan, evaluateRateRestrictions, ratePlanCoversStay, sampleRatePlan, validateOccupancyRate, validateRateCalendarRule, validateRatePlan } from "@/fixtures/revenue-management";
 
 describe("rate plan governance and restrictions", () => {
   it("does not assume an approved price in the starter plan", () => {
@@ -192,3 +192,6 @@ describe("strict multi-room stay quote", () => {
     expect(result.totalPiasters).toBeNull();
   });
 });
+
+it("locks approved and published pricing and rejects cross-property and currency edits",()=>{expect(canEditRatePlan(sampleRatePlan,sampleRatePlan.propertyId,"EGP")).toBe(true);for(const status of ["pendingApproval","approved","published","retired"] as const) expect(canEditRatePlan({...sampleRatePlan,status},sampleRatePlan.propertyId,"EGP")).toBe(false);expect(canEditRatePlan(sampleRatePlan,"other","EGP")).toBe(false);expect(canEditRatePlan(sampleRatePlan,sampleRatePlan.propertyId,"KWD")).toBe(false);});
+it("rejects calendar rules outside the parent plan",()=>{const plan={...sampleRatePlan,baseRatePiasters:10000,calendarRules:[{id:"x",kind:"season" as const,label:"Winter",validFrom:"2026-11-01",validTo:"2026-12-10",weekdays:[],nightlyRatePiasters:15000}]};expect(validateRatePlan(plan)).toContain("outside_plan_dates");expect(canSubmitRatePlan(plan)).toBe(false);});
