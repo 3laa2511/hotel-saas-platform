@@ -105,6 +105,10 @@ jobs:
           cat /tmp/hotel-move-preview.log
           exit 1
 
+      - name: Verify shared HR register and responsive role navigation matrix
+        timeout-minutes: 10
+        run: node scripts/frontend-acceptance-browser.mjs
+
       - name: Upload browser smoke screenshots
         if: always()
         uses: actions/upload-artifact@v4

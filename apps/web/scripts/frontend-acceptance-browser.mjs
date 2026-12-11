@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+const runnerTemp=process.env.RUNNER_TEMP;
+if(!runnerTemp)throw Error("RUNNER_TEMP required");
+const {chromium}=await import(pathToFileURL(join(runnerTemp,"hotel-e2e/node_modules/playwright/index.mjs")).href);
+const browser=await chromium.launch({headless:true});
+const page=await browser.newPage({viewport:{width:1440,height:1000},locale:"en-US"});
+page.setDefaultTimeout(15000);
+const errors=[],visited=new Set(),results=[];
+page.on("pageerror",error=>errors.push(error.message));
+const role=async name=>{await page.getByRole("button",{name:/Role preview/}).click();await page.getByRole("menuitemradio",{name,exact:true}).click();await page.getByRole("button",{name:"Role preview: "+name,exact:true}).waitFor();};
+const nav=async href=>{await page.locator('aside nav a[href="'+href+'"]').first().click();await page.waitForURL(url=>url.pathname+url.search===href);await page.locator("#main-content").waitFor();};
+const button=(name)=>page.getByRole("button",{name,exact:true});
+const setDir=async dir=>page.waitForFunction(dir=>document.documentElement.dir===dir,dir);
+const auditLayout=async(name,mode)=>{await page.evaluate(()=>window.scrollTo(0,0));await page.locator("#main-content").waitFor({state:"visible"});const layout=await page.evaluate(()=>({width:innerWidth,documentWidth:document.documentElement.scrollWidth,mainWidth:document.querySelector("#main-content")?.clientWidth,mainScroll:document.querySelector("#main-content")?.scrollWidth,dir:document.documentElement.dir,dark:document.documentElement.classList.contains("dark")}));assert.ok(layout.documentWidth<=layout.width+2,"Document overflow "+name+" "+JSON.stringify(layout));assert.equal(layout.dir,mode==="desktop-light"?"ltr":"rtl");assert.equal(layout.dark,mode==="mobile-dark");await page.screenshot({path:"/tmp/hotel-accept-"+name+"-"+mode+".png"});results.push({name,mode,...layout});};
+try{
+ await page.addInitScript(()=>{localStorage.setItem("hotel-ops.locale","en");localStorage.setItem("hotel-ops.theme","light");});
+ await page.clock.setFixedTime(new Date("2026-12-10T10:00:00Z"));
+ await page.goto("http://127.0.0.1:4173/",{waitUntil:"domcontentloaded"});
+ await setDir("ltr");
+ await role("Company Owner / Executive");
+ await nav("/people-access");
+ await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).click();
+ const identity=page.getByLabel("HR preview staff identity",{exact:true});
+ const options=await identity.locator("option").evaluateAll(rows=>rows.map(row=>row.value).filter(Boolean));
+ assert.ok(options.length>=2);
+ await identity.selectOption(options[0]);
+ await page.getByRole("tab",{name:"Documents",exact:true}).click();
+ const form=page.locator("section").filter({has:page.getByRole("heading",{name:"Document metadata record",exact:true})});
+ await form.getByLabel("Document title",{exact:true}).fill("E2E unified HR document");
+ await form.getByRole("button",{name:"Register document",exact:true}).click();
+ await page.getByText("E2E unified HR document",{exact:true}).waitFor();
+ await button("Global search").click();
+ await page.getByRole("option",{name:/Documents & Records/}).click();
+ await page.waitForURL(url=>url.searchParams.get("module")==="documents");
+ const row=page.getByTestId("hr-source-document").filter({hasText:"E2E unified HR document"});
+ await row.waitFor();
+ await nav("/people-access");
+ await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).click();
+ await page.getByRole("tab",{name:"Documents",exact:true}).click();
+ await page.getByText("E2E unified HR document",{exact:true}).waitFor();
+ await identity.selectOption(options[1]);
+ assert.equal(await page.getByText("E2E unified HR document",{exact:true}).count(),0);
+ await identity.selectOption(options[0]);
+ await nav("/ui-states?module=documents");
+ await row.waitFor();
+ await role("Guest Portal");
+ await page.getByTestId("permission-denied-preview").waitFor();
+ assert.equal(await row.count(),0);
+ console.log("ACCEPTANCE PASS: shared HR document, global search navigation, distinct actor and role boundary");
+ const roles=["Property General Manager","Company Owner / Executive","Sales / Guest Relations / Support","Guest Portal","Owner / Investor / Board","Platform Super Admin","Employee Self-service","Revenue / Reservations Manager","HR Manager / Officer","Finance Director / Accountant","Head Office Administrator","Operations Director / Regional Manager","Front Office Manager","Receptionist","Housekeeping Manager","Housekeeping Staff","Maintenance Manager","Maintenance Technician","F&B Manager","F&B Staff","Store / Inventory Manager","Internal Auditor / Read-only Reviewer"];
+ for(const name of roles){
+   await role(name);
+   const hrefs=await page.locator("aside nav a[href]").evaluateAll(rows=>rows.map(row=>row.getAttribute("href")).filter(Boolean));
+   assert.ok(hrefs.includes("/"),"No overview for "+name);
+   if(name==="Guest Portal"){assert.ok(!hrefs.includes("/people-access"));assert.ok(!hrefs.includes("/ui-states?module=documents"));}
+   if(name==="Internal Auditor / Read-only Reviewer")assert.ok(!hrefs.includes("/procurement"));
+   for(const href of [...new Set(hrefs)]){
+     if(visited.has(href))continue;
+     await nav(href);
+     const id=(href==="/"?"overview":href.replace("/ui-states?module=","").replace(/^\//,"")).replace(/[^a-zA-Z0-9-]/g,"-");
+     await auditLayout(id,"desktop-light");
+     await button("Switch to dark mode").click();
+     await page.waitForFunction(()=>document.documentElement.classList.contains("dark"));
+     await button("التبديل إلى العربية").click();
+     await setDir("rtl");
+     await page.setViewportSize({width:390,height:844});
+     await auditLayout(id,"mobile-dark");
+     await page.setViewportSize({width:1440,height:1000});
+     await button("Switch to English").click();
+     await setDir("ltr");
+     await button("Switch to light mode").click();
+     await page.waitForFunction(()=>!document.documentElement.classList.contains("dark"));
+     visited.add(href);
+   }
+   console.log("ACCEPTANCE ROLE PASS: "+name+" ("+hrefs.length+" navigation entries)");
+ }
+ assert.deepEqual(errors,[],"Browser runtime errors");
+ console.log("ACCEPTANCE MATRIX "+JSON.stringify({uniqueRoutes:visited.size,roles:roles.length,screenshots:results.length,overflowCandidates:results.filter(row=>row.mainScroll>row.mainWidth+2)}));
+}catch(error){console.error("ACCEPTANCE FAIL",page.url(),error);await page.screenshot({path:"/tmp/hotel-accept-failure.png"}).catch(()=>{});throw error;}finally{await browser.close();}
