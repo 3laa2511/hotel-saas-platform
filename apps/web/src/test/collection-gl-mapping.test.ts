@@ -11,7 +11,7 @@ const accounts:ChartAccountPreview[]=["GUEST","CORP","CASH","REV"].map(id=>({id,
 const periods:LocalPeriod[]=[{propertyId:"P",currency:"SAR",month:"2026-12",status:"open",events:[]}];
 const date="2026-12-10";
 const f:FolioRecord={id:"F",propertyId:"P",currency:"SAR",reservationId:"R",guestName:"Sample",stayDates:"",events:[],charges:[{id:"C",category:"room",description:{ar:"إقامة",en:"Room"},amountPiasters:1000}],payments:[{id:"P1",method:"cash",amountPiasters:400,status:"received_preview",payerType:"guest",payerName:"Sample"}],receivableAllocations:[{id:"A1",invoiceId:"I",accountId:"AC",accountName:"Sample",amountPiasters:600,actorId:"A",at:c.at}]};
-const ar={...createReceivablesPreview("P"),invoices:[{id:"I",propertyId:"P",currency:"SAR",accountId:"AC",accountName:"Sample",reservationId:"R",folioId:"F",guestName:"Sample",amountMinor:600,issueDate:date,dueDate:"2026-12-31",status:"partially_paid" as const,createdBy:"A",createdAt:c.at}],payments:[{id:"P2",invoiceId:"I",method:"cash" as const,amountMinor:200,status:"confirmed" as const,createdBy:"A",createdAt:"2026-12-10T10:00:00Z"}]};
+const ar={...createReceivablesPreview("P"),accounts:[{id:"AC",propertyId:"P",name:"Sample",type:"corporate" as const,currency:"SAR",active:true}],invoices:[{id:"I",propertyId:"P",currency:"SAR",accountId:"AC",accountName:"Sample",reservationId:"R",folioId:"F",guestName:"Sample",amountMinor:600,issueDate:date,dueDate:"2026-12-31",status:"partially_paid" as const,createdBy:"A",createdAt:c.at}],payments:[{id:"P2",invoiceId:"I",method:"cash" as const,amountMinor:200,status:"confirmed" as const,createdBy:"A",createdAt:"2026-12-10T10:00:00Z"}]};
 const posted=(e:JournalEntry):JournalEntry=>({...e,status:"posted",postedBy:"B",postedAt:c.at});
 const revenue=posted(buildJournalEntryDraft({id:"J0",propertyId:"P",currency:"SAR",entryDate:date,description:"Sample",sourceReference:revenueSourceReference("F","C"),createdBy:"A",createdAt:c.at,periodOpen:true,lines:[{id:"L1",accountId:"GUEST",memo:"",debitPiasters:1000,creditPiasters:0},{id:"L2",accountId:"REV",memo:"",debitPiasters:0,creditPiasters:1000}]}) as JournalEntry);
 const mapping=(kind:CollectionKind,debitAccountId:string,creditAccountId:string)=>{const m=createCollectionMapping(c,{accounts,collectionMappings:[]},{id:kind,kind,debitAccountId,creditAccountId,effectiveFrom:"2026-12-01",reason:"Sample"})!;expect(approveCollectionMapping(c,{accounts,collectionMappings:[m]},m.id,"Self")).toBeNull();return approveCollectionMapping({...c,actorId:"B"},{accounts,collectionMappings:[m]},m.id,"Review")!;};
@@ -36,4 +36,16 @@ it("excludes duplicate external references and wrong property sources",()=>{
  const changedAr={...ar,payments:[{...ar.payments[0]!,reference:"dup"}]};
  expect(collectionSources("P","SAR",[changed],changedAr).map(s=>s.kind)).toEqual(["transfer"]);
  expect(collectionSources("Q","SAR",[f],ar)).toEqual([]);
+});
+
+it("reserves previously drafted or posted source amounts even if the original payment record disappears",()=>{
+ const collectionMappings=[mapping("folio:cash","CASH","GUEST"),mapping("transfer","CORP","GUEST")];
+ const input={accounts,collectionMappings,folios:[f],ar,periods,entries:[revenue]};
+ const guest=collectionReference("folio","F","P1");
+ const g=generateCollectionDraft(c,input,guest,date,"J1")!;
+ const replacement={...f,payments:[{...f.payments[0]!,id:"P3",amountPiasters:700}]};
+ expect(generateCollectionDraft(c,{...input,folios:[replacement],entries:[revenue,posted(g)]},collectionReference("folio","F","P3"),date,"J2")).toBeNull();
+ expect(generateCollectionDraft(c,{...input,entries:[{...revenue,postedBy:revenue.createdBy}]},guest,date,"J1")).toBeNull();
+ expect(collectionSources("P","SAR",[f],{...ar,accounts:[]}).some(s=>s.kind==="transfer")).toBe(false);
+ expect(collectionSources("P","SAR",[{...f,reservationId:"OTHER"}],ar).some(s=>s.kind==="transfer")).toBe(false);
 });

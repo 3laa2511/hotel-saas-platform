@@ -35,15 +35,15 @@ export function collectionSources(propertyId:string,currency:string,folios:reado
  const result:Source[]=[];
  for(const f of scoped)for(const p of f.payments){
  if(!methodValid(p.method)||!positive(p.amountPiasters)||duplicate(p.reference)||!((["cash","card_pos"].includes(p.method)&&p.status==="received_preview")||(["bank_transfer","instapay_wallet"].includes(p.method)&&p.status==="verified_preview"&&p.reviewedBy&&p.reviewedBy!==p.recordedBy)))continue;
- result.push({reference:collectionReference("folio",f.id,p.id),kind:"folio:"+p.method,folioId:f.id,invoiceId:"",amountMinor:p.amountPiasters,label:f.id+" · "+p.id,earliestDate:(p.reviewedAt??p.recordedAt??"").slice(0,10)});
+ result.push({reference:collectionReference("folio",f.id,p.id),kind:`folio:${p.method}` as const,folioId:f.id,invoiceId:"",amountMinor:p.amountPiasters,label:f.id+" · "+p.id,earliestDate:(p.reviewedAt??p.recordedAt??"").slice(0,10)});
  }
  for(const i of invoices){
- const f=scoped.find(f=>f.id===i.folioId),alloc=f?.receivableAllocations?.filter(a=>a.invoiceId===i.id&&a.accountId===i.accountId&&a.amountPiasters===i.amountMinor);
- if(!f||alloc?.length!==1||!positive(i.amountMinor))continue;
+ const linked=scoped.filter(f=>f.id===i.folioId&&f.reservationId===i.reservationId),f=linked[0],alloc=f?.receivableAllocations?.filter(a=>a.invoiceId===i.id);
+ if(linked.length!==1||!f||alloc?.length!==1||alloc[0]?.accountId!==i.accountId||alloc[0]?.amountPiasters!==i.amountMinor||!positive(i.amountMinor)||!ar.accounts.some(a=>a.id===i.accountId&&a.propertyId===propertyId&&a.currency===currency))continue;
  result.push({reference:collectionReference("transfer",f.id,i.id),kind:"transfer",folioId:f.id,invoiceId:i.id,amountMinor:i.amountMinor,label:i.id+" · "+f.id,earliestDate:i.issueDate});
  for(const p of payments.filter(p=>p.invoiceId===i.id)){
  if(!methodValid(p.method)||!positive(p.amountMinor)||duplicate(p.reference)||(ar.refunds??[]).some(x=>x.paymentId===p.id)||(["bank_transfer","instapay_wallet"].includes(p.method)&&(!p.reviewedBy||p.reviewedBy===p.createdBy)))continue;
- result.push({reference:collectionReference("ar",i.id,p.id),kind:"ar:"+p.method,folioId:f.id,invoiceId:i.id,amountMinor:p.amountMinor,label:i.id+" · "+p.id,earliestDate:(p.reviewedAt??p.createdAt).slice(0,10)});
+ result.push({reference:collectionReference("ar",i.id,p.id),kind:`ar:${p.method}` as const,folioId:f.id,invoiceId:i.id,amountMinor:p.amountMinor,label:i.id+" · "+p.id,earliestDate:(p.reviewedAt??p.createdAt).slice(0,10)});
  }
  }
  return result;
@@ -52,14 +52,16 @@ type Sources=Input&{folios:readonly FolioRecord[];ar:ReceivablesPreviewState;ent
 function postedAt(input:Sources,c:FinanceContext,reference:string,date:string){
  const matches=input.entries.filter(e=>e.propertyId===c.propertyId&&e.currency===c.currency&&e.sourceReference===reference&&e.status==="posted"&&e.entryDate<=date);
  const e=matches[0];
- return matches.length===1&&e&&!input.entries.some(x=>x.propertyId===c.propertyId&&x.currency===c.currency&&x.reversedEntryId===e.id&&x.status==="posted")?e:null;
+ return matches.length===1&&e&&e.postedBy&&e.postedBy!==e.createdBy&&e.postedAt&&Number.isFinite(Date.parse(e.postedAt))&&!input.entries.some(x=>x.propertyId===c.propertyId&&x.currency===c.currency&&x.reversedEntryId===e.id&&["posted","draft"].includes(x.status))?e:null;
 }
-function existingUse(input:Sources,c:FinanceContext,refs:readonly string[],accountId:string){
- const rows=input.entries.filter(e=>e.propertyId===c.propertyId&&e.currency===c.currency&&refs.includes(e.sourceReference)&&["draft","posted"].includes(e.status));
+function existingUse(input:Sources,c:FinanceContext,prefixes:readonly string[],accountId:string,date:string){
+ const rows=input.entries.filter(e=>e.propertyId===c.propertyId&&e.currency===c.currency&&prefixes.some(prefix=>e.sourceReference.startsWith(prefix))&&["draft","posted"].includes(e.status)&&!e.reversedEntryId);
  if(new Set(rows.map(e=>e.sourceReference)).size!==rows.length)return null;
  let total=0;
  for(const e of rows){if(input.entries.some(x=>x.propertyId===c.propertyId&&x.currency===c.currency&&x.reversedEntryId===e.id&&x.status==="posted"))continue;
- total+=e.lines.filter(l=>l.accountId===accountId).reduce((n,l)=>n+l.creditPiasters-l.debitPiasters,0);if(!Number.isSafeInteger(total)||total<0)return null;}
+ const consumed=e.lines.filter(l=>l.accountId===accountId).reduce((n,l)=>n+l.creditPiasters-l.debitPiasters,0);
+ if(e.entryDate>date||!positive(consumed)||consumed!==e.creditTotalPiasters)return null;
+ total+=consumed;if(!Number.isSafeInteger(total))return null;}
  return total;
 }
 export function generateCollectionDraft(c:FinanceContext,input:Sources,reference:string,date:string,id:string):JournalEntry|null{
@@ -71,18 +73,18 @@ export function generateCollectionDraft(c:FinanceContext,input:Sources,reference
  let recognized=0;let refs:string[];
  if(s.kind.startsWith("ar:")){
  const transfer=postedAt(input,c,collectionReference("transfer",s.folioId,s.invoiceId),date);
- if(!transfer||transfer.lines.length!==2)return null;
+ const invoice=input.ar.invoices.find(i=>i.id===s.invoiceId&&i.propertyId===c.propertyId&&i.currency===c.currency&&i.folioId===s.folioId);
+ if(!transfer||!invoice||transfer.lines.length!==2||transfer.debitTotalPiasters!==invoice.amountMinor)return null;
  recognized=transfer.lines.filter(l=>l.accountId===m.creditAccountId).reduce((n,l)=>n+l.debitPiasters-l.creditPiasters,0);
- refs=sources.filter(x=>x.invoiceId===s.invoiceId&&x.kind.startsWith("ar:")).map(x=>x.reference);
+ refs=[collectionSourcePrefix+"ar:"+encodeURIComponent(s.invoiceId)+":"];
  }else{
- const f=input.folios.find(f=>f.propertyId===c.propertyId&&f.currency===c.currency&&f.id===s.folioId);
- if(!f||!f.charges.length||f.charges.some(ch=>!positive(ch.amountPiasters)||["taxes","discount"].includes(ch.category)))return null;
+ const folios=input.folios.filter(f=>f.propertyId===c.propertyId&&f.currency===c.currency&&f.id===s.folioId),f=folios[0];
+ if(folios.length!==1||!f||!f.charges.length||new Set(f.charges.map(ch=>ch.id)).size!==f.charges.length||f.charges.some(ch=>!positive(ch.amountPiasters)||["taxes","discount"].includes(ch.category)))return null;
  for(const ch of f.charges){const e=postedAt(input,c,revenueSourceReference(f.id,ch.id),date);if(!e||e.lines.length!==2||e.debitTotalPiasters!==ch.amountPiasters||e.lines.filter(l=>l.accountId===m.creditAccountId).reduce((n,l)=>n+l.debitPiasters-l.creditPiasters,0)!==ch.amountPiasters)return null;recognized+=ch.amountPiasters;}
  // Reserve every existing guest receipt or AR transfer, even if the source is later refunded/voided.
- refs=[...f.payments.map(p=>collectionReference("folio",f.id,p.id)),...input.ar.invoices.filter(i=>i.propertyId===c.propertyId&&i.currency===c.currency&&i.folioId===f.id).map(i=>collectionReference("transfer",f.id,i.id))];
+ refs=[collectionSourcePrefix+"folio:"+encodeURIComponent(f.id)+":",collectionSourcePrefix+"transfer:"+encodeURIComponent(f.id)+":"];
  }
- if(s.kind.startsWith("ar:"))refs=input.ar.payments.filter(p=>p.invoiceId===s.invoiceId).map(p=>collectionReference("ar",s.invoiceId,p.id));
- const used=existingUse(input,c,refs,m.creditAccountId);
+ const used=existingUse(input,c,refs,m.creditAccountId,date);
  if(used===null||!Number.isSafeInteger(recognized)||!Number.isSafeInteger(used+s.amountMinor)||recognized<used+s.amountMinor)return null;
  const memo="Mapping "+m.id+" · "+s.kind;
  const draft=buildJournalEntryDraft({id,propertyId:c.propertyId,currency:c.currency,entryDate:date,description:"Collection / AR preview "+s.label,sourceReference:reference,createdBy:c.actorId,createdAt:c.at,periodOpen:true,existingEntries:input.entries,lines:[{id:id+"-debit",accountId:m.debitAccountId,memo,debitPiasters:s.amountMinor,creditPiasters:0},{id:id+"-credit",accountId:m.creditAccountId,memo,debitPiasters:0,creditPiasters:s.amountMinor}]});
