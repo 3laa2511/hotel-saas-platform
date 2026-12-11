@@ -30,12 +30,13 @@ export function createFnbOrder(input: {
   if (input.outlet.status !== "open") return "outlet_closed";
   if (input.outlet.currency !== input.currency) return "currency_mismatch";
   if (!input.createdBy.trim() || !Number.isFinite(Date.parse(input.createdAt))) return "actor_required";
-  if (!input.selections.length) return "invalid_order";
+  if (!input.id.trim() || !input.selections.length || new Set(input.selections.map(row=>row.menuItemId)).size!==input.selections.length) return "invalid_order";
   if (input.serviceMode === "roomService" && (!input.reservation || input.reservation.propertyId !== input.propertyId || input.reservation.status !== "checkedIn" || !input.reservation.roomLabel.trim())) return "stay_required";
   const orderItems: FnbOrderItem[] = [];
   for (const [index, selection] of input.selections.entries()) {
     const menuItem = input.items.find((item) => item.id === selection.menuItemId && item.outletId === input.outlet!.id && item.available);
     if (!menuItem) return "invalid_menu_item";
+    if (!Number.isSafeInteger(menuItem.priceMinor)||menuItem.priceMinor<=0) return "invalid_price";
     if (!Number.isSafeInteger(selection.quantity) || selection.quantity <= 0 || !Number.isSafeInteger(selection.quantity * menuItem.priceMinor)) return "invalid_quantity";
     orderItems.push({
       id: input.id + "-I" + (index + 1), menuItemId: menuItem.id, name: menuItem.name,

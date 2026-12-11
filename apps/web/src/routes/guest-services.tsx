@@ -47,7 +47,8 @@ function GuestServicesPage() {
   const { housekeepingTasks, setHousekeepingTasks, maintenanceOrders, setMaintenanceOrders } = useRoomOperationsPreview();
   const { getStructure } = usePropertyAccommodation();
   const { reservations } = useStayOperationsPreview();
-  const { activeEmployeeId } = useStaffWorkPreview();
+  const { activeEmployeeId,staff } = useStaffWorkPreview();
+  const activeActor=staff.find(row=>row.employeeId===activeEmployeeId&&row.propertyId===propertyId&&row.employmentStatus==="active"&&row.accountStatus==="active");
   const accommodation = getStructure(propertyId);
   const eligibleFnbStays = reservations.filter((item) => item.status === "checkedIn" && item.roomIds.length > 0).map((item) => ({
     id: item.id, propertyId, guestName: item.guestName,
@@ -231,7 +232,7 @@ function GuestServicesPage() {
       <TabsContent value="guest"><GuestPortal ar={ar} requests={propertyRequests.filter((item) => item.reservationRef === "RSV-DEMO")} serviceId={serviceId} setServiceId={setServiceId} guestNote={guestNote} setGuestNote={setGuestNote} createRequest={createGuestRequest} cancelRequest={(id) => updateRequest(id, { status: "cancelled" }, ar ? "ألغى النزيل الطلب" : "Guest cancelled request", "guest")} notice={notice} complaints={propertyComplaints.filter((item) => item.reservationRef === "RSV-DEMO")} verified={guestPortalVerified} onVerify={() => setGuestPortalVerified(true)} onCreateComplaint={submitGuestComplaint} onAcknowledgeComplaint={acknowledgeGuestComplaint}/></TabsContent>
       <TabsContent value="complaints"><GuestComplaintsPanel ar={ar} previewRole={previewRole} propertyId={propertyId} cases={complaints} setCases={setComplaints}/></TabsContent>
       {canViewGroupExperience(previewRole) && <TabsContent value="groupExperience"><GroupExperiencePanel key={propertyId} ar={ar} /></TabsContent>}
-      {canManageFnb && <TabsContent value="fnb"><FoodBeveragePreview key={propertyId} locale={locale} propertyId={propertyId} currency={property?.currency ?? ""} actorId={activeEmployeeId} enabled={canManageFnb && Boolean(property?.currency)} stays={eligibleFnbStays} folios={folios} setFolios={setFolios} /></TabsContent>}
+      {canManageFnb && <TabsContent value="fnb"><FoodBeveragePreview key={propertyId} locale={locale} propertyId={propertyId} currency={property?.currency ?? ""} actorId={activeActor?.employeeId??""} enabled={canManageFnb && Boolean(property?.currency)} stays={eligibleFnbStays} folios={folios} setFolios={setFolios} /></TabsContent>}
     </Tabs>
     {notice && <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">{notice}</p>}
   </div>;
