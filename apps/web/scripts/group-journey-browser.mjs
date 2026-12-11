@@ -413,7 +413,17 @@ try {
     await click(button(page,"Record quote"));
     await page.getByLabel("Selection rationale",{exact:true}).fill("Sample approved supplier");
     await click(button(page,"Select quote"));
+    assert.equal(await button(page,"Issue purchase order").isEnabled(),false,"Approver cannot issue their own purchase order");
+    await nav("/my-work");
+    const issuerSelect = page.getByLabel("Preview staff identity",{exact:true});
+    const approver = await issuerSelect.inputValue();
+    const issuer = (await issuerSelect.locator("option").evaluateAll(rows=>rows.map(row=>row.value))).find(value=>value && value!==approver);
+    assert.ok(issuer);
+    await issuerSelect.selectOption(issuer);
+    await nav("/procurement");
+    await tab("RFQs & quotes");
     await click(button(page,"Issue purchase order"));
+    await expectText(page,"Purchase order issued in preview.");
     await tab("Orders & receiving");
     await click(button(page,"Record receipt"));
     await tab("Invoices");
