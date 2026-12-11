@@ -51,7 +51,7 @@ export function MobileNav() {
             </>
           );
           return module.status === "planned" ? (
-            <a key={module.key} href={`/ui-states?module=${module.key}`} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</a>
+            <Link key={module.key} to="/ui-states" search={{module:module.key}} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</Link>
           ) : (
             <Link key={module.key} to={module.to} aria-current={active ? "page" : undefined} className={cn(TAB, active ? "font-semibold text-foreground" : "text-muted-foreground")}>{tab}</Link>
           );
@@ -95,7 +95,7 @@ export function MobileNav() {
               return (
                 <li key={module.key}>
                   {module.status === "planned" ? (
-                    <a href={`/ui-states?module=${module.key}`} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</a>
+                    <Link to="/ui-states" search={{module:module.key}} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>
                   ) : module.to ? (
                     <Link to={module.to} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex h-full min-h-14 items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition-colors", active ? "border-brand/60 bg-brand-soft/60 font-medium" : "bg-card hover:bg-accent")}>{card}</Link>
                   ) : (

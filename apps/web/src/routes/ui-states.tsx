@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { ApprovalInboxPreview } from "@/components/modules/approval-inbox-preview";
 import { PlannedModuleBlueprintView } from "@/components/modules/planned-module-blueprint-view";
 import { PLANNED_MODULE_KEYS } from "@/config/module-blueprints";
 import type { ModuleKey } from "@/types";
 
 export const Route = createFileRoute("/ui-states")({
+  validateSearch: (search: Record<string,unknown>): { module?: string } => typeof search.module === "string" ? {module:search.module} : {},
   head: () =>
     pageHead(
       "حالات الواجهة",
@@ -38,6 +40,7 @@ function UiStatesPage() {
   const requestedModule = routeSearch["module"];
   const moduleKey = typeof requestedModule === "string" && PLANNED_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
   const copy = t.uiStates;
+  if (moduleKey === "approvals") return <ApprovalInboxPreview />;
   if (moduleKey) return <PlannedModuleBlueprintView moduleKey={moduleKey} />;
 
   return (
