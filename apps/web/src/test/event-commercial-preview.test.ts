@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyEvents,addEventVenue,recordEventEnquiry} from "@/services/event-preview";
+import {emptyEvents,addEventVenue,recordEventEnquiry,reviseEventSchedule,changeEventBooking} from "@/services/event-preview";
 import {draftEventQuote,reviewEventQuote,recordEventContractEvidence,eventContractEvidenceCurrent,eventContractReference} from "@/services/event-commercial-preview";
 import type {DocumentMetadata} from "@/services/governance-preview";
 const c={propertyId:"P",currency:"SAR",actor:"A",allowed:true,activeStaffIds:["A","B"],at:"2026-12-11T10:00:00Z",reservations:[]};
@@ -33,4 +33,13 @@ describe("event commercial preview",()=>{
   expect(draftEventQuote(recorded,c,"E",{...draft,id:"Q2"})).toBeNull();
   expect(recorded.bookings[0]?.status).toBe("enquiry");
  });
+});
+
+it("blocks silent changes of accepted commercial terms and supersedes unaccepted quotes",()=>{
+ const a=reviewEventQuote(draftEventQuote(f,c,"E",draft)!,reviewer,"E","Q1","Review")!;
+ const revised=reviseEventSchedule(a,c,"E",{venueId:"V",start:"2026-12-13T10:00",end:"2026-12-13T12:00",reason:"New date"},{tasks:[],orders:[]})!;
+ expect(revised.bookings[0]?.quotes?.[0]?.status).toBe("superseded");
+ const accepted={...a,bookings:a.bookings.map(b=>({...b,quotes:b.quotes?.map(q=>({...q,status:"acceptanceRecorded" as const}))??[]}))};
+ expect(reviseEventSchedule(accepted,c,"E",{venueId:"V",start:"2026-12-13T10:00",end:"2026-12-13T12:00",reason:"New date"},{tasks:[],orders:[]})).toBeNull();
+ expect(changeEventBooking(accepted,c,"E","cancelled","Cancel")).toBeNull();
 });

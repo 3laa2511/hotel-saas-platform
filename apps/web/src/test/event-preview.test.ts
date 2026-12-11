@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent,linkEventResource,eventResourcesReady,eventCateringReference,registerEventAttendee,changeEventAttendance,getEventAttendance} from "@/services/event-preview";
+import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent,linkEventResource,eventResourcesReady,eventCateringReference,registerEventAttendee,changeEventAttendance,getEventAttendance,reviseEventSchedule} from "@/services/event-preview";
 const c={propertyId:"P",actor:"A",allowed:true,activeStaffIds:["A","B"],at:"2026-12-11T10:00:00Z",reservations:[]};
 const v=addEventVenue(emptyEvents(),c,{id:"V",name:"Hall",layout:"Theatre",capacity:30})!;
 const draft={id:"E",venueId:"V",title:"Sample conference",organizer:"Sample organizer",groupId:"",attendees:20,start:"2026-12-12T10:00",end:"2026-12-12T12:00"};
@@ -79,4 +79,26 @@ it("minimizes sample attendee records and enforces event scope, capacity and ord
  expect(getEventAttendance(checked.bookings[0]!)).toEqual({expected:1,registered:1,accepted:1,checkedIn:1,declined:0});
  expect(changeEventAttendance(checked,c,"E","G1","checkedIn","Duplicate")).toBeNull();
  expect(changeEventAttendance(checked,{...c,allowed:false},"E","G1","checkedIn","Unauthorized")).toBeNull();
+});
+
+it("reopens review after a schedule revision and preserves the previous window",()=>{
+ const a=recordEventEnquiry(v,c,draft)!;
+ const h=changeEventBooking(a,c,"E","held","Option","2026-12-11T12:00:00Z")!;
+ const b=changeEventBooking(h,{...c,actor:"B"},"E","scheduled","Review")!;
+ const invited=registerEventAttendee(b,c,"E","G1","Sample 1")!;
+ const accepted=changeEventAttendance(invited,c,"E","G1","accepted","RSVP")!;
+ const change={venueId:"V",start:"2026-12-13T10:00",end:"2026-12-13T12:00",reason:"Postponed"};
+ const deps={tasks:[],orders:[]};
+ const revised=reviseEventSchedule(accepted,c,"E",change,deps)!;
+ expect(revised.bookings[0]?.status).toBe("enquiry");
+ expect(revised.bookings[0]?.holdUntil).toBeUndefined();
+ expect(revised.bookings[0]?.scheduleHistory?.[0]?.start).toBe(draft.start);
+ expect(revised.bookings[0]?.attendeeRegister?.[0]?.status).toBe("invited");
+ expect(changeEventBooking(revised,{...c,actor:"B"},"E","scheduled","Skip hold")).toBeNull();
+ const linked={...accepted,bookings:accepted.bookings.map(x=>({...x,cateringOrderIds:["PENDING"]}))};
+ expect(reviseEventSchedule(linked,c,"E",change,deps)).toBeNull();
+ expect(changeEventBooking(linked,c,"E","cancelled","Cancel")).toBeNull();
+ const other=recordEventEnquiry(accepted,c,{...draft,id:"E2",start:change.start,end:change.end})!;
+ const held=changeEventBooking(other,c,"E2","held","Option","2026-12-11T12:00:00Z")!;
+ expect(reviseEventSchedule(held,c,"E",change,deps)).toBeNull();
 });
