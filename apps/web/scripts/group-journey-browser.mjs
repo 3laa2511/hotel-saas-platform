@@ -648,8 +648,8 @@ try {
     await role("Guest Portal");
     await moduleNav("guestPortal");
     await click(button(page,"Open sample stay preview"));
-    await expectText(page,"RSV-2045");
-    await expectText(page,"A001");
+    await expectText(page,"RSV-26003");
+    await expectText(page,"0102");
     await page.getByPlaceholder("Add details to help the team...",{exact:true}).fill("E2E sample guest request");
     await click(button(page,"Submit request"));
     await expectText(page,"Request submitted in preview only; it was not sent to the hotel.");

@@ -20,7 +20,7 @@ export function assignTrip(f:FleetPreview,c:Context,requests:readonly TransferRe
  const req=requests.find(x=>x.id===d.requestId&&x.propertyId===c.propertyId&&x.status==="reviewed");
  const v=f.vehicles.find(x=>x.id===d.vehicleId&&x.propertyId===c.propertyId&&x.available);
  const driver=f.drivers.find(x=>x.employeeId===d.driverId&&x.propertyId===c.propertyId&&x.authorizedVehicleIds.includes(d.vehicleId));
- if(!allowed(c)||!req||!v||!driver||!c.activeStaffIds.includes(d.driverId)||v.capacity<req.passengers||!d.id.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.end)||d.end<=req.time||f.trips.some(t=>t.id===d.id||t.propertyId===c.propertyId&&isActiveTrip(t)&&(t.requestId===req.id||t.date===req.date&&t.start<d.end&&req.time<t.end&&(t.vehicleId===v.id||t.driverId===driver.employeeId))))return null;
+ if(!allowed(c)||!req||!v||!driver||!c.activeStaffIds.includes(d.driverId)||v.capacity<req.passengers||!d.id.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.end)||d.end<=req.time||f.trips.some(t=>t.id===d.id||t.propertyId===c.propertyId&&(t.requestId===req.id&&t.status!=="cancelled"||isActiveTrip(t)&&t.date===req.date&&t.start<d.end&&req.time<t.end&&(t.vehicleId===v.id||t.driverId===driver.employeeId))))return null;
  return {...f,trips:[...f.trips,{...d,propertyId:c.propertyId,date:req.date,start:req.time,status:"assigned",actor:c.actor,at:c.at}]};
 }
 export const isActiveTrip=(t:Trip)=>["assigned","dispatched","inProgress"].includes(t.status);
