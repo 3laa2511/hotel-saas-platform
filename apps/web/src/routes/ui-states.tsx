@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { GovernanceWorkspace } from "@/components/modules/governance-workspace";
 import { VendorSustainabilityWorkspace } from "@/components/modules/vendor-sustainability-workspace";
 import { ContactWorkspace } from "@/components/modules/contact-workspace";
 import { LoyaltyWorkspace } from "@/components/modules/loyalty-workspace";
@@ -55,6 +56,7 @@ function UiStatesPage() {
   if (moduleKey === "loyalty") return <LoyaltyWorkspace/>;
   if (moduleKey === "guestMessaging" || moduleKey === "contactCenter") return <ContactWorkspace key={workspace+moduleKey} mode={moduleKey}/>;
   if (moduleKey === "vendorManagement" || moduleKey === "sustainability") return <VendorSustainabilityWorkspace key={moduleKey} mode={moduleKey}/>;
+  if (moduleKey === "documents" || moduleKey === "privacy" || moduleKey === "auditCompliance") return <GovernanceWorkspace key={workspace+moduleKey} mode={moduleKey}/>;
   if (moduleKey === "approvals") return <ApprovalInboxPreview />;
   if (moduleKey === "foodBeverage") return <FoodBeverageWorkspace />;
   if (moduleKey === "groupBookings") return <GroupSalesWorkspace />;
