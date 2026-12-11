@@ -64,7 +64,7 @@ export interface StayReservation {
   paymentState: PaymentState; /** Legacy preview cache in major currency units; a linked folio is authoritative. */ folioBalance: number; identityReviewed: boolean;
   /** Guest-requested DND applies only while this reservation is checked in. */
   doNotDisturb?: boolean;
-  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; childAges?: number[]; guestSpecialRequests?: string; requestedExtraIds?: string[]; requestedExtras?: string[]; requestedPaymentPreference?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; publicQuoteSnapshot?: StayCommercialQuoteSnapshot; events: StayEvent[];
+  holdExpiresAt?: string; cancellationReason?: string; folioId?: string; sourceRequestId?: string; guestProfileId?: string; guestEmail?: string; childAges?: number[]; guestSpecialRequests?: string; requestedExtraIds?: string[]; requestedExtras?: string[]; requestedPaymentPreference?: string; selectedRatePlanId?: string; rateSnapshot?: ReservationRateSnapshot; extensionHistory?: { quote: ReservationRateSnapshot; previousDeparture: string; folioId: string; reason: string; actorId: string; approvedAt: string }[]; publicQuoteSnapshot?: StayCommercialQuoteSnapshot; events: StayEvent[];
 }
 export const SAMPLE_TODAY = "2026-12-01";
 export function createStayOperationsFixture() {

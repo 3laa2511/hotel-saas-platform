@@ -224,7 +224,7 @@ try {
     await create.getByLabel("Primary guest", { exact: true }).fill("E2E Individual Guest");
     await create.getByLabel("Contact", { exact: true }).fill("sample contact");
     await create.getByLabel("Arrival", { exact: true }).fill("2026-12-10");
-    await create.getByLabel("Departure", { exact: true }).fill("2026-12-11");
+    await create.getByLabel("Departure", { exact: true }).fill("2026-12-12");
     await create.getByLabel("Room category", { exact: true }).selectOption("RT-DLX-T");
     await create.getByLabel("Published rate plan", { exact: true }).selectOption("RATE-DRAFT-001");
     await click(button(create, "Find available units"));
@@ -239,8 +239,8 @@ try {
     const register = page.getByTestId("stay-reservation-register");
     await click(register.getByRole("button", { name: /E2E Individual Guest/ }));
     await click(button(register, "Confirm reservation"));
-    await register.getByLabel("Amended departure", { exact: true }).fill("2026-12-12");
-    await register.getByLabel("Amendment reason", { exact: true }).fill("E2E one additional night before arrival");
+    await register.getByLabel("Amended departure", { exact: true }).fill("2026-12-11");
+    await register.getByLabel("Amendment reason", { exact: true }).fill("E2E shorter stay before arrival");
     await click(button(register, "Save date amendment"));
     await expectText(page, "Stay dates updated with a new historical quote from the published rate plan. Taxes, fees and discounts were not changed automatically.");
     await click(page.getByRole("tab", { name: "Stay operations", exact: true }));
@@ -254,6 +254,22 @@ try {
     await stay.getByLabel("Room move reason", { exact: true }).fill("E2E room move request");
     assert.equal(await button(stay, "Simulate room move").isEnabled(), false, "No unverified or occupied alternative may be allocated");
     await page.screenshot({ path: "/tmp/hotel-individual-checkin.png", fullPage: true });
+  });
+  await check("review and approve extension without repricing past nights or overriding a conflict", async () => {
+    const stay = page.getByTestId("stay-frontdesk");
+    await stay.getByLabel("New departure date for extension", { exact: true }).fill("2026-12-13");
+    await stay.getByLabel("Extension reason", { exact: true }).fill("E2E additional night");
+    await click(button(stay, "Review extension"));
+    await expectText(page, "The assigned rooms conflict with another reservation.");
+    await stay.getByLabel("New departure date for extension", { exact: true }).fill("2026-12-12");
+    await click(button(stay, "Review extension"));
+    const quote = stay.getByTestId("stay-extension-review");
+    await visible(quote);
+    assert.match(await quote.innerText(), /500/);
+    await click(button(quote, "Approve extension locally"));
+    await expectText(page, "Extension approved locally; original rates preserved and no charges posted automatically.");
+    assert.equal(await quote.count(), 0);
+    await page.screenshot({ path: "/tmp/hotel-individual-extension.png", fullPage: true });
   });
   await check("checkout posts captured nights once and settlement stays separate", async () => {
     await page.clock.setFixedTime(new Date("2026-12-12T10:00:00.000Z"));
@@ -270,7 +286,7 @@ try {
     await entry.getByLabel("Amount (EGP)", { exact: true }).fill("1000");
     await click(button(entry, "Add payment"));
     await expectText(entry, "Sample payment line added. No real financial transaction occurred.");
-    assert.match(await page.getByText("Balance due", { exact: true }).first().locator("..").innerText(), /(?:^|\D)0(?:[.,]00)?(?:\D|$)/);
+    assert.match(await page.getByTestId("folio-balance-due-value").innerText(), /(?:^|\D)0(?:[.,]00)?(?:\D|$)/);
     assert.equal(await button(entry, "Add payment").isEnabled(), false);
     await page.screenshot({ path: "/tmp/hotel-individual-settlement.png", fullPage: true });
     await nav("/reservations");

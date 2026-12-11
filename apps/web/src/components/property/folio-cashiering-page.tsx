@@ -307,7 +307,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   </div>;
 }
 function Summary({ icon: Icon, label, value }: { icon: typeof ReceiptText; label: string; value: string }) {
-  return <article className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-muted-foreground" /></div><p className="mt-3 text-xl font-semibold tabular-nums">{value}</p></article>;
+  return <article className="rounded-xl border bg-card p-4"><div className="flex items-center justify-between gap-2"><span className="text-xs text-muted-foreground">{label}</span><Icon className="size-4 text-muted-foreground" /></div><p data-testid={label === "Balance due" || label === "الرصيد المستحق" ? "folio-balance-due-value" : undefined} className="mt-3 text-xl font-semibold tabular-nums">{value}</p></article>;
 }
 function Detail({ label, value }: { label: string; value: string }) {
   return <div className="rounded-lg bg-muted/30 p-3"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold tabular-nums">{value}</p></div>;
