@@ -1,6 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {createStayOperationsFixture} from "@/fixtures/stay-operations";
-import {requestTransfer,reviewTransfer,rescheduleTransfer} from "@/services/transfer-request-preview";
+import {requestTransfer,reviewTransfer,rescheduleTransfer,requestGuestTransfer,guestTransferSummary} from "@/services/transfer-request-preview";
 const stay={...createStayOperationsFixture().reservations[0]!,status:"confirmed" as const,guestCount:2};
 const ctx={propertyId:"P1",actor:"A",activeStaffIds:["A","B"],allowed:true,at:"2026-12-11T10:00:00Z",reservations:[stay]};
 const draft={id:"T1",reservationId:stay.id,direction:"pickup" as const,date:"2026-12-12",time:"10:00",origin:"Airport",destination:"Hotel",passengers:2,luggage:1,travelRef:""};
@@ -38,4 +38,17 @@ describe("transfer request preview",()=>{
  expect(cancelled[0]?.events).toHaveLength(3);
  expect(reviewTransfer(cancelled,ctx,"T1","cancelled","Again")).toBeNull();
  });
+});
+
+it("scopes verified guest transfer intake and safe summary to the sample reservation",()=>{
+ const guest={propertyId:"P1",reservationId:stay.id,verified:true,at:ctx.at,reservations:[stay]};
+ expect(requestGuestTransfer([],{...guest,verified:false},draft)).toBeNull();
+ expect(requestGuestTransfer([],{...guest,reservationId:"other"},draft)).toBeNull();
+ const rows=requestGuestTransfer([],guest,draft)!;
+ expect(rows[0]?.events[0]?.actor).toBe("Guest portal");
+ expect(reviewTransfer(rows,ctx,"T1","reviewed","Reviewed")?.[0]?.status).toBe("reviewed");
+ const summary=guestTransferSummary([...rows,{...rows[0]!,id:"other",propertyId:"P2"}],guest);
+ expect(summary).toHaveLength(1);
+ expect(summary[0]).not.toHaveProperty("events");
+ expect(guestTransferSummary(rows,{...guest,verified:false})).toEqual([]);
 });

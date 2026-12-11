@@ -7,8 +7,12 @@ type Context={propertyId:string;actor:string;activeStaffIds:readonly string[];al
 type Draft=Omit<TransferRequest,"propertyId"|"status"|"events">;
 const authorized=(c:Context)=>c.allowed&&!!c.propertyId&&!!c.actor&&c.activeStaffIds.includes(c.actor)&&Number.isFinite(Date.parse(c.at));
 export function requestTransfer(rows:readonly TransferRequest[],c:Context,d:Draft):TransferRequest[]|null {
+ if(!authorized(c))return null;
+ return recordTransfer(rows,c,d);
+}
+function recordTransfer(rows:readonly TransferRequest[],c:Pick<Context,"propertyId"|"actor"|"at"|"reservations">,d:Draft):TransferRequest[]|null{
  const stay=c.reservations.find(s=>s.id===d.reservationId);
- if(!authorized(c)||!stay||!["confirmed","checkedIn"].includes(stay.status)||!d.id.trim()||rows.some(x=>x.id===d.id)||!["pickup","dropoff"].includes(d.direction)||!isValidCalendarDate(d.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time)||!d.origin.trim()||!d.destination.trim()||d.origin.trim().toLowerCase()===d.destination.trim().toLowerCase()||d.origin.length>160||d.destination.length>160||d.travelRef.length>80||!Number.isSafeInteger(d.passengers)||d.passengers<1||d.passengers>stay.guestCount||!Number.isSafeInteger(d.luggage)||d.luggage<0) return null;
+ if(!stay||!["confirmed","checkedIn"].includes(stay.status)||!d.id.trim()||rows.some(x=>x.id===d.id)||!["pickup","dropoff"].includes(d.direction)||!isValidCalendarDate(d.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time)||!d.origin.trim()||!d.destination.trim()||d.origin.trim().toLowerCase()===d.destination.trim().toLowerCase()||d.origin.length>160||d.destination.length>160||d.travelRef.length>80||!Number.isSafeInteger(d.passengers)||d.passengers<1||d.passengers>stay.guestCount||!Number.isSafeInteger(d.luggage)||d.luggage<0) return null;
  if(rows.some(x=>x.propertyId===c.propertyId&&x.reservationId===d.reservationId&&x.direction===d.direction&&x.date===d.date&&x.time===d.time&&x.status!=="cancelled"))return null;
  return [...rows,{...d,origin:d.origin.trim(),destination:d.destination.trim(),travelRef:d.travelRef.trim(),propertyId:c.propertyId,status:"requested",events:[{actor:c.actor,at:c.at,action:"requested",reason:""}]}];
 }
@@ -24,4 +28,14 @@ export function rescheduleTransfer(rows:readonly TransferRequest[],c:Context,id:
  const validated=requestTransfer(rows.filter(x=>x!==row),c,{...row,date,time});
  if(!validated)return null;
  return rows.map(x=>x===row?{...x,date,time,status:"requested",events:[...x.events,{actor:c.actor,at:c.at,action:"rescheduled",reason:reason.trim()}]}:x);
+}
+
+type GuestContext={propertyId:string;reservationId:string;verified:boolean;at:string;reservations:readonly StayReservation[]};
+export function requestGuestTransfer(rows:readonly TransferRequest[],c:GuestContext,d:Omit<Draft,"reservationId">):TransferRequest[]|null{
+ if(!c.verified||!c.propertyId||!c.reservationId||!Number.isFinite(Date.parse(c.at)))return null;
+ return recordTransfer(rows,{propertyId:c.propertyId,actor:"Guest portal",at:c.at,reservations:c.reservations},{...d,reservationId:c.reservationId});
+}
+export function guestTransferSummary(rows:readonly TransferRequest[],c:Pick<GuestContext,"propertyId"|"reservationId"|"verified">){
+ if(!c.verified||!c.propertyId||!c.reservationId)return [];
+ return rows.filter(r=>r.propertyId===c.propertyId&&r.reservationId===c.reservationId).map(({id,direction,date,time,origin,destination,passengers,status})=>({id,direction,date,time,origin,destination,passengers,status}));
 }
