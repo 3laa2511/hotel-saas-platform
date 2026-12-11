@@ -152,7 +152,7 @@ describe("learning and training",()=>{
 });
 describe("document metadata and version history",()=>{
   it("adds immutable versions, reports expiry and requires a reason to archive",()=>{
-    let s=createHrDevelopmentFixture(); const doc=registerDevelopmentDocument(s,{id:"DOC-1",title:"Safety licence",category:"licence",scope:"property",scopeRef:"P1",classification:"restricted",ownerId:"MGR-1",issuedAt:"2026-01-01",expiresAt:"2027-01-01",status:"current",versions:[{version:1,fileName:"licence.pdf",integrityHash:"sha256:abc",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Initial upload"}]},"HR-1",at); if(typeof doc==="string") throw new Error(doc); s=doc;
+    let s=createHrDevelopmentFixture(); const doc=registerDevelopmentDocument(s,{id:"DOC-1",title:"Safety licence",category:"licence",scope:"property",scopeRef:"P1",classification:"restricted",ownerId:"HR-1",issuedAt:"2026-01-01",expiresAt:"2027-01-01",status:"current",versions:[{version:1,fileName:"licence.pdf",integrityHash:"sha256:abc",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Initial upload"}]},"HR-1",at); if(typeof doc==="string") throw new Error(doc); s=doc;
     expect(listExpiringDocuments(s,"2026-12-01","2027-01-31")).toHaveLength(1);
     expect(addDocumentVersion(s,"DOC-1",{version:3,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Update"},"HR-1",at)).toBe("document_version_invalid");
     const version=addDocumentVersion(s,"DOC-1",{version:2,fileName:"new.pdf",integrityHash:"sha256:def",uploadedBy:"HR-1",uploadedAt:at,changeDescription:"Renewed licence"},"HR-1",at); if(typeof version==="string") throw new Error(version); s=version;
@@ -316,3 +316,5 @@ describe("document grant least privilege",()=>{
     expect(s.documentAccess).toHaveLength(3);
   });
 });
+
+it("requires active manage grant for version and archival and blocks archival under legal hold",()=>{let state=createHrDevelopmentFixture();const at="2026-12-11T10:00:00Z";const v={version:1,fileName:"metadata.pdf",integrityHash:"preview-only",uploadedBy:"A",uploadedAt:at,changeDescription:"Initial"};const doc=registerDevelopmentDocument(state,{id:"D-ACL",title:"Sample document",category:"licence",scope:"company",scopeRef:"COMPANY",classification:"confidential",ownerId:"A",issuedAt:"2025-01-01",status:"current",versions:[v]},"A",at);if(typeof doc==="string")throw Error(doc);state=doc;expect(addDocumentVersion(state,"D-ACL",{...v,version:2,uploadedBy:"B"},"B",at)).toBe("permission_denied");expect(changeDocumentStatus(state,"D-ACL","archived","B","Sample reason",at)).toBe("permission_denied");const hold=createDocumentRetentionPolicy(state,{id:"HOLD-1",category:"licence",retentionDays:1,action:"archive",legalHold:true,active:true},"A",at);if(typeof hold==="string")throw Error(hold);expect(changeDocumentStatus(hold,"D-ACL","archived","A","Sample reason",at)).toBe("document_legal_hold");});

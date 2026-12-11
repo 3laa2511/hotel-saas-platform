@@ -333,6 +333,7 @@ export function addDocumentVersion(state: HrDevelopmentState, id: string, versio
   const item = state.documents.find((row) => row.id === id);
   if (!item) return "not_found";
   if (item.status === "archived" || item.status === "void" || version.version !== item.versions.length + 1 || !nonblank(version.fileName, version.integrityHash, version.changeDescription) || version.uploadedBy !== actorId || !validTime(version.uploadedAt) || !validTime(at)) return "document_version_invalid";
+  if(!canAccessDevelopmentDocument(state,id,actorId,"manage",at))return "permission_denied";
   const versions = [...item.versions, version];
   return audit({ ...state, documents: state.documents.map((row) => row.id === id ? { ...row, versions, status: "current" } : row) }, { id: "AUD-" + id + "-VERSION-" + version.version, actorId, action: "document_version_added", recordId: id, occurredAt: at, reason: version.changeDescription });
 }
@@ -340,6 +341,8 @@ export function changeDocumentStatus(state: HrDevelopmentState, id: string, stat
   const item = state.documents.find((row) => row.id === id);
   if (!item) return "not_found";
   if (!nonblank(actorId, reason) || !validTime(at) || ["archived", "void"].includes(item.status)) return "document_reason_required";
+  if(!canAccessDevelopmentDocument(state,id,actorId,"manage",at))return "permission_denied";
+  if(state.retentionPolicies.some(policy=>policy.active&&policy.category===item.category&&policy.legalHold))return "document_legal_hold";
   return audit({ ...state, documents: state.documents.map((row) => row.id === id ? { ...row, status } : row) }, { id: "AUD-" + id + "-" + status + "-" + state.audit.length, actorId, action: "document_" + status, recordId: id, occurredAt: at, reason });
 }
 export function listExpiringDocuments(state: HrDevelopmentState, fromDate: string, throughDate: string): DevelopmentDocument[] {
@@ -396,7 +399,7 @@ export function accessDevelopmentDocument(state: HrDevelopmentState, documentId:
   const document = state.documents.find((row) => row.id === documentId);
   if (!document) return "not_found";
   if (!nonblank(actorId) || !validTime(at)) return "invalid_date";
-  const allowed = document.ownerId === actorId || state.documentGrants.some((grant) => grant.documentId === documentId && grant.principalId === actorId && (grant.permission === "manage" || (grant.permission === "view" && action === "view")) && (!grant.expiresAt || Date.parse(grant.expiresAt) > Date.parse(at)));
+  const allowed = canAccessDevelopmentDocument(state,documentId,actorId,action,at);
   const event: DocumentAccessEvent = { id: "ACCESS-" + state.documentAccess.length + "-" + documentId, documentId, actorId, action: allowed ? action : "denied", occurredAt: at, reason: allowed ? "Local preview access decision" : "No matching active grant" };
   const next = { ...state, documentAccess: [...state.documentAccess, event] };
   if (!allowed) return audit(next, { id: "AUD-" + event.id, actorId, action: "document_access_denied", recordId: documentId, occurredAt: at, reason: event.reason });
@@ -450,3 +453,6 @@ export interface DocumentRetentionPolicy { id: string; category: string; retenti
 export interface DocumentAccessGrant { id: string; documentId: string; principalId: string; permission: "view" | "manage"; grantedBy: string; grantedAt: string; expiresAt?: string }
 export interface DocumentAccessEvent { id: string; documentId: string; actorId: string; action: "view" | "manage" | "denied"; occurredAt: string; reason: string }
 export interface LearningAssessment { id: string; sessionId: string; employeeId: string; title: string; criteria: Array<{ id: string; label: string; response: string; evidence?: string }>; submittedBy?: string; submittedAt?: string; status: "draft" | "submitted" | "passed" | "not_passed" }
+
+/** Shared metadata visibility/mutation guard. Not a server authorization boundary. */
+export function canAccessDevelopmentDocument(state:HrDevelopmentState,id:string,actorId:string,action:"view"|"manage",at:string):boolean{const doc=state.documents.find(row=>row.id===id);return Boolean(doc&&actorId.trim()&&validTime(at)&&(doc.ownerId===actorId||state.documentGrants.some(grant=>grant.documentId===id&&grant.principalId===actorId&&(grant.permission==="manage"||action==="view"&&grant.permission==="view")&&Date.parse(grant.grantedAt)<=Date.parse(at)&&(!grant.expiresAt||Date.parse(grant.expiresAt)>Date.parse(at)))));}
