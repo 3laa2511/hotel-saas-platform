@@ -337,6 +337,7 @@ try {
     const third = (await reviewer.locator("option").evaluateAll((rows) => rows.map((row) => row.value))).find((value) => value && value !== reviewerId && value !== oldActor);
     assert.ok(third, "Third independent preview actor required");
     await reviewer.selectOption(third);
+    await nav("/folios");
     await nav("/cashier-shift");
     await shift.getByLabel("Shift review evidence", { exact: true }).fill("Sample count review");
     await click(button(shift, "Sign off shift locally"));
@@ -346,7 +347,7 @@ try {
     await nav("/folios");
     await click(page.getByRole("button", { name: /E2E Individual Guest/ }));
     await ledger.getByLabel("Review evidence / void or refund reason", { exact: true }).fill("Sample refund after shift");
-    await click(button(ledger.locator("article").filter({ has: ledger.getByText("Cash", { exact: true }) }), "Simulate refund"));
+    await click(button(ledger.locator("article").filter({ has: page.getByText("Cash", { exact: true }) }), "Simulate refund"));
     await expectText(page, "Payment state updated in preview while retaining its row.");
     await nav("/cashier-shift");
     await expectText(shift, "Closed — preview");
@@ -355,6 +356,50 @@ try {
     await page.screenshot({ path: "/tmp/hotel-closed-cashier-shift.png", fullPage: true });
     await nav("/reservations");
     await page.clock.setFixedTime(new Date("2026-12-10T10:00:00.000Z"));
+  });
+  await check("local accounting period and independently posted journal with balanced report", async () => {
+    await nav("/folios");
+    const accounting = page.getByTestId("accounting-journal-preview");
+    const period = page.getByTestId("local-accounting-period");
+    await period.getByLabel("Period month", { exact: true }).fill("2026-12");
+    await period.getByLabel("Period change reason", { exact: true }).fill("Sample period setup");
+    await click(button(period, "Open local period"));
+    await expectText(accounting, "Local period updated.");
+    for (const [code,name,type] of [["1000","E2E Cash","asset"],["4000","E2E Revenue","revenue"]]) {
+      await accounting.getByLabel("Account code", { exact: true }).fill(code);
+      await accounting.getByLabel("Account name", { exact: true }).fill(name);
+      await accounting.getByLabel("Account type", { exact: true }).selectOption(type);
+      await click(button(accounting, "Add account"));
+      await expectText(accounting, "Account added to the local preview chart.");
+    }
+    await accounting.getByLabel("Entry date", { exact: true }).fill("2026-12-10");
+    await accounting.getByLabel("Journal description", { exact: true }).fill("E2E manual journal");
+    await accounting.getByLabel("Unique source reference", { exact: true }).fill("e2e:manual:1");
+    await accounting.getByLabel("Account 1", { exact: true }).selectOption({ label: "1000 · E2E Cash" });
+    await accounting.getByLabel("Account 2", { exact: true }).selectOption({ label: "4000 · E2E Revenue" });
+    await accounting.getByLabel("Debit (EGP)", { exact: true }).nth(0).fill("250");
+    await accounting.getByLabel("Credit (EGP)", { exact: true }).nth(1).fill("250");
+    await click(button(accounting, "Create balanced draft"));
+    await expectText(accounting, "A balanced journal draft was created in local preview only; it was not posted.");
+    assert.equal(await button(accounting, "Post with independent approval").isEnabled(), false);
+    await nav("/my-work");
+    const actor = page.getByLabel("Preview staff identity", { exact: true });
+    const creator = await actor.inputValue();
+    const other = (await actor.locator("option").evaluateAll(rows => rows.map(row=>row.value))).find(value=>value && value!==creator);
+    assert.ok(other);
+    await actor.selectOption(other);
+    await nav("/folios");
+    await click(button(accounting, "Post with independent approval"));
+    await expectText(accounting, "Entry posted in local preview only; no durable server-side posting occurred.");
+    const report = page.getByTestId("local-trial-balance");
+    await visible(report.getByText("1000 · E2E Cash", { exact: true }));
+    assert.match(await report.innerText(), /Posted entries: 1/);
+    await period.getByLabel("Period change reason", { exact: true }).fill("Sample ledger reviewed");
+    await click(button(period, "Close local period"));
+    await expectText(accounting, "Local period updated.");
+    assert.equal(await button(accounting, "Create balanced draft").isEnabled(), false);
+    await page.screenshot({ path: "/tmp/hotel-local-ledger.png", fullPage: true });
+    await nav("/reservations");
   });
   await check("mobile Arabic RTL review and desktop English LTR", async () => {
     assert.equal(await page.locator("html").getAttribute("dir"), "ltr");

@@ -1,3 +1,6 @@
+import { useProcurementPreview } from "@/providers/procurement-preview-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { isActivePaymentActor } from "@/services/folio-payment-controls";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ClipboardList, FileCheck2, Truck, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
@@ -10,7 +13,7 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { getPropertyLocalDate } from "@/services/reservation-booking";
 import {
-  addProcurementQuote, addProcurementSupplier, createProcurementPreview, createProcurementRequisition,
+  addProcurementQuote, addProcurementSupplier, createProcurementRequisition,
   issueProcurementOrder, receiveProcurementOrder,
   recordProcurementInvoice, reviewProcurementRequisition, reviewProcurementSupplier,
   selectProcurementQuote, approveProcurementInvoice, createSupplierPaymentDraft, reviewSupplierPayment,
@@ -30,8 +33,9 @@ export function ProcurementPage() {
   const activePropertyId = propertyId || properties[0]?.id || "company-preview";
   const activeProperty = properties.find((item) => item.id === activePropertyId);
   const businessDate = getPropertyLocalDate(new Date(), activeProperty?.timeZone);
-  const [stored, setStored] = useState<{ propertyId: string; state: ProcurementState }>(() => ({ propertyId: activePropertyId, state: createProcurementPreview(activePropertyId) }));
-  const state = stored.propertyId === activePropertyId ? stored.state : createProcurementPreview(activePropertyId);
+  const { state, setState } = useProcurementPreview();
+  const { staff, activeEmployeeId } = useStaffWorkPreview();
+  const actorActive = isActivePaymentActor(staff, activePropertyId, activeEmployeeId);
   const [department, setDepartment] = useState("Housekeeping");
   const [description, setDescription] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -72,7 +76,6 @@ export function ProcurementPage() {
   const [notice, setNotice] = useState("");
   const [activeTab, setActiveTab] = useState("requisitions");
   useEffect(() => {
-    setStored({ propertyId: activePropertyId, state: createProcurementPreview(activePropertyId) });
     setDepartment("Housekeeping"); setDescription(""); setQuantity("1"); setUnit("piece"); setEstimatedCost("0");
     setRequiredBy(""); setDeliveryLocation(""); setJustification(""); setSupplierName(""); setSupplierContact("");
     setSupplierCategory(""); setSupplierCurrency("SAR"); setSupplierTerms("Net 30"); setQuoteRequisitionId("");
@@ -92,6 +95,7 @@ export function ProcurementPage() {
     discrepancies: state.invoices.filter((item) => item.status === "discrepancy").length,
   }), [state]);
   const commit = (result: { ok: boolean; state?: ProcurementState; error?: string }, success: string) => {
+    if (!actorActive || !allowed || !PROCUREMENT_ROLES.includes(previewRole)) { setNotice(ar ? "اختر موظفًا نشطًا في الفندق قبل تسجيل إجراء." : "Select an active property staff actor before recording an action."); return; }
     if (!result.ok || !result.state) {
       const messages: Record<string, string> = {
         missing_fields: ar ? "أكمل الحقول المطلوبة." : "Complete the required fields.",
@@ -138,13 +142,15 @@ export function ProcurementPage() {
       setNotice(messages[result.error ?? ""] ?? (ar ? "تعذر تنفيذ العملية." : "Unable to complete the action."));
       return;
     }
-    setStored({ propertyId: activePropertyId, state: result.state });
+    setState(result.state);
     setNotice(success);
   };
   const createRequest = () => {
+    const cost = parseMoneyToMinorUnits(estimatedCost, activeProperty?.currency ?? "");
+    if (cost === null) return setNotice(ar ? "راجع دقة عملة العقار." : "Review property currency precision.");
     const result = createProcurementRequisition(state, {
-      propertyId: activePropertyId, department, requesterId: "PREVIEW-ACTOR",
-      lines: [{ description, quantity: Number(quantity), unit, estimatedUnitCostMinor: Math.round(Number(estimatedCost) * 100) }],
+      propertyId: activePropertyId, department, requesterId: activeEmployeeId,
+      lines: [{ description, quantity: Number(quantity), unit, estimatedUnitCostMinor: cost }],
       requiredBy, deliveryLocation, justification,
     });
     commit(result, ar ? "تم إنشاء طلب الشراء وإرساله للمراجعة." : "Requisition created and submitted for review.");
@@ -157,18 +163,21 @@ export function ProcurementPage() {
   };
   const approveSupplier = (supplierId: string, decision: "approve" | "suspend") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
-    const result = reviewProcurementSupplier(state, { supplierId, actorId: "PREVIEW-APPROVER", decision, ...(decision === "suspend" ? { reason: supplierReviewReason } : {}) });
+    const result = reviewProcurementSupplier(state, { supplierId, actorId: activeEmployeeId, decision, ...(decision === "suspend" ? { reason: supplierReviewReason } : {}) });
     commit(result, ar ? "تم تحديث حالة المورد." : "Supplier status updated.");
     if (result.ok && decision === "suspend") setSupplierReviewReason("");
   };
   const approveRequest = (requisitionId: string, decision: "approve" | "reject") => {
     if (!manager) return setNotice(ar ? "الصلاحية غير كافية." : "Insufficient preview role.");
-    commit(reviewProcurementRequisition(state, { requisitionId, actorId: "PREVIEW-APPROVER", decision, reason: decision === "reject" ? "مراجعة المعاينة" : "" }), ar ? "تم تحديث حالة الطلب." : "Requisition status updated.");
+    commit(reviewProcurementRequisition(state, { requisitionId, actorId: activeEmployeeId, decision, reason: decision === "reject" ? "مراجعة المعاينة" : "" }), ar ? "تم تحديث حالة الطلب." : "Requisition status updated.");
   };
   const addQuote = () => {
     const request = state.requisitions.find((item) => item.id === quoteRequisitionId);
     if (!request) return setNotice(ar ? "اختر طلبًا معتمدًا." : "Choose an approved requisition.");
-    const result = addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: Math.round(Number(quoteCost) * 100), deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate });
+    const supplier = state.suppliers.find((item) => item.id === quoteSupplierId);
+    const cost = supplier ? parseMoneyToMinorUnits(quoteCost, supplier.currency) : null;
+    if (cost === null) return setNotice(ar ? "راجع دقة عملة المورد." : "Review supplier currency precision.");
+    const result = addProcurementQuote(state, { requisitionId: request.id, quote: { supplierId: quoteSupplierId, unitCostMinor: cost, deliveryDays: Number(quoteDays), validUntil: quoteValidUntil, conditions: "" }, businessDate });
     commit(result, ar ? "تم تسجيل العرض ويمكن إضافة عروض أخرى للمقارنة." : "Quotation recorded; additional supplier quotes can be added for comparison.");
     if (result.ok) setQuoteValidUntil("");
   };
@@ -179,18 +188,21 @@ export function ProcurementPage() {
   };
   const issueOrder = (requisitionId: string) => {
     if (!manager) return setNotice(ar ? "يلزم دور مخول لإصدار أمر الشراء." : "An authorized role is required to issue a PO.");
-    commit(issueProcurementOrder(state, { requisitionId, actorId: "PREVIEW-PROCUREMENT", businessDate }), ar ? "تم إصدار أمر الشراء في المعاينة." : "Purchase order issued in preview.");
+    commit(issueProcurementOrder(state, { requisitionId, actorId: activeEmployeeId, businessDate }), ar ? "تم إصدار أمر الشراء في المعاينة." : "Purchase order issued in preview.");
   };
   const receiveOrder = (orderId: string, quantityValue: string) => {
     commit(receiveProcurementOrder(state, { orderId, quantity: Number(quantityValue) }), ar ? "تم تسجيل الاستلام الجزئي أو الكامل." : "Partial or full receipt recorded.");
   };
   const recordInvoice = () => {
-    const result = recordProcurementInvoice(state, { orderId: invoiceOrderId, supplierReference: invoiceReference, invoicedQuantity: Number(invoiceQuantity), invoicedTotalMinor: Math.round(Number(invoiceTotal) * 100) });
+    const order = state.orders.find((item) => item.id === invoiceOrderId);
+    const total = order ? parseMoneyToMinorUnits(invoiceTotal, order.currency) : null;
+    if (!actorActive || total === null) return setNotice(ar ? "راجع الموظف والعملة والمبلغ." : "Review actor, currency and amount.");
+    const result = recordProcurementInvoice(state, { orderId: invoiceOrderId, supplierReference: invoiceReference, invoicedQuantity: Number(invoiceQuantity), invoicedTotalMinor: total, recordedBy: activeEmployeeId, recordedAt: new Date().toISOString() });
     commit(result, result.ok && result.value.status === "matched" ? (ar ? "الفاتورة متطابقة مبدئيًا وجاهزة لتسليمها للمالية." : "Invoice provisionally matched and ready for finance handoff.") : (ar ? "تم تسجيل الفاتورة مع وجود فرق يحتاج مراجعة المالية." : "Invoice recorded with a discrepancy for finance review."));
   };
   const approveInvoice = (invoiceId: string) => {
     if (!financeManager) return setNotice(ar ? "اعتماد الفاتورة يتطلب صلاحية مالية." : "Finance permission is required to approve an invoice.");
-    const result = approveProcurementInvoice(state, { invoiceId, actorId: "PREVIEW-FINANCE", dueDate: invoiceDueDate, approvedAt: new Date().toISOString() });
+    const result = approveProcurementInvoice(state, { invoiceId, actorId: activeEmployeeId, dueDate: invoiceDueDate, approvedAt: new Date().toISOString() });
     commit(result, ar ? "تم اعتماد الفاتورة في المعاينة فقط؛ لم ينشأ قيد أو تحويل." : "Invoice approved in preview only; no journal or transfer was created.");
   };
   const createPayment = () => {
@@ -199,15 +211,16 @@ export function ProcurementPage() {
     if (!invoice || !order) return setNotice(ar ? "اختر فاتورة معتمدة." : "Select an approved invoice.");
     const amountMinor = parseMoneyToMinorUnits(paymentAmount, order.currency);
     if (amountMinor === null) return setNotice(ar ? "أدخل مبلغًا صحيحًا وفق دقة العملة." : "Enter a valid amount using the currency precision.");
-    const result = createSupplierPaymentDraft(state, { invoiceId: invoice.id, amountMinor, method: paymentMethod, reference: paymentReference, createdBy: "PREVIEW-TREASURY", createdAt: new Date().toISOString() });
+    const result = createSupplierPaymentDraft(state, { invoiceId: invoice.id, amountMinor, method: paymentMethod, reference: paymentReference, createdBy: activeEmployeeId, createdAt: new Date().toISOString() });
     commit(result, ar ? "تم تسجيل تعليمات الدفع في انتظار التحقق؛ لم يتم تنفيذ تحويل خارجي." : "Payment instruction recorded pending verification; no external transfer was executed.");
     if (result.ok) { setPaymentAmount(""); setPaymentReference(""); }
   };
   const reviewPayment = (paymentId: string, decision: "confirm" | "reject") => {
     if (!financeManager) return setNotice(ar ? "الصلاحية المالية مطلوبة لمراجعة الدفعات." : "Finance permission is required to review payments.");
-    const result = reviewSupplierPayment(state, { paymentId, actorId: "PREVIEW-FINANCE-REVIEWER", decision, ...(decision === "reject" ? { reason: paymentReviewReason } : {}), reviewedAt: new Date().toISOString() });
+    if (!paymentReviewReason.trim()) return setNotice(ar ? "دليل المراجعة أو سبب الرفض مطلوب." : "Review evidence or rejection reason is required.");
+    const result = reviewSupplierPayment(state, { paymentId, actorId: activeEmployeeId, decision, reason: paymentReviewReason, reviewedAt: new Date().toISOString() });
     commit(result, decision === "confirm" ? (ar ? "تم تأكيد الدفعة يدويًا وتحديث رصيد المورد." : "Payment manually confirmed and supplier balance updated.") : (ar ? "تم رفض الدفعة مع حفظ السبب." : "Payment rejected and reason recorded."));
-    if (result.ok && decision === "reject") setPaymentReviewReason("");
+    if (result.ok) setPaymentReviewReason("");
   };
   const createCreditNote = () => {
     const invoice = state.invoices.find((item) => item.id === creditNoteInvoiceId);
@@ -215,15 +228,16 @@ export function ProcurementPage() {
     if (!invoice || !order) return setNotice(ar ? "اختر فاتورة معتمدة." : "Select an approved invoice.");
     const amountMinor = parseMoneyToMinorUnits(creditNoteAmount, order.currency);
     if (amountMinor === null) return setNotice(ar ? "أدخل قيمة صحيحة للإشعار الدائن." : "Enter a valid credit note amount.");
-    const result = createSupplierCreditNoteDraft(state, { invoiceId: invoice.id, reference: creditNoteReference, amountMinor, reason: creditNoteReason, createdBy: "PREVIEW-AP-CLERK", createdAt: new Date().toISOString() });
+    const result = createSupplierCreditNoteDraft(state, { invoiceId: invoice.id, reference: creditNoteReference, amountMinor, reason: creditNoteReason, createdBy: activeEmployeeId, createdAt: new Date().toISOString() });
     commit(result, ar ? "تم تسجيل الإشعار الدائن في انتظار اعتماد مالي مستقل." : "Credit note recorded pending independent finance approval.");
     if (result.ok) { setCreditNoteInvoiceId(""); setCreditNoteReference(""); setCreditNoteAmount(""); setCreditNoteReason(""); }
   };
   const reviewCreditNote = (creditNoteId: string, decision: "approve" | "reject") => {
     if (!financeManager) return setNotice(ar ? "الصلاحية المالية مطلوبة لمراجعة الإشعارات الدائنة." : "Finance permission is required to review credit notes.");
-    const result = reviewSupplierCreditNote(state, { creditNoteId, actorId: "PREVIEW-FINANCE-REVIEWER", decision, ...(decision === "reject" ? { reason: creditNoteReviewReason } : {}), reviewedAt: new Date().toISOString() });
+    if (!creditNoteReviewReason.trim()) return setNotice(ar ? "دليل المراجعة أو سبب الرفض مطلوب." : "Review evidence or rejection reason is required.");
+    const result = reviewSupplierCreditNote(state, { creditNoteId, actorId: activeEmployeeId, decision, reason: creditNoteReviewReason, reviewedAt: new Date().toISOString() });
     commit(result, decision === "approve" ? (ar ? "تم اعتماد الإشعار الدائن وتحديث المستحق." : "Credit note approved and payable balance updated.") : (ar ? "تم رفض الإشعار الدائن مع حفظ السبب." : "Credit note rejected with reason recorded."));
-    if (result.ok && decision === "reject") setCreditNoteReviewReason("");
+    if (result.ok) setCreditNoteReviewReason("");
   };
   const money = (amountMinor: number, currency: string) => formatMinorUnits(amountMinor, currency, locale);
   const selectInvoiceForPayment = (invoiceId: string) => {
@@ -239,6 +253,7 @@ export function ProcurementPage() {
   if (!allowed || !PROCUREMENT_ROLES.includes(previewRole)) return <div className="panel p-6"><PermissionDenied /></div>;
 
   return <main className="space-y-5">
+    <p className="text-xs text-muted-foreground">{ar ? "الموظف التجريبي الحالي: " : "Current preview staff actor: "}{actorActive ? activeEmployeeId : "—"} · {ar ? "اختر الموظف من مهامي." : "Select an active actor in My Work."}</p>
     <PageHeader crumb={ar ? "سلسلة الإمداد" : "Supply chain"} title={ar ? "المشتريات والموردون" : "Procurement & suppliers"} subtitle={ar ? "دورة الطلب والتأهيل والمقارنة وأوامر الشراء والاستلام ومطابقة الفواتير." : "Requisitions, supplier qualification, quotation comparison, purchase orders, receiving and invoice matching."} meta={<Badge variant="outline">{ar ? "معاينة محلية" : "Local preview"}</Badge>} />
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-muted-foreground">{ar ? "هذه بيانات تجريبية محلية لا تحفظ على الخادم ولا تنشئ التزامًا مع مورد أو قيدًا ماليًا. حدود الاعتماد والعملات والضرائب وسياسات الميزانية تظل غير محددة حتى اعتمادها." : "Local demo data only: nothing is persisted, no supplier commitment or accounting entry is created. Approval limits, currencies, taxes and budget policies remain configurable until approved."}</div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -336,27 +351,27 @@ export function ProcurementPage() {
           </section>;
         })()}
         {state.creditNotes.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{ar ? "سجل الإشعارات الدائنة" : "Supplier credit notes"}</h2>
-          <Field label={ar ? "سبب رفض الإشعار" : "Credit note rejection reason"}><Input value={creditNoteReviewReason} onChange={(e) => setCreditNoteReviewReason(e.target.value)} /></Field>
+          <Field label={ar ? "دليل مراجعة الإشعار أو سبب الرفض" : "Credit note review evidence or rejection reason"}><Input value={creditNoteReviewReason} onChange={(e) => setCreditNoteReviewReason(e.target.value)} /></Field>
           {state.creditNotes.map((credit) => {
             const invoice = state.invoices.find((item) => item.id === credit.invoiceId);
             const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
             return <article key={credit.id} className="rounded-lg border p-3 space-y-2">
               <div className="flex flex-wrap justify-between gap-2"><strong>{credit.id} · {credit.reference} · {invoice?.supplierReference ?? credit.invoiceId}</strong><Badge variant="outline">{credit.status}</Badge></div>
               <p className="text-sm text-muted-foreground">{order ? money(credit.amountMinor, order.currency) : credit.amountMinor} · {credit.reason} · {credit.createdAt}</p>
-              {credit.status === "pending_review" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => reviewCreditNote(credit.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" disabled={!creditNoteReviewReason.trim()} onClick={() => reviewCreditNote(credit.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
+              {credit.status === "pending_review" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={!actorActive || credit.createdBy === activeEmployeeId || !creditNoteReviewReason.trim()} onClick={() => reviewCreditNote(credit.id, "approve")}>{ar ? "اعتماد" : "Approve"}</Button><Button size="sm" variant="outline" disabled={!creditNoteReviewReason.trim()} onClick={() => reviewCreditNote(credit.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
               {credit.rejectionReason && <p className="text-xs text-muted-foreground">{credit.rejectionReason}</p>}
             </article>;
           })}
         </section>}
         {state.payments.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{ar ? "سجل دفعات الموردين" : "Supplier payment register"}</h2>
-          <Field label={ar ? "سبب رفض الدفعة" : "Payment rejection reason"}><Input value={paymentReviewReason} onChange={(e) => setPaymentReviewReason(e.target.value)} /></Field>
+          <Field label={ar ? "دليل مراجعة الدفعة أو سبب الرفض" : "Payment review evidence or rejection reason"}><Input value={paymentReviewReason} onChange={(e) => setPaymentReviewReason(e.target.value)} /></Field>
           {state.payments.map((payment) => {
             const invoice = state.invoices.find((item) => item.id === payment.invoiceId);
             const order = invoice && state.orders.find((item) => item.id === invoice.orderId);
             return <article key={payment.id} className="rounded-lg border p-3 space-y-2">
               <div className="flex flex-wrap justify-between gap-2"><strong>{payment.id} · {invoice?.supplierReference ?? payment.invoiceId}</strong><Badge variant="outline">{payment.status}</Badge></div>
               <p className="text-sm text-muted-foreground">{order ? money(payment.amountMinor, order.currency) : payment.amountMinor} · {payment.method} · {payment.reference || (ar ? "دون مرجع نقدي" : "Cash — no external reference")} · {payment.createdAt}</p>
-              {payment.status === "pending_confirmation" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => reviewPayment(payment.id, "confirm")}>{ar ? "تأكيد بعد التحقق" : "Confirm after verification"}</Button><Button size="sm" variant="outline" disabled={!paymentReviewReason.trim()} onClick={() => reviewPayment(payment.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
+              {payment.status === "pending_confirmation" && financeManager && <div className="flex flex-wrap gap-2"><Button size="sm" disabled={!actorActive || payment.createdBy === activeEmployeeId || !paymentReviewReason.trim()} onClick={() => reviewPayment(payment.id, "confirm")}>{ar ? "تأكيد بعد التحقق" : "Confirm after verification"}</Button><Button size="sm" variant="outline" disabled={!paymentReviewReason.trim()} onClick={() => reviewPayment(payment.id, "reject")}>{ar ? "رفض" : "Reject"}</Button></div>}
               {payment.rejectionReason && <p className="text-xs text-muted-foreground">{payment.rejectionReason}</p>}
             </article>;
           })}
