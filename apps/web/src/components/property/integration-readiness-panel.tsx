@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { useIntegrationPreview } from "@/providers/integration-preview-provider";
 import { PlugZap, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildIntegrationDraft, type IntegrationCategory, type IntegrationDraft, type IntegrationScope } from "@/services/integration-readiness";
+import { buildIntegrationDraft, type IntegrationCategory, type IntegrationScope } from "@/services/integration-readiness";
 
 export function IntegrationReadinessPanel(props: { locale: "ar" | "en"; propertyId: string; enabled: boolean }) {
   const ar = props.locale === "ar";
@@ -12,7 +13,7 @@ export function IntegrationReadinessPanel(props: { locale: "ar" | "en"; property
   const [scope, setScope] = useState<IntegrationScope>(props.propertyId ? "property" : "company");
   const [endpointUrl, setEndpointUrl] = useState("");
   const [owner, setOwner] = useState("");
-  const [drafts, setDrafts] = useState<IntegrationDraft[]>([]);
+  const {drafts,setDrafts}=useIntegrationPreview();
   const [notice, setNotice] = useState("");
   if (!props.enabled) return null;
   const labels: Record<IntegrationCategory, string> = {
@@ -27,7 +28,7 @@ export function IntegrationReadinessPanel(props: { locale: "ar" | "en"; property
   };
   const createDraft = () => {
     const result = buildIntegrationDraft({
-      id: "INT-PREVIEW-" + (drafts.length + 1), category, providerName, scope,
+      id: "INT-PREVIEW-" + crypto.randomUUID(), category, providerName, scope,
       ...(scope === "property" ? { propertyId: props.propertyId } : {}),
       endpointUrl, owner, createdAt: new Date().toISOString(), existing: drafts,
     });

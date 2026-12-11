@@ -39,7 +39,7 @@ export function transitionSafetyIncident(input: {
   if (!allowed[input.incident.status].includes(input.to)) return "invalid_transition";
   if (input.to === "assigned" && !input.assigneeId?.trim()) return "assignee_required";
   if ((input.to === "resolved" || input.to === "closed") && (!input.reason?.trim() || input.reason.trim().length < 8)) return "resolution_required";
-  if (input.to === "closed" && (input.actorId === input.incident.reporterId || input.actorId === input.incident.assigneeId)) return "independent_reviewer_required";
+  if (input.to === "closed" && (input.actorId.trim() === input.incident.reporterId || input.actorId.trim() === input.incident.assigneeId || input.incident.events.some(event=>event.action==="Safety incident moved to resolved"&&event.actorId===input.actorId.trim()))) return "independent_reviewer_required";
   if (input.to === "resolved" && ["high", "critical"].includes(input.incident.severity) && !input.incident.assigneeId && !input.assigneeId) return "assignee_required";
   const value: SafetyIncident = {
     ...input.incident, status: input.to,
@@ -80,7 +80,7 @@ export function transitionFacilityRequest(input: {
   if (!allowed[input.request.status].includes(input.to)) return "invalid_transition";
   if (input.to === "assigned" && !input.assigneeId?.trim()) return "assignee_required";
   if (input.to === "completed" && (!input.workPerformed?.trim() || input.workPerformed.trim().length < 8)) return "resolution_required";
-  if (input.to === "closed" && (input.actorId === input.request.requesterId || input.actorId === input.request.assigneeId)) return "independent_reviewer_required";
+  if (input.to === "closed" && (input.actorId.trim() === input.request.requesterId || input.actorId.trim() === input.request.assigneeId || input.request.events.some(event=>event.action==="Facility request moved to completed"&&event.actorId===input.actorId.trim()))) return "independent_reviewer_required";
   if (input.to === "closed" && (!input.reason?.trim() || input.reason.trim().length < 8)) return "resolution_required";
   return {
     ...input.request, status: input.to,

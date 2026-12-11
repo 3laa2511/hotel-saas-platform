@@ -26,3 +26,5 @@ describe("property safety and facilities preview", () => {
     expect(transitionFacilityRequest({ request: completed, to: "closed", actorId: "MANAGER-2", at: "2026-12-06T10:04:00Z", reason: "Manager verified the repair" })).toMatchObject({ status: "closed" });
   });
 });
+
+it("prevents the actual resolver, even when different from the assignee, from closing an incident",()=>{const incident=createSafetyIncident({id:"I",propertyId:"P",category:"Safety",severity:"low",location:"Lobby",description:"Sample observation",reporterId:"A",at:"2026-12-11T10:00:00Z"}) as SafetyIncident;const triaged=transitionSafetyIncident({incident,to:"triaged",actorId:"B",at:"2026-12-11T10:01:00Z"}) as SafetyIncident;const resolved=transitionSafetyIncident({incident:triaged,to:"resolved",actorId:"C",reason:"Inspected and corrected",at:"2026-12-11T10:02:00Z"}) as SafetyIncident;expect(transitionSafetyIncident({incident:resolved,to:"closed",actorId:" C ",reason:"Reviewed independently",at:"2026-12-11T10:03:00Z"})).toBe("independent_reviewer_required");});

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { RiskIntegrationWorkspace } from "@/components/modules/risk-integration-workspace";
 import { SessionAnalyticsWorkspace } from "@/components/modules/session-analytics-workspace";
 import { DirectBookingWorkspace } from "@/components/modules/direct-booking-workspace";
 import { GuestServicesPage } from "@/routes/guest-services";
@@ -47,6 +48,7 @@ function UiStatesPage() {
   const requestedModule = routeSearch["module"];
   const moduleKey = typeof requestedModule === "string" && CATALOGUE_MODULE_KEYS.some((key) => key === requestedModule) ? requestedModule as ModuleKey : null;
   const copy = t.uiStates;
+  if (moduleKey === "safety" || moduleKey === "assetsFacilities" || moduleKey === "integrations") return <RiskIntegrationWorkspace mode={moduleKey}/>;
   if (moduleKey === "approvals") return <ApprovalInboxPreview />;
   if (moduleKey === "foodBeverage") return <FoodBeverageWorkspace />;
   if (moduleKey === "groupBookings") return <GroupSalesWorkspace />;
