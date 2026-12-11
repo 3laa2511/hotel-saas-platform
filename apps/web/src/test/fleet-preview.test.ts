@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyFleet,addVehicle,authorizeDriver,assignTrip,finishTrip,setVehicleAvailability,revokeDriver} from "@/services/fleet-preview";
+import {emptyFleet,addVehicle,authorizeDriver,assignTrip,finishTrip,advanceTrip,setVehicleAvailability,revokeDriver} from "@/services/fleet-preview";
 import type {TransferRequest} from "@/services/transfer-request-preview";
 const c={propertyId:"P",actor:"A",allowed:true,activeStaffIds:["A","D"],at:"2026-12-11T10:00:00Z"};
 const req:TransferRequest={id:"R",propertyId:"P",reservationId:"S",direction:"pickup",date:"2026-12-12",time:"10:00",origin:"Airport",destination:"Hotel",passengers:2,luggage:0,travelRef:"",status:"reviewed",events:[]};
@@ -24,4 +24,15 @@ describe("fleet preview",()=>{
  expect(closed.trips[0]?.closeReason).toBe("Changed plans");
  expect(revokeDriver(closed,c,"D","V")?.drivers[0]?.authorizedVehicleIds).toEqual([]);
  });
+});
+
+it("requires ordered trip transitions and retains resource locks during travel",()=>{
+ const a=assignTrip(f,c,[req],d)!;
+ expect(finishTrip(a,c,"T","completed","Done")).toBeNull();
+ expect(advanceTrip(a,c,"T",[req],"inProgress")).toBeNull();
+ expect(advanceTrip(a,c,"T",[{...req,status:"cancelled"}],"dispatched")).toBeNull();
+ const dispatched=advanceTrip(a,c,"T",[req],"dispatched")!;
+ const moving=advanceTrip(dispatched,c,"T",[req],"inProgress")!;
+ expect(setVehicleAvailability(moving,c,"V",false,"Maintenance")).toBeNull();
+ expect(finishTrip(moving,c,"T","completed","Arrived")?.trips[0]?.status).toBe("completed");
 });
