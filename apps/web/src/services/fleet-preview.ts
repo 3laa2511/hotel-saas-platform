@@ -1,7 +1,7 @@
 import type {TransferRequest} from "@/services/transfer-request-preview";
-export interface Vehicle {id:string;propertyId:string;label:string;capacity:number;available:boolean}
+export interface Vehicle {id:string;propertyId:string;label:string;capacity:number;available:boolean;availabilityReason?:string}
 export interface Driver {employeeId:string;propertyId:string;authorizedVehicleIds:string[]}
-export interface Trip {id:string;propertyId:string;requestId:string;vehicleId:string;driverId:string;date:string;start:string;end:string;status:"assigned"|"completed"|"cancelled";actor:string;at:string}
+export interface Trip {id:string;propertyId:string;requestId:string;vehicleId:string;driverId:string;date:string;start:string;end:string;status:"assigned"|"completed"|"cancelled";actor:string;at:string;closedBy?:string;closedAt?:string;closeReason?:string}
 export interface FleetPreview {vehicles:Vehicle[];drivers:Driver[];trips:Trip[]}
 export const emptyFleet=():FleetPreview=>({vehicles:[],drivers:[],trips:[]});
 type Context={propertyId:string;actor:string;allowed:boolean;activeStaffIds:readonly string[];at:string};
@@ -23,7 +23,18 @@ export function assignTrip(f:FleetPreview,c:Context,requests:readonly TransferRe
  if(!allowed(c)||!req||!v||!driver||!c.activeStaffIds.includes(d.driverId)||v.capacity<req.passengers||!d.id.trim()||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.end)||d.end<=req.time||f.trips.some(t=>t.id===d.id||t.propertyId===c.propertyId&&t.status==="assigned"&&(t.requestId===req.id||t.date===req.date&&t.start<d.end&&req.time<t.end&&(t.vehicleId===v.id||t.driverId===driver.employeeId))))return null;
  return {...f,trips:[...f.trips,{...d,propertyId:c.propertyId,date:req.date,start:req.time,status:"assigned",actor:c.actor,at:c.at}]};
 }
-export function finishTrip(f:FleetPreview,c:Context,id:string,status:"completed"|"cancelled"):FleetPreview|null{
- if(!allowed(c)||!["completed","cancelled"].includes(status)||!f.trips.some(t=>t.id===id&&t.propertyId===c.propertyId&&t.status==="assigned"))return null;
- return {...f,trips:f.trips.map(t=>t.id===id&&t.propertyId===c.propertyId?{...t,status}:t)};
+export function finishTrip(f:FleetPreview,c:Context,id:string,status:"completed"|"cancelled",reason:string):FleetPreview|null{
+ if(!allowed(c)||!reason.trim()||reason.length>500||!["completed","cancelled"].includes(status)||!f.trips.some(t=>t.id===id&&t.propertyId===c.propertyId&&t.status==="assigned"))return null;
+ return {...f,trips:f.trips.map(t=>t.id===id&&t.propertyId===c.propertyId?{...t,status,closedBy:c.actor,closedAt:c.at,closeReason:reason.trim()}:t)};
+}
+
+export function setVehicleAvailability(f:FleetPreview,c:Context,id:string,available:boolean,reason:string):FleetPreview|null{
+ const v=f.vehicles.find(x=>x.id===id&&x.propertyId===c.propertyId);
+ if(!allowed(c)||!v||v.available===available||!reason.trim()||reason.length>500||f.trips.some(t=>t.propertyId===c.propertyId&&t.vehicleId===id&&t.status==="assigned"))return null;
+ return {...f,vehicles:f.vehicles.map(x=>x===v?{...x,available,availabilityReason:reason.trim()}:x)};
+}
+export function revokeDriver(f:FleetPreview,c:Context,employeeId:string,vehicleId:string):FleetPreview|null{
+ const d=f.drivers.find(x=>x.propertyId===c.propertyId&&x.employeeId===employeeId&&x.authorizedVehicleIds.includes(vehicleId));
+ if(!allowed(c)||!d||f.trips.some(t=>t.propertyId===c.propertyId&&t.driverId===employeeId&&t.vehicleId===vehicleId&&t.status==="assigned"))return null;
+ return {...f,drivers:f.drivers.map(x=>x===d?{...x,authorizedVehicleIds:x.authorizedVehicleIds.filter(id=>id!==vehicleId)}:x)};
 }
