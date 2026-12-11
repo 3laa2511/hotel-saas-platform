@@ -21,6 +21,7 @@ import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider"
 import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy-provider";
 import { PropertyAccommodationPreviewProvider } from "@/providers/property-accommodation-preview-provider";
 import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
+import { CashierShiftPreviewProvider } from "@/providers/cashier-shift-preview-provider";
 import { AccountsReceivablePreviewProvider } from "@/providers/accounts-receivable-preview-provider";
 import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
 import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
@@ -175,6 +176,7 @@ function RootComponent() {
               <GroupDraftPreviewProvider>
               <GroupExperiencePreviewProvider>
               <FolioPreviewProvider>
+              <CashierShiftPreviewProvider>
               <AccountsReceivablePreviewProvider>
               <RoomOperationsPreviewProvider>
                 <GuestOperationsPreviewProvider>
@@ -191,6 +193,7 @@ function RootComponent() {
                 </GuestOperationsPreviewProvider>
               </RoomOperationsPreviewProvider>
               </AccountsReceivablePreviewProvider>
+              </CashierShiftPreviewProvider>
               </FolioPreviewProvider>
               </GroupExperiencePreviewProvider>
               </GroupDraftPreviewProvider>

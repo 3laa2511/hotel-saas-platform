@@ -1,5 +1,5 @@
 import type { FolioPayment, PaymentStatus } from "@/fixtures/folio-simulation";
-export interface CashMovementPreview { id: string; amountPiasters: number; note: string; }
+export interface CashMovementPreview { id: string; amountPiasters: number; note: string; actorId?: string; at?: string; }
 /** Snapshot of payment states at the moment a preview shift opens. */
 export function getCashierShiftPaymentStatuses(payments: readonly FolioPayment[]): Record<string, PaymentStatus> {
   return Object.fromEntries(payments.map((payment) => [payment.id, payment.status]));
