@@ -545,6 +545,33 @@ try {
     await visible(page.getByRole("button",{name:/E2E separate draft.*Pending approval/}));
     await nav("/reservations");
   });
+  await check("leave request survives navigation and requires a distinct reviewer",async()=>{
+    await nav("/my-work");
+    const actor=page.getByLabel("Preview staff identity",{exact:true});
+    const submitter=await actor.inputValue();
+    const reviewer=(await actor.locator("option").evaluateAll(rows=>rows.map(row=>row.value))).find(value=>value && value!==submitter);
+    assert.ok(submitter&&reviewer);
+    await nav("/leave-management");
+    await page.getByLabel("Employee",{exact:true}).selectOption(submitter);
+    await page.getByLabel("Start date",{exact:true}).fill("2026-12-20");
+    await page.getByLabel("End date",{exact:true}).fill("2026-12-21");
+    await page.getByLabel("Reason / note (do not enter sensitive medical details)",{exact:true}).fill("Sample personal leave");
+    await click(button(page,"Submit request"));
+    await expectText(page,"Request submitted to the local preview.");
+    const row=page.getByTestId("leave-request-record").filter({hasText:"2026-12-20"});
+    await row.getByPlaceholder("Reviewer comment",{exact:true}).fill("Sample coverage confirmed");
+    assert.equal(await button(row,"Approve").isEnabled(),false);
+    await nav("/my-work");
+    await actor.selectOption(reviewer);
+    await nav("/leave-management");
+    await visible(row);
+    await row.getByPlaceholder("Reviewer comment",{exact:true}).fill("Sample coverage confirmed");
+    await click(button(row,"Approve"));
+    await visible(row.getByText("Approved",{exact:true}).first());
+    await expectText(page,"Status transition and actor recorded in the local request history.");
+    await page.screenshot({path:"/tmp/hotel-leave-independent-review.png",fullPage:true});
+    await nav("/reservations");
+  });
   await check("mobile Arabic RTL review and desktop English LTR", async () => {
     assert.equal(await page.locator("html").getAttribute("dir"), "ltr");
     await page.setViewportSize({ width: 390, height: 844 });
