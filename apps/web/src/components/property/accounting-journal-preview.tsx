@@ -1,10 +1,14 @@
+import { useLocalFinanceLedger } from "@/providers/local-finance-ledger-provider";
+import { useWorkspace } from "@/providers/workspace-provider";
+import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
+import { changeLocalPeriod, isLocalPeriodOpen, postControlledJournal, buildLocalTrialBalance, financeActorAllowed } from "@/services/local-finance-ledger";
 import { useState, type ReactNode } from "react";
 import { Plus, Scale, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildJournalEntryDraft, buildJournalReversalDraft, postJournalEntry, createChartAccountPreview, isChartAccountPostingEligible, type ChartAccountPreview, type ChartAccountType, type ChartAccountScope, type ChartAccountError, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
+import { buildJournalEntryDraft, buildJournalReversalDraft, createChartAccountPreview, isChartAccountPostingEligible, type ChartAccountPreview, type ChartAccountType, type ChartAccountScope, type ChartAccountError, type JournalEntry, type JournalDraftError, type JournalLineDraft } from "@/services/accounting-ledger";
 import { getPropertyLocalDate } from "@/services/reservation-booking";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 
@@ -23,11 +27,16 @@ export function AccountingJournalPreview(props: {
   const [entryDate, setEntryDate] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
   const [description, setDescription] = useState("");
   const [sourceReference, setSourceReference] = useState("");
-  const [periodOpenConfirmed, setPeriodOpenConfirmed] = useState(false);
-  const [approverId, setApproverId] = useState("");
+  const { previewRole } = useWorkspace();
+  const { staff } = useStaffWorkPreview();
+  const { accounts, setAccounts, entries, setEntries, periods, setPeriods } = useLocalFinanceLedger();
+  const [periodMonth,setPeriodMonth] = useState(() => getPropertyLocalDate(new Date(), props.timeZone).slice(0,7));
+  const [periodReason,setPeriodReason] = useState("");
+  const context = () => ({ propertyId: props.propertyId, currency: props.currency, role: previewRole, actorId: props.actorId, staff, at: new Date().toISOString() });
+  const authorized = financeActorAllowed(context());
+  const periodOpen = (date: string) => isLocalPeriodOpen(periods, props.propertyId, props.currency, date);
   const [reversalReason, setReversalReason] = useState("");
   const [reversalDate, setReversalDate] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
-  const [accounts, setAccounts] = useState<ChartAccountPreview[]>([]);
   const [accountCode, setAccountCode] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<ChartAccountType>("asset");
@@ -37,7 +46,6 @@ export function AccountingJournalPreview(props: {
   const [accountActiveTo, setAccountActiveTo] = useState("");
   const [accountPostingAllowed, setAccountPostingAllowed] = useState(true);
   const [lines, setLines] = useState<DraftLineInput[]>([makeLine("L1"), makeLine("L2")]);
-  const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
 
@@ -73,6 +81,7 @@ export function AccountingJournalPreview(props: {
   };
 
   const createDraft = () => {
+    if (!authorized) return;
     setMessage("");
     setMessageIsError(false);
     if (parsedLines.some((item) => item.debit === null || item.credit === null)) {
@@ -93,7 +102,7 @@ export function AccountingJournalPreview(props: {
     const result = buildJournalEntryDraft({
       id, propertyId: props.propertyId, entryDate, currency: props.currency,
       description, sourceReference, createdBy: props.actorId,
-      createdAt: new Date().toISOString(), periodOpen: periodOpenConfirmed,
+      createdAt: new Date().toISOString(), periodOpen: periodOpen(entryDate),
       lines: journalLines, existingEntries: entries,
     });
     if (typeof result === "string") {
@@ -105,7 +114,6 @@ export function AccountingJournalPreview(props: {
     setDescription("");
     setSourceReference("");
     setLines([makeLine("L1"), makeLine("L2")]);
-    setPeriodOpenConfirmed(false);
     setMessage(ar ? "تم إنشاء مسودة قيد متوازنة في المعاينة المحلية فقط؛ لم يتم ترحيلها." : "A balanced journal draft was created in local preview only; it was not posted.");
   };
 
@@ -124,18 +132,19 @@ export function AccountingJournalPreview(props: {
     account_parent_type_mismatch: ar ? "نوع الحساب الفرعي يجب أن يطابق نوع الحساب الأب." : "Child and parent account types must match.",
     account_parent_scope_mismatch: ar ? "نطاق الحساب الفرعي لا يتوافق مع نطاق الحساب الأب." : "Child account scope is incompatible with its parent.",
     account_parent_period_mismatch: ar ? "فترة الحساب الفرعي تتجاوز فترة الحساب الأب." : "Child account dates exceed the parent account's effective period.",
-    account_parent_must_not_post: ar ? "الحساب الذي له حساب أب لا يمكنه استقبال الترحيل." : "A child account cannot itself be a posting parent.",
+    account_parent_must_not_post: ar ? "الحساب الذي له حساب أب لا يمكنه استقبال الترحيل." : "Parent posting configuration requires review.",
     account_parent_has_postings: ar ? "الحساب الأب مستخدم في قيود موجودة؛ لا يمكن تحويله إلى حساب تجميعي." : "The parent account already appears in journal entries and cannot become a header account.",
     account_parent_inactive: ar ? "لا يمكن اختيار حساب أب غير نشط." : "An inactive account cannot be used as a parent.",
   };
   const createAccount = () => {
+    if (!authorized) return;
     const id = "ACC-PREVIEW-" + String(accounts.length + 1).padStart(4, "0");
     const account: ChartAccountPreview = {
       id, code: accountCode, name: accountName, type: accountType, scope: accountScope,
       ...(accountScope === "property" ? { propertyId: props.propertyId } : {}),
       ...(accountParentId ? { parentId: accountParentId } : {}),
       activeFrom: accountActiveFrom, ...(accountActiveTo ? { activeTo: accountActiveTo } : {}),
-      status: "active", postingAllowed: accountParentId ? false : accountPostingAllowed,
+      status: "active", postingAllowed: accountPostingAllowed,
     };
     const result = createChartAccountPreview({ account, existing: accounts, existingEntries: entries });
     if (typeof result === "string") { setMessage(chartAccountErrors[result]); setMessageIsError(true); return; }
@@ -146,9 +155,9 @@ export function AccountingJournalPreview(props: {
   };
 
   const postDraft = (entry: JournalEntry) => {
-    const result = postJournalEntry({ entry, periodOpen: periodOpenConfirmed, approverId, postedAt: new Date().toISOString() });
-    if (typeof result === "string") {
-      setMessage(result === "posting_timestamp_invalid" ? (ar ? "توقيت الترحيل غير صالح." : "Posting timestamp is invalid.") : (ar ? "يلزم تأكيد الفترة المفتوحة ومراجع مستقل مختلف عن منشئ القيد." : "An open period and an independent approver different from the creator are required."));
+    const result = postControlledJournal({ ...context(), entry, entries, accounts, periods });
+    if (!result) {
+      setMessage(ar ? "يلزم فترة مفتوحة وحسابات صالحة ومراجع مستقل نشط." : "An open period, valid accounts and a distinct active reviewer are required.");
       setMessageIsError(true);
       return;
     }
@@ -158,7 +167,8 @@ export function AccountingJournalPreview(props: {
   };
 
   const createReversal = (entry: JournalEntry) => {
-    const result = buildJournalReversalDraft({ original: entry, id: "JE-PREVIEW-REV-" + String(entries.length + 1).padStart(4, "0"), createdBy: props.actorId, createdAt: new Date().toISOString(), reason: reversalReason, reversalDate, periodOpen: periodOpenConfirmed, existingEntries: entries });
+    if (!authorized) return;
+    const result = buildJournalReversalDraft({ original: entry, id: "JE-PREVIEW-REV-" + String(entries.length + 1).padStart(4, "0"), createdBy: props.actorId, createdAt: new Date().toISOString(), reason: reversalReason, reversalDate, periodOpen: periodOpen(reversalDate), existingEntries: entries });
     if (typeof result === "string") {
       setMessage(result === "original_not_posted" ? (ar ? "لا يمكن عكس قيد غير مُرحّل." : "Only a posted entry can be reversed.") : result === "reversal_reason_required" ? (ar ? "سبب العكس مطلوب." : "A reversal reason is required.") : errorText[result]);
       setMessageIsError(true);
@@ -170,13 +180,21 @@ export function AccountingJournalPreview(props: {
     setMessageIsError(false);
   };
 
-  return <section className="space-y-4 rounded-xl border bg-card p-4">
+  const changePeriod = (action: "open" | "close" | "reopen") => {
+    const next = changeLocalPeriod({ ...context(), periods, entries, month: periodMonth, action, reason: periodReason });
+    setMessageIsError(!next); if (!next) { setMessage(ar ? "راجع الصلاحية والفترة والمسودات وهوية المراجع والسبب." : "Review permission, period, pending drafts, independent actor and reason."); return; }
+    setPeriods(next); setPeriodReason(""); setMessage(ar ? "تم تحديث الفترة محليًا." : "Local period updated.");
+  };
+  const report = buildLocalTrialBalance({ propertyId: props.propertyId, currency: props.currency, month: periodMonth, accounts, entries });
+  const selectedPeriod = periods.find((row) => row.month === periodMonth && row.propertyId === props.propertyId && row.currency === props.currency);
+  return <section data-testid="accounting-journal-preview" className="space-y-4 rounded-xl border bg-card p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="flex items-center gap-2 text-sm font-semibold"><Scale className="size-4" />{ar ? "مسودة قيد محاسبي مزدوج" : "Double-entry journal draft"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "تحقق من توازن المدين والدائن ومرجع المصدر قبل المراجعة المستقلة." : "Validate debit/credit balance and source idempotency before independent review."}</p></div>
       <Badge variant="outline">{ar ? "معاينة فقط" : "Preview only"}</Badge>
     </div>
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "المسودات والترحيل والعكس ودليل الحسابات هنا محاكاة محلية فقط. نطاق الشركة لا تتم مزامنته بين الفنادق، ودليل الحسابات وقفل الفترات والصلاحيات والترحيل الدائم على الخادم غير متصلة؛ لا تعتمد هذه البيانات محاسبيًا." : "Drafts, posting, reversals and the chart of accounts are local simulations only. Company scope is not synchronized across properties, and the chart, period locks, authorization and durable server ledger are not connected. These records are not accounting-authoritative."}</div>
-    {!props.actorId && <p role="status" className="rounded-lg border p-3 text-xs">{ar ? "اختر حساب موظف نشط من مساحة عملي قبل إنشاء قيد." : "Select an active employee identity in My Work before creating a journal draft."}</p>}
+    {!authorized && <p role="status" className="rounded-lg border p-3 text-xs">{ar ? "اختر حساب موظف نشط من مساحة عملي قبل إنشاء قيد." : "Select an active employee identity in My Work before creating a journal draft."}</p>}
+    <section className="space-y-3 rounded-lg border p-3" data-testid="local-accounting-period"><h3 className="font-semibold text-sm">{ar ? "الفترة المحاسبية المحلية" : "Local accounting period"}</h3><div className="grid gap-2 sm:grid-cols-2"><Field label={ar ? "الشهر" : "Period month"}><Input type="month" value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} /></Field><Field label={ar ? "سبب تغيير الفترة" : "Period change reason"}><Input value={periodReason} onChange={(e) => setPeriodReason(e.target.value)} /></Field></div><p className="text-xs">{selectedPeriod?.status ?? (ar ? "غير مفتوحة" : "Not opened")} · {selectedPeriod?.events.at(-1)?.actorId ?? "—"}</p><Button size="sm" disabled={!authorized || !periodReason.trim()} onClick={() => changePeriod(!selectedPeriod ? "open" : selectedPeriod.status === "open" ? "close" : "reopen")}>{!selectedPeriod ? (ar ? "فتح الفترة محليًا" : "Open local period") : selectedPeriod.status === "open" ? (ar ? "إغلاق الفترة محليًا" : "Close local period") : (ar ? "إعادة فتح الفترة" : "Reopen local period")}</Button>{selectedPeriod?.events.map((event,i) => <p className="text-xs break-words" key={i}>{event.action} · {event.actorId} · {event.at} · {event.reason}</p>)}</section>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Field label={ar ? "تاريخ القيد" : "Entry date"}><Input type="date" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} /></Field>
       <Field label={ar ? "العملة" : "Currency"}><Input value={props.currency} readOnly /></Field>
@@ -188,19 +206,19 @@ export function AccountingJournalPreview(props: {
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Field label={ar ? "كود الحساب" : "Account code"}><Input value={accountCode} onChange={(event) => setAccountCode(event.target.value)} /></Field>
         <Field label={ar ? "اسم الحساب" : "Account name"}><Input value={accountName} onChange={(event) => setAccountName(event.target.value)} /></Field>
-        <Field label={ar ? "نوع الحساب" : "Account type"}><select value={accountType} onChange={(event) => { setAccountType(event.target.value as ChartAccountType); setAccountParentId(""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="asset">{ar ? "أصول" : "Asset"}</option><option value="liability">{ar ? "التزامات" : "Liability"}</option><option value="equity">{ar ? "حقوق ملكية" : "Equity"}</option><option value="revenue">{ar ? "إيرادات" : "Revenue"}</option><option value="expense">{ar ? "مصروفات" : "Expense"}</option></select></Field>
+        <Field label={ar ? "نوع الحساب" : "Account type"}><select aria-label={ar ? "نوع الحساب" : "Account type"} value={accountType} onChange={(event) => { setAccountType(event.target.value as ChartAccountType); setAccountParentId(""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="asset">{ar ? "أصول" : "Asset"}</option><option value="liability">{ar ? "التزامات" : "Liability"}</option><option value="equity">{ar ? "حقوق ملكية" : "Equity"}</option><option value="revenue">{ar ? "إيرادات" : "Revenue"}</option><option value="expense">{ar ? "مصروفات" : "Expense"}</option></select></Field>
         <Field label={ar ? "النطاق" : "Scope"}><select value={accountScope} onChange={(event) => { setAccountScope(event.target.value as ChartAccountScope); setAccountParentId(""); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="company">{ar ? "مركزي للشركة" : "Company-wide"}</option><option value="property">{ar ? "خاص بهذا الفندق" : "This property"}</option></select></Field>
-        <Field label={ar ? "الحساب الأب (اختياري)" : "Parent account (optional)"}><select value={accountParentId} onChange={(event) => { setAccountParentId(event.target.value); if (event.target.value) setAccountPostingAllowed(false); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "حساب رئيسي" : "Root account"}</option>{accountParents.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
+        <Field label={ar ? "الحساب الأب (اختياري)" : "Parent account (optional)"}><select value={accountParentId} onChange={(event) => { setAccountParentId(event.target.value); }} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "حساب رئيسي" : "Root account"}</option>{accountParents.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
         <Field label={ar ? "ساري من" : "Active from"}><Input type="date" value={accountActiveFrom} onChange={(event) => setAccountActiveFrom(event.target.value)} /></Field>
         <Field label={ar ? "ساري حتى (اختياري)" : "Active until (optional)"}><Input type="date" value={accountActiveTo} onChange={(event) => setAccountActiveTo(event.target.value)} /></Field>
-        <label className="flex items-center gap-2 self-end pb-2 text-xs"><input type="checkbox" checked={accountPostingAllowed && !accountParentId} disabled={Boolean(accountParentId)} onChange={(event) => setAccountPostingAllowed(event.target.checked)} /><span>{ar ? "يسمح بالترحيل" : "Allow posting"}</span></label>
+        <label className="flex items-center gap-2 self-end pb-2 text-xs"><input type="checkbox" checked={accountPostingAllowed} onChange={(event) => setAccountPostingAllowed(event.target.checked)} /><span>{ar ? "يسمح بالترحيل" : "Allow posting"}</span></label>
       </div>
-      <Button size="sm" variant="outline" disabled={!accountCode.trim() || !accountName.trim() || !accountActiveFrom} onClick={createAccount}>{ar ? "إضافة حساب" : "Add account"}</Button>
+      <Button size="sm" variant="outline" disabled={!authorized || !accountCode.trim() || !accountName.trim() || !accountActiveFrom} onClick={createAccount}>{ar ? "إضافة حساب" : "Add account"}</Button>
       {accounts.length > 0 ? <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[620px] text-xs"><thead className="bg-muted/40"><tr>{[ar ? "الكود" : "Code", ar ? "الحساب" : "Account", ar ? "النوع" : "Type", ar ? "النطاق" : "Scope", ar ? "الحالة" : "Posting"].map((label) => <th key={label} className="px-3 py-2 text-start">{label}</th>)}</tr></thead><tbody>{accounts.map((account) => <tr key={account.id} className="border-t"><td className="px-3 py-2 font-medium">{account.code}</td><td className="px-3 py-2">{account.name}</td><td className="px-3 py-2">{account.type}</td><td className="px-3 py-2">{account.scope === "company" ? (ar ? "الشركة" : "Company") : (ar ? "الفندق" : "Property")}</td><td className="px-3 py-2">{account.postingAllowed ? (ar ? "قابل للترحيل" : "Posting") : (ar ? "تجميعي" : "Header")}</td></tr>)}</tbody></table></div> : <p className="text-xs text-muted-foreground">{ar ? "ابدأ بإضافة حسابات؛ لا يمكن إنشاء قيد باستخدام معرف حساب حر غير موجود في الدليل." : "Add accounts first. Journals cannot use free-text account identifiers that are absent from the chart."}</p>}
     </section>
     <div className="space-y-2">
       {lines.map((line, index) => <div key={line.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]">
-        <Field label={(ar ? "الحساب " : "Account ") + (index + 1)}><select value={line.accountId} onChange={(event) => updateLine(line.id, { accountId: event.target.value })} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "اختر حسابًا قابلًا للترحيل" : "Select posting account"}</option>{postingAccounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
+        <Field label={(ar ? "الحساب " : "Account ") + (index + 1)}><select aria-label={(ar ? "الحساب " : "Account ") + (index + 1)} value={line.accountId} onChange={(event) => updateLine(line.id, { accountId: event.target.value })} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">{ar ? "اختر حسابًا قابلًا للترحيل" : "Select posting account"}</option>{postingAccounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></Field>
         <Field label={ar ? "البيان" : "Memo"}><Input value={line.memo} onChange={(event) => updateLine(line.id, { memo: event.target.value })} /></Field>
         <Field label={ar ? "مدين (" + props.currency + ")" : "Debit (" + props.currency + ")"}><Input inputMode="decimal" value={line.debit} onChange={(event) => updateLine(line.id, { debit: event.target.value, credit: "" })} placeholder="0.00" /></Field>
         <Field label={ar ? "دائن (" + props.currency + ")" : "Credit (" + props.currency + ")"}><Input inputMode="decimal" value={line.credit} onChange={(event) => updateLine(line.id, { credit: event.target.value, debit: "" })} placeholder="0.00" /></Field>
@@ -213,9 +231,10 @@ export function AccountingJournalPreview(props: {
       <Detail label={ar ? "إجمالي الدائن" : "Total credit"} value={money(creditTotal)} />
       <Detail label={ar ? "الفرق" : "Difference"} value={money(Math.abs(debitTotal - creditTotal))} />
     </div>
-    <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={periodOpenConfirmed} onChange={(event) => setPeriodOpenConfirmed(event.target.checked)} /><span>{ar ? "أؤكد أن الفترة المحاسبية مفتوحة — إقرار للمعاينة فقط وليس قفل فترة فعليًا." : "I confirm the accounting period is open — preview acknowledgement only, not an actual period lock."}</span></label>
-    <div className="flex flex-wrap items-center gap-3"><Button onClick={createDraft} disabled={!props.actorId || !props.currency}>{ar ? "إنشاء مسودة متوازنة" : "Create balanced draft"}</Button>{message && <p role="status" className={"text-xs " + (messageIsError ? "text-destructive" : "text-muted-foreground")}>{message}</p>}</div>
-    {entries.length > 0 && <div className="space-y-3 border-t pt-3"><h3 className="text-xs font-semibold">{ar ? "القيود وحركة الترحيل في الجلسة" : "Session journals & posting activity"}</h3><div className="grid gap-3 sm:grid-cols-3"><Field label={ar ? "معرّف المراجع المستقل" : "Independent approver ID"}><Input value={approverId} onChange={(event) => setApproverId(event.target.value)} placeholder={ar ? "حساب موظف مختلف" : "A different employee identity"} /></Field><Field label={ar ? "تاريخ العكس" : "Reversal date"}><Input type="date" value={reversalDate} onChange={(event) => setReversalDate(event.target.value)} /></Field><Field label={ar ? "سبب العكس" : "Reversal reason"}><Input value={reversalReason} onChange={(event) => setReversalReason(event.target.value)} /></Field></div>{entries.map((entry) => <article key={entry.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{entry.id} · {entry.description}</p><p className="mt-1 text-xs text-muted-foreground">{entry.entryDate} · {entry.sourceReference}{entry.reversedEntryId ? " · " + (ar ? "عكس القيد: " : "Reversal of: ") + entry.reversedEntryId : ""}</p>{entry.postedBy && <p className="mt-1 text-xs text-muted-foreground">{ar ? "رحّله: " : "Posted by: "}{entry.postedBy} · {entry.postedAt ? new Date(entry.postedAt).toLocaleString(ar ? "ar-EG" : "en-US") : ""}</p>}</div><Badge variant="outline">{entry.status}</Badge></div><div className="mt-2 flex flex-wrap gap-4 text-xs"><span>{ar ? "مدين" : "Debit"}: {money(entry.debitTotalPiasters)}</span><span>{ar ? "دائن" : "Credit"}: {money(entry.creditTotalPiasters)}</span></div><div className="mt-3 flex flex-wrap gap-2">{entry.status === "draft" && <Button size="sm" disabled={!periodOpenConfirmed || !approverId.trim()} onClick={() => postDraft(entry)}>{ar ? "ترحيل بموافقة مستقلة" : "Post with independent approval"}</Button>}{entry.status === "posted" && <Button size="sm" variant="outline" disabled={!periodOpenConfirmed || !reversalReason.trim() || !reversalDate} onClick={() => createReversal(entry)}>{ar ? "إنشاء قيد عكس" : "Create reversal draft"}</Button>}</div></article>)}</div>}
+    <p className="text-xs">{periodOpen(entryDate) ? (ar ? "فترة القيد مفتوحة محليًا." : "Entry period is locally open.") : (ar ? "فترة القيد مغلقة أو غير مهيأة." : "Entry period is closed or not configured.")}</p>
+    <div className="flex flex-wrap items-center gap-3"><Button onClick={createDraft} disabled={!authorized || !periodOpen(entryDate)}>{ar ? "إنشاء مسودة متوازنة" : "Create balanced draft"}</Button>{message && <p role="status" className={"text-xs " + (messageIsError ? "text-destructive" : "text-muted-foreground")}>{message}</p>}</div>
+    {entries.length > 0 && <div className="space-y-3 border-t pt-3"><h3 className="text-xs font-semibold">{ar ? "القيود وحركة الترحيل في الجلسة" : "Session journals & posting activity"}</h3><div className="grid gap-3 sm:grid-cols-3"><Field label={ar ? "هوية الموظف الحالية (من مهامي)" : "Current actor (from My Work)"}><Input value={props.actorId} readOnly /></Field><Field label={ar ? "تاريخ العكس" : "Reversal date"}><Input type="date" value={reversalDate} onChange={(event) => setReversalDate(event.target.value)} /></Field><Field label={ar ? "سبب العكس" : "Reversal reason"}><Input value={reversalReason} onChange={(event) => setReversalReason(event.target.value)} /></Field></div>{entries.map((entry) => <article key={entry.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-semibold">{entry.id} · {entry.description}</p><p className="mt-1 text-xs text-muted-foreground">{entry.entryDate} · {entry.sourceReference}{entry.reversedEntryId ? " · " + (ar ? "عكس القيد: " : "Reversal of: ") + entry.reversedEntryId : ""}</p>{entry.postedBy && <p className="mt-1 text-xs text-muted-foreground">{ar ? "رحّله: " : "Posted by: "}{entry.postedBy} · {entry.postedAt ? new Date(entry.postedAt).toLocaleString(ar ? "ar-EG" : "en-US") : ""}</p>}</div><Badge variant="outline">{entry.status}</Badge></div><div className="mt-2 flex flex-wrap gap-4 text-xs"><span>{ar ? "مدين" : "Debit"}: {money(entry.debitTotalPiasters)}</span><span>{ar ? "دائن" : "Credit"}: {money(entry.creditTotalPiasters)}</span></div><div className="mt-3 flex flex-wrap gap-2">{entry.status === "draft" && <Button size="sm" disabled={!authorized || !periodOpen(entry.entryDate) || entry.createdBy === props.actorId} onClick={() => postDraft(entry)}>{ar ? "ترحيل بموافقة مستقلة" : "Post with independent approval"}</Button>}{entry.status === "posted" && <Button size="sm" variant="outline" disabled={!authorized || !periodOpen(reversalDate) || !reversalReason.trim() || !reversalDate} onClick={() => createReversal(entry)}>{ar ? "إنشاء قيد عكس" : "Create reversal draft"}</Button>}</div></article>)}</div>}
+    <section data-testid="local-trial-balance" className="space-y-2 rounded-lg border p-3"><h3 className="text-sm font-semibold">{ar ? "ميزان مراجعة حركة الفترة" : "Period movement trial balance"}</h3><p className="text-xs text-muted-foreground">{ar ? "القيود المرحلة محليًا فقط؛ لا يشمل أرصدة افتتاحية أو ترحيلًا تلقائيًا أو قوائم قانونية." : "Locally posted journals only; excludes opening balances, automatic postings and statutory statements."}</p>{report ? <><p className="text-xs">{ar ? "عدد القيود" : "Posted entries"}: {report.postedCount} · {periodMonth}</p><div className="overflow-x-auto"><table className="min-w-[480px] w-full text-xs"><thead><tr>{(ar ? ["الحساب","مدين","دائن","صافي مدين"] : ["Account","Debit","Credit","Net debit"]).map((label) => <th key={label} className="p-2 text-start">{label}</th>)}</tr></thead><tbody>{report.rows.map((row) => <tr className="border-t" key={row.accountId}><td className="p-2">{row.code} · {row.name}</td><td className="p-2">{money(row.debit)}</td><td className="p-2">{money(row.credit)}</td><td className="p-2">{money(row.balance)}</td></tr>)}</tbody><tfoot><tr className="border-t font-medium"><td className="p-2">{ar ? "الإجمالي" : "Total"}</td><td className="p-2">{money(report.totalDebit)}</td><td className="p-2">{money(report.totalCredit)}</td><td className="p-2">{money(report.totalDebit-report.totalCredit)}</td></tr></tfoot></table></div></> : <p role="alert">{ar ? "بيانات القيود غير صالحة للمراجعة." : "Ledger data requires review."}</p>}</section>
   </section>;
 }
 

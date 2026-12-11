@@ -209,7 +209,7 @@ export function createChartAccountPreview(input: { account: ChartAccountPreview;
     if (parent.status !== "active") return "account_parent_inactive";
     if (parent.type !== account.type) return "account_parent_type_mismatch";
     if (parent.scope === "property" && (account.scope !== "property" || account.propertyId !== parent.propertyId)) return "account_parent_scope_mismatch";
-    if (account.postingAllowed) return "account_parent_must_not_post";
+    // A leaf child may post; the caller converts its parent to a non-posting header.
     if (parent.activeFrom > account.activeFrom || (parent.activeTo && (!account.activeTo || parent.activeTo < account.activeTo))) return "account_parent_period_mismatch";
     if ((input.existingEntries ?? []).some((entry) => entry.lines.some((line) => line.accountId === parent.id))) return "account_parent_has_postings";
   }

@@ -98,6 +98,7 @@ describe("scoped chart of accounts preview", () => {
     expect(createChartAccountPreview({ account: account({ parentId: "MISSING", postingAllowed: false }), existing: [] })).toBe("account_parent_not_found");
     expect(createChartAccountPreview({ account: account({ id: "ACC-CHILD", code: "1001", parentId: parent.id, postingAllowed: false, type: "revenue" }), existing: [parent] })).toBe("account_parent_type_mismatch");
     expect(createChartAccountPreview({ account: account({ id: "ACC-CHILD", code: "1001", parentId: parent.id, postingAllowed: false }), existing: [parent] })).toMatchObject({ parentId: parent.id, postingAllowed: false });
+    expect(createChartAccountPreview({ account: account({ id: "ACC-LEAF", code: "1002", parentId: parent.id, postingAllowed: true }), existing: [parent] })).toMatchObject({ parentId: parent.id, postingAllowed: true });
   });
   it("allows journal selection only for active, posting-enabled accounts in scope and date", async () => {
     const { isChartAccountPostingEligible } = await import("@/services/accounting-ledger");

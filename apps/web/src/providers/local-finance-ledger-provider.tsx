@@ -1,0 +1,21 @@
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { useWorkspace } from "@/providers/workspace-provider";
+import type { ChartAccountPreview, JournalEntry } from "@/services/accounting-ledger";
+import type { LocalPeriod } from "@/services/local-finance-ledger";
+function useFinanceState() {
+ const [accounts,setAccounts] = useState<ChartAccountPreview[]>([]);
+ const [entries,setEntries] = useState<JournalEntry[]>([]);
+ const [periods,setPeriods] = useState<LocalPeriod[]>([]);
+ return { accounts,setAccounts,entries,setEntries,periods,setPeriods };
+}
+const Context = createContext<ReturnType<typeof useFinanceState> | null>(null);
+function Scope({children}:{children:ReactNode}) {
+ const value = useFinanceState();
+ return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+export function LocalFinanceLedgerProvider({children}:{children:ReactNode}) {
+ const {propertyId,property}=useWorkspace();
+ return <Scope key={JSON.stringify([propertyId,property?.currency])}>{children}</Scope>;
+}
+export function useLocalFinanceLedger() { const value=useContext(Context); if(!value) throw Error("Missing LocalFinanceLedgerProvider"); return value; }
