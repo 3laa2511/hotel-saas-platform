@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent,linkEventResource,eventResourcesReady,eventCateringReference} from "@/services/event-preview";
+import {emptyEvents,addEventVenue,recordEventEnquiry,changeEventBooking,linkEventTask,advanceEvent,linkEventResource,eventResourcesReady,eventCateringReference,registerEventAttendee,changeEventAttendance,getEventAttendance} from "@/services/event-preview";
 const c={propertyId:"P",actor:"A",allowed:true,activeStaffIds:["A","B"],at:"2026-12-11T10:00:00Z",reservations:[]};
 const v=addEventVenue(emptyEvents(),c,{id:"V",name:"Hall",layout:"Theatre",capacity:30})!;
 const draft={id:"E",venueId:"V",title:"Sample conference",organizer:"Sample organizer",groupId:"",attendees:20,start:"2026-12-12T10:00",end:"2026-12-12T12:00"};
@@ -62,4 +62,21 @@ it("links only scoped event resources and rechecks live source status",()=>{
  expect(eventResourcesReady(linked,linked.bookings[0]!,c,accepted,true)).toBe(false);
  expect(eventResourcesReady(linked,linked.bookings[0]!,c,{...accepted,assets:[{...asset,status:"underMaintenance"}]})).toBe(false);
  expect(eventResourcesReady(linked,linked.bookings[0]!,c,{...res,orders:[{...order,status:"served"}]},true)).toBe(true);
+});
+
+it("minimizes sample attendee records and enforces event scope, capacity and ordered attendance",()=>{
+ const a=recordEventEnquiry(v,c,{...draft,attendees:1})!;
+ const h=changeEventBooking(a,c,"E","held","Option","2026-12-11T12:00:00Z")!;
+ const b=changeEventBooking(h,{...c,actor:"B"},"E","scheduled","Review")!;
+ expect(registerEventAttendee(b,{...c,propertyId:"Q"},"E","G1","Sample 1")).toBeNull();
+ const invited=registerEventAttendee(b,c,"E","G1","Sample 1")!;
+ expect(registerEventAttendee(invited,c,"E","G2","sample 1")).toBeNull();
+ expect(registerEventAttendee(invited,c,"E","G2","Sample 2")).toBeNull();
+ expect(changeEventAttendance(invited,c,"E","G1","checkedIn","Early")).toBeNull();
+ const accepted=changeEventAttendance(invited,c,"E","G1","accepted","RSVP")!;
+ const live={...accepted,bookings:accepted.bookings.map(x=>({...x,status:"inProgress" as const}))};
+ const checked=changeEventAttendance(live,c,"E","G1","checkedIn","Sample arrival")!;
+ expect(getEventAttendance(checked.bookings[0]!)).toEqual({expected:1,registered:1,accepted:1,checkedIn:1,declined:0});
+ expect(changeEventAttendance(checked,c,"E","G1","checkedIn","Duplicate")).toBeNull();
+ expect(changeEventAttendance(checked,{...c,allowed:false},"E","G1","checkedIn","Unauthorized")).toBeNull();
 });
