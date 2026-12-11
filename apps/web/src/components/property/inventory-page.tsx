@@ -590,13 +590,13 @@ export function InventoryPage() {
         <TabsContent value="balances" className="space-y-3">
           <div className="grid gap-3 lg:grid-cols-2">
             {balances.map((balance) => (
-              <article key={balance.itemId + balance.locationId} className="rounded-lg border p-4">
+              <article data-testid={"property-stock-"+balance.itemId+"-"+balance.locationId} key={balance.itemId + balance.locationId} className="rounded-lg border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div><p className="font-semibold">{itemName(balance.itemId)}</p><p className="text-xs text-muted-foreground">{balance.item?.sku} · {locationName(balance.locationId)}</p></div>
                   <Badge variant="outline">{balance.item?.baseUnit}</Badge>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <StockValue label={ar ? "فعلي" : "On hand"} value={balance.onHand} />
+                  <StockValue testId="stock-on-hand" label={ar ? "فعلي" : "On hand"} value={balance.onHand} />
                   <StockValue label={ar ? "متاح" : "Available"} value={balance.available} />
                   <StockValue label={ar ? "محجوز" : "Reserved"} value={balance.reserved} />
                   <StockValue label={ar ? "مستبعد" : "Quarantined / damaged"} value={balance.quarantined + balance.damaged} />
@@ -993,8 +993,8 @@ function Metric({ icon: Icon, label, value }: { icon: typeof Warehouse; label: s
   return <article className="panel p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">{label}</p><Icon className="size-4" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{value.toLocaleString()}</p></article>;
 }
 
-function StockValue({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value.toLocaleString()}</p></div>;
+function StockValue({ label, value, testId }: { label: string; value: number; testId?: string }) {
+  return <div className="rounded-md bg-muted/40 p-2"><p className="text-[10px] text-muted-foreground">{label}</p><p data-testid={testId} className="mt-1 text-lg font-semibold tabular-nums">{value.toLocaleString()}</p></div>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
