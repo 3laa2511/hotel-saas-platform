@@ -82,6 +82,29 @@ jobs:
         timeout-minutes: 8
         run: node scripts/group-journey-browser.mjs
 
+      - name: Exercise room move against isolated approved inventory fixtures
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          isolated="$(mktemp -d "$RUNNER_TEMP/hotel-move.XXXXXX")"
+          git -C "$GITHUB_WORKSPACE" archive HEAD apps/web | tar -x -C "$isolated"
+          node scripts/seed-room-move-browser.mjs "$isolated/apps/web"
+          cd "$isolated/apps/web"
+          bun install --frozen-lockfile
+          bun run build
+          bun run preview -- --host 127.0.0.1 --port 4174 > /tmp/hotel-move-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4174/ > /dev/null; then
+              node scripts/room-move-browser.mjs
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/hotel-move-preview.log
+          exit 1
+
       - name: Upload browser smoke screenshots
         if: always()
         uses: actions/upload-artifact@v4
