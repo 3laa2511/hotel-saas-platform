@@ -1,3 +1,4 @@
+import { recordControlledFolioPayment, reviewControlledFolioPayment, isActivePaymentActor, canReviewFolioPayment, type PaymentControlFailure } from "@/services/folio-payment-controls";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Banknote, Building2, CircleAlert, Clock3, CreditCard, Plus, ReceiptText, ShieldCheck, Wallet, X } from "lucide-react";
 
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { moduleHead } from "@/config/head";
 import { canMutateFolioPreview, canViewPropertyFolioCashiering } from "@/config/access";
-import { buildFolioPaymentDraft, buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, canVerifyTransfer, createManualFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, transitionFolioPayment, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
+import { buildGuestServiceChargeDraft, buildManualFolioChargeDraft, buildReservationRoomNightCharge, createManualFolioChargeId, createFolioEventId, createFolioPaymentId, getFolioTotals, getPropertyFolios, type FolioCharge, type FolioChargeCategory, type FolioPayment, type FolioRecord, type PaymentMethod, type PayerType } from "@/services/folios";
 import { formatMinorUnits, getCurrencyMetadata, parseMoneyToMinorUnits } from "@/services/money";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
@@ -38,7 +39,9 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const { folios: allFolios, setFolios: setAllFolios } = useFolioPreview();
   const { reservations } = useStayOperationsPreview();
   const { requests: guestServiceRequests } = useGuestOperationsPreview();
-  const { activeEmployeeId } = useStaffWorkPreview();
+  const { activeEmployeeId, staff } = useStaffWorkPreview();
+  const paymentActorActive = isActivePaymentActor(staff, propertyId, activeEmployeeId);
+  const canReviewPayment = canReviewFolioPayment(previewRole);
   const folios = useMemo(() => getPropertyFolios(allFolios, propertyId), [allFolios, propertyId]);
   const setFolios = useCallback((update: React.SetStateAction<FolioRecord[]>) => {
     setAllFolios((current) => {
@@ -107,25 +110,19 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   if (!folios.length) return <main className="space-y-4"><PageHeader crumb={ar ? "المالية" : "Finance"} title={ar ? "ملفات النزلاء والتحصيل" : "Guest folios & cashiering"} subtitle={property?.name[locale] ?? propertyId}/><div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد ملفات تجريبية لهذا الفندق. لن يتم عرض ملفات فندق آخر." : "No sample folios exist for this property. Folios from another property are not shown."}</div></main>;
 
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
+  const paymentContext = () => ({ propertyId, currency: property?.currency ?? "", role: previewRole, actorId: activeEmployeeId, staff, at: new Date().toISOString(), folio });
+  const paymentErrors: Record<PaymentControlFailure, [string, string]> = {
+    forbidden: ["الصلاحية غير متاحة.", "Payment permission required."], actor_required: ["اختر موظفًا نشطًا في العقار.", "Select an active property staff actor."], scope_mismatch: ["راجع نطاق العقار والعملة.", "Review property scope and currency."], invalid_details: ["راجع بيانات الدفعة.", "Review payment details."], duplicate_id: ["معرف الدفعة مكرر.", "Duplicate payment ID."], not_found: ["الدفعة غير موجودة أو مكررة.", "Payment not found or ambiguous."], self_review: ["لا يمكن للموظف مراجعة دفعته.", "The recording employee cannot review their own payment."], creator_unknown: ["هوية مسجل الدفعة القديمة غير معروفة؛ يلزم مراجعة مستقلة.", "Legacy payment creator is unknown; controlled review is required."], evidence_required: ["مرجع إثبات المراجعة أو السبب مطلوب.", "Review evidence or a reason is required."], invalid_transition: ["حالة الدفعة لا تسمح بهذا الإجراء.", "Payment status does not allow this action."], exceeds_available: ["المبلغ أكبر من الرصيد المتاح.", "Amount exceeds the unallocated folio balance."], invalid_amount: ["أدخل مبلغًا صحيحًا موجبًا.", "Enter a valid positive amount."], payer_required: ["أدخل اسم الدافع.", "Enter the payer name."], reference_required: ["مرجع التحويل مطلوب.", "A transfer reference is required."], duplicate_reference: ["مرجع التحويل مستخدم في هذا العقار.", "This transfer reference already exists in this property."],
+  };
+  const showPaymentError = (reason: PaymentControlFailure) => setMessageState(paymentErrors[reason][ar ? 0 : 1], "error");
   const addPaymentPreview = () => {
     if (!canMutateFolio) return;
     const amountPiasters = parseMoneyToMinorUnits(amount, folio.currency);
     if (currencyMismatch || !currencyMetadata) { setMessageState(ar ? "عملة الفاتورة مختلفة عن العملة المحاسبية الحالية للعقار؛ لا يمكن تسجيل حركة جديدة قبل مراجعة التغيير." : "Folio currency differs from the current property accounting currency. New postings are blocked until the currency change is reviewed.", "error"); return; }
-    const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : buildFolioPaymentDraft({
-      folio, id: createFolioPaymentId(folio), method,
-      amountPiasters, availablePiasters: totals.unallocatedPiasters, payerType, payerName, reference,
-       existingPayments: folios.flatMap((item) => item.payments),
+    const draft = amountPiasters === null ? { ok: false as const, reason: "invalid_amount" as const } : recordControlledFolioPayment({
+      ...paymentContext(), id: createFolioPaymentId(folio), method, amountPiasters, payerType, payerName, reference, propertyFolios: folios,
     });
-    if (!draft.ok) {
-      const errors = {
-        invalid_amount: ar ? "أدخل مبلغًا صحيحًا أكبر من صفر ووفق دقة العملة المحددة." : "Enter a positive amount with at most the currency minor-unit precision.",
-        exceeds_available: ar ? "المبلغ أكبر من المتبقي غير المخصص." : "Amount exceeds the unallocated folio balance.",
-        payer_required: ar ? "أدخل اسم الشخص أو الشركة الدافعة." : "Enter the paying person or company name.",
-        reference_required: ar ? "مرجع التحويل مطلوب لإرساله للتحقق." : "A transfer reference is required before submitting for verification.",
-        duplicate_reference: ar ? "مرجع التحويل مستخدم بالفعل في حساب آخر بهذا الفندق؛ راجع المرجع قبل تسجيله مرة ثانية." : "This transfer reference already exists on another folio in this property; verify it before recording it again.",
-      };
-      setMessageState(errors[draft.reason], "error"); return;
-    }
+    if (!draft.ok) { showPaymentError(draft.reason); return; }
     const payment = draft.payment;
     updatePayments((items) => [...items, payment]);
     addEvent(method === "cash" || method === "card_pos" ? "Payment received — preview only" : "Payment submitted for verification — preview only");
@@ -156,26 +153,13 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     setChargeDescription(""); setChargeAmount(""); setChargeSource(""); setChargeReason("");
     setMessageState(ar ? "أضيف البند إلى المعاينة المحلية فقط." : "Charge added to local preview only.", "success");
   };
-  const verifyPayment = (id: string) => {
-    if (!canMutateFolio) return;
-    const target = folio.payments.find((item) => item.id === id);
-    if (!target) return;
-    const next = transitionFolioPayment({ payment: target, action: "verify" });
-    if (!next) return;
-    updatePayments((items) => items.map((item) => item.id === id ? next : item));
-    addEvent("Transfer verification simulated", target.reference);
-    setMessageState(ar ? "تم تأكيد السطر في المعاينة فقط؛ لم يحدث تحقق بنكي." : "Payment marked verified in preview only; no bank verification occurred.", "success");
-  };
-  const reversePayment = (id: string, status: "voided_preview" | "refunded_preview") => {
-    if (!canMutateFolio) return;
-    const target = folio.payments.find((item) => item.id === id);
-    if (!target) return;
-    const next = transitionFolioPayment({ payment: target, action: status === "refunded_preview" ? "refund" : "void", reason: paymentReason });
-    if (!next) return;
-    updatePayments((items) => items.map((item) => item.id === id ? next : item));
-    addEvent(status === "refunded_preview" ? "Refund simulated — no money returned" : "Payment void simulated — no posting reversed", paymentReason.trim());
+  const reviewPayment = (id: string, action: "verify" | "void" | "refund") => {
+    const result = reviewControlledFolioPayment({ ...paymentContext(), paymentId: id, action, reason: paymentReason });
+    if (!result.ok) { showPaymentError(result.reason); return; }
+    updatePayments((items) => items.map((item) => item.id === id ? result.payment : item));
+    addEvent("Local payment " + action + " — no external settlement", paymentReason.trim() + " · actor: " + activeEmployeeId);
     setPaymentReason("");
-    setMessageState(ar ? "تم تغيير حالة الدفعة في المعاينة مع الاحتفاظ بالسطر." : "Payment state updated in preview while retaining its row.", "success");
+    setMessageState(action === "verify" ? (ar ? "تم التحقق المستقل محليًا؛ لم يحدث تحقق بنكي." : "Payment marked verified in preview only; no bank verification occurred.") : (ar ? "تم تغيير حالة الدفعة في المعاينة مع الاحتفاظ بالسطر." : "Payment state updated in preview while retaining its row."), "success");
   };
 
   const postRoomNightPreview = () => {
@@ -253,10 +237,10 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
           {payerType !== "guest" && <Field label={payerType === "company" ? (ar ? "اسم الشركة / الجهة" : "Company / organization name") : (ar ? "اسم الشخص الدافع" : "Paying person's name")}><Input value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={ar ? "اسم الدافع" : "Payer name"} /></Field>}
           <Field label={ar ? "مرجع / رقم إيصال" : "Reference / receipt number"}><Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={ar ? "مطلوب للتحويل والمحفظة" : "Required for transfer / wallet"} /></Field>
           <div className="rounded-lg bg-muted/40 p-3 text-xs leading-5"><p className="font-medium">{ar ? "حالة السطر" : "Payment status"}</p><p className="mt-1 text-muted-foreground">{method === "cash" || method === "card_pos" ? (ar ? "مستلم في المعاينة فقط." : "Received in preview only.") : (ar ? "معلق ولا يخفض المستحق حتى التحقق." : "Pending; does not reduce balance due until verified.")}</p></div>
-          <Button className="w-full" onClick={addPaymentPreview} disabled={!canMutateFolio || !amount || totals.unallocatedPiasters <= 0 || currencyMismatch || !currencyMetadata}>{ar ? "إضافة الدفعة" : "Add payment"}</Button>
+          <Button className="w-full" onClick={addPaymentPreview} disabled={!canMutateFolio || !paymentActorActive || !amount || totals.unallocatedPiasters <= 0 || currencyMismatch || !currencyMetadata}>{ar ? "إضافة الدفعة" : "Add payment"}</Button>
           {message && <p role="status" className={"text-xs leading-5 " + (messageType === "error" ? "text-destructive" : "text-muted-foreground")}>{message}</p>}
         </div></div>
-        <div className="rounded-xl border bg-card"><div className="border-b p-4"><h2 className="text-sm font-semibold">{ar ? "سجل الدفعات" : "Payment ledger"}</h2></div><div className="divide-y">{folio.payments.map((payment) => { const Icon = methodIcon(payment.method); return <article key={payment.id} className="flex items-start gap-3 p-3"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{methodLabels[payment.method][locale]}</p><strong className="text-xs tabular-nums">{money(payment.amountPiasters)}</strong></div><p className="mt-1 truncate text-xs text-muted-foreground">{payment.payerName} · {payment.payerType}</p><div className="mt-1 flex flex-wrap gap-2 text-[10px] text-muted-foreground"><span>{paymentStatusLabel(payment.status)}</span>{payment.reference && <span>· {payment.reference}</span>}{payment.reason && <span>· {payment.reason}</span>}</div><div className="mt-2 flex flex-wrap gap-1">{payment.status === "pending_verification" && <Button size="sm" variant="outline" disabled={!canMutateFolio || !canVerifyTransfer(payment)} onClick={() => verifyPayment(payment.id)}>{ar ? "تأكيد التحقق (معاينة)" : "Mark verified (preview)"}</Button>}{payment.status === "pending_verification" && <Button size="sm" variant="ghost" disabled={!canMutateFolio || !paymentReason.trim()} onClick={() => reversePayment(payment.id, "voided_preview")}>{ar ? "إلغاء السطر" : "Void line"}</Button>}{(payment.status === "received_preview" || payment.status === "verified_preview") && <Button size="sm" variant="ghost" disabled={!canMutateFolio || !paymentReason.trim()} onClick={() => reversePayment(payment.id, "refunded_preview")}>{ar ? "استرداد تجريبي" : "Simulate refund"}</Button>}</div></div></article>; })}</div><div className="border-t p-3"><Field label={ar ? "سبب الإلغاء / الاسترداد" : "Void / refund reason"}><Input value={paymentReason} onChange={(e) => setPaymentReason(e.target.value)} placeholder={ar ? "سبب مطلوب" : "Reason required"} /></Field></div></div>
+        <div data-testid="folio-payment-ledger" className="rounded-xl border bg-card"><div className="border-b p-4"><h2 className="text-sm font-semibold">{ar ? "سجل الدفعات" : "Payment ledger"}</h2><p className="mt-1 text-xs text-muted-foreground">{ar ? "التحويلات تتطلب موظفًا آخر وصلاحية مراجعة ومرجع إثبات محلي. اختر الهوية من مهامي. لا يوجد تحقق بنكي فعلي." : "Transfers require a different staff actor, review permission and local evidence reference. Select the actor in My Work. No actual bank verification."}</p><p className="mt-1 text-xs">{ar ? "الموظف الحالي: " : "Current preview actor: "}{paymentActorActive ? activeEmployeeId : "—"}</p></div><div className="divide-y">{folio.payments.map((payment) => { const Icon = methodIcon(payment.method); return <article key={payment.id} className="flex items-start gap-3 p-3"><Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold">{methodLabels[payment.method][locale]}</p><strong className="text-xs tabular-nums">{money(payment.amountPiasters)}</strong></div><p className="mt-1 truncate text-xs text-muted-foreground">{payment.payerName} · {payment.payerType}</p><div className="mt-1 flex flex-wrap gap-2 text-[10px] text-muted-foreground"><span>{paymentStatusLabel(payment.status)}</span>{payment.reference && <span>· {payment.reference}</span>}{payment.reason && <span>· {payment.reason}</span>}{payment.recordedBy && <span>· {ar ? "المسجل" : "Recorded by"}: {payment.recordedBy}</span>}{payment.reviewedBy && <span>· {ar ? "المراجع" : "Reviewed by"}: {payment.reviewedBy}</span>}</div>{payment.audit?.length ? <details className="mt-2 text-xs"><summary>{ar ? "سجل المراجعة" : "Payment audit"}</summary>{payment.audit.map((event, index) => <p key={index} className="break-words text-muted-foreground">{event.at} · {event.actorId} · {event.action} {event.reason ?? ""}</p>)}</details> : null}<div className="mt-2 flex flex-wrap gap-1">{payment.status === "pending_verification" && <Button size="sm" variant="outline" disabled={!canReviewPayment || !paymentActorActive || currencyMismatch || !payment.recordedBy || payment.recordedBy === activeEmployeeId || !payment.reference?.trim() || !paymentReason.trim()} onClick={() => reviewPayment(payment.id, "verify")}>{ar ? "تأكيد التحقق (معاينة)" : "Mark verified (preview)"}</Button>}{payment.status === "pending_verification" && <Button size="sm" variant="ghost" disabled={!canMutateFolio || !paymentActorActive || currencyMismatch || (!canReviewPayment && payment.recordedBy !== activeEmployeeId) || !paymentReason.trim()} onClick={() => reviewPayment(payment.id, "void")}>{ar ? "إلغاء السطر" : "Void line"}</Button>}{(payment.status === "received_preview" || payment.status === "verified_preview") && <Button size="sm" variant="ghost" disabled={!canReviewPayment || !paymentActorActive || currencyMismatch || !paymentReason.trim()} onClick={() => reviewPayment(payment.id, "refund")}>{ar ? "استرداد تجريبي" : "Simulate refund"}</Button>}</div></div></article>; })}</div><div className="border-t p-3"><Field label={ar ? "مرجع إثبات المراجعة / سبب الإلغاء أو الاسترداد" : "Review evidence / void or refund reason"}><Input value={paymentReason} onChange={(e) => setPaymentReason(e.target.value)} placeholder={ar ? "سبب مطلوب" : "Reason required"} /></Field></div></div>
       </section>
     </div>
 

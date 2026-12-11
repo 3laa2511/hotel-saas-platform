@@ -12,6 +12,8 @@ export type FolioCharge = {
 export type FolioPayment = {
   id: string; method: PaymentMethod; amountPiasters: number; payerType: PayerType;
   payerName: string; status: PaymentStatus; reference?: string; reason?: string;
+  recordedBy?: string; recordedAt?: string; reviewedBy?: string; reviewedAt?: string; reviewEvidence?: string;
+  audit?: { action: "recorded" | "verify" | "void" | "refund"; actorId: string; at: string; reason?: string }[];
 };
 export type FolioEvent = { id: string; action: string; reason?: string; at: string; };
 export type FolioReceivableAllocation = { id: string; invoiceId: string; accountId: string; accountName: string; amountPiasters: number; actorId: string; at: string; };
