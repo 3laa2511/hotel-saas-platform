@@ -50,3 +50,5 @@ describe("F&B menu, order and kitchen workflow", () => {
     expect(buildFnbRoomServiceCharge({ order: served, folio: { ...folio, propertyId: "P2" }, actorId: "MANAGER", at: "2026-12-06T10:05:00.000Z", reason: "Guest confirmed room charge" })).toBe("folio_missing");
   });
 });
+
+it("snapshots a multi-item order and rejects duplicate selections or invalid prices",()=>{const other={...menuItem,id:"MENU-2",name:"Tea",priceMinor:2000};const input={...base,items:[menuItem,other],selections:[{menuItemId:menuItem.id,quantity:2},{menuItemId:other.id,quantity:3}]};expect(createFnbOrder(input)).toMatchObject({items:[{quantity:2,unitPriceMinor:12500},{quantity:3,unitPriceMinor:2000}]});expect(createFnbOrder({...input,selections:[input.selections[0]!,input.selections[0]!]})).toBe("invalid_order");expect(createFnbOrder({...base,items:[{...menuItem,priceMinor:-1}]})).toBe("invalid_price");});

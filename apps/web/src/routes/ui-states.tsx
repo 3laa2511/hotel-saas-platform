@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { pageHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
+import { GroupSalesWorkspace } from "@/components/modules/group-sales-workspace";
 import { FoodBeverageWorkspace } from "@/components/modules/food-beverage-workspace";
 import { ApprovalInboxPreview } from "@/components/modules/approval-inbox-preview";
 import { PlannedModuleBlueprintView } from "@/components/modules/planned-module-blueprint-view";
@@ -43,6 +44,7 @@ function UiStatesPage() {
   const copy = t.uiStates;
   if (moduleKey === "approvals") return <ApprovalInboxPreview />;
   if (moduleKey === "foodBeverage") return <FoodBeverageWorkspace />;
+  if (moduleKey === "groupBookings") return <GroupSalesWorkspace />;
   if (moduleKey) return <PlannedModuleBlueprintView moduleKey={moduleKey} />;
 
   return (

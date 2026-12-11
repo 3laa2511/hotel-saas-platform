@@ -35,6 +35,7 @@ import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-pre
 import { GuestDirectoryPreviewProvider } from "@/providers/guest-directory-preview-provider";
 import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
 import { StayOperationsPreviewProvider } from "@/providers/stay-operations-preview-provider";
+import { GroupSalesPreviewProvider } from "@/providers/group-sales-preview-provider";
 import { GroupDraftPreviewProvider } from "@/providers/group-draft-preview-provider";
 import { FoodBeveragePreviewProvider } from "@/providers/food-beverage-preview-provider";
 import { GroupExperiencePreviewProvider } from "@/providers/group-experience-preview-provider";
@@ -178,6 +179,7 @@ function RootComponent() {
               <PeopleAccessPreviewProvider>
               <StayOperationsPreviewProvider>
               <GroupDraftPreviewProvider>
+              <GroupSalesPreviewProvider>
               <GroupExperiencePreviewProvider>
               <FoodBeveragePreviewProvider>
               <FolioPreviewProvider>
@@ -208,6 +210,7 @@ function RootComponent() {
               </FolioPreviewProvider>
               </FoodBeveragePreviewProvider>
               </GroupExperiencePreviewProvider>
+              </GroupSalesPreviewProvider>
               </GroupDraftPreviewProvider>
               </StayOperationsPreviewProvider>
               </PeopleAccessPreviewProvider>
