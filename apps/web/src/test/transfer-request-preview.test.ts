@@ -1,10 +1,21 @@
 import {describe,it,expect} from "vitest";
 import {createStayOperationsFixture} from "@/fixtures/stay-operations";
-import {requestTransfer,reviewTransfer} from "@/services/transfer-request-preview";
+import {requestTransfer,reviewTransfer,rescheduleTransfer} from "@/services/transfer-request-preview";
 const stay={...createStayOperationsFixture().reservations[0]!,status:"confirmed" as const,guestCount:2};
 const ctx={propertyId:"P1",actor:"A",activeStaffIds:["A","B"],allowed:true,at:"2026-12-11T10:00:00Z",reservations:[stay]};
 const draft={id:"T1",reservationId:stay.id,direction:"pickup" as const,date:"2026-12-12",time:"10:00",origin:"Airport",destination:"Hotel",passengers:2,luggage:1,travelRef:""};
 describe("transfer request preview",()=>{
+ it("reopens review after a schedule change and prevents self review",()=>{
+ const rows=requestTransfer([],ctx,draft)!;
+ const reviewed=reviewTransfer(rows,{...ctx,actor:"B"},"T1","reviewed","Review")!;
+ const changed=rescheduleTransfer(reviewed,{...ctx,actor:"B"},"T1","2026-12-13","11:00","Changed flight")!;
+ expect(changed[0]?.status).toBe("requested");
+ expect(changed[0]?.events).toHaveLength(3);
+ expect(reviewTransfer(changed,{...ctx,actor:"B"},"T1","reviewed","Review")).toBeNull();
+ expect(reviewTransfer(changed,ctx,"T1","reviewed","Review")?.[0]?.status).toBe("reviewed");
+ expect(rescheduleTransfer(changed,ctx,"T1","2026-12-13","11:00","No change")).toBeNull();
+ });
+
  it("records request without dispatch and rejects duplicates",()=>{
  const rows=requestTransfer([],ctx,draft)!;
  expect(rows[0]?.status).toBe("requested");

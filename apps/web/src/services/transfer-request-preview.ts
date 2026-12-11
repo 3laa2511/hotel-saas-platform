@@ -14,6 +14,14 @@ export function requestTransfer(rows:readonly TransferRequest[],c:Context,d:Draf
 }
 export function reviewTransfer(rows:readonly TransferRequest[],c:Context,id:string,status:"reviewed"|"cancelled",reason:string):TransferRequest[]|null {
  const row=rows.find(x=>x.id===id&&x.propertyId===c.propertyId);
- if(!authorized(c)||!row||row.status==="cancelled"||!reason.trim()||reason.length>500||!["reviewed","cancelled"].includes(status)||status==="reviewed"&&(row.status!=="requested"||row.events[0]?.actor===c.actor||!c.reservations.some(s=>s.id===row.reservationId&&["confirmed","checkedIn"].includes(s.status))))return null;
+ if(!authorized(c)||!row||row.status==="cancelled"||!reason.trim()||reason.length>500||!["reviewed","cancelled"].includes(status)||status==="reviewed"&&(row.status!=="requested"||[...row.events].reverse().find(e=>e.action==="requested"||e.action==="rescheduled")?.actor===c.actor||!c.reservations.some(s=>s.id===row.reservationId&&["confirmed","checkedIn"].includes(s.status))))return null;
  return rows.map(x=>x===row?{...x,status,events:[...x.events,{actor:c.actor,at:c.at,action:status,reason:reason.trim()}]}:x);
+}
+
+export function rescheduleTransfer(rows:readonly TransferRequest[],c:Context,id:string,date:string,time:string,reason:string):TransferRequest[]|null {
+ const row=rows.find(x=>x.id===id&&x.propertyId===c.propertyId);
+ if(!authorized(c)||!row||row.status==="cancelled"||!reason.trim()||reason.length>500||(date===row.date&&time===row.time))return null;
+ const validated=requestTransfer(rows.filter(x=>x!==row),c,{...row,date,time});
+ if(!validated)return null;
+ return rows.map(x=>x===row?{...x,date,time,status:"requested",events:[...x.events,{actor:c.actor,at:c.at,action:"rescheduled",reason:reason.trim()}]}:x);
 }
