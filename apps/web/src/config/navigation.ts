@@ -99,7 +99,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "revenueManagement", to: "/revenue-management", icon: BadgePercent, group: "finance", workspaces: ["company", "property"], status: "partial" },
   { key: "groupBookings", catalogue: true, icon: Hotel, group: "operations", workspaces: ["company", "property"], status: "partial" },
   { key: "guestPortal", catalogue: true, icon: KeyRound, group: "guest", workspaces: ["guest"], status: "partial" },
-  { key: "guestMessaging", catalogue: true, icon: Headset, group: "guest", workspaces: ["guest", "property"], status: "planned" },
+  { key: "guestMessaging", catalogue: true, icon: Headset, group: "guest", workspaces: ["guest", "property"], status: "partial" },
   { key: "loyalty", catalogue: true, icon: BadgePercent, group: "guest", workspaces: ["guest", "company", "property"], status: "partial" },
   { key: "ownerReports", catalogue: true, icon: FileText, group: "finance", workspaces: ["owner"], status: "partial" },
   { key: "auditCompliance", catalogue: true, icon: ShieldCheck, group: "governance", workspaces: ["platform", "company"], status: "planned" },
@@ -110,7 +110,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "sustainability", catalogue: true, icon: Activity, group: "governance", workspaces: ["company", "property"], status: "planned" },
   { key: "vendorManagement", catalogue: true, icon: Handshake, group: "supplyChain", workspaces: ["company", "property"], status: "planned" },
   { key: "directBooking", catalogue: true, icon: Hotel, group: "guest", workspaces: ["company", "property"], status: "partial" },
-  { key: "contactCenter", catalogue: true, icon: Headset, group: "guest", workspaces: ["company", "property"], status: "planned" },
+  { key: "contactCenter", catalogue: true, icon: Headset, group: "guest", workspaces: ["company", "property"], status: "partial" },
   { key: "privacy", catalogue: true, icon: ShieldCheck, group: "governance", workspaces: ["platform", "company", "guest"], status: "planned" },
   { key: "documents", catalogue: true, icon: FileCheck2, group: "company", workspaces: ["company", "property", "employee", "owner"], status: "planned" },
 ];
