@@ -1,3 +1,4 @@
+import {PortfolioFinancePanel} from "@/components/property/portfolio-finance-panel";
 import {FinancialReportPanel} from "@/components/property/financial-report-panel";
 import {CostCenterPanel} from "@/components/property/cost-center-panel";
 import {BudgetPanel} from "@/components/property/budget-panel";
@@ -116,7 +117,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
   const updatePayments = (fn: (items: FolioPayment[]) => FolioPayment[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, payments: fn(item.payments) } : item));
   const updateCharges = (fn: (items: FolioCharge[]) => FolioCharge[]) => setFolios((items) => items.map((item) => item.id === folio.id ? { ...item, charges: fn(item.charges) } : item));
   if (!canAccess("folios") || !canViewPropertyFolio) return <div className="panel"><PermissionDenied /></div>;
-  if (!folios.length) return <main className="space-y-4"><PageHeader crumb={ar ? "المالية" : "Finance"} title={ar ? "ملفات النزلاء والتحصيل" : "Guest folios & cashiering"} subtitle={property?.name[locale] ?? propertyId}/><div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد ملفات تجريبية لهذا الفندق. لن يتم عرض ملفات فندق آخر." : "No sample folios exist for this property. Folios from another property are not shown."}</div></main>;
+  if (!folios.length) return <main className="space-y-4"><PageHeader crumb={ar ? "المالية" : "Finance"} title={ar ? "ملفات النزلاء والتحصيل" : "Guest folios & cashiering"} subtitle={property?.name[locale] ?? propertyId}/><div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{ar ? "لا توجد ملفات تجريبية لهذا الفندق. لن يتم عرض ملفات فندق آخر." : "No sample folios exist for this property. Folios from another property are not shown."}</div><PortfolioFinancePanel key={propertyId+":"+property?.currency}/></main>;
 
   const setMessageState = (value: string, type: "error" | "success") => { setMessage(value); setMessageType(type); };
   const paymentContext = () => ({ propertyId, currency: property?.currency ?? "", role: previewRole, actorId: activeEmployeeId, staff, at: new Date().toISOString(), folio });
@@ -305,6 +306,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     <BudgetPanel key={propertyId+":"+property?.currency}/>
     <CostCenterPanel key={propertyId+":"+property?.currency}/>
     <FinancialReportPanel key={propertyId+":"+property?.currency}/>
+    <PortfolioFinancePanel key={propertyId+":"+property?.currency}/>
     <div id="receivables-section" className="min-w-0 scroll-mt-20"><AccountsReceivablePanel key={propertyId} propertyId={propertyId} currency={property?.currency ?? folio.currency} folios={folios} setFolios={setFolios} locale={locale} actorId={activeEmployeeId ?? ""} canMutate={canMutateFolio} /></div>
   </div>;
 }
