@@ -1,3 +1,4 @@
+import {CostCenterPanel} from "@/components/property/cost-center-panel";
 import {BudgetPanel} from "@/components/property/budget-panel";
 import {PayableGlPanel} from "@/components/property/payable-gl-panel";
 import {CollectionGlPanel} from "@/components/property/collection-gl-panel";
@@ -301,6 +302,7 @@ export function FolioCashieringPage({ initialFolioId }: { initialFolioId: string
     <CollectionGlPanel key={propertyId+":"+property?.currency}/>
     <PayableGlPanel key={propertyId+":"+property?.currency}/>
     <BudgetPanel key={propertyId+":"+property?.currency}/>
+    <CostCenterPanel key={propertyId+":"+property?.currency}/>
     <div id="receivables-section" className="min-w-0 scroll-mt-20"><AccountsReceivablePanel key={propertyId} propertyId={propertyId} currency={property?.currency ?? folio.currency} folios={folios} setFolios={setFolios} locale={locale} actorId={activeEmployeeId ?? ""} canMutate={canMutateFolio} /></div>
   </div>;
 }
