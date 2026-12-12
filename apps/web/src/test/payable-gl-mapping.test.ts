@@ -1,0 +1,46 @@
+import {it,expect} from "vitest";
+import {createPayableMapping,approvePayableMapping,payableSources,payableReference,generatePayableDraft,payableDraftStillValid,type PayableKind} from "@/services/payable-gl-mapping";
+import type {ChartAccountPreview,JournalEntry} from "@/services/accounting-ledger";
+import type {FinanceContext,LocalPeriod} from "@/services/local-finance-ledger";
+import {createProcurementPreview,type ProcurementState} from "@/services/procurement-preview";
+const staff=["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
+const at="2026-12-11T10:00:00Z",date="2026-12-11";
+const c:FinanceContext={propertyId:"P",currency:"SAR",role:"propertyManager",actorId:"A",staff,at};
+const accounts:ChartAccountPreview[]=["AP","EXP","BANK"].map(id=>({id,code:id,name:id,type:id==="AP"?"liability":id==="EXP"?"expense":"asset",scope:"property",propertyId:"P",activeFrom:"2026-01-01",status:"active",postingAllowed:true}));
+const periods:LocalPeriod[]=[{propertyId:"P",currency:"SAR",month:"2026-12",status:"open",events:[]}];
+const seed=createProcurementPreview("P");
+const procurement:ProcurementState={...seed,requisitions:[{...seed.requisitions[0]!,supplierId:"SUP-001",status:"received"}],orders:[{id:"PO",requisitionId:seed.requisitions[0]!.id,supplierId:"SUP-001",orderedQuantity:10,receivedQuantity:10,unitCostMinor:100,currency:"SAR",status:"received"}],invoices:[{id:"I",orderId:"PO",supplierReference:"REF",invoicedQuantity:10,invoicedTotalMinor:1000,status:"partially_paid",recordedBy:"A",recordedAt:at,approvedBy:"B",approvedAt:at}],payments:[{id:"PAY",invoiceId:"I",amountMinor:400,method:"bank_transfer",reference:"PAYREF",status:"confirmed",createdBy:"A",createdAt:at,confirmedBy:"B",confirmedAt:at}],creditNotes:[{id:"CR",invoiceId:"I",reference:"CRREF",amountMinor:200,reason:"Sample",status:"approved",createdBy:"A",createdAt:at,approvedBy:"B",approvedAt:at}]};
+const input={accounts,procurement,payableMappings:[],periods,entries:[]};
+const mapping=(kind:PayableKind,debitAccountId:string,creditAccountId:string)=>{const m=createPayableMapping(c,input,{id:kind,kind,supplierId:"SUP-001",debitAccountId,creditAccountId,effectiveFrom:date,reason:"Sample policy"})!;expect(m).not.toBeNull();expect(approvePayableMapping(c,{...input,payableMappings:[m]},m.id,"Self")).toBeNull();return approvePayableMapping({...c,actorId:"B"},{...input,payableMappings:[m]},m.id,"Review")!;};
+const posted=(e:JournalEntry):JournalEntry=>({...e,status:"posted",postedBy:"B",postedAt:at});
+const inv=payableReference("invoice","I","I"),pay=payableReference("payment","I","PAY"),cr=payableReference("credit","I","CR");
+it("recognizes only independently approved scoped invoices and excludes pending payments",()=>{
+ expect(payableSources("P","SAR",procurement).map(x=>x.kind)).toEqual(["invoice","payment","credit"]);
+ expect(payableSources("Q","SAR",procurement)).toEqual([]);
+ expect(payableSources("P","EGP",procurement)).toEqual([]);
+ expect(payableSources("P","SAR",{...procurement,payments:procurement.payments.map(p=>({...p,status:"pending_confirmation"}))}).map(x=>x.kind)).toEqual(["invoice","credit"]);
+ expect(payableSources("P","SAR",{...procurement,invoices:procurement.invoices.map(i=>({...i,approvedBy:"A"}))})).toEqual([]);
+});
+it("uses a posted invoice to produce balanced payment and credit drafts without duplicate sources",()=>{
+ const src={...input,payableMappings:[mapping("invoice","EXP","AP"),mapping("bank_transfer","AP","BANK")]};
+ expect(generatePayableDraft(c,src,pay,date,"J2")).toBeNull();
+ const invoice=generatePayableDraft(c,src,inv,date,"J1")!;
+ expect(invoice.lines.map(l=>[l.accountId,l.debitPiasters,l.creditPiasters])).toEqual([["EXP",1000,0],["AP",0,1000]]);
+ expect(generatePayableDraft(c,{...src,entries:[invoice]},pay,date,"J2")).toBeNull();
+ const next={...src,entries:[posted(invoice)]};
+ const payment=generatePayableDraft(c,next,pay,date,"J2")!;
+ expect(payment.lines.map(l=>l.accountId)).toEqual(["AP","BANK"]);
+ const credit=generatePayableDraft(c,{...next,entries:[posted(invoice),payment]},cr,date,"J3")!;
+ expect(credit.lines.map(l=>l.accountId)).toEqual(["AP","EXP"]);
+ expect(generatePayableDraft(c,{...next,entries:[posted(invoice),payment]},pay,date,"DUP")).toBeNull();
+ expect(payableDraftStillValid({...c,actorId:"B"},{...next,entries:[posted(invoice),payment]},payment)).toBe(true);
+ expect(payableDraftStillValid({...c,actorId:"B"},{...next,entries:[posted(invoice),payment],procurement:{...procurement,payments:[]}},payment)).toBe(false);
+ expect(generatePayableDraft(c,{...next,periods:[]},pay,date,"J2")).toBeNull();
+});
+it("does not release recognized payable capacity just because a source record disappeared",()=>{
+ const src={...input,payableMappings:[mapping("invoice","EXP","AP"),mapping("bank_transfer","AP","BANK")]};
+ const invoice=posted(generatePayableDraft(c,src,inv,date,"J1")!);
+ const payment=generatePayableDraft(c,{...src,entries:[invoice]},pay,date,"J2")!;
+ const changed={...procurement,creditNotes:[],payments:[{...procurement.payments[0]!,id:"NEW",amountMinor:700}]};
+ expect(generatePayableDraft(c,{...src,procurement:changed,entries:[invoice,payment]},payableReference("payment","I","NEW"),date,"J3")).toBeNull();
+});
