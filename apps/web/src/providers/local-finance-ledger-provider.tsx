@@ -1,3 +1,4 @@
+import type {BudgetVersion} from "@/services/budget-preview";
 import type {PayableMapping} from "@/services/payable-gl-mapping";
 import type {CollectionMapping} from "@/services/collection-gl-mapping";
 import type {RevenueMapping} from "@/services/revenue-gl-mapping";
@@ -15,7 +16,8 @@ function useFinanceState() {
  const [revenueMappings,setRevenueMappings]=useState<RevenueMapping[]>([]);
  const [collectionMappings,setCollectionMappings]=useState<CollectionMapping[]>([]);
  const [payableMappings,setPayableMappings]=useState<PayableMapping[]>([]);
- return { accounts,setAccounts,entries,setEntries,periods,setPeriods,mappings,setMappings,revenueMappings,setRevenueMappings,collectionMappings,setCollectionMappings,payableMappings,setPayableMappings };
+ const [budgets,setBudgets]=useState<BudgetVersion[]>([]);
+ return { accounts,setAccounts,entries,setEntries,periods,setPeriods,mappings,setMappings,revenueMappings,setRevenueMappings,collectionMappings,setCollectionMappings,payableMappings,setPayableMappings,budgets,setBudgets };
 }
 const Context = createContext<ReturnType<typeof useFinanceState> | null>(null);
 function Scope({children}:{children:ReactNode}) {
