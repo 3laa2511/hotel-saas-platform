@@ -2,7 +2,7 @@ import {buildFinancialReport} from "@/services/financial-report-preview";
 import {getCurrencyMetadata} from "@/services/money";
 
 type ReportInput=Parameters<typeof buildFinancialReport>[0];
-export type PortfolioProperty={id:string;currency:string};
+export type PortfolioProperty={id:string;currency?:string | undefined};
 export type FinancialSnapshot={
  propertyId:string;currency:string;month:string;capturedAt:string;postedCount:number;
  revenue:number;expense:number;profit:number;assets:number;liabilities:number;equityIncludingResult:number;
@@ -28,11 +28,11 @@ function validSnapshot(s:FinancialSnapshot){
 }
 /** Portfolio aggregation only: no FX translation, intercompany eliminations or verified opening balances. */
 export function consolidateFinancialSnapshots(input:{properties:readonly PortfolioProperty[];snapshots:readonly FinancialSnapshot[];month:string}){
- if(!validMonth(input.month)||new Set(input.properties.map(p=>p.id)).size!==input.properties.length||input.properties.some(p=>!p.id.trim()||!getCurrencyMetadata(p.currency)))return null;
- const relevant=input.snapshots.filter(s=>s.month===input.month&&input.properties.some(p=>p.id===s.propertyId&&p.currency===s.currency));
+ if(!validMonth(input.month)||new Set(input.properties.map(p=>p.id)).size!==input.properties.length||input.properties.some(p=>!p.id.trim()))return null;
+ const relevant=input.snapshots.filter(s=>s.month===input.month&&input.properties.some(p=>p.id===s.propertyId&&p.currency===s.currency&&!!getCurrencyMetadata(s.currency)));
  if(new Set(relevant.map(key)).size!==relevant.length||relevant.some(s=>!validSnapshot(s)))return null;
- const properties=input.properties.map(p=>({propertyId:p.id,currency:p.currency,snapshot:relevant.find(s=>s.propertyId===p.id&&s.currency===p.currency)??null}));
- const groups=[...new Set(properties.map(p=>p.currency))].sort().map(currency=>{
+ const properties=input.properties.map(p=>({propertyId:p.id,currency:p.currency&&getCurrencyMetadata(p.currency)?p.currency:null,snapshot:relevant.find(s=>s.propertyId===p.id&&s.currency===p.currency)??null}));
+ const groups=[...new Set(properties.flatMap(p=>p.currency?[p.currency]:[]))].sort().map(currency=>{
   const members=properties.filter(p=>p.currency===currency),included=members.flatMap(p=>p.snapshot?[p.snapshot]:[]);
   const amounts={postedCount:0,revenue:0,expense:0,profit:0,assets:0,liabilities:0,equityIncludingResult:0};
   for(const row of included)for(const k of Object.keys(amounts) as (keyof typeof amounts)[]){amounts[k]+=row[k];if(!safe(amounts[k]))return null;}
