@@ -1,0 +1,41 @@
+import {it,expect} from "vitest";
+import {costCenterReport,proposeCostAllocation,reviewCostAllocation} from "@/services/cost-center-preview";
+import {buildJournalEntryDraft,type JournalEntry,type ChartAccountPreview} from "@/services/accounting-ledger";
+import type {FinanceContext,LocalPeriod} from "@/services/local-finance-ledger";
+const staff=["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
+const c:FinanceContext={propertyId:"P",currency:"SAR",role:"propertyManager",actorId:"A",staff,at:"2026-12-12T10:00:00Z"};
+const reviewer={...c,actorId:"B"};
+const accounts:ChartAccountPreview[]=[{id:"EXP",type:"expense"},{id:"BANK",type:"asset"}].map(a=>({id:a.id,type:a.type as ChartAccountPreview["type"],code:a.id,name:a.id,scope:"property",propertyId:"P",activeFrom:"2026-01-01",status:"active",postingAllowed:true}));
+const draft=buildJournalEntryDraft({...c,id:"J",entryDate:"2026-12-12",description:"Sample",sourceReference:"sample:1",createdBy:"A",createdAt:c.at,periodOpen:true,lines:[{id:"1",accountId:"EXP",memo:"",debitPiasters:800,creditPiasters:0},{id:"2",accountId:"BANK",memo:"",debitPiasters:0,creditPiasters:800}]}) as JournalEntry;
+const posted:JournalEntry={...draft,status:"posted",postedBy:"B",postedAt:c.at};
+const periods:LocalPeriod[]=[{propertyId:"P",currency:"SAR",month:"2026-12",status:"open",events:[]}];
+const input={propertyId:"P",currency:"SAR",month:"2026-12",accounts,entries:[posted],periods,allocations:[]};
+const proposal={month:input.month,entryId:"J",lineId:"1",departmentId:"PILOT-HK" as const,reason:"Housekeeping supply"};
+const review={entryId:"J",lineId:"1",action:"approve" as const,reason:"Verified"};
+it("requires an open period, expense line, valid scope and independent review",()=>{
+ expect(proposeCostAllocation(c,{...input,periods:[]},proposal)).toBeNull();
+ expect(proposeCostAllocation(c,input,{...proposal,lineId:"2"})).toBeNull();
+ expect(proposeCostAllocation({...c,propertyId:"X"},input,proposal)).toBeNull();
+ expect(proposeCostAllocation(c,{...input,entries:[draft]},proposal)).toBeNull();
+ const allocations=proposeCostAllocation(c,input,proposal)!;
+ expect(proposeCostAllocation(c,{...input,allocations},proposal)).toBeNull();
+ expect(reviewCostAllocation(c,{...input,allocations},review)).toBeNull();
+ expect(reviewCostAllocation(reviewer,{...input,allocations,entries:[]},review)).toBeNull();
+ expect(reviewCostAllocation(reviewer,{...input,allocations},review)?.[0]?.status).toBe("approved");
+});
+it("reconciles approved department costs with unallocated posted expense totals",()=>{
+ const pending=proposeCostAllocation(c,input,proposal)!;
+ expect(costCenterReport({...input,allocations:pending})).toMatchObject({total:800,allocated:0,unallocated:800});
+ const allocations=reviewCostAllocation(reviewer,{...input,allocations:pending},review)!;
+ const report=costCenterReport({...input,allocations,entries:[posted,{...posted,id:"X",propertyId:"X"},{...posted,id:"C",currency:"EGP"},{...draft,id:"D"}]});
+ expect(report).toMatchObject({total:800,allocated:800,unallocated:0});
+ expect(report?.rows.find(r=>r.departmentId==="PILOT-HK")).toMatchObject({amountMinor:800,lineCount:1});
+ expect(costCenterReport({...input,allocations:[...allocations,...allocations]})).toBeNull();
+ expect(costCenterReport({...input,allocations:allocations.map(a=>({...a,amountMinor:1}))})).toBeNull();
+});
+it("keeps rejected allocations out of totals and allows a fresh proposal",()=>{
+ const pending=proposeCostAllocation(c,input,proposal)!;
+ const allocations=reviewCostAllocation(reviewer,{...input,allocations:pending},{...review,action:"reject"})!;
+ expect(costCenterReport({...input,allocations})).toMatchObject({allocated:0,unallocated:800});
+ expect(proposeCostAllocation(c,{...input,allocations},proposal)?.map(a=>a.status)).toEqual(["rejected","pending"]);
+});
