@@ -29,7 +29,7 @@ function Scope({children,snapshots,setSnapshots}:{children:ReactNode;snapshots:F
  const {propertyId,property,previewRole,workspace,scope,canAccess}=useWorkspace();
  const authorized=canConsolidatePreview(previewRole,workspace,scope)&&canAccess("folios");
  const capture=(month:string)=>{
-  if(!authorized||!property||property.id!==propertyId)return false;
+  if(!authorized||!property?.currency||property.id!==propertyId)return false;
   const next=captureFinancialSnapshot({propertyId,currency:property.currency,month,accounts:value.accounts,entries:value.entries,budgets:value.budgets,allocations:value.costAllocations,cashAccountIds:[]},new Date().toISOString());
   if(!next)return false;
   setSnapshots(old=>replaceFinancialSnapshot(old,next));return true;
