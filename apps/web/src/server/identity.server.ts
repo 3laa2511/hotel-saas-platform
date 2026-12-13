@@ -111,3 +111,84 @@ export async function handleLogoutRequest(request: Request, config: Config = con
     return jsonResponse({error:"identity_unavailable"},503);
   }
 }
+
+const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const refreshToken = z.string().min(1).max(4096).regex(/^[A-Za-z0-9_-]+$/);
+const passwordInput = z.strictObject({email:z.string().trim().email().max(254),password:z.string().min(1).max(1024)});
+const refreshInput = z.strictObject({refreshToken});
+const tokenResult = z.object({
+  access_token:z.string().max(8192).regex(tokenPattern),
+  refresh_token:refreshToken,
+  token_type:z.string().refine(value=>value.toLowerCase()==="bearer"),
+  expires_in:z.number().int().positive().max(86400),
+  user:userSchema,
+});
+type GrantKind = "password" | "refresh_token";
+
+async function boundedJson(request: Request): Promise<unknown> {
+  if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") throw new BoundaryError(415,"json_required");
+  const origin=request.headers.get("origin");
+  if (origin!==null && origin!==new URL(request.url).origin) throw new BoundaryError(403,"origin_forbidden");
+  const length=request.headers.get("content-length");
+  if (length!==null && (!/^\d+$/.test(length) || Number(length)>16384)) throw new BoundaryError(413,"request_too_large");
+  if (!request.body) throw new BoundaryError(400,"invalid_request");
+  const reader=request.body.getReader();
+  const decoder=new TextDecoder("utf-8",{fatal:true});
+  let size=0, raw="";
+  try {
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>16384){await reader.cancel();throw new BoundaryError(413,"request_too_large");}
+      raw+=decoder.decode(value,{stream:true});
+    }
+    raw+=decoder.decode();
+    return JSON.parse(raw);
+  } catch(error) {
+    if(error instanceof BoundaryError)throw error;
+    throw new BoundaryError(400,"invalid_request");
+  } finally { reader.releaseLock(); }
+}
+
+/** Token exchange for trusted first-party clients only. Disabled until staging and abuse controls are configured. */
+export async function handleTokenExchange(request: Request, grant: GrantKind, config: Config = configFromEnv(), fetcher: Fetcher = fetch, enabled = process.env["HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED"] === "true"): Promise<Response> {
+  try {
+    if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+    if(!enabled)throw new BoundaryError(503,"identity_unavailable");
+    const input=await boundedJson(request);
+    let body:Record<string,string>;
+    if(grant==="password"){
+      const result=passwordInput.safeParse(input);
+      if(!result.success)throw new BoundaryError(400,"invalid_request");
+      body={email:result.data.email,password:result.data.password};
+    }else{
+      const result=refreshInput.safeParse(input);
+      if(!result.success)throw new BoundaryError(400,"invalid_request");
+      body={refresh_token:result.data.refreshToken};
+    }
+    const origin=validConfig(config);
+    // Auth manages password hashing, token issuance and rotation; no local credential storage.
+    // Do not retry an ambiguous refresh request automatically.
+    const response=await fetcher(origin+"/auth/v1/token?grant_type="+grant,{
+      method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},
+      body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000),
+    });
+    if([400,401,403,422].includes(response.status))throw new BoundaryError(401,"authentication_required");
+    if(response.status===429)throw new BoundaryError(429,"try_again_later");
+    if(!response.ok)throw new BoundaryError(503,"identity_unavailable");
+    const issued=tokenResult.safeParse(await response.json());
+    if(!issued.success)throw new BoundaryError(503,"identity_unavailable");
+    const pair=issued.data;
+    const verified=userSchema.safeParse(await providerRequest(config,pair.access_token,"/auth/v1/user",fetcher));
+    if(!verified.success || verified.data.id!==pair.user.id)throw new BoundaryError(401,"authentication_required");
+    const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+    if(session===false)throw new BoundaryError(401,"authentication_required");
+    if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+    // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
+    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
+  }catch(error){
+    if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+    return jsonResponse({error:"identity_unavailable"},503);
+  }
+}
