@@ -9,8 +9,10 @@ const tokenSchema=z.object({accessToken:z.string().min(1).max(8192)});
 const feedSchema=z.object({offers:z.array(z.object({offer_id:uuid,title:z.string(),description:z.string(),discount_bps:z.number().int(),published_at:z.string(),ends_at:z.string(),is_read:z.boolean()})).max(100)});
 type Offer=z.infer<typeof feedSchema>["offers"][number];
 
-async function offerAction(scope:Scope,token:string,action:Record<string,string|boolean>,signal?:AbortSignal){
-  return fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,...action}),cache:"no-store",signal});
+type OfferMutation = {action:"subscribe";enabled:boolean} | {action:"read";offerId:string};
+type OfferAction = OfferMutation | {action:"feed"};
+async function offerAction(scope:Scope,token:string,action:OfferAction,signal?:AbortSignal){
+  return fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,...action}),cache:"no-store",...(signal?{signal}:{})});
 }
 
 // Only a real hotel UUID scope may use this inbox. The local booking catalogue remains a preview.
@@ -72,7 +74,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       setOffers([]);setLoaded(false);
     }catch{setNotice("error");}finally{setBusy(false);}
   }
-  async function mutate(action:Record<string,string|boolean>){
+  async function mutate(action:OfferMutation){
     if(!token||busy)return;
     setBusy(true);setNotice("none");
     try{
