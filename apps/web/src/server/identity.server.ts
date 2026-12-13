@@ -37,7 +37,7 @@ function readBearer(request: Request) {
   if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
   return match[1];
 }
-async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string | boolean>): Promise<unknown> {
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string | boolean | number>, domain = false): Promise<unknown> {
   const origin = validConfig(config);
   let result: Response;
   try {
@@ -48,6 +48,8 @@ async function providerRequest(config: Config, token: string, path: string, fetc
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
     });
   } catch { throw new BoundaryError(503,"identity_unavailable"); }
+  if (domain && result.status === 403) throw new BoundaryError(403,"scope_forbidden");
+  if (domain && [400,409,422].includes(result.status)) throw new BoundaryError(409,"booking_action_unavailable");
   if (result.status === 401 || result.status === 403) throw new BoundaryError(401,"authentication_required");
   if (!result.ok) throw new BoundaryError(503,"identity_unavailable");
   try { return await result.json(); } catch { throw new BoundaryError(503,"identity_unavailable"); }
@@ -234,4 +236,70 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);
   }
+}
+
+const dateString=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const moneyMinor=z.number().int().min(0).max(28000000000);
+const eventKind=z.enum(["created","confirmed","cancelled","expired","room_changed","dates_changed","date_request_submitted","date_request_approved","date_request_rejected","date_request_withdrawn"]);
+const eventSchema=z.object({event_key:z.string().min(1).max(100),reservation_id:uuid,kind:eventKind,event_at:z.string().datetime({offset:true}),arrival:dateString.nullable(),departure:dateString.nullable(),currency:z.string().length(3).nullable(),total_minor:moneyMinor.nullable(),is_read:z.boolean()});
+const bookingSchema=z.object({reservation_id:uuid,allocation_id:uuid,status:z.enum(["hold","confirmed","cancelled","expired"]),arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor});
+const dateInputs={reservationId:uuid,allocationId:uuid,arrival:dateString,departure:dateString,dropOffer:z.boolean()};
+const customerBookingAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("bookings")}),
+ z.strictObject({...offerScope,action:z.literal("events")}),
+ z.strictObject({...offerScope,action:z.literal("readEvent"),eventKey:z.string().min(1).max(100)}),
+ z.strictObject({...offerScope,action:z.literal("claim"),reservationId:uuid,secret:z.string().regex(/^[0-9a-f]{64}$/)}),
+ z.strictObject({...offerScope,...dateInputs,action:z.literal("quote")}),
+ z.strictObject({...offerScope,...dateInputs,action:z.literal("request"),expectedTotal:moneyMinor,requestId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("withdraw"),requestId:uuid}),
+]);
+const quoteSchema=z.object({currency:z.string().length(3),nights:z.number().int().min(1).max(14),nightlyMinor:moneyMinor,subtotalMinor:moneyMinor,discountMinor:moneyMinor,taxMinor:moneyMinor,totalMinor:moneyMinor,previousTotalMinor:moneyMinor,ratePlanId:uuid,offerId:uuid.nullable(),allocationId:uuid});
+export async function handleCustomerBookingRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=customerBookingAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data;
+  const scope={c:d.companyId,p:d.propertyId};
+  let rpc:string;
+  let args:Record<string,string|boolean|number>=scope;
+  switch(d.action){
+   case "bookings":rpc="hotel_customer_bookings";break;
+   case "events":rpc="hotel_customer_booking_feed";break;
+   case "readEvent":rpc="hotel_mark_booking_event_read";args={...scope,event:d.eventKey};break;
+   case "claim":rpc="hotel_claim_booking";args={...scope,res:d.reservationId,secret:d.secret};break;
+   case "withdraw":rpc="hotel_withdraw_customer_dates";args={...scope,req:d.requestId};break;
+   case "quote":
+   case "request":
+    rpc=d.action==="quote"?"hotel_customer_date_quote":"hotel_request_customer_dates";
+    args={...scope,res:d.reservationId,expected_allocation:d.allocationId,a:d.arrival,b:d.departure,drop_offer:d.dropOffer,...(d.action==="request"?{expected_total:d.expectedTotal,req:d.requestId}:{})};break;
+  }
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="bookings"||d.action==="events"){
+   const result=d.action==="bookings"?z.array(bookingSchema).max(100).safeParse(raw):z.array(eventSchema).max(100).safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
+  if(d.action==="quote"){
+   const result=quoteSchema.safeParse(raw);
+   if(!result.success||result.data.allocationId!==d.allocationId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({quote:result.data});
+  }
+  if(d.action==="request"){
+   if(raw!==d.requestId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({requestId:raw});
+  }
+  if(raw===false)throw new BoundaryError(409,"booking_action_unavailable");
+  if(raw!==true)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({ok:true});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
 }
