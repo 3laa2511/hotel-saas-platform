@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { handleIdentityRequest } from "@/server/identity.server";
+import { handleIdentityRequest, handleLogoutRequest } from "@/server/identity.server";
 
 const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"};
 const token="abc.def.ghi";
@@ -84,5 +84,28 @@ describe("session liveness gate",()=>{
       expect(response.status).toBe(503);
       expect(fetcher).toHaveBeenCalledTimes(2);
     }
+  });
+});
+
+describe("current-session logout",()=>{
+  const logout=(authorization="Bearer "+token)=>new Request("https://hotel.example/api/auth/logout?scope=global&userId="+companyId,{method:"POST",headers:{authorization}});
+  it("uses the authenticated bearer and fixed local scope even with injected parameters",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null,{status:204}));
+    const response=await handleLogoutRequest(logout(),config,fetcher);
+    expect(response.status).toBe(204);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(fetcher).toHaveBeenCalledWith(config.url+"/auth/v1/logout?scope=local",expect.objectContaining({method:"POST",headers:expect.objectContaining({Authorization:"Bearer "+token}),redirect:"error"}));
+  });
+  it("requires POST and a bearer token, never cookie-only authentication",async()=>{
+    const fetcher=vi.fn<typeof fetch>();
+    expect((await handleLogoutRequest(new Request("https://hotel.example/api/auth/logout"),config,fetcher)).status).toBe(405);
+    expect((await handleLogoutRequest(logout(""),config,fetcher)).status).toBe(401);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("does not report logout success when the provider rejects or fails",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null,{status:401})).mockResolvedValueOnce(new Response(null,{status:500})).mockRejectedValueOnce(new Error("private error"));
+    expect((await handleLogoutRequest(logout(),config,fetcher)).status).toBe(401);
+    expect((await handleLogoutRequest(logout(),config,fetcher)).status).toBe(503);
+    expect((await handleLogoutRequest(logout(),config,fetcher)).status).toBe(503);
   });
 });
