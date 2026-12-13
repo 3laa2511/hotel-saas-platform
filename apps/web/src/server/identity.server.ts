@@ -91,3 +91,23 @@ export async function handleIdentityRequest(request: Request, config: Config = c
     return jsonResponse({error:"identity_unavailable"},503);
   }
 }
+
+/** Revoke only the bearer token's current session; never accept a target user or scope. */
+export async function handleLogoutRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
+  try {
+    if (request.method !== "POST") return jsonResponse({error:"method_not_allowed"},405);
+    const token = readBearer(request);
+    const origin = validConfig(config);
+    const result = await fetcher(origin + "/auth/v1/logout?scope=local", {
+      method:"POST",
+      headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000),
+    });
+    if (result.status === 401 || result.status === 403) throw new BoundaryError(401,"authentication_required");
+    if (result.status !== 204 && result.status !== 200) throw new BoundaryError(503,"identity_unavailable");
+    return new Response(null,{status:204,headers:{"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff"}});
+  } catch(error) {
+    if (error instanceof BoundaryError) return jsonResponse({error:error.code},error.status);
+    return jsonResponse({error:"identity_unavailable"},503);
+  }
+}
