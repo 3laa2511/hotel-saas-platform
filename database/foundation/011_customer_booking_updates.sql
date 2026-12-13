@@ -12,7 +12,7 @@ create index hotel_customer_links_idx on hotel_private.customer_reservation_link
 create table hotel_private.customer_date_requests (
  id uuid primary key, company_id uuid not null, property_id uuid not null, reservation_id uuid not null,
  user_id uuid not null references auth.users(id) on delete restrict,
- expected_allocation uuid not null, arrival date not null, departure date not null,
+ expected_allocation uuid not null, arrival date not null, departure date not null, drop_offer boolean not null,
  rate_plan_id uuid not null, offer_id uuid, currency text not null, total_minor bigint not null check(total_minor>=0),
  status text not null default 'pending' check(status in ('pending','approved','rejected','withdrawn')),
  created_at timestamptz not null default clock_timestamp(), decided_at timestamptz, decided_by uuid,
@@ -141,15 +141,15 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('customer-date:'||req::text,0));
  select * into old from hotel_private.customer_date_requests x where x.id=req;
  if found then
-  if old.user_id<>actor or old.company_id<>c or old.property_id<>p or old.reservation_id<>res or old.expected_allocation is distinct from expected_allocation or old.arrival is distinct from a or old.departure is distinct from b or old.total_minor<>expected_total or (drop_offer and old.offer_id is not null) then raise exception 'request_conflict' using errcode='22023'; end if;
+  if old.user_id<>actor or old.company_id<>c or old.property_id<>p or old.reservation_id<>res or old.expected_allocation is distinct from expected_allocation or old.arrival is distinct from a or old.departure is distinct from b or old.total_minor<>expected_total or old.drop_offer is distinct from drop_offer then raise exception 'request_conflict' using errcode='22023'; end if;
   return req;
  end if;
  perform 1 from hotel_private.reservations x where x.company_id=c and x.property_id=p and x.id=res for update;
  if not hotel_private.owns_booking(c,p,res) then raise exception 'scope_forbidden' using errcode='42501'; end if;
  quote:=hotel_private.customer_date_quote(c,p,res,expected_allocation,a,b,drop_offer);
  if (quote->>'totalMinor')::bigint<>expected_total then raise exception 'quote_changed' using errcode='22023'; end if;
- insert into hotel_private.customer_date_requests(id,company_id,property_id,reservation_id,user_id,expected_allocation,arrival,departure,rate_plan_id,offer_id,currency,total_minor)
- values(req,c,p,res,actor,expected_allocation,a,b,(quote->>'ratePlanId')::uuid,(quote->>'offerId')::uuid,quote->>'currency',expected_total);
+ insert into hotel_private.customer_date_requests(id,company_id,property_id,reservation_id,user_id,expected_allocation,arrival,departure,drop_offer,rate_plan_id,offer_id,currency,total_minor)
+ values(req,c,p,res,actor,expected_allocation,a,b,drop_offer,(quote->>'ratePlanId')::uuid,(quote->>'offerId')::uuid,quote->>'currency',expected_total);
  return req;
 end $$;
 create function hotel_private.decide_customer_dates(c uuid,p uuid,req uuid,approve boolean,why text)
