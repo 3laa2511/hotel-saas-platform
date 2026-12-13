@@ -59,7 +59,7 @@ function jsonResponse(body: unknown, status = 200) {
   return Response.json(body,{status,headers:{"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff"}});
 }
 
-/** Read-only identity introspection. Every request verifies the token with the Auth service. */
+/** Read-only identity introspection. Every request verifies the token and checks its current session still exists. */
 export async function handleIdentityRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
   try {
     if (request.method !== "GET") return jsonResponse({error:"method_not_allowed"},405);
@@ -71,6 +71,9 @@ export async function handleIdentityRequest(request: Request, config: Config = c
     }
     const user = userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
     if (!user.success) throw new BoundaryError(401,"authentication_required");
+    const session = await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+    if (session === false) throw new BoundaryError(401,"authentication_required");
+    if (session !== true) throw new BoundaryError(503,"identity_unavailable");
     if (company === null || property === null) return jsonResponse({userId:user.data.id});
     // Forward the same verified user token: PostgREST enforces RLS. Never use a privileged client.
     const args = {requested_company:company,requested_property:property};
