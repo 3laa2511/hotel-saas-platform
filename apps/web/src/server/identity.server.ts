@@ -1,0 +1,90 @@
+import { z } from "zod";
+
+// Server-only boundary. No service-role key, browser-selected role, or identity cache.
+type Config = { url: string; publishableKey: string };
+type Fetcher = typeof fetch;
+const uuid = z.string().uuid();
+const userSchema = z.object({ id: uuid, is_anonymous: z.literal(false) });
+const generalRoles = {
+  company: ["companyOwner","headOfficeAdmin","financeDirector","hrManager","internalAuditor"],
+  property: ["propertyManager","revenueManager","inventoryManager"],
+  group: ["operationsDirector"],
+  department: ["frontDeskManager","frontDesk","housekeepingManager","housekeeping","maintenanceManager","foodBeverageManager","foodBeverageStaff","guestRelations"],
+} as const;
+const limitedRoles = { self: ["maintenance","employee"], guest: ["guest"], owner: ["ownerInvestor"] } as const;
+const roleRow = z.object({ role: z.string(), scope_kind: z.string(), scope_id: uuid });
+type RoleRow = z.infer<typeof roleRow>;
+
+class BoundaryError extends Error {
+  constructor(readonly status: number, readonly code: string) { super(code); }
+}
+
+function configFromEnv(): Config {
+  return { url: process.env["HOTEL_SUPABASE_URL"] ?? "", publishableKey: process.env["HOTEL_SUPABASE_PUBLISHABLE_KEY"] ?? "" };
+}
+function validConfig(config: Config) {
+  let url: URL;
+  try { url = new URL(config.url); } catch { throw new BoundaryError(503,"identity_unavailable"); }
+  // Pin to a dedicated hosted Supabase project origin; do not accept request-supplied hosts.
+  if (url.protocol !== "https:" || !/^[a-z0-9]+\.supabase\.co$/.test(url.hostname) || url.username || url.password || url.port || url.pathname !== "/" || url.search || url.hash || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)) {
+    throw new BoundaryError(503,"identity_unavailable");
+  }
+  return url.origin;
+}
+function readBearer(request: Request) {
+  const raw = request.headers.get("authorization") ?? "";
+  const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(raw);
+  if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
+  return match[1];
+}
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string>): Promise<unknown> {
+  const origin = validConfig(config);
+  let result: Response;
+  try {
+    result = await fetcher(origin + path, {
+      method: body ? "POST" : "GET",
+      headers: { apikey: config.publishableKey, Authorization: "Bearer " + token, Accept: "application/json", ...(body ? {"Content-Type":"application/json"} : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+  } catch { throw new BoundaryError(503,"identity_unavailable"); }
+  if (result.status === 401 || result.status === 403) throw new BoundaryError(401,"authentication_required");
+  if (!result.ok) throw new BoundaryError(503,"identity_unavailable");
+  try { return await result.json(); } catch { throw new BoundaryError(503,"identity_unavailable"); }
+}
+function matchesRole(row: RoleRow, policy: Readonly<Record<string, readonly string[]>>) {
+  return Object.hasOwn(policy,row.scope_kind) && Boolean(policy[row.scope_kind]?.includes(row.role));
+}
+function jsonResponse(body: unknown, status = 200) {
+  return Response.json(body,{status,headers:{"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff"}});
+}
+
+/** Read-only identity introspection. Every request verifies the token with the Auth service. */
+export async function handleIdentityRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
+  try {
+    if (request.method !== "GET") return jsonResponse({error:"method_not_allowed"},405);
+    const token = readBearer(request);
+    const query = new URL(request.url).searchParams;
+    const company = query.get("companyId"), property = query.get("propertyId");
+    if (query.getAll("companyId").length > 1 || query.getAll("propertyId").length > 1 || (company === null) !== (property === null) || (company !== null && (!uuid.safeParse(company).success || !uuid.safeParse(property).success))) {
+      throw new BoundaryError(400,"invalid_scope");
+    }
+    const user = userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+    if (!user.success) throw new BoundaryError(401,"authentication_required");
+    if (company === null || property === null) return jsonResponse({userId:user.data.id});
+    // Forward the same verified user token: PostgREST enforces RLS. Never use a privileged client.
+    const args = {requested_company:company,requested_property:property};
+    const [generalRaw,limitedRaw] = await Promise.all([
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_property_roles",fetcher,args),
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_limited_roles",fetcher,args),
+    ]);
+    const general = z.array(roleRow).safeParse(generalRaw);
+    const limited = z.array(roleRow).safeParse(limitedRaw);
+    if (!general.success || !limited.success || general.data.some(row=>!matchesRole(row,generalRoles)) || limited.data.some(row=>!matchesRole(row,limitedRoles))) throw new BoundaryError(503,"identity_unavailable");
+    if (!general.data.length && !limited.data.length) throw new BoundaryError(403,"scope_forbidden");
+    return jsonResponse({userId:user.data.id,companyId:company,propertyId:property,generalRoles:general.data,limitedRoles:limited.data});
+  } catch (error) {
+    if (error instanceof BoundaryError) return jsonResponse({error:error.code},error.status);
+    return jsonResponse({error:"identity_unavailable"},503);
+  }
+}
