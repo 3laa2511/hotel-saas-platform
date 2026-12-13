@@ -36,3 +36,30 @@ it("reports signed variance from posted entries only and distinguishes unbudgete
  expect(budgetVariance({...input,entries:[{...posted,debitTotalPiasters:1}]})).toBeNull();
  expect(budgetVariance({...input,budgets:[...input.budgets,{...input.budgets[0]!,id:"duplicate"}]})).toBeNull();
 });
+
+it("rejects forged, missing or non-chronological approval history before reporting",()=>{
+ const rows=approved(),b=rows[0]!;
+ const input={propertyId:"P",currency:"SAR",month:draft.month,accounts,entries:[],budgets:rows};
+ expect(budgetVariance(input)).toMatchObject([{accountId:"EXP",actual:0,budget:1000,variance:1000}]);
+ expect(budgetVariance({...input,budgets:[{...b,events:b.events.slice(0,2)}]})).toBeNull();
+ expect(budgetVariance({...input,budgets:[{...b,events:b.events.map((e,i)=>i===2?{...e,actor:"A"}:e)}]})).toBeNull();
+ expect(budgetVariance({...input,budgets:[{...b,events:b.events.map((e,i)=>i===2?{...e,at:"invalid"}:e)}]})).toBeNull();
+ expect(budgetVariance({...input,budgets:[{...b,events:b.events.map((e,i)=>i===1?{...e,at:"2026-12-11T10:00:00Z"}:e)}]})).toBeNull();
+ expect(budgetVariance({...input,budgets:[b,{...b,propertyId:"X",events:[]}]})).not.toBeNull();
+});
+it("rejects ambiguous or unsafe revision records before creating or reviewing budgets",()=>{
+ const rows=createBudgetVersion(c,[],accounts,draft)!,b=rows[0]!;
+ expect(transitionBudget(c,[b,b],accounts,b.id,"submit","Submit")).toBeNull();
+ expect(transitionBudget(c,[{...b,events:[{...b.events[0]!,at:"invalid"}]}],accounts,b.id,"submit","Submit")).toBeNull();
+ const original=approved(),next=createBudgetVersion(c,original,accounts,{...draft,id:"B2"})!;
+ expect(transitionBudget(c,next.map(x=>x.id==="B2"?{...x,revision:1}:x),accounts,"B2","submit","Submit")).toBeNull();
+ expect(createBudgetVersion(c,[{...original[0]!,revision:Number.MAX_SAFE_INTEGER}],accounts,{...draft,id:"B2"})).toBeNull();
+});
+it("prevents a backdated approval from superseding a more recently approved budget",()=>{
+ const later={...reviewer,at:"2026-12-13T10:00:00Z"};
+ const original=transitionBudget(later,transitionBudget(c,createBudgetVersion(c,[],accounts,draft)!,accounts,"B1","submit","Submit")!,accounts,"B1","approve","Review")!;
+ const next=createBudgetVersion(c,original,accounts,{...draft,id:"B2"})!;
+ const pending=transitionBudget(c,next,accounts,"B2","submit","Submit")!;
+ expect(transitionBudget(reviewer,pending,accounts,"B2","approve","Review")).toBeNull();
+ expect(transitionBudget(later,pending,accounts,"B2","approve","Review")?.map(b=>b.status)).toEqual(["superseded","approved"]);
+});
