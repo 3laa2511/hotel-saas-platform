@@ -37,7 +37,7 @@ function readBearer(request: Request) {
   if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
   return match[1];
 }
-async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string>): Promise<unknown> {
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string | boolean>): Promise<unknown> {
   const origin = validConfig(config);
   let result: Response;
   try {
@@ -187,6 +187,49 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
     return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
+  }catch(error){
+    if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+    return jsonResponse({error:"identity_unavailable"},503);
+  }
+}
+
+const offerScope = {companyId:uuid,propertyId:uuid};
+const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("feed")}),
+  z.strictObject({...offerScope,action:z.literal("subscribe"),enabled:z.boolean()}),
+  z.strictObject({...offerScope,action:z.literal("read"),offerId:uuid}),
+]);
+const offerFeedRow = z.object({
+  offer_id:uuid,title:z.string().min(1).max(120),description:z.string().min(1).max(1000),
+  discount_bps:z.number().int().min(1).max(9000),published_at:z.string().datetime({offset:true}),
+  ends_at:z.string().datetime({offset:true}),is_read:z.boolean(),
+});
+/** Customer offer feed is separate from operational role authorization. RPCs enforce the caller's own subscription. */
+export async function handleOfferRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
+  try {
+    if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+    const token=readBearer(request);
+    const input=offerRequest.safeParse(await boundedJson(request));
+    if(!input.success)throw new BoundaryError(400,"invalid_request");
+    const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+    if(!user.success)throw new BoundaryError(401,"authentication_required");
+    const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+    if(session===false)throw new BoundaryError(401,"authentication_required");
+    if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+    const data=input.data;
+    const scope={c:data.companyId,p:data.propertyId};
+    const name=data.action==="feed"?"hotel_offer_feed":data.action==="subscribe"?"hotel_set_offer_subscription":"hotel_mark_offer_read";
+    const args=data.action==="subscribe"?{...scope,enabled:data.enabled}:data.action==="read"?{...scope,offer:data.offerId}:scope;
+    const raw=await providerRequest(config,token,"/rest/v1/rpc/"+name,fetcher,args);
+    if(data.action==="feed"){
+      const rows=z.array(offerFeedRow).max(100).safeParse(raw);
+      if(!rows.success)throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse({offers:rows.data});
+    }
+    if(typeof raw!=="boolean")throw new BoundaryError(503,"identity_unavailable");
+    if(data.action==="read"&&!raw)throw new BoundaryError(404,"offer_unavailable");
+    if(data.action==="subscribe"&&raw!==data.enabled)throw new BoundaryError(503,"identity_unavailable");
+    return jsonResponse(data.action==="subscribe"?{subscribed:raw}:{read:true});
   }catch(error){
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);
