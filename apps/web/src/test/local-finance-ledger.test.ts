@@ -15,3 +15,28 @@ describe("local finance period and reporting",()=>{
 });
 
  it("derives ledger movement detail and net revenue only from posted scoped lines",()=>{const entry=draft(), chart=accounts.map(a=>a.id==="B"?{...a,type:"revenue" as const}:a),posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts:chart,periods:open()})!;const detail=buildLocalLedgerDetail({...c,month:"2026-12",accounts:chart,entries:[posted,{...entry,id:"draft"}]});expect(detail).toMatchObject({revenue:10000,expense:0,net:10000});expect(detail?.rows).toHaveLength(2);});
+
+it("rejects ambiguous chart accounts and approval before draft creation",()=>{
+ const entry=draft(),input={...c,actorId:"B",entry,entries:[entry],accounts,periods:open()};
+ expect(postControlledJournal({...input,accounts:[...accounts,accounts[0]!]})).toBeNull();
+ expect(postControlledJournal({...input,at:"2026-12-10T10:00:00Z"})).toBeNull();
+ expect(postControlledJournal({...input,accounts:[{...accounts[0]!,propertyId:"X"},...accounts]})).not.toBeNull();
+ expect(changeLocalPeriod({...args,currency:"ZZZ",periods:[],action:"open"})).toBeNull();
+});
+it("rejects duplicate source references, line IDs and invalid approval metadata in reports",()=>{
+ const entry=draft(),posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts,periods:open()})!;
+ const input={...c,month:"2026-12",accounts,entries:[posted]};
+ expect(buildLocalTrialBalance(input)?.postedCount).toBe(1);
+ expect(buildLocalTrialBalance({...input,entries:[posted,{...posted,id:"J2",sourceReference:" SAMPLE:1 "}]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,entries:[{...posted,lines:posted.lines.map(l=>({...l,id:"same"}))}]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,entries:[{...posted,postedBy:"A"}]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,entries:[{...posted,postedAt:"2026-12-10T10:00:00Z"}]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,entries:[{...posted,entryDate:"2026-12-32"}]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,accounts:[...accounts,accounts[0]!]})).toBeNull();
+ expect(buildLocalTrialBalance({...input,entries:[posted,{...posted,id:"other",propertyId:"X"}]} )?.postedCount).toBe(1);
+});
+it("uses the selected property's account classification in ledger detail",()=>{
+ const entry=draft(),chart=accounts.map(a=>a.id==="B"?{...a,type:"revenue" as const}:a);
+ const posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts:chart,periods:open()})!;
+ expect(buildLocalLedgerDetail({...c,month:"2026-12",accounts:[{...accounts[1]!,propertyId:"X"},...chart],entries:[posted]})).toMatchObject({revenue:10000,expense:0,net:10000});
+});
