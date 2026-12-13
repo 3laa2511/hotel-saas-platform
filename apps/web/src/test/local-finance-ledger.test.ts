@@ -1,6 +1,6 @@
 import { describe,it,expect } from "vitest";
 import { changeLocalPeriod,isLocalPeriodOpen,postControlledJournal,buildLocalTrialBalance,buildLocalLedgerDetail } from "@/services/local-finance-ledger";
-import { buildJournalEntryDraft, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
+import { buildJournalEntryDraft, buildJournalReversalDraft, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
 const staff = ["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
 const c={propertyId:"P",currency:"EGP",role:"propertyManager" as const,actorId:"A",staff,at:"2026-12-11T10:00:00Z"};
 const args={...c,month:"2026-12",reason:"Sample period",entries:[]};
@@ -39,4 +39,35 @@ it("uses the selected property's account classification in ledger detail",()=>{
  const entry=draft(),chart=accounts.map(a=>a.id==="B"?{...a,type:"revenue" as const}:a);
  const posted=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts:chart,periods:open()})!;
  expect(buildLocalLedgerDetail({...c,month:"2026-12",accounts:[{...accounts[1]!,propertyId:"X"},...chart],entries:[posted]})).toMatchObject({revenue:10000,expense:0,net:10000});
+});
+
+it("rejects inconsistent period histories and closing before posting",()=>{
+ const periods=open(),p=periods[0]!;
+ const corrupted=[{...p,events:[{...p.events[0]!,action:"reopen" as const}]}];
+ expect(isLocalPeriodOpen(corrupted,c.propertyId,c.currency,"2026-12-11")).toBe(false);
+ expect(changeLocalPeriod({...args,actorId:"B",periods:corrupted,action:"close"})).toBeNull();
+ const entry=draft(),posted=postControlledJournal({...c,actorId:"B",at:"2026-12-11T12:00:00Z",entry,entries:[entry],accounts,periods})!;
+ expect(changeLocalPeriod({...args,actorId:"B",periods,entries:[posted],action:"close"})).toBeNull();
+ expect(changeLocalPeriod({...args,actorId:"B",periods,entries:[posted],at:"2026-12-11T12:00:00Z",action:"close"})?.[0]?.status).toBe("closed");
+ expect(changeLocalPeriod({...args,actorId:"B",periods,entries:[{...posted,postedBy:"A"}],at:"2026-12-11T12:00:00Z",action:"close"})).toBeNull();
+});
+it("posts an exact reversal without mutating the source and reconciles the net balances",()=>{
+ const periods=open(),entry=draft(),original=postControlledJournal({...c,actorId:"B",entry,entries:[entry],accounts,periods})!;
+ const reversal=buildJournalReversalDraft({original,id:"R1",createdBy:"A",createdAt:c.at,reason:"Correct duplicate charge",reversalDate:entry.entryDate,periodOpen:true,existingEntries:[original]}) as JournalEntry;
+ const input={...c,actorId:"B",entry:reversal,entries:[original,reversal],accounts,periods};
+ const posted=postControlledJournal(input);
+ expect(posted?.status).toBe("posted");
+ expect(original.status).toBe("posted");
+ expect(buildLocalTrialBalance({...c,month:"2026-12",accounts,entries:[original,posted!]})).toMatchObject({postedCount:2,totalDebit:20000,totalCredit:20000,rows:[{balance:0},{balance:0}]});
+ expect(postControlledJournal({...input,actorId:"A"})).toBeNull();
+ expect(postControlledJournal({...input,periods:[]})).toBeNull();
+ expect(postControlledJournal({...input,entries:[reversal]})).toBeNull();
+ expect(postControlledJournal({...input,entries:[{...original,propertyId:"X"},reversal]})).toBeNull();
+ expect(postControlledJournal({...input,entries:[{...original,currency:"SAR"},reversal]})).toBeNull();
+ const altered={...reversal,lines:reversal.lines.map(l=>({...l,debitPiasters:l.debitPiasters/2,creditPiasters:l.creditPiasters/2})),debitTotalPiasters:5000,creditTotalPiasters:5000};
+ expect(postControlledJournal({...input,entry:altered,entries:[original,altered]})).toBeNull();
+ const duplicate={...reversal,id:"R2",sourceReference:"other-reference"};
+ expect(postControlledJournal({...input,entries:[original,reversal,duplicate]})).toBeNull();
+ const early={...reversal,entryDate:"2026-12-10"};
+ expect(postControlledJournal({...input,entry:early,entries:[original,early]})).toBeNull();
 });
