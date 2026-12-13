@@ -21,7 +21,7 @@ export function buildFinancialReport(input:Input){
  const cashMovements:{entryId:string;date:string;reference:string;net:number}[]=[];
  for(const e of posted){
   const rebuilt=buildJournalEntryDraft({...e,periodOpen:true});
-  if(typeof rebuilt==="string"||rebuilt.debitTotalPiasters!==e.debitTotalPiasters||rebuilt.creditTotalPiasters!==e.creditTotalPiasters)return null;
+  if(typeof rebuilt==="string"||rebuilt.debitTotalPiasters!==e.debitTotalPiasters||rebuilt.creditTotalPiasters!==e.creditTotalPiasters||!e.postedBy?.trim()||e.postedBy.trim()===e.createdBy.trim()||!Number.isFinite(Date.parse(e.postedAt??""))||Date.parse(e.postedAt??"")<Date.parse(e.createdAt))return null;
   const inMonth=e.entryDate.slice(0,7)===input.month;
   let cashNet=0;
   for(const l of e.lines){
