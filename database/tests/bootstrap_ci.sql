@@ -12,3 +12,6 @@ create table auth.sessions(id uuid primary key,user_id uuid not null references 
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
 revoke all on auth.sessions from public,anon,authenticated;
 grant execute on function auth.jwt() to authenticated;
+
+-- Minimal verified email fields for invitation acceptance tests.
+alter table auth.users add column email text, add column email_confirmed_at timestamptz;
