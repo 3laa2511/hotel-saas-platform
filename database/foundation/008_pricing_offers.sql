@@ -166,17 +166,20 @@ end $$;
 -- Price and reservation committed together. The client cannot supply an authoritative total.
 create function hotel_private.create_priced_reservation(c uuid,p uuid,r uuid,a date,b date,ad integer,ch integer,req uuid,guest text,email text,phone text,channel text,initial text,plan uuid,offer uuid,expected_total bigint)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare res uuid; existing hotel_private.reservation_prices%rowtype; q jsonb;
+declare res uuid; existing hotel_private.reservation_prices%rowtype; q jsonb; prior boolean;
 begin
  if not hotel_private.current_session_exists() or not hotel_private.can_allocate_room(auth.uid(),c,p) then raise exception 'scope_forbidden' using errcode='42501'; end if;
  if req is null or plan is null or expected_total is null or expected_total<0 then raise exception 'invalid_quote' using errcode='22023'; end if;
  -- Preserve original price for an idempotent retry even after an offer ends.
+ perform pg_advisory_xact_lock(hashtextextended(c::text||':'||p::text||':'||auth.uid()::text||':'||req::text,0));
+ select exists(select 1 from hotel_private.room_allocations x where x.company_id=c and x.property_id=p and x.created_by=auth.uid() and x.request_id=req) into prior;
  res:=hotel_private.create_reservation(c,p,r,a,b,ad,ch,req,guest,email,phone,channel,initial);
  select * into existing from hotel_private.reservation_prices x where x.reservation_id=res;
  if found then
   if existing.rate_plan_id is distinct from plan or existing.offer_id is distinct from offer or existing.total_minor<>expected_total then raise exception 'idempotency_conflict' using errcode='22023'; end if;
   return res;
  end if;
+ if prior then raise exception 'legacy_unpriced_reservation_requires_review' using errcode='22023'; end if;
  q:=hotel_private.calculate_price(c,p,r,a,b,ad,ch,plan,offer);
  if (q->>'totalMinor')::bigint<>expected_total then raise exception 'quote_changed' using errcode='22023'; end if;
  insert into hotel_private.reservation_prices(reservation_id,company_id,property_id,rate_plan_id,offer_id,currency,nights,nightly_minor,subtotal_minor,discount_minor,tax_minor,total_minor)
@@ -220,4 +223,20 @@ grant execute on function hotel_private.create_priced_reservation(uuid,uuid,uuid
 create function public.hotel_create_priced_reservation(c uuid,p uuid,r uuid,a date,b date,ad integer,ch integer,req uuid,guest text,email text,phone text,channel text,initial text,plan uuid,offer uuid,expected_total bigint) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.create_priced_reservation(c,p,r,a,b,ad,ch,req,guest,email,phone,channel,initial,plan,offer,expected_total) $$;
 revoke all on function public.hotel_create_priced_reservation(uuid,uuid,uuid,date,date,integer,integer,uuid,text,text,text,text,text,uuid,uuid,bigint) from public,anon,authenticated;
 grant execute on function public.hotel_create_priced_reservation(uuid,uuid,uuid,date,date,integer,integer,uuid,text,text,text,text,text,uuid,uuid,bigint) to authenticated;
+create function hotel_private.read_priced_reservation(c uuid,p uuid,res uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare booking jsonb; price jsonb;
+begin
+ booking:=hotel_private.read_reservation(c,p,res);
+ if booking is null then return null; end if;
+ select jsonb_build_object('ratePlanId',x.rate_plan_id,'offerId',x.offer_id,'currency',x.currency,'nights',x.nights,'nightlyMinor',x.nightly_minor,'subtotalMinor',x.subtotal_minor,'discountMinor',x.discount_minor,'taxMinor',x.tax_minor,'totalMinor',x.total_minor,'capturedAt',x.captured_at)
+ into price from hotel_private.reservation_prices x where x.company_id=c and x.property_id=p and x.reservation_id=res;
+ return booking||jsonb_build_object('price',price);
+end $$;
+revoke all on function hotel_private.read_priced_reservation(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function hotel_private.read_priced_reservation(uuid,uuid,uuid) to authenticated;
+create function public.hotel_read_priced_reservation(c uuid,p uuid,res uuid)
+returns jsonb language sql stable security invoker set search_path='' as $$ select hotel_private.read_priced_reservation(c,p,res) $$;
+revoke all on function public.hotel_read_priced_reservation(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hotel_read_priced_reservation(uuid,uuid,uuid) to authenticated;
 commit;
