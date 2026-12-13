@@ -1,10 +1,11 @@
 import { buildJournalEntryDraft, postJournalEntry, isChartAccountPostingEligible, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
 import { canReviewFolioPayment, isActivePaymentActor } from "@/services/folio-payment-controls";
+import { getCurrencyMetadata } from "@/services/money";
 import type { Role } from "@/types";
 import type { PropertyStaffMember } from "@/services/staff";
 export type LocalPeriod = { month: string; propertyId: string; currency: string; status: "open" | "closed"; events: { action: "open" | "close" | "reopen"; actorId: string; at: string; reason: string }[] };
 export type FinanceContext = { propertyId: string; currency: string; role: Role; actorId: string; staff: readonly PropertyStaffMember[]; at: string };
-export const financeActorAllowed = (c: FinanceContext) => canReviewFolioPayment(c.role) && isActivePaymentActor(c.staff, c.propertyId, c.actorId) && !!c.currency && Number.isFinite(Date.parse(c.at));
+export const financeActorAllowed = (c: FinanceContext) => canReviewFolioPayment(c.role) && isActivePaymentActor(c.staff, c.propertyId, c.actorId) && !!getCurrencyMetadata(c.currency) && Number.isFinite(Date.parse(c.at));
 export function isLocalPeriodOpen(periods: readonly LocalPeriod[], propertyId: string, currency: string, date: string) {
   const matching = periods.filter((row) => row.propertyId === propertyId && row.currency === currency && row.month === date.slice(0, 7));
   return matching.length === 1 && matching[0]!.status === "open";
@@ -19,9 +20,12 @@ export function changeLocalPeriod(c: FinanceContext & { periods: readonly LocalP
   const next: LocalPeriod = { month: c.month, propertyId: c.propertyId, currency: c.currency, status: c.action === "close" ? "closed" : "open", events: [...(old?.events ?? []), { action: c.action, actorId: c.actorId, at: c.at, reason: c.reason.trim() }] };
   return old ? c.periods.map((row) => row === old ? next : row) : [...c.periods, next];
 }
+const scopedChart = (accounts: readonly ChartAccountPreview[], propertyId: string) => accounts.filter(a => a.scope === "company" || (a.scope === "property" && a.propertyId === propertyId));
 export function postControlledJournal(c: FinanceContext & { entry: JournalEntry; entries: readonly JournalEntry[]; accounts: readonly ChartAccountPreview[]; periods: readonly LocalPeriod[] }): JournalEntry | null {
   const e = c.entry;
-  if (!financeActorAllowed(c) || e.propertyId !== c.propertyId || e.currency !== c.currency || e.status !== "draft" || !isLocalPeriodOpen(c.periods, c.propertyId, c.currency, e.entryDate) || e.lines.some((line) => !c.accounts.some((account) => account.id === line.accountId && isChartAccountPostingEligible(account, e.entryDate, c.propertyId)))) return null;
+  const chart = scopedChart(c.accounts, c.propertyId);
+  if (new Set(chart.map(a => a.id)).size !== chart.length || !Number.isFinite(Date.parse(e.createdAt)) || Date.parse(c.at) < Date.parse(e.createdAt)) return null;
+  if (!financeActorAllowed(c) || e.propertyId !== c.propertyId || e.currency !== c.currency || e.status !== "draft" || !isLocalPeriodOpen(c.periods, c.propertyId, c.currency, e.entryDate) || e.lines.some((line) => !chart.some((account) => account.id === line.accountId && isChartAccountPostingEligible(account, e.entryDate, c.propertyId)))) return null;
   const current = c.entries.filter((row) => row.id === e.id && row.propertyId === c.propertyId && row.currency === c.currency);
   if (current.length !== 1 || current[0] !== e) return null;
   const rebuilt = buildJournalEntryDraft({ ...e, periodOpen: true, existingEntries: c.entries.filter((row) => row !== e) });
@@ -30,14 +34,19 @@ export function postControlledJournal(c: FinanceContext & { entry: JournalEntry;
   return typeof posted === "string" ? null : posted;
 }
 export function buildLocalTrialBalance(input: { propertyId: string; currency: string; month: string; accounts: readonly ChartAccountPreview[]; entries: readonly JournalEntry[] }) {
+  if (!input.propertyId.trim() || !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month) || !getCurrencyMetadata(input.currency)) return null;
+  const chart = scopedChart(input.accounts, input.propertyId);
+  if (new Set(chart.map(a => a.id)).size !== chart.length) return null;
   const rows = new Map<string, { accountId: string; code: string; name: string; debit: number; credit: number; balance: number }>();
   let totalDebit = 0, totalCredit = 0;
   const posted = input.entries.filter((e) => e.propertyId === input.propertyId && e.currency === input.currency && e.entryDate.slice(0, 7) === input.month && e.status === "posted");
-  if (new Set(posted.map((e) => e.id)).size !== posted.length) return null;
+  if (new Set(posted.map((e) => e.id)).size !== posted.length || new Set(posted.map(e => e.sourceReference.trim().toLowerCase())).size !== posted.length) return null;
   for (const e of posted) {
+    const rebuilt = buildJournalEntryDraft({ ...e, periodOpen: true });
+    if (typeof rebuilt === "string" || !e.postedBy?.trim() || e.postedBy.trim() === e.createdBy.trim() || !Number.isFinite(Date.parse(e.postedAt ?? "")) || Date.parse(e.postedAt ?? "") < Date.parse(e.createdAt)) return null;
     let d = 0, c = 0;
     for (const line of e.lines) {
-      const account = input.accounts.find((a) => a.id === line.accountId && (a.scope === "company" || a.propertyId === input.propertyId));
+      const account = chart.find((a) => a.id === line.accountId);
       if (!account || !Number.isSafeInteger(line.debitPiasters) || !Number.isSafeInteger(line.creditPiasters) || line.debitPiasters < 0 || line.creditPiasters < 0 || (line.debitPiasters > 0) === (line.creditPiasters > 0)) return null;
       d += line.debitPiasters; c += line.creditPiasters;
       const row = rows.get(account.id) ?? { accountId: account.id, code: account.code, name: account.name, debit: 0, credit: 0, balance: 0 };
@@ -58,7 +67,7 @@ export function buildLocalLedgerDetail(input: { propertyId:string; currency:stri
  const posted=input.entries.filter(e=>e.propertyId===input.propertyId && e.currency===input.currency && e.entryDate.slice(0,7)===input.month && e.status==="posted").sort((a,b)=>a.entryDate.localeCompare(b.entryDate)||a.id.localeCompare(b.id));
  const rows=posted.flatMap(e=>e.lines.map(line=>({entryId:e.id,date:e.entryDate,reference:e.sourceReference,description:e.description,accountId:line.accountId,lineId:line.id,debit:line.debitPiasters,credit:line.creditPiasters})));
  let revenue=0,expense=0;
- for(const row of report.rows){const a=input.accounts.find(a=>a.id===row.accountId);if(a?.type==="revenue") revenue-=row.balance;if(a?.type==="expense") expense+=row.balance;if(!Number.isSafeInteger(revenue)||!Number.isSafeInteger(expense))return null;}
+ for(const row of report.rows){const a=scopedChart(input.accounts,input.propertyId).find(a=>a.id===row.accountId);if(a?.type==="revenue") revenue-=row.balance;if(a?.type==="expense") expense+=row.balance;if(!Number.isSafeInteger(revenue)||!Number.isSafeInteger(expense))return null;}
  const net=revenue-expense;if(!Number.isSafeInteger(net))return null;
  return {rows,revenue,expense,net};
 }
