@@ -89,7 +89,7 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000101'; p uuid:='20000000-
  req:=gen_random_uuid();
  perform public.hotel_request_customer_dates(c,p,b,alloc,a,a+2,false,23000,req);
  perform set_config('hotel_test.stale_request',req::text,true);
-end $;
+end $$;
 reset role;
 update hotel_private.rate_plans set nightly_minor=12000 where id='60000000-0000-0000-0000-000000000101';
 set local role authenticated;
