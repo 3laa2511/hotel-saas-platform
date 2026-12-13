@@ -82,14 +82,18 @@ do $$ declare v jsonb:=current_setting('hotel_test.invite')::jsonb; begin
 end $$;
 reset role;
 update hotel_private.employee_invitations set issued_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=(current_setting('hotel_test.expired')::jsonb->>'invitationId')::uuid;
-update public.hotel_property_grants set revoked_at=now() where user_id='00000000-0000-0000-0000-000000000041';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000043',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000043"}',true);
-do $$ declare e jsonb:=current_setting('hotel_test.expired')::jsonb; r jsonb:=current_setting('hotel_test.issuer_revoked')::jsonb; begin
+do $ declare e jsonb:=current_setting('hotel_test.expired')::jsonb; begin
  if public.hotel_accept_staff_invite((e->>'invitationId')::uuid,e->>'token') then raise exception 'expired invite accepted'; end if;
+end $;
+reset role;
+update public.hotel_property_grants set revoked_at=now() where user_id='00000000-0000-0000-0000-000000000041';
+set local role authenticated;
+do $ declare r jsonb:=current_setting('hotel_test.issuer_revoked')::jsonb; begin
  if public.hotel_accept_staff_invite((r->>'invitationId')::uuid,r->>'token') then raise exception 'revoked issuer accepted'; end if;
-end $$;
+end $;
 reset role;
 do $$ begin
  if (select count(*) from hotel_private.security_events where event_type='invitation_issued')<>5 or (select count(*) from hotel_private.security_events where event_type='invitation_accepted')<>1 or (select count(*) from hotel_private.security_events where event_type='invitation_revoked')<>1 then raise exception 'audit event count mismatch'; end if;
