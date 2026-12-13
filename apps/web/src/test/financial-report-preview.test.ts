@@ -39,3 +39,11 @@ it("treats a posted credit to expense as a reduction in accrual expense",()=>{
  expect(report?.income).toMatchObject({expense:250,profit:550});
  expect(report?.departments.total).toBe(250);
 });
+
+it("rejects invalid historical approval metadata even outside the current reporting month",()=>{
+ const historical=entries[0]!,remaining=entries.slice(1);
+ expect(buildFinancialReport(input)?.position.assets).toBe(1600);
+ expect(buildFinancialReport({...input,entries:[{...historical,postedBy:historical.createdBy},...remaining]})).toBeNull();
+ expect(buildFinancialReport({...input,entries:[{...historical,postedAt:"invalid"},...remaining]})).toBeNull();
+ expect(buildFinancialReport({...input,entries:[{...historical,postedAt:"2026-10-31T10:00:00Z"},...remaining]})).toBeNull();
+});
