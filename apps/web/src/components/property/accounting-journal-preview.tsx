@@ -9,7 +9,7 @@ import {useAccountsReceivablePreview} from "@/providers/accounts-receivable-prev
 import { useLocalFinanceLedger } from "@/providers/local-finance-ledger-provider";
 import { useWorkspace } from "@/providers/workspace-provider";
 import { useStaffWorkPreview } from "@/providers/staff-work-preview-provider";
-import { changeLocalPeriod, isLocalPeriodOpen, postControlledJournal, buildLocalTrialBalance, buildLocalLedgerDetail, financeActorAllowed } from "@/services/local-finance-ledger";
+import { changeLocalPeriod, isLocalPeriodOpen, postControlledJournal, buildLocalTrialBalance, buildLocalLedgerDetail, financeActorAllowed, financeAdministrationAllowed } from "@/services/local-finance-ledger";
 import { useState, type ReactNode } from "react";
 import { Plus, Scale, Trash2 } from "lucide-react";
 
@@ -45,6 +45,7 @@ export function AccountingJournalPreview(props: {
   const {state:procurement}=useProcurementPreview();
   const context = () => ({ propertyId: props.propertyId, currency: props.currency, role: previewRole, actorId: props.actorId, staff, at: new Date().toISOString() });
   const authorized = financeActorAllowed(context());
+  const canAdminister = financeAdministrationAllowed(context());
   const periodOpen = (date: string) => isLocalPeriodOpen(periods, props.propertyId, props.currency, date);
   const [reversalReason, setReversalReason] = useState("");
   const [reversalDate, setReversalDate] = useState(() => getPropertyLocalDate(new Date(), props.timeZone));
@@ -149,7 +150,7 @@ export function AccountingJournalPreview(props: {
     account_parent_inactive: ar ? "لا يمكن اختيار حساب أب غير نشط." : "An inactive account cannot be used as a parent.",
   };
   const createAccount = () => {
-    if (!authorized) return;
+    if (!canAdminister) return;
     const id = "ACC-PREVIEW-" + String(accounts.length + 1).padStart(4, "0");
     const account: ChartAccountPreview = {
       id, code: accountCode, name: accountName, type: accountType, scope: accountScope,
@@ -197,6 +198,7 @@ export function AccountingJournalPreview(props: {
   };
 
   const changePeriod = (action: "open" | "close" | "reopen") => {
+    if (!canAdminister) return;
     const next = changeLocalPeriod({ ...context(), periods, entries, month: periodMonth, action, reason: periodReason });
     setMessageIsError(!next); if (!next) { setMessage(ar ? "راجع الصلاحية والفترة والمسودات وهوية المراجع والسبب." : "Review permission, period, pending drafts, independent actor and reason."); return; }
     setPeriods(next); setPeriodReason(""); setMessage(ar ? "تم تحديث الفترة محليًا." : "Local period updated.");
@@ -210,8 +212,9 @@ export function AccountingJournalPreview(props: {
       <Badge variant="outline">{ar ? "معاينة فقط" : "Preview only"}</Badge>
     </div>
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">{ar ? "المسودات والترحيل والعكس ودليل الحسابات هنا محاكاة محلية فقط. نطاق الشركة لا تتم مزامنته بين الفنادق، ودليل الحسابات وقفل الفترات والصلاحيات والترحيل الدائم على الخادم غير متصلة؛ لا تعتمد هذه البيانات محاسبيًا." : "Drafts, posting, reversals and the chart of accounts are local simulations only. Company scope is not synchronized across properties, and the chart, period locks, authorization and durable server ledger are not connected. These records are not accounting-authoritative."}</div>
+    {authorized && !canAdminister && <p className="text-xs text-muted-foreground">{ar ? "إدارة دليل الحسابات والفترات لمدير الفندق أو مدير المالية فقط." : "Chart and period administration requires a property manager or finance director."}</p>}
     {!authorized && <p role="status" className="rounded-lg border p-3 text-xs">{ar ? "اختر حساب موظف نشط من مساحة عملي قبل إنشاء قيد." : "Select an active employee identity in My Work before creating a journal draft."}</p>}
-    <section className="space-y-3 rounded-lg border p-3" data-testid="local-accounting-period"><h3 className="font-semibold text-sm">{ar ? "الفترة المحاسبية المحلية" : "Local accounting period"}</h3><div className="grid gap-2 sm:grid-cols-2"><Field label={ar ? "الشهر" : "Period month"}><Input type="month" value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} /></Field><Field label={ar ? "سبب تغيير الفترة" : "Period change reason"}><Input value={periodReason} onChange={(e) => setPeriodReason(e.target.value)} /></Field></div><p className="text-xs">{selectedPeriod?.status ?? (ar ? "غير مفتوحة" : "Not opened")} · {selectedPeriod?.events.at(-1)?.actorId ?? "—"}</p><Button size="sm" disabled={!authorized || !periodReason.trim()} onClick={() => changePeriod(!selectedPeriod ? "open" : selectedPeriod.status === "open" ? "close" : "reopen")}>{!selectedPeriod ? (ar ? "فتح الفترة محليًا" : "Open local period") : selectedPeriod.status === "open" ? (ar ? "إغلاق الفترة محليًا" : "Close local period") : (ar ? "إعادة فتح الفترة" : "Reopen local period")}</Button>{selectedPeriod?.events.map((event,i) => <p className="text-xs break-words" key={i}>{event.action} · {event.actorId} · {event.at} · {event.reason}</p>)}</section>
+    <section className="space-y-3 rounded-lg border p-3" data-testid="local-accounting-period"><h3 className="font-semibold text-sm">{ar ? "الفترة المحاسبية المحلية" : "Local accounting period"}</h3><div className="grid gap-2 sm:grid-cols-2"><Field label={ar ? "الشهر" : "Period month"}><Input type="month" value={periodMonth} onChange={(e) => setPeriodMonth(e.target.value)} /></Field><Field label={ar ? "سبب تغيير الفترة" : "Period change reason"}><Input value={periodReason} onChange={(e) => setPeriodReason(e.target.value)} /></Field></div><p className="text-xs">{selectedPeriod?.status ?? (ar ? "غير مفتوحة" : "Not opened")} · {selectedPeriod?.events.at(-1)?.actorId ?? "—"}</p><Button size="sm" disabled={!canAdminister || !periodReason.trim()} onClick={() => changePeriod(!selectedPeriod ? "open" : selectedPeriod.status === "open" ? "close" : "reopen")}>{!selectedPeriod ? (ar ? "فتح الفترة محليًا" : "Open local period") : selectedPeriod.status === "open" ? (ar ? "إغلاق الفترة محليًا" : "Close local period") : (ar ? "إعادة فتح الفترة" : "Reopen local period")}</Button>{selectedPeriod?.events.map((event,i) => <p className="text-xs break-words" key={i}>{event.action} · {event.actorId} · {event.at} · {event.reason}</p>)}</section>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Field label={ar ? "تاريخ القيد" : "Entry date"}><Input type="date" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} /></Field>
       <Field label={ar ? "العملة" : "Currency"}><Input value={props.currency} readOnly /></Field>
@@ -230,7 +233,7 @@ export function AccountingJournalPreview(props: {
         <Field label={ar ? "ساري حتى (اختياري)" : "Active until (optional)"}><Input type="date" value={accountActiveTo} onChange={(event) => setAccountActiveTo(event.target.value)} /></Field>
         <label className="flex items-center gap-2 self-end pb-2 text-xs"><input type="checkbox" checked={accountPostingAllowed} onChange={(event) => setAccountPostingAllowed(event.target.checked)} /><span>{ar ? "يسمح بالترحيل" : "Allow posting"}</span></label>
       </div>
-      <Button size="sm" variant="outline" disabled={!authorized || !accountCode.trim() || !accountName.trim() || !accountActiveFrom} onClick={createAccount}>{ar ? "إضافة حساب" : "Add account"}</Button>
+      <Button size="sm" variant="outline" disabled={!canAdminister || !accountCode.trim() || !accountName.trim() || !accountActiveFrom} onClick={createAccount}>{ar ? "إضافة حساب" : "Add account"}</Button>
       {accounts.length > 0 ? <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[620px] text-xs"><thead className="bg-muted/40"><tr>{[ar ? "الكود" : "Code", ar ? "الحساب" : "Account", ar ? "النوع" : "Type", ar ? "النطاق" : "Scope", ar ? "الحالة" : "Posting"].map((label) => <th key={label} className="px-3 py-2 text-start">{label}</th>)}</tr></thead><tbody>{accounts.map((account) => <tr key={account.id} className="border-t"><td className="px-3 py-2 font-medium">{account.code}</td><td className="px-3 py-2">{account.name}</td><td className="px-3 py-2">{account.type}</td><td className="px-3 py-2">{account.scope === "company" ? (ar ? "الشركة" : "Company") : (ar ? "الفندق" : "Property")}</td><td className="px-3 py-2">{account.postingAllowed ? (ar ? "قابل للترحيل" : "Posting") : (ar ? "تجميعي" : "Header")}</td></tr>)}</tbody></table></div> : <p className="text-xs text-muted-foreground">{ar ? "ابدأ بإضافة حسابات؛ لا يمكن إنشاء قيد باستخدام معرف حساب حر غير موجود في الدليل." : "Add accounts first. Journals cannot use free-text account identifiers that are absent from the chart."}</p>}
     </section>
     <div className="space-y-2">
