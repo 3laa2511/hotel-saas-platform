@@ -1,11 +1,19 @@
 import { buildJournalEntryDraft, postJournalEntry, isChartAccountPostingEligible, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
-import { canReviewFolioPayment, isActivePaymentActor } from "@/services/folio-payment-controls";
+import { canReviewFolioPayment } from "@/services/folio-payment-controls";
 import { getCurrencyMetadata } from "@/services/money";
 import type { Role } from "@/types";
 import type { PropertyStaffMember } from "@/services/staff";
 export type LocalPeriod = { month: string; propertyId: string; currency: string; status: "open" | "closed"; events: { action: "open" | "close" | "reopen"; actorId: string; at: string; reason: string }[] };
 export type FinanceContext = { propertyId: string; currency: string; role: Role; actorId: string; staff: readonly PropertyStaffMember[]; at: string };
-export const financeActorAllowed = (c: FinanceContext) => canReviewFolioPayment(c.role) && isActivePaymentActor(c.staff, c.propertyId, c.actorId) && !!getCurrencyMetadata(c.currency) && Number.isFinite(Date.parse(c.at));
+export function financeActorAllowed(c: FinanceContext) {
+  if (!canReviewFolioPayment(c.role) || !c.propertyId.trim() || !c.actorId.trim() || !getCurrencyMetadata(c.currency) || !Number.isFinite(Date.parse(c.at))) return false;
+  const propertyStaff = c.staff.filter(row => row.propertyId === c.propertyId);
+  const matches = propertyStaff.filter(row => row.employeeId === c.actorId);
+  const actor = matches[0];
+  return matches.length === 1 && !!actor && !!actor.accountId.trim() && actor.accountStatus === "active" && actor.employmentStatus === "active" && propertyStaff.filter(row => row.accountId === actor.accountId).length === 1;
+}
+/** Preview policy: front-office managers may review journals, not maintain the chart or period locks. */
+export const financeAdministrationAllowed = (c: FinanceContext) => financeActorAllowed(c) && (c.role === "propertyManager" || c.role === "financeDirector");
 function validPeriodHistory(period: LocalPeriod) {
   if (!period.events.length) return false;
   let previousTime = -Infinity, previousActor = "";
@@ -22,7 +30,7 @@ export function isLocalPeriodOpen(periods: readonly LocalPeriod[], propertyId: s
   return matching.length === 1 && matching[0]!.status === "open" && (!matching[0]!.events.length || validPeriodHistory(matching[0]!));
 }
 export function changeLocalPeriod(c: FinanceContext & { periods: readonly LocalPeriod[]; entries: readonly JournalEntry[]; month: string; action: "open" | "close" | "reopen"; reason: string }): LocalPeriod[] | null {
-  if (!financeActorAllowed(c) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month) || !c.reason.trim()) return null;
+  if (!financeAdministrationAllowed(c) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(c.month) || !c.reason.trim()) return null;
   const found = c.periods.filter((row) => row.month === c.month && row.propertyId === c.propertyId && row.currency === c.currency);
   if (found.length > 1) return null;
   const old = found[0], last = old?.events.at(-1);
