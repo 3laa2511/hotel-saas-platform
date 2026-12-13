@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { changeLocalPeriod,isLocalPeriodOpen,postControlledJournal,buildLocalTrialBalance,buildLocalLedgerDetail } from "@/services/local-finance-ledger";
+import { changeLocalPeriod,isLocalPeriodOpen,postControlledJournal,buildLocalTrialBalance,buildLocalLedgerDetail,financeActorAllowed,financeAdministrationAllowed } from "@/services/local-finance-ledger";
 import { buildJournalEntryDraft, buildJournalReversalDraft, type JournalEntry, type ChartAccountPreview } from "@/services/accounting-ledger";
 const staff = ["A","B"].map(id=>({employeeId:id,accountId:id,email:id+"@example.test",name:{ar:id,en:id},jobTitle:{ar:id,en:id},role:"frontDesk" as const,propertyId:"P",departmentId:"PILOT-FRONT" as const,employmentStatus:"active" as const,accountStatus:"active" as const}));
 const c={propertyId:"P",currency:"EGP",role:"propertyManager" as const,actorId:"A",staff,at:"2026-12-11T10:00:00Z"};
@@ -70,4 +70,25 @@ it("posts an exact reversal without mutating the source and reconciles the net b
  expect(postControlledJournal({...input,entries:[original,reversal,duplicate]})).toBeNull();
  const early={...reversal,entryDate:"2026-12-10"};
  expect(postControlledJournal({...input,entry:early,entries:[original,early]})).toBeNull();
+});
+
+it("separates period administration from front-office review permissions",()=>{
+ const periods=open(),entry=draft();
+ const frontOffice={...c,role:"frontDeskManager" as const,actorId:"B"};
+ expect(financeActorAllowed(frontOffice)).toBe(true);
+ expect(financeAdministrationAllowed(frontOffice)).toBe(false);
+ expect(changeLocalPeriod({...args,...frontOffice,periods,action:"close"})).toBeNull();
+ expect(postControlledJournal({...frontOffice,entry,entries:[entry],accounts,periods})?.status).toBe("posted");
+ expect(financeAdministrationAllowed({...c,role:"financeDirector"})).toBe(true);
+ expect(financeAdministrationAllowed(c)).toBe(true);
+ expect(financeActorAllowed({...c,role:"frontDesk"})).toBe(false);
+});
+it("rejects duplicate employee or account identities and inactive or foreign actors",()=>{
+ const a=staff[0]!,b=staff[1]!;
+ expect(financeActorAllowed({...c,staff:[a,a]})).toBe(false);
+ expect(financeActorAllowed({...c,staff:[a,{...b,accountId:a.accountId}]})).toBe(false);
+ expect(financeActorAllowed({...c,staff:[{...a,accountId:""}]})).toBe(false);
+ expect(financeActorAllowed({...c,staff:[{...a,propertyId:"X"}]})).toBe(false);
+ expect(financeActorAllowed({...c,staff:[{...a,employmentStatus:"inactive" as unknown as typeof a.employmentStatus}]})).toBe(false);
+ expect(financeActorAllowed({...c,staff:[a,{...b,propertyId:"X",accountId:a.accountId}]})).toBe(true);
 });
