@@ -303,3 +303,55 @@ export async function handleCustomerBookingRequest(request:Request,config:Config
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const staffBookingAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("issueClaim"),reservationId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("revokeClaim"),reservationId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("pendingRequests")}),
+ z.strictObject({...offerScope,action:z.literal("decide"),requestId:uuid,approve:z.boolean(),reason:z.string().trim().min(1).max(500)}),
+]);
+const pendingDateRow=z.object({request_id:uuid,reservation_id:uuid,arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor,status:z.literal("pending")});
+export async function handleStaffBookingRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=staffBookingAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data;
+  const scope={c:d.companyId,p:d.propertyId};
+  let rpc:string;
+  let args:Record<string,string|boolean|number>=scope;
+  switch(d.action){
+   case "issueClaim":rpc="hotel_issue_booking_claim";args={...scope,res:d.reservationId};break;
+   case "revokeClaim":rpc="hotel_revoke_booking_claim";args={...scope,res:d.reservationId};break;
+   case "pendingRequests":rpc="hotel_list_staff_date_requests";break;
+   case "decide":rpc="hotel_decide_customer_dates";args={...scope,req:d.requestId,approve:d.approve,why:d.reason};break;
+  }
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="issueClaim"){
+   const result=z.string().regex(/^[0-9a-f]{64}$/).safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({claimCode:result.data});
+  }
+  if(d.action==="pendingRequests"){
+   const result=z.array(pendingDateRow).max(100).safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
+  if(d.action==="decide"){
+   if(raw!==(d.approve?"approved":"rejected"))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({status:raw});
+  }
+  if(raw===false)throw new BoundaryError(409,"booking_action_unavailable");
+  if(raw!==true)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({ok:true});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
