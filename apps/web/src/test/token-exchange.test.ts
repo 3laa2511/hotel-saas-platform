@@ -1,0 +1,73 @@
+import {describe,it,expect,vi} from "vitest";
+import {handleTokenExchange} from "@/server/identity.server";
+const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"};
+const userId="00000000-0000-4000-8000-000000000001";
+const user={id:userId,is_anonymous:false};
+const issued={access_token:"aaa.bbb.ccc",refresh_token:"rotated_token",expires_in:3600,token_type:"bearer",user};
+const login={email:"user@example.test",password:" demo password "};
+const req=(body:unknown,headers:Record<string,string>={})=>new Request("https://hotel.example/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+const provider=()=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true));
+describe("guarded token exchange",()=>{
+ it("is disabled by default in the absence of explicit enablement",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleTokenExchange(req(login),"password",config,f,false)).status).toBe(503);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("returns only a validated token pair after verifying user and session",async()=>{
+  const f=provider();
+  const r=await handleTokenExchange(req(login),"password",config,f,true);
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({userId,accessToken:issued.access_token,refreshToken:issued.refresh_token,expiresIn:3600,tokenType:"bearer"});
+  expect(r.headers.get("cache-control")).toContain("no-store");
+  expect(r.headers.has("set-cookie")).toBe(false);
+  expect(f).toHaveBeenNthCalledWith(1,config.url+"/auth/v1/token?grant_type=password",expect.objectContaining({method:"POST",body:JSON.stringify(login),redirect:"error"}));
+  expect(f).toHaveBeenNthCalledWith(3,config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+issued.access_token})}));
+ });
+ it("rotates the refresh token using only the submitted refresh credential",async()=>{
+  const f=provider();
+  const r=await handleTokenExchange(req({refreshToken:"old_token"}),"refresh_token",config,f,true);
+  expect(r.status).toBe(200);
+  expect((await r.json()).refreshToken).toBe("rotated_token");
+  expect(f).toHaveBeenNthCalledWith(1,config.url+"/auth/v1/token?grant_type=refresh_token",expect.objectContaining({body:JSON.stringify({refresh_token:"old_token"})}));
+ });
+ it("rejects role injection and malformed credential bodies",async()=>{
+  const f=vi.fn<typeof fetch>();
+  for(const value of [{...login,role:"platformSuperAdmin"},{email:"not-email",password:"x"},{email:login.email,password:""},null]){
+   expect((await handleTokenExchange(req(value),"password",config,f,true)).status).toBe(400);
+  }
+  expect((await handleTokenExchange(req({refreshToken:"old token"}),"refresh_token",config,f,true)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("rejects cross-origin, non-JSON and oversized requests before contacting Auth",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleTokenExchange(req(login,{Origin:"https://foreign.example"}),"password",config,f,true)).status).toBe(403);
+  expect((await handleTokenExchange(req(login,{"Content-Type":"text/plain"}),"password",config,f,true)).status).toBe(415);
+  expect((await handleTokenExchange(req(login,{"Content-Length":"17000"}),"password",config,f,true)).status).toBe(413);
+  expect((await handleTokenExchange(req({...login,password:"a".repeat(17000)}),"password",config,f,true)).status).toBe(413);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("normalizes credential failures and respects upstream rate limits",async()=>{
+  for(const status of [400,401,403,422,429,500]){
+   const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({message:"private provider detail"},{status}));
+   const r=await handleTokenExchange(req(login),"password",config,f,true);
+   expect(r.status).toBe(status===429?429:status===500?503:401);
+   expect(await r.json()).toEqual({error:status===429?"try_again_later":status===500?"identity_unavailable":"authentication_required"});
+   expect(f).toHaveBeenCalledTimes(1);
+  }
+ });
+ it("denies invalid provider responses, mismatched identity and removed sessions",async()=>{
+  const invalid=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({...issued,expires_in:0}));
+  expect((await handleTokenExchange(req(login),"password",config,invalid,true)).status).toBe(503);
+  const mismatch=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json({...user,id:"00000000-0000-4000-8000-000000000002"}));
+  expect((await handleTokenExchange(req(login),"password",config,mismatch,true)).status).toBe(401);
+  const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(false));
+  expect((await handleTokenExchange(req(login),"password",config,revoked,true)).status).toBe(401);
+ });
+ it("does not retry uncertain refresh exchanges or expose provider exceptions",async()=>{
+  const f=vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("private provider failure"));
+  const r=await handleTokenExchange(req({refreshToken:"old_token"}),"refresh_token",config,f,true);
+  expect(r.status).toBe(503);
+  expect(await r.json()).toEqual({error:"identity_unavailable"});
+  expect(f).toHaveBeenCalledTimes(1);
+ });
+});
