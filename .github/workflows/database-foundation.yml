@@ -53,3 +53,5 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/006_room_inventory.sql
       - name: Verify room availability and allocation invariants
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/room_inventory.sql
+      - name: Race two concurrent room allocations
+        run: bash database/tests/room_concurrency.sh ${{ job.services.postgres.id }}
