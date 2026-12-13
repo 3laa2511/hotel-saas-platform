@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
+import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useBookingRequestPreview } from "@/providers/booking-request-preview-provider";
 import { buildBookingCatalog, listBookableProperties } from "@/services/booking-catalog";
@@ -171,6 +172,7 @@ function BookingPage() {
 
   return <div className="mx-auto max-w-6xl space-y-6 pb-8">
     <Link to="/access" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{ar ? "بوابة الحسابات" : "Account access"}</Link>
+    <CustomerOfferInbox ar={ar} />
     <header className="overflow-hidden rounded-2xl border bg-card">
       <div className="grid gap-5 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
         <div><p className="flex items-center gap-2 text-sm font-medium text-primary"><Sparkles className="size-4" />{ar ? "اكتشف واحجز" : "Discover & book"}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{ar ? "إقامتك وتجربتك… في مكان واحد" : "Your stay and experiences, in one place"}</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{ar ? "ابحث عن فندق أو منتجع أو شقة فندقية، أو احجز خدمة منفصلة مثل السبا والمطاعم والانتقالات والأنشطة." : "Find a hotel, resort or serviced apartment—or book standalone spa, dining, transfers and activities."}</p></div>
