@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Gift } from "lucide-react";
 import { z } from "zod";
+import { CustomerBookingUpdates } from "./customer-booking-updates";
 
 const uuid=z.string().uuid();
 const scopeSchema=z.object({companyId:uuid,propertyId:uuid});
@@ -132,6 +133,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
           </div>
         </article>)}
       </div>}
+      <CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} />
       <p className="text-xs text-muted-foreground">{ar?"تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم.":"Offers refresh while the page is open. Redemption requires a server-confirmed quote."}</p>
     </>}
   </section>;
