@@ -1,0 +1,35 @@
+name: Database foundation
+on:
+  push:
+    paths:
+      - 'database/**'
+      - '.github/workflows/database-foundation.yml'
+  pull_request:
+    paths:
+      - 'database/**'
+      - '.github/workflows/database-foundation.yml'
+permissions:
+  contents: read
+jobs:
+  tenant-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: hotel_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hotel_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap disposable Auth adapter
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/bootstrap_ci.sql
+      - name: Apply tenant schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/001_tenant_identity.sql
+      - name: Verify tenant security
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/tenant_isolation.sql
