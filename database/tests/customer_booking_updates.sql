@@ -86,6 +86,25 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000101'; p uuid:='20000000-
  perform public.hotel_request_customer_dates(c,p,b,alloc,a,a+2,false,23000,req);
  if not public.hotel_withdraw_customer_dates(c,p,req) or public.hotel_withdraw_customer_dates(c,p,req) then raise exception 'withdrawal failed'; end if;
  if not exists(select 1 from public.hotel_customer_booking_feed(c,p) x where x.kind='date_request_withdrawn') then raise exception 'withdraw notification missing'; end if;
+ req:=gen_random_uuid();
+ perform public.hotel_request_customer_dates(c,p,b,alloc,a,a+2,false,23000,req);
+ perform set_config('hotel_test.stale_request',req::text,true);
+end $;
+reset role;
+update hotel_private.rate_plans set nightly_minor=12000 where id='60000000-0000-0000-0000-000000000101';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000101"}',true);
+do $$ declare c uuid:='10000000-0000-0000-0000-000000000101'; p uuid:='20000000-0000-0000-0000-000000000101'; req uuid:=current_setting('hotel_test.stale_request')::uuid; begin
+ begin perform public.hotel_decide_customer_dates(c,p,req,true,'Changed price'); raise exception 'stale quote approved'; exception when invalid_parameter_value then null; end;
+ if (select count(*) from public.hotel_list_staff_date_requests(c,p) x where x.request_id=req)<>1 then raise exception 'failed approval lost request'; end if;
+ if public.hotel_decide_customer_dates(c,p,req,false,'New price requires new consent')<>'rejected' then raise exception 'reject failed'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000103',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000103"}',true);
+do $$ begin
+ if not exists(select 1 from public.hotel_customer_booking_feed('10000000-0000-0000-0000-000000000101','20000000-0000-0000-0000-000000000101') x where x.kind='date_request_rejected') then raise exception 'rejection notification missing'; end if;
+ if not exists(select 1 from public.hotel_customer_bookings('10000000-0000-0000-0000-000000000101','20000000-0000-0000-0000-000000000101') x where x.total_minor=34500) then raise exception 'failed approval altered price'; end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000101"}',true);
