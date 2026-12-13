@@ -1,0 +1,136 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Bell, Gift } from "lucide-react";
+import { z } from "zod";
+
+const uuid=z.string().uuid();
+const scopeSchema=z.object({companyId:uuid,propertyId:uuid});
+type Scope=z.infer<typeof scopeSchema>;
+const tokenSchema=z.object({accessToken:z.string().min(1).max(8192)});
+const feedSchema=z.object({offers:z.array(z.object({offer_id:uuid,title:z.string(),description:z.string(),discount_bps:z.number().int(),published_at:z.string(),ends_at:z.string(),is_read:z.boolean()})).max(100)});
+type Offer=z.infer<typeof feedSchema>["offers"][number];
+
+async function offerAction(scope:Scope,token:string,action:Record<string,string|boolean>,signal?:AbortSignal){
+  return fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,...action}),cache:"no-store",signal});
+}
+
+// Only a real hotel UUID scope may use this inbox. The local booking catalogue remains a preview.
+export function CustomerOfferInbox({ar}:{ar:boolean}){
+  const [scope,setScope]=useState<Scope|null>(null);
+  useEffect(()=>{
+    const q=new URLSearchParams(window.location.search);
+    if(q.getAll("companyId").length!==1||q.getAll("propertyId").length!==1)return;
+    const result=scopeSchema.safeParse({companyId:q.get("companyId"),propertyId:q.get("propertyId")});
+    if(result.success)setScope(result.data);
+  },[]);
+  if(!scope)return null;
+  return <ScopedInbox key={scope.companyId+":"+scope.propertyId} scope={scope} ar={ar}/>;
+}
+function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
+  // Access token stays in this component only. No persistent storage or URL token.
+  const [token,setToken]=useState<string|null>(null);
+  const [offers,setOffers]=useState<Offer[]>([]);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState<"none"|"error"|"expired"|"logoutFailed"|"subscribed"|"unsubscribed">("none");
+  const [revision,setRevision]=useState(0);
+  const [loaded,setLoaded]=useState(false);
+  useEffect(()=>{
+    if(!token)return;
+    const controller=new AbortController();
+    let running=false;
+    const refresh=async()=>{
+      if(running||controller.signal.aborted)return;
+      running=true;
+      try{
+        const result=await offerAction(scope,token,{action:"feed"},controller.signal);
+        if(controller.signal.aborted)return;
+        if(result.status===401){setToken(null);setOffers([]);setLoaded(false);setNotice("expired");return;}
+        if(!result.ok)throw new Error("feed");
+        const parsed=feedSchema.parse(await result.json());
+        if(!controller.signal.aborted){setOffers(parsed.offers);setLoaded(true);}
+      }catch{
+        if(!controller.signal.aborted){setOffers([]);setLoaded(false);setNotice("error");}
+      }finally{running=false;}
+    };
+    void refresh();
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},30000);
+    const onVisibility=()=>{if(document.visibilityState==="visible")void refresh();};
+    document.addEventListener("visibilitychange",onVisibility);
+    return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisibility);};
+  },[scope,token,revision]);
+
+  async function signIn(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(busy)return;
+    const form=event.currentTarget;
+    const fields=new FormData(form);
+    const email=String(fields.get("email")??""),password=String(fields.get("password")??"");
+    form.reset();setBusy(true);setNotice("none");
+    try{
+      const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password}),cache:"no-store"});
+      if(!result.ok)throw new Error("login");
+      setToken(tokenSchema.parse(await result.json()).accessToken);
+      setOffers([]);setLoaded(false);
+    }catch{setNotice("error");}finally{setBusy(false);}
+  }
+  async function mutate(action:Record<string,string|boolean>){
+    if(!token||busy)return;
+    setBusy(true);setNotice("none");
+    try{
+      const result=await offerAction(scope,token,action);
+      if(result.status===401){setToken(null);setOffers([]);setLoaded(false);setNotice("expired");return;}
+      if(!result.ok)throw new Error("offer");
+      if(action.action==="subscribe"){setNotice(action.enabled?"subscribed":"unsubscribed");if(!action.enabled)setOffers([]);}
+      setRevision(v=>v+1);
+    }catch{setNotice("error");}finally{setBusy(false);}
+  }
+  async function signOut(){
+    if(!token||busy)return;
+    setBusy(true);setOffers([]);setLoaded(false);setToken(null);setNotice("none");
+    try{
+      const result=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      if(!result.ok&&result.status!==401)setNotice("logoutFailed");
+    }catch{setNotice("logoutFailed");}finally{setBusy(false);}
+  }
+  const messages={
+    none:"",error:ar?"تعذّر إكمال الطلب. تحقق من اتصالك أو تفعيل الخدمة.":"Request unavailable. Check your connection or service configuration.",
+    expired:ar?"انتهت الجلسة. سجّل الدخول مجددًا.":"Session expired. Sign in again.",
+    logoutFailed:ar?"أُغلقت الجلسة محليًا، لكن تعذّر تأكيد إلغائها على الخادم.":"Local session cleared; server revocation could not be confirmed.",
+    subscribed:ar?"تم الاشتراك في عروض الفندق.":"Subscribed to hotel offers.",
+    unsubscribed:ar?"تم إيقاف إشعارات عروض الفندق.":"Hotel offer notifications disabled.",
+  };
+  const unread=offers.filter(x=>!x.is_read).length;
+  const buttonClass="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
+  return <section aria-label={ar?"إشعارات العروض":"Offer notifications"} className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"عروض الفندق وإشعاراته":"Hotel offers & notifications"}</h2>
+      {token&&<span aria-live="polite" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{unread} {ar?"غير مقروء":"unread"}</span>}
+    </div>
+    {notice!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[notice]}</p>}
+    {!token?<form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
+      <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد لمتابعة عروض هذا الفندق.":"Sign in with a verified account to follow this hotel's offers."}</p>
+      <label className="grid gap-1 text-sm">{ar?"البريد الإلكتروني":"Email"}<input name="email" type="email" autoComplete="email" required maxLength={254} className="min-w-0 rounded-md border bg-background p-2"/></label>
+      <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" autoComplete="current-password" required maxLength={1024} className="min-w-0 rounded-md border bg-background p-2"/></label>
+      <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للعروض":"Sign in to offers"}</button>
+    </form>:<>
+      <div className="flex flex-wrap gap-2">
+        <button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"subscribe",enabled:true})}>{ar?"اشترك في العروض":"Follow offers"}</button>
+        <button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"subscribe",enabled:false})}>{ar?"إلغاء الاشتراك":"Unsubscribe"}</button>
+        <button className={buttonClass} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث":"Refresh"}</button>
+        <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
+      </div>
+      {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
+        {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">
+          <Gift className="mt-1 size-5 shrink-0 text-primary"/>
+          <div className="min-w-0 flex-1 space-y-1 break-words">
+            <h3 className="font-medium">{offer.title}</h3>
+            <p className="text-sm text-muted-foreground">{offer.description}</p>
+            <p className="text-sm font-medium text-primary">{new Intl.NumberFormat(ar?"ar":"en",{style:"percent",maximumFractionDigits:2}).format(offer.discount_bps/10000)} {ar?"خصم":"off"}</p>
+            <p className="text-xs text-muted-foreground">{ar?"ينتهي":"Ends"} {new Date(offer.ends_at).toLocaleString(ar?"ar":"en")}</p>
+            {!offer.is_read&&<button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"read",offerId:offer.offer_id})}>{ar?"تحديد كمقروء":"Mark as read"}</button>}
+          </div>
+        </article>)}
+      </div>}
+      <p className="text-xs text-muted-foreground">{ar?"تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم.":"Offers refresh while the page is open. Redemption requires a server-confirmed quote."}</p>
+    </>}
+  </section>;
+}
