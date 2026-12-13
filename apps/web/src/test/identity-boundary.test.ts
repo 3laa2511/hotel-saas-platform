@@ -11,7 +11,7 @@ function request(query="",authorization="Bearer "+token) {
   return new Request("https://hotel.example/api/auth/session"+query,{headers:{authorization}});
 }
 function provider(general:unknown=[],limited:unknown=[]) {
-  return vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false,user_metadata:{role:"platformSuperAdmin"}})).mockResolvedValueOnce(Response.json(general)).mockResolvedValueOnce(Response.json(limited));
+  return vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false,user_metadata:{role:"platformSuperAdmin"}})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(general)).mockResolvedValueOnce(Response.json(limited));
 }
 describe("server identity boundary",()=>{
   it("rejects missing or malformed credentials before contacting provider",async()=>{
@@ -25,7 +25,7 @@ describe("server identity boundary",()=>{
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({userId});
     expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher).toHaveBeenCalledWith(config.url+"/auth/v1/user",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+token,apikey:config.publishableKey}),redirect:"error"}));
   });
   it("fails closed on rejected credentials and anonymous users",async()=>{
@@ -62,9 +62,27 @@ describe("server identity boundary",()=>{
     expect(await response.json()).toEqual({error:"identity_unavailable"});
   });
   it("does not cache identity or roles across requests",async()=>{
-    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false})).mockResolvedValueOnce(new Response(null,{status:401}));
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(new Response(null,{status:401}));
     expect((await handleIdentityRequest(request(),config,fetcher)).status).toBe(200);
     expect((await handleIdentityRequest(request(),config,fetcher)).status).toBe(401);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("session liveness gate",()=>{
+  it("rejects removed sessions even when Auth still accepts the access token",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false})).mockResolvedValueOnce(Response.json(false));
+    const response=await handleIdentityRequest(request(scope),config,fetcher);
+    expect(response.status).toBe(401);
     expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({method:"POST",body:"{}",headers:expect.objectContaining({Authorization:"Bearer "+token})}));
+  });
+  it("fails closed on malformed or unavailable session checks",async()=>{
+    for(const result of [Response.json(null),Response.json("true"),new Response(null,{status:500})]){
+      const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false})).mockResolvedValueOnce(result);
+      const response=await handleIdentityRequest(request(scope),config,fetcher);
+      expect(response.status).toBe(503);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    }
   });
 });
