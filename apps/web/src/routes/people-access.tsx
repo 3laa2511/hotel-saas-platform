@@ -23,7 +23,7 @@ import { HrDevelopmentPreview } from "@/components/property/hr-development-previ
 
 export const Route = createFileRoute("/people-access")({
   head: () => moduleHead("peopleAccess"),
-  validateSearch:(search:Record<string,unknown>):{section?:"hr-development";hrTab?:"documents"}=>search["section"]==="hr-development"?{section:"hr-development",...(search["hrTab"]==="documents"?{hrTab:"documents" as const}:{})}:{},
+  validateSearch:(search:Record<string,unknown>):{preview?:"demo";section?:"hr-development";hrTab?:"documents"}=>({...((search["preview"]==="demo"||search["section"]==="hr-development")?{preview:"demo" as const}:{}),...(search["section"]==="hr-development"?{section:"hr-development" as const,...(search["hrTab"]==="documents"?{hrTab:"documents" as const}:{})}:{})}),
   component: PeopleAccessPageWithLive,
 });
 
@@ -61,7 +61,12 @@ const permissionScopes = [
 const employmentStatuses: EmploymentStatus[] = ["applicant", "onboarding", "active", "onLeave", "suspended", "ended"];
 const scopes: ScopeKind[] = ["platform", "company", "group", "property", "department", "self", "guest", "owner"];
 
-function PeopleAccessPageWithLive(){const {locale}=usePreferences();const [live,setLive]=useState(false);const {previewRole}=useWorkspace();const allowed=canManagePeopleAccessPreview(previewRole);return <>{allowed&&<div className="flex gap-2 p-3"><Button variant={live?"default":"outline"} onClick={()=>setLive(true)}>{locale==="ar"?"سجل الموظفين الفعلي":"Live staff directory"}</Button><Button variant={!live?"default":"outline"} onClick={()=>setLive(false)}>{locale==="ar"?"المعاينة التجريبية":"Preview only"}</Button></div>}{live&&allowed?<LiveWorkforcePage section="people"/>:<PeopleAccessPage/>}</>;}
+function PeopleAccessPageWithLive(){
+ const {locale}=usePreferences(),{preview}=Route.useSearch(),{previewRole}=useWorkspace();
+ const ar=locale==="ar",demo=preview==="demo",allowed=canManagePeopleAccessPreview(previewRole);
+ // Actual access is decided by the authenticated server, never by a preview role.
+ return <>{demo?<><div role="status" className="m-3 space-y-2 rounded-md border p-3 text-sm"><p className="font-semibold">{ar?"بيانات تجريبية فقط — لا تعدل سجلات الفندق الفعلية":"Demo data only — changes do not affect real hotel records"}</p><Link to="/people-access" search={{}} className="underline">{ar?"العودة للنظام الفعلي":"Return to live staff administration"}</Link></div><PeopleAccessPage/></>:<>{allowed&&<div className="p-3 text-xs"><Link to="/people-access" search={{preview:"demo"}} className="underline">{ar?"عرض بيئة المعاينة التجريبية (غير متصلة بالبيانات الفعلية)":"Open demo-only preview (not connected to live records)"}</Link></div>}<LiveWorkforcePage section="people"/></>}</>;
+}
 function PeopleAccessPage() {
   const {section,hrTab}=Route.useSearch();
   const { locale } = usePreferences();

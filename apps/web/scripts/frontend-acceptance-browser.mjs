@@ -21,6 +21,10 @@ try{
  await setDir("ltr");
  await role("Company Owner / Executive");
  await nav("/people-access");
+ await page.getByTestId("live-workforce-page").waitFor();
+ assert.equal(await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).count(),0);
+ await nav("/people-access?preview=demo");
+ await page.getByText("Demo data only — changes do not affect real hotel records",{exact:true}).waitFor();
  await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).click();
  const identity=page.getByLabel("HR preview staff identity",{exact:true});
  const options=await identity.locator("option").evaluateAll(rows=>rows.map(row=>row.value).filter(Boolean));
@@ -36,7 +40,7 @@ try{
  await page.waitForURL(url=>url.searchParams.get("module")==="documents");
  const row=page.getByTestId("hr-source-document").filter({hasText:"E2E unified HR document"});
  await row.waitFor();
- await nav("/people-access");
+ await nav("/people-access?preview=demo");
  await page.getByRole("tab",{name:"Recruitment, performance, learning & documents",exact:true}).click();
  await page.getByRole("tab",{name:"Documents",exact:true}).click();
  await page.getByTestId("hr-document-record").filter({hasText:"E2E unified HR document"}).waitFor();
