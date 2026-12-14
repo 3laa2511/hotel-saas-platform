@@ -240,7 +240,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
 
 const dateString=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const moneyMinor=z.number().int().min(0).max(28000000000);
-const eventKind=z.enum(["created","confirmed","cancelled","expired","room_changed","dates_changed","date_request_submitted","date_request_approved","date_request_rejected","date_request_withdrawn"]);
+const eventKind=z.enum(["created","confirmed","cancelled","expired","room_changed","dates_changed","date_request_submitted","date_request_approved","date_request_rejected","date_request_withdrawn","receipt_recorded","refund_recorded"]);
 const eventSchema=z.object({event_key:z.string().min(1).max(100),reservation_id:uuid,kind:eventKind,event_at:z.string().datetime({offset:true}),arrival:dateString.nullable(),departure:dateString.nullable(),currency:z.string().length(3).nullable(),total_minor:moneyMinor.nullable(),is_read:z.boolean()});
 const bookingSchema=z.object({reservation_id:uuid,allocation_id:uuid,status:z.enum(["hold","confirmed","cancelled","expired"]),arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor});
 const dateInputs={reservationId:uuid,allocationId:uuid,arrival:dateString,departure:dateString,dropOffer:z.boolean()};
@@ -448,10 +448,12 @@ export async function handleStaffOfferRequest(request:Request,config:Config=conf
 }
 
 const settlementAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("worklist")}),
  z.strictObject({...offerScope,action:z.literal("summary"),reservationId:uuid}),
  z.strictObject({...offerScope,action:z.literal("record"),reservationId:uuid,requestId:uuid,kind:z.enum(["receipt","refund"]),amountMinor:moneyMinor.positive(),currency:z.string().regex(/^[A-Z]{3}$/),method:z.enum(["cash","bankTransfer","externalCard"]),reference:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)}),
 ]);
 const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
+const settlementWorklist=z.array(z.object({reservation_id:uuid,arrival:dateString,departure:dateString,status:z.enum(["hold","confirmed","cancelled","expired"]),summary:settlementSummary})).max(100);
 export async function handleReservationSettlementRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
   if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
@@ -464,10 +466,16 @@ export async function handleReservationSettlementRequest(request:Request,config:
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data;
-  const scope={c:d.companyId,p:d.propertyId,res:d.reservationId};
-  const rpc=d.action==="summary"?"hotel_reservation_settlement_summary":"hotel_record_reservation_settlement";
-  const args=d.action==="summary"?scope:{...scope,req:d.requestId,entry_kind:d.kind,amount:d.amountMinor,entry_currency:d.currency,entry_method:d.method,reference:d.reference};
+  const base={c:d.companyId,p:d.propertyId};
+  const scope=d.action==="worklist"?base:{...base,res:d.reservationId};
+  const rpc=d.action==="worklist"?"hotel_finance_settlement_worklist":d.action==="summary"?"hotel_reservation_settlement_summary":"hotel_record_reservation_settlement";
+  const args=d.action==="record"?{...scope,req:d.requestId,entry_kind:d.kind,amount:d.amountMinor,entry_currency:d.currency,entry_method:d.method,reference:d.reference}:scope;
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="worklist"){
+   const result=settlementWorklist.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
   if(d.action==="summary"){
    if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
    const result=settlementSummary.safeParse(raw);
