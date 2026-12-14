@@ -18,6 +18,7 @@ import { StateFrame } from "@/components/states";
 import { bootScript } from "@/i18n/boot-script";
 import { PreferencesProvider, usePreferences } from "@/providers/preferences-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
+import { WorkforceSessionProvider } from "@/providers/workforce-session-provider";
 import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
 import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy-provider";
 import { PropertyAccommodationPreviewProvider } from "@/providers/property-accommodation-preview-provider";
@@ -180,6 +181,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
+        <WorkforceSessionProvider>
         <RatePlanPreviewProvider>
           <PropertyChargePolicyProvider>
           <PropertyAccommodationPreviewProvider>
@@ -244,6 +246,7 @@ function RootComponent() {
           </PropertyAccommodationPreviewProvider>
           </PropertyChargePolicyProvider>
           </RatePlanPreviewProvider>
+        </WorkforceSessionProvider>
       </PreferencesProvider>
     </QueryClientProvider>
   );
