@@ -585,3 +585,49 @@ export async function handleGroupOperationRequest(request:Request,config:Config=
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const corporateAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("create"),accountId:uuid,code:z.string().regex(/^[A-Z0-9_-]{1,32}$/),name:z.string().trim().min(1).max(160),creditLimitMinor:groupMoney}),
+ z.strictObject({...offerScope,action:z.literal("assign"),groupId:uuid,accountId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("payer"),groupId:uuid}),
+]);
+const corporateRegister=z.array(z.object({account_id:uuid,code:z.string(),name:z.string(),currency:z.string().regex(/^[A-Z]{3}$/),credit_limit_minor:groupMoney,exposure_minor:z.number().int().nonnegative().safe(),available_minor:groupMoney})).max(100);
+const corporatePayer=z.object({groupId:uuid,payerType:z.enum(["unassigned","corporate"]),accountId:uuid.nullable(),accountName:z.string().nullable(),currency:z.string().regex(/^[A-Z]{3}$/)}).refine(x=>x.payerType==="corporate"?x.accountId!==null&&x.accountName!==null:x.accountId===null&&x.accountName===null);
+export async function handleCorporateAccountRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=corporateAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="list"?"hotel_corporate_account_register":d.action==="create"?"hotel_create_corporate_account":d.action==="assign"?"hotel_assign_group_corporate_payer":"hotel_group_payer_summary";
+  const args=d.action==="create"?{...scope,acct:d.accountId,account_code:d.code,account_name:d.name,credit_limit:d.creditLimitMinor}:d.action==="assign"?{...scope,g:d.groupId,acct:d.accountId}:d.action==="payer"?{...scope,g:d.groupId}:scope;
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="list"){
+   const result=corporateRegister.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
+  if(d.action==="payer"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=corporatePayer.safeParse(raw);
+   if(!result.success||result.data.groupId!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({payer:result.data});
+  }
+  if(d.action==="create"){
+   if(raw!==d.accountId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({accountId:raw});
+  }
+  if(raw!==true)throw new BoundaryError(409,"booking_action_unavailable");
+  return jsonResponse({ok:true});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
