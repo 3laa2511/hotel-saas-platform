@@ -666,3 +666,39 @@ export async function handleGroupBillingRequest(request:Request,config:Config=co
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const groupRefundScope={...offerScope,groupId:uuid,receiptId:uuid};
+const groupRefundAction=z.discriminatedUnion("action",[
+ z.strictObject({...groupRefundScope,action:z.literal("quote")}),
+ z.strictObject({...groupRefundScope,action:z.literal("record"),requestId:uuid,amountMinor:groupMoney.positive(),expectedRefundableMinor:groupMoney,reference:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/),reason:z.string().trim().min(1).max(500)}),
+]);
+const groupRefundQuote=z.object({groupId:uuid,receiptId:uuid,currency:z.string().regex(/^[A-Z]{3}$/),method:z.enum(["cash","bankTransfer","externalCard"]),originalMinor:groupMoney,previousRefundsMinor:groupMoney,refundableMinor:groupMoney.nullable(),reviewRequired:z.boolean(),members:z.array(z.object({reservationId:uuid,originalMinor:moneyMinor,refundableMinor:moneyMinor})).min(1).max(20)});
+export async function handleGroupRefundRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=groupRefundAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="record"&&d.amountMinor>d.expectedRefundableMinor)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId,g:d.groupId,original:d.receiptId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="quote"?"hotel_group_refund_quote":"hotel_record_group_refund"),fetcher,d.action==="quote"?scope:{...scope,req:d.requestId,amount:d.amountMinor,expected_refundable:d.expectedRefundableMinor,reference:d.reference,why:d.reason},true);
+  if(d.action==="quote"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=groupRefundQuote.safeParse(raw);
+   if(!result.success||result.data.groupId!==d.groupId||result.data.receiptId!==d.receiptId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({quote:result.data});
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({refundId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
