@@ -4,7 +4,7 @@ const id=(n:number)=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"},scope={companyId:id(1),propertyId:id(2)};
 const req=(body:unknown)=>new Request("https://hotel.example/api/reservation/workforce",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer abc.def.ghi"},body:JSON.stringify(body)});
 const provider=(r:Response)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:id(5),is_anonymous:false})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(r);
-const shift={id:id(6),worker_id:id(5),display_name:"Worker A",starts_at:"2026-12-14T09:00:00Z",ends_at:"2026-12-14T17:00:00Z",checked_in_at:null,checked_out_at:null,state:"scheduled"};
+const shift={id:id(6),worker_id:id(5),display_name:"Worker A",starts_at:"2026-12-14T09:00:00Z",ends_at:"2026-12-14T17:00:00Z",version:1,cancelled:false,checked_in_at:null,checked_out_at:null,state:"scheduled"};
 const list={asOf:"2026-12-14T09:00:00Z",timeZone:"Asia/Riyadh",managerView:false,items:[shift],shiftCount:1,workers:[],workerCount:0};
 const query={...scope,action:"selfList"};
 const punch={...scope,action:"punch",shiftId:id(6),requestId:id(4),kind:"checkIn"};
@@ -29,5 +29,26 @@ describe("workforce boundary",()=>{
  it("preserves permission denial and checks returned shift identity",async()=>{
   expect((await handleWorkforceRequest(req(punch),config,provider(Response.json({}, {status:403})))).status).toBe(403);
   expect((await handleWorkforceRequest(req(punch),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});
+
+describe("shift amendments",()=>{
+ const change={...scope,action:"change",shiftId:id(6),requestId:id(4),expectedVersion:1,kind:"cancel",startsAt:null,endsAt:null,reason:"Schedule change"};
+ it("records exact versioned cancellation",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(change),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_change_workforce_shift",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,shift:id(6),req:id(4),expected_version:1,op:"cancel",start_at:null,end_at:null,why:"Schedule change"})}));
+  expect((await handleWorkforceRequest(req(change),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("rejects inconsistent change and cancelled attendance state",async()=>{
+  const f=vi.fn<typeof fetch>();for(const b of [{...change,startsAt:shift.starts_at},{...change,kind:"reschedule"},{...change,expectedVersion:0}])expect((await handleWorkforceRequest(req(b),config,f)).status).toBe(400);expect(f).not.toHaveBeenCalled();
+  const cancelled={...shift,version:2,cancelled:true,state:"cancelled"};
+  expect((await handleWorkforceRequest(req(query),config,provider(Response.json({...list,items:[cancelled]})))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(query),config,provider(Response.json({...list,items:[{...cancelled,checked_in_at:shift.starts_at}]})))).status).toBe(503);
+ });
+ it("enforces history identity and permission",async()=>{
+  const q={...scope,action:"history",shiftId:id(6)},h={shiftId:id(6),changeCount:0,items:[]};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(h)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...h,shiftId:id(9)})))).status).toBe(503);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
  });
 });
