@@ -1,0 +1,32 @@
+import {describe,it,expect,vi} from "vitest";
+import {handleReservationSettlementRequest} from "@/server/identity.server";
+const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"};
+const scope={companyId:"10000000-0000-4000-8000-000000000001",propertyId:"20000000-0000-4000-8000-000000000001",reservationId:"30000000-0000-4000-8000-000000000001"};
+const requestId="40000000-0000-4000-8000-000000000001";
+const user={id:"50000000-0000-4000-8000-000000000001",is_anonymous:false};
+const request=(body:unknown)=>new Request("https://hotel.example/api/reservation/settlements",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer abc.def.ghi"},body:JSON.stringify(body)});
+const provider=(r:Response)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(r);
+const entry={...scope,action:"record",requestId,kind:"receipt",amountMinor:11500,currency:"SAR",method:"cash",reference:"receipt-2"};
+describe("reservation settlement API",()=>{
+ it("returns recorded balance only without payment references",async()=>{
+  const summary={currency:"SAR",totalMinor:34500,recordedReceiptsMinor:23000,recordedRefundsMinor:0,recordedNetMinor:23000,dueMinor:11500,creditMinor:0,reviewRequired:false};
+  const r=await handleReservationSettlementRequest(request({...scope,action:"summary"}),config,provider(Response.json({...summary,external_reference:"private"})));
+  expect(r.status).toBe(200);expect(await r.json()).toEqual({summary});
+ });
+ it("forwards exact external settlement evidence to the database",async()=>{
+  const f=provider(Response.json(requestId));
+  expect((await handleReservationSettlementRequest(request(entry),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_record_reservation_settlement",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,res:scope.reservationId,req:requestId,entry_kind:"receipt",amount:11500,entry_currency:"SAR",entry_method:"cash",reference:"receipt-2"})}));
+ });
+ it("rejects invalid amounts and spoofed actors",async()=>{
+  const f=vi.fn<typeof fetch>();
+  for(const body of [{...entry,amountMinor:-1},{...entry,amountMinor:1.5},{...entry,recordedBy:user.id}]){
+   expect((await handleReservationSettlementRequest(request(body),config,f)).status).toBe(400);
+  }
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("does not bypass finance authorization or balance limits",async()=>{
+  expect((await handleReservationSettlementRequest(request(entry),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+  expect((await handleReservationSettlementRequest(request(entry),config,provider(Response.json({}, {status:400})))).status).toBe(409);
+ });
+});
