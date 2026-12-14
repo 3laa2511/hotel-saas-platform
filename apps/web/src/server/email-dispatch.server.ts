@@ -3,6 +3,7 @@ import { z } from "zod";
 type Outcome = {kind:"accepted";reference:string} | {kind:"retryable_rejection"|"permanent_rejection"|"ambiguous"};
 type Lease={jobId:string;token:string};
 const payloadSchema=z.object({
+ companyId:z.string().uuid(),propertyId:z.string().uuid(),
  recipient:z.string().email().max(254),
  hotel:z.string().min(1).max(200),
  category:z.enum(["booking","offer"]),
@@ -42,8 +43,11 @@ export function createResendBookingSender(config:unknown,fetcher:typeof fetch=fe
  return async(message)=>{
   if(message.category!=="booking"||message.kind==="offer")return {kind:"permanent_rejection"};
   // Minimize information in external messages. No guest name, amount, dates, reservation ID or claim code.
+  const link=new URL(url);
+  link.searchParams.set("companyId",message.companyId);
+  link.searchParams.set("propertyId",message.propertyId);
   const subject="تحديث على حجزك | Booking update";
-  const text="لديك تحديث على حجزك. سجّل الدخول إلى حسابك للاطلاع على التفاصيل وإدارة تفضيلات الإشعارات.\nYou have a booking update. Sign in to view details and manage notification preferences.\n"+url.toString();
+  const text="لديك تحديث على حجزك. سجّل الدخول إلى حسابك للاطلاع على التفاصيل وإدارة تفضيلات الإشعارات.\nYou have a booking update. Sign in to view details and manage notification preferences.\n"+link.toString();
   try{
    const response=await fetcher("https://api.resend.com/emails",{
     method:"POST",headers:{Authorization:"Bearer "+parsed.apiKey,"Content-Type":"application/json","Idempotency-Key":message.idempotencyKey},
