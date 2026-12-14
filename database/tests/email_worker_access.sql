@@ -81,7 +81,7 @@ begin
  select x.job_id,x.token into j,t from hotel_delivery.lease_booking() x;
  if j is null or t is null then raise exception 'worker could not lease booking'; end if;
  payload:=hotel_delivery.begin_booking(j,t);
- if payload->>'category' is distinct from 'booking' or payload->>'recipient' is distinct from 'customer1@example.test' then raise exception 'worker payload mismatch'; end if;
+ if payload->>'category' is distinct from 'booking' or payload->>'recipient' is distinct from 'customer1@example.test' or payload->>'companyId' is distinct from '10000000-0000-0000-0000-000000000131' or payload->>'propertyId' is distinct from '20000000-0000-0000-0000-000000000131' then raise exception 'worker payload mismatch'; end if;
  if not hotel_delivery.finish_booking(j,t,'accepted','synthetic-worker-acceptance') then raise exception 'worker could not finish'; end if;
  begin perform * from hotel_private.customer_email_outbox; raise exception 'worker raw queue access'; exception when insufficient_privilege then null; end;
  begin perform * from auth.users; raise exception 'worker raw auth access'; exception when insufficient_privilege then null; end;
