@@ -30,3 +30,23 @@ describe("reservation settlement API",()=>{
   expect((await handleReservationSettlementRequest(request(entry),config,provider(Response.json({}, {status:400})))).status).toBe(409);
  });
 });
+
+describe("finance worklist",()=>{
+ it("returns scoped balances without recipient or reference data",async()=>{
+  const summary={currency:"SAR",totalMinor:34500,recordedReceiptsMinor:23000,recordedRefundsMinor:0,recordedNetMinor:23000,dueMinor:11500,creditMinor:0,reviewRequired:false};
+  const item={reservation_id:scope.reservationId,arrival:"2027-01-01",departure:"2027-01-04",status:"confirmed",summary};
+  const {reservationId:unused,...property}=scope;
+  const f=provider(Response.json([{...item,external_reference:"private",guest_email:"private@example.test"}]));
+  const r=await handleReservationSettlementRequest(request({...property,action:"worklist"}),config,f);
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({items:[item]});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_finance_settlement_worklist",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId})}));
+ });
+ it("denies worklist access and rejects caller-supplied finance roles",async()=>{
+  const {reservationId:unused,...property}=scope;
+  expect((await handleReservationSettlementRequest(request({...property,action:"worklist"}),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+  const f=vi.fn<typeof fetch>();
+  expect((await handleReservationSettlementRequest(request({...property,action:"worklist",role:"financeDirector"}),config,f)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+ });
+});
