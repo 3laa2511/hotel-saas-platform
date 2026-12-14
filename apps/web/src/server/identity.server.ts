@@ -631,3 +631,38 @@ export async function handleCorporateAccountRequest(request:Request,config:Confi
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const groupBillingAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,groupId:uuid,action:z.literal("statement")}),
+ z.strictObject({...offerScope,groupId:uuid,action:z.literal("receipt"),requestId:uuid,amountMinor:groupMoney.positive(),expectedDueMinor:groupMoney,currency:z.string().regex(/^[A-Z]{3}$/),method:z.enum(["cash","bankTransfer","externalCard"]),reference:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)}),
+]);
+const groupBillingStatement=z.object({groupId:uuid,currency:z.string().length(3),accountId:uuid.nullable(),contractedTotalMinor:groupMoney,recordedNetMinor:groupMoney,dueMinor:groupMoney.nullable(),creditMinor:groupMoney.nullable(),reviewRequired:z.boolean(),members:z.array(z.object({reservationId:uuid,summary:settlementSummary})).min(2).max(20),receipts:z.array(z.object({id:uuid,amount_minor:groupMoney,recorded_at:z.string().datetime({offset:true}),method:z.enum(["cash","bankTransfer","externalCard"])})).max(100)});
+export async function handleGroupBillingRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=groupBillingAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="receipt"&&d.amountMinor>d.expectedDueMinor)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId,g:d.groupId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="statement"?"hotel_group_billing_statement":"hotel_record_group_receipt"),fetcher,d.action==="statement"?scope:{...scope,req:d.requestId,amount:d.amountMinor,expected_due:d.expectedDueMinor,entry_currency:d.currency,entry_method:d.method,reference:d.reference},true);
+  if(d.action==="statement"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=groupBillingStatement.safeParse(raw);
+   if(!result.success||result.data.groupId!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({statement:result.data});
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({receiptId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
