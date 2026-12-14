@@ -1299,3 +1299,33 @@ export async function handleOperationalTeamRequest(request:Request,config:Config
   return jsonResponse({id:x.data});
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
+
+const housekeepingReportRequest=z.strictObject({...offerScope,from:dateString.nullable(),to:dateString.nullable()});
+const housekeepingReportTotals=z.object({attempts:boardCount,rooms:boardCount,soloAttempts:boardCount,teamAttempts:boardCount,firstInspected:boardCount,firstPassed:boardCount,reworkAttempts:boardCount,pendingInspection:boardCount,approvedAttempts:boardCount,queuedNow:boardCount}).refine(x=>x.attempts===x.soloAttempts+x.teamAttempts&&x.attempts===x.reworkAttempts+x.pendingInspection+x.approvedAttempts&&x.rooms<=x.attempts&&x.firstPassed<=x.firstInspected&&x.firstPassed<=x.approvedAttempts&&x.firstInspected<=x.approvedAttempts+x.reworkAttempts);
+const housekeepingDurationFields={attempts:boardCount,solo_attempts:boardCount,team_attempts:boardCount,avg_solo_minutes:minutes,avg_team_elapsed_minutes:minutes};
+const housekeepingReportWorker=z.object({...housekeepingDurationFields,worker_id:uuid,display_name:z.string().max(160).nullable(),eligible_now:z.boolean(),rooms:boardCount,lead_attempts:boardCount,first_inspected:boardCount,first_passed:boardCount,rework_attempts:boardCount,pending_inspection:boardCount,assigned_now:boardCount,in_progress_now:boardCount,inspection_now:boardCount}).refine(x=>x.attempts===x.solo_attempts+x.team_attempts&&x.rooms<=x.attempts&&x.solo_attempts<=x.lead_attempts&&x.lead_attempts<=x.attempts&&x.first_passed<=x.first_inspected&&x.first_inspected+x.pending_inspection<=x.attempts&&x.rework_attempts+x.pending_inspection<=x.attempts&&(x.solo_attempts>0||x.avg_solo_minutes===null)&&(x.team_attempts>0||x.avg_team_elapsed_minutes===null));
+const housekeepingReportType=z.object({...housekeepingDurationFields,room_type_id:uuid,type_code:z.string().min(1).max(32)}).refine(x=>x.attempts===x.solo_attempts+x.team_attempts&&(x.solo_attempts>0||x.avg_solo_minutes===null)&&(x.team_attempts>0||x.avg_team_elapsed_minutes===null));
+const housekeepingReportResponse=z.object({businessDate:dateString,from:dateString,to:dateString,totals:housekeepingReportTotals,workers:z.array(housekeepingReportWorker).max(200),workerCount:boardCount,roomTypes:z.array(housekeepingReportType).max(100),roomTypeCount:boardCount});
+export async function handleHousekeepingPerformanceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=housekeepingReportRequest.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if((d.from===null)!==(d.to===null)||(d.from!==null&&d.to!==null&&(d.from>d.to||Date.parse(d.to)-Date.parse(d.from)>365*86400000)))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(live===false)throw new BoundaryError(401,"authentication_required");
+  if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_housekeeping_performance",fetcher,{c:d.companyId,p:d.propertyId,from_day:d.from,to_day:d.to},true);
+  const result=housekeepingReportResponse.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  const x=result.data;
+  if(x.from>x.to||x.to>x.businessDate||(d.from!==null&&(x.from!==d.from||x.to!==d.to))||x.workers.length>x.workerCount||x.roomTypes.length>x.roomTypeCount||new Set(x.workers.map(w=>w.worker_id)).size!==x.workers.length||new Set(x.roomTypes.map(t=>t.room_type_id)).size!==x.roomTypes.length)throw new BoundaryError(503,"identity_unavailable");
+  const typeTotal=x.roomTypes.reduce((sum,t)=>sum+t.attempts,0);
+  if(typeTotal>x.totals.attempts||(x.roomTypes.length===x.roomTypeCount&&typeTotal!==x.totals.attempts)||x.workers.some(w=>w.attempts>x.totals.attempts))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse(x);
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
+}
