@@ -213,3 +213,5 @@ The group browser acceptance previously exercised a removed local leave preview.
 061 adds a manager-only named immutable shift template library, duplicate-name prevention and exact creation replay. Templates prefill hotel-local publication times (including overnight shifts), while existing shift/series publication enforces eligibility, conflicts and leave. No edit/archive or template association in published shift history yet. CI pending.
 
 062 adds a scoped in-app inbox derived from durable shift, leave, swap and correction records, with persistent per-user read receipts and independent manager review items. Notification read is distinct from shift receipt or approval. Explicit refresh, 100 displayed items, 90-day recent outcomes, no external delivery or background polling. CI pending.
+
+063 adds a live manager-only eligible workforce directory and display-name correction with exact replay, stale-name protection and audit. The People & Access page offers a separate authenticated live directory; account provisioning, role mutation, HR development, and employee lifecycle preview remain separate. No production deployment. CI pending.

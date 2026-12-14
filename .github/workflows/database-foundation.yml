@@ -292,3 +292,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/062_workforce_notifications.sql
       - name: Verify workforce notification visibility and read state
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_notifications.sql
+
+      - name: Apply live staff directory
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/063_workforce_staff_directory.sql
+      - name: Verify staff directory scope and label audit
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_staff_directory.sql
