@@ -881,3 +881,38 @@ export async function handleFrontOfficeRequest(request:Request,config:Config=con
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const readinessState=z.enum(["unknown","dirty","cleaned","ready"]);
+const readinessVersion=z.number().int().nonnegative().safe();
+const housekeepingAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("record"),roomId:uuid,requestId:uuid,expectedVersion:readinessVersion,target:z.enum(["dirty","cleaned","ready"]),reason:z.string().trim().min(1).max(500)}),
+]);
+const housekeepingRow=z.object({room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),state:readinessState,version:readinessVersion,changed_at:z.string().datetime({offset:true}).nullable(),occupied:z.boolean(),priority:z.number().int().min(0).max(3)});
+const housekeepingList=z.object({items:z.array(housekeepingRow).max(200),canEdit:z.boolean(),canInspect:z.boolean(),roomCount:readinessVersion});
+export async function handleHousekeepingRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=housekeepingAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_housekeeping_worklist":"hotel_record_room_readiness"),fetcher,d.action==="list"?scope:{...scope,r:d.roomId,req:d.requestId,expected_version:d.expectedVersion,target:d.target,why:d.reason},true);
+  if(d.action==="list"){
+   const result=housekeepingList.safeParse(raw);
+   if(!result.success||result.data.items.length>result.data.roomCount||result.data.canInspect&&!result.data.canEdit)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({eventId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
