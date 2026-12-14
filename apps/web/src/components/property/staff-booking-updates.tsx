@@ -10,6 +10,7 @@ import { MaintenanceAssignments } from "./maintenance-assignments";
 import { MaintenanceConsole } from "./maintenance-console";
 import { CleaningDispatch } from "./cleaning-dispatch";
 import { HousekeepingPerformance } from "./housekeeping-performance";
+import { WorkforceConsole } from "./workforce-console";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { GroupStayConsole } from "./group-stay-console";
@@ -137,6 +138,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <FrontOfficeConsole scope={scope} token={token} ar={ar}/>
     <GroupStayConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingReadinessConsole scope={scope} token={token} ar={ar}/>
+    <WorkforceConsole scope={scope} token={token} language={ar?"ar":"en"} manager/>
     <CleaningTasksConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingPerformance scope={scope} token={token} ar={ar}/>
     <CleaningDispatch scope={scope} token={token} ar={ar}/>
