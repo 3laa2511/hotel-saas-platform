@@ -122,3 +122,13 @@ describe("named shift templates",()=>{
   expect((await handleWorkforceRequest(req({...scope,action:"templateList"}),config,provider(Response.json({...result,items:[{...result.items[0],duration_minutes:1441}]})))).status).toBe(503);
  });
 });
+
+describe("workforce inbox",()=>{
+ it("routes scoped notification list and read without trusting a supplied user",async()=>{
+  const q={...scope,action:"notificationList",selfOnly:true},result={managerView:false,count:1,unread:1,items:[{event_key:"shiftPublished:"+id(6),kind:"shiftPublished",item_id:id(6),occurred_at:shift.starts_at,read_at:null}]};
+  const f=provider(Response.json(result));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_notification_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,self_only:true})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,unread:0})))).status).toBe(503);
+  const g=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req({...scope,action:"notificationRead",selfOnly:true,eventKey:result.items[0]!.event_key}),config,g)).status).toBe(200);
+ });
+});
