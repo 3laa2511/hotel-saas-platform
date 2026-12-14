@@ -5,6 +5,7 @@ import { StaffSettlementConsole } from "@/components/customer/reservation-settle
 import { GroupBillingConsole } from "./group-billing-console";
 import { CorporateAgingConsole } from "./corporate-aging-console";
 import { CorporateAccountConsole } from "./corporate-account-console";
+import { OperationalTeamsConsole } from "./operational-teams-console";
 import { MaintenanceAssignments } from "./maintenance-assignments";
 import { MaintenanceConsole } from "./maintenance-console";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
@@ -134,6 +135,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <CleaningTasksConsole scope={scope} token={token} ar={ar}/>
     <MaintenanceConsole scope={scope} token={token} ar={ar}/>
     <MaintenanceAssignments scope={scope} token={token} ar={ar}/>
+    <OperationalTeamsConsole scope={scope} token={token} ar={ar}/>
     <StaffGroupConsole scope={scope} token={token} ar={ar}/>
     <CorporateAccountConsole scope={scope} token={token} ar={ar}/>
     <CorporateAgingConsole scope={scope} token={token} ar={ar}/>
