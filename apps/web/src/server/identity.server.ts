@@ -1171,3 +1171,43 @@ export async function handleRoomHistoryRequest(request:Request,config:Config=con
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const faultCategory=z.enum(["hvac","plumbing","electrical","furniture","appliances","doorsLocks","network","structural","other"]);
+const analyticsAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("report"),from:dateString.nullable(),to:dateString.nullable()}),
+ z.strictObject({...offerScope,action:z.literal("classify"),ticketId:uuid,requestId:uuid,category:faultCategory,reason:z.string().trim().min(1).max(500)}),
+]);
+const minutes=z.number().finite().nonnegative().nullable();
+const analyticsTotals=z.object({reported:boardCount,repaired:boardCount,closed:boardCount,unrepairedNow:boardCount,awaitingApprovalNow:boardCount,avgResolutionMinutes:minutes,avgWorkMinutes:minutes,resolutionSamples:boardCount,workSamples:boardCount}).refine(x=>x.resolutionSamples<=x.repaired&&x.workSamples<=x.repaired&&(x.avgResolutionMinutes===null)===(x.resolutionSamples===0)&&(x.avgWorkMinutes===null)===(x.workSamples===0));
+const analyticsCategory=z.object({category:z.union([faultCategory,z.literal("unclassified")]),reported:boardCount,repaired:boardCount,closed:boardCount,unrepaired_now:boardCount,awaiting_approval_now:boardCount,avg_resolution_minutes:minutes,avg_work_minutes:minutes,resolution_samples:boardCount,work_samples:boardCount}).refine(x=>x.resolution_samples<=x.repaired&&x.work_samples<=x.repaired&&(x.avg_resolution_minutes===null)===(x.resolution_samples===0)&&(x.avg_work_minutes===null)===(x.work_samples===0));
+const analyticsResponse=z.object({businessDate:dateString,from:dateString,to:dateString,totals:analyticsTotals,categories:z.array(analyticsCategory).max(10),repeated:z.array(z.object({room_id:uuid,room_code:z.string().max(32),category:faultCategory,lifetime_faults:boardCount.min(2),period_faults:boardCount,lifetime_repairs:boardCount,last_fault:z.string().datetime({offset:true})}).refine(x=>x.category!=="other"&&x.period_faults<=x.lifetime_faults&&x.lifetime_repairs<=x.lifetime_faults)).max(100),repeatCount:boardCount,unclassified:z.array(z.object({id:uuid,room_id:uuid,room_code:z.string().max(32),description:z.string().max(500),status:z.enum(["reported","inProgress","repaired","closed"]),created_at:z.string().datetime({offset:true})})).max(100),unclassifiedCount:boardCount});
+export async function handleMaintenanceAnalyticsRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=analyticsAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="report"&&((d.from===null)!==(d.to===null)||(d.from!==null&&d.to!==null&&(d.from>d.to||Date.parse(d.to)-Date.parse(d.from)>365*86400000))))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="report"?"hotel_maintenance_analytics":"hotel_classify_maintenance_fault"),fetcher,d.action==="report"?{...scope,from_day:d.from,to_day:d.to}:{...scope,ticket:d.ticketId,req:d.requestId,category:d.category,why:d.reason},true);
+  if(d.action==="classify"){
+   const result=uuid.safeParse(raw);
+   if(!result.success||result.data!==d.ticketId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({ticketId:result.data});
+  }
+  const result=analyticsResponse.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  const x=result.data,t=x.totals, sum=(key:"reported"|"repaired"|"closed"|"unrepaired_now"|"awaiting_approval_now"|"resolution_samples"|"work_samples")=>x.categories.reduce((s,c)=>s+c[key],0);
+  if(x.from>x.to||x.to>x.businessDate||(d.from!==null&&(x.from!==d.from||x.to!==d.to))||x.repeated.length> x.repeatCount||x.unclassified.length>x.unclassifiedCount||new Set(x.categories.map(c=>c.category)).size!==x.categories.length||sum("reported")!==t.reported||sum("repaired")!==t.repaired||sum("closed")!==t.closed||sum("unrepaired_now")!==t.unrepairedNow||sum("awaiting_approval_now")!==t.awaitingApprovalNow||sum("resolution_samples")!==t.resolutionSamples||sum("work_samples")!==t.workSamples)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse(x);
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
