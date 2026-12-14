@@ -36,14 +36,14 @@ returns jsonb language sql stable security invoker set search_path='' as $$
   and o.withdrawn_at is null and o.ends_at>clock_timestamp() and rp.active and rp.currency=pr.currency and rp.valid_to>=(now() at time zone pr.time_zone)::date))
 $$;
 -- Worker-only; return lease references, not addresses. Recovery distinguishes unstarted from ambiguous sends.
-create function hotel_private.lease_email_jobs(batch_size integer default 20)
+create function hotel_private.lease_email_jobs(batch_size integer default 20,category_filter text default null)
 returns table(job_id uuid,token uuid) language plpgsql security invoker set search_path='' as $$
 begin
- if batch_size is null or batch_size not between 1 and 100 then raise exception 'invalid_batch' using errcode='22023'; end if;
+ if batch_size is null or batch_size not between 1 and 100 or (category_filter is not null and category_filter not in ('booking','offer')) then raise exception 'invalid_batch' using errcode='22023'; end if;
  update hotel_private.customer_email_outbox q set status='pending',lease_token=null,lease_until=null where q.status='leased' and q.lease_until<=clock_timestamp();
  update hotel_private.customer_email_outbox q set status='uncertain',outcome_code='dispatch_timeout',lease_token=null,lease_until=null where q.status='dispatching' and q.lease_until<=clock_timestamp();
  return query with picked as (
- select q.id from hotel_private.customer_email_outbox q where q.status='pending' and q.available_at<=clock_timestamp() and q.attempt_count<5
+ select q.id from hotel_private.customer_email_outbox q where q.status='pending' and q.available_at<=clock_timestamp() and q.attempt_count<5 and (category_filter is null or q.category=category_filter)
  order by q.available_at,q.queued_at,q.id limit batch_size for update skip locked
  ) update hotel_private.customer_email_outbox q set status='leased',lease_token=gen_random_uuid(),lease_until=clock_timestamp()+interval '2 minutes'
  from picked x where q.id=x.id returning q.id,q.lease_token;
@@ -81,5 +81,5 @@ begin
  lease_token=null,lease_until=null where x.id=job;
  return true;
 end $$;
-revoke all on function hotel_private.resolve_email_job(uuid),hotel_private.lease_email_jobs(integer),hotel_private.begin_email_dispatch(uuid,uuid),hotel_private.finish_email_dispatch(uuid,uuid,text,text) from public,anon,authenticated;
+revoke all on function hotel_private.resolve_email_job(uuid),hotel_private.lease_email_jobs(integer,text),hotel_private.begin_email_dispatch(uuid,uuid),hotel_private.finish_email_dispatch(uuid,uuid,text,text) from public,anon,authenticated;
 commit;
