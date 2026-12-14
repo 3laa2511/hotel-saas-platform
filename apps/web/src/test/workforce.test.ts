@@ -164,3 +164,13 @@ describe("staff access boundaries",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("ordinary staff departure",()=>{
+ it("routes only a scoped departure and validates the returned worker",async()=>{
+  const q={...scope,action:"staffDepart",workerId:id(5),requestId:id(4),reason:"Departure"};
+  const f=provider(Response.json(id(5)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_depart_workforce_staff",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(5),req:id(4),why:"Departure"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req({...q,role:"propertyManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
+ });
+});
