@@ -86,11 +86,11 @@ begin
  n.allocation_id as booked_allocation_id,b.id as booked_reservation_id,b.status as booking_status,
  coalesce(b.status='hold' and b.hold_expires_at<=now(),false) as expired_hold,
  exists(select 1 from hotel_private.maintenance_tickets m where m.company_id=c and m.property_id=p and m.room_id=r.id and m.severity='urgent' and m.status<>'closed') as urgent_maintenance,
- (select count(*) from hotel_private.reservations z join hotel_private.room_allocations a on a.id=z.allocation_id left join hotel_private.cleaning_tasks ct on ct.company_id=r.company_id and ct.property_id=r.property_id and ct.room_id=r.id and ct.status<>'completed'
- left join hotel_private.reservation_stays st on st.reservation_id=z.id where z.company_id=c and z.property_id=p and z.room_id=r.id and z.status='confirmed' and a.arrival=day and st.reservation_id is null) as scheduled_arrivals,
+ (select count(*) from hotel_private.reservations z join hotel_private.room_allocations a on a.id=z.allocation_id left join hotel_private.reservation_stays st on st.reservation_id=z.id where z.company_id=c and z.property_id=p and z.room_id=r.id and z.status='confirmed' and a.arrival=day and st.reservation_id is null) as scheduled_arrivals,
  (select count(*) from hotel_private.reservations z join hotel_private.room_allocations a on a.id=z.allocation_id left join hotel_private.reservation_stays st on st.reservation_id=z.id where z.company_id=c and z.property_id=p and z.room_id=r.id and z.status='confirmed' and a.departure=day and (st.reservation_id is null or st.checked_out_at is null)) as scheduled_departures
  from hotel_private.rooms r join hotel_private.room_types t on t.company_id=r.company_id and t.property_id=r.property_id and t.id=r.room_type_id
  left join hotel_private.room_readiness v on v.company_id=r.company_id and v.property_id=r.property_id and v.room_id=r.id
+ left join hotel_private.cleaning_tasks ct on ct.company_id=r.company_id and ct.property_id=r.property_id and ct.room_id=r.id and ct.status<>'completed'
  left join hotel_private.reservation_stays s on s.company_id=r.company_id and s.property_id=r.property_id and s.room_id=r.id and s.checked_out_at is null
  left join hotel_private.room_allocations sa on sa.id=s.allocation_id
  left join hotel_private.room_nights n on n.company_id=r.company_id and n.property_id=r.property_id and n.room_id=r.id and n.night=day
