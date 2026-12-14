@@ -16,9 +16,13 @@ returns table(job_id uuid,token uuid) language sql security definer set search_p
 $$;
 create function hotel_delivery.begin_booking(job uuid,token uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
+declare c uuid; p uuid; payload jsonb;
 begin
- if not exists(select 1 from hotel_private.customer_email_outbox q where q.id=job and q.category='booking') then return null; end if;
- return hotel_private.begin_email_dispatch(job,token);
+ select q.company_id,q.property_id into c,p from hotel_private.customer_email_outbox q where q.id=job and q.category='booking';
+ if not found then return null; end if;
+ payload:=hotel_private.begin_email_dispatch(job,token);
+ if payload is null then return null; end if;
+ return payload||jsonb_build_object('companyId',c,'propertyId',p);
 end $$;
 create function hotel_delivery.finish_booking(job uuid,token uuid,outcome text,reference text)
 returns boolean language plpgsql security definer set search_path='' as $$
