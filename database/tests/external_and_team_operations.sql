@@ -51,6 +51,10 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000401';p uuid:='20000000-0
  perform public.hotel_maintenance_action(c,p,r2,gen_random_uuid(),t,1,'start','Vendor arrived',null,null);
  perform public.hotel_maintenance_action(c,p,r2,gen_random_uuid(),t,2,'repair','Manager verified vendor repair',null,null);
  if not exists(select 1 from jsonb_array_elements(public.hotel_external_maintenance_worklist(c,p)->'items') x where x->>'id'=t::text and x->>'technician_name'='External technician' and x->>'recorded_by'=auth.uid()::text) then raise exception 'external evidence missing';end if;
+ perform public.hotel_register_operational_staff_label(c,p,w,'Cleaner A');
+ perform public.hotel_register_operational_staff_label(c,p,w2,'Cleaner B');
+ if public.hotel_register_operational_staff_label(c,p,w,'Cleaner A')<>w then raise exception 'name replay failed';end if;
+ begin perform public.hotel_register_operational_staff_label(c,p,w,'Changed name');raise exception 'label overwrite accepted';exception when invalid_parameter_value then null;end;
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),0,'dirty','Needs cleaning');
  select (x->>'id')::uuid into task from jsonb_array_elements(public.hotel_cleaning_task_worklist(c,p)->'items') x where x->>'room_id'=r::text;
  k:=gen_random_uuid();
@@ -74,7 +78,7 @@ select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":f
 do $$ declare c uuid:='10000000-0000-0000-0000-000000000401';p uuid:='20000000-0000-0000-0000-000000000401';r uuid:='50000000-0000-0000-0000-000000000401';q jsonb;begin
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),2,'ready','Verified');
  q:=public.hotel_cleaning_execution_history(c,p);
- if (q->>'executionCount')::int<>1 or jsonb_array_length(q->'items'->0->'actual_members')<>2 or q->'items'->0->>'inspection'<>'approved' or q->'items'->0->>'inspected_by'<>auth.uid()::text or (q->'items'->0->>'elapsed_minutes')::numeric<0 then raise exception 'team evidence mismatch: %',q;end if;
+ if (q->>'executionCount')::int<>1 or jsonb_array_length(q->'items'->0->'actual_members')<>2 or not exists(select 1 from jsonb_array_elements(q->'items'->0->'participants') x where x->>'name'='Cleaner A') or not exists(select 1 from jsonb_array_elements(q->'items'->0->'participants') x where x->>'name'='Cleaner B') or q->'items'->0->>'inspector_name'<>'Cleaner B' or q->'items'->0->>'inspection'<>'approved' or q->'items'->0->>'inspected_by'<>auth.uid()::text or (q->'items'->0->>'elapsed_minutes')::numeric<0 then raise exception 'team evidence mismatch: %',q;end if;
 end $$;
 reset role;
 rollback;
