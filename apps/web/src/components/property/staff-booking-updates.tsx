@@ -9,6 +9,7 @@ import { MaintenanceConsole } from "./maintenance-console";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { GroupStayConsole } from "./group-stay-console";
+import { MaintenanceAnalytics } from "./maintenance-analytics";
 import { RoomHistoryReport } from "./room-history-report";
 import { DailyRoomBoard } from "./daily-room-board";
 import { FrontOfficeConsole } from "./front-office-console";
@@ -125,6 +126,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث الطلبات":"Refresh requests"}</button><button className={button} disabled={busy} onClick={()=>void logout()}>{ar?"خروج":"Sign out"}</button></div>
     <DailyRoomBoard scope={scope} token={token} ar={ar}/>
     <RoomHistoryReport scope={scope} token={token} ar={ar}/>
+    <MaintenanceAnalytics scope={scope} token={token} ar={ar}/>
     <FrontOfficeConsole scope={scope} token={token} ar={ar}/>
     <GroupStayConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingReadinessConsole scope={scope} token={token} ar={ar}/>
