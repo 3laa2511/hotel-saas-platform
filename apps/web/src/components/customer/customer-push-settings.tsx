@@ -48,8 +48,12 @@ export function CustomerPushSettings({scope,token,ar}:{scope:Scope;token:string;
     await previous.unregister();
    }
    const r=await navigator.serviceWorker.register(url.href,{scope:"/book"});
-   const active=await navigator.serviceWorker.ready;
-   if(active.scope!==r.scope||active.active?.scriptURL!==url.href)throw new Error("scope_conflict");
+   // Wait for this registration, not an unrelated service worker controlling the page.
+   const deadline=Date.now()+10000;
+   while(r.active?.state!=="activated"||r.active.scriptURL!==url.href){
+    if(Date.now()>deadline)throw new Error("activation_timeout");
+    await new Promise<void>(resolve=>window.setTimeout(resolve,100));
+   }
    sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:config.publicKey});
    await api(scope,token,{action:"register",endpoint:sub.endpoint,booking,offers});
    setStatus("enabled");
