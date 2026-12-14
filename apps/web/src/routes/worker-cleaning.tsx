@@ -2,6 +2,8 @@ import {useCallback,useState,type FormEvent} from "react";
 import {createFileRoute} from "@tanstack/react-router";
 import {z} from "zod";
 import {WorkforcePushSettings,disableWorkforceDevicePush} from "@/components/property/workforce-push-settings";
+import {DevelopmentConsole} from "@/components/property/development-console";
+import {HrDocumentsConsole} from "@/components/property/hr-documents-console";
 import {WorkforceConsole} from "@/components/property/workforce-console";
 import {CleaningTasksConsole} from "@/components/property/cleaning-tasks-console";
 
@@ -41,5 +43,7 @@ function WorkerPortal({scope}:{scope:Scope|null}){
  <WorkforcePushSettings scope={scope} token={token} ar={language==="ar"}/>
  <WorkforceConsole scope={scope} token={token} language={language} onExpired={expire}/>
  <CleaningTasksConsole scope={scope} token={token} ar={language==="ar"} workerLanguage={language} onExpired={expire}/>
+ <DevelopmentConsole scope={scope} token={token} manager={false} ar={language==="ar"} onExpired={expire}/>
+ <HrDocumentsConsole scope={scope} token={token} manager={false} ar={language==="ar"} onExpired={expire}/>
  </>}</div></main>;
 }
