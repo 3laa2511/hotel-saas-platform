@@ -1,9 +1,10 @@
 import {useState} from "react";
 import {z} from "zod";
+import {StayChangePanel} from "./stay-change-panel";
 import {InHouseMovePanel} from "./in-house-move-panel";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid();
-const row=z.object({reservation_id:uuid,allocation_id:uuid,room_id:uuid,room_code:z.string(),guest_name:z.string(),arrival:z.string(),departure:z.string(),status:z.enum(["arrivalDue","inHouse","checkedOut","noShowReview"]),checked_in_at:z.string().nullable(),checked_out_at:z.string().nullable(),priority:z.number().int(),pending_date_request:z.boolean()});
+const row=z.object({reservation_id:uuid,allocation_id:uuid,room_id:uuid,room_code:z.string(),guest_name:z.string(),arrival:z.string(),departure:z.string(),status:z.enum(["arrivalDue","inHouse","checkedOut","noShowReview"]),checked_in_at:z.string().nullable(),checked_out_at:z.string().nullable(),priority:z.number().int(),pending_date_request:z.boolean(),release_kind:z.enum(["earlyRelease","noShow"]).nullable().optional()});
 const worklist=z.object({businessDate:z.string(),items:z.array(row).max(100)});
 type Worklist=z.infer<typeof worklist>;type Item=z.infer<typeof row>;
 type Draft={item:Item;operation:"checkIn"|"checkOut";requestId:string};
@@ -33,6 +34,8 @@ export function FrontOfficeConsole({scope,token,ar}:{scope:Scope;token:string;ar
  {x.status==="arrivalDue"&&!x.pending_date_request&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkIn")}>{ar?"مراجعة تسجيل الوصول":"Review check-in"}</button>}
  {x.status==="inHouse"&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkOut")}>{ar?"مراجعة تسجيل المغادرة":"Review check-out"}</button>}
  {x.status==="inHouse"&&x.departure>data.businessDate&&<InHouseMovePanel key={x.allocation_id} scope={scope} token={token} ar={ar} reservationId={x.reservation_id} allocationId={x.allocation_id} disabled={busy||!!draft} onMoved={()=>{void run(load);}}/>}
+ {((x.status==="inHouse"&&x.departure>=data.businessDate)||(x.status==="checkedOut"&&x.departure>data.businessDate&&!x.release_kind)||((x.status==="arrivalDue"||x.status==="noShowReview")&&x.arrival<data.businessDate&&!x.pending_date_request))&&<StayChangePanel key={x.allocation_id+":"+x.status} scope={scope} token={token} ar={ar} reservationId={x.reservation_id} allocationId={x.allocation_id} departure={x.departure} businessDate={data.businessDate} mode={x.status==="inHouse"?"extend":x.status==="checkedOut"?"earlyRelease":"noShow"} disabled={busy||!!draft} onChanged={()=>{void run(load);}}/>}
+ {x.release_kind==="earlyRelease"&&<p>{ar?"تم تحرير الليالي المتبقية":"Remaining nights released"}</p>}
  </article>)}
  <p className="text-xs text-muted-foreground">{ar?"القائمة تعرض حتى 100 سجل حسب الأولوية، وتشمل المغادرات الفعلية خلال آخر سبعة أيام.":"Up to 100 prioritized records, including departures recorded in the last seven days."}</p></>}
  {draft&&<div className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-semibold">{draft.operation==="checkIn"?(ar?"تأكيد الوصول":"Confirm check-in"):(ar?"تأكيد المغادرة":"Confirm check-out")}</p><p>{draft.item.guest_name} · {draft.item.room_code}</p><label className="flex gap-2"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{draft.operation==="checkIn"?(ar?"تحققت من وصول النزيل وهويته وجاهزية الغرفة.":"I verified the guest's arrival, identity and room readiness."):(ar?"تحققت من مغادرة النزيل فعليًا. لا يتم تعديل السعر أو تحرير الليالي تلقائيًا.":"I verified the guest physically departed. Charges and booked nights are not automatically changed.")}</label><button className={button} disabled={busy||!confirmed} onClick={()=>void record()}>{ar?"تأكيد التسجيل":"Confirm recording"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setConfirmed(false);setData(null);}}>{ar?"إغلاق ومراجعة القائمة":"Close and review worklist"}</button></div>}
