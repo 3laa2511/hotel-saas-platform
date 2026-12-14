@@ -754,3 +754,58 @@ export async function handleCorporateTermsRequest(request:Request,config:Config=
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const docKind=z.enum(["initialDemand","debitAdjustment","creditAdjustment"]);
+const documentMoney=z.number().int().nonnegative().safe();
+const groupDocumentQuote=z.strictObject({documentType:z.literal("operationalBilling"),groupId:uuid,kind:docKind,initialDocumentId:uuid.nullable(),groupName:z.string().min(1).max(160),propertyName:z.string().min(1).max(200),accountId:uuid,accountName:z.string().min(1).max(160),dueDate:dateString,currency:z.string().regex(/^[A-Z]{3}$/),totalMinor:documentMoney,lines:z.array(z.strictObject({postingId:uuid,reservationId:uuid,amountMinor:moneyMinor,occurredAt:z.string().datetime({offset:true})})).min(1).max(50)}).refine(q=>q.totalMinor===q.lines.reduce((s,l)=>s+l.amountMinor,0)&&new Set(q.lines.map(l=>l.postingId)).size===q.lines.length&&(q.kind==="initialDemand")===(q.initialDocumentId===null));
+const documentScope={...offerScope,groupId:uuid};
+const groupDocumentAction=z.discriminatedUnion("action",[
+ z.strictObject({...documentScope,action:z.literal("quote")}),
+ z.strictObject({...documentScope,action:z.literal("issue"),requestId:uuid,quote:groupDocumentQuote}),
+ z.strictObject({...documentScope,action:z.literal("list")}),
+ z.strictObject({...documentScope,action:z.literal("read"),documentId:uuid}),
+]);
+const documentList=z.array(z.object({id:uuid,document_no:z.number().int().positive().safe(),kind:docKind,total_minor:documentMoney,currency:z.string().length(3),issued_at:z.string().datetime({offset:true}),initial_document_id:uuid.nullable()})).max(100);
+const documentRead=z.object({id:uuid,documentNo:z.number().int().positive().safe(),issuedAt:z.string().datetime({offset:true}),snapshot:groupDocumentQuote});
+export async function handleGroupDocumentRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=groupDocumentAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="issue"&&d.quote.groupId!==d.groupId)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId,g:d.groupId};
+  const rpc=d.action==="quote"?"hotel_quote_group_document":d.action==="issue"?"hotel_issue_group_document":d.action==="list"?"hotel_list_group_documents":"hotel_read_group_document";
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,d.action==="issue"?{...scope,req:d.requestId,accepted:d.quote}:d.action==="read"?{...scope,doc:d.documentId}:scope,true);
+  if(d.action==="quote"){
+   if(raw===null)return jsonResponse({quote:null});
+   const result=groupDocumentQuote.safeParse(raw);
+   if(!result.success||result.data.groupId!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({quote:result.data});
+  }
+  if(d.action==="list"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=documentList.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
+  if(d.action==="read"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=documentRead.safeParse(raw);
+   if(!result.success||result.data.id!==d.documentId||result.data.snapshot.groupId!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({document:result.data});
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({documentId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
