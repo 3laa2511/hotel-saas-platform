@@ -5,6 +5,7 @@ create table hotel_private.corporate_accounts(
  code text not null check(code ~ '^[A-Z0-9_-]{1,32}$'),
  name text not null check(length(btrim(name)) between 1 and 160),
  currency text not null,credit_limit_minor bigint not null check(credit_limit_minor between 0 and 560000000000),
+ credit_version bigint not null default 0,
  created_by uuid not null,created_at timestamptz not null default clock_timestamp(),
  unique(company_id,property_id,id),unique(company_id,property_id,code),
  foreign key(company_id,property_id) references public.hotel_properties(company_id,id)
@@ -65,6 +66,7 @@ begin
  select * into account from hotel_private.corporate_accounts v where v.company_id=c and v.property_id=p and v.id=acct for update;
  if not found or account.currency<>x.currency then raise exception 'account_unavailable' using errcode='22023'; end if;
  insert into hotel_private.group_corporate_payers(company_id,property_id,group_id,account_id,assigned_by) values(c,p,g,acct,auth.uid());
+ update hotel_private.corporate_accounts a set credit_version=a.credit_version+1 where a.id=acct;
  exposure:=hotel_private.corporate_exposure(c,p,acct);
  if exposure>account.credit_limit_minor then raise exception 'corporate_credit_exceeded' using errcode='22023'; end if;
  return true;
@@ -80,6 +82,7 @@ begin
  join hotel_private.corporate_accounts a on a.id=v.account_id and a.company_id=v.company_id and a.property_id=v.property_id
  where m.reservation_id=new.reservation_id and m.company_id=new.company_id and m.property_id=new.property_id for update of a;
  if not found then return new; end if;
+ update hotel_private.corporate_accounts a set credit_version=a.credit_version+1 where a.id=account.id;
  if new.currency<>account.currency or hotel_private.corporate_exposure(account.company_id,account.property_id,account.id)>account.credit_limit_minor then raise exception 'corporate_credit_exceeded' using errcode='22023'; end if;
  return new;
 end $$;
