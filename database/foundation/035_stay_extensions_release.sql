@@ -130,4 +130,24 @@ create function public.hotel_apply_stay_extension(c uuid,p uuid,res uuid,alloc u
 create function public.hotel_release_stay_inventory(c uuid,p uuid,res uuid,alloc uuid,req uuid,op text,expected_date date,why text,confirmed boolean) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.release_stay_inventory(c,p,res,alloc,req,op,expected_date,why,confirmed) $$;
 revoke all on function public.hotel_quote_stay_extension(uuid,uuid,uuid,uuid,date),public.hotel_apply_stay_extension(uuid,uuid,uuid,uuid,uuid,jsonb,text),public.hotel_release_stay_inventory(uuid,uuid,uuid,uuid,uuid,text,date,text,boolean) from public,anon,authenticated;
 grant execute on function public.hotel_quote_stay_extension(uuid,uuid,uuid,uuid,date),public.hotel_apply_stay_extension(uuid,uuid,uuid,uuid,uuid,jsonb,text),public.hotel_release_stay_inventory(uuid,uuid,uuid,uuid,uuid,text,date,text,boolean) to authenticated;
+create or replace function hotel_private.front_office_worklist(c uuid,p uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare today date; items jsonb;
+begin
+ if not hotel_private.can_manage_stays(c,p) then raise exception 'scope_forbidden' using errcode='42501'; end if;
+ select (now() at time zone pr.time_zone)::date into today from public.hotel_properties pr where pr.company_id=c and pr.id=p;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.priority,x.arrival,x.reservation_id),'[]'::jsonb) into items from (
+ select b.id as reservation_id,b.allocation_id,b.room_id,r.code as room_code,b.guest_name,a.arrival,a.departure,
+ case when s.checked_out_at is not null then 'checkedOut' when s.reservation_id is not null then 'inHouse' when a.departure<=today then 'noShowReview' else 'arrivalDue' end as status,
+ s.checked_in_at,s.checked_out_at,(select d.kind from hotel_private.stay_release_decisions d where d.reservation_id=b.id) as release_kind,
+ case when s.reservation_id is not null and s.checked_out_at is null and a.departure<=today then 0 when s.reservation_id is not null and s.checked_out_at is null then 1 when s.reservation_id is null and a.departure<=today then 2 when s.reservation_id is null then 3 else 4 end as priority,
+ exists(select 1 from hotel_private.customer_date_requests v where v.reservation_id=b.id and v.status='pending') as pending_date_request
+ from hotel_private.reservations b join hotel_private.room_allocations a on a.id=b.allocation_id
+ join hotel_private.rooms r on r.id=b.room_id left join hotel_private.reservation_stays s on s.reservation_id=b.id
+ where b.company_id=c and b.property_id=p and b.status='confirmed'
+ and ((s.reservation_id is null and a.arrival<=today) or (s.reservation_id is not null and (s.checked_out_at is null or s.checked_out_at>=now()-interval '7 days')))
+ order by priority,a.arrival,b.id limit 100) x;
+ return jsonb_build_object('businessDate',today,'items',items);
+end $$;
+
 commit;
