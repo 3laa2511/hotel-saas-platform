@@ -240,7 +240,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
 
 const dateString=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const moneyMinor=z.number().int().min(0).max(28000000000);
-const eventKind=z.enum(["created","confirmed","cancelled","expired","room_changed","dates_changed","date_request_submitted","date_request_approved","date_request_rejected","date_request_withdrawn","receipt_recorded","refund_recorded"]);
+const eventKind=z.enum(["created","confirmed","cancelled","expired","room_changed","dates_changed","date_request_submitted","date_request_approved","date_request_rejected","date_request_withdrawn","receipt_recorded","refund_recorded","settlement_corrected"]);
 const eventSchema=z.object({event_key:z.string().min(1).max(100),reservation_id:uuid,kind:eventKind,event_at:z.string().datetime({offset:true}),arrival:dateString.nullable(),departure:dateString.nullable(),currency:z.string().length(3).nullable(),total_minor:moneyMinor.nullable(),is_read:z.boolean()});
 const bookingSchema=z.object({reservation_id:uuid,allocation_id:uuid,status:z.enum(["hold","confirmed","cancelled","expired"]),arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor});
 const dateInputs={reservationId:uuid,allocationId:uuid,arrival:dateString,departure:dateString,dropOffer:z.boolean()};
@@ -456,7 +456,7 @@ const settlementAction=z.discriminatedUnion("action",[
 const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
 const settlementWorklist=z.array(z.object({reservation_id:uuid,arrival:dateString,departure:dateString,status:z.enum(["hold","confirmed","cancelled","expired"]),summary:settlementSummary})).max(100);
 const subledgerAccount=z.enum(["booking_receivable","contracted_stay","receipt_clearing"]);
-const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount})).max(200)});
+const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount,is_correction:z.boolean().optional()})).max(200)});
 export async function handleReservationSettlementRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
   if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
@@ -804,6 +804,43 @@ export async function handleGroupDocumentRequest(request:Request,config:Config=c
   const result=uuid.safeParse(raw);
   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({documentId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
+
+const correctionReason=z.string().trim().min(1).max(500);
+const correctionAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list"),reservationId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("request"),reservationId:uuid,entryId:uuid,requestId:uuid,reason:correctionReason}),
+ z.strictObject({...offerScope,action:z.literal("decide"),correctionId:uuid,decision:z.enum(["approved","rejected"]),reason:correctionReason}),
+]);
+const correctionRegister=z.object({reservationId:uuid,entries:z.array(z.object({id:uuid,kind:z.enum(["receipt","refund"]),amount_minor:moneyMinor,currency:z.string().length(3),recorded_at:z.string().datetime({offset:true}),external_reference:z.string().max(120),reversed:z.boolean()})).max(100),requests:z.array(z.object({id:uuid,original_entry_id:uuid,status:z.enum(["pending","approved","rejected"]),reason:correctionReason,decision_reason:correctionReason.nullable(),created_at:z.string().datetime({offset:true}),reversal_entry_id:uuid.nullable(),can_decide:z.boolean()})).max(100)});
+export async function handleSettlementCorrectionRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=correctionAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="list"?"hotel_settlement_correction_register":d.action==="request"?"hotel_request_settlement_correction":"hotel_decide_settlement_correction";
+  const args=d.action==="list"?{...scope,res:d.reservationId}:d.action==="request"?{...scope,res:d.reservationId,eid:d.entryId,req:d.requestId,why:d.reason}:{...scope,rid:d.correctionId,decision:d.decision,why:d.reason};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="list"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=correctionRegister.safeParse(raw);
+   if(!result.success||result.data.reservationId!==d.reservationId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({register:result.data});
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success||(d.action==="decide"&&result.data!==d.correctionId))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({correctionId:result.data});
  }catch(error){
   if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
   return jsonResponse({error:"identity_unavailable"},503);
