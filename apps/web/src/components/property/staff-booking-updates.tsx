@@ -13,6 +13,7 @@ import { HousekeepingPerformance } from "./housekeeping-performance";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { GroupStayConsole } from "./group-stay-console";
+import { PreventiveMaintenance } from "./preventive-maintenance";
 import { MaintenanceAnalytics } from "./maintenance-analytics";
 import { RoomHistoryReport } from "./room-history-report";
 import { DailyRoomBoard } from "./daily-room-board";
@@ -132,6 +133,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <DailyRoomBoard scope={scope} token={token} ar={ar}/>
     <RoomHistoryReport scope={scope} token={token} ar={ar}/>
     <MaintenanceAnalytics scope={scope} token={token} ar={ar}/>
+    <PreventiveMaintenance scope={scope} token={token} ar={ar}/>
     <FrontOfficeConsole scope={scope} token={token} ar={ar}/>
     <GroupStayConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingReadinessConsole scope={scope} token={token} ar={ar}/>
