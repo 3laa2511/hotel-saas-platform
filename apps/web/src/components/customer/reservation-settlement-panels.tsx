@@ -46,7 +46,7 @@ export function CustomerSettlementSummary({scope,token,ar,reservationId}:{scope:
   setBusy(true);setError(false);setSummary(null);
   try{setSummary(z.object({summary:summarySchema}).parse(await call(scope,token,{action:"summary",reservationId})).summary);}catch{setError(true);}finally{setBusy(false);}
  }
- return <div className="space-y-2"><button className={button} disabled={busy} onClick={()=>void load()}>{summary?(ar?"تحديث الرصيد":"Refresh balance"):(ar?"عرض المدفوعات والرصيد":"View payments and balance")}</button>{error&&<p role="status" className="text-xs">{ar?"تعذر تحميل الرصيد.":"Unable to load balance."}</p>}{summary&&<Amounts summary={summary} ar={ar}/>}</div>;
+ return <div className="space-y-2"><button className={button} disabled={busy} onClick={()=>void load()}>{summary?(ar?"تحديث الرصيد":"Refresh balance"):(ar?"عرض المدفوعات والرصيد":"View payments and balance")}</button>{error&&<p role="status" className="text-xs">{ar?"تعذر تحميل الرصيد.":"Unable to load balance."}</p>}{summary&&<Amounts summary={summary} ar={ar}/>}<StatementView scope={scope} token={token} reservationId={reservationId} ar={ar}/></div>;
 }
 export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:string;ar:boolean}){
  const [items,setItems]=useState<Row[]|null>(null);
@@ -79,7 +79,7 @@ export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:strin
   {message!=="idle"&&<p role="status" className="text-sm">{messages[message]}</p>}
   <button className={button} disabled={busy||!!draft} onClick={()=>void refresh()}>{ar?"تحميل الحجوزات والأرصدة":"Load bookings and balances"}</button>
   {items?.length===0&&<p className="text-sm">{ar?"لا توجد حجوزات.":"No reservations."}</p>}
-  {items?.map(item=><article key={item.reservation_id} className="space-y-2 rounded-lg border p-3"><p className="text-xs break-all">{item.reservation_id}</p><p className="font-medium">{item.arrival} — {item.departure}</p><Amounts summary={item.summary} ar={ar}/>
+  {items?.map(item=><article key={item.reservation_id} className="space-y-2 rounded-lg border p-3"><p className="text-xs break-all">{item.reservation_id}</p><p className="font-medium">{item.arrival} — {item.departure}</p><Amounts summary={item.summary} ar={ar}/><StatementView scope={scope} token={token} reservationId={item.reservation_id} ar={ar} staff/>
    {!item.summary.reviewRequired&&((item.summary.dueMinor??0)>0||(item.summary.creditMinor??0)>0)&&<button className={button} disabled={busy||!!draft} onClick={()=>{setSelected(item);setMessage("idle");}}>{ar?"مراجعة تسجيل عملية":"Review settlement entry"}</button>}
   </article>)}
   {selected&&!draft&&<form onSubmit={prepare} className="grid gap-2 rounded-lg border p-3">
@@ -92,4 +92,31 @@ export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:strin
   </form>}
   {draft&&<div className="space-y-2 rounded-lg border p-3 text-sm"><p>{draft.kind==="receipt"?(ar?"تحصيل":"Receipt"):(ar?"استرداد":"Refund")}: {money(draft.amountMinor,draft.currency,ar)}</p><p className="break-all">{draft.reference}</p><p>{ar?"أكد أن العملية تمت بالفعل خارج النظام.":"Confirm the transaction already occurred externally."}</p><button className={button} disabled={busy} onClick={()=>void record()}>{ar?"تأكيد التسجيل":"Confirm recording"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setSelected(null);setItems(null);}}>{ar?"إغلاق ومراجعة الرصيد":"Close and reconcile"}</button></div>}
  </section>;
+}
+
+const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string()})).max(200)});
+type Statement=z.infer<typeof statementSchema>;
+const postingLabels={initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
+function StatementView({scope,token,reservationId,ar,staff=false}:{scope:Scope;token:string;reservationId:string;ar:boolean;staff?:boolean}){
+ const [statement,setStatement]=useState<Statement|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState(false);
+ async function load(){
+  if(busy)return;
+  setBusy(true);setError(false);setStatement(null);
+  try{const raw=await call(scope,token,{action:"statement",reservationId});setStatement(z.object({statement:statementSchema}).parse(raw).statement);}
+  catch{setError(true);}finally{setBusy(false);}
+ }
+ return <div className="space-y-2 rounded-lg border p-3">
+  <button className={button} disabled={busy} onClick={()=>void load()}>{statement?(ar?"تحديث كشف الحجز":"Refresh statement"):(ar?"عرض كشف حركة الحجز":"View booking statement")}</button>
+  {error&&<p role="status" className="text-sm">{ar?"تعذر تحميل الكشف.":"Unable to load statement."}</p>}
+  {statement&&<>
+   <p className="text-xs text-muted-foreground">{ar?"كشف مالي تشغيلي للحجز، وليس فاتورة ضريبية أو إثبات تحويل بنكي.":"Operational reservation statement; not a tax invoice or proof of bank transfer."}</p>
+   <p role="status" className="font-medium text-sm">{statement.reconciled?(ar?"القيود مطابقة للمصادر":"Postings reconcile to source records"):(ar?"يوجد اختلاف في القيود؛ راجع الإدارة المالية قبل الاعتماد على الرصيد.":"Posting discrepancy; contact finance before relying on this balance.")}</p>
+   <Amounts summary={statement.summary} ar={ar}/>
+   {staff&&<p className="text-sm">{ar?"صافي حساب الحجز في السجل الفرعي":"Subledger booking balance"}: {money(statement.ledgerNetMinor,statement.summary.currency,ar)}</p>}
+   <div className="divide-y">{statement.postings.map(j=><div key={j.id} className="grid gap-1 py-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span>{postingLabels[j.source_kind][ar?0:1]}</span><span>{money(j.debit_account==="booking_receivable"?j.amount_minor:-j.amount_minor,j.currency,ar)}</span></div><span className="text-xs text-muted-foreground">{new Date(j.occurred_at).toLocaleString(ar?"ar":"en")}</span>{staff&&<span className="break-all text-xs text-muted-foreground">{j.debit_account} / {j.credit_account}</span>}</div>)}</div>
+   {statement.truncated&&<p className="text-xs">{ar?"يعرض الكشف آخر 200 حركة، بينما الإجمالي يشمل كل الحركات.":"Latest 200 postings shown; balances cover all postings."}</p>}
+  </>}
+ </div>;
 }
