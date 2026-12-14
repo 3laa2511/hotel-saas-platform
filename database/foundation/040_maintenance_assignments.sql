@@ -54,7 +54,7 @@ returns uuid language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid();clean text:=nullif(btrim(why),''); prior hotel_private.maintenance_ticket_events%rowtype;t hotel_private.maintenance_tickets%rowtype;room hotel_private.rooms%rowtype;today date;next_status text;next_block text;readiness text;assigned uuid;
 begin
  if op is null or op not in ('report','start','repair','block','close') or r is null or req is null or expected_version is null or expected_version<0 or (expected_ticket is null)<>(op='report') or (expected_version=0)<>(op='report') or clean is null or length(clean)>500
- or (op in ('start','repair') and hotel_private.is_maintenance_technician(c,p,actor)) or (op='report' and (severity is null or severity not in ('routine','urgent'))) or (op<>'report' and severity is not null)
+ or (op in ('start','repair') and hotel_private.current_session_exists() and hotel_private.is_maintenance_technician(c,p,actor)) or (op='report' and (severity is null or severity not in ('routine','urgent'))) or (op<>'report' and severity is not null)
  or (op='block' and (block_target is null or block_target not in ('outOfService','outOfOrder'))) or (op<>'block' and block_target is not null) then raise exception 'invalid_maintenance_action' using errcode='22023';end if;
  if not (hotel_private.can_manage_maintenance(c,p,op in ('block','close')) or (op='report' and (hotel_private.can_manage_readiness(c,p,false) or hotel_private.can_manage_stays(c,p)))) then raise exception 'scope_forbidden' using errcode='42501';end if;
  perform pg_advisory_xact_lock(hashtextextended('maintenance:'||c::text||':'||p::text||':'||req::text,0));
