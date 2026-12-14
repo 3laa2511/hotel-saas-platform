@@ -1,5 +1,6 @@
 import {useState,type FormEvent} from "react";
 import {z} from "zod";
+import {GroupOperationPanel} from "./group-operation-panel";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid(),minor=z.number().int().nonnegative().safe();
 const optionSchema=z.object({room_id:uuid,room_code:z.string(),capacity:z.number().int(),plan_id:uuid,plan_name:z.string(),currency:z.string().length(3),total_minor:minor});
@@ -106,6 +107,6 @@ export function StaffGroupConsole({scope,token,ar}:{scope:Scope;token:string;ar:
   <button className={button} disabled={busy} onClick={()=>void list()}>{ar?"تحميل سجل المجموعات":"Load group register"}</button>
   {items?.length===0&&<p className="text-sm">{ar?"لا توجد مجموعات.":"No groups."}</p>}
   {items?.map(x=><article key={x.group_id} className="space-y-1 rounded-lg border p-3"><p className="font-medium">{x.group_name}</p><p className="text-sm">{x.active_count}/{x.member_count} · {money(x.active_total_minor,x.currency,ar)}</p><button className={button} disabled={busy} onClick={()=>void read(x.group_id)}>{ar?"عرض تفاصيل المجموعة":"View group details"}</button></article>)}
-  {detail&&<div className="space-y-2 rounded-lg border p-3"><p className="font-semibold">{detail.name}</p><p className="text-sm">{ar?"الإجمالي النشط":"Active total"}: {money(detail.activeTotalMinor,detail.currency,ar)}</p>{detail.members.map(m=><div key={m.reservationId} className="border-t pt-2 text-sm"><p className="break-all">{m.reservationId}</p><p>{m.arrival} — {m.departure} · {m.status}</p><p>{money(m.totalMinor,detail.currency,ar)}</p></div>)}</div>}
+  {detail&&<div className="space-y-2 rounded-lg border p-3"><p className="font-semibold">{detail.name}</p><p className="text-sm">{ar?"الإجمالي النشط":"Active total"}: {money(detail.activeTotalMinor,detail.currency,ar)}</p>{detail.members.every(m=>m.status==="confirmed")&&<GroupOperationPanel key={detail.id+":"+detail.members.map(m=>m.reservationId+":"+m.arrival+":"+m.departure).join(",")} scope={scope} token={token} ar={ar} groupId={detail.id} onApplied={()=>{setItems(null);void read(detail.id);}}/>}{detail.members.map(m=><div key={m.reservationId} className="border-t pt-2 text-sm"><p className="break-all">{m.reservationId}</p><p>{m.arrival} — {m.departure} · {m.status}</p><p>{money(m.totalMinor,detail.currency,ar)}</p></div>)}</div>}
  </section>;
 }
