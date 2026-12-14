@@ -941,7 +941,7 @@ export async function handleCleaningTaskRequest(request:Request,config:Config=co
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="workerList"?"hotel_worker_cleaning_worklist":d.action==="list"?"hotel_cleaning_task_worklist":"hotel_record_cleaning_task"),fetcher,d.action==="list"||d.action==="workerList"?scope:{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,op:d.action,worker:d.action==="assign"?d.workerId:null,why:d.reason},true);
   if(d.action==="list"||d.action==="workerList"){
    const result=cleaningTaskList.safeParse(raw);
-   if(!result.success||(d.action==="workerList"&&result.data.canAssign)||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||(result.data.workerLabels?.length??0)!==0||result.data.items.some(x=>!x.assigned_to_me&&!(x.team_member&&x.team_members?.includes(user.data.id))))))throw new BoundaryError(503,"identity_unavailable");
+   if(!result.success||(d.action==="workerList"&&(result.data.canAssign||result.data.items.some(x=>x.assigned_to_me?x.assignee_id!==user.data.id:!(x.team_member&&x.team_members?.includes(user.data.id)))))||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||(result.data.workerLabels?.length??0)!==0||result.data.items.some(x=>!x.assigned_to_me&&!(x.team_member&&x.team_members?.includes(user.data.id))))))throw new BoundaryError(503,"identity_unavailable");
    return jsonResponse(result.data);
   }
   const result=uuid.safeParse(raw);
