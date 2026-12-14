@@ -1,0 +1,33 @@
+import {describe,it,expect,vi} from "vitest";
+import {handleWorkforceRequest} from "@/server/identity.server";
+const id=(n:number)=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"},scope={companyId:id(1),propertyId:id(2)};
+const req=(body:unknown)=>new Request("https://hotel.example/api/reservation/workforce",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer abc.def.ghi"},body:JSON.stringify(body)});
+const provider=(r:Response)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:id(5),is_anonymous:false})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(r);
+const shift={id:id(6),worker_id:id(5),display_name:"Worker A",starts_at:"2026-12-14T09:00:00Z",ends_at:"2026-12-14T17:00:00Z",checked_in_at:null,checked_out_at:null,state:"scheduled"};
+const list={asOf:"2026-12-14T09:00:00Z",timeZone:"Asia/Riyadh",managerView:false,items:[shift],shiftCount:1,workers:[],workerCount:0};
+const query={...scope,action:"selfList"};
+const punch={...scope,action:"punch",shiftId:id(6),requestId:id(4),kind:"checkIn"};
+const publish={...scope,action:"publish",workerId:id(5),requestId:id(4),startsAt:shift.starts_at,endsAt:shift.ends_at,reason:"Day shift"};
+describe("workforce boundary",()=>{
+ it("loads self-only shifts with exact scope",async()=>{
+  const f=provider(Response.json(list));const r=await handleWorkforceRequest(req(query),config,f);expect(r.status).toBe(200);expect(await r.json()).toEqual(list);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,self_only:true})}));
+ });
+ it("rejects manager leakage, foreign worker and inconsistent state",async()=>{
+  for(const q of [{...list,managerView:true},{...list,items:[{...shift,worker_id:id(9)}]},{...list,items:[{...shift,state:"checkedIn"}]},{...list,workerCount:1}])expect((await handleWorkforceRequest(req(query),config,provider(Response.json(q)))).status).toBe(503);
+ });
+ it("publishes exact instants and records the authenticated punch",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(publish),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_publish_workforce_shift",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(5),req:id(4),start_at:shift.starts_at,end_at:shift.ends_at,why:"Day shift"})}));
+  const g=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(punch),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_record_workforce_punch",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,shift:id(6),req:id(4),op:"checkIn"})}));
+ });
+ it("rejects supplied identity, timestamps and invalid intervals",async()=>{
+  const f=vi.fn<typeof fetch>();for(const b of [{...punch,workerId:id(9)},{...punch,occurredAt:shift.starts_at},{...publish,endsAt:shift.starts_at},{...publish,endsAt:"2026-12-16T09:00:00Z"}])expect((await handleWorkforceRequest(req(b),config,f)).status).toBe(400);expect(f).not.toHaveBeenCalled();
+ });
+ it("preserves permission denial and checks returned shift identity",async()=>{
+  expect((await handleWorkforceRequest(req(punch),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+  expect((await handleWorkforceRequest(req(punch),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});
