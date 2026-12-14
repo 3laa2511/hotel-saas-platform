@@ -17,7 +17,7 @@ begin
  ), eligible as (
  select distinct g.user_id from public.hotel_department_grants g where g.company_id=c and g.property_id=p and hotel_private.eligible_cleaner(c,p,g.user_id)
  ), ranked as (
- select u.user_id,l.display_name,coalesce(w.active_tasks,0) as active_tasks,coalesce(w.planned_minutes,0) as planned_minutes,exists(select 1 from hotel_private.workforce_shifts sh join hotel_private.workforce_attendance a on a.shift_id=sh.id and a.kind='checkIn' where sh.company_id=c and sh.property_id=p and sh.worker_id=u.user_id and sh.starts_at<=now() and sh.ends_at>now() and a.occurred_at<=now() and not exists(select 1 from hotel_private.workforce_attendance o where o.shift_id=sh.id and o.kind='checkOut')) as checked_in_on_shift
+ select u.user_id,l.display_name,coalesce(w.active_tasks,0) as active_tasks,coalesce(w.planned_minutes,0) as planned_minutes,exists(select 1 from hotel_private.workforce_shifts sh join hotel_private.workforce_attendance a on a.shift_id=sh.id and a.kind='checkIn' where sh.company_id=c and sh.property_id=p and sh.worker_id=u.user_id and sh.starts_at<=statement_timestamp() and sh.ends_at>statement_timestamp() and a.occurred_at<=statement_timestamp() and not exists(select 1 from hotel_private.workforce_attendance o where o.shift_id=sh.id and o.kind='checkOut')) as checked_in_on_shift
  from eligible u left join workload w on w.worker_id=u.user_id left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=u.user_id
  ), candidates as (
  select t.id as task_id,t.version,r.id as room_id,r.code as room_code,rt.code as type_code,coalesce(x.target_minutes,60) as target_minutes,t.created_at,
