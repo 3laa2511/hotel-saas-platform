@@ -347,3 +347,10 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/073_workforce_closure.sql
       - name: Verify swap withdrawal, stale requests and correction window
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_closure.sql
+
+      - name: Bootstrap disposable Storage metadata adapter
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/storage_ci_adapter.sql
+      - name: Apply private HR file storage boundary
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/074_hr_file_storage.sql
+      - name: Verify private file quarantine, scoped read and scanner identity
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_file_storage.sql
