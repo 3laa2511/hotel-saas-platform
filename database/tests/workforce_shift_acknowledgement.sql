@@ -76,7 +76,7 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000501';p uuid:='20000000-0
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000501',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000501"}',true);
-do $ begin
+do $$ begin
  begin perform public.hotel_acknowledge_workforce_shift('10000000-0000-0000-0000-000000000501','20000000-0000-0000-0000-000000000501',current_setting('hotel_test.cancel_shift')::uuid,3);raise exception 'manager impersonation accepted';exception when insufficient_privilege then null;end;
  begin perform public.hotel_change_workforce_shift('10000000-0000-0000-0000-000000000501','20000000-0000-0000-0000-000000000501',current_setting('hotel_test.active_shift')::uuid,gen_random_uuid(),1,'cancel',null,null,'Already checked in');raise exception 'attendance shift modified';exception when invalid_parameter_value then null;end;
 end $$;
