@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Gift } from "lucide-react";
 import { z } from "zod";
+import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
 import { CustomerBookingUpdates } from "./customer-booking-updates";
 
 const uuid=z.string().uuid();
@@ -90,8 +91,9 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     if(!token||busy)return;
     setBusy(true);setOffers([]);setLoaded(false);setToken(null);setNotice("none");
     try{
+      const pushDisabled=await disableLocalPush(scope,token).catch(()=>false);
       const result=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token},cache:"no-store"});
-      if(!result.ok&&result.status!==401)setNotice("logoutFailed");
+      if(!pushDisabled||(!result.ok&&result.status!==401))setNotice("logoutFailed");
     }catch{setNotice("logoutFailed");}finally{setBusy(false);}
   }
   const messages={
@@ -133,6 +135,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
           </div>
         </article>)}
       </div>}
+      <CustomerPushSettings scope={scope} token={token} ar={ar}/>
       <CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} />
       <p className="text-xs text-muted-foreground">{ar?"تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم.":"Offers refresh while the page is open. Redemption requires a server-confirmed quote."}</p>
     </>}
