@@ -52,3 +52,24 @@ describe("worker room receipt",()=>{
   expect(f).not.toHaveBeenCalled();
  });
 });
+
+describe("cleaning task alerts",()=>{
+ const q={...scope,action:"cleaningAlerts"};
+ const alert={task_id:id(6),room_id:id(3),room_code:"101",status:"assigned",version:2,assignee_id:id(5),assignment_id:id(7),assigned_at:"2026-12-14T10:00:00Z",acknowledged_at:null,started_at:null,kind:"receiptOverdue"};
+ const data={asOf:"2026-12-14T10:16:00Z",managerView:false,items:[alert],totals:{total:1,newAssignment:0,receiptOverdue:1,startOverdue:0,cleaningOverdue:0}};
+ it("returns the scoped alert inbox through a live session",async()=>{
+  const f=provider(Response.json(data));
+  const r=await handleOperationalTeamRequest(request(q),config,f);
+  expect(r.status).toBe(200);expect(await r.json()).toEqual(data);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_cleaning_task_alerts",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId})}));
+ });
+ it("rejects forged worker scope and malformed counts",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleOperationalTeamRequest(request({...q,workerId:id(9)}),config,f)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+  for(const b of [{...data,totals:{...data.totals,total:2}},{...data,items:[{...alert,kind:"startOverdue"}]},{...data,items:[alert,alert],totals:{...data.totals,total:2,receiptOverdue:2}}])expect((await handleOperationalTeamRequest(request(q),config,provider(Response.json(b)))).status).toBe(503);
+ });
+ it("preserves permission denial",async()=>{
+  expect((await handleOperationalTeamRequest(request(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+ });
+});
