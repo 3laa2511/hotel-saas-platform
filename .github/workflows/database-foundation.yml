@@ -221,3 +221,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/047_preventive_maintenance.sql
       - name: Verify preventive asset schedule and inspection history
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/preventive_maintenance.sql
+      - name: Apply preventive repair orders
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/048_preventive_repair_orders.sql
+      - name: Verify preventive repair and recheck lifecycle
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/preventive_repair_orders.sql
