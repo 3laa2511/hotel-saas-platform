@@ -42,12 +42,13 @@ insert into public.hotel_department_grants(company_id,property_id,department_id,
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000311',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000311"}',true);
-do $$ declare c uuid:='10000000-0000-0000-0000-000000000311';p uuid:='20000000-0000-0000-0000-000000000311';r uuid:='50000000-0000-0000-0000-000000000311';worker uuid:='00000000-0000-0000-0000-000000000316';k uuid:=gen_random_uuid();t uuid;begin
+do $$ declare c uuid:='10000000-0000-0000-0000-000000000311';p uuid:='20000000-0000-0000-0000-000000000311';r uuid:='50000000-0000-0000-0000-000000000311';worker uuid:='00000000-0000-0000-0000-000000000316';k uuid:=gen_random_uuid();t uuid;existing uuid;begin
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),0,'dirty','Needs cleaning');
- begin perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),1,'assign','00000000-0000-0000-0000-000000000312','Invalid worker');raise exception 'ineligible worker accepted';exception when invalid_parameter_value then null;end;
- t:=public.hotel_record_cleaning_task(c,p,r,k,1,'assign',worker,'Assign cleaner');
- if public.hotel_record_cleaning_task(c,p,r,k,1,'assign',worker,'Assign cleaner')<>t then raise exception 'assignment replay mismatch';end if;
- begin perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),1,'assign',worker,'Stale');raise exception 'stale assignment accepted';exception when invalid_parameter_value then null;end;
+ select (x->>'id')::uuid into existing from jsonb_array_elements(public.hotel_cleaning_task_worklist(c,p)->'items') x where x->>'room_id'=r::text;
+ begin perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),existing,1,'assign','00000000-0000-0000-0000-000000000312','Invalid worker');raise exception 'ineligible worker accepted';exception when invalid_parameter_value then null;end;
+ t:=public.hotel_record_cleaning_task(c,p,r,k,existing,1,'assign',worker,'Assign cleaner');
+ if public.hotel_record_cleaning_task(c,p,r,k,existing,1,'assign',worker,'Assign cleaner')<>t then raise exception 'assignment replay mismatch';end if;
+ begin perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),existing,1,'assign',worker,'Stale');raise exception 'stale assignment accepted';exception when invalid_parameter_value then null;end;
  begin perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),1,'cleaned','Bypass');raise exception 'task bypass accepted';exception when invalid_parameter_value then null;end;
  perform set_config('hotel_test.cleaning_task',t::text,true);
 end $$;
@@ -57,7 +58,8 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000311';p uuid:='20000000-0
  q:=public.hotel_cleaning_task_worklist(c,p);
  if (q->>'canAssign')::boolean or jsonb_array_length(q->'items')<>1 or jsonb_array_length(q->'workers')<>0 then raise exception 'worker scope wrong';end if;
  begin perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),1,'cleaned','Not started');raise exception 'unstarted completion accepted';exception when invalid_parameter_value then null;end;
- perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),2,'start',null,'Start');
+ begin perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),gen_random_uuid(),2,'start',null,'Wrong task');raise exception 'wrong task accepted';exception when invalid_parameter_value then null;end;
+ perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),current_setting('hotel_test.cleaning_task')::uuid,2,'start',null,'Start');
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),1,'cleaned','Finished');
  if not exists(select 1 from jsonb_array_elements(public.hotel_cleaning_task_worklist(c,p)->'items') x where x->>'status'='inspection') then raise exception 'inspection queue missing';end if;
 end $$;
@@ -65,12 +67,12 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000317'
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000317"}',true);
 do $$ declare c uuid:='10000000-0000-0000-0000-000000000311';p uuid:='20000000-0000-0000-0000-000000000311';r uuid:='50000000-0000-0000-0000-000000000311';begin
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),2,'dirty','Failed inspection');
- perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),5,'assign','00000000-0000-0000-0000-000000000316','Reassign');
+ perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),current_setting('hotel_test.cleaning_task')::uuid,5,'assign','00000000-0000-0000-0000-000000000316','Reassign');
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000316',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000316"}',true);
 do $$ declare c uuid:='10000000-0000-0000-0000-000000000311';p uuid:='20000000-0000-0000-0000-000000000311';r uuid:='50000000-0000-0000-0000-000000000311';begin
- perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),6,'start',null,'Restart');
+ perform public.hotel_record_cleaning_task(c,p,r,gen_random_uuid(),current_setting('hotel_test.cleaning_task')::uuid,6,'start',null,'Restart');
  perform public.hotel_record_room_readiness(c,p,r,gen_random_uuid(),3,'cleaned','Reworked');
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000317',true);
