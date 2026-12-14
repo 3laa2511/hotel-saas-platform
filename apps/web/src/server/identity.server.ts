@@ -1413,10 +1413,11 @@ const workforceAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("selfList")}),
  z.strictObject({...offerScope,action:z.literal("publish"),workerId:uuid,requestId:uuid,startsAt:workforceInstant,endsAt:workforceInstant,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("history"),shiftId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("acknowledge"),shiftId:uuid,expectedVersion:boardCount.min(2)}),
  z.strictObject({...offerScope,action:z.literal("change"),shiftId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),kind:z.enum(["reschedule","cancel"]),startsAt:workforceInstant.nullable(),endsAt:workforceInstant.nullable(),reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("punch"),shiftId:uuid,requestId:uuid,kind:z.enum(["checkIn","checkOut"])}),
 ]);
-const workforceRow=z.object({id:uuid,worker_id:uuid,display_name:z.string().max(160).nullable(),starts_at:workforceInstant,ends_at:workforceInstant,version:boardCount.positive(),cancelled:z.boolean(),checked_in_at:workforceInstant.nullable(),checked_out_at:workforceInstant.nullable(),state:z.enum(["scheduled","checkedIn","finished","missed","cancelled"])}).refine(x=>Date.parse(x.ends_at)>Date.parse(x.starts_at)&&Date.parse(x.ends_at)-Date.parse(x.starts_at)<=86400000&&(x.checked_out_at===null||x.checked_in_at!==null&&Date.parse(x.checked_out_at)>=Date.parse(x.checked_in_at)));
+const workforceRow=z.object({id:uuid,worker_id:uuid,display_name:z.string().max(160).nullable(),starts_at:workforceInstant,ends_at:workforceInstant,version:boardCount.positive(),cancelled:z.boolean(),acknowledged_at:workforceInstant.nullable().optional(),checked_in_at:workforceInstant.nullable(),checked_out_at:workforceInstant.nullable(),state:z.enum(["scheduled","checkedIn","finished","missed","cancelled"])}).refine(x=>Date.parse(x.ends_at)>Date.parse(x.starts_at)&&Date.parse(x.ends_at)-Date.parse(x.starts_at)<=86400000&&(x.checked_out_at===null||x.checked_in_at!==null&&Date.parse(x.checked_out_at)>=Date.parse(x.checked_in_at)));
 const workforceHistory=z.object({shiftId:uuid,changeCount:boardCount,items:z.array(z.object({action:z.enum(["reschedule","cancel"]),old_start:workforceInstant,old_end:workforceInstant,new_start:workforceInstant.nullable(),new_end:workforceInstant.nullable(),reason:z.string().max(500),actor_id:uuid,occurred_at:workforceInstant,previous_version:boardCount.positive(),next_version:boardCount.positive()}).refine(e=>e.next_version===e.previous_version+1&&(e.action==="cancel"?e.new_start===null&&e.new_end===null:e.new_start!==null&&e.new_end!==null&&Date.parse(e.new_end)>Date.parse(e.new_start)))).max(100)});
 const workforceResponse=z.object({asOf:workforceInstant,timeZone:z.string().min(1).max(100),managerView:z.boolean(),items:z.array(workforceRow).max(200),shiftCount:boardCount,workers:z.array(z.object({user_id:uuid,display_name:z.string().max(160).nullable()})).max(200),workerCount:boardCount});
 export async function handleWorkforceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
@@ -1433,8 +1434,8 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
-  const rpc=d.action==="publish"?"hotel_publish_workforce_shift":d.action==="punch"?"hotel_record_workforce_punch":d.action==="change"?"hotel_change_workforce_shift":d.action==="history"?"hotel_workforce_shift_history":"hotel_workforce_register";
-  const args=d.action==="publish"?{...scope,w:d.workerId,req:d.requestId,start_at:d.startsAt,end_at:d.endsAt,why:d.reason}:d.action==="punch"?{...scope,shift:d.shiftId,req:d.requestId,op:d.kind}:d.action==="change"?{...scope,shift:d.shiftId,req:d.requestId,expected_version:d.expectedVersion,op:d.kind,start_at:d.startsAt,end_at:d.endsAt,why:d.reason}:d.action==="history"?{...scope,shift:d.shiftId}:{...scope,self_only:d.action==="selfList"};
+  const rpc=d.action==="publish"?"hotel_publish_workforce_shift":d.action==="punch"?"hotel_record_workforce_punch":d.action==="change"?"hotel_change_workforce_shift":d.action==="acknowledge"?"hotel_acknowledge_workforce_shift":d.action==="history"?"hotel_workforce_shift_history":"hotel_workforce_register";
+  const args=d.action==="publish"?{...scope,w:d.workerId,req:d.requestId,start_at:d.startsAt,end_at:d.endsAt,why:d.reason}:d.action==="punch"?{...scope,shift:d.shiftId,req:d.requestId,op:d.kind}:d.action==="change"?{...scope,shift:d.shiftId,req:d.requestId,expected_version:d.expectedVersion,op:d.kind,start_at:d.startsAt,end_at:d.endsAt,why:d.reason}:d.action==="acknowledge"?{...scope,shift:d.shiftId,expected_version:d.expectedVersion}:d.action==="history"?{...scope,shift:d.shiftId}:{...scope,self_only:d.action==="selfList"};
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
   if(d.action==="history"){const x=workforceHistory.safeParse(raw);if(!x.success||x.data.shiftId!==d.shiftId||x.data.items.length>x.data.changeCount||new Set(x.data.items.map(e=>e.next_version)).size!==x.data.items.length)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="managerList"||d.action==="selfList"){
@@ -1446,7 +1447,7 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
    return jsonResponse(q);
   }
   const x=uuid.safeParse(raw);
-  if(!x.success||((d.action==="punch"||d.action==="change")&&x.data!==d.shiftId))throw new BoundaryError(503,"identity_unavailable");
+  if(!x.success||((d.action==="punch"||d.action==="change"||d.action==="acknowledge")&&x.data!==d.shiftId))throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({id:x.data});
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }

@@ -237,3 +237,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/051_workforce_shift_changes.sql
       - name: Verify shift amendments and cancellation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_shift_changes.sql
+
+      - name: Apply version-bound shift receipts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/052_workforce_shift_acknowledgement.sql
+      - name: Verify shift receipt and ownership
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_shift_acknowledgement.sql
