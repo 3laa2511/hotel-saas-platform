@@ -61,7 +61,7 @@ const permissionScopes = [
 const employmentStatuses: EmploymentStatus[] = ["applicant", "onboarding", "active", "onLeave", "suspended", "ended"];
 const scopes: ScopeKind[] = ["platform", "company", "group", "property", "department", "self", "guest", "owner"];
 
-function PeopleAccessPageWithLive(){const {locale}=usePreferences();const [live,setLive]=useState(false);const {workspace,previewRole}=useWorkspace();const allowed=canManagePeopleAccessPreview(previewRole,workspace);return <>{allowed&&<div className="flex gap-2 p-3"><Button variant={live?"default":"outline"} onClick={()=>setLive(true)}>{locale==="ar"?"سجل الموظفين الفعلي":"Live staff directory"}</Button><Button variant={!live?"default":"outline"} onClick={()=>setLive(false)}>{locale==="ar"?"المعاينة التجريبية":"Preview only"}</Button></div>}{live&&allowed?<LiveWorkforcePage section="people"/>:<PeopleAccessPage/>}</>;}
+function PeopleAccessPageWithLive(){const {locale}=usePreferences();const [live,setLive]=useState(false);const {previewRole}=useWorkspace();const allowed=canManagePeopleAccessPreview(previewRole);return <>{allowed&&<div className="flex gap-2 p-3"><Button variant={live?"default":"outline"} onClick={()=>setLive(true)}>{locale==="ar"?"سجل الموظفين الفعلي":"Live staff directory"}</Button><Button variant={!live?"default":"outline"} onClick={()=>setLive(false)}>{locale==="ar"?"المعاينة التجريبية":"Preview only"}</Button></div>}{live&&allowed?<LiveWorkforcePage section="people"/>:<PeopleAccessPage/>}</>;}
 function PeopleAccessPage() {
   const {section,hrTab}=Route.useSearch();
   const { locale } = usePreferences();

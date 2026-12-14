@@ -132,3 +132,16 @@ describe("workforce inbox",()=>{
   const g=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req({...scope,action:"notificationRead",selfOnly:true,eventKey:result.items[0]!.event_key}),config,g)).status).toBe(200);
  });
 });
+
+describe("live staff directory",()=>{
+ it("validates scoped staff results and label mutations",async()=>{
+  const q={...scope,action:"staffList"},result={count:1,items:[{user_id:id(5),display_name:"Worker",roles:["housekeeping"]}]};
+  const f=provider(Response.json(result));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_staff_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,count:0})))).status).toBe(503);
+  const change={...scope,action:"staffLabel",workerId:id(5),requestId:id(4),expectedName:"Worker",newName:"New name",reason:"Verified name"};
+  const g=provider(Response.json(id(5)));expect((await handleWorkforceRequest(req(change),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_set_workforce_staff_label",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(5),req:id(4),expected_name:"Worker",new_name:"New name",why:"Verified name"})}));
+  expect((await handleWorkforceRequest(req(change),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});
