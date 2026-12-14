@@ -94,7 +94,7 @@ export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:strin
  </section>;
 }
 
-const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string()})).max(200)});
+const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string(),is_correction:z.boolean().optional()})).max(200)});
 type Statement=z.infer<typeof statementSchema>;
 const postingLabels={initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
 function StatementView({scope,token,reservationId,ar,staff=false}:{scope:Scope;token:string;reservationId:string;ar:boolean;staff?:boolean}){
@@ -115,7 +115,7 @@ function StatementView({scope,token,reservationId,ar,staff=false}:{scope:Scope;t
    <p role="status" className="font-medium text-sm">{statement.reconciled?(ar?"القيود مطابقة للمصادر":"Postings reconcile to source records"):(ar?"يوجد اختلاف في القيود؛ راجع الإدارة المالية قبل الاعتماد على الرصيد.":"Posting discrepancy; contact finance before relying on this balance.")}</p>
    <Amounts summary={statement.summary} ar={ar}/>
    {staff&&<p className="text-sm">{ar?"صافي حساب الحجز في السجل الفرعي":"Subledger booking balance"}: {money(statement.ledgerNetMinor,statement.summary.currency,ar)}</p>}
-   <div className="divide-y">{statement.postings.map(j=><div key={j.id} className="grid gap-1 py-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span>{postingLabels[j.source_kind][ar?0:1]}</span><span>{money(j.debit_account==="booking_receivable"?j.amount_minor:-j.amount_minor,j.currency,ar)}</span></div><span className="text-xs text-muted-foreground">{new Date(j.occurred_at).toLocaleString(ar?"ar":"en")}</span>{staff&&<span className="break-all text-xs text-muted-foreground">{j.debit_account} / {j.credit_account}</span>}</div>)}</div>
+   <div className="divide-y">{statement.postings.map(j=><div key={j.id} className="grid gap-1 py-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span>{j.is_correction?(ar?"قيد عكسي لتصحيح تسجيل":"Recording correction reversal"):postingLabels[j.source_kind][ar?0:1]}</span><span>{money(j.debit_account==="booking_receivable"?j.amount_minor:-j.amount_minor,j.currency,ar)}</span></div><span className="text-xs text-muted-foreground">{new Date(j.occurred_at).toLocaleString(ar?"ar":"en")}</span>{staff&&<span className="break-all text-xs text-muted-foreground">{j.debit_account} / {j.credit_account}</span>}</div>)}</div>
    {statement.truncated&&<p className="text-xs">{ar?"يعرض الكشف آخر 200 حركة، بينما الإجمالي يشمل كل الحركات.":"Latest 200 postings shown; balances cover all postings."}</p>}
   </>}
  </div>;
