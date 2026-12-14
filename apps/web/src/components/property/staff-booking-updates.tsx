@@ -1,5 +1,6 @@
 import { useEffect,useState,type FormEvent } from "react";
 import { z } from "zod";
+import { SettlementCorrectionConsole } from "./settlement-correction-console";
 import { StaffSettlementConsole } from "@/components/customer/reservation-settlement-panels";
 import { GroupBillingConsole } from "./group-billing-console";
 import { CorporateAgingConsole } from "./corporate-aging-console";
@@ -121,6 +122,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <GroupBillingConsole scope={scope} token={token} ar={ar}/>
     <StaffOfferConsole scope={scope} token={token} ar={ar}/>
     <StaffSettlementConsole scope={scope} token={token} ar={ar}/>
+    <SettlementCorrectionConsole scope={scope} token={token} ar={ar}/>
     <details><summary className="flex cursor-pointer items-center gap-2 text-sm font-medium"><KeyRound className="size-4"/>{ar?"إصدار رمز ربط حجز":"Issue booking claim code"}</summary>
      <form onSubmit={issue} className="mt-3 grid gap-2">
       <label className="grid gap-1 text-sm">{ar?"معرّف الحجز":"Reservation ID"}<input name="reservationId" required maxLength={36} className={field}/></label>
