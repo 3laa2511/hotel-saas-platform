@@ -64,7 +64,7 @@ begin
    select x.*,first_value(x.kind) over(order by x.occurred_at,x.id) as initial_kind from pending x
   ), runs as (
    select x.*,sum(case when x.kind<>x.initial_kind then 1 else 0 end) over(order by x.occurred_at,x.id) as breaks from ordered x
-  ), selected as (select * from runs where breaks=0 order by occurred_at,id limit 100)
+  ), selected as (select * from runs where breaks=0 order by occurred_at,id limit 50)
   select min(x.kind),coalesce(jsonb_agg(jsonb_build_object('postingId',x.id,'reservationId',x.reservation_id,'amountMinor',x.amount_minor,'occurredAt',x.occurred_at) order by x.occurred_at,x.id),'[]'::jsonb),coalesce(sum(x.amount_minor),0)::bigint
   into first_kind,rows,amount from selected x;
   if first_kind is null then return null; end if;
