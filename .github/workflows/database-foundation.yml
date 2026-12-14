@@ -205,3 +205,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/043_cleaning_task_alerts.sql
       - name: Verify assignment and delay alerts
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_task_alerts.sql
+      - name: Apply worker cleaning portal boundaries
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/044_worker_cleaning_portal.sql
+      - name: Verify self-only worker portal and alerts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/worker_cleaning_portal.sql
