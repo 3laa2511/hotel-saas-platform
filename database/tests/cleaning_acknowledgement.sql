@@ -61,6 +61,7 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000411';p uuid:='20000000-0
  perform public.hotel_assign_cleaning_team(c,p,r,k,task,1,w,array[w,w2],'Team');
  if public.hotel_assign_cleaning_team(c,p,r,k,task,1,w,array[w2,w],'Team')<>task then raise exception 'team replay failed';end if;
  begin perform public.hotel_assign_cleaning_team(c,p,r,k,task,1,w,array[w],'Team');raise exception 'modified team accepted';exception when invalid_parameter_value then null;end;
+ if not exists(select 1 from jsonb_array_elements(public.hotel_daily_room_board(c,p,null,null,null)->'items') x where x->>'room_id'=r::text and x->>'cleaning_status'='assigned' and x->>'cleaning_acknowledged_at' is null) then raise exception 'board assignment state missing';end if;
  perform set_config('hotel_test.receipt_task',task::text,true);
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000416',true);
