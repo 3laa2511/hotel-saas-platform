@@ -1567,3 +1567,62 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   return jsonResponse({id:x.data});
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
+
+
+const HR_FILE_MAX=4194304,hrHash=z.string().regex(/^[0-9a-f]{64}$/);
+const hrFileGrant=z.object({id:uuid,size:z.number().int().min(5).max(HR_FILE_MAX),sha256:hrHash});
+const hrFileScope=z.object({companyId:uuid,propertyId:uuid});
+const hrFileList=z.object({managerView:z.boolean(),items:z.array(z.object({id:uuid,document_id:uuid,worker_id:uuid,size_bytes:z.number().int().min(5).max(HR_FILE_MAX),status:z.enum(["reserved","queued","scanning","clean","rejected","failed"]),created_at:z.string().datetime({offset:true}),finished_at:z.string().datetime({offset:true}).nullable()})).max(200)});
+async function hrFileBytes(source:Request|Response,limit:number):Promise<ArrayBuffer>{
+ const length=source.headers.get("content-length");
+ if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))throw new BoundaryError(413,"request_too_large");
+ if(!source.body)throw new BoundaryError(400,"invalid_request");
+ const reader=source.body.getReader(),buffer=new Uint8Array(limit);let size=0;
+ try{while(true){const r=await reader.read();if(r.done)break;if(size+r.value.byteLength>limit){await reader.cancel();throw new BoundaryError(413,"request_too_large");}buffer.set(r.value,size);size+=r.value.byteLength;}}finally{reader.releaseLock();}
+ return buffer.buffer.slice(0,size);
+}
+async function hrFileDigest(bytes:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");}
+/** Explicit opt-in. Authenticated object transfers only; never use a service-role key or signed URL. */
+export async function handleHrFileRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch,enabled=process.env["HOTEL_HR_FILE_STORAGE_ENABLED"]==="true"):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  if(!enabled)throw new BoundaryError(503,"file_storage_unavailable");
+  const token=readBearer(request),origin=request.headers.get("origin"),url=new URL(request.url),mode=url.searchParams.get("file");
+  if(origin!==null&&origin!==url.origin)throw new BoundaryError(403,"origin_forbidden");
+  if(url.searchParams.getAll("file").length!==1||!["list","reserve","upload","download","queue"].includes(mode??""))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  if(await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{})!==true)throw new BoundaryError(401,"authentication_required");
+  const rpc=(name:string,body:Record<string,unknown>)=>providerRequest(config,token,"/rest/v1/rpc/"+name,fetcher,body,true);
+  if(mode==="list"){
+   const x=hrFileScope.extend({selfOnly:z.boolean()}).strict().safeParse(await boundedJson(request));if(!x.success)throw new BoundaryError(400,"invalid_request");
+   const d=x.data,q=hrFileList.safeParse(await rpc("hotel_hr_file_register",{c:d.companyId,p:d.propertyId,self_only:d.selfOnly}));
+   if(!q.success||q.data.managerView===d.selfOnly||new Set(q.data.items.map(y=>y.id)).size!==q.data.items.length||(d.selfOnly&&q.data.items.some(y=>y.worker_id!==user.data.id||y.status!=="clean")))throw new BoundaryError(503,"file_storage_unavailable");return jsonResponse(q.data);
+  }
+  if(mode==="reserve"){
+   const x=hrFileScope.extend({documentId:uuid,requestId:uuid,size:z.number().int().min(5).max(HR_FILE_MAX),sha256:hrHash}).strict().safeParse(await boundedJson(request));if(!x.success)throw new BoundaryError(400,"invalid_request");
+   const d=x.data,id=uuid.safeParse(await rpc("hotel_hr_file_reserve",{c:d.companyId,p:d.propertyId,item:d.documentId,req:d.requestId,bytes:d.size,digest:d.sha256}));if(!id.success)throw new BoundaryError(503,"file_storage_unavailable");return jsonResponse({id:id.data});
+  }
+  const args=hrFileScope.extend({itemId:uuid}).strict();
+  const input=mode==="upload"?args.safeParse({companyId:url.searchParams.get("companyId"),propertyId:url.searchParams.get("propertyId"),itemId:url.searchParams.get("itemId")}):args.safeParse(await boundedJson(request));
+  if(!input.success)throw new BoundaryError(400,"invalid_request");
+  const d=input.data,scope={c:d.companyId,p:d.propertyId,item:d.itemId};
+  if(mode==="queue"){const x=uuid.safeParse(await rpc("hotel_hr_file_queue",scope));if(!x.success||x.data!==d.itemId)throw new BoundaryError(503,"file_storage_unavailable");return jsonResponse({id:x.data});}
+  const grant=hrFileGrant.safeParse(await rpc(mode==="upload"?"hotel_hr_file_upload":"hotel_hr_file_download",scope));
+  if(!grant.success||grant.data.id!==d.itemId)throw new BoundaryError(503,"file_storage_unavailable");
+  const base=validConfig(config)+"/storage/v1/object/",path="hotel-hr-private-v1/"+d.itemId+".pdf",headers={apikey:config.publishableKey,Authorization:"Bearer "+token};
+  if(mode==="upload"){
+   if(request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()!=="application/pdf")throw new BoundaryError(415,"pdf_required");
+   const bytes=await hrFileBytes(request,grant.data.size);
+   if(bytes.byteLength!==grant.data.size||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-"||await hrFileDigest(bytes)!==grant.data.sha256)throw new BoundaryError(400,"invalid_attachment");
+   const r=await fetcher(base+path,{method:"POST",headers:{...headers,"Content-Type":"application/pdf","x-upsert":"false"},body:bytes,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+   if(!r.ok&&r.status!==409)throw new BoundaryError(r.status===401?401:r.status===403?403:503,"file_storage_unavailable");
+   const q=uuid.safeParse(await rpc("hotel_hr_file_queue",scope));if(!q.success||q.data!==d.itemId)throw new BoundaryError(503,"file_storage_unavailable");return jsonResponse({id:q.data});
+  }
+  const r=await fetcher(base+"authenticated/"+path,{method:"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw new BoundaryError(r.status===401?401:r.status===403?403:503,"file_storage_unavailable");
+  const bytes=await hrFileBytes(r,grant.data.size);
+  if(bytes.byteLength!==grant.data.size||await hrFileDigest(bytes)!==grant.data.sha256)throw new BoundaryError(503,"file_integrity_failed");
+  return new Response(bytes,{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="employee-document.pdf"',"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'"}});
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"file_storage_unavailable"},503);}
+}

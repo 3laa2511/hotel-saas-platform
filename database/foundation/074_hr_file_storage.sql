@@ -139,4 +139,16 @@ grant execute on function hotel_private.hr_file_download(uuid,uuid,uuid) to auth
 create function public.hotel_hr_file_download(c uuid,p uuid,item uuid) returns jsonb language sql security invoker set search_path='' as $$ select hotel_private.hr_file_download(c,p,item) $$;
 revoke all on function public.hotel_hr_file_download(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hotel_hr_file_download(uuid,uuid,uuid) to authenticated;
+create function hotel_private.hr_file_upload(c uuid,p uuid,item uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare f hotel_private.hr_document_files%rowtype;
+begin
+ select * into f from hotel_private.hr_document_files x where x.company_id=c and x.property_id=p and x.id=item;
+ if not found or not hotel_private.hr_file_can_insert(f.id::text||'.pdf') then raise exception 'scope_forbidden' using errcode='42501';end if;
+ return jsonb_build_object('id',f.id,'size',f.size_bytes,'sha256',f.expected_sha);
+end $$;
+revoke all on function hotel_private.hr_file_upload(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function hotel_private.hr_file_upload(uuid,uuid,uuid) to authenticated;
+create function public.hotel_hr_file_upload(c uuid,p uuid,item uuid) returns jsonb language sql security invoker set search_path='' as $$ select hotel_private.hr_file_upload(c,p,item) $$;
+revoke all on function public.hotel_hr_file_upload(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hotel_hr_file_upload(uuid,uuid,uuid) to authenticated;
 commit;
