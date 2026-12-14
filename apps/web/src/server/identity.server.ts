@@ -244,7 +244,12 @@ const eventKind=z.enum(["created","confirmed","cancelled","expired","room_change
 const eventSchema=z.object({event_key:z.string().min(1).max(100),reservation_id:uuid,kind:eventKind,event_at:z.string().datetime({offset:true}),arrival:dateString.nullable(),departure:dateString.nullable(),currency:z.string().length(3).nullable(),total_minor:moneyMinor.nullable(),is_read:z.boolean()});
 const bookingSchema=z.object({reservation_id:uuid,allocation_id:uuid,status:z.enum(["hold","confirmed","cancelled","expired"]),arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor});
 const dateInputs={reservationId:uuid,allocationId:uuid,arrival:dateString,departure:dateString,dropOffer:z.boolean()};
+const requestHistoryRow=z.object({request_id:uuid,reservation_id:uuid,arrival:dateString,departure:dateString,currency:z.string().length(3),total_minor:moneyMinor,status:z.enum(["pending","approved","rejected","withdrawn"]),created_at:z.string().datetime({offset:true}),decided_at:z.string().datetime({offset:true}).nullable()});
+const emailPreferences=z.object({bookingEmail:z.boolean(),offerEmail:z.boolean()});
 const customerBookingAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("requestHistory")}),
+ z.strictObject({...offerScope,action:z.literal("emailPreferences")}),
+ z.strictObject({...offerScope,action:z.literal("saveEmailPreferences"),bookingEmail:z.boolean(),offerEmail:z.boolean()}),
  z.strictObject({...offerScope,action:z.literal("bookings")}),
  z.strictObject({...offerScope,action:z.literal("events")}),
  z.strictObject({...offerScope,action:z.literal("readEvent"),eventKey:z.string().min(1).max(100)}),
@@ -271,6 +276,9 @@ export async function handleCustomerBookingRequest(request:Request,config:Config
   let args:Record<string,string|boolean|number>=scope;
   switch(d.action){
    case "bookings":rpc="hotel_customer_bookings";break;
+   case "requestHistory":rpc="hotel_customer_date_request_history";break;
+   case "emailPreferences":rpc="hotel_customer_email_preferences";break;
+   case "saveEmailPreferences":rpc="hotel_set_customer_email_preferences";args={...scope,booking_email:d.bookingEmail,offer_email:d.offerEmail};break;
    case "events":rpc="hotel_customer_booking_feed";break;
    case "readEvent":rpc="hotel_mark_booking_event_read";args={...scope,event:d.eventKey};break;
    case "claim":rpc="hotel_claim_booking";args={...scope,res:d.reservationId,secret:d.secret};break;
@@ -281,6 +289,16 @@ export async function handleCustomerBookingRequest(request:Request,config:Config
     args={...scope,res:d.reservationId,expected_allocation:d.allocationId,a:d.arrival,b:d.departure,drop_offer:d.dropOffer,...(d.action==="request"?{expected_total:d.expectedTotal,req:d.requestId}:{})};break;
   }
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="requestHistory"){
+   const result=z.array(requestHistoryRow).max(100).safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({items:result.data});
+  }
+  if(d.action==="emailPreferences"||d.action==="saveEmailPreferences"){
+   const result=emailPreferences.safeParse(raw);
+   if(!result.success||(d.action==="saveEmailPreferences"&&(result.data.bookingEmail!==d.bookingEmail||result.data.offerEmail!==d.offerEmail)))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({preferences:result.data});
+  }
   if(d.action==="bookings"||d.action==="events"){
    const result=d.action==="bookings"?z.array(bookingSchema).max(100).safeParse(raw):z.array(eventSchema).max(100).safeParse(raw);
    if(!result.success)throw new BoundaryError(503,"identity_unavailable");
