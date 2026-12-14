@@ -154,4 +154,21 @@ create function public.hotel_maintenance_assignment_worklist(c uuid,p uuid) retu
 create function public.hotel_technician_performance(c uuid,p uuid,from_day date,to_day date) returns jsonb language sql stable security invoker set search_path='' as $$ select hotel_private.technician_performance(c,p,from_day,to_day) $$;
 revoke all on function public.hotel_assign_maintenance_ticket(uuid,uuid,uuid,uuid,bigint,bigint,uuid,integer,text),public.hotel_maintenance_assignment_worklist(uuid,uuid),public.hotel_technician_performance(uuid,uuid,date,date) from public,anon,authenticated;
 grant execute on function public.hotel_assign_maintenance_ticket(uuid,uuid,uuid,uuid,bigint,bigint,uuid,integer,text),public.hotel_maintenance_assignment_worklist(uuid,uuid),public.hotel_technician_performance(uuid,uuid,date,date) to authenticated;
+create or replace function hotel_private.maintenance_worklist(c uuid,p uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare manager boolean; inventory boolean; items jsonb; rooms jsonb; total bigint;
+begin
+ manager:=hotel_private.can_manage_maintenance(c,p,false);inventory:=hotel_private.can_manage_maintenance(c,p,true);
+ if not manager and not hotel_private.can_manage_readiness(c,p,false) and not hotel_private.can_manage_stays(c,p) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ select count(*) into total from hotel_private.maintenance_tickets t where t.company_id=c and t.property_id=p and (t.status<>'closed' or t.updated_at>=now()-interval '7 days');
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.priority,x.updated_at desc,x.id),'[]'::jsonb) into items from (
+ select t.id,t.room_id,r.code as room_code,r.inventory_status,t.description,t.severity,t.status,t.inventory_block,t.version,t.updated_at,exists(select 1 from hotel_private.maintenance_assignments a where a.ticket_id=t.id) as technician_assigned,
+ case when t.status='closed' then 2 when t.severity='urgent' then 0 else 1 end as priority
+ from hotel_private.maintenance_tickets t join hotel_private.rooms r on r.company_id=t.company_id and r.property_id=t.property_id and r.id=t.room_id
+ where t.company_id=c and t.property_id=p and (t.status<>'closed' or t.updated_at>=now()-interval '7 days') order by priority,t.updated_at desc,t.id limit 200) x;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.room_code,x.room_id),'[]'::jsonb) into rooms from (
+ select r.id as room_id,r.code as room_code from hotel_private.rooms r where r.company_id=c and r.property_id=p and not exists(select 1 from hotel_private.maintenance_tickets t where t.room_id=r.id and t.status<>'closed') order by r.code,r.id limit 200) x;
+ return jsonb_build_object('items',items,'rooms',rooms,'canManage',manager,'canControlInventory',inventory,'ticketCount',total);
+end $$;
+
 commit;
