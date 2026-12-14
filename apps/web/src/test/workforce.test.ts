@@ -210,3 +210,13 @@ describe("HR document metadata",()=>{
   expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("HR development followups",()=>{
+ it("scopes appeals and certificates and rejects a foreign self record",async()=>{
+  const f=provider(Response.json({managerView:false,items:[]}));expect((await handleWorkforceRequest(req({...scope,action:"followupList",selfOnly:true}),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_hr_followup_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,self_only:true})}));
+  const row={id:id(6),record_id:id(7),worker_id:id(9),title:"Review",kind:"appeal",status:"submitted",note:"Review",created_at:shift.starts_at,decided_at:null,decision_note:null,can_decide:false};
+  expect((await handleWorkforceRequest(req({...scope,action:"followupList",selfOnly:true}),config,provider(Response.json({managerView:false,items:[row]})))).status).toBe(503);
+  expect((await handleWorkforceRequest(req({...scope,action:"followupDecide",itemId:id(6),requestId:id(4),decision:"upheld",reason:"Review"}),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});

@@ -337,3 +337,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/071_hr_documents.sql
       - name: Verify document metadata sharing and retention hold
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_documents.sql
+
+      - name: Apply HR appeals and certificates
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/072_hr_development_followups.sql
+      - name: Verify independent appeals and training certificate lifecycle
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_development_followups.sql
