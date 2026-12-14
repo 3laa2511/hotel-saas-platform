@@ -702,3 +702,55 @@ export async function handleGroupRefundRequest(request:Request,config:Config=con
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const termDays=z.number().int().min(0).max(180);
+const agingMinor=z.number().int().nonnegative().safe();
+const corporateTermsAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("aging")}),
+ z.strictObject({...offerScope,action:z.literal("terms"),groupId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("setDefault"),accountId:uuid,requestId:uuid,expectedDays:termDays.nullable(),days:termDays}),
+ z.strictObject({...offerScope,action:z.literal("approveGroup"),groupId:uuid,days:termDays}),
+]);
+const agingTotals=z.object({exposureMinor:agingMinor,currentMinor:agingMinor,days1to30Minor:agingMinor,days31to60Minor:agingMinor,days61to90Minor:agingMinor,daysOver90Minor:agingMinor,reviewMinor:agingMinor,accountCount:z.number().int().nonnegative().safe()}).refine(x=>x.exposureMinor===x.currentMinor+x.days1to30Minor+x.days31to60Minor+x.days61to90Minor+x.daysOver90Minor+x.reviewMinor);
+const agingRow=z.object({id:uuid,code:z.string(),name:z.string(),payment_days:termDays.nullable(),currency:z.string().length(3),exposure_minor:agingMinor,current_minor:agingMinor,days_1_30_minor:agingMinor,days_31_60_minor:agingMinor,days_61_90_minor:agingMinor,days_over_90_minor:agingMinor,review_minor:agingMinor}).refine(x=>x.exposure_minor===x.current_minor+x.days_1_30_minor+x.days_31_60_minor+x.days_61_90_minor+x.days_over_90_minor+x.review_minor);
+const agingReport=z.object({asOf:dateString,currency:z.string().length(3),totals:agingTotals,accounts:z.array(agingRow).max(100)});
+const groupTerms=z.object({groupId:uuid,accountId:uuid.nullable(),approvalDate:dateString.nullable(),paymentDays:termDays.nullable(),dueDate:dateString.nullable()}).refine(x=>x.paymentDays===null?(x.approvalDate===null&&x.dueDate===null):(x.accountId!==null&&x.approvalDate!==null&&x.dueDate!==null));
+export async function handleCorporateTermsRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=corporateTermsAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="aging"?"hotel_corporate_aging_report":d.action==="terms"?"hotel_group_terms_summary":d.action==="setDefault"?"hotel_set_corporate_payment_terms":"hotel_approve_existing_group_terms";
+  const args=d.action==="aging"?scope:d.action==="terms"?{...scope,g:d.groupId}:d.action==="setDefault"?{...scope,acct:d.accountId,req:d.requestId,expected_days:d.expectedDays,days:d.days}:{...scope,g:d.groupId,days:d.days};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="aging"){
+   const result=agingReport.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({report:result.data});
+  }
+  if(d.action==="terms"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=groupTerms.safeParse(raw);
+   if(!result.success||result.data.groupId!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({terms:result.data});
+  }
+  if(d.action==="setDefault"){
+   const result=uuid.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({changeId:result.data});
+  }
+  const result=dateString.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({dueDate:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
