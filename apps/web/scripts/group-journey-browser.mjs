@@ -586,32 +586,86 @@ try {
     await visible(page.getByRole("button",{name:/E2E separate draft.*Pending approval/}));
     await nav("/reservations");
   });
-  await check("leave request survives navigation and requires a distinct reviewer",async()=>{
-    await nav("/my-work");
-    const actor=page.getByLabel("Preview staff identity",{exact:true});
-    const submitter=await actor.inputValue();
-    const reviewer=(await actor.locator("option").evaluateAll(rows=>rows.map(row=>row.value))).find(value=>value && value!==submitter);
-    assert.ok(submitter&&reviewer);
-    await nav("/leave-management");
-    await page.getByLabel("Employee",{exact:true}).selectOption(submitter);
-    await page.getByLabel("Start date",{exact:true}).fill("2026-12-20");
-    await page.getByLabel("End date",{exact:true}).fill("2026-12-21");
-    await page.getByLabel("Reason / note (do not enter sensitive medical details)",{exact:true}).fill("Sample personal leave");
-    await click(button(page,"Submit request"));
-    await expectText(page,"Request submitted to the local preview.");
-    const row=page.getByTestId("leave-request-record").filter({hasText:"2026-12-20"});
-    await row.getByPlaceholder("Reviewer comment",{exact:true}).fill("Sample coverage confirmed");
-    assert.equal(await button(row,"Approve").isEnabled(),false);
-    await nav("/my-work");
-    await actor.selectOption(reviewer);
-    await nav("/leave-management");
-    await visible(row);
-    await row.getByPlaceholder("Reviewer comment",{exact:true}).fill("Sample coverage confirmed");
-    await click(button(row,"Approve"));
-    await visible(row.getByText("Approved",{exact:true}).first());
-    await expectText(page,"Status transition and actor recorded in the local request history.");
-    await page.screenshot({path:"/tmp/hotel-leave-independent-review.png",fullPage:true});
-    await nav("/reservations");
+  await check("live leave UI uses authenticated scoped API, retains session across navigation and requires independent review",async()=>{
+    // Browser contract fixture only: database lifecycle and real authorization run separately in SQL CI.
+    const uid=n=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
+    const company=uid(1),property=uid(2),worker=uid(3),manager=uid(4),item=uid(5);
+    let leave=null,logins=0,submissions=0,decisions=0;
+    const fulfill=(route,json,status=200)=>route.fulfill({status,json});
+    await page.route("**/api/auth/login",async route=>{
+      const body=route.request().postDataJSON();
+      if(!["worker@example.test","manager@example.test"].includes(body.email)||body.password!=="browser-fixture-password")return fulfill(route,{error:"authentication_required"},401);
+      logins++;return fulfill(route,{accessToken:body.email.startsWith("worker")?"worker.fixture.token":"manager.fixture.token"});
+    });
+    await page.route("**/api/auth/logout",route=>route.fulfill({status:204}));
+    await page.route("**/api/reservation/workforce",async route=>{
+      const body=route.request().postDataJSON(),auth=route.request().headers().authorization;
+      const isManager=auth==="Bearer manager.fixture.token";
+      if(!isManager&&auth!=="Bearer worker.fixture.token")return fulfill(route,{error:"authentication_required"},401);
+      if(body.action==="scopes")return fulfill(route,{count:1,items:[{company_id:company,property_id:property,company_name:"Test Company",property_name:"Test Hotel",property_code:"H1",can_manage:isManager,can_self:!isManager}]});
+      if(body.companyId!==company||body.propertyId!==property)return fulfill(route,{error:"scope_forbidden"},403);
+      if(body.action==="selfList"||body.action==="managerList"){
+        if((body.action==="managerList")!==isManager)return fulfill(route,{error:"scope_forbidden"},403);
+        return fulfill(route,{asOf:"2026-12-10T10:00:00Z",timeZone:"Asia/Riyadh",managerView:isManager,items:[],shiftCount:0,workers:isManager?[{user_id:worker,display_name:"Test Worker"}]:[],workerCount:isManager?1:0});
+      }
+      if(["timeOffList","swapList","correctionList"].includes(body.action)){
+        if(body.selfOnly===isManager)return fulfill(route,{error:"scope_forbidden"},403);
+        const items=body.action==="timeOffList"&&leave?[leave]:[];
+        return fulfill(route,{managerView:isManager,count:items.length,items});
+      }
+      if(body.action==="timeOffSubmit"){
+        if(isManager||leave||body.kind!=="leave"||body.reason!=="Sample personal leave"||!body.requestId)return fulfill(route,{error:"invalid_request"},409);
+        submissions++;
+        leave={id:item,worker_id:worker,kind:"leave",starts_at:body.startsAt,ends_at:body.endsAt,reason:body.reason,status:"pending",created_at:"2026-12-10T10:00:00Z",decided_by:null,decided_at:null,decision_reason:null,cancelled_by:null,cancelled_at:null,cancellation_reason:null};
+        return fulfill(route,{id:item});
+      }
+      if(body.action==="timeOffDecide"){
+        if(!isManager||!leave||leave.status!=="pending"||body.itemId!==item||body.decision!=="approved"||body.reason!=="Sample coverage confirmed")return fulfill(route,{error:"scope_forbidden"},403);
+        decisions++;leave={...leave,status:"approved",decided_by:manager,decided_at:"2026-12-10T10:00:00Z",decision_reason:body.reason};return fulfill(route,{id:item});
+      }
+      return fulfill(route,{error:"invalid_request"},400);
+    });
+    try{
+      await nav("/leave-management");
+      const live=page.getByTestId("live-workforce-page");
+      const off=page.getByTestId("live-time-off");
+      const signIn=async email=>{
+        await live.getByLabel("Email",{exact:true}).fill(email);
+        await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
+        await click(button(live,"Sign in"));
+        await visible(live.getByRole("option",{name:"Test Company · Test Hotel (H1)"}));
+        await click(button(live,"Open workspace"));
+        await click(button(live,"Load shifts"));
+        await visible(off);
+      };
+      await signIn("worker@example.test");
+      await off.getByLabel("Request type",{exact:true}).selectOption("leave");
+      await off.getByLabel("Start (hotel time)",{exact:true}).fill("2026-12-20T09:00");
+      await off.getByLabel("End (hotel time)",{exact:true}).fill("2026-12-21T17:00");
+      await off.getByLabel("Reason",{exact:true}).fill("Sample personal leave");
+      await click(button(off,"Review request"));
+      await click(button(live,"Confirm"));
+      await visible(off.getByText("Sample personal leave",{exact:true}));
+      assert.equal(await button(off,"Review decision").count(),0);
+      await nav("/reservations");await nav("/leave-management");
+      await click(button(live,"Load shifts"));
+      await visible(off.getByText("Sample personal leave",{exact:true}));
+      assert.equal(logins,1);
+      await click(button(live,"Sign out"));
+      await signIn("manager@example.test");
+      const request=off.locator("article").filter({hasText:"Sample personal leave"});
+      await request.getByLabel("Decision",{exact:true}).selectOption("approved");
+      await request.getByLabel("Decision reason",{exact:true}).fill("Sample coverage confirmed");
+      await click(button(request,"Review decision"));
+      await click(button(live,"Confirm"));
+      await visible(request.getByText("Leave · Approved",{exact:true}));
+      assert.equal(submissions,1);assert.equal(decisions,1);assert.equal(logins,2);
+      await page.screenshot({path:"/tmp/hotel-leave-independent-review.png",fullPage:true});
+      await click(button(live,"Sign out"));
+      await nav("/reservations");
+    }finally{
+      await page.unroute("**/api/auth/login");await page.unroute("**/api/auth/logout");await page.unroute("**/api/reservation/workforce");
+    }
   });
   await check("multi-item food order remains available across workspace navigation",async()=>{
     await moduleNav("foodBeverage");

@@ -102,3 +102,12 @@ describe("workforce scope discovery",()=>{
   expect((await handleWorkforceRequest(req({action:"scopes"}),config,provider(Response.json({...result,items:[{...result.items[0],can_self:false}]})))).status).toBe(503);
  });
 });
+
+describe("approved time off cancellation",()=>{
+ it("routes cancellation with exact scope and verifies the result",async()=>{
+  const q={...scope,action:"timeOffCancel",itemId:id(6),requestId:id(4),reason:"Return to work"};
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_cancel_workforce_time_off",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Return to work"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});
