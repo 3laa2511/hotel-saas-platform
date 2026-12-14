@@ -1129,3 +1129,45 @@ export async function handleDailyRoomBoardRequest(request:Request,config:Config=
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const historyCursor=z.strictObject({time:z.string().datetime({offset:true}),id:uuid});
+const roomReportAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("report"),from:dateString.nullable(),to:dateString.nullable(),cursor:boardCursor.nullable()}).refine(x=>(x.from===null)===(x.to===null)&&(!x.cursor||x.from!==null)),
+ z.strictObject({...offerScope,action:z.literal("history"),roomId:uuid,cursor:historyCursor.nullable()}),
+]);
+const roomReportRow=z.object({room_id:uuid,room_code:z.string().min(1).max(32),inventory_status:z.enum(["active","outOfService","outOfOrder"]),entries_all:boardCount,entries_period:boardCount,bookings_period:boardCount,last_entry_at:z.string().datetime({offset:true}).nullable(),faults_all:boardCount,faults_period:boardCount,unrepaired_now:boardCount,awaiting_approval_now:boardCount,open_now:boardCount,urgent_now:boardCount,repairs_all:boardCount,repairs_period:boardCount,last_repair_at:z.string().datetime({offset:true}).nullable()}).refine(x=>x.entries_period<=x.entries_all&&x.bookings_period<=x.entries_period&&x.faults_period<=x.faults_all&&x.repairs_period<=x.repairs_all&&x.repairs_all<=x.faults_all&&x.open_now===x.unrepaired_now+x.awaiting_approval_now&&x.urgent_now<=x.open_now);
+const roomReportTotals=z.object({rooms:boardCount,neverUsed:boardCount,unusedInPeriod:boardCount,roomsRepairedInPeriod:boardCount,roomsRepeatedRepair:boardCount,roomsWithUnrepaired:boardCount,roomsAwaitingApproval:boardCount,entriesPeriod:boardCount,faultsPeriod:boardCount,repairsPeriod:boardCount}).refine(x=>x.neverUsed<=x.unusedInPeriod&&x.unusedInPeriod<=x.rooms&&x.roomsRepairedInPeriod<=x.rooms&&x.roomsRepeatedRepair<=x.rooms&&x.roomsWithUnrepaired<=x.rooms&&x.roomsAwaitingApproval<=x.rooms);
+const roomReportResponse=z.object({businessDate:dateString,from:dateString,to:dateString,totals:roomReportTotals,items:z.array(roomReportRow).max(100),nextCursor:boardCursor.nullable()});
+const roomHistoryResponse=z.object({roomId:uuid,roomCode:z.string().max(32),items:z.array(z.object({id:uuid,description:z.string().max(500),severity:maintenanceSeverity,status:z.enum(["reported","inProgress","repaired","closed"]),created_at:z.string().datetime({offset:true}),updated_at:z.string().datetime({offset:true}),events:z.array(z.object({action:z.enum(["report","start","repair","block","close"]),reason:z.string().max(500),occurred_at:z.string().datetime({offset:true})})).max(5)})).max(50),nextCursor:historyCursor.nullable()});
+export async function handleRoomHistoryRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=roomReportAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="report"&&d.from!==null&&d.to!==null&&(d.from>d.to||Date.parse(d.to)-Date.parse(d.from)>365*86400000))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="report"?"hotel_room_history_report":"hotel_room_maintenance_history"),fetcher,d.action==="report"?{...scope,from_day:d.from,to_day:d.to,after_code:d.cursor?.code??null,after_id:d.cursor?.id??null}:{...scope,r:d.roomId,after_time:d.cursor?.time??null,after_id:d.cursor?.id??null},true);
+  if(d.action==="report"){
+   const result=roomReportResponse.safeParse(raw);
+   if(!result.success||result.data.from>result.data.to||result.data.to>result.data.businessDate||(d.from!==null&&(result.data.from!==d.from||result.data.to!==d.to))||result.data.items.length>result.data.totals.rooms||new Set(result.data.items.map(x=>x.room_id)).size!==result.data.items.length)throw new BoundaryError(503,"identity_unavailable");
+   const last=result.data.items.at(-1);
+   if(result.data.nextCursor&&(!last||result.data.items.length!==100||result.data.nextCursor.id!==last.room_id||result.data.nextCursor.code!==last.room_code))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=roomHistoryResponse.safeParse(raw);
+  if(!result.success||result.data.roomId!==d.roomId||new Set(result.data.items.map(x=>x.id)).size!==result.data.items.length)throw new BoundaryError(503,"identity_unavailable");
+  const last=result.data.items.at(-1);
+  if(result.data.nextCursor&&(!last||result.data.items.length!==50||result.data.nextCursor.id!==last.id||result.data.nextCursor.time!==last.created_at))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse(result.data);
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
