@@ -153,3 +153,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/030_front_office_stays.sql
       - name: Verify actual stay lifecycle and physical occupancy
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/front_office_stays.sql
+      - name: Apply housekeeping readiness schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/031_housekeeping_readiness.sql
+      - name: Verify inspection and checkout turnover
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/housekeeping_readiness.sql
