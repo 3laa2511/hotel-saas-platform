@@ -69,17 +69,17 @@ create trigger sync_cleaning_task after insert on hotel_private.room_readiness_e
 
 -- Assignment creates a task for an existing dirty/unverified room, or assigns/reassigns an open task.
 -- All writes acquire the physical room lock before the task lock.
-create function hotel_private.record_cleaning_task(c uuid,p uuid,r uuid,req uuid,expected_version bigint,op text,worker uuid,why text)
+create function hotel_private.record_cleaning_task(c uuid,p uuid,r uuid,req uuid,expected_task uuid,expected_version bigint,op text,worker uuid,why text)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); prior hotel_private.cleaning_task_events%rowtype;t hotel_private.cleaning_tasks%rowtype; state text; clean text:=nullif(btrim(why),'');v bigint;event_action text;
 begin
  if not hotel_private.can_manage_readiness(c,p,op='assign') then raise exception 'scope_forbidden' using errcode='42501';end if;
- if r is null or req is null or expected_version is null or expected_version<0 or op is null or op not in ('assign','start') or (op='assign')<>(worker is not null) or clean is null or length(clean)>500 then raise exception 'invalid_task_action' using errcode='22023';end if;
+ if r is null or req is null or expected_version is null or expected_version<0 or (expected_task is null)<>(expected_version=0) or op is null or op not in ('assign','start') or (op='assign')<>(worker is not null) or clean is null or length(clean)>500 then raise exception 'invalid_task_action' using errcode='22023';end if;
  event_action:=case when op='assign' then 'assigned' else 'started' end;
  perform pg_advisory_xact_lock(hashtextextended('cleaning-task:'||c::text||':'||p::text||':'||req::text,0));
  select * into prior from hotel_private.cleaning_task_events e where e.company_id=c and e.property_id=p and e.request_id=req;
  if found then
-  if prior.actor_id<>actor or prior.action<>event_action or prior.previous_version<>expected_version or prior.reason<>clean or (op='assign' and prior.assignee_id is distinct from worker)
+  if prior.actor_id<>actor or (expected_task is not null and prior.task_id<>expected_task) or prior.action<>event_action or prior.previous_version<>expected_version or prior.reason<>clean or (op='assign' and prior.assignee_id is distinct from worker)
   or not exists(select 1 from hotel_private.cleaning_tasks x where x.id=prior.task_id and x.room_id=r) then raise exception 'idempotency_conflict' using errcode='22023';end if;
   return prior.task_id;
  end if;
@@ -88,7 +88,7 @@ begin
  select x.state into state from hotel_private.room_readiness x where x.company_id=c and x.property_id=p and x.room_id=r;
  if coalesce(state,'unknown') not in ('dirty','unknown') then raise exception 'room_not_due_for_cleaning' using errcode='22023';end if;
  select * into t from hotel_private.cleaning_tasks x where x.company_id=c and x.property_id=p and x.room_id=r and x.status<>'completed' for update;
- if coalesce(t.version,0)<>expected_version then raise exception 'task_version_changed' using errcode='22023';end if;
+ if t.id is distinct from expected_task or coalesce(t.version,0)<>expected_version then raise exception 'task_version_changed' using errcode='22023';end if;
  v:=expected_version+1;
  if op='assign' then
   if not hotel_private.eligible_cleaner(c,p,worker) or (t.id is not null and t.status not in ('queued','assigned','inProgress')) then raise exception 'invalid_assignment' using errcode='22023';end if;
@@ -130,10 +130,10 @@ begin
  else workers:='[]'::jsonb;end if;
  return jsonb_build_object('items',items,'workers',workers,'candidates',candidates,'canAssign',supervisor,'taskCount',total);
 end $$;
-revoke all on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) from public,anon,authenticated;
-grant execute on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) to authenticated;
-create function public.hotel_record_cleaning_task(c uuid,p uuid,r uuid,req uuid,expected_version bigint,op text,worker uuid,why text) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.record_cleaning_task(c,p,r,req,expected_version,op,worker,why) $$;
+revoke all on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) from public,anon,authenticated;
+grant execute on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) to authenticated;
+create function public.hotel_record_cleaning_task(c uuid,p uuid,r uuid,req uuid,expected_task uuid,expected_version bigint,op text,worker uuid,why text) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.record_cleaning_task(c,p,r,req,expected_task,expected_version,op,worker,why) $$;
 create function public.hotel_cleaning_task_worklist(c uuid,p uuid) returns jsonb language sql stable security invoker set search_path='' as $$ select hotel_private.cleaning_task_worklist(c,p) $$;
-revoke all on function public.hotel_record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),public.hotel_cleaning_task_worklist(uuid,uuid) from public,anon,authenticated;
-grant execute on function public.hotel_record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),public.hotel_cleaning_task_worklist(uuid,uuid) to authenticated;
+revoke all on function public.hotel_record_cleaning_task(uuid,uuid,uuid,uuid,uuid,bigint,text,uuid,text),public.hotel_cleaning_task_worklist(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hotel_record_cleaning_task(uuid,uuid,uuid,uuid,uuid,bigint,text,uuid,text),public.hotel_cleaning_task_worklist(uuid,uuid) to authenticated;
 commit;
