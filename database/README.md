@@ -201,3 +201,5 @@ The attendance, shift-scheduling and leave-management routes now mount the live 
 057 replaces manual hotel identifiers in the three live HR routes with session-scoped discovery, named hotel choices and server-verified manager/self mode. Hotel switching reuses the in-memory session within the page; cross-route global authentication is still not implemented. Cleaning dispatch uses effective approved attendance corrections. CI pending.
 
 HR session provider keeps the authenticated bearer and hotel selection in React memory across attendance, scheduling and leave routes; no localStorage, no persistence on browser refresh, and no linkage to preview roles. Server-side permission checks remain authoritative. Other application modules do not receive this token. CI pending.
+
+058 permits an independent scoped manager to cancel a future approved time-off period with a reason and exact retry, preserving the prior approval. Cancelled periods no longer block availability; no retrospective cancellation or employee withdrawal yet. CI pending.
