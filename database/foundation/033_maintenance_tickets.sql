@@ -113,4 +113,16 @@ create function public.hotel_maintenance_action(c uuid,p uuid,r uuid,req uuid,ex
 create function public.hotel_maintenance_worklist(c uuid,p uuid) returns jsonb language sql stable security invoker set search_path='' as $$ select hotel_private.maintenance_worklist(c,p) $$;
 revoke all on function public.hotel_maintenance_action(uuid,uuid,uuid,uuid,uuid,bigint,text,text,text,text),public.hotel_maintenance_worklist(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hotel_maintenance_action(uuid,uuid,uuid,uuid,uuid,bigint,text,text,text,text),public.hotel_maintenance_worklist(uuid,uuid) to authenticated;
+-- An urgent unresolved incident blocks admission even if there is a pre-existing booking.
+create function hotel_private.guard_urgent_maintenance_arrival()
+returns trigger language plpgsql security definer set search_path='' as $
+begin
+ perform 1 from hotel_private.rooms r where r.company_id=new.company_id and r.property_id=new.property_id and r.id=new.room_id for update;
+ if exists(select 1 from hotel_private.maintenance_tickets t where t.company_id=new.company_id and t.property_id=new.property_id and t.room_id=new.room_id and t.severity='urgent' and t.status<>'closed') then
+  raise exception 'urgent_maintenance_review_required' using errcode='22023';
+ end if;
+ return new;
+end $;
+revoke all on function hotel_private.guard_urgent_maintenance_arrival() from public,anon,authenticated;
+create trigger guard_urgent_maintenance_arrival before insert on hotel_private.reservation_stays for each row execute function hotel_private.guard_urgent_maintenance_arrival();
 commit;
