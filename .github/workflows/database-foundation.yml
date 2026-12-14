@@ -272,3 +272,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/058_workforce_time_off_cancellation.sql
       - name: Verify time-off cancellation and renewed availability
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_time_off_cancellation.sql
+
+      - name: Apply weekly workforce series
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/059_workforce_shift_series.sql
+      - name: Verify recurring shift atomicity and exact replay
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_shift_series.sql

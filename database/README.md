@@ -205,3 +205,5 @@ HR session provider keeps the authenticated bearer and hotel selection in React 
 058 permits an independent scoped manager to cancel a future approved time-off period with a reason and exact retry, preserving the prior approval. Cancelled periods no longer block availability; no retrospective cancellation or employee withdrawal yet. CI pending.
 
 The group browser acceptance previously exercised a removed local leave preview. It now exercises the live authenticated HR UI with intercepted test API responses, separate employee/manager sign-ins and navigation persistence. This is a browser contract test, not a hosted database E2E; SQL CI independently covers authorization and lifecycle. CI pending.
+
+059 adds weekly recurring shift publication (2–12 occurrences) with explicit instants resolved from hotel-local wall times, exact batch replay, and all-or-nothing use of the existing shift/leave constraints. This is a recurrence batch, not a reusable named template library. CI pending.
