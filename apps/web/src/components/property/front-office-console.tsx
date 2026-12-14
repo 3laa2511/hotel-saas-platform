@@ -1,0 +1,38 @@
+import {useState} from "react";
+import {z} from "zod";
+type Scope={companyId:string;propertyId:string};
+const uuid=z.string().uuid();
+const row=z.object({reservation_id:uuid,allocation_id:uuid,room_id:uuid,room_code:z.string(),guest_name:z.string(),arrival:z.string(),departure:z.string(),status:z.enum(["arrivalDue","inHouse","checkedOut","noShowReview"]),checked_in_at:z.string().nullable(),checked_out_at:z.string().nullable(),priority:z.number().int(),pending_date_request:z.boolean()});
+const worklist=z.object({businessDate:z.string(),items:z.array(row).max(100)});
+type Worklist=z.infer<typeof worklist>;type Item=z.infer<typeof row>;
+type Draft={item:Item;operation:"checkIn"|"checkOut";requestId:string};
+const button="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
+export function FrontOfficeConsole({scope,token,ar}:{scope:Scope;token:string;ar:boolean}){
+ const [data,setData]=useState<Worklist|null>(null),[draft,setDraft]=useState<Draft|null>(null),[confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const [filter,setFilter]=useState<"all"|"arrivalDue"|"inHouse"|"checkedOut"|"noShowReview">("all");
+ async function call(body:object){const r=await fetch("/api/reservation/front-office",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,...body}),cache:"no-store"});if(!r.ok)throw Error(r.status===403?"denied":"failed");return r.json() as Promise<unknown>;}
+ async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setMessage("");try{await fn();}catch(e){setMessage(e instanceof Error&&e.message==="denied"?(ar?"صلاحية الاستقبال مطلوبة.":"Front-office permission required."):(ar?"تعذر تأكيد العملية. راجع حالة الحجز أو أعد نفس الطلب.":"Outcome unconfirmed. Check the reservation or retry the same request."));}finally{setBusy(false);}}
+ async function load(){setData(null);setData(worklist.parse(await call({action:"list"})));}
+ function prepare(item:Item,operation:Draft["operation"]){setDraft({item,operation,requestId:crypto.randomUUID()});setConfirmed(false);setMessage("");}
+ async function record(){if(!draft||!confirmed)return;await run(async()=>{const result=z.object({stay:z.object({reservationId:uuid,status:z.enum(["inHouse","checkedOut"]),checkedInAt:z.string(),checkedOutAt:z.string().nullable()})}).parse(await call({action:"record",reservationId:draft.item.reservation_id,allocationId:draft.item.allocation_id,requestId:draft.requestId,operation:draft.operation,confirmed:true}));if(result.stay.reservationId!==draft.item.reservation_id)throw Error("mismatch");setDraft(null);setConfirmed(false);setMessage(ar?"تم تسجيل حركة الإقامة.":"Stay action recorded.");try{await load();}catch{setMessage(ar?"تم التسجيل؛ أعد تحميل القائمة.":"Recorded; reload the worklist.");}});}
+ const labels={arrivalDue:ar?"وصول مستحق":"Arrival due",inHouse:ar?"مقيم":"In house",checkedOut:ar?"غادر":"Checked out",noShowReview:ar?"عدم حضور للمراجعة":"No-show review"};
+ const items=data?.items.filter(x=>filter==="all"||x.status===filter)??[];
+ return <section className="space-y-3 rounded-xl border bg-card p-4">
+ <h3 className="font-semibold">{ar?"الاستقبال — حركة الإقامة الفعلية":"Front office — actual stays"}</h3>
+ <p className="text-xs text-muted-foreground">{ar?"تسجيل الوصول والمغادرة الفعليين دون تغيير سعر الحجز أو تحرير الليالي المحجوزة مبكرًا.":"Record physical arrival and departure without changing booking charges or releasing booked nights early."}</p>
+ {message&&<p role="status" className="text-sm">{message}</p>}
+ <button className={button} disabled={busy||!!draft} onClick={()=>void run(load)}>{ar?"تحميل قائمة الاستقبال":"Load front-office worklist"}</button>
+ {data&&<><p className="text-sm">{ar?"تاريخ الفندق":"Hotel business date"}: {data.businessDate}</p>
+ <label className="grid gap-1 text-sm">{ar?"الحالة":"Status"}<select className="rounded-md border bg-background p-2" value={filter} disabled={busy||!!draft} onChange={e=>{const result=z.enum(["all","arrivalDue","inHouse","checkedOut","noShowReview"]).safeParse(e.target.value);if(result.success)setFilter(result.data);}}><option value="all">{ar?"الكل":"All"}</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ {items.length===0&&<p className="text-sm">{ar?"لا توجد سجلات في القائمة الحالية.":"No records in this worklist."}</p>}
+ {items.map(x=><article key={x.reservation_id} className="space-y-2 rounded-md border p-3 text-sm"><p className="font-medium">{x.guest_name} · {ar?"غرفة":"Room"} {x.room_code}</p><p>{x.arrival} — {x.departure}</p><p>{labels[x.status]}{x.status==="inHouse"&&x.departure<=data.businessDate?" · "+(ar?"مغادرة مستحقة":"Departure due"):""}</p>
+ {x.checked_in_at&&<p>{ar?"الوصول الفعلي":"Actual arrival"}: {new Date(x.checked_in_at).toLocaleString(ar?"ar":"en")}</p>}
+ {x.checked_out_at&&<p>{ar?"المغادرة الفعلية":"Actual departure"}: {new Date(x.checked_out_at).toLocaleString(ar?"ar":"en")}</p>}
+ {x.pending_date_request&&<p>{ar?"طلب تعديل قائم؛ يجب حسمه قبل الوصول.":"Pending date request must be resolved before arrival."}</p>}
+ {x.status==="arrivalDue"&&!x.pending_date_request&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkIn")}>{ar?"مراجعة تسجيل الوصول":"Review check-in"}</button>}
+ {x.status==="inHouse"&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkOut")}>{ar?"مراجعة تسجيل المغادرة":"Review check-out"}</button>}
+ </article>)}
+ <p className="text-xs text-muted-foreground">{ar?"القائمة تعرض حتى 100 سجل حسب الأولوية، وتشمل المغادرات الفعلية خلال آخر سبعة أيام.":"Up to 100 prioritized records, including departures recorded in the last seven days."}</p></>}
+ {draft&&<div className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-semibold">{draft.operation==="checkIn"?(ar?"تأكيد الوصول":"Confirm check-in"):(ar?"تأكيد المغادرة":"Confirm check-out")}</p><p>{draft.item.guest_name} · {draft.item.room_code}</p><label className="flex gap-2"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{draft.operation==="checkIn"?(ar?"تحققت من وصول النزيل وهويته وجاهزية الغرفة.":"I verified the guest's arrival, identity and room readiness."):(ar?"تحققت من مغادرة النزيل فعليًا. لا يتم تعديل السعر أو تحرير الليالي تلقائيًا.":"I verified the guest physically departed. Charges and booked nights are not automatically changed.")}</label><button className={button} disabled={busy||!confirmed} onClick={()=>void record()}>{ar?"تأكيد التسجيل":"Confirm recording"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setConfirmed(false);setData(null);}}>{ar?"إغلاق ومراجعة القائمة":"Close and review worklist"}</button></div>}
+ </section>;
+}
