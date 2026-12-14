@@ -312,3 +312,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/066_workforce_departures.sql
       - name: Verify departure and verified reinstatement
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_departures.sql
+
+      - name: Apply invited staff signup proof
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/067_staff_signup_proof.sql
+      - name: Verify anonymous invitation proof and revocation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/staff_signup_proof.sql

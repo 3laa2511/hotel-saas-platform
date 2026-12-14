@@ -195,6 +195,29 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
   }
 }
 
+/** Opt-in invited signup; Auth owns credentials and email confirmation. Never return a session. */
+export async function handleInvitedSignup(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch,enabled=process.env["HOTEL_AUTH_STAFF_SIGNUP_ENABLED"]==="true"):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  if(!enabled)throw new BoundaryError(503,"identity_unavailable");
+  const input=z.strictObject({email:z.string().trim().email().max(254),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72),invitationId:uuid,code:z.string().regex(/^[0-9a-f]{64}$/),captchaToken:z.string().min(1).max(4096).optional()}).safeParse(await boundedJson(request));
+  if(!input.success)throw new BoundaryError(400,"invalid_request");
+  const d=input.data,origin=validConfig(config),email=d.email.toLowerCase();
+  const call=(path:string,body:object)=>fetcher(origin+path,{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  const proof=await call("/rest/v1/rpc/hotel_staff_signup_allowed",{inv:d.invitationId,secret:d.code,email});
+  if(proof.status===429)throw new BoundaryError(429,"try_again_later");
+  if(!proof.ok)throw new BoundaryError(503,"identity_unavailable");
+  if(await proof.json()!==true)throw new BoundaryError(409,"invitation_unavailable");
+  const r=await call("/auth/v1/signup",{email,password:d.password,...(d.captchaToken?{gotrue_meta_security:{captcha_token:d.captchaToken}}:{})});
+  if(r.status===429)throw new BoundaryError(429,"try_again_later");
+  if(!r.ok)throw new BoundaryError(r.status>=500?503:409,r.status>=500?"identity_unavailable":"signup_unavailable");
+  // Reject unexpected auto-confirmed/token-bearing response; email confirmation must be enabled in Auth.
+  const result=z.object({id:uuid,email:z.string().email(),email_confirmed_at:z.null().optional(),confirmed_at:z.null().optional(),access_token:z.null().optional(),refresh_token:z.null().optional(),session:z.null().optional()}).safeParse(await r.json());
+  if(!result.success||result.data.email.toLowerCase()!==email)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({confirmationRequired:true},202);
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
+}
+
 const offerScope = {companyId:uuid,propertyId:uuid};
 const offerRequest = z.discriminatedUnion("action",[
   z.strictObject({...offerScope,action:z.literal("feed")}),

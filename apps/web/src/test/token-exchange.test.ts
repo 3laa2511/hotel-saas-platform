@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from "vitest";
-import {handleTokenExchange} from "@/server/identity.server";
+import {handleTokenExchange,handleInvitedSignup} from "@/server/identity.server";
 const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable_test"};
 const userId="00000000-0000-4000-8000-000000000001";
 const user={id:userId,is_anonymous:false};
@@ -69,5 +69,29 @@ describe("guarded token exchange",()=>{
   expect(r.status).toBe(503);
   expect(await r.json()).toEqual({error:"identity_unavailable"});
   expect(f).toHaveBeenCalledTimes(1);
+ });
+});
+
+describe("invited staff signup",()=>{
+ const body={email:"worker@example.test",password:"A longer password",invitationId:userId,code:"a".repeat(64)};
+ it("requires explicit enablement and valid invitation proof before Auth",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleInvitedSignup(req(body),config,f,false)).status).toBe(503);
+  expect((await handleInvitedSignup(req({...body,role:"hrManager"}),config,f,true)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+  const g=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(false));
+  expect((await handleInvitedSignup(req(body),config,g,true)).status).toBe(409);
+  expect(g).toHaveBeenCalledTimes(1);
+ });
+ it("returns confirmation only; never forwards invitation or role to Auth",async()=>{
+  const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({id:userId,email:body.email}));
+  const r=await handleInvitedSignup(req(body),config,f,true);
+  expect(r.status).toBe(202);expect(await r.json()).toEqual({confirmationRequired:true});
+  expect(f).toHaveBeenNthCalledWith(1,config.url+"/rest/v1/rpc/hotel_staff_signup_allowed",expect.objectContaining({body:JSON.stringify({inv:userId,secret:body.code,email:body.email})}));
+  expect(f).toHaveBeenNthCalledWith(2,config.url+"/auth/v1/signup",expect.objectContaining({body:JSON.stringify({email:body.email,password:body.password})}));
+ });
+ it("fails closed for provider auto-confirmation or a returned token",async()=>{
+  const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({id:userId,email:body.email,access_token:"aaa.bbb.ccc"}));
+  expect((await handleInvitedSignup(req(body),config,f,true)).status).toBe(503);
  });
 });
