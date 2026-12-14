@@ -35,3 +35,20 @@ describe("operational teams boundary",()=>{
   expect((await handleTechnicianAssignmentRequest(request(b),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("worker room receipt",()=>{
+ it("records a room acknowledgement for the exact task and version",async()=>{
+  const body={...scope,action:"acknowledge",roomId:id(3),taskId:id(6),expectedVersion:2,requestId:id(4)};
+  const f=provider(Response.json(id(6)));
+  expect((await handleOperationalTeamRequest(request(body),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_acknowledge_cleaning_room",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,r:id(3),task:id(6),expected_version:2,req:id(4)})}));
+  expect((await handleOperationalTeamRequest(request(body),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("rejects a supplied worker identity and an invalid version",async()=>{
+  const body={...scope,action:"acknowledge",roomId:id(3),taskId:id(6),expectedVersion:2,requestId:id(4)};
+  const f=vi.fn<typeof fetch>();
+  expect((await handleOperationalTeamRequest(request({...body,workerId:id(7)}),config,f)).status).toBe(400);
+  expect((await handleOperationalTeamRequest(request({...body,expectedVersion:0}),config,f)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+ });
+});
