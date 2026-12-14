@@ -81,3 +81,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/012_customer_notification_preferences.sql
       - name: Verify notification consent and request history
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/customer_notification_preferences.sql
+      - name: Apply email dispatch lifecycle schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/013_email_dispatch_lifecycle.sql
+      - name: Verify email dispatch leases and retry safety
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/email_dispatch_lifecycle.sql
