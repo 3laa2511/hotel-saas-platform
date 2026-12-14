@@ -101,3 +101,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/017_reservation_settlements.sql
       - name: Verify reservation price differences and recorded settlements
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/reservation_settlements.sql
+      - name: Apply settlement visibility schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/018_settlement_visibility.sql
+      - name: Verify settlement notifications and worklist
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/settlement_visibility.sql
