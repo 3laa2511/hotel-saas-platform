@@ -449,11 +449,14 @@ export async function handleStaffOfferRequest(request:Request,config:Config=conf
 
 const settlementAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("worklist")}),
+ z.strictObject({...offerScope,action:z.literal("statement"),reservationId:uuid}),
  z.strictObject({...offerScope,action:z.literal("summary"),reservationId:uuid}),
  z.strictObject({...offerScope,action:z.literal("record"),reservationId:uuid,requestId:uuid,kind:z.enum(["receipt","refund"]),amountMinor:moneyMinor.positive(),currency:z.string().regex(/^[A-Z]{3}$/),method:z.enum(["cash","bankTransfer","externalCard"]),reference:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)}),
 ]);
 const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
 const settlementWorklist=z.array(z.object({reservation_id:uuid,arrival:dateString,departure:dateString,status:z.enum(["hold","confirmed","cancelled","expired"]),summary:settlementSummary})).max(100);
+const subledgerAccount=z.enum(["booking_receivable","contracted_stay","receipt_clearing"]);
+const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount})).max(200)});
 export async function handleReservationSettlementRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
   if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
@@ -468,9 +471,15 @@ export async function handleReservationSettlementRequest(request:Request,config:
   const d=parsed.data;
   const base={c:d.companyId,p:d.propertyId};
   const scope=d.action==="worklist"?base:{...base,res:d.reservationId};
-  const rpc=d.action==="worklist"?"hotel_finance_settlement_worklist":d.action==="summary"?"hotel_reservation_settlement_summary":"hotel_record_reservation_settlement";
+  const rpc=d.action==="worklist"?"hotel_finance_settlement_worklist":d.action==="summary"?"hotel_reservation_settlement_summary":d.action==="statement"?"hotel_reservation_financial_statement":"hotel_record_reservation_settlement";
   const args=d.action==="record"?{...scope,req:d.requestId,entry_kind:d.kind,amount:d.amountMinor,entry_currency:d.currency,entry_method:d.method,reference:d.reference}:scope;
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="statement"){
+   if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+   const result=financialStatement.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({statement:result.data});
+  }
   if(d.action==="worklist"){
    const result=settlementWorklist.safeParse(raw);
    if(!result.success)throw new BoundaryError(503,"identity_unavailable");
