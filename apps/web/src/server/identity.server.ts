@@ -37,7 +37,7 @@ function readBearer(request: Request) {
   if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
   return match[1];
 }
-async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, string | boolean | number>, domain = false): Promise<unknown> {
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
   const origin = validConfig(config);
   let result: Response;
   try {
@@ -494,6 +494,44 @@ export async function handleReservationSettlementRequest(request:Request,config:
   const result=uuid.safeParse(raw);
   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({entryId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
+
+const groupLine=z.strictObject({roomId:uuid,planId:uuid,offerId:uuid.nullable().optional(),adults:z.number().int().min(1).max(30),children:z.number().int().min(0).max(29),guestName:z.string().trim().min(1).max(160),email:z.string().trim().email().max(254).nullable().optional(),phone:z.string().trim().min(1).max(64).nullable().optional(),expectedTotal:moneyMinor}).refine(x=>x.adults+x.children<=30&&!!(x.email||x.phone));
+const groupChannel=z.enum(["direct","corporate","travelAgent"]);
+const groupMoney=z.number().int().min(0).max(560000000000);
+const groupAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("read"),groupId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("create"),requestId:uuid,name:z.string().trim().min(1).max(160),channel:groupChannel,arrival:dateString,departure:dateString,lines:z.array(groupLine).min(2).max(20),expectedTotal:groupMoney}),
+]);
+const groupResult=z.object({id:uuid,name:z.string(),channel:groupChannel,currency:z.string().length(3),initialTotalMinor:groupMoney,activeTotalMinor:groupMoney,members:z.array(z.object({reservationId:uuid,roomId:uuid,status:z.enum(["hold","confirmed","cancelled","expired"]),arrival:dateString,departure:dateString,totalMinor:moneyMinor})).min(2).max(20)});
+export async function handleReservationGroupRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=groupAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="create"&&(new Set(d.lines.map(x=>x.roomId.toLowerCase())).size!==d.lines.length||d.lines.reduce((sum,x)=>sum+x.expectedTotal,0)!==d.expectedTotal))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="create"?"hotel_create_reservation_group":"hotel_read_reservation_group"),fetcher,d.action==="create"?{...scope,req:d.requestId,label:d.name,channel:d.channel,a:d.arrival,b:d.departure,lines:d.lines,expected_total:d.expectedTotal}:{...scope,g:d.groupId},true);
+  if(d.action==="create"){
+   const result=uuid.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({groupId:result.data});
+  }
+  if(raw===null)throw new BoundaryError(404,"booking_action_unavailable");
+  const result=groupResult.safeParse(raw);
+  if(!result.success||result.data.id!==d.groupId)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({group:result.data});
  }catch(error){
   if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
   return jsonResponse({error:"identity_unavailable"},503);
