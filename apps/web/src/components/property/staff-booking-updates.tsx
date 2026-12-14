@@ -117,6 +117,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
  }
  const messages={none:"",error:ar?"تعذّر تنفيذ الطلب أو تحميل القائمة.":"Unable to complete request or load queue.",conflict:ar?"لا توجد صلاحية أو تغيّر السعر/التوافر. الحجز الأصلي محفوظ.":"Access denied or quote/availability changed. Original booking preserved.",expired:ar?"انتهت الجلسة، سجّل الدخول مجددًا.":"Session expired; sign in again.",saved:ar?"تم حفظ القرار وإتاحته للعميل في الإشعارات.":"Decision saved and available in customer notifications.",logoutFailed:ar?"أُغلقت الجلسة محليًا، لكن لم يتأكد إلغاؤها على الخادم.":"Local session cleared; server logout not confirmed."};
  return <section className="mb-4 space-y-4 rounded-xl border bg-card p-4" aria-label={ar?"طلبات تعديل الإقامة الحقيقية":"Live stay amendment requests"}>
+  <a className={button+" inline-flex"} href={"/worker-cleaning?"+new URLSearchParams(scope).toString()}>{ar?"فتح رابط بوابة عامل النظافة":"Open cleaning worker portal"}</a>
   <h2 className="flex items-center gap-2 font-semibold"><CalendarClock className="size-5 text-primary"/>{ar?"طلبات تعديل الإقامة وربط العملاء":"Stay amendments and customer linking"}</h2>
   {message!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[message]}</p>}
   {!token?<form onSubmit={login} className="grid gap-2 sm:grid-cols-2">
