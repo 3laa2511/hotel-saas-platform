@@ -209,3 +209,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/044_worker_cleaning_portal.sql
       - name: Verify self-only worker portal and alerts
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/worker_cleaning_portal.sql
+      - name: Apply housekeeping performance reports
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/045_housekeeping_performance.sql
+      - name: Verify housekeeping team and first-pass metrics
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/housekeeping_performance.sql
