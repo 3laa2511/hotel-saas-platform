@@ -5,6 +5,7 @@ import { StaffSettlementConsole } from "@/components/customer/reservation-settle
 import { GroupBillingConsole } from "./group-billing-console";
 import { CorporateAgingConsole } from "./corporate-aging-console";
 import { CorporateAccountConsole } from "./corporate-account-console";
+import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { FrontOfficeConsole } from "./front-office-console";
 import { StaffGroupConsole } from "./staff-group-console";
@@ -120,6 +121,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث الطلبات":"Refresh requests"}</button><button className={button} disabled={busy} onClick={()=>void logout()}>{ar?"خروج":"Sign out"}</button></div>
     <FrontOfficeConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingReadinessConsole scope={scope} token={token} ar={ar}/>
+    <CleaningTasksConsole scope={scope} token={token} ar={ar}/>
     <StaffGroupConsole scope={scope} token={token} ar={ar}/>
     <CorporateAccountConsole scope={scope} token={token} ar={ar}/>
     <CorporateAgingConsole scope={scope} token={token} ar={ar}/>
