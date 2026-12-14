@@ -1211,3 +1211,46 @@ export async function handleMaintenanceAnalyticsRequest(request:Request,config:C
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const technicianAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("assign"),ticketId:uuid,requestId:uuid,expectedTicketVersion:boardCount.positive(),expectedAssignmentVersion:boardCount,workerId:uuid,targetHours:z.number().int().min(1).max(168),reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("performance"),from:dateString.nullable(),to:dateString.nullable()}),
+]);
+const technicianList=z.object({items:z.array(z.object({id:uuid,room_id:uuid,room_code:z.string().max(32),description:z.string().max(500),status:z.enum(["reported","inProgress","repaired","closed"]),severity:maintenanceSeverity,version:boardCount.positive(),assignment_version:boardCount,technician_id:uuid.nullable(),due_at:z.string().datetime({offset:true}).nullable(),assigned_to_me:z.boolean(),overdue:z.boolean(),priority:z.number().int().min(0).max(3)}).refine(x=>(x.assignment_version===0)===(x.technician_id===null)&&(x.due_at===null)===(x.technician_id===null)&&(!x.assigned_to_me||x.technician_id!==null)&&(!x.overdue||(x.due_at!==null&&(x.status==="reported"||x.status==="inProgress"))))).max(200),workers:z.array(uuid).max(200),canAssign:z.boolean(),ticketCount:boardCount});
+const technicianPerformance=z.object({from:dateString,to:dateString,businessDate:dateString,items:z.array(z.object({technician_id:uuid,open_now:boardCount,overdue_now:boardCount,repaired_period:boardCount,on_time_period:boardCount,avg_assignment_to_repair_minutes:minutes}).refine(x=>x.overdue_now<=x.open_now&&x.on_time_period<=x.repaired_period&&(x.repaired_period>0||x.avg_assignment_to_repair_minutes===null))).max(200),technicianCount:boardCount});
+export async function handleTechnicianAssignmentRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=technicianAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="performance"&&((d.from===null)!==(d.to===null)||(d.from!==null&&d.to!==null&&(d.from>d.to||Date.parse(d.to)-Date.parse(d.from)>365*86400000))))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="list"?"hotel_maintenance_assignment_worklist":d.action==="assign"?"hotel_assign_maintenance_ticket":"hotel_technician_performance";
+  const args=d.action==="list"?scope:d.action==="assign"?{...scope,ticket:d.ticketId,req:d.requestId,expected_ticket_version:d.expectedTicketVersion,expected_assignment_version:d.expectedAssignmentVersion,worker:d.workerId,target_hours:d.targetHours,why:d.reason}:{...scope,from_day:d.from,to_day:d.to};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="list"){
+   const result=technicianList.safeParse(raw);
+   if(!result.success||result.data.items.length>result.data.ticketCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.items.some(x=>!x.assigned_to_me||x.technician_id!==user.data.id))))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  if(d.action==="performance"){
+   const result=technicianPerformance.safeParse(raw);
+   if(!result.success||result.data.from>result.data.to||result.data.to>result.data.businessDate||(d.from!==null&&(result.data.from!==d.from||result.data.to!==d.to))||result.data.items.length>result.data.technicianCount||new Set(result.data.items.map(x=>x.technician_id)).size!==result.data.items.length)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success||result.data!==d.ticketId)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({ticketId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
