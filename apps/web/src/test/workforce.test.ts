@@ -174,3 +174,18 @@ describe("ordinary staff departure",()=>{
   expect((await handleWorkforceRequest(req({...q,role:"propertyManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
  });
 });
+
+describe("live recruitment",()=>{
+ it("scopes requisition submission and independent decision",async()=>{
+  const q={...scope,action:"requisitionSubmit",departmentId:id(7),requestId:id(4),title:"Reception",positions:2,reason:"Coverage"};
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_hr_requisition_submit",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,d:id(7),req:id(4),heading:"Reception",n:2,why:"Coverage"})}));
+  const d={...scope,action:"requisitionDecide",itemId:id(6),requestId:id(4),decision:"approved",reason:"Coverage"};
+  expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("requires candidate consent and validates an empty register",async()=>{
+  const q={...scope,action:"candidateAdd",itemId:id(6),requestId:id(4),name:"Candidate",email:"candidate@example.test",consent:false};
+  expect((await handleWorkforceRequest(req(q),config,vi.fn<typeof fetch>())).status).toBe(400);
+  expect((await handleWorkforceRequest(req({...scope,action:"recruitmentList"}),config,provider(Response.json({departments:[],requisitions:[],candidates:[],interviews:[]})))).status).toBe(200);
+ });
+});
