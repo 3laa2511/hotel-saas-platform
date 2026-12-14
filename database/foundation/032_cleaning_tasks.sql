@@ -108,7 +108,7 @@ end $$;
 
 create function hotel_private.cleaning_task_worklist(c uuid,p uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
-declare supervisor boolean; items jsonb; workers jsonb; total bigint;
+declare supervisor boolean; items jsonb; workers jsonb; candidates jsonb:='[]'::jsonb; total bigint;
 begin
  if not hotel_private.can_manage_readiness(c,p,false) then raise exception 'scope_forbidden' using errcode='42501';end if;
  supervisor:=hotel_private.can_manage_readiness(c,p,true);
@@ -124,8 +124,11 @@ begin
  if supervisor then
   select coalesce(jsonb_agg(x.user_id order by x.user_id),'[]'::jsonb) into workers from (
    select distinct g.user_id from public.hotel_department_grants g where g.company_id=c and g.property_id=p and hotel_private.eligible_cleaner(c,p,g.user_id) order by g.user_id limit 200) x;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.room_code,x.room_id),'[]'::jsonb) into candidates from (
+   select r.id as room_id,r.code as room_code,coalesce(v.state,'unknown') as readiness_state from hotel_private.rooms r left join hotel_private.room_readiness v on v.company_id=r.company_id and v.property_id=r.property_id and v.room_id=r.id
+   where r.company_id=c and r.property_id=p and coalesce(v.state,'unknown') in ('dirty','unknown') and not exists(select 1 from hotel_private.cleaning_tasks t where t.room_id=r.id and t.status<>'completed') and not exists(select 1 from hotel_private.reservation_stays s where s.room_id=r.id and s.checked_out_at is null) order by r.code,r.id limit 200) x;
  else workers:='[]'::jsonb;end if;
- return jsonb_build_object('items',items,'workers',workers,'canAssign',supervisor,'taskCount',total);
+ return jsonb_build_object('items',items,'workers',workers,'candidates',candidates,'canAssign',supervisor,'taskCount',total);
 end $$;
 revoke all on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) from public,anon,authenticated;
 grant execute on function hotel_private.record_cleaning_task(uuid,uuid,uuid,uuid,bigint,text,uuid,text),hotel_private.cleaning_task_worklist(uuid,uuid) to authenticated;
