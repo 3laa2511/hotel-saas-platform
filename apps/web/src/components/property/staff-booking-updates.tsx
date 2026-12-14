@@ -1,6 +1,7 @@
 import { useEffect,useState,type FormEvent } from "react";
 import { z } from "zod";
 import { StaffSettlementConsole } from "@/components/customer/reservation-settlement-panels";
+import { StaffGroupConsole } from "./staff-group-console";
 import { StaffOfferConsole } from "./staff-offer-console";
 import { CalendarClock, KeyRound } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -111,6 +112,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <button type="submit" disabled={busy} className={button+" sm:col-span-2"}>{ar?"دخول الموظف":"Staff sign in"}</button>
    </form>:<>
     <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث الطلبات":"Refresh requests"}</button><button className={button} disabled={busy} onClick={()=>void logout()}>{ar?"خروج":"Sign out"}</button></div>
+    <StaffGroupConsole scope={scope} token={token} ar={ar}/>
     <StaffOfferConsole scope={scope} token={token} ar={ar}/>
     <StaffSettlementConsole scope={scope} token={token} ar={ar}/>
     <details><summary className="flex cursor-pointer items-center gap-2 text-sm font-medium"><KeyRound className="size-4"/>{ar?"إصدار رمز ربط حجز":"Issue booking claim code"}</summary>
