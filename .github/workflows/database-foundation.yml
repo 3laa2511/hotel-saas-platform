@@ -201,3 +201,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/042_cleaning_acknowledgement.sql
       - name: Verify worker acknowledgement and shared cleaning lifecycle
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_acknowledgement.sql
+      - name: Apply cleaning task alerts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/043_cleaning_task_alerts.sql
+      - name: Verify assignment and delay alerts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_task_alerts.sql
