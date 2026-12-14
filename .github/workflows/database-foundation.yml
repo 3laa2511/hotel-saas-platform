@@ -213,3 +213,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/045_housekeeping_performance.sql
       - name: Verify housekeeping team and first-pass metrics
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/housekeeping_performance.sql
+      - name: Apply cleaning dispatch and targets
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/046_cleaning_dispatch.sql
+      - name: Verify cleaning dispatch and targets
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_dispatch.sql
