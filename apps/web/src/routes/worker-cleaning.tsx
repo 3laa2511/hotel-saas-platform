@@ -30,7 +30,7 @@ function WorkerPortal({scope}:{scope:Scope|null}){
   if(!r.ok)throw Error("login");
   setToken(z.object({accessToken:z.string().min(1).max(8192)}).parse(await r.json()).accessToken);
  }catch{setMessage("error");}finally{setBusy(false);}}
- async function logout(){if(!token||busy)return;const current=token;setToken(null);setBusy(true);setMessage(null);try{if(scope)await disableWorkforceDevicePush(scope,current);const r=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+current},cache:"no-store"});if(!r.ok&&r.status!==401)setMessage("logout");}catch{setMessage("logout");}finally{setBusy(false);}}
+ async function logout(){if(!token||busy)return;const current=token;setToken(null);setBusy(true);setMessage(null);try{if(scope)await disableWorkforceDevicePush(scope,current).catch(()=>false);const r=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+current},cache:"no-store"});if(!r.ok&&r.status!==401)setMessage("logout");}catch{setMessage("logout");}finally{setBusy(false);}}
  const field="min-h-12 w-full rounded-lg border border-input bg-background p-3 text-base",button="min-h-12 rounded-lg bg-primary px-4 py-3 text-base font-semibold text-primary-foreground disabled:opacity-50";
  return <main lang={language} dir={language==="ar"?"rtl":"ltr"} className="min-h-dvh bg-background text-foreground px-4 pb-10 pt-5"><div className="mx-auto max-w-xl space-y-4">
  <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted-foreground">{t.subtitle}</p><h1 className="text-2xl font-semibold">{t.title}</h1></div>
