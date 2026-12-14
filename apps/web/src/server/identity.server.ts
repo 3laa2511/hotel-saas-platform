@@ -963,7 +963,7 @@ const maintenanceAction=z.discriminatedUnion("action",[
  z.strictObject({...maintenanceScope,action:z.literal("block"),ticketId:uuid,expectedVersion:readinessVersion.positive(),blockTarget:maintenanceBlock}),
  z.strictObject({...maintenanceScope,action:z.literal("close"),ticketId:uuid,expectedVersion:readinessVersion.positive()}),
 ]);
-const maintenanceRow=z.object({id:uuid,room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),description:z.string().max(500),severity:maintenanceSeverity,status:z.enum(["reported","inProgress","repaired","closed"]),inventory_block:maintenanceBlock.nullable(),version:readinessVersion.positive(),updated_at:z.string().datetime({offset:true}),priority:z.number().int().min(0).max(2)});
+const maintenanceRow=z.object({id:uuid,room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),description:z.string().max(500),severity:maintenanceSeverity,status:z.enum(["reported","inProgress","repaired","closed"]),inventory_block:maintenanceBlock.nullable(),version:readinessVersion.positive(),updated_at:z.string().datetime({offset:true}),technician_assigned:z.boolean().optional(),priority:z.number().int().min(0).max(2)});
 const maintenanceList=z.object({items:z.array(maintenanceRow).max(200),rooms:z.array(z.object({room_id:uuid,room_code:z.string()})).max(200),canManage:z.boolean(),canControlInventory:z.boolean(),ticketCount:readinessVersion});
 export async function handleMaintenanceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
