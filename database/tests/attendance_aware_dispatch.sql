@@ -61,20 +61,20 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000491';p uuid:='20000000-0
  q:=public.hotel_workforce_register(c,p,true);
  if (q->>'shiftCount')::int<>1 or (q->>'managerView')::boolean or jsonb_array_length(q->'workers')<>0 then raise exception 'self privacy mismatch';end if;
  begin perform public.hotel_workforce_register(c,p,false);raise exception 'manager read allowed';exception when insufficient_privilege then null;end;
- beginend $;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000491',true);
-select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000491"}',true);
-do $ declare q jsonb;begin
- q:=public.hotel_cleaning_dispatch_plan('10000000-0000-0000-0000-000000000491','20000000-0000-0000-0000-000000000491');
- if q->'workers'->0->>'user_id'<>'00000000-0000-0000-0000-000000000496' or not (q->'workers'->0->>'checked_in_on_shift')::boolean or (q->'workers'->1->>'checked_in_on_shift')::boolean then raise exception 'attendance ranking mismatch: %',q;end if;
-end $;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000496',true);
-select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000496"}',true);
-do $ declare c uuid:='10000000-0000-0000-0000-000000000491';p uuid:='20000000-0000-0000-0000-000000000491';s uuid:=current_setting('hotel_test.dispatch_shift')::uuid;begin
- perform public.hotel_record_workforce_punch(c,p,s,gen_random_uuid(),'checkOut');raise exception 'checkout before arrival';exception when invalid_parameter_value then null;end;
+ begin perform public.hotel_record_workforce_punch(c,p,s,gen_random_uuid(),'checkOut');raise exception 'checkout before arrival';exception when invalid_parameter_value then null;end;
  if public.hotel_record_workforce_punch(c,p,s,k,'checkIn')<>s or public.hotel_record_workforce_punch(c,p,s,k,'checkIn')<>s then raise exception 'punch replay';end if;
  begin perform public.hotel_record_workforce_punch(c,p,s,gen_random_uuid(),'checkIn');raise exception 'duplicate punch';exception when invalid_parameter_value then null;end;
  if public.hotel_workforce_register(c,p,true)->'items'->0->>'state'<>'checkedIn' then raise exception 'arrival missing';end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000491',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000491"}',true);
+do $$ declare q jsonb;begin
+ q:=public.hotel_cleaning_dispatch_plan('10000000-0000-0000-0000-000000000491','20000000-0000-0000-0000-000000000491');
+ if q->'workers'->0->>'user_id'<>'00000000-0000-0000-0000-000000000496' or not (q->'workers'->0->>'checked_in_on_shift')::boolean or (q->'workers'->1->>'checked_in_on_shift')::boolean then raise exception 'attendance ranking mismatch: %',q;end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000496',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000496"}',true);
+do $$ declare c uuid:='10000000-0000-0000-0000-000000000491';p uuid:='20000000-0000-0000-0000-000000000491';s uuid:=current_setting('hotel_test.dispatch_shift')::uuid;begin
  perform public.hotel_record_workforce_punch(c,p,s,gen_random_uuid(),'checkOut');
  if public.hotel_workforce_register(c,p,true)->'items'->0->>'state'<>'finished' then raise exception 'departure missing';end if;
 end $$;
