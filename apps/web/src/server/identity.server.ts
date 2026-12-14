@@ -951,3 +951,44 @@ export async function handleCleaningTaskRequest(request:Request,config:Config=co
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const maintenanceScope={...offerScope,roomId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)};
+const maintenanceBlock=z.enum(["outOfService","outOfOrder"]);
+const maintenanceSeverity=z.enum(["routine","urgent"]);
+const maintenanceAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...maintenanceScope,action:z.literal("report"),severity:maintenanceSeverity}),
+ z.strictObject({...maintenanceScope,action:z.literal("start"),ticketId:uuid,expectedVersion:readinessVersion.positive()}),
+ z.strictObject({...maintenanceScope,action:z.literal("repair"),ticketId:uuid,expectedVersion:readinessVersion.positive()}),
+ z.strictObject({...maintenanceScope,action:z.literal("block"),ticketId:uuid,expectedVersion:readinessVersion.positive(),blockTarget:maintenanceBlock}),
+ z.strictObject({...maintenanceScope,action:z.literal("close"),ticketId:uuid,expectedVersion:readinessVersion.positive()}),
+]);
+const maintenanceRow=z.object({id:uuid,room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),description:z.string().max(500),severity:maintenanceSeverity,status:z.enum(["reported","inProgress","repaired","closed"]),inventory_block:maintenanceBlock.nullable(),version:readinessVersion.positive(),updated_at:z.string().datetime({offset:true}),priority:z.number().int().min(0).max(2)});
+const maintenanceList=z.object({items:z.array(maintenanceRow).max(200),rooms:z.array(z.object({room_id:uuid,room_code:z.string()})).max(200),canManage:z.boolean(),canControlInventory:z.boolean(),ticketCount:readinessVersion});
+export async function handleMaintenanceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=maintenanceAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const args=d.action==="list"?scope:{...scope,r:d.roomId,req:d.requestId,expected_ticket:d.action==="report"?null:d.ticketId,expected_version:d.action==="report"?0:d.expectedVersion,op:d.action,why:d.reason,severity:d.action==="report"?d.severity:null,block_target:d.action==="block"?d.blockTarget:null};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_maintenance_worklist":"hotel_maintenance_action"),fetcher,args,true);
+  if(d.action==="list"){
+   const result=maintenanceList.safeParse(raw);
+   if(!result.success||result.data.items.length>result.data.ticketCount||result.data.canControlInventory&&!result.data.canManage)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success||(d.action!=="report"&&result.data!==d.ticketId))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({ticketId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
