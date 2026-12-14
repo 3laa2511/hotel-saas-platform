@@ -89,3 +89,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/014_email_worker_access.sql
       - name: Verify email worker permissions and marketing isolation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/email_worker_access.sql
+      - name: Apply Web Push subscription schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/015_web_push.sql
+      - name: Verify Web Push ownership and delivery claims
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/web_push.sql
