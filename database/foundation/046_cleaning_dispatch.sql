@@ -160,4 +160,27 @@ grant execute on function hotel_private.cleaning_dispatch_plan(uuid,uuid) to aut
 create function public.hotel_cleaning_dispatch_plan(c uuid,p uuid) returns jsonb language sql security invoker set search_path='' as $$ select hotel_private.cleaning_dispatch_plan(c,p) $$;
 revoke all on function public.hotel_cleaning_dispatch_plan(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hotel_cleaning_dispatch_plan(uuid,uuid) to authenticated;
+-- Recheck physical eligibility under the same room lock as ordinary assignment.
+create function hotel_private.confirm_cleaning_dispatch(c uuid,p uuid,r uuid,task uuid,req uuid,expected_version bigint,worker uuid,why text)
+returns uuid language plpgsql security definer set search_path='' as $$
+begin
+ if not hotel_private.can_manage_readiness(c,p,true) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ if r is null or task is null or req is null or worker is null or expected_version is null or expected_version<1 then raise exception 'invalid_dispatch' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended('cleaning-task:'||c::text||':'||p::text||':'||req::text,0));
+ if exists(select 1 from hotel_private.cleaning_task_events e where e.company_id=c and e.property_id=p and e.request_id=req) then
+  return hotel_private.assign_cleaning_team(c,p,r,req,task,expected_version,worker,array[worker],why);
+ end if;
+ perform 1 from hotel_private.rooms x where x.company_id=c and x.property_id=p and x.id=r for update;
+ if not found or not exists(select 1 from hotel_private.rooms x join hotel_private.room_types rt on rt.id=x.room_type_id where x.id=r and x.inventory_status='active' and rt.active)
+ or not exists(select 1 from hotel_private.cleaning_tasks t where t.company_id=c and t.property_id=p and t.room_id=r and t.id=task and t.status='queued' and t.version=expected_version)
+ or not exists(select 1 from hotel_private.room_readiness v where v.company_id=c and v.property_id=p and v.room_id=r and v.state='dirty')
+ or exists(select 1 from hotel_private.maintenance_tickets m where m.company_id=c and m.property_id=p and m.room_id=r and m.severity='urgent' and m.status<>'closed') then raise exception 'dispatch_requires_review' using errcode='22023';end if;
+ return hotel_private.assign_cleaning_team(c,p,r,req,task,expected_version,worker,array[worker],why);
+end $$;
+revoke all on function hotel_private.confirm_cleaning_dispatch(uuid,uuid,uuid,uuid,uuid,bigint,uuid,text) from public,anon,authenticated;
+grant execute on function hotel_private.confirm_cleaning_dispatch(uuid,uuid,uuid,uuid,uuid,bigint,uuid,text) to authenticated;
+create function public.hotel_confirm_cleaning_dispatch(c uuid,p uuid,r uuid,task uuid,req uuid,expected_version bigint,worker uuid,why text) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.confirm_cleaning_dispatch(c,p,r,task,req,expected_version,worker,why) $$;
+revoke all on function public.hotel_confirm_cleaning_dispatch(uuid,uuid,uuid,uuid,uuid,bigint,uuid,text) from public,anon,authenticated;
+grant execute on function public.hotel_confirm_cleaning_dispatch(uuid,uuid,uuid,uuid,uuid,bigint,uuid,text) to authenticated;
+
 commit;
