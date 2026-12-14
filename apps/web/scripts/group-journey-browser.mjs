@@ -633,7 +633,8 @@ try {
         await live.getByLabel("Email",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
-        await visible(live.getByRole("option",{name:"Test Company · Test Hotel (H1)"}));
+        await visible(live.getByLabel("Hotel",{exact:true}));
+        assert.equal(await live.getByLabel("Hotel",{exact:true}).inputValue(),property);
         await click(button(live,"Open workspace"));
         await click(button(live,"Load shifts"));
         await visible(off);
