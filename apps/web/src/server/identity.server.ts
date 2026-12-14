@@ -919,6 +919,7 @@ export async function handleHousekeepingRequest(request:Request,config:Config=co
 
 const cleaningTaskAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("workerList")}),
  z.strictObject({...offerScope,action:z.literal("assign"),roomId:uuid,requestId:uuid,expectedTaskId:uuid.nullable(),expectedVersion:readinessVersion,workerId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("start"),roomId:uuid,requestId:uuid,expectedTaskId:uuid,expectedVersion:readinessVersion,reason:z.string().trim().min(1).max(500)}),
 ]);
@@ -930,17 +931,17 @@ export async function handleCleaningTaskRequest(request:Request,config:Config=co
   const token=readBearer(request);
   const parsed=cleaningTaskAction.safeParse(await boundedJson(request));
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
-  if(parsed.data.action!=="list"&&((parsed.data.expectedTaskId===null)!==(parsed.data.expectedVersion===0)))throw new BoundaryError(400,"invalid_request");
+  if(parsed.data.action!=="list"&&parsed.data.action!=="workerList"&&((parsed.data.expectedTaskId===null)!==(parsed.data.expectedVersion===0)))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
   const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
-  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_cleaning_task_worklist":"hotel_record_cleaning_task"),fetcher,d.action==="list"?scope:{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,op:d.action,worker:d.action==="assign"?d.workerId:null,why:d.reason},true);
-  if(d.action==="list"){
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="workerList"?"hotel_worker_cleaning_worklist":d.action==="list"?"hotel_cleaning_task_worklist":"hotel_record_cleaning_task"),fetcher,d.action==="list"||d.action==="workerList"?scope:{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,op:d.action,worker:d.action==="assign"?d.workerId:null,why:d.reason},true);
+  if(d.action==="list"||d.action==="workerList"){
    const result=cleaningTaskList.safeParse(raw);
-   if(!result.success||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||(result.data.workerLabels?.length??0)!==0||result.data.items.some(x=>!x.assigned_to_me&&!(x.team_member&&x.team_members?.includes(user.data.id))))))throw new BoundaryError(503,"identity_unavailable");
+   if(!result.success||(d.action==="workerList"&&result.data.canAssign)||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||(result.data.workerLabels?.length??0)!==0||result.data.items.some(x=>!x.assigned_to_me&&!(x.team_member&&x.team_members?.includes(user.data.id))))))throw new BoundaryError(503,"identity_unavailable");
    return jsonResponse(result.data);
   }
   const result=uuid.safeParse(raw);
@@ -1263,6 +1264,7 @@ const operationsAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("teamComplete"),roomId:uuid,taskId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),readinessVersion:boardCount,actual:operationalRoster,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("cleaningHistory")}),
  z.strictObject({...offerScope,action:z.literal("cleaningAlerts")}),
+ z.strictObject({...offerScope,action:z.literal("workerAlerts")}),
  z.strictObject({...offerScope,action:z.literal("acknowledge"),roomId:uuid,taskId:uuid,expectedVersion:boardCount.positive(),requestId:uuid}),
  z.strictObject({...offerScope,action:z.literal("staffDirectory")}),
  z.strictObject({...offerScope,action:z.literal("staffName"),userId:uuid,name:z.string().trim().min(1).max(160)}),
@@ -1285,10 +1287,10 @@ export async function handleOperationalTeamRequest(request:Request,config:Config
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
-  const rpc=d.action==="externalList"?"hotel_external_maintenance_worklist":d.action==="externalAssign"?"hotel_assign_external_maintenance":d.action==="teamAssign"?"hotel_assign_cleaning_team":d.action==="teamComplete"?"hotel_complete_cleaning_team":d.action==="staffDirectory"?"hotel_operational_staff_directory":d.action==="staffName"?"hotel_register_operational_staff_label":d.action==="acknowledge"?"hotel_acknowledge_cleaning_room":d.action==="cleaningAlerts"?"hotel_cleaning_task_alerts":"hotel_cleaning_execution_history";
+  const rpc=d.action==="externalList"?"hotel_external_maintenance_worklist":d.action==="externalAssign"?"hotel_assign_external_maintenance":d.action==="teamAssign"?"hotel_assign_cleaning_team":d.action==="teamComplete"?"hotel_complete_cleaning_team":d.action==="staffDirectory"?"hotel_operational_staff_directory":d.action==="staffName"?"hotel_register_operational_staff_label":d.action==="acknowledge"?"hotel_acknowledge_cleaning_room":d.action==="workerAlerts"?"hotel_worker_cleaning_alerts":d.action==="cleaningAlerts"?"hotel_cleaning_task_alerts":"hotel_cleaning_execution_history";
   const args=d.action==="externalAssign"?{...scope,ticket:d.ticketId,req:d.requestId,expected_version:d.expectedVersion,provider:d.provider,technician:d.technician,hours:d.hours,why:d.reason}:d.action==="teamAssign"?{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,lead:d.lead,members:d.members,why:d.reason}:d.action==="teamComplete"?{...scope,r:d.roomId,task:d.taskId,req:d.requestId,expected_version:d.expectedVersion,readiness_version:d.readinessVersion,actual:d.actual,why:d.reason}:d.action==="staffName"?{...scope,u:d.userId,label:d.name}:d.action==="acknowledge"?{...scope,r:d.roomId,task:d.taskId,expected_version:d.expectedVersion,req:d.requestId}:scope;
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
-  if(d.action==="cleaningAlerts"){const x=cleaningAlertsSchema.safeParse(raw);if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
+  if(d.action==="cleaningAlerts"||d.action==="workerAlerts"){const x=cleaningAlertsSchema.safeParse(raw);if(!x.success||(d.action==="workerAlerts"&&x.data.managerView))throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="staffDirectory"){const x=z.object({items:z.array(z.object({user_id:uuid,display_name:z.string().nullable()})).max(200)}).safeParse(raw);if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="externalList"){const x=externalListSchema.safeParse(raw);if(!x.success||x.data.items.length>x.data.ticketCount)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="cleaningHistory"){const x=cleaningHistorySchema.safeParse(raw);if(!x.success||x.data.items.length>x.data.executionCount||x.data.items.some(e=>!e.actual_members.includes(e.recorded_by)||e.participants.length!==e.actual_members.length||e.actual_members.some(id=>!e.participants.some(p=>p.id===id))))throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
