@@ -93,3 +93,12 @@ describe("workforce swap and correction boundaries",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,toDay:"2026-12-15"})))).status).toBe(503);
  });
 });
+
+describe("workforce scope discovery",()=>{
+ it("discovers authorized hotels without a caller-supplied company or property",async()=>{
+  const result={count:1,items:[{company_id:id(1),property_id:id(2),company_name:"Company",property_name:"Hotel",property_code:"H1",can_manage:false,can_self:true}]};
+  const f=provider(Response.json(result));expect((await handleWorkforceRequest(req({action:"scopes"}),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_scopes",expect.objectContaining({body:JSON.stringify({})}));
+  expect((await handleWorkforceRequest(req({action:"scopes"}),config,provider(Response.json({...result,items:[{...result.items[0],can_self:false}]})))).status).toBe(503);
+ });
+});
