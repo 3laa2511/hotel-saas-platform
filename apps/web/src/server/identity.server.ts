@@ -922,7 +922,7 @@ const cleaningTaskAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("assign"),roomId:uuid,requestId:uuid,expectedTaskId:uuid.nullable(),expectedVersion:readinessVersion,workerId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("start"),roomId:uuid,requestId:uuid,expectedTaskId:uuid,expectedVersion:readinessVersion,reason:z.string().trim().min(1).max(500)}),
 ]);
-const cleaningTaskRow=z.object({id:uuid,room_id:uuid,room_code:z.string(),status:z.enum(["queued","assigned","inProgress","inspection","completed"]),assignee_id:uuid.nullable(),version:readinessVersion,readiness_version:readinessVersion,readiness_state:readinessState,updated_at:z.string().datetime({offset:true}),assigned_to_me:z.boolean(),priority:z.number().int().min(0).max(4)});
+const cleaningTaskRow=z.object({id:uuid,room_id:uuid,room_code:z.string(),status:z.enum(["queued","assigned","inProgress","inspection","completed"]),assignee_id:uuid.nullable(),version:readinessVersion,readiness_version:readinessVersion,readiness_state:readinessState,updated_at:z.string().datetime({offset:true}),assigned_to_me:z.boolean(),team_members:z.array(uuid).max(10).optional(),team_member:z.boolean().optional(),priority:z.number().int().min(0).max(4)});
 const cleaningTaskList=z.object({items:z.array(cleaningTaskRow).max(200),workers:z.array(uuid).max(200),candidates:z.array(z.object({room_id:uuid,room_code:z.string(),readiness_state:z.enum(["unknown","dirty"])})).max(200),canAssign:z.boolean(),taskCount:readinessVersion});
 export async function handleCleaningTaskRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
@@ -940,7 +940,7 @@ export async function handleCleaningTaskRequest(request:Request,config:Config=co
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_cleaning_task_worklist":"hotel_record_cleaning_task"),fetcher,d.action==="list"?scope:{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,op:d.action,worker:d.action==="assign"?d.workerId:null,why:d.reason},true);
   if(d.action==="list"){
    const result=cleaningTaskList.safeParse(raw);
-   if(!result.success||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||result.data.items.some(x=>!x.assigned_to_me))))throw new BoundaryError(503,"identity_unavailable");
+   if(!result.success||result.data.items.length>result.data.taskCount||(!result.data.canAssign&&(result.data.workers.length!==0||result.data.candidates.length!==0||result.data.items.some(x=>!x.assigned_to_me&&!(x.team_member&&x.team_members?.includes(user.data.id))))))throw new BoundaryError(503,"identity_unavailable");
    return jsonResponse(result.data);
   }
   const result=uuid.safeParse(raw);
@@ -1253,4 +1253,39 @@ export async function handleTechnicianAssignmentRequest(request:Request,config:C
   if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
   return jsonResponse({error:"identity_unavailable"},503);
  }
+}
+
+const operationalRoster=z.array(uuid).min(1).max(10).refine(x=>new Set(x).size===x.length);
+const operationsAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("externalList")}),
+ z.strictObject({...offerScope,action:z.literal("externalAssign"),ticketId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),provider:z.string().trim().min(1).max(160),technician:z.string().trim().min(1).max(160),hours:z.number().int().min(1).max(168),reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("teamAssign"),roomId:uuid,requestId:uuid,expectedTaskId:uuid.nullable(),expectedVersion:boardCount,lead:uuid,members:operationalRoster,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("teamComplete"),roomId:uuid,taskId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),readinessVersion:boardCount,actual:operationalRoster,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("cleaningHistory")}),
+]);
+const externalListSchema=z.object({items:z.array(z.object({id:uuid,room_id:uuid,room_code:z.string(),description:z.string(),status:z.enum(["reported","inProgress","repaired","closed"]),version:boardCount.positive(),provider_name:z.string().nullable(),technician_name:z.string().nullable(),assigned_at:z.string().nullable(),due_at:z.string().nullable(),overdue:z.boolean(),repair_recorded_at:z.string().nullable(),recorded_by:uuid.nullable(),priority:boardCount})).max(200),ticketCount:boardCount});
+const cleaningHistorySchema=z.object({items:z.array(z.object({event_id:uuid,task_id:uuid,room_code:z.string(),started_at:z.string(),finished_at:z.string(),elapsed_minutes:z.number().nonnegative(),actual_members:operationalRoster,recorded_by:uuid,inspected_by:uuid.nullable(),inspected_at:z.string().nullable(),inspection:z.enum(["approved","rework","pending"])})).max(200),executionCount:boardCount});
+export async function handleOperationalTeamRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=operationsAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="teamAssign"&&(!d.members.includes(d.lead)||((d.expectedTaskId===null)!==(d.expectedVersion===0))))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(live===false)throw new BoundaryError(401,"authentication_required");
+  if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="externalList"?"hotel_external_maintenance_worklist":d.action==="externalAssign"?"hotel_assign_external_maintenance":d.action==="teamAssign"?"hotel_assign_cleaning_team":d.action==="teamComplete"?"hotel_complete_cleaning_team":"hotel_cleaning_execution_history";
+  const args=d.action==="externalAssign"?{...scope,ticket:d.ticketId,req:d.requestId,expected_version:d.expectedVersion,provider:d.provider,technician:d.technician,hours:d.hours,why:d.reason}:d.action==="teamAssign"?{...scope,r:d.roomId,req:d.requestId,expected_task:d.expectedTaskId,expected_version:d.expectedVersion,lead:d.lead,members:d.members,why:d.reason}:d.action==="teamComplete"?{...scope,r:d.roomId,task:d.taskId,req:d.requestId,expected_version:d.expectedVersion,readiness_version:d.readinessVersion,actual:d.actual,why:d.reason}:scope;
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="externalList"){const x=externalListSchema.safeParse(raw);if(!x.success||x.data.items.length>x.data.ticketCount)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
+  if(d.action==="cleaningHistory"){const x=cleaningHistorySchema.safeParse(raw);if(!x.success||x.data.items.length>x.data.executionCount||x.data.items.some(e=>!e.actual_members.includes(e.recorded_by)))throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
+  const x=uuid.safeParse(raw);
+  if(!x.success||(d.action==="externalAssign"&&x.data!==d.ticketId)||(d.action==="teamAssign"&&d.expectedTaskId!==null&&x.data!==d.expectedTaskId))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({id:x.data});
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
