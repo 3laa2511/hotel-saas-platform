@@ -199,3 +199,14 @@ describe("development records",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("HR document metadata",()=>{
+ it("validates own shared records and scoped changes",async()=>{
+  const result={managerView:false,count:1,items:[{id:id(6),worker_id:id(5),display_name:"Worker",title:"Training",category:"training",issued_day:"2026-12-01",expiry_day:null,shared:true,legal_hold:false,archived:false,version:2,created_at:shift.starts_at,status:"current"}]};
+  const q={...scope,action:"hrDocumentList",selfOnly:true};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(result)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...result.items[0],shared:false}]})))).status).toBe(503);
+  const d={...scope,action:"hrDocumentChange",itemId:id(6),requestId:id(4),expectedVersion:2,operation:"archive",reason:"Archive"};
+  expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});

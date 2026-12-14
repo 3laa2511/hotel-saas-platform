@@ -231,3 +231,5 @@ People & Access now defaults to authenticated staff administration, independent 
 069 adds independently approved job offers for interviewed candidates, versioned outcome records and headcount limits. Candidate acceptance is manager-recorded with a reason/evidence reference, not a candidate signature or account grant; expired offers must be withdrawn before replacement. CI pending.
 
 070 adds live individual performance and training records with manager assignments, employee submission, manager assessment, independent review publication, employee acknowledgement, training pass/fail and versioned audit. Draft manager assessment is withheld from the employee until publication. No programme catalogue, class capacity, certificates, appeals, or payroll linkage. CI pending.
+
+071 adds live scoped employee document metadata, private by default, explicit employee sharing, expiry status, audited versioned changes, archive and retention hold. No actual file storage, downloads, scanning, document version files, automatic retention or legal compliance certification. HR remains partial until full scope and staging verification. CI pending.
