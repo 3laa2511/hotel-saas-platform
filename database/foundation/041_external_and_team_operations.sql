@@ -120,6 +120,48 @@ begin
  insert into hotel_private.cleaning_team_attestations values(start_id,c,p,req,auth.uid(),canonical,clean);
  return hotel_private.record_room_readiness(c,p,r,req,readiness_version,'cleaned',clean);
 end $$;
+-- Scoped display labels are entered by authorized managers; IDs remain authoritative.
+create table hotel_private.operational_staff_labels(
+ company_id uuid not null,property_id uuid not null,user_id uuid not null,display_name text not null check(length(btrim(display_name)) between 1 and 160),
+ registered_by uuid not null,registered_at timestamptz not null default clock_timestamp(),
+ primary key(company_id,property_id,user_id),
+ foreign key(company_id,property_id) references public.hotel_properties(company_id,id)
+);
+alter table hotel_private.operational_staff_labels enable row level security;
+revoke all on hotel_private.operational_staff_labels from public,anon,authenticated;
+create function hotel_private.operational_label_eligible(c uuid,p uuid,u uuid)
+returns boolean language sql stable security invoker set search_path='' as $$
+ select (hotel_private.can_manage_readiness(c,p,true) and hotel_private.eligible_cleaner(c,p,u))
+ or (hotel_private.can_manage_maintenance(c,p,false) and hotel_private.is_maintenance_technician(c,p,u))
+$$;
+revoke all on function hotel_private.operational_label_eligible(uuid,uuid,uuid) from public,anon,authenticated;
+create function hotel_private.register_operational_staff_label(c uuid,p uuid,u uuid,label text)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare clean text:=nullif(btrim(label),'');prior text;
+begin
+ if u is null or clean is null or length(clean)>160 then raise exception 'invalid_staff_label' using errcode='22023';end if;
+ if not hotel_private.operational_label_eligible(c,p,u) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ perform pg_advisory_xact_lock(hashtextextended('operational-label:'||c::text||':'||p::text||':'||u::text,0));
+ select x.display_name into prior from hotel_private.operational_staff_labels x where x.company_id=c and x.property_id=p and x.user_id=u;
+ if found then if prior<>clean then raise exception 'staff_label_already_registered' using errcode='22023';end if;return u;end if;
+ insert into hotel_private.operational_staff_labels(company_id,property_id,user_id,display_name,registered_by) values(c,p,u,clean,auth.uid());
+ return u;
+end $$;
+create function hotel_private.operational_staff_directory(c uuid,p uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare items jsonb;
+begin
+ if not (hotel_private.can_manage_readiness(c,p,true) or hotel_private.can_manage_maintenance(c,p,false)) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.user_id),'[]') into items from (select m.user_id,l.display_name from public.hotel_memberships m left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=m.user_id where m.company_id=c and hotel_private.operational_label_eligible(c,p,m.user_id) order by m.user_id limit 200) x;
+ return jsonb_build_object('items',items);
+end $$;
+revoke all on function hotel_private.register_operational_staff_label(uuid,uuid,uuid,text),hotel_private.operational_staff_directory(uuid,uuid) from public,anon,authenticated;
+grant execute on function hotel_private.register_operational_staff_label(uuid,uuid,uuid,text),hotel_private.operational_staff_directory(uuid,uuid) to authenticated;
+create function public.hotel_register_operational_staff_label(c uuid,p uuid,u uuid,label text) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.register_operational_staff_label(c,p,u,label) $$;
+create function public.hotel_operational_staff_directory(c uuid,p uuid) returns jsonb language sql stable security invoker set search_path='' as $$ select hotel_private.operational_staff_directory(c,p) $$;
+revoke all on function public.hotel_register_operational_staff_label(uuid,uuid,uuid,text),public.hotel_operational_staff_directory(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hotel_register_operational_staff_label(uuid,uuid,uuid,text),public.hotel_operational_staff_directory(uuid,uuid) to authenticated;
+
 create function hotel_private.cleaning_execution_history(c uuid,p uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare items jsonb;total bigint;
@@ -129,7 +171,7 @@ begin
  select coalesce(jsonb_agg(to_jsonb(x) order by x.finished_at desc,x.event_id),'[]') into items from (
  select e.id as event_id,t.id as task_id,r.code as room_code,st.occurred_at as started_at,e.occurred_at as finished_at,
  round(extract(epoch from e.occurred_at-st.occurred_at)/60,2) as elapsed_minutes,
- coalesce(a.actual_members,array[e.actor_id]) as actual_members,e.actor_id as recorded_by,ins.actor_id as inspected_by,ins.occurred_at as inspected_at,
+ coalesce(a.actual_members,array[e.actor_id]) as actual_members,(select coalesce(jsonb_agg(jsonb_build_object('id',u,'name',l.display_name) order by u),'[]') from unnest(coalesce(a.actual_members,array[e.actor_id])) u left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=u) as participants,e.actor_id as recorded_by,ins.actor_id as inspected_by,(select l.display_name from hotel_private.operational_staff_labels l where l.company_id=c and l.property_id=p and l.user_id=ins.actor_id) as inspector_name,ins.occurred_at as inspected_at,
  case when ins.action='inspected' then 'approved' when ins.action='rework' then 'rework' else 'pending' end as inspection
  from hotel_private.cleaning_task_events e join hotel_private.cleaning_tasks t on t.id=e.task_id join hotel_private.rooms r on r.id=t.room_id
  join hotel_private.cleaning_task_events st on st.task_id=t.id and st.action='started' and st.next_version=e.previous_version
