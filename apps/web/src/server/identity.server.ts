@@ -1099,3 +1099,33 @@ export async function handleGroupStayRequest(request:Request,config:Config=confi
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const boardCount=z.number().int().nonnegative().safe();
+const boardCursor=z.strictObject({code:z.string().min(1).max(32),id:uuid});
+const boardRequest=z.strictObject({...offerScope,date:dateString.nullable(),cursor:boardCursor.nullable()}).refine(x=>x.date!==null||x.cursor===null);
+const boardTotals=z.object({rooms:boardCount,blocked:boardCount,urgentReview:boardCount,allocated:boardCount,occupied:boardCount,notReady:boardCount,readyVacant:boardCount,unallocated:boardCount,actualOccupied:boardCount,departureReview:boardCount,scheduledArrivals:boardCount,scheduledDepartures:boardCount}).refine(t=>t.rooms===t.blocked+t.urgentReview+t.allocated+t.occupied+t.notReady+t.readyVacant+t.unallocated&&t.actualOccupied<=t.rooms&&t.departureReview<=t.actualOccupied);
+const boardRow=z.object({room_id:uuid,room_code:z.string().min(1).max(32),room_type:z.string().min(1).max(32),inventory_status:z.enum(["active","outOfService","outOfOrder"]),type_active:z.boolean(),readiness:readinessState,occupant_id:uuid.nullable(),occupant_departure:dateString.nullable(),booked_allocation_id:uuid.nullable(),booked_reservation_id:uuid.nullable(),booking_status:z.enum(["hold","confirmed","cancelled","expired"]).nullable(),expired_hold:z.boolean(),urgent_maintenance:z.boolean(),scheduled_arrivals:boardCount,scheduled_departures:boardCount,state:z.enum(["blocked","urgentReview","allocated","occupied","notReady","readyVacant","unallocated"]),departure_review:z.boolean()});
+const boardResponse=z.object({businessDate:dateString,date:dateString,totals:boardTotals,items:z.array(boardRow).max(100),nextCursor:boardCursor.nullable()});
+export async function handleDailyRoomBoardRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=boardRequest.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data;
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_daily_room_board",fetcher,{c:d.companyId,p:d.propertyId,day:d.date,after_code:d.cursor?.code??null,after_id:d.cursor?.id??null},true);
+  const result=boardResponse.safeParse(raw);
+  if(!result.success||result.data.date!==(d.date??result.data.businessDate)||result.data.items.length>result.data.totals.rooms||new Set(result.data.items.map(x=>x.room_id)).size!==result.data.items.length)throw new BoundaryError(503,"identity_unavailable");
+  const last=result.data.items.at(-1);
+  if(result.data.nextCursor&&(!last||result.data.items.length!==100||result.data.nextCursor.id!==last.room_id||result.data.nextCursor.code!==last.room_code))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse(result.data);
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
