@@ -1333,6 +1333,7 @@ export async function handleHousekeepingPerformanceRequest(request:Request,confi
 const dispatchMinutes=z.number().int().min(5).max(240);
 const dispatchAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("plan")}),
+ z.strictObject({...offerScope,action:z.literal("assign"),roomId:uuid,taskId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),workerId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("target"),roomTypeId:uuid,requestId:uuid,expectedVersion:boardCount,targetMinutes:dispatchMinutes,reason:z.string().trim().min(1).max(500)}),
 ]);
 const dispatchResponse=z.object({businessDate:dateString,items:z.array(z.object({task_id:uuid,version:boardCount.positive(),room_id:uuid,room_code:z.string().max(32),type_code:z.string().max(32),target_minutes:dispatchMinutes,created_at:z.string().datetime({offset:true}),next_arrival:dateString.nullable(),arrival_due:z.boolean()})).max(100),workers:z.array(z.object({user_id:uuid,display_name:z.string().max(160).nullable(),active_tasks:boardCount,planned_minutes:boardCount}).refine(w=>w.planned_minutes>=5*w.active_tasks&&w.planned_minutes<=240*w.active_tasks)).max(200),roomTypes:z.array(z.object({room_type_id:uuid,type_code:z.string().max(32),target_minutes:dispatchMinutes,version:boardCount})).max(100),roomCount:boardCount,workerCount:boardCount,roomTypeCount:boardCount});
@@ -1347,7 +1348,8 @@ export async function handleCleaningDispatchRequest(request:Request,config:Confi
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
-  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="plan"?"hotel_cleaning_dispatch_plan":"hotel_set_cleaning_target"),fetcher,d.action==="plan"?scope:{...scope,rt:d.roomTypeId,req:d.requestId,expected_version:d.expectedVersion,target:d.targetMinutes,why:d.reason},true);
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="plan"?"hotel_cleaning_dispatch_plan":d.action==="assign"?"hotel_confirm_cleaning_dispatch":"hotel_set_cleaning_target"),fetcher,d.action==="plan"?scope:d.action==="assign"?{...scope,r:d.roomId,task:d.taskId,req:d.requestId,expected_version:d.expectedVersion,worker:d.workerId,why:d.reason}:{...scope,rt:d.roomTypeId,req:d.requestId,expected_version:d.expectedVersion,target:d.targetMinutes,why:d.reason},true);
+  if(d.action==="assign"){const x=uuid.safeParse(raw);if(!x.success||x.data!==d.taskId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({id:x.data});}
   if(d.action==="target"){const x=uuid.safeParse(raw);if(!x.success||x.data!==d.roomTypeId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({roomTypeId:x.data});}
   const result=dispatchResponse.safeParse(raw);
   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
