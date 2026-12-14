@@ -6,7 +6,8 @@ declare today date; rows jsonb; totals jsonb; next_cursor jsonb; total bigint;
 begin
  if not hotel_private.can_manage_stays(c,p) then raise exception 'scope_forbidden' using errcode='42501';end if;
  select (now() at time zone pr.time_zone)::date into today from public.hotel_properties pr where pr.company_id=c and pr.id=p;
- if day is null or not isfinite(day) or day<today or day>today+14 or (after_code is null)<>(after_id is null) or length(after_code)>32 then raise exception 'invalid_board_request' using errcode='22023';end if;
+ day:=coalesce(day,today);
+ if not isfinite(day) or day<today or day>today+14 or (after_code is null)<>(after_id is null) or length(after_code)>32 then raise exception 'invalid_board_request' using errcode='22023';end if;
  with base as (
  select r.id as room_id,r.code as room_code,t.code as room_type,r.inventory_status,t.active as type_active,
  coalesce(v.state,'unknown') as readiness,
