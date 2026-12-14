@@ -242,3 +242,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/052_workforce_shift_acknowledgement.sql
       - name: Verify shift receipt and ownership
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_shift_acknowledgement.sql
+
+      - name: Apply workforce time off
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/053_workforce_time_off.sql
+      - name: Verify time off ownership, approval and shift conflict
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_time_off.sql
