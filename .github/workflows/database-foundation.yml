@@ -342,3 +342,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/072_hr_development_followups.sql
       - name: Verify independent appeals and training certificate lifecycle
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_development_followups.sql
+
+      - name: Apply swap closure and correction candidate scope
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/073_workforce_closure.sql
+      - name: Verify swap withdrawal, stale requests and correction window
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_closure.sql

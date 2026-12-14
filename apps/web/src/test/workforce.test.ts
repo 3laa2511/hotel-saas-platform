@@ -220,3 +220,14 @@ describe("HR development followups",()=>{
   expect((await handleWorkforceRequest(req({...scope,action:"followupDecide",itemId:id(6),requestId:id(4),decision:"upheld",reason:"Review"}),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("workforce closure",()=>{
+ it("validates correction candidates and scoped withdrawal",async()=>{
+  const q={...scope,action:"correctionCandidates"},result={count:1,items:[{id:id(6),worker_id:id(5),starts_at:shift.starts_at,ends_at:shift.ends_at}]};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(result)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...result.items[0]!,worker_id:id(9)}]})))).status).toBe(503);
+  const d={...scope,action:"swapWithdraw",itemId:id(6),requestId:id(4),reason:"Changed plans"};
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(d),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_withdraw_workforce_swap",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Changed plans"})}));
+ });
+});
