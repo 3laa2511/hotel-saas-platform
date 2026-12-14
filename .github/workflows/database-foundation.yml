@@ -252,3 +252,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/054_cleaning_time_off_guard.sql
       - name: Verify unavailable cleaner assignment and start guards
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_time_off_guard.sql
+
+      - name: Apply workforce swaps
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/055_workforce_swaps.sql
+      - name: Verify workforce swap consent and atomic update
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_swaps.sql
