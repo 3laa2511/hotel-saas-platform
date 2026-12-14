@@ -373,3 +373,33 @@ export async function handleStaffBookingRequest(request:Request,config:Config=co
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const pushAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("config")}),
+ z.strictObject({...offerScope,action:z.literal("register"),endpoint:z.string().min(20).max(1800),booking:z.boolean(),offers:z.boolean()}),
+ z.strictObject({...offerScope,action:z.literal("disable"),endpoint:z.string().min(20).max(1800)}),
+]);
+export async function handlePushRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch,publicKey=process.env["HOTEL_WEB_PUSH_PUBLIC_KEY"]??"",enabled=process.env["HOTEL_WEB_PUSH_ENABLED"]==="true"):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=pushAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data;
+  if(d.action!=="disable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
+  if(d.action==="config")return jsonResponse({publicKey});
+  const scope={c:d.companyId,p:d.propertyId,ep:d.endpoint};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="register"?"hotel_register_push_device":"hotel_disable_push_device"),fetcher,d.action==="register"?{...scope,booking:d.booking,offers:d.offers}:scope,true);
+  if(raw===false)throw new BoundaryError(409,"push_unavailable");
+  if(raw!==true)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({ok:true});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
