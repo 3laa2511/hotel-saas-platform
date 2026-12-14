@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {z} from "zod";
+import {InHouseMovePanel} from "./in-house-move-panel";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid();
 const row=z.object({reservation_id:uuid,allocation_id:uuid,room_id:uuid,room_code:z.string(),guest_name:z.string(),arrival:z.string(),departure:z.string(),status:z.enum(["arrivalDue","inHouse","checkedOut","noShowReview"]),checked_in_at:z.string().nullable(),checked_out_at:z.string().nullable(),priority:z.number().int(),pending_date_request:z.boolean()});
@@ -31,6 +32,7 @@ export function FrontOfficeConsole({scope,token,ar}:{scope:Scope;token:string;ar
  {x.pending_date_request&&<p>{ar?"طلب تعديل قائم؛ يجب حسمه قبل الوصول.":"Pending date request must be resolved before arrival."}</p>}
  {x.status==="arrivalDue"&&!x.pending_date_request&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkIn")}>{ar?"مراجعة تسجيل الوصول":"Review check-in"}</button>}
  {x.status==="inHouse"&&<button className={button} disabled={busy||!!draft} onClick={()=>prepare(x,"checkOut")}>{ar?"مراجعة تسجيل المغادرة":"Review check-out"}</button>}
+ {x.status==="inHouse"&&x.departure>data.businessDate&&<InHouseMovePanel key={x.allocation_id} scope={scope} token={token} ar={ar} reservationId={x.reservation_id} allocationId={x.allocation_id} disabled={busy||!!draft} onMoved={()=>{void run(load);}}/>}
  </article>)}
  <p className="text-xs text-muted-foreground">{ar?"القائمة تعرض حتى 100 سجل حسب الأولوية، وتشمل المغادرات الفعلية خلال آخر سبعة أيام.":"Up to 100 prioritized records, including departures recorded in the last seven days."}</p></>}
  {draft&&<div className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-semibold">{draft.operation==="checkIn"?(ar?"تأكيد الوصول":"Confirm check-in"):(ar?"تأكيد المغادرة":"Confirm check-out")}</p><p>{draft.item.guest_name} · {draft.item.room_code}</p><label className="flex gap-2"><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{draft.operation==="checkIn"?(ar?"تحققت من وصول النزيل وهويته وجاهزية الغرفة.":"I verified the guest's arrival, identity and room readiness."):(ar?"تحققت من مغادرة النزيل فعليًا. لا يتم تعديل السعر أو تحرير الليالي تلقائيًا.":"I verified the guest physically departed. Charges and booked nights are not automatically changed.")}</label><button className={button} disabled={busy||!confirmed} onClick={()=>void record()}>{ar?"تأكيد التسجيل":"Confirm recording"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setConfirmed(false);setData(null);}}>{ar?"إغلاق ومراجعة القائمة":"Close and review worklist"}</button></div>}
