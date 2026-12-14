@@ -1,4 +1,4 @@
-import {useState,type FormEvent} from "react";
+import {useState,useEffect,type FormEvent} from "react";
 import {z} from "zod";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid();
@@ -10,6 +10,8 @@ type Draft={room:Room;target:Target;reason:string;requestId:string};
 const button="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
 export function HousekeepingReadinessConsole({scope,token,ar}:{scope:Scope;token:string;ar:boolean}){
  const [data,setData]=useState<Worklist|null>(null),[draft,setDraft]=useState<Draft|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const active=!!data,editing=!!draft,companyId=scope.companyId,propertyId=scope.propertyId;
+ useEffect(()=>{if(!active||editing||busy)return;let stopped=false,pending=false;const controller=new AbortController();const timer=window.setInterval(()=>{if(document.visibilityState!=="visible"||pending)return;pending=true;void(async()=>{try{const r=await fetch("/api/reservation/housekeeping",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({companyId,propertyId,action:"list"}),cache:"no-store",signal:controller.signal});if(stopped)return;if(!r.ok){setMessage(ar?"تعذر التحديث التلقائي؛ أعد تحميل القائمة.":"Automatic refresh failed; reload the list.");if(r.status===401||r.status===403)setData(null);return;}const q=list.parse(await r.json());if(!stopped)setData(q);}catch{if(!stopped)setMessage(ar?"تعذر التحديث التلقائي؛ أعد تحميل القائمة.":"Automatic refresh failed; reload the list.");}finally{pending=false;}})();},15000);return()=>{stopped=true;controller.abort();window.clearInterval(timer);};},[active,editing,busy,companyId,propertyId,token,ar]);
  const [filter,setFilter]=useState<"all"|z.infer<typeof state>>("all");
  const labels={unknown:ar?"غير مفحوصة":"Not verified",dirty:ar?"تحتاج تنظيف":"Dirty",cleaned:ar?"تم التنظيف — تنتظر الفحص":"Cleaned — inspection pending",ready:ar?"جاهزة":"Ready"};
  const inventory={active:ar?"متاحة تشغيليًا":"Active",outOfService:ar?"خارج الخدمة":"Out of service",outOfOrder:ar?"خارج التشغيل":"Out of order"};
@@ -21,7 +23,7 @@ export function HousekeepingReadinessConsole({scope,token,ar}:{scope:Scope;token
  async function record(){if(!draft)return;await run(async()=>{z.object({eventId:uuid}).parse(await call({action:"record",roomId:draft.room.room_id,requestId:draft.requestId,expectedVersion:draft.room.version,target:draft.target,reason:draft.reason}));setDraft(null);setMessage(ar?"تم تسجيل حالة الغرفة.":"Room status recorded.");try{await load();}catch{setData(null);setMessage(ar?"تم التسجيل؛ أعد تحميل القائمة.":"Recorded; reload the list.");}});}
  return <section className="space-y-3 rounded-xl border bg-card p-4">
  <h3 className="font-semibold">{ar?"الإشراف الداخلي — جاهزية الغرف":"Housekeeping — room readiness"}</h3>
- <p className="text-xs text-muted-foreground">{ar?"الغرفة غير جاهزة للتسكين حتى يتم تنظيفها وفحصها. المغادرة الفعلية تعيدها تلقائيًا لقائمة التنظيف.":"Rooms require cleaning and inspection before check-in. Actual checkout automatically marks them dirty."}</p>
+ <p className="text-xs text-muted-foreground">{ar?"الغرفة غير جاهزة للتسكين حتى يتم تنظيفها وفحصها. المغادرة الفعلية تعيدها تلقائيًا لقائمة التنظيف. تتحدث القائمة كل 15 ثانية عند فتحها.":"Rooms require cleaning and inspection before check-in. Actual checkout automatically marks them dirty. Open list refreshes every 15 seconds."}</p>
  {message&&<p role="status" className="text-sm">{message}</p>}
  <button className={button} disabled={busy||!!draft} onClick={()=>void run(load)}>{ar?"تحميل حالات الغرف":"Load room status"}</button>
  {data&&<><p className="text-sm">{ar?"عدد الغرف في القائمة":"Rooms shown"}: {data.items.length}/{data.roomCount}{!data.canEdit?" · "+(ar?"عرض فقط":"Read only"):""}</p>
