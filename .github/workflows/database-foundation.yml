@@ -233,3 +233,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/050_attendance_aware_dispatch.sql
       - name: Verify attendance-aware worker ranking
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/attendance_aware_dispatch.sql
+      - name: Apply workforce shift changes
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/051_workforce_shift_changes.sql
+      - name: Verify shift amendments and cancellation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_shift_changes.sql
