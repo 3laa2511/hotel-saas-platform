@@ -85,3 +85,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/013_email_dispatch_lifecycle.sql
       - name: Verify email dispatch leases and retry safety
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/email_dispatch_lifecycle.sql
+      - name: Apply isolated email worker capability
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/014_email_worker_access.sql
+      - name: Verify email worker permissions and marketing isolation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/email_worker_access.sql
