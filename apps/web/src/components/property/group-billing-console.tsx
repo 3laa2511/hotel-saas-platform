@@ -1,5 +1,6 @@
 import {useState,type FormEvent} from "react";
 import {z} from "zod";
+import {GroupDocumentsPanel} from "./group-documents-panel";
 import {GroupRefundPanel} from "./group-refund-panel";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid(),minor=z.number().int().nonnegative().safe();
@@ -44,6 +45,7 @@ export function GroupBillingConsole({scope,token,ar}:{scope:Scope;token:string;a
     <label className="grid gap-1">{ar?"مرجع الإيصال (بدون بيانات البطاقة)":"Receipt reference (no card details)"}<input name="reference" required maxLength={120} className={field}/></label><button type="submit" className={button} disabled={busy}>{ar?"مراجعة التحصيل":"Review receipt"}</button>
    </form>}
    {draft&&<div className="space-y-2 rounded-md border p-3"><p>{money(draft.amountMinor,draft.currency,ar)} · {draft.reference}</p><p>{ar?"التوزيع المتوقع حسب المستحقات الحالية؛ يعاد الحساب في الخادم.":"Expected allocation from current balances; recalculated on the server."}</p>{preview.map(m=><p key={m.id} className="break-all">{m.id}: {money(m.amount,draft.currency,ar)}</p>)}<p>{ar?"أكد أن التحصيل تم بالفعل خارج النظام.":"Confirm payment already occurred externally."}</p><button className={button} disabled={busy} onClick={()=>void confirm()}>{ar?"تأكيد التسجيل":"Confirm recording"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setData(null);}}>{ar?"إغلاق ومراجعة الكشف":"Close and reconcile"}</button></div>}
+   <GroupDocumentsPanel key={data.groupId} scope={scope} token={token} ar={ar} groupId={data.groupId}/>
    <h4 className="font-medium">{ar?"آخر إيصالات المجموعة":"Recent group receipts"}</h4>{data.receipts.map(r=><div key={r.id} className="space-y-2 border-t pt-2"><p>{money(r.amount_minor,data.currency,ar)} · {new Date(r.recorded_at).toLocaleString(ar?"ar":"en")}</p><GroupRefundPanel scope={scope} token={token} ar={ar} groupId={data.groupId} receiptId={r.id} onRecorded={()=>{void run(()=>load(data.groupId));}}/></div>)}
   </div>}
  </section>;
