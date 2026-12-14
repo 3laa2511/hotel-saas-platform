@@ -111,3 +111,14 @@ describe("approved time off cancellation",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("named shift templates",()=>{
+ it("passes scoped creation parameters and validates listing",async()=>{
+  const q={...scope,action:"templateCreate",requestId:id(4),name:"Night",startMinute:1320,durationMinutes:480};
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_create_workforce_template",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,req:id(4),heading:"Night",start_minute:1320,duration_minutes:480})}));
+  const result={count:1,items:[{id:id(6),name:"Night",start_minute:1320,duration_minutes:480,created_by:id(5),created_at:shift.starts_at}]};
+  expect((await handleWorkforceRequest(req({...scope,action:"templateList"}),config,provider(Response.json(result)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req({...scope,action:"templateList"}),config,provider(Response.json({...result,items:[{...result.items[0],duration_minutes:1441}]})))).status).toBe(503);
+ });
+});
