@@ -31,8 +31,7 @@ begin
  if not found or t.status<>'assigned' or t.version<>expected_version or not coalesce(u=any(hotel_private.current_cleaning_roster(task)),false) then raise exception 'assignment_changed' using errcode='22023';end if;
  assignment:=hotel_private.current_cleaning_assignment(task);
  if assignment is null then raise exception 'assignment_changed' using errcode='22023';end if;
- insert into hotel_private.cleaning_task_receipts(assignment_event_id,company_id,property_id,worker_id,request_id) values(assignment,c,p,u,req)
- on conflict(assignment_event_id,worker_id) do nothing;
+ insert into hotel_private.cleaning_task_receipts(assignment_event_id,company_id,property_id,worker_id,request_id) values(assignment,c,p,u,req);
  return task;
 end $$;
 create function hotel_private.require_cleaning_acknowledgement()
