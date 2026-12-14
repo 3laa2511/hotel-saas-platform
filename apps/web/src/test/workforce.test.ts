@@ -52,3 +52,22 @@ describe("shift amendments",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
  });
 });
+
+describe("workforce time off",()=>{
+ const submit={...scope,action:"timeOffSubmit",requestId:id(4),kind:"leave",startsAt:shift.starts_at,endsAt:shift.ends_at,reason:"Leave"};
+ const decision={...scope,action:"timeOffDecide",itemId:id(6),requestId:id(4),decision:"approved",reason:"Coverage arranged"};
+ const off={id:id(6),worker_id:id(5),kind:"leave",starts_at:shift.starts_at,ends_at:shift.ends_at,reason:"Leave",status:"pending",created_at:shift.starts_at,decided_by:null,decided_at:null,decision_reason:null};
+ it("routes submission and decision to exact RPC arguments",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(submit),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_submit_workforce_time_off",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,req:id(4),k:"leave",a:shift.starts_at,b:shift.ends_at,why:"Leave"})}));
+  const g=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(decision),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_decide_workforce_time_off",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),decision:"approved",why:"Coverage arranged"})}));
+  expect((await handleWorkforceRequest(req(decision),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("isolates self lists and rejects foreign workers",async()=>{
+  const q={...scope,action:"timeOffList",selfOnly:true},result={managerView:false,count:1,items:[off]};
+  const f=provider(Response.json(result));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_time_off_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,self_only:true})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...off,worker_id:id(9)}]})))).status).toBe(503);
+ });
+});

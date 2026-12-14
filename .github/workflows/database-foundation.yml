@@ -247,3 +247,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/053_workforce_time_off.sql
       - name: Verify time off ownership, approval and shift conflict
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_time_off.sql
+
+      - name: Apply cleaning time-off enforcement
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/054_cleaning_time_off_guard.sql
+      - name: Verify unavailable cleaner assignment and start guards
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_time_off_guard.sql
