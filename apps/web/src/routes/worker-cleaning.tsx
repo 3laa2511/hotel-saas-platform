@@ -1,6 +1,7 @@
 import {useCallback,useState,type FormEvent} from "react";
 import {createFileRoute} from "@tanstack/react-router";
 import {z} from "zod";
+import {WorkforcePushSettings,disableWorkforceDevicePush} from "@/components/property/workforce-push-settings";
 import {WorkforceConsole} from "@/components/property/workforce-console";
 import {CleaningTasksConsole} from "@/components/property/cleaning-tasks-console";
 
@@ -29,7 +30,7 @@ function WorkerPortal({scope}:{scope:Scope|null}){
   if(!r.ok)throw Error("login");
   setToken(z.object({accessToken:z.string().min(1).max(8192)}).parse(await r.json()).accessToken);
  }catch{setMessage("error");}finally{setBusy(false);}}
- async function logout(){if(!token||busy)return;const current=token;setToken(null);setBusy(true);setMessage(null);try{const r=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+current},cache:"no-store"});if(!r.ok&&r.status!==401)setMessage("logout");}catch{setMessage("logout");}finally{setBusy(false);}}
+ async function logout(){if(!token||busy)return;const current=token;setToken(null);setBusy(true);setMessage(null);try{if(scope)await disableWorkforceDevicePush(scope,current);const r=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+current},cache:"no-store"});if(!r.ok&&r.status!==401)setMessage("logout");}catch{setMessage("logout");}finally{setBusy(false);}}
  const field="min-h-12 w-full rounded-lg border border-input bg-background p-3 text-base",button="min-h-12 rounded-lg bg-primary px-4 py-3 text-base font-semibold text-primary-foreground disabled:opacity-50";
  return <main lang={language} dir={language==="ar"?"rtl":"ltr"} className="min-h-dvh bg-background text-foreground px-4 pb-10 pt-5"><div className="mx-auto max-w-xl space-y-4">
  <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm text-muted-foreground">{t.subtitle}</p><h1 className="text-2xl font-semibold">{t.title}</h1></div>
@@ -37,6 +38,7 @@ function WorkerPortal({scope}:{scope:Scope|null}){
  {message&&<p role="status" className="rounded-lg border p-3 text-sm">{t[message]}</p>}
  {!scope?<p className="rounded-lg border p-4">{t.scope}</p>:!token?<form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={login}><p className="text-sm text-muted-foreground">{t.welcome}</p><label className="grid gap-1 text-sm">{t.email}<input className={field} type="email" name="email" autoComplete="username" maxLength={254} required disabled={busy}/></label><label className="grid gap-1 text-sm">{t.password}<input className={field} type="password" name="password" autoComplete="current-password" maxLength={1024} required disabled={busy}/></label><button className={button} type="submit" disabled={busy}>{busy?t.loading:t.signIn}</button></form>:<>
  <div className="flex justify-end"><button className="min-h-11 rounded-lg border px-4 font-medium" disabled={busy} onClick={()=>void logout()}>{t.signOut}</button></div>
+ <WorkforcePushSettings scope={scope} token={token} ar={language==="ar"}/>
  <WorkforceConsole scope={scope} token={token} language={language} onExpired={expire}/>
  <CleaningTasksConsole scope={scope} token={token} ar={language==="ar"} workerLanguage={language} onExpired={expire}/>
  </>}</div></main>;

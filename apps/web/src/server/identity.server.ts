@@ -376,6 +376,9 @@ export async function handleStaffBookingRequest(request:Request,config:Config=co
 
 const pushAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("config")}),
+ z.strictObject({...offerScope,action:z.literal("hrConfig")}),
+ z.strictObject({...offerScope,action:z.literal("hrRegister"),endpoint:z.string().min(20).max(1800)}),
+ z.strictObject({...offerScope,action:z.literal("hrDisable"),endpoint:z.string().min(20).max(1800)}),
  z.strictObject({...offerScope,action:z.literal("register"),endpoint:z.string().min(20).max(1800),booking:z.boolean(),offers:z.boolean()}),
  z.strictObject({...offerScope,action:z.literal("disable"),endpoint:z.string().min(20).max(1800)}),
 ]);
@@ -391,10 +394,10 @@ export async function handlePushRequest(request:Request,config:Config=configFrom
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data;
-  if(d.action!=="disable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
-  if(d.action==="config")return jsonResponse({publicKey});
+  if(d.action!=="disable"&&d.action!=="hrDisable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
+  if(d.action==="config"||d.action==="hrConfig")return jsonResponse({publicKey});
   const scope={c:d.companyId,p:d.propertyId,ep:d.endpoint};
-  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="register"?"hotel_register_push_device":"hotel_disable_push_device"),fetcher,d.action==="register"?{...scope,booking:d.booking,offers:d.offers}:scope,true);
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="hrRegister"?"hotel_register_workforce_push_device":d.action==="hrDisable"?"hotel_disable_workforce_push_device":d.action==="register"?"hotel_register_push_device":"hotel_disable_push_device"),fetcher,d.action==="register"?{...scope,booking:d.booking,offers:d.offers}:scope,true);
   if(raw===false)throw new BoundaryError(409,"push_unavailable");
   if(raw!==true)throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({ok:true});
