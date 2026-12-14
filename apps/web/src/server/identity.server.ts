@@ -992,3 +992,36 @@ export async function handleMaintenanceRequest(request:Request,config:Config=con
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const inHouseMoveScope={...offerScope,reservationId:uuid,allocationId:uuid};
+const inHouseMoveAction=z.discriminatedUnion("action",[
+ z.strictObject({...inHouseMoveScope,action:z.literal("options")}),
+ z.strictObject({...inHouseMoveScope,action:z.literal("move"),targetRoomId:uuid,effectiveDate:dateString,requestId:uuid,reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
+]);
+const inHouseMoveOptions=z.object({reservationId:uuid,allocationId:uuid,effectiveDate:dateString,departure:dateString,items:z.array(z.object({room_id:uuid,room_code:z.string()})).max(100)});
+export async function handleInHouseMoveRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=inHouseMoveAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId,res:d.reservationId,expected_alloc:d.allocationId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="options"?"hotel_in_house_room_options":"hotel_move_in_house_room"),fetcher,d.action==="options"?scope:{...scope,target:d.targetRoomId,expected_date:d.effectiveDate,req:d.requestId,why:d.reason,confirmed:d.confirmed},true);
+  if(d.action==="options"){
+   const result=inHouseMoveOptions.safeParse(raw);
+   if(!result.success||result.data.reservationId!==d.reservationId||result.data.allocationId!==d.allocationId||result.data.departure<=result.data.effectiveDate)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=uuid.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({moveId:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
