@@ -31,3 +31,27 @@ describe("group booking API",()=>{
   expect(r.status).toBe(200);expect(await r.json()).toEqual({group});
  });
 });
+
+describe("group discovery API",()=>{
+ it("returns scoped room-rate options without hidden guest information",async()=>{
+  const option={room_id:first.roomId,room_code:"101",capacity:2,plan_id:planId,plan_name:"Standard",currency:"SAR",total_minor:23000};
+  const f=provider(Response.json([{...option,guest_email:"hidden@example.test"}]));
+  const r=await handleReservationGroupRequest(request({...scope,action:"options",arrival:create.arrival,departure:create.departure,adults:2,children:0}),config,f);
+  expect(r.status).toBe(200);expect(await r.json()).toEqual({items:[option]});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_group_room_options",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,a:create.arrival,b:create.departure,ad:2,ch:0})}));
+ });
+ it("rejects over-capacity requests and spoofed access roles",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleReservationGroupRequest(request({...scope,action:"options",arrival:create.arrival,departure:create.departure,adults:30,children:1}),config,f)).status).toBe(400);
+  expect((await handleReservationGroupRequest(request({...scope,action:"list",role:"propertyManager"}),config,f)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("returns the scoped group register and preserves access denial",async()=>{
+  const row={group_id:id,group_name:"Corporate group",channel:"corporate",currency:"SAR",initial_total_minor:46000,active_total_minor:46000,member_count:2,active_count:2,created_at:"2026-12-14T10:00:00Z"};
+  const f=provider(Response.json([row]));
+  const r=await handleReservationGroupRequest(request({...scope,action:"list"}),config,f);
+  expect(r.status).toBe(200);expect(await r.json()).toEqual({items:[row]});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_list_reservation_groups",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId})}));
+  expect((await handleReservationGroupRequest(request({...scope,action:"list"}),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+ });
+});
