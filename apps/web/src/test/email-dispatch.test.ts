@@ -2,7 +2,7 @@ import {describe,it,expect,vi} from "vitest";
 import {createResendBookingSender,dispatchOneEmail,type EmailDispatchStore} from "@/server/email-dispatch.server";
 const jobId="10000000-0000-4000-8000-000000000001",token="20000000-0000-4000-8000-000000000001";
 const lease={jobId,token};
-const payload={recipient:"customer@example.test",hotel:"Hotel",category:"booking" as const,kind:"dates_changed" as const,offerTitle:null,idempotencyKey:"hotel-email-"+jobId};
+const payload={companyId:"30000000-0000-4000-8000-000000000001",propertyId:"40000000-0000-4000-8000-000000000001",recipient:"customer@example.test",hotel:"Hotel",category:"booking" as const,kind:"dates_changed" as const,offerTitle:null,idempotencyKey:"hotel-email-"+jobId};
 const config={apiKey:"re_test",from:"booking@example.test",accountUrl:"https://hotel.example/book",enabled:true};
 function store(raw:unknown=payload){return {leaseOne:vi.fn<EmailDispatchStore["leaseOne"]>().mockResolvedValue(lease),begin:vi.fn<EmailDispatchStore["begin"]>().mockResolvedValue(raw),finish:vi.fn<EmailDispatchStore["finish"]>().mockResolvedValue(true)};}
 describe("email dispatch boundary",()=>{
@@ -17,6 +17,9 @@ describe("email dispatch boundary",()=>{
   expect(f).toHaveBeenCalledTimes(1);
   expect(f).toHaveBeenCalledWith("https://api.resend.com/emails",expect.objectContaining({headers:expect.objectContaining({"Idempotency-Key":payload.idempotencyKey}),redirect:"error"}));
   expect(s.finish).toHaveBeenCalledWith(lease,{kind:"accepted",reference:"provider-123"});
+  const body=JSON.parse(String(f.mock.calls[0]?.[1]?.body));
+  expect(body.text).toContain("companyId="+payload.companyId+"&propertyId="+payload.propertyId);
+  expect(body.text).not.toContain(jobId);
  });
  it("never retries an uncertain send or failed outcome persistence",async()=>{
   const s=store(),f=vi.fn<typeof fetch>().mockRejectedValue(new Error("private provider error"));
