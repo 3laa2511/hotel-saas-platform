@@ -109,3 +109,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/019_reservation_subledger.sql
       - name: Verify balanced reservation subledger and reconciliation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/reservation_subledger.sql
+      - name: Apply settlement reconciliation guard
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/020_settlement_reconciliation_guard.sql
+      - name: Verify reconciliation blocks inconsistent settlement records
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/settlement_reconciliation_guard.sql
