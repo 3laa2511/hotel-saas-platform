@@ -57,7 +57,7 @@ begin
  if not hotel_private.can_manage_readiness(c,p,true) then raise exception 'scope_forbidden' using errcode='42501';end if;
  select (now() at time zone pr.time_zone)::date into today from public.hotel_properties pr where pr.company_id=c and pr.id=p;
  with workload as (
- select u.worker_id,count(*) as active_tasks,sum(coalesce(st.target_minutes,x.target_minutes,60)) as planned_minutes
+ select u.worker_id,count(*) as active_tasks,sum(case when e.id is not null then coalesce(st.target_minutes,60) else coalesce(x.target_minutes,60) end) as planned_minutes
  from hotel_private.cleaning_tasks t join hotel_private.rooms r on r.id=t.room_id
  cross join lateral unnest(hotel_private.current_cleaning_roster(t.id)) u(worker_id)
  left join hotel_private.cleaning_type_targets x on x.company_id=c and x.property_id=p and x.room_type_id=r.room_type_id
