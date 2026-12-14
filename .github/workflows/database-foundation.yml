@@ -161,3 +161,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/032_cleaning_tasks.sql
       - name: Verify cleaning assignment and inspection workflow
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_tasks.sql
+      - name: Apply maintenance ticket schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/033_maintenance_tickets.sql
+      - name: Verify maintenance lifecycle and room safety
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/maintenance_tickets.sql
