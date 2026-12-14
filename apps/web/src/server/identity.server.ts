@@ -846,3 +846,38 @@ export async function handleSettlementCorrectionRequest(request:Request,config:C
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const stayOperation=z.enum(["checkIn","checkOut"]);
+const stayAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("record"),reservationId:uuid,allocationId:uuid,requestId:uuid,operation:stayOperation,confirmed:z.literal(true)}),
+]);
+const stayResult=z.object({reservationId:uuid,status:z.enum(["inHouse","checkedOut"]),checkedInAt:z.string().datetime({offset:true}),checkedOutAt:z.string().datetime({offset:true}).nullable()}).refine(x=>(x.status==="checkedOut")===(x.checkedOutAt!==null));
+const stayRow=z.object({reservation_id:uuid,allocation_id:uuid,room_id:uuid,room_code:z.string(),guest_name:z.string(),arrival:dateString,departure:dateString,status:z.enum(["arrivalDue","inHouse","checkedOut","noShowReview"]),checked_in_at:z.string().datetime({offset:true}).nullable(),checked_out_at:z.string().datetime({offset:true}).nullable(),priority:z.number().int().min(0).max(4),pending_date_request:z.boolean()});
+const stayWorklist=z.object({businessDate:dateString,items:z.array(stayRow).max(100)});
+export async function handleFrontOfficeRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=stayAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_front_office_worklist":"hotel_record_stay_action"),fetcher,d.action==="list"?scope:{...scope,res:d.reservationId,alloc:d.allocationId,req:d.requestId,op:d.operation,confirmed:d.confirmed},true);
+  if(d.action==="list"){
+   const result=stayWorklist.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(result.data);
+  }
+  const result=stayResult.safeParse(raw);
+  if(!result.success||result.data.reservationId!==d.reservationId||(d.operation==="checkOut"&&result.data.status!=="checkedOut"))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({stay:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
