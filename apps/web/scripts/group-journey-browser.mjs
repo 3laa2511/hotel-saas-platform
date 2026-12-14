@@ -599,7 +599,7 @@ try {
     });
     await page.route("**/api/auth/logout",route=>route.fulfill({status:204}));
     await page.route("**/api/reservation/workforce",async route=>{
-      const body=route.request().postDataJSON(),auth=route.request().headers().authorization;
+      const body=route.request().postDataJSON(),auth=await route.request().headerValue("authorization");
       const isManager=auth==="Bearer manager.fixture.token";
       if(!isManager&&auth!=="Bearer worker.fixture.token")return fulfill(route,{error:"authentication_required"},401);
       if(body.action==="scopes")return fulfill(route,{count:1,items:[{company_id:company,property_id:property,company_name:"Test Company",property_name:"Test Hotel",property_code:"H1",can_manage:isManager,can_self:!isManager}]});
@@ -633,8 +633,8 @@ try {
         await live.getByLabel("Email",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
-        await visible(live.getByLabel("Hotel",{exact:true}));
-        assert.equal(await live.getByLabel("Hotel",{exact:true}).inputValue(),property);
+        await visible(live.getByTestId("workforce-hotel-select")).catch(async error=>{console.log("HR fixture page:",await live.innerText());throw error;});
+        assert.equal(await live.getByTestId("workforce-hotel-select").inputValue(),property);
         await click(button(live,"Open workspace"));
         await click(button(live,"Load shifts"));
         await visible(off);
