@@ -192,3 +192,6 @@ Previous preventive repair order web CI 49395599183 passed. Workforce database C
 
 ## B1.5f shift swap
 055 adds two-party consent, independent manager approval, same-property shift codes, worker locks, version checks, conflict and time-off checks, atomic exchange of times (worker identities remain fixed), existing change history and renewed receipt. A rejected or stale request does not modify shifts. Manager must check departmental coverage. No external push, automatic expiry, or production deployment. CI pending.
+
+## B1.5g attendance corrections and hours
+056 adds employee requests to correct both timestamps of a recent ended shift and independent manager review, preserving original punches and using an effective attendance view in the register and punch guards. A single approved correction per shift is supported; later revisions, direct manager correction proposals, and payroll are out of scope. Reports use hotel-local shift-start dates (up to 31 days), completed recorded minutes and late minutes without rounding to payroll hours. No production deployment. CI pending.
