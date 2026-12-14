@@ -8,6 +8,7 @@ import { CorporateAccountConsole } from "./corporate-account-console";
 import { OperationalTeamsConsole } from "./operational-teams-console";
 import { MaintenanceAssignments } from "./maintenance-assignments";
 import { MaintenanceConsole } from "./maintenance-console";
+import { CleaningDispatch } from "./cleaning-dispatch";
 import { HousekeepingPerformance } from "./housekeeping-performance";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
@@ -136,6 +137,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <HousekeepingReadinessConsole scope={scope} token={token} ar={ar}/>
     <CleaningTasksConsole scope={scope} token={token} ar={ar}/>
     <HousekeepingPerformance scope={scope} token={token} ar={ar}/>
+    <CleaningDispatch scope={scope} token={token} ar={ar}/>
     <MaintenanceConsole scope={scope} token={token} ar={ar}/>
     <MaintenanceAssignments scope={scope} token={token} ar={ar}/>
     <OperationalTeamsConsole scope={scope} token={token} ar={ar}/>
