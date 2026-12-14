@@ -197,3 +197,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/041_external_and_team_operations.sql
       - name: Verify external assignment and team cleaning history
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/external_and_team_operations.sql
+      - name: Apply cleaning room acknowledgement
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/042_cleaning_acknowledgement.sql
+      - name: Verify worker acknowledgement and shared cleaning lifecycle
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/cleaning_acknowledgement.sql
