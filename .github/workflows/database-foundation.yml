@@ -327,3 +327,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/069_hr_offers.sql
       - name: Verify offer approval and recorded acceptance
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_offers.sql
+
+      - name: Apply live performance and training
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/070_hr_development.sql
+      - name: Verify self assessment, independent publication and training verification
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_development.sql

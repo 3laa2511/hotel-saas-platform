@@ -189,3 +189,13 @@ describe("live recruitment",()=>{
   expect((await handleWorkforceRequest(req({...scope,action:"recruitmentList"}),config,provider(Response.json({departments:[],requisitions:[],candidates:[],interviews:[]})))).status).toBe(200);
  });
 });
+
+describe("development records",()=>{
+ it("rejects cross-worker self records and routes scoped changes",async()=>{
+  const f=provider(Response.json({managerView:false,items:[]}));expect((await handleWorkforceRequest(req({...scope,action:"developmentList",selfOnly:true}),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_hr_development_register",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,self_only:true})}));
+  const q={...scope,action:"developmentChange",itemId:id(6),requestId:id(4),expectedVersion:1,decision:"submitted",reason:"Self review"};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(6))))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});

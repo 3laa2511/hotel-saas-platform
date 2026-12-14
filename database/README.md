@@ -229,3 +229,5 @@ People & Access now defaults to authenticated staff administration, independent 
 068 adds live manager-only requisitions, independent approval, candidate registration with manager-attested consent, and interview scheduling/cancellation/completion with stored feedback. No automated invitations, offer acceptance, candidate portal, retention/withdrawal, recruiter-panel conflict checks or grant changes. Device-local interview input is explicitly labeled. CI pending.
 
 069 adds independently approved job offers for interviewed candidates, versioned outcome records and headcount limits. Candidate acceptance is manager-recorded with a reason/evidence reference, not a candidate signature or account grant; expired offers must be withdrawn before replacement. CI pending.
+
+070 adds live individual performance and training records with manager assignments, employee submission, manager assessment, independent review publication, employee acknowledgement, training pass/fail and versioned audit. Draft manager assessment is withheld from the employee until publication. No programme catalogue, class capacity, certificates, appeals, or payroll linkage. CI pending.
