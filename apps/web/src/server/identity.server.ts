@@ -1358,3 +1358,49 @@ export async function handleCleaningDispatchRequest(request:Request,config:Confi
   return jsonResponse(x);
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
+
+const preventiveCategory=z.enum(["hvac","elevator","electrical","plumbing","fireSafety","appliance","furniture","other"]);
+const preventiveResult=z.enum(["passed","needsRepair"]);
+const preventiveInterval=z.number().int().min(1).max(365);
+const preventiveName=z.string().trim().min(1).max(160);
+const preventiveRequest=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("list")}),
+ z.strictObject({...offerScope,action:z.literal("history"),assetId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("register"),roomId:uuid.nullable(),requestId:uuid,code:z.string().trim().min(1).max(40),name:preventiveName,category:preventiveCategory,intervalDays:preventiveInterval,firstDue:dateString}),
+ z.strictObject({...offerScope,action:z.literal("inspect"),assetId:uuid,requestId:uuid,expectedVersion:boardCount.positive(),result:preventiveResult,notes:z.string().trim().min(1).max(500),kind:z.enum(["internal","external"]),workerId:uuid.nullable(),provider:preventiveName.nullable(),technician:preventiveName.nullable()}),
+]);
+const preventiveList=z.object({businessDate:dateString,items:z.array(z.object({id:uuid,code:z.string().max(40),name:preventiveName,category:preventiveCategory,room_id:uuid.nullable(),room_code:z.string().nullable(),interval_days:preventiveInterval,next_due:dateString,version:boardCount.positive(),last_result:preventiveResult.nullable(),state:z.enum(["needsRepair","overdue","dueSoon","scheduled"])})).max(200),totals:z.object({assets:boardCount,needsRepair:boardCount,overdue:boardCount,dueSoon:boardCount,scheduled:boardCount}),rooms:z.array(z.object({id:uuid,code:z.string().max(32)})).max(200),workers:z.array(z.object({user_id:uuid,display_name:z.string().nullable()})).max(200)});
+const preventiveHistory=z.object({assetId:uuid,inspectionCount:boardCount,items:z.array(z.object({id:uuid,scheduled_due:dateString,inspection_day:dateString,next_due:dateString,result:preventiveResult,notes:z.string().max(500),performer_kind:z.enum(["internal","external"]),worker_id:uuid.nullable(),display_name:z.string().nullable(),provider_name:z.string().nullable(),technician_name:z.string().nullable(),recorded_by:uuid,occurred_at:z.string().datetime({offset:true})}).refine(x=>x.next_due>x.inspection_day&&(x.performer_kind==="internal"?x.worker_id!==null&&x.provider_name===null&&x.technician_name===null:x.worker_id===null&&!!x.provider_name&&!!x.technician_name))).max(100)});
+export async function handlePreventiveMaintenanceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request),parsed=preventiveRequest.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="inspect"&&(d.kind==="internal"?d.workerId===null||d.provider!==null||d.technician!==null:d.workerId!==null||d.provider===null||d.technician===null))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(live===false)throw new BoundaryError(401,"authentication_required");
+  if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="list"?"hotel_preventive_worklist":d.action==="history"?"hotel_preventive_asset_history":d.action==="register"?"hotel_register_preventive_asset":"hotel_record_preventive_inspection";
+  const args=d.action==="list"?scope:d.action==="history"?{...scope,asset:d.assetId}:d.action==="register"?{...scope,r:d.roomId,req:d.requestId,asset_code:d.code,asset_name:d.name,category:d.category,interval_days:d.intervalDays,first_due:d.firstDue}:{...scope,asset:d.assetId,req:d.requestId,expected_version:d.expectedVersion,outcome:d.result,notes:d.notes,kind:d.kind,worker:d.workerId,provider:d.provider,technician:d.technician};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="list"){
+   const x=preventiveList.safeParse(raw);
+   if(!x.success)throw new BoundaryError(503,"identity_unavailable");
+   const q=x.data,t=q.totals;
+   if(t.assets!==t.needsRepair+t.overdue+t.dueSoon+t.scheduled||q.items.length>t.assets||new Set(q.items.map(a=>a.id)).size!==q.items.length||q.items.some(a=>(a.room_id===null)!==(a.room_code===null)||a.state!==(a.last_result==="needsRepair"?"needsRepair":a.next_due<q.businessDate?"overdue":Date.parse(a.next_due)-Date.parse(q.businessDate)<=7*86400000?"dueSoon":"scheduled")))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(q);
+  }
+  if(d.action==="history"){
+   const x=preventiveHistory.safeParse(raw);
+   if(!x.success||x.data.assetId!==d.assetId||x.data.items.length>x.data.inspectionCount||new Set(x.data.items.map(i=>i.id)).size!==x.data.items.length)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(x.data);
+  }
+  const x=uuid.safeParse(raw);
+  if(!x.success)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({id:x.data});
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
+}
