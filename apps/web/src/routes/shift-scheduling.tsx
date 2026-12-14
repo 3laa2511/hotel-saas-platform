@@ -1,7 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ShiftSchedulingPage } from "@/components/property/shift-scheduling-page";
-import { moduleHead } from "@/config/head";
-export const Route = createFileRoute("/shift-scheduling")({
-  head: () => moduleHead("scheduling"),
-  component: ShiftSchedulingPage,
-});
+import {createFileRoute} from "@tanstack/react-router";
+import {moduleHead} from "@/config/head";
+import {LiveWorkforcePage} from "@/components/property/live-workforce-page";
+export const Route=createFileRoute("/shift-scheduling")({head:()=>moduleHead("scheduling"),component:()=> <LiveWorkforcePage section="scheduling"/>});

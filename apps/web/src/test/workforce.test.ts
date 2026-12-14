@@ -71,3 +71,25 @@ describe("workforce time off",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...off,worker_id:id(9)}]})))).status).toBe(503);
  });
 });
+
+describe("workforce swap and correction boundaries",()=>{
+ it("sends bilateral swap and manager decision through scoped RPCs",async()=>{
+  const body={...scope,action:"swapSubmit",requestId:id(4),ownShift:id(6),otherShift:id(7),expectedVersion:1,reason:"Swap"};
+  const f=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req(body),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_submit_workforce_swap",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,req:id(4),own_shift:id(6),other_shift:id(7),expected_version:1,why:"Swap"})}));
+  const g=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req({...scope,action:"swapDecide",itemId:id(8),requestId:id(4),stage:"manager",decision:"approved",reason:"Coverage"}),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_decide_workforce_swap",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(8),req:id(4),stage:"manager",decision:"approved",why:"Coverage"})}));
+ });
+ it("routes corrections and prevents returned identity mismatch",async()=>{
+  const body={...scope,action:"correctionSubmit",requestId:id(4),shiftId:id(6),startsAt:shift.starts_at,endsAt:shift.ends_at,reason:"Missed punch"};
+  const f=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req(body),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_submit_workforce_correction",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,req:id(4),shift:id(6),a:shift.starts_at,b:shift.ends_at,why:"Missed punch"})}));
+  expect((await handleWorkforceRequest(req({...scope,action:"correctionDecide",itemId:id(8),requestId:id(4),decision:"approved",reason:"Verified"}),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("validates the returned hours report date range",async()=>{
+  const q={...scope,action:"hoursReport",fromDay:"2026-12-01",toDay:"2026-12-14"},result={fromDay:q.fromDay,toDay:q.toDay,timeZone:"Asia/Riyadh",count:0,items:[]};
+  const f=provider(Response.json(result));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_workforce_hours_report",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,from_day:q.fromDay,to_day:q.toDay})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,toDay:"2026-12-15"})))).status).toBe(503);
+ });
+});

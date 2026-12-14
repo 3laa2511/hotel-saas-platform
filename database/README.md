@@ -195,3 +195,5 @@ Previous preventive repair order web CI 49395599183 passed. Workforce database C
 
 ## B1.5g attendance corrections and hours
 056 adds employee requests to correct both timestamps of a recent ended shift and independent manager review, preserving original punches and using an effective attendance view in the register and punch guards. A single approved correction per shift is supported; later revisions, direct manager correction proposals, and payroll are out of scope. Reports use hotel-local shift-start dates (up to 31 days), completed recorded minutes and late minutes without rounding to payroll hours. No production deployment. CI pending.
+
+The attendance, shift-scheduling and leave-management routes now mount the live workforce page with an in-memory authenticated session and explicit company/property UUID scope. The server validates manager/self access before displaying data. Other HR preview providers and unrelated employee/people administration screens remain; no payroll, biometric import, recurring templates or production release. CI pending.
