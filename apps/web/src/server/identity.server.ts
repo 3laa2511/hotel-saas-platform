@@ -403,3 +403,46 @@ export async function handlePushRequest(request:Request,config:Config=configFrom
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const staffOfferAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("catalog")}),
+ z.strictObject({...offerScope,action:z.literal("publish"),planId:uuid,offerId:uuid,title:z.string().trim().min(1).max(120),description:z.string().trim().min(1).max(1000),discountBps:z.number().int().min(1).max(9000),endsAt:z.string().datetime({offset:true})}),
+ z.strictObject({...offerScope,action:z.literal("withdraw"),offerId:uuid}),
+]);
+const staffOfferCatalog=z.object({
+ plans:z.array(z.object({id:uuid,name:z.string(),currency:z.string().length(3),nightly_minor:moneyMinor,valid_from:dateString,valid_to:dateString})).max(100),
+ offers:z.array(z.object({id:uuid,rate_plan_id:uuid,title:z.string(),description:z.string(),discount_bps:z.number().int().min(1).max(9000),ends_at:z.string().datetime({offset:true}),withdrawn_at:z.string().datetime({offset:true}).nullable()})).max(100),
+ subscribers:z.number().int().nonnegative(),
+});
+export async function handleStaffOfferRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=staffOfferAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const d=parsed.data;
+  const scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="catalog"?"hotel_staff_offer_catalog":d.action==="publish"?"hotel_publish_offer":"hotel_withdraw_offer";
+  const args=d.action==="publish"?{...scope,plan:d.planId,offer:d.offerId,heading:d.title,details:d.description,bps:d.discountBps,expiry:d.endsAt}:d.action==="withdraw"?{...scope,offer:d.offerId}:scope;
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="catalog"){
+   const result=staffOfferCatalog.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({catalog:result.data});
+  }
+  if(d.action==="publish"){
+   if(raw!==d.offerId)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({offerId:raw});
+  }
+  if(raw!==true)throw new BoundaryError(409,"offer_unavailable");
+  return jsonResponse({ok:true});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
