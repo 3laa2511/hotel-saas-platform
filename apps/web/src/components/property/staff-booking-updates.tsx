@@ -5,6 +5,7 @@ import { StaffSettlementConsole } from "@/components/customer/reservation-settle
 import { GroupBillingConsole } from "./group-billing-console";
 import { CorporateAgingConsole } from "./corporate-aging-console";
 import { CorporateAccountConsole } from "./corporate-account-console";
+import { FrontOfficeConsole } from "./front-office-console";
 import { StaffGroupConsole } from "./staff-group-console";
 import { StaffOfferConsole } from "./staff-offer-console";
 import { CalendarClock, KeyRound } from "lucide-react";
@@ -116,6 +117,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
     <button type="submit" disabled={busy} className={button+" sm:col-span-2"}>{ar?"دخول الموظف":"Staff sign in"}</button>
    </form>:<>
     <div className="flex flex-wrap gap-2"><button className={button} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث الطلبات":"Refresh requests"}</button><button className={button} disabled={busy} onClick={()=>void logout()}>{ar?"خروج":"Sign out"}</button></div>
+    <FrontOfficeConsole scope={scope} token={token} ar={ar}/>
     <StaffGroupConsole scope={scope} token={token} ar={ar}/>
     <CorporateAccountConsole scope={scope} token={token} ar={ar}/>
     <CorporateAgingConsole scope={scope} token={token} ar={ar}/>
