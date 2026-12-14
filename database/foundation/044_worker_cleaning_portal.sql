@@ -44,7 +44,7 @@ begin
  ), alerts as (
  select x.*,case when x.status='assigned' and x.acknowledged_at is null and stamp>=x.assigned_at+interval '15 minutes' then 'receiptOverdue'
  when x.status='assigned' and x.acknowledged_at is null then 'newAssignment'
- when x.status='assigned' and stamp>=x.acknowledged_at+interval '15 minutes' then 'startOverdue'
+ when x.status='assigned' and x.assignee_id=auth.uid() and stamp>=x.acknowledged_at+interval '15 minutes' then 'startOverdue'
  when x.status='inProgress' and stamp>=x.started_at+interval '60 minutes' then 'cleaningOverdue' end as kind
  from current_tasks x
  ), filtered as (select * from alerts where kind is not null)
