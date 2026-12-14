@@ -50,3 +50,24 @@ describe("finance worklist",()=>{
   expect(f).not.toHaveBeenCalled();
  });
 });
+
+describe("reservation financial statement",()=>{
+ it("returns reconciled source postings without internal evidence references",async()=>{
+  const summary={currency:"SAR",totalMinor:34500,recordedReceiptsMinor:23000,recordedRefundsMinor:0,recordedNetMinor:23000,dueMinor:11500,creditMinor:0,reviewRequired:false};
+  const posting={id:requestId,source_kind:"date_adjustment",amount_minor:11500,currency:"SAR",occurred_at:"2026-12-14T10:00:00Z",debit_account:"booking_receivable",credit_account:"contracted_stay"};
+  const statement={documentType:"reservation_statement",summary,ledgerNetMinor:11500,reconciled:true,truncated:false,postings:[posting]};
+  const f=provider(Response.json({...statement,postings:[{...posting,external_reference:"private"}]}));
+  const r=await handleReservationSettlementRequest(request({...scope,action:"statement"}),config,f);
+  expect(r.status).toBe(200);expect(await r.json()).toEqual({statement});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_reservation_financial_statement",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,res:scope.reservationId})}));
+ });
+ it("keeps a negative booking balance and reports discrepancies",async()=>{
+  const summary={currency:"SAR",totalMinor:23000,recordedReceiptsMinor:34500,recordedRefundsMinor:0,recordedNetMinor:34500,dueMinor:0,creditMinor:11500,reviewRequired:false};
+  const r=await handleReservationSettlementRequest(request({...scope,action:"statement"}),config,provider(Response.json({documentType:"reservation_statement",summary,ledgerNetMinor:-11500,reconciled:false,truncated:false,postings:[]})));
+  expect(r.status).toBe(200);
+  expect((await r.json()).statement.reconciled).toBe(false);
+ });
+ it("denies unauthorized statement access",async()=>{
+  expect((await handleReservationSettlementRequest(request({...scope,action:"statement"}),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+ });
+});
