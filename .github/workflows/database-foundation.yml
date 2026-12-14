@@ -77,3 +77,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/011_customer_booking_updates.sql
       - name: Verify customer ownership date requests and notifications
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/customer_booking_updates.sql
+      - name: Apply notification preferences and request history schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/012_customer_notification_preferences.sql
+      - name: Verify notification consent and request history
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/customer_notification_preferences.sql
