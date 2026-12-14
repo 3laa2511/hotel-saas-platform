@@ -5,7 +5,7 @@ const config={url:"https://hoteltest.supabase.co",publishableKey:"sb_publishable
 const req=(body:unknown)=>new Request("https://hotel.example/api/reservation/cleaning-dispatch",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer abc.def.ghi"},body:JSON.stringify(body)});
 const provider=(r:Response)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:id(5),is_anonymous:false})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(r);
 const item={task_id:id(6),version:1,room_id:id(3),room_code:"101",type_code:"STD",target_minutes:25,created_at:"2026-12-14T10:00:00Z",next_arrival:"2026-12-14",arrival_due:true};
-const plan={businessDate:"2026-12-14",items:[item],workers:[{user_id:id(5),display_name:null,active_tasks:0,planned_minutes:0}],roomTypes:[{room_type_id:id(8),type_code:"STD",target_minutes:25,version:1}],roomCount:1,workerCount:1,roomTypeCount:1};
+const plan={businessDate:"2026-12-14",items:[item],workers:[{user_id:id(5),display_name:null,active_tasks:0,planned_minutes:0,checked_in_on_shift:true}],roomTypes:[{room_type_id:id(8),type_code:"STD",target_minutes:25,version:1}],roomCount:1,workerCount:1,roomTypeCount:1};
 const target={...scope,action:"target",roomTypeId:id(8),requestId:id(4),expectedVersion:1,targetMinutes:30,reason:"New target"};
 const assign={...scope,action:"assign",roomId:id(3),taskId:id(6),requestId:id(4),expectedVersion:1,workerId:id(5),reason:"Reviewed"};
 describe("cleaning dispatch boundary",()=>{
