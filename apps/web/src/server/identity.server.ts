@@ -549,3 +549,39 @@ export async function handleReservationGroupRequest(request:Request,config:Confi
   return jsonResponse({error:"identity_unavailable"},503);
  }
 }
+
+const groupOperationQuote=z.strictObject({groupId:uuid,action:z.enum(["amend","cancel"]),arrival:dateString.nullable(),departure:dateString.nullable(),dropOffer:z.boolean(),currency:z.string().regex(/^[A-Z]{3}$/),previousTotalMinor:groupMoney,activeTotalMinor:groupMoney,members:z.array(z.strictObject({reservationId:uuid,roomId:uuid,allocationId:uuid,arrival:dateString,departure:dateString,planId:uuid,previousOfferId:uuid.nullable(),offerId:uuid.nullable(),previousTotalMinor:moneyMinor,totalMinor:moneyMinor})).min(2).max(20)});
+const groupOperationInput={...offerScope,groupId:uuid,operation:z.enum(["amend","cancel"]),arrival:dateString.nullable(),departure:dateString.nullable(),dropOffer:z.boolean()};
+const groupOperationAction=z.discriminatedUnion("action",[
+ z.strictObject({...groupOperationInput,action:z.literal("quote")}),
+ z.strictObject({...groupOperationInput,action:z.literal("apply"),requestId:uuid,quote:groupOperationQuote,reason:z.string().trim().min(1).max(500)}),
+]);
+export async function handleGroupOperationRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request);
+  const parsed=groupOperationAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.operation==="amend"?(!d.arrival||!d.departure||d.arrival>=d.departure):(d.arrival!==null||d.departure!==null||d.dropOffer))throw new BoundaryError(400,"invalid_request");
+  if(d.action==="apply"&&(d.quote.groupId!==d.groupId||d.quote.action!==d.operation||d.quote.arrival!==d.arrival||d.quote.departure!==d.departure||d.quote.dropOffer!==d.dropOffer))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(session===false)throw new BoundaryError(401,"authentication_required");
+  if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+  const args={c:d.companyId,p:d.propertyId,g:d.groupId,op:d.operation,a:d.arrival,b:d.departure,drop_offer:d.dropOffer};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="quote"?"hotel_quote_group_operation":"hotel_apply_group_operation"),fetcher,d.action==="quote"?args:{...args,req:d.requestId,accepted:d.quote,why:d.reason},true);
+  if(d.action==="apply"){
+   const result=uuid.safeParse(raw);
+   if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse({operationId:result.data});
+  }
+  const result=groupOperationQuote.safeParse(raw);
+  if(!result.success||result.data.groupId!==d.groupId||result.data.action!==d.operation||result.data.arrival!==d.arrival||result.data.departure!==d.departure||result.data.dropOffer!==d.dropOffer)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({quote:result.data});
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
