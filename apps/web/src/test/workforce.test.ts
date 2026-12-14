@@ -145,3 +145,22 @@ describe("live staff directory",()=>{
   expect((await handleWorkforceRequest(req(change),config,provider(Response.json(id(9))))).status).toBe(503);
  });
 });
+
+describe("staff access boundaries",()=>{
+ it("issues an ordinary scoped invitation and accepts with a verified bearer",async()=>{
+  const issued={invitationId:id(6),token:"a".repeat(64),expiresAt:shift.ends_at};
+  const q={...scope,action:"inviteIssue",departmentId:id(7),role:"housekeeping",email:"worker@example.test"};
+  const f=provider(Response.json(issued));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_issue_staff_invite",expect.objectContaining({body:JSON.stringify({company_id:scope.companyId,property_id:scope.propertyId,department_id:id(7),assigned_role:"housekeeping",recipient_email:"worker@example.test"})}));
+  expect((await handleWorkforceRequest(req({...q,role:"propertyManager"}),config,provider(Response.json(issued)))).status).toBe(400);
+  const g=provider(Response.json(true));expect((await handleWorkforceRequest(req({action:"inviteAccept",invitationId:id(6),code:issued.token}),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_accept_staff_invite",expect.objectContaining({body:JSON.stringify({invitation_id:id(6),token:issued.token})}));
+ });
+ it("pins revocation to the selected property and checks the worker result",async()=>{
+  const f=provider(Response.json(true));expect((await handleWorkforceRequest(req({...scope,action:"inviteRevoke",invitationId:id(6)}),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_revoke_scoped_workforce_invite",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,inv:id(6)})}));
+  const q={...scope,action:"grantRevoke",departmentId:id(7),workerId:id(5),role:"housekeeping",requestId:id(4),reason:"Departure"};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(5))))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+});

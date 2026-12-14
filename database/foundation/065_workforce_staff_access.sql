@@ -41,7 +41,8 @@ begin
  if not found then raise exception 'grant_requires_review' using errcode='22023';end if;
  insert into hotel_private.workforce_grant_revocations(company_id,property_id,department_id,worker_id,role,request_id,actor_id,reason) values(c,p,d,w,r,req,auth.uid(),clean);
  -- Cancel unaccepted invitations for this exact role/email so stale codes cannot re-grant it.
- update hotel_private.employee_invitations i set revoked_at=clock_timestamp() where i.company_id=c and i.property_id=p and i.department_id=d and i.assigned_role=r and i.accepted_at is null and i.revoked_at is null and i.recipient_email=(select lower(btrim(u.email)) from auth.users u where u.id=w);
+ with cancelled as (update hotel_private.employee_invitations i set revoked_at=clock_timestamp() where i.company_id=c and i.property_id=p and i.department_id=d and i.assigned_role=r and i.accepted_at is null and i.revoked_at is null and i.recipient_email=(select lower(btrim(u.email)) from auth.users u where u.id=w) returning i.id)
+ insert into hotel_private.security_events(company_id,property_id,actor_id,invitation_id,event_type) select c,p,auth.uid(),x.id,'invitation_revoked' from cancelled x;
  return w;
 end $$;
 revoke all on function hotel_private.workforce_access_catalog(uuid,uuid) from public,anon,authenticated;
@@ -54,4 +55,15 @@ grant execute on function hotel_private.revoke_workforce_department_grant(uuid,u
 create function public.hotel_revoke_workforce_department_grant(c uuid,p uuid,d uuid,w uuid,r text,req uuid,why text) returns uuid language sql security invoker set search_path='' as $$ select hotel_private.revoke_workforce_department_grant(c,p,d,w,r,req,why) $$;
 revoke all on function public.hotel_revoke_workforce_department_grant(uuid,uuid,uuid,uuid,text,uuid,text) from public,anon,authenticated;
 grant execute on function public.hotel_revoke_workforce_department_grant(uuid,uuid,uuid,uuid,text,uuid,text) to authenticated;
+create function hotel_private.revoke_scoped_workforce_invite(c uuid,p uuid,inv uuid) returns boolean language plpgsql security definer set search_path='' as $$
+begin
+ if not hotel_private.workforce_manager(c,p) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ if not exists(select 1 from hotel_private.employee_invitations i where i.id=inv and i.company_id=c and i.property_id=p) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ return hotel_private.revoke_staff_invite(inv);
+end $$;
+revoke all on function hotel_private.revoke_scoped_workforce_invite(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function hotel_private.revoke_scoped_workforce_invite(uuid,uuid,uuid) to authenticated;
+create function public.hotel_revoke_scoped_workforce_invite(c uuid,p uuid,inv uuid) returns boolean language sql security invoker set search_path='' as $$ select hotel_private.revoke_scoped_workforce_invite(c,p,inv) $$;
+revoke all on function public.hotel_revoke_scoped_workforce_invite(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.hotel_revoke_scoped_workforce_invite(uuid,uuid,uuid) to authenticated;
 commit;

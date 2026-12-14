@@ -30,6 +30,7 @@ do $$ declare q jsonb;begin
  if jsonb_array_length(q->'departments')<>1 then raise exception 'catalog missing department';end if;
  q:=public.hotel_issue_staff_invite('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041','40000000-0000-0000-0000-000000000041','frontDesk','staff@example.test');
  perform set_config('hotel_test.access_invite',q::text,true);
+ begin perform public.hotel_revoke_scoped_workforce_invite('10000000-0000-0000-0000-000000000042','20000000-0000-0000-0000-000000000042',(q->>'invitationId')::uuid);raise exception 'foreign scope revocation';exception when insufficient_privilege then null;end;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000042',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000042"}',true);
