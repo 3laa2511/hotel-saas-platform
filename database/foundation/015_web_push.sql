@@ -21,7 +21,7 @@ alter table hotel_private.push_attempts enable row level security;
 revoke all on hotel_private.push_devices,hotel_private.push_attempts from public,anon,authenticated;
 create function hotel_private.valid_push_endpoint(ep text)
 returns boolean language sql immutable security invoker set search_path='' as $$
- select coalesce(length(ep)<=1800 and ep ~ '^https://(fcm[.]googleapis[.]com/fcm/send/[A-Za-z0-9_:-]+|updates[.]push[.]services[.]mozilla[.]com/wpush/v2/[A-Za-z0-9_-]+|web[.]push[.]apple[.]com/[A-Za-z0-9_-]+),false)
+ select coalesce(length(ep)<=1800 and ep ~ '^https://(fcm[.]googleapis[.]com/fcm/send/[A-Za-z0-9_:-]+|updates[.]push[.]services[.]mozilla[.]com/wpush/v2/[A-Za-z0-9_-]+|web[.]push[.]apple[.]com/[A-Za-z0-9_-]+)$',false)
 $$;
 revoke all on function hotel_private.valid_push_endpoint(text) from public,anon,authenticated;
 create function hotel_private.register_push_device(c uuid,p uuid,ep text,booking boolean,offers boolean)
