@@ -3,7 +3,7 @@ import {z} from "zod";
 type Scope={companyId:string;propertyId:string};
 const uuid=z.string().uuid(),version=z.number().int().nonnegative().safe();
 const block=z.enum(["outOfService","outOfOrder"]),severity=z.enum(["routine","urgent"]);
-const ticket=z.object({id:uuid,room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),description:z.string(),severity,status:z.enum(["reported","inProgress","repaired","closed"]),inventory_block:block.nullable(),version,updated_at:z.string(),priority:z.number().int()});
+const ticket=z.object({id:uuid,room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),description:z.string(),severity,status:z.enum(["reported","inProgress","repaired","closed"]),inventory_block:block.nullable(),version,updated_at:z.string(),technician_assigned:z.boolean().optional(),priority:z.number().int()});
 const list=z.object({items:z.array(ticket).max(200),rooms:z.array(z.object({room_id:uuid,room_code:z.string()})).max(200),canManage:z.boolean(),canControlInventory:z.boolean(),ticketCount:version});
 type Ticket=z.infer<typeof ticket>;type Worklist=z.infer<typeof list>;
 type Draft={roomCode:string;body:Record<string,string|number>};
@@ -29,8 +29,9 @@ export function MaintenanceConsole({scope,token,ar}:{scope:Scope;token:string;ar
  {data&&<><p className="text-sm">{ar?"البلاغات المعروضة":"Tickets shown"}: {data.items.length}/{data.ticketCount}</p>
  {data.rooms.length>0&&<form onSubmit={prepareReport} className="grid gap-2 rounded-lg border p-3 text-sm"><label className="grid gap-1">{ar?"الغرفة":"Room"}<select name="room" required defaultValue="" className={field} disabled={busy||!!draft}><option value="" disabled>{ar?"اختر الغرفة":"Choose room"}</option>{data.rooms.map(r=><option key={r.room_id} value={r.room_id}>{r.room_code}</option>)}</select></label><label className="grid gap-1">{ar?"الأولوية":"Severity"}<select name="severity" className={field} disabled={busy||!!draft}><option value="routine">{ar?"عادي":"Routine"}</option><option value="urgent">{ar?"عاجل":"Urgent"}</option></select></label><label className="grid gap-1">{ar?"وصف العطل دون بيانات النزلاء":"Fault description, without guest information"}<textarea name="reason" required maxLength={500} className={field} disabled={busy||!!draft}/></label><button className={button} type="submit" disabled={busy||!!draft}>{actions.report}</button></form>}
  {data.items.map(t=><article key={t.id} className="space-y-2 rounded-lg border p-3 text-sm"><p className="font-medium">{ar?"غرفة":"Room"} {t.room_code} · {labels[t.status]}</p><p>{t.severity==="urgent"?(ar?"عاجل":"Urgent"):(ar?"عادي":"Routine")} · {inventory[t.inventory_status]}</p><p>{t.description}</p>
- {data.canManage&&t.status==="reported"&&actionForm(t,"start")}
- {data.canManage&&t.status==="inProgress"&&actionForm(t,"repair")}
+ {data.canManage&&!t.technician_assigned&&t.status==="reported"&&actionForm(t,"start")}
+ {data.canManage&&!t.technician_assigned&&t.status==="inProgress"&&actionForm(t,"repair")}
+ {t.technician_assigned&&(t.status==="reported"||t.status==="inProgress")&&<p>{ar?"مسند لفني — التنفيذ من قائمة مهام الفنيين.":"Assigned to a technician — use the technician task list."}</p>}
  {data.canControlInventory&&!t.inventory_block&&t.inventory_status==="active"&&(t.status==="reported"||t.status==="inProgress")&&actionForm(t,"block")}
  {data.canControlInventory&&t.status==="repaired"&&actionForm(t,"close")}
  </article>)}</>}
