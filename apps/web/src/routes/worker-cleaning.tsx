@@ -1,6 +1,7 @@
 import {useCallback,useState,type FormEvent} from "react";
 import {createFileRoute} from "@tanstack/react-router";
 import {z} from "zod";
+import {WorkforceConsole} from "@/components/property/workforce-console";
 import {CleaningTasksConsole} from "@/components/property/cleaning-tasks-console";
 
 const scopeSchema=z.object({companyId:z.string().uuid(),propertyId:z.string().uuid()});
@@ -36,6 +37,7 @@ function WorkerPortal({scope}:{scope:Scope|null}){
  {message&&<p role="status" className="rounded-lg border p-3 text-sm">{t[message]}</p>}
  {!scope?<p className="rounded-lg border p-4">{t.scope}</p>:!token?<form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={login}><p className="text-sm text-muted-foreground">{t.welcome}</p><label className="grid gap-1 text-sm">{t.email}<input className={field} type="email" name="email" autoComplete="username" maxLength={254} required disabled={busy}/></label><label className="grid gap-1 text-sm">{t.password}<input className={field} type="password" name="password" autoComplete="current-password" maxLength={1024} required disabled={busy}/></label><button className={button} type="submit" disabled={busy}>{busy?t.loading:t.signIn}</button></form>:<>
  <div className="flex justify-end"><button className="min-h-11 rounded-lg border px-4 font-medium" disabled={busy} onClick={()=>void logout()}>{t.signOut}</button></div>
+ <WorkforceConsole scope={scope} token={token} language={language} onExpired={expire}/>
  <CleaningTasksConsole scope={scope} token={token} ar={language==="ar"} workerLanguage={language} onExpired={expire}/>
  </>}</div></main>;
 }
