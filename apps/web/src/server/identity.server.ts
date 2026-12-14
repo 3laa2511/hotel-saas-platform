@@ -1406,3 +1406,42 @@ export async function handlePreventiveMaintenanceRequest(request:Request,config:
   return jsonResponse({id:x.data});
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
+
+const workforceInstant=z.string().datetime({offset:true});
+const workforceAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("managerList")}),
+ z.strictObject({...offerScope,action:z.literal("selfList")}),
+ z.strictObject({...offerScope,action:z.literal("publish"),workerId:uuid,requestId:uuid,startsAt:workforceInstant,endsAt:workforceInstant,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("punch"),shiftId:uuid,requestId:uuid,kind:z.enum(["checkIn","checkOut"])}),
+]);
+const workforceRow=z.object({id:uuid,worker_id:uuid,display_name:z.string().max(160).nullable(),starts_at:workforceInstant,ends_at:workforceInstant,checked_in_at:workforceInstant.nullable(),checked_out_at:workforceInstant.nullable(),state:z.enum(["scheduled","checkedIn","finished","missed"])}).refine(x=>Date.parse(x.ends_at)>Date.parse(x.starts_at)&&Date.parse(x.ends_at)-Date.parse(x.starts_at)<=86400000&&(x.checked_out_at===null||x.checked_in_at!==null&&Date.parse(x.checked_out_at)>=Date.parse(x.checked_in_at)));
+const workforceResponse=z.object({asOf:workforceInstant,timeZone:z.string().min(1).max(100),managerView:z.boolean(),items:z.array(workforceRow).max(200),shiftCount:boardCount,workers:z.array(z.object({user_id:uuid,display_name:z.string().max(160).nullable()})).max(200),workerCount:boardCount});
+export async function handleWorkforceRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+  const token=readBearer(request),parsed=workforceAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  if(d.action==="publish"&&(Date.parse(d.endsAt)<=Date.parse(d.startsAt)||Date.parse(d.endsAt)-Date.parse(d.startsAt)>86400000))throw new BoundaryError(400,"invalid_request");
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  if(live===false)throw new BoundaryError(401,"authentication_required");
+  if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  const scope={c:d.companyId,p:d.propertyId};
+  const rpc=d.action==="publish"?"hotel_publish_workforce_shift":d.action==="punch"?"hotel_record_workforce_punch":"hotel_workforce_register";
+  const args=d.action==="publish"?{...scope,w:d.workerId,req:d.requestId,start_at:d.startsAt,end_at:d.endsAt,why:d.reason}:d.action==="punch"?{...scope,shift:d.shiftId,req:d.requestId,op:d.kind}:{...scope,self_only:d.action==="selfList"};
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,args,true);
+  if(d.action==="managerList"||d.action==="selfList"){
+   const x=workforceResponse.safeParse(raw);
+   if(!x.success)throw new BoundaryError(503,"identity_unavailable");
+   const q=x.data;
+   if(q.managerView!==(d.action==="managerList")||q.items.length>q.shiftCount||q.workers.length>q.workerCount||new Set(q.items.map(s=>s.id)).size!==q.items.length||new Set(q.workers.map(w=>w.user_id)).size!==q.workers.length||(!q.managerView&&(q.workerCount!==0||q.workers.length!==0||q.items.some(s=>s.worker_id!==user.data.id)))||q.items.some(s=>s.state!==(s.checked_out_at!==null?"finished":s.checked_in_at!==null?"checkedIn":Date.parse(s.ends_at)<=Date.parse(q.asOf)?"missed":"scheduled")))throw new BoundaryError(503,"identity_unavailable");
+   try{new Intl.DateTimeFormat("en",{timeZone:q.timeZone});}catch{throw new BoundaryError(503,"identity_unavailable");}
+   return jsonResponse(q);
+  }
+  const x=uuid.safeParse(raw);
+  if(!x.success||(d.action==="punch"&&x.data!==d.shiftId))throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({id:x.data});
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
+}
