@@ -133,6 +133,7 @@ create function hotel_private.operational_label_eligible(c uuid,p uuid,u uuid)
 returns boolean language sql stable security invoker set search_path='' as $$
  select (hotel_private.can_manage_readiness(c,p,true) and hotel_private.eligible_cleaner(c,p,u))
  or (hotel_private.can_manage_maintenance(c,p,false) and hotel_private.is_maintenance_technician(c,p,u))
+ or (u=auth.uid() and (hotel_private.can_manage_readiness(c,p,true) or hotel_private.can_manage_maintenance(c,p,false)))
 $$;
 revoke all on function hotel_private.operational_label_eligible(uuid,uuid,uuid) from public,anon,authenticated;
 create function hotel_private.register_operational_staff_label(c uuid,p uuid,u uuid,label text)
@@ -220,7 +221,7 @@ begin
  select count(*) into total from hotel_private.cleaning_tasks t where t.company_id=c and t.property_id=p and (supervisor or t.assignee_id=auth.uid() or auth.uid()=any(hotel_private.current_cleaning_roster(t.id))) and (t.status<>'completed' or t.updated_at>=now()-interval '7 days');
  select coalesce(jsonb_agg(to_jsonb(x) order by x.priority,x.room_code,x.id),'[]'::jsonb) into items from (
  select t.id,t.room_id,r.code as room_code,t.status,t.assignee_id,t.version,coalesce(v.version,0) as readiness_version,coalesce(v.state,'unknown') as readiness_state,
- t.updated_at,(t.assignee_id=auth.uid()) is true as assigned_to_me,coalesce(hotel_private.current_cleaning_roster(t.id),'{}'::uuid[]) as team_members,(auth.uid()=any(hotel_private.current_cleaning_roster(t.id))) is true as team_member,
+ t.updated_at,(t.assignee_id=auth.uid()) is true as assigned_to_me,coalesce(hotel_private.current_cleaning_roster(t.id),'{}'::uuid[]) as team_members,(select coalesce(jsonb_agg(jsonb_build_object('id',u,'name',l.display_name) order by u),'[]') from unnest(hotel_private.current_cleaning_roster(t.id)) u left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=u) as team_labels,(auth.uid()=any(hotel_private.current_cleaning_roster(t.id))) is true as team_member,
  case t.status when 'queued' then 0 when 'inspection' then 1 when 'inProgress' then 2 when 'assigned' then 3 else 4 end as priority
  from hotel_private.cleaning_tasks t join hotel_private.rooms r on r.company_id=t.company_id and r.property_id=t.property_id and r.id=t.room_id
  left join hotel_private.room_readiness v on v.company_id=t.company_id and v.property_id=t.property_id and v.room_id=t.room_id
@@ -233,7 +234,7 @@ begin
    select r.id as room_id,r.code as room_code,coalesce(v.state,'unknown') as readiness_state from hotel_private.rooms r left join hotel_private.room_readiness v on v.company_id=r.company_id and v.property_id=r.property_id and v.room_id=r.id
    where r.company_id=c and r.property_id=p and coalesce(v.state,'unknown') in ('dirty','unknown') and not exists(select 1 from hotel_private.cleaning_tasks t where t.room_id=r.id and t.status<>'completed') and not exists(select 1 from hotel_private.reservation_stays s where s.room_id=r.id and s.checked_out_at is null) order by r.code,r.id limit 200) x;
  else workers:='[]'::jsonb;end if;
- return jsonb_build_object('items',items,'workers',workers,'candidates',candidates,'canAssign',supervisor,'taskCount',total);
+ return jsonb_build_object('items',items,'workers',workers,'candidates',candidates,'workerLabels',case when supervisor then (select coalesce(jsonb_agg(jsonb_build_object('id',l.user_id,'name',l.display_name) order by l.user_id),'[]') from hotel_private.operational_staff_labels l where l.company_id=c and l.property_id=p and hotel_private.eligible_cleaner(c,p,l.user_id)) else '[]'::jsonb end,'canAssign',supervisor,'taskCount',total);
 end $$;
 
 create or replace function hotel_private.maintenance_assignment_worklist(c uuid,p uuid)
