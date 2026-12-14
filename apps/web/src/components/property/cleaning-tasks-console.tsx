@@ -36,6 +36,6 @@ export function CleaningTasksConsole({scope,token,ar}:{scope:Scope;token:string;
  </article>)}
  {data.canAssign&&data.candidates.length>0&&<><h4 className="font-medium text-sm">{ar?"غرف غير مسندة تحتاج تجهيزًا":"Unassigned rooms requiring preparation"}</h4>{data.candidates.map(r=><article key={r.room_id} className="space-y-2 rounded-md border p-3 text-sm"><p>{ar?"غرفة":"Room"} {r.room_code}</p>{assignForm(r.room_id,r.room_code,0,null)}</article>)}</>}
  </>}
- {draft&&<div className="space-y-2 rounded-md border p-3 text-sm"><p className="font-medium">{ar?"تأكيد حركة الغرفة":"Confirm room action"} {draft.roomCode}</p><p>{draft.body.reason}</p><button className={button} disabled={busy} onClick={()=>void confirm()}>{ar?"تأكيد":"Confirm"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setData(null);}}>{ar?"إغلاق ومراجعة القائمة":"Close and review"}</button></div>}
+ {draft&&<div className="space-y-2 rounded-md border p-3 text-sm"><p className="font-medium">{ar?"تأكيد حركة الغرفة":"Confirm room action"} {draft.roomCode}</p><p>{draft.body['reason']}</p><button className={button} disabled={busy} onClick={()=>void confirm()}>{ar?"تأكيد":"Confirm"}</button><button className={button} disabled={busy} onClick={()=>{setDraft(null);setData(null);}}>{ar?"إغلاق ومراجعة القائمة":"Close and review"}</button></div>}
  </section>;
 }
