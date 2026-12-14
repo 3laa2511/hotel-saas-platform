@@ -56,7 +56,9 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000451';p uuid:='20000000-0
  q:=public.hotel_cleaning_dispatch_plan(c,p);
  if (q->>'roomCount')::int<>2 or q->'items'->0->>'room_id'<>r2::text or not (q->'items'->0->>'arrival_due')::boolean or (q->'items'->0->>'target_minutes')::int<>25 then raise exception 'priority mismatch: %',q;end if;
  select (x->>'task_id')::uuid into t from jsonb_array_elements(q->'items') x where x->>'room_id'=r::text;
- perform public.hotel_assign_cleaning_team(c,p,r,gen_random_uuid(),t,1,w,array[w],'Reviewed assignment');
+ k:=gen_random_uuid();
+ if public.hotel_confirm_cleaning_dispatch(c,p,r,t,k,1,w,'Reviewed assignment')<>t or public.hotel_confirm_cleaning_dispatch(c,p,r,t,k,1,w,'Reviewed assignment')<>t then raise exception 'dispatch replay mismatch';end if;
+ begin perform public.hotel_confirm_cleaning_dispatch(c,p,r,t,gen_random_uuid(),1,w2,'Stale assignment');raise exception 'stale dispatch accepted';exception when invalid_parameter_value then null;end;
  perform set_config('hotel_test.dispatch_task',t::text,true);
  q:=public.hotel_cleaning_dispatch_plan(c,p);
  if (q->>'roomCount')::int<>1 or q->'workers'->0->>'user_id'<>w2::text or (q->'workers'->1->>'planned_minutes')::int<>25 then raise exception 'load ranking mismatch: %',q;end if;
