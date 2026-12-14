@@ -194,4 +194,22 @@ begin
  return jsonb_build_object('items',items,'workers',workers,'candidates',candidates,'canAssign',supervisor,'taskCount',total);
 end $$;
 
+create or replace function hotel_private.maintenance_assignment_worklist(c uuid,p uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare manager boolean;items jsonb;workers jsonb:='[]';total bigint;
+begin
+ manager:=hotel_private.can_manage_maintenance(c,p,false);
+ if not hotel_private.current_session_exists() or (not manager and not hotel_private.is_maintenance_technician(c,p,auth.uid())) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ select count(*) into total from hotel_private.maintenance_tickets t left join hotel_private.maintenance_assignments a on a.ticket_id=t.id where t.company_id=c and t.property_id=p and not exists(select 1 from hotel_private.external_maintenance_assignments z where z.ticket_id=t.id) and (manager or a.technician_id=auth.uid()) and (t.status<>'closed' or t.updated_at>=now()-interval '7 days');
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.priority,x.room_code,x.id),'[]') into items from (
+ select t.id,t.room_id,r.code as room_code,t.description,t.status,t.severity,t.version,coalesce(a.version,0) as assignment_version,a.technician_id,a.due_at,
+ (a.technician_id=auth.uid()) is true as assigned_to_me,(a.due_at<now() and t.status in ('reported','inProgress')) is true as overdue,
+ case when a.due_at<now() and t.status in ('reported','inProgress') then 0 when t.severity='urgent' and t.status<>'closed' then 1 when t.status='closed' then 3 else 2 end as priority
+ from hotel_private.maintenance_tickets t join hotel_private.rooms r on r.id=t.room_id left join hotel_private.maintenance_assignments a on a.ticket_id=t.id
+ where t.company_id=c and t.property_id=p and not exists(select 1 from hotel_private.external_maintenance_assignments z where z.ticket_id=t.id) and (manager or a.technician_id=auth.uid()) and (t.status<>'closed' or t.updated_at>=now()-interval '7 days')
+ order by priority,r.code,t.id limit 200) x;
+ if manager then select coalesce(jsonb_agg(x.user_id order by x.user_id),'[]') into workers from (select distinct g.user_id from public.hotel_limited_grants g where g.company_id=c and g.property_id=p and hotel_private.is_maintenance_technician(c,p,g.user_id) order by g.user_id limit 200) x;end if;
+ return jsonb_build_object('items',items,'workers',workers,'canAssign',manager,'ticketCount',total);
+end $$;
+
 commit;
