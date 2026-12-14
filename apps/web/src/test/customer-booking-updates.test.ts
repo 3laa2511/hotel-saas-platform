@@ -49,3 +49,35 @@ describe("customer booking API",()=>{
   expect(ok).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_decide_customer_dates",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer abc.def.ghi"})}));
  });
 });
+
+describe("customer request history and notification preferences",()=>{
+ it("lists only the validated request-history fields",async()=>{
+  const item={request_id:requestId,reservation_id:reservationId,arrival:dateInput.arrival,departure:dateInput.departure,currency:"SAR",total_minor:34500,status:"pending",created_at:"2026-12-14T10:00:00+00:00",decided_at:null};
+  const f=provider([{...item,user_id:user.id,decision_reason:"internal"}]);
+  const response=await handleCustomerBookingRequest(request({...scope,action:"requestHistory"}),config,f);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({items:[item]});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_customer_date_request_history",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId})}));
+ });
+ it("requires explicit boolean preferences and validates the persisted response",async()=>{
+  const f=provider({bookingEmail:true,offerEmail:false});
+  const response=await handleCustomerBookingRequest(request({...scope,action:"saveEmailPreferences",bookingEmail:true,offerEmail:false}),config,f);
+  expect(await response.json()).toEqual({preferences:{bookingEmail:true,offerEmail:false}});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_set_customer_email_preferences",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,booking_email:true,offer_email:false})}));
+  expect((await handleCustomerBookingRequest(request({...scope,action:"saveEmailPreferences",bookingEmail:true,offerEmail:false}),config,provider({bookingEmail:false,offerEmail:false}))).status).toBe(503);
+ });
+ it("does not allow preference or history actions to specify another user",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleCustomerBookingRequest(request({...scope,action:"requestHistory",userId:user.id}),config,f)).status).toBe(400);
+  expect((await handleCustomerBookingRequest(request({...scope,action:"saveEmailPreferences",bookingEmail:true}),config,f)).status).toBe(400);
+  expect(f).not.toHaveBeenCalled();
+ });
+ it("withdraws a pending request only with the caller bearer",async()=>{
+  const f=provider(true);
+  const response=await handleCustomerBookingRequest(request({...scope,action:"withdraw",requestId}),config,f);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ok:true});
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_withdraw_customer_dates",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,req:requestId}),headers:expect.objectContaining({Authorization:"Bearer abc.def.ghi"})}));
+  expect((await handleCustomerBookingRequest(request({...scope,action:"withdraw",requestId}),config,provider(false))).status).toBe(409);
+ });
+});
