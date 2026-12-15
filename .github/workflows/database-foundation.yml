@@ -354,3 +354,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/074_hr_file_storage.sql
       - name: Verify private file quarantine, scoped read and scanner identity
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_file_storage.sql
+
+      - name: Apply pending time-off withdrawal
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/075_workforce_time_off_withdrawal.sql
+      - name: Verify ownership, replay and withdrawal versus approval
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_time_off_withdrawal.sql

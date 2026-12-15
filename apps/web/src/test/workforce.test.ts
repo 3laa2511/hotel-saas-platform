@@ -231,3 +231,20 @@ describe("workforce closure",()=>{
   expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_withdraw_workforce_swap",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Changed plans"})}));
  });
 });
+
+describe("pending time off withdrawal",()=>{
+ const q={...scope,action:"timeOffWithdraw",itemId:id(6),requestId:id(4),reason:"Plans changed"};
+ it("routes only the requested item and preserves authorization",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_withdraw_workforce_time_off",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Plans changed"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+  const bad=vi.fn<typeof fetch>();expect((await handleWorkforceRequest(req({...q,workerId:id(9)}),config,bad)).status).toBe(400);expect(bad).not.toHaveBeenCalled();
+ });
+ it("requires withdrawal evidence without a fabricated manager decision",async()=>{
+  const query={...scope,action:"timeOffList",selfOnly:true},off={id:id(6),worker_id:id(5),kind:"leave",starts_at:shift.starts_at,ends_at:shift.ends_at,reason:"Leave",status:"withdrawn",created_at:shift.starts_at,decided_by:null,decided_at:null,decision_reason:null,withdrawn_at:shift.starts_at,withdrawal_reason:"Plans changed"};
+  const payload=(x:object)=>({managerView:false,count:1,items:[x]});
+  expect((await handleWorkforceRequest(req(query),config,provider(Response.json(payload(off))))).status).toBe(200);
+  for(const x of [{...off,withdrawn_at:null},{...off,decided_by:id(9)},{...off,worker_id:id(9)}])expect((await handleWorkforceRequest(req(query),config,provider(Response.json(payload(x))))).status).toBe(503);
+ });
+});
