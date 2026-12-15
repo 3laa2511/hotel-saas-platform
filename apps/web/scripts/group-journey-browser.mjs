@@ -682,8 +682,10 @@ try {
       await page.screenshot({path:"/tmp/hotel-leave-independent-review.png",fullPage:true});
       // Attachment browser contract: no actual storage or scanner service is contacted.
       await click(live.getByRole("link",{name:"Staff profile",exact:true}));
-      await page.waitForURL(url=>url.pathname==="/people-access");
+      await page.waitForURL(url=>url.pathname==="/people-access"&&!url.searchParams.has("preview")&&!url.searchParams.has("section"));
+      await visible(live.getByRole("heading",{name:"Live staff directory",exact:true}));
       await click(button(live,"Load documents"));
+      assert.equal(logins,2,"Authenticated HR session must survive navigation independently of preview roles");
       const attachments=page.getByTestId("live-hr-attachments");
       await click(button(attachments,"Load attachments"));
       await attachments.locator('input[type="file"]').setInputFiles({name:"fixture.pdf",mimeType:"application/pdf",buffer:fixturePdf});

@@ -299,6 +299,22 @@ try{
    }
    console.log("ACCEPTANCE ROLE PASS: "+name+" ("+hrefs.length+" navigation entries)");
  }
+ // A preview role does not authenticate the live workforce. Direct access to its
+ // login page is safe, while the old demo and other restricted modules stay blocked.
+ await page.goto("http://127.0.0.1:4173/people-access",{waitUntil:"domcontentloaded"});
+ await role("Guest Portal");
+ const live=page.getByTestId("live-workforce-page");
+ await live.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+ assert.equal(await live.getByRole("button",{name:"Load documents",exact:true}).count(),0);
+ assert.equal(await live.getByRole("button",{name:"Load shifts",exact:true}).count(),0);
+ assert.equal(await page.getByRole("link",{name:"Open demo-only preview (not connected to live records)",exact:true}).count(),0);
+ for(const query of ["?preview=demo","?section=hr-development"]){
+   await page.goto("http://127.0.0.1:4173/people-access"+query,{waitUntil:"domcontentloaded"});
+   await role("Guest Portal");
+   await page.getByTestId("permission-denied-preview").waitFor();
+   assert.equal(await page.getByTestId("live-workforce-page").count(),0);
+ }
+ console.log("ACCEPTANCE PASS: live HR sign-in independent of preview, legacy demo remains denied");
  assert.deepEqual(errors,[],"Browser runtime errors");
  console.log("ACCEPTANCE MATRIX "+JSON.stringify({uniqueRoutes:visited.size,roles:roles.length,screenshots:results.length,overflowCandidates:results.filter(row=>row.mainScroll>row.mainWidth+2)}));
 }catch(error){console.error("ACCEPTANCE FAIL",page.url(),error);await page.screenshot({path:"/tmp/hotel-accept-failure.png"}).catch(()=>{});throw error;}finally{await browser.close();}

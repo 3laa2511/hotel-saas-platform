@@ -22,7 +22,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isPublicEntry = pathname === "/access" || pathname === "/book";
   const module=getModuleByPath(pathname);
-  const blocked=Boolean(module&&!canAccess(module.key));
+  // These pages render authenticated, server-scoped workspaces, not preview records.
+  // The legacy People & Access demo must still honor preview-role restrictions.
+  const peopleDemo = useRouterState({ select: (state) => {
+    const search = state.location.search as Record<string, unknown>;
+    return search["preview"] === "demo" || search["section"] === "hr-development";
+  }});
+  const liveWorkforceEntry = pathname === "/attendance" || pathname === "/shift-scheduling" ||
+    pathname === "/leave-management" || (pathname === "/people-access" && !peopleDemo);
+  const blocked=Boolean(module&&!liveWorkforceEntry&&!canAccess(module.key));
 
   if (isPublicEntry) {
     return (
