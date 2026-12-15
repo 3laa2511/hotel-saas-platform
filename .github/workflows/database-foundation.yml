@@ -369,3 +369,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/077_workforce_template_archive.sql
       - name: Verify archival scope, evidence and replay
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_template_archive.sql
+
+      - name: Apply attendance correction withdrawal
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/078_workforce_correction_withdrawal.sql
+      - name: Verify correction withdrawal and immutable raw attendance
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_correction_withdrawal.sql

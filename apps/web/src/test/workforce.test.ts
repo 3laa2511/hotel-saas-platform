@@ -266,3 +266,19 @@ describe("workforce template retirement",()=>{
   for(const r of [{...row,archive_reason:null},{...row,archived_at:null},{...row,archived_by:null}])expect((await handleWorkforceRequest(req(q),config,provider(result(r)))).status).toBe(503);
  });
 });
+
+describe("attendance correction withdrawal",()=>{
+ const q={...scope,action:"correctionWithdraw",itemId:id(6),requestId:id(4),reason:"Wrong times"};
+ it("routes withdrawal and validates returned identity",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_withdraw_workforce_correction",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Wrong times"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+ });
+ it("rejects fabricated decisions on withdrawn corrections",async()=>{
+  const q={...scope,action:"correctionList",selfOnly:true},x={id:id(6),shift_id:id(7),worker_id:id(5),old_in:null,old_out:null,new_in:shift.starts_at,new_out:shift.ends_at,reason:"Missed",status:"withdrawn",created_at:shift.ends_at,decided_by:null,decided_at:null,decision_reason:null,withdrawn_at:shift.ends_at,withdrawal_reason:"Wrong times"};
+  const payload=(row:object)=>Response.json({managerView:false,count:1,items:[row]});
+  expect((await handleWorkforceRequest(req(q),config,provider(payload(x)))).status).toBe(200);
+  for(const row of [{...x,withdrawn_at:null},{...x,decided_by:id(9)},{...x,worker_id:id(9)}])expect((await handleWorkforceRequest(req(q),config,provider(payload(row)))).status).toBe(503);
+ });
+});
