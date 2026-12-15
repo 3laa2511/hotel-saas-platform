@@ -55,6 +55,8 @@ do $$ declare c uuid:='10000000-0000-0000-0000-000000000501';p uuid:='20000000-0
  f:=public.hotel_hr_file_reserve(c,p,d,k,8,repeat('a',64));
  if public.hotel_hr_file_reserve(c,p,d,k,8,repeat('a',64))<>f then raise exception 'reserve replay';end if;
  perform set_config('hotel_test.doc',d::text,true);perform set_config('hotel_test.file',f::text,true);
+ update storage.buckets set public=true where id='hotel-hr-private-v1';if found then raise exception 'staff made bucket public';end if;
+ delete from storage.buckets where id='hotel-hr-private-v1';if found then raise exception 'staff removed bucket';end if;
  perform set_config('hotel_test.storage_operation','object.sign_upload_url',true);
  begin insert into storage.objects(bucket_id,name,metadata) values('hotel-hr-private-v1',f::text||'.pdf','{"size":8}');raise exception 'signed upload accepted';exception when insufficient_privilege then null;end;
  perform set_config('hotel_test.storage_operation','object.upload',true);

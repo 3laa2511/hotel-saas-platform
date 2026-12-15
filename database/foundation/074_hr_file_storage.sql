@@ -5,6 +5,10 @@ values('hotel-hr-private-v1','hotel-hr-private-v1',false,4194304,array['applicat
 do $$ begin
  if not exists(select 1 from storage.buckets b where b.id='hotel-hr-private-v1' and not b.public and b.file_size_limit=4194304 and b.allowed_mime_types=array['application/pdf']::text[]) then raise exception 'unsafe_hr_bucket';end if;
 end $$;
+-- Existing broad bucket policies must not let ordinary accounts make the HR bucket public or remove it.
+create policy hr_private_bucket_insert_guard on storage.buckets as restrictive for insert to anon,authenticated with check(id<>'hotel-hr-private-v1');
+create policy hr_private_bucket_update_guard on storage.buckets as restrictive for update to anon,authenticated using(id<>'hotel-hr-private-v1') with check(id<>'hotel-hr-private-v1');
+create policy hr_private_bucket_delete_guard on storage.buckets as restrictive for delete to anon,authenticated using(id<>'hotel-hr-private-v1');
 create table hotel_private.hr_file_scanners(user_id uuid primary key references auth.users(id),enabled boolean not null default false);
 create table hotel_private.hr_document_files(
  id uuid primary key default gen_random_uuid(),company_id uuid not null,property_id uuid not null,document_id uuid not null,
