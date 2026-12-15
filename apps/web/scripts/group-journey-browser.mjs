@@ -591,6 +591,7 @@ try {
     const uid=n=>"10000000-0000-4000-8000-"+String(n).padStart(12,"0");
     const company=uid(1),property=uid(2),worker=uid(3),manager=uid(4),item=uid(5);
     let leave=null,logins=0,submissions=0,decisions=0;
+    const doc=uid(6),file=uid(7),fixturePdf=Buffer.from("%PDF-1.4\n% synthetic browser fixture\n"),stamp="2026-12-10T10:00:00Z";let fileState=null,uploadGrant=null,downloads=0;
     const fulfill=(route,json,status=200)=>route.fulfill({status,json});
     await page.route("**/api/auth/login",async route=>{
       const body=route.request().postDataJSON();
@@ -613,6 +614,8 @@ try {
         const items=body.action==="timeOffList"&&leave?[leave]:[];
         return fulfill(route,{managerView:isManager,count:items.length,items});
       }
+      if(body.action==="staffList"&&isManager)return fulfill(route,{count:1,items:[{user_id:worker,display_name:"Test Worker",roles:["housekeeping"]}]});
+      if(body.action==="hrDocumentList"){if(body.selfOnly===isManager)return fulfill(route,{error:"scope_forbidden"},403);return fulfill(route,{managerView:isManager,count:1,items:[{id:doc,worker_id:worker,display_name:"Test Worker",title:"Synthetic HR document",category:"training",issued_day:"2026-12-01",expiry_day:null,shared:true,legal_hold:false,archived:false,version:1,created_at:stamp,status:"current"}]});}
       if(body.action==="timeOffSubmit"){
         if(isManager||leave||body.kind!=="leave"||body.reason!=="Sample personal leave"||!body.requestId)return fulfill(route,{error:"invalid_request"},409);
         submissions++;
@@ -624,6 +627,21 @@ try {
         decisions++;leave={...leave,status:"approved",decided_by:manager,decided_at:"2026-12-10T10:00:00Z",decision_reason:body.reason};return fulfill(route,{id:item});
       }
       return fulfill(route,{error:"invalid_request"},400);
+    });
+    const filesRoute=url=>url.pathname==="/api/reservation/workforce"&&url.searchParams.has("file");
+    await page.route(filesRoute,async route=>{
+      const url=new URL(route.request().url()),mode=url.searchParams.get("file"),auth=await route.request().headerValue("authorization"),isManager=auth==="Bearer manager.fixture.token";
+      if(!isManager&&auth!=="Bearer worker.fixture.token")return fulfill(route,{error:"authentication_required"},401);
+      const body=mode==="upload"?Object.fromEntries(url.searchParams):route.request().postDataJSON();
+      if(body.companyId!==company||body.propertyId!==property)return fulfill(route,{error:"scope_forbidden"},403);
+      if(mode==="list"){
+        if(body.selfOnly===isManager)return fulfill(route,{error:"scope_forbidden"},403);
+        return fulfill(route,{managerView:isManager,items:fileState&&(isManager||fileState==="clean")?[{id:file,document_id:doc,worker_id:worker,size_bytes:fixturePdf.length,status:fileState,created_at:stamp,finished_at:fileState==="clean"?stamp:null}]:[]});
+      }
+      if(mode==="reserve"&&isManager&&body.documentId===doc&&body.size===fixturePdf.length&&/^[0-9a-f]{64}$/.test(body.sha256)&&body.requestId){uploadGrant=body.sha256;fileState="reserved";return fulfill(route,{id:file});}
+      if(mode==="upload"&&isManager&&fileState==="reserved"&&body.itemId===file&&uploadGrant&&route.request().postDataBuffer()?.equals(fixturePdf)){fileState="queued";return fulfill(route,{id:file});}
+      if(mode==="download"&&fileState==="clean"&&body.itemId===file){downloads++;return route.fulfill({status:200,contentType:"application/pdf",headers:{"Content-Disposition":'attachment; filename="employee-document.pdf"'},body:fixturePdf});}
+      return fulfill(route,{error:"scope_forbidden"},403);
     });
     try{
       await nav("/leave-management");
@@ -662,10 +680,25 @@ try {
       await visible(request.getByText("Leave · Approved",{exact:true}));
       assert.equal(submissions,1);assert.equal(decisions,1);assert.equal(logins,2);
       await page.screenshot({path:"/tmp/hotel-leave-independent-review.png",fullPage:true});
+      // Attachment browser contract: no actual storage or scanner service is contacted.
+      await click(live.getByRole("link",{name:"Staff profile",exact:true}));
+      await page.waitForURL(url=>url.pathname==="/people-access");
+      await click(button(live,"Load documents"));
+      const attachments=page.getByTestId("live-hr-attachments");
+      await click(button(attachments,"Load attachments"));
+      await attachments.locator('input[type="file"]').setInputFiles({name:"fixture.pdf",mimeType:"application/pdf",buffer:fixturePdf});
+      await click(button(attachments,"Upload for scan"));
+      await visible(attachments.getByText(/Queued ·/));
+      assert.equal(await button(attachments,"Download").count(),0);
+      fileState="clean";await click(button(attachments,"Load attachments"));
+      await visible(attachments.getByText(/Scan passed ·/));
+      await Promise.all([page.waitForEvent("download"),click(button(attachments,"Download"))]);
+      assert.equal(downloads,1);
+      await page.screenshot({path:"/tmp/hotel-hr-attachments.png",fullPage:true});
       await click(button(live,"Sign out"));
       await nav("/reservations");
     }finally{
-      await page.unroute("**/api/auth/login");await page.unroute("**/api/auth/logout");await page.unroute("**/api/reservation/workforce");
+      await page.unroute("**/api/auth/login");await page.unroute("**/api/auth/logout");await page.unroute("**/api/reservation/workforce");await page.unroute(filesRoute);
     }
   });
   await check("multi-item food order remains available across workspace navigation",async()=>{
