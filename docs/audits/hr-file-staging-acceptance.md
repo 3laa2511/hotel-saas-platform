@@ -19,3 +19,6 @@ Do not use a different project's Supabase database. No production migration, rea
 6. Only then decide HR acceptance and any approved release. CI is not hosted Storage, Auth delivery, actual malware engine execution or production readiness.
 
 References: https://supabase.com/docs/guides/storage/security/access-control ; https://supabase.com/docs/guides/storage/schema/helper-functions ; https://docs.clamav.net/manual/Usage/SignatureManagement.html ; https://qpdf.readthedocs.io/en/latest/json.html
+
+## Offline engine integration gate
+The HR scanner offline workflow exercises the same production scan execution using real installed ClamAV and qpdf and a deterministic harmless local signature. It covers a clean PDF, detected synthetic marker, active PDF action, malformed/encrypted/non-PDF input and unavailable engine. No hosted account, real documents or official signature feed is required for this test. Production uses the normal official database and freshness check; the synthetic test signature is not a production configuration. This gate does not replace the hosted object-transfer test.

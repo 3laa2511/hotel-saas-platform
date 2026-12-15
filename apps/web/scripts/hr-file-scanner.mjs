@@ -2,11 +2,12 @@
 import process from "node:process";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
-import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createHash} from "node:crypto";
-import {inspectPdfJson,currentClamVersion} from "../src/server/hr-scan-policy.ts";
+import {currentClamVersion} from "../src/server/hr-scan-policy.ts";
+import {scan} from "./hr-file-scan-core.mjs";
 const exec=promisify(execFile),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,hash=/^[0-9a-f]{64}$/;
 const run=(command,args,dir,timeout=30000,maxBuffer=8*1024*1024)=>exec(command,args,{cwd:dir,timeout,maxBuffer,encoding:"utf8",env:{PATH:"/usr/bin:/bin",LANG:"C",LC_ALL:"C",TZ:"UTC",HOME:dir}});
 async function readPdf(r,limit){
@@ -15,12 +16,6 @@ async function readPdf(r,limit){
  const reader=r.body.getReader(),buffer=Buffer.alloc(limit);let size=0;
  try{while(true){const q=await reader.read();if(q.done)break;if(size+q.value.byteLength>limit){await reader.cancel();throw Error("size");}buffer.set(q.value,size);size+=q.value.byteLength;}}finally{reader.releaseLock();}
  return buffer.subarray(0,size);
-}
-async function scan(bytes,dir){
- if(bytes.subarray(0,5).toString("ascii")!=="%PDF-")return "rejected";
- const path=join(dir,"document.pdf");await writeFile(path,bytes,{mode:0o600,flag:"wx"});
- try{await run("/usr/bin/clamscan",["--no-summary","--stdout","--alert-exceeds-max=yes","--alert-encrypted=yes",path],dir,45000);}catch(e){return e?.code===1?"rejected":"failed";}
- try{await run("/usr/bin/qpdf",["--check",path],dir,25000);const r=await run("/usr/bin/qpdf",["--json=2","--json-stream-data=none",path],dir,25000);return inspectPdfJson(r.stdout)?"clean":"rejected";}catch(e){return e?.code===2||e?.code===3?"rejected":"failed";}
 }
 async function main(){
  const mode=process.argv[2];if(process.argv.length!==3||!["--check","--scan"].includes(mode))throw Error("mode");
@@ -47,7 +42,7 @@ async function main(){
    const job=await rpc("hotel_hr_file_claim",{});if(job===null)break;
    if(!uuid.test(job?.id??"")||!uuid.test(job?.claimId??"")||!hash.test(job?.sha256??"")||!Number.isInteger(job?.size)||job.size<5||job.size>4194304)throw Error("invalid_claim");
    let verdict="failed",digest=null,bytesCount=0;const dir=await mkdtemp(join(tmp,"job-"));
-   try{const response=await request("/storage/v1/object/authenticated/hotel-hr-private-v1/"+job.id+".pdf","GET");const bytes=await readPdf(response,job.size);bytesCount=bytes.byteLength;digest=createHash("sha256").update(bytes).digest("hex");verdict=bytesCount!==job.size||digest!==job.sha256?"rejected":await scan(bytes,dir);}catch{verdict="failed";}finally{await rm(dir,{recursive:true,force:true});}
+   try{const response=await request("/storage/v1/object/authenticated/hotel-hr-private-v1/"+job.id+".pdf","GET");const bytes=await readPdf(response,job.size);bytesCount=bytes.byteLength;digest=createHash("sha256").update(bytes).digest("hex");verdict=bytesCount!==job.size||digest!==job.sha256?"rejected":await scan(bytes,dir,run);}catch{verdict="failed";}finally{await rm(dir,{recursive:true,force:true});}
    if(await rpc("hotel_hr_file_finish",{item:job.id,claim:job.claimId,verdict,digest,bytes:bytesCount,engine})!==true)throw Error("finish_failed");
    counts[verdict]++;
   }

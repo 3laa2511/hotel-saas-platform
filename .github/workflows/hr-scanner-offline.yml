@@ -1,0 +1,29 @@
+name: HR scanner offline integration
+on:
+  push:
+    branches: [feat/mvp-foundation]
+    paths:
+      - 'apps/web/scripts/hr-file-scan*.mjs'
+      - 'apps/web/src/server/hr-scan-policy.ts'
+      - '.github/workflows/hr-scanner-offline.yml'
+  pull_request:
+    paths:
+      - 'apps/web/scripts/hr-file-scan*.mjs'
+      - 'apps/web/src/server/hr-scan-policy.ts'
+      - '.github/workflows/hr-scanner-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-scanner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install actual parser and antivirus engines
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clamav qpdf
+      - name: Scan synthetic files without hosted credentials
+        working-directory: apps/web
+        run: bun scripts/hr-file-scan-integration.mjs
