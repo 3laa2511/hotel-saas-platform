@@ -99,14 +99,18 @@ create function hotel_private.hr_file_register(c uuid,p uuid,self_only boolean) 
 declare manager boolean:=self_only is false and hotel_private.workforce_manager(c,p);items jsonb;
 begin
  if not hotel_private.current_session_exists() or (not manager and (self_only is distinct from true or not hotel_private.workforce_eligible(c,p,auth.uid()))) then raise exception 'scope_forbidden' using errcode='42501';end if;
- select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id),'[]') into items from (select f.id,f.document_id,d.worker_id,f.size_bytes,f.status,f.created_at,f.finished_at from hotel_private.hr_document_files f join hotel_private.hr_document_records d on d.id=f.document_id where f.company_id=c and f.property_id=p and not d.archived and (manager or (d.worker_id=auth.uid() and d.shared and f.status='clean')) order by f.created_at desc,f.id limit 200) x;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc,x.id),'[]') into items from (select f.id,f.document_id,d.worker_id,f.size_bytes,case when f.status='reserved' and f.reserved_until<=now() then 'failed' else f.status end as status,f.created_at,f.finished_at from hotel_private.hr_document_files f join hotel_private.hr_document_records d on d.id=f.document_id where f.company_id=c and f.property_id=p and not d.archived and (manager or (d.worker_id=auth.uid() and d.shared and f.status='clean')) order by f.created_at desc,f.id limit 200) x;
  return jsonb_build_object('managerView',manager,'items',items);
 end $$;
-create function hotel_private.hr_file_download(c uuid,p uuid,item uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+create table hotel_private.hr_file_access_events(id uuid primary key default gen_random_uuid(),file_id uuid not null references hotel_private.hr_document_files(id),actor_id uuid not null,occurred_at timestamptz not null default clock_timestamp());
+alter table hotel_private.hr_file_access_events enable row level security;
+revoke all on hotel_private.hr_file_access_events from public,anon,authenticated;
+create function hotel_private.hr_file_download(c uuid,p uuid,item uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare f hotel_private.hr_document_files%rowtype;
 begin
  select * into f from hotel_private.hr_document_files x where x.company_id=c and x.property_id=p and x.id=item and x.status='clean';
  if not found or not hotel_private.hr_file_can_read(f.id::text||'.pdf',f.object_id) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ insert into hotel_private.hr_file_access_events(file_id,actor_id) values(f.id,auth.uid());
  return jsonb_build_object('id',f.id,'size',f.size_bytes,'sha256',f.expected_sha);
 end $$;
 revoke all on function hotel_private.hr_file_reserve(uuid,uuid,uuid,uuid,int,text) from public,anon,authenticated;
@@ -151,4 +155,8 @@ grant execute on function hotel_private.hr_file_upload(uuid,uuid,uuid) to authen
 create function public.hotel_hr_file_upload(c uuid,p uuid,item uuid) returns jsonb language sql security invoker set search_path='' as $$ select hotel_private.hr_file_upload(c,p,item) $$;
 revoke all on function public.hotel_hr_file_upload(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.hotel_hr_file_upload(uuid,uuid,uuid) to authenticated;
+grant execute on function hotel_private.hr_file_scanner() to authenticated;
+create function public.hotel_hr_file_scanner_ready() returns boolean language sql security invoker set search_path='' as $$ select hotel_private.hr_file_scanner() $$;
+revoke all on function public.hotel_hr_file_scanner_ready() from public,anon,authenticated;
+grant execute on function public.hotel_hr_file_scanner_ready() to authenticated;
 commit;

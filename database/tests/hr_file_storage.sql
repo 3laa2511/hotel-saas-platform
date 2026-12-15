@@ -102,6 +102,39 @@ select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":f
 do $$ begin
  if exists(select 1 from storage.objects where bucket_id='hotel-hr-private-v1') then raise exception 'unshare ignored';end if;
 end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000501',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000501"}',true);
+do $$ declare c uuid:='10000000-0000-0000-0000-000000000501';p uuid:='20000000-0000-0000-0000-000000000501';w uuid:='00000000-0000-0000-0000-000000000506';d uuid;f uuid;begin
+ d:=public.hotel_hr_document_create(c,p,w,gen_random_uuid(),'Second document','other',current_date,null);
+ f:=public.hotel_hr_file_reserve(c,p,d,gen_random_uuid(),8,repeat('b',64));
+ if public.hotel_hr_file_upload(c,p,f)->>'sha256'<>repeat('b',64) then raise exception 'upload grant missing';end if;
+ begin perform public.hotel_hr_file_upload('10000000-0000-0000-0000-000000000502','20000000-0000-0000-0000-000000000502',f);raise exception 'foreign upload scope accepted';exception when insufficient_privilege then null;end;
+ if public.hotel_hr_file_scanner_ready() then raise exception 'staff scanner ready';end if;
+ perform set_config('hotel_test.file2',f::text,true);
+ perform set_config('hotel_test.storage_operation','object.upload',true);
+ insert into storage.objects(bucket_id,name,metadata) values('hotel-hr-private-v1',f::text||'.pdf','{"size":8}');
+ perform public.hotel_hr_file_queue(c,p,f);
+ begin perform public.hotel_hr_file_finish(f,gen_random_uuid(),'clean',repeat('b',64),8,'forged');raise exception 'staff scan finish accepted';exception when insufficient_privilege then null;end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000508',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000508"}',true);
+do $$ declare q jsonb;f uuid:=current_setting('hotel_test.file2')::uuid;begin
+ if not public.hotel_hr_file_scanner_ready() then raise exception 'scanner readiness failed';end if;
+ q:=public.hotel_hr_file_claim();
+ if (q->>'id')::uuid<>f then raise exception 'wrong scan claim';end if;
+ perform public.hotel_hr_file_finish(f,(q->>'claimId')::uuid,'clean',repeat('c',64),8,'fixture engine');
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000501',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000501"}',true);
+do $$ declare c uuid:='10000000-0000-0000-0000-000000000501';p uuid:='20000000-0000-0000-0000-000000000501';f uuid:=current_setting('hotel_test.file2')::uuid;begin
+ perform set_config('hotel_test.storage_operation','object.get_authenticated',true);
+ if exists(select 1 from storage.objects where name=f::text||'.pdf') then raise exception 'digest mismatch released';end if;
+ if not exists(select 1 from jsonb_array_elements(public.hotel_hr_file_register(c,p,false)->'items') x where x->>'id'=f::text and x->>'status'='rejected') then raise exception 'mismatch not recorded';end if;
+end $$;
+reset role;
+do $$ begin
+ if not exists(select 1 from hotel_private.hr_file_access_events where file_id=current_setting('hotel_test.file')::uuid and actor_id='00000000-0000-0000-0000-000000000501') then raise exception 'download authorization audit missing';end if;
+end $$;
 reset role;
 set local role anon;
 do $$ begin

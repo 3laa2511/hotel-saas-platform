@@ -22,3 +22,6 @@ Status: **Development baseline substantially implemented; final acceptance remai
 
 ## Progress metric
 The existing 13 equal-weight representative workstream checklist remains 9/13 (69.2%) until HR is independently accepted. Counting HR would be 10/13 (76.9%). Neither figure is effort-weighted, full product coverage, nor production readiness. The B0–B10 delivery plan and original source catalogue remain authoritative; do not label a workstream complete just because a basic path exists.
+
+## Closure update
+073 resolves stale swap blockers and the 30-day correction candidate UX; DB 49423826423 and web 49423826414 passed. 074 adds the private PDF attachment boundary, operation-aware RLS, bounded web transfers, and an opt-in scanner worker; initial metadata RLS CI 49424403855 passed. Updated database and web runs require verification. See [private file staging acceptance](hr-file-staging-acceptance.md). Connected Supabase inventory did not contain a dedicated hotel project; no hosted migration, file upload, scanner credentials, email or push configuration was attempted. HR acceptance remains conditional on dedicated staging evidence and the full scope decisions above.
