@@ -359,3 +359,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/075_workforce_time_off_withdrawal.sql
       - name: Verify ownership, replay and withdrawal versus approval
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_time_off_withdrawal.sql
+
+      - name: Apply candidate withdrawal privacy guard
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/076_hr_candidate_withdrawal.sql
+      - name: Verify withdrawal stops recruitment and masks contact
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/hr_candidate_withdrawal.sql

@@ -248,3 +248,5 @@ describe("pending time off withdrawal",()=>{
   for(const x of [{...off,withdrawn_at:null},{...off,decided_by:id(9)},{...off,worker_id:id(9)}])expect((await handleWorkforceRequest(req(query),config,provider(Response.json(payload(x))))).status).toBe(503);
  });
 });
+
+describe("candidate withdrawal",()=>{it("pins the withdrawal to the selected property and candidate",async()=>{const q={...scope,action:"candidateWithdraw",itemId:id(6),requestId:id(4),reason:"Verified withdrawal"};const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_hr_candidate_withdraw",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Verified withdrawal"})}));expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);});});
