@@ -250,3 +250,19 @@ describe("pending time off withdrawal",()=>{
 });
 
 describe("candidate withdrawal",()=>{it("pins the withdrawal to the selected property and candidate",async()=>{const q={...scope,action:"candidateWithdraw",itemId:id(6),requestId:id(4),reason:"Verified withdrawal"};const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_hr_candidate_withdraw",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"Verified withdrawal"})}));expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);});});
+
+describe("workforce template retirement",()=>{
+ const q={...scope,action:"templateArchive",itemId:id(6),requestId:id(4),reason:"New schedule"};
+ it("routes archive and checks returned identity",async()=>{
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_archive_workforce_template",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(6),req:id(4),why:"New schedule"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({}, {status:403})))).status).toBe(403);
+ });
+ it("requires complete archival evidence",async()=>{
+  const q={...scope,action:"templateList"},row={id:id(6),name:"Night",start_minute:1320,duration_minutes:480,created_by:id(5),created_at:shift.starts_at,archived_by:id(5),archived_at:shift.ends_at,archive_reason:"Old schedule"};
+  const result=(r:object)=>Response.json({count:1,items:[r]});
+  expect((await handleWorkforceRequest(req(q),config,provider(result(row)))).status).toBe(200);
+  for(const r of [{...row,archive_reason:null},{...row,archived_at:null},{...row,archived_by:null}])expect((await handleWorkforceRequest(req(q),config,provider(result(r)))).status).toBe(503);
+ });
+});
