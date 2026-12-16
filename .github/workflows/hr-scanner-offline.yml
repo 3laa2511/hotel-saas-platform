@@ -5,11 +5,15 @@ on:
     paths:
       - 'apps/web/scripts/hr-file-scan*.mjs'
       - 'apps/web/src/server/hr-scan-policy.ts'
+      - 'ops/hr-scanner/**'
+      - 'apps/web/scripts/hr-staging-acceptance.sh'
       - '.github/workflows/hr-scanner-offline.yml'
   pull_request:
     paths:
       - 'apps/web/scripts/hr-file-scan*.mjs'
       - 'apps/web/src/server/hr-scan-policy.ts'
+      - 'ops/hr-scanner/**'
+      - 'apps/web/scripts/hr-staging-acceptance.sh'
       - '.github/workflows/hr-scanner-offline.yml'
 permissions:
   contents: read
@@ -27,3 +31,15 @@ jobs:
       - name: Scan synthetic files without hosted credentials
         working-directory: apps/web
         run: bun scripts/hr-file-scan-integration.mjs
+      - name: Verify staging acceptance launcher syntax and scanner fail-closed configuration
+        working-directory: apps/web
+        run: |
+          bash -n scripts/hr-staging-acceptance.sh
+          if HOTEL_HR_FILE_SCANNER_ENABLED=false bun scripts/hr-file-scanner.mjs --scan; then
+            echo "Disabled scanner unexpectedly ran" >&2
+            exit 1
+          fi
+          if HOTEL_HR_FILE_SCANNER_ENABLED=true HOTEL_HR_FILE_SCANNER_PROJECT_REF=dwjxcwanpayhqepuxjtw HOTEL_HR_FILE_SCANNER_REQUIRED_PROJECT_REF=otherproject123 HOTEL_HR_FILE_SCANNER_PUBLISHABLE_KEY=sb_publishable_synthetic HOTEL_HR_FILE_SCANNER_EMAIL=scanner@example.test HOTEL_HR_FILE_SCANNER_PASSWORD=synthetic bun scripts/hr-file-scanner.mjs --scan; then
+            echo "Wrong-project scanner unexpectedly ran" >&2
+            exit 1
+          fi

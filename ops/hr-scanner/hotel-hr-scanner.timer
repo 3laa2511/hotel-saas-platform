@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the isolated hotel HR scanner periodically
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=15s
+Unit=hotel-hr-scanner.service
+
+[Install]
+WantedBy=timers.target

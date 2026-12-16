@@ -1,0 +1,36 @@
+[Unit]
+Description=Hotel HR private PDF scanner (dedicated staging)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/hotel-hr-scanner/staging.env
+
+[Service]
+Type=oneshot
+User=hotel-hr-scanner
+Group=hotel-hr-scanner
+WorkingDirectory=/opt/hotel-hr-scanner/apps/web
+EnvironmentFile=/etc/hotel-hr-scanner/staging.env
+ExecStart=/usr/local/bin/bun scripts/hr-file-scanner.mjs --scan
+TimeoutStartSec=10min
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=2G
+CPUQuota=100%
+TasksMax=64
+LimitFSIZE=64M
+LimitNOFILE=256

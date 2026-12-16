@@ -22,6 +22,8 @@ async function main(){
  if(mode==="--scan"&&process.env.HOTEL_HR_FILE_SCANNER_ENABLED!=="true")throw Error("disabled");
  const ref=process.env.HOTEL_HR_FILE_SCANNER_PROJECT_REF??"",key=process.env.HOTEL_HR_FILE_SCANNER_PUBLISHABLE_KEY??"",email=process.env.HOTEL_HR_FILE_SCANNER_EMAIL??"",password=process.env.HOTEL_HR_FILE_SCANNER_PASSWORD??"";
  if(!/^[a-z0-9]{10,64}$/.test(ref)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)||!email||!password)throw Error("configuration");
+ const requiredRef=process.env.HOTEL_HR_FILE_SCANNER_REQUIRED_PROJECT_REF;
+ if(requiredRef!==undefined&&requiredRef!==ref)throw Error("project_mismatch");
  const root="https://"+ref+".supabase.co";
  const tmp=await mkdtemp(join(tmpdir(),"hotel-hr-scan-"));let token="";
  try{
@@ -39,6 +41,8 @@ async function main(){
   if(mode==="--check"){process.stdout.write("Scanner identity and signature freshness verified; no files claimed.\n");return;}
   const counts={clean:0,rejected:0,failed:0};
   for(let i=0;i<3;i++){
+   const fresh=currentClamVersion((await run("/usr/bin/clamscan",["--version"],tmp,10000)).stdout,Date.now());
+   if(fresh!==version)throw Error("signature_database_changed_or_stale");
    const job=await rpc("hotel_hr_file_claim",{});if(job===null)break;
    if(!uuid.test(job?.id??"")||!uuid.test(job?.claimId??"")||!hash.test(job?.sha256??"")||!Number.isInteger(job?.size)||job.size<5||job.size>4194304)throw Error("invalid_claim");
    let verdict="failed",digest=null,bytesCount=0;const dir=await mkdtemp(join(tmp,"job-"));

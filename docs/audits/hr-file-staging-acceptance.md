@@ -25,3 +25,6 @@ The HR scanner offline workflow exercises the same production scan execution usi
 
 ## Hosted readiness checkpoint — 17 December 2026
 Run [hosted file preflight](../../database/audits/hosted_hr_file_preflight.sql) against dedicated hotel staging only. Observed one valid private 4 MiB PDF bucket, 5 restrictive object guards, 3 restrictive bucket guards, 2 scoped permissive object policies, 3 protected private file tables and zero anonymous executable file RPCs. No enabled or eligible scanner account, no objects, no file records. Configuration preflight passed; hosted transfer and engine acceptance remains blocked by absent scanner infrastructure. Keep storage feature flag off. Do not interpret counts as proof of actual Storage operation denial.
+
+## Runtime packaging checkpoint
+See [dedicated worker package](../../ops/hr-scanner/README.md). Includes a disabled-by-default environment template, project pin, bounded systemd service and timer, and supervised setup/stop instructions. No worker host, credentials or scanner allowlist entry has been provisioned. Added signature freshness recheck before each claim and a local loopback signed-session acceptance launcher. The hosted scanner remains OFF; the package does not replace actual sandbox/egress and signed-session validation.
