@@ -4,6 +4,9 @@ import { z } from "zod";
 // Server-only boundary. No service-role key, browser-selected role, or identity cache.
 type Config = { url: string; publishableKey: string };
 type Fetcher = typeof fetch;
+// A cold staging Auth request can exceed five seconds. Bound each call and
+// keep token exchanges and writes single-attempt, even on an ambiguous timeout.
+const providerTimeoutMs = 15_000;
 const uuid = z.string().uuid();
 const userSchema = z.object({ id: uuid, is_anonymous: z.literal(false) });
 const generalRoles = {
@@ -46,7 +49,7 @@ async function providerRequest(config: Config, token: string, path: string, fetc
       method: body ? "POST" : "GET",
       headers: { apikey: config.publishableKey, Authorization: "Bearer " + token, Accept: "application/json", ...(body ? {"Content-Type":"application/json"} : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(providerTimeoutMs),
     });
   } catch { throw new BoundaryError(503,"identity_unavailable"); }
   if (domain && result.status === 403) throw new BoundaryError(403,"scope_forbidden");
@@ -111,7 +114,7 @@ export async function handleLogoutRequest(request: Request, config: Config = con
     const result = await fetcher(origin + "/auth/v1/logout?scope=local", {
       method:"POST",
       headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},
-      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000),
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs),
     });
     if (result.status === 401 || result.status === 403) throw new BoundaryError(401,"authentication_required");
     if (result.status !== 204 && result.status !== 200) throw new BoundaryError(503,"identity_unavailable");
@@ -182,7 +185,7 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     // Do not retry an ambiguous refresh request automatically.
     const response=await fetcher(origin+"/auth/v1/token?grant_type="+grant,{
       method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},
-      body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000),
+      body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs),
     });
     if([400,401,403,422].includes(response.status))throw new BoundaryError(401,"authentication_required");
     if(response.status===429)throw new BoundaryError(429,"try_again_later");
@@ -211,7 +214,7 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
   const input=z.strictObject({email:z.string().trim().email().max(254),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72),invitationId:uuid,code:z.string().regex(/^[0-9a-f]{64}$/),captchaToken:z.string().min(1).max(4096).optional()}).safeParse(await boundedJson(request));
   if(!input.success)throw new BoundaryError(400,"invalid_request");
   const d=input.data,origin=validConfig(config),email=d.email.toLowerCase();
-  const call=(path:string,body:object)=>fetcher(origin+path,{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  const call=(path:string,body:object)=>fetcher(origin+path,{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
   const proof=await call("/rest/v1/rpc/hotel_staff_signup_allowed",{inv:d.invitationId,secret:d.code,email});
   if(proof.status===429)throw new BoundaryError(429,"try_again_later");
   if(!proof.ok)throw new BoundaryError(503,"identity_unavailable");

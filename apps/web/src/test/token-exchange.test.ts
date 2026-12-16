@@ -63,6 +63,19 @@ describe("guarded token exchange",()=>{
   const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(false));
   expect((await handleTokenExchange(req(login),"password",config,revoked,true)).status).toBe(401);
  });
+ it("bounds slow provider calls and fails closed on an ambiguous Auth timeout",async()=>{
+  const timeout=vi.spyOn(AbortSignal,"timeout");
+  try{
+   const f=vi.fn<typeof fetch>().mockRejectedValueOnce(new DOMException("timed out","TimeoutError"));
+   const r=await handleTokenExchange(req(login),"password",config,f,true);
+   expect(timeout).toHaveBeenCalledWith(15_000);
+   expect(f.mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value);
+   expect(f).toHaveBeenCalledTimes(1);
+   expect(r.status).toBe(503);
+   expect(r.headers.get("cache-control")).toContain("no-store");
+   expect(await r.json()).toEqual({error:"identity_unavailable"});
+  } finally {timeout.mockRestore()}
+ });
  it("does not retry uncertain refresh exchanges or expose provider exceptions",async()=>{
   const f=vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("private provider failure"));
   const r=await handleTokenExchange(req({refreshToken:"old_token"}),"refresh_token",config,f,true);
