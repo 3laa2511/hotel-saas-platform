@@ -386,3 +386,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/staff_signup_boundary.sql
       - name: Replay valid, invalid and revoked invitation proofs after the upgrade
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/staff_signup_proof.sql
+
+      - name: Apply scoped job title and promotion history
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/081_workforce_job_titles.sql
+      - name: Verify immutable personnel history and no role escalation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_job_titles.sql

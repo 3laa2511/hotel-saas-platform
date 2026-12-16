@@ -292,3 +292,21 @@ describe("ordinary department transfer",()=>{
   expect((await handleWorkforceRequest(req({...q,targetRole:"housekeepingManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
  });
 });
+
+describe("job title history",()=>{
+ it("routes scoped title recording and rejects a wrong worker result",async()=>{
+  const q={...scope,action:"jobTitleRecord",workerId:id(6),requestId:id(4),expectedVersion:1,title:"Supervisor",kind:"promotion",reason:"Approved title"};
+  const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_record_workforce_job_title",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(6),req:id(4),expected:1,new_title:"Supervisor",k:"promotion",why:"Approved title"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+ });
+ it("requires the actual signed-in employee for self profile and rejects leaked reasons",async()=>{
+  const q={...scope,action:"jobProfile",workerId:null,selfOnly:true};
+  const row={version:1,title:"Receptionist",kind:"initial",occurred_at:"2026-12-01T00:00:00Z",reason:null,actor_id:null};
+  const result={workerId:id(5),managerView:false,version:1,canEdit:false,items:[row]};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(result)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,workerId:id(6)})))).status).toBe(503);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...row,reason:"Private"}]})))).status).toBe(503);
+  expect((await handleWorkforceRequest(req({...q,workerId:id(6)}),config,vi.fn<typeof fetch>())).status).toBe(400);
+ });
+});
