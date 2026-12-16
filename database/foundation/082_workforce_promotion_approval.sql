@@ -27,7 +27,7 @@ create table hotel_private.workforce_promotion_requests(
  decision_id uuid,decided_by uuid,decision_reason text,decided_at timestamptz,
  unique(company_id,property_id,request_id),unique(company_id,property_id,decision_id),
  foreign key(company_id,property_id) references public.hotel_properties(company_id,id),
- foreign key(company_id,worker_id,expected_version) references hotel_private.workforce_job_title_events(company_id,property_id,worker_id,version),
+ foreign key(company_id,property_id,worker_id,expected_version) references hotel_private.workforce_job_title_events(company_id,property_id,worker_id,version),
  check(proposed_by<>worker_id),check(decided_by is null or (decided_by<>worker_id and decided_by<>proposed_by)),
  check(decision_reason is null or length(btrim(decision_reason)) between 1 and 500),
  check((status='pending' and decision_id is null and decided_by is null and decision_reason is null and decided_at is null) or (status<>'pending' and decision_id is not null and decided_by is not null and decision_reason is not null and decided_at is not null))
