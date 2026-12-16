@@ -323,3 +323,19 @@ describe("independent personnel promotion",()=>{
   expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(6))))).status).toBe(503);
  });
 });
+
+describe("same-company property transfer",()=>{
+ it("pins source and destination scope and fails closed on a wrong returned worker",async()=>{
+  const q={...scope,action:"propertyTransfer",workerId:id(5),sourceDepartmentId:id(7),sourceRole:"frontDesk",expectedStart:"2026-12-01T00:00:00Z",targetPropertyId:id(10),targetDepartmentId:id(8),targetRole:"housekeeping",requestId:id(4),reason:"Coverage"};
+  const f=provider(Response.json(id(5)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_transfer_workforce_property",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(5),src:id(7),sr:"frontDesk",expected_start:q.expectedStart,dst_property:id(10),dst:id(8),dr:"housekeeping",req:id(4),why:"Coverage"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req({...q,targetPropertyId:scope.propertyId}),config,vi.fn<typeof fetch>())).status).toBe(400);
+  expect((await handleWorkforceRequest(req({...q,targetRole:"propertyManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
+ });
+ it("rejects current-property destinations from the catalog",async()=>{
+  const q={...scope,action:"propertyTransferCatalog"},result={destinations:[{property_id:id(10),property_name:"Sibling",department_id:id(8),department_name:"Housekeeping",role:"housekeeping"}],history:[]};
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(result)))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,destinations:[{...result.destinations[0],property_id:scope.propertyId}]})))).status).toBe(503);
+ });
+});
