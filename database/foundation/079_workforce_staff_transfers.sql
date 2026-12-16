@@ -3,12 +3,14 @@ begin;
 create table hotel_private.workforce_staff_transfers(
  company_id uuid not null,property_id uuid not null,request_id uuid not null,worker_id uuid not null,actor_id uuid not null,
  source_department uuid not null,source_role text not null,source_started_at timestamptz not null,
- target_department uuid not null,target_role text not null,reason text not null check(length(btrim(reason)) between 1 and 500),
+ target_department uuid not null,target_role text not null,access_ends_at timestamptz,reason text not null check(length(btrim(reason)) between 1 and 500),
  occurred_at timestamptz not null default clock_timestamp(),primary key(company_id,property_id,request_id),
  foreign key(company_id,property_id,source_department,worker_id,source_role) references public.hotel_department_grants(company_id,property_id,department_id,user_id,role),
  foreign key(company_id,property_id,target_department,worker_id,target_role) references public.hotel_department_grants(company_id,property_id,department_id,user_id,role),
  check(worker_id<>actor_id),check(source_department<>target_department)
 );
+create index workforce_transfer_history on hotel_private.workforce_staff_transfers
+ (company_id,property_id,occurred_at desc,request_id);
 alter table hotel_private.workforce_staff_transfers enable row level security;
 revoke all on hotel_private.workforce_staff_transfers from public,anon,authenticated;
 create function hotel_private.transfer_workforce_staff(c uuid,p uuid,w uuid,src uuid,sr text,expected_start timestamptz,dst uuid,dr text,req uuid,why text) returns uuid language plpgsql security definer set search_path='' as $$
@@ -37,14 +39,17 @@ begin
  perform hotel_private.revoke_workforce_department_grant(c,p,src,w,sr,gen_random_uuid(),clean);
  stamp:=clock_timestamp();
  if old_grant.ends_at is not null and old_grant.ends_at<=stamp then raise exception 'transfer_requires_review' using errcode='22023';end if;
- insert into public.hotel_department_grants as g(company_id,property_id,department_id,user_id,role,starts_at,ends_at) values(c,p,dst,w,dr,stamp,old_grant.ends_at)
+ -- Grants are evaluated at transaction time throughout the role, RLS and workforce
+ -- resolvers. Keep wall time for the expiry guard and audit events only.
+ insert into public.hotel_department_grants as g(company_id,property_id,department_id,user_id,role,starts_at,ends_at)
+ values(c,p,dst,w,dr,transaction_timestamp(),old_grant.ends_at)
  on conflict(company_id,property_id,department_id,user_id,role) do update set revoked_at=null,starts_at=excluded.starts_at,ends_at=excluded.ends_at where g.revoked_at is not null;
  get diagnostics affected=row_count;
  if affected<>1 then raise exception 'transfer_requires_review' using errcode='22023';end if;
  -- Retire already-issued destination invitations; source invites are retired by revocation.
  with cancelled as (update hotel_private.employee_invitations i set revoked_at=stamp where i.company_id=c and i.property_id=p and i.department_id=dst and i.assigned_role=dr and i.accepted_at is null and i.revoked_at is null and i.recipient_email=(select lower(btrim(u.email)) from auth.users u where u.id=w) returning i.id)
  insert into hotel_private.security_events(company_id,property_id,actor_id,invitation_id,event_type) select c,p,auth.uid(),x.id,'invitation_revoked' from cancelled x;
- insert into hotel_private.workforce_staff_transfers(company_id,property_id,request_id,worker_id,actor_id,source_department,source_role,source_started_at,target_department,target_role,reason,occurred_at) values(c,p,req,w,auth.uid(),src,sr,expected_start,dst,dr,clean,stamp);
+ insert into hotel_private.workforce_staff_transfers(company_id,property_id,request_id,worker_id,actor_id,source_department,source_role,source_started_at,target_department,target_role,access_ends_at,reason,occurred_at) values(c,p,req,w,auth.uid(),src,sr,expected_start,dst,dr,old_grant.ends_at,clean,stamp);
  return w;
 end $$;
 revoke all on function hotel_private.transfer_workforce_staff(uuid,uuid,uuid,uuid,text,timestamptz,uuid,text,uuid,text) from public,anon,authenticated;
@@ -63,10 +68,16 @@ begin
  select i.id,i.department_id,i.recipient_email,i.assigned_role,i.issued_at,i.expires_at,case when i.accepted_at is not null then 'accepted' when i.revoked_at is not null then 'revoked' when i.expires_at<=now() then 'expired' else 'pending' end as status
  from hotel_private.employee_invitations i where i.company_id=c and i.property_id=p order by i.issued_at desc,i.id limit 100) x;
  select coalesce(jsonb_agg(to_jsonb(x) order by x.user_id,x.department_id,x.role),'[]') into grants from (
- select g.user_id,g.department_id,g.role,l.display_name,g.revoked_at,g.starts_at from public.hotel_department_grants g left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=g.user_id
+ select g.user_id,g.department_id,g.role,l.display_name,g.revoked_at,g.starts_at,g.ends_at from public.hotel_department_grants g left join hotel_private.operational_staff_labels l on l.company_id=c and l.property_id=p and l.user_id=g.user_id
  where g.company_id=c and g.property_id=p and g.role in ('frontDesk','housekeeping','foodBeverageStaff','guestRelations') and g.user_id<>auth.uid()
- and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()) order by g.user_id,g.department_id,g.role limit 200) x;
- select coalesce(jsonb_agg(to_jsonb(t) order by t.occurred_at desc,t.request_id),'[]') into transfers from (select x.request_id,x.worker_id,x.source_department,x.source_role,x.target_department,x.target_role,x.actor_id,x.reason,x.occurred_at from hotel_private.workforce_staff_transfers x where x.company_id=c and x.property_id=p order by x.occurred_at desc,x.request_id limit 100) t;
- return jsonb_build_object('departments',departments,'invites',invites,'grants',grants,'transfers',transfers);
+ and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()) order by (g.revoked_at is not null),g.user_id,g.department_id,g.role limit 200) x;
+ select coalesce(jsonb_agg(to_jsonb(t) order by t.occurred_at desc,t.request_id),'[]') into transfers from (select x.request_id,x.worker_id,x.source_department,x.source_role,x.target_department,x.target_role,x.actor_id,x.reason,x.occurred_at,x.access_ends_at,
+ wl.display_name as worker_name,al.display_name as actor_name
+ from hotel_private.workforce_staff_transfers x
+ left join hotel_private.operational_staff_labels wl on wl.company_id=x.company_id and wl.property_id=x.property_id and wl.user_id=x.worker_id
+ left join hotel_private.operational_staff_labels al on al.company_id=x.company_id and al.property_id=x.property_id and al.user_id=x.actor_id
+ where x.company_id=c and x.property_id=p order by x.occurred_at desc,x.request_id limit 100) t;
+ return jsonb_build_object('departments',departments,'invites',invites,'grants',grants,'transfers',transfers,
+ 'timeZone',(select pr.time_zone from public.hotel_properties pr where pr.company_id=c and pr.id=p));
 end $$;
 commit;
