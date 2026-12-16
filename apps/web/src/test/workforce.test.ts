@@ -339,3 +339,15 @@ describe("same-company property transfer",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,destinations:[{...result.destinations[0],property_id:scope.propertyId}]})))).status).toBe(503);
  });
 });
+
+describe("independent supervisor access",()=>{
+ it("routes fixed ordinary role and decision; rejects unrestricted role and wrong results",async()=>{
+  const q={...scope,action:"supervisorSubmit",workerId:id(6),departmentId:id(7),ordinaryRole:"frontDesk",operation:"grant",expectedStart:"2026-12-01T00:00:00Z",requestId:id(4),reason:"Coverage"};
+  const f=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_submit_workforce_supervisor",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(6),d:id(7),r:"frontDesk",op:"grant",expected_start:q.expectedStart,req:id(4),why:"Coverage"})}));
+  expect((await handleWorkforceRequest(req({...q,ordinaryRole:"propertyManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
+  const d={...scope,action:"supervisorDecide",itemId:id(8),requestId:id(9),decision:"approved",reason:"Independent review"};
+  expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(8))))).status).toBe(200);
+  expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(6))))).status).toBe(503);
+ });
+});

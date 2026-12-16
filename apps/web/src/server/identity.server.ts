@@ -1,5 +1,6 @@
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
 import { z } from "zod";
+import {supervisorCatalog,supervisorOrdinary,supervisorOperation} from "@/lib/supervisor-access";
 import {propertyTransferCatalog} from "@/lib/property-transfer";
 
 // Server-only boundary. No service-role key, browser-selected role, or identity cache.
@@ -1470,6 +1471,9 @@ const workforceAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("interviewDecide"),itemId:uuid,requestId:uuid,decision:z.enum(["completed","cancelled"]),reason:z.string().trim().min(1).max(1000),recommendation:z.enum(["proceed","hold","reject"]).nullable()}),
  z.strictObject({action:z.literal("inviteAccept"),invitationId:uuid,code:z.string().regex(/^[0-9a-f]{64}$/)}),
  z.strictObject({...offerScope,action:z.literal("accessCatalog")}),
+ z.strictObject({...offerScope,action:z.literal("supervisorCatalog")}),
+ z.strictObject({...offerScope,action:z.literal("supervisorSubmit"),workerId:uuid,departmentId:uuid,ordinaryRole:supervisorOrdinary,operation:supervisorOperation,expectedStart:workforceInstant,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("supervisorDecide"),itemId:uuid,requestId:uuid,decision:z.enum(["approved","rejected"]),reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("propertyTransferCatalog")}),
  z.strictObject({...offerScope,action:z.literal("propertyTransfer"),workerId:uuid,sourceDepartmentId:uuid,sourceRole:ordinaryStaffRole,expectedStart:workforceInstant,targetPropertyId:uuid,targetDepartmentId:uuid,targetRole:ordinaryStaffRole,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("staffTransfer"),workerId:uuid,sourceDepartmentId:uuid,sourceRole:ordinaryStaffRole,expectedStart:workforceInstant,targetDepartmentId:uuid,targetRole:ordinaryStaffRole,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
@@ -1560,6 +1564,19 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   const scope={c:d.companyId,p:d.propertyId};
   if(d.action==="inviteIssue"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_issue_staff_invite",fetcher,{company_id:d.companyId,property_id:d.propertyId,department_id:d.departmentId,assigned_role:d.role,recipient_email:d.email},true);const x=issuedInvite.safeParse(raw);if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="inviteRevoke"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_revoke_scoped_workforce_invite",fetcher,{...scope,inv:d.invitationId},true);if(raw===false)throw new BoundaryError(409,"booking_action_unavailable");if(raw!==true)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({ok:true});}
+  if(d.action==="supervisorCatalog"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_supervisor_catalog",fetcher,scope,true),x=supervisorCatalog.safeParse(raw);
+   if(!x.success||x.data.choices.some(e=>e.worker_id===user.data.id)||x.data.items.some(e=>e.proposed_by===e.worker_id||(e.can_review&&(e.status!=="pending"||e.worker_id===user.data.id||e.proposed_by===user.data.id))||(e.status==="pending"?(e.decided_by!==null||e.decision_reason!==null||e.decided_at!==null):(e.decided_by===null||e.decided_by===e.worker_id||e.decided_by===e.proposed_by||e.decision_reason===null||e.decided_at===null))))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(x.data);
+  }
+  if(d.action==="supervisorSubmit"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_submit_workforce_supervisor",fetcher,{...scope,w:d.workerId,d:d.departmentId,r:d.ordinaryRole,op:d.operation,expected_start:d.expectedStart,req:d.requestId,why:d.reason},true),x=uuid.safeParse(raw);
+   if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({id:x.data});
+  }
+  if(d.action==="supervisorDecide"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_decide_workforce_supervisor",fetcher,{...scope,item:d.itemId,req:d.requestId,decision:d.decision,why:d.reason},true);
+   if(raw!==d.itemId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({id:raw});
+  }
   if(d.action==="propertyTransferCatalog"){
    const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_property_transfer_catalog",fetcher,scope,true),x=propertyTransferCatalog.safeParse(raw);
    if(!x.success||x.data.destinations.some(e=>e.property_id===d.propertyId)||x.data.history.some(e=>e.source_property!==d.propertyId&&e.target_property!==d.propertyId))throw new BoundaryError(503,"identity_unavailable");

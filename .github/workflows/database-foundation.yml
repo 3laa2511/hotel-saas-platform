@@ -401,3 +401,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/083_workforce_property_transfers.sql
       - name: Verify dual property authority, pending work, atomic access and expiry
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_property_transfers.sql
+
+      - name: Apply independent department supervisor access approval
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/084_workforce_supervisor_access.sql
+      - name: Verify scoped HR approval, effective grants and revocation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_supervisor_access.sql
