@@ -374,3 +374,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/078_workforce_correction_withdrawal.sql
       - name: Verify correction withdrawal and immutable raw attendance
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_correction_withdrawal.sql
+
+      - name: Apply scoped ordinary staff transfers
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/079_workforce_staff_transfers.sql
+      - name: Verify atomic transfer, active work guards and role expiry
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_staff_transfers.sql

@@ -34,3 +34,5 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 Run database/audits/hosted_hr_preflight.sql only against the dedicated hotel staging database with an authorized owner connection. It is read-only and returns aggregate counts and bucket metadata, not employee information. Review any increase in privileges or public definers; counts are not an authorization test. Re-run on each release. Do not use real employee documents or secrets in test artifacts.
 
 For the next gate, define the inventory and procurement acceptance matrix only after gate 1 closes; retain all existing work but do not label previews as live. Each gate must link to test evidence and an explicit closure decision. No deployment protection changes or production migration implied.
+
+HR-07 update: same-property ordinary role transfer implemented in migration 079; pending isolated CI and hosted acceptance. Job titles, elevated promotions and cross-property employment placement remain outside this slice.

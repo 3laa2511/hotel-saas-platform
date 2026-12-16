@@ -282,3 +282,13 @@ describe("attendance correction withdrawal",()=>{
   for(const row of [{...x,withdrawn_at:null},{...x,decided_by:id(9)},{...x,worker_id:id(9)}])expect((await handleWorkforceRequest(req(q),config,provider(payload(row)))).status).toBe(503);
  });
 });
+
+describe("ordinary department transfer",()=>{
+ it("pins both departments and original grant timestamp; rejects elevated roles and wrong result",async()=>{
+  const q={...scope,action:"staffTransfer",workerId:id(5),sourceDepartmentId:id(7),sourceRole:"frontDesk",expectedStart:"2026-12-01T00:00:00Z",targetDepartmentId:id(8),targetRole:"housekeeping",requestId:id(4),reason:"Coverage"};
+  const f=provider(Response.json(id(5)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_transfer_workforce_staff",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(5),src:id(7),sr:"frontDesk",expected_start:q.expectedStart,dst:id(8),dr:"housekeeping",req:id(4),why:"Coverage"})}));
+  expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
+  expect((await handleWorkforceRequest(req({...q,targetRole:"housekeepingManager"}),config,vi.fn<typeof fetch>())).status).toBe(400);
+ });
+});
