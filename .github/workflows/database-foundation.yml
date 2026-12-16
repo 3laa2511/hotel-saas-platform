@@ -379,3 +379,10 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/079_workforce_staff_transfers.sql
       - name: Verify atomic transfer, active work guards and role expiry
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_staff_transfers.sql
+
+      - name: Restrict the public invitation check to invoker privileges
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/080_staff_signup_boundary.sql
+      - name: Verify the anonymous invitation boundary
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/staff_signup_boundary.sql
+      - name: Replay valid, invalid and revoked invitation proofs after the upgrade
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/staff_signup_proof.sql
