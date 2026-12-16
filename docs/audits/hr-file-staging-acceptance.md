@@ -22,3 +22,6 @@ References: https://supabase.com/docs/guides/storage/security/access-control ; h
 
 ## Offline engine integration gate
 The HR scanner offline workflow exercises the same production scan execution using real installed ClamAV and qpdf and a deterministic harmless local signature. It covers a clean PDF, detected synthetic marker, active PDF action, malformed/encrypted/non-PDF input and unavailable engine. No hosted account, real documents or official signature feed is required for this test. Production uses the normal official database and freshness check; the synthetic test signature is not a production configuration. This gate does not replace the hosted object-transfer test.
+
+## Hosted readiness checkpoint — 17 December 2026
+Run [hosted file preflight](../../database/audits/hosted_hr_file_preflight.sql) against dedicated hotel staging only. Observed one valid private 4 MiB PDF bucket, 5 restrictive object guards, 3 restrictive bucket guards, 2 scoped permissive object policies, 3 protected private file tables and zero anonymous executable file RPCs. No enabled or eligible scanner account, no objects, no file records. Configuration preflight passed; hosted transfer and engine acceptance remains blocked by absent scanner infrastructure. Keep storage feature flag off. Do not interpret counts as proof of actual Storage operation denial.

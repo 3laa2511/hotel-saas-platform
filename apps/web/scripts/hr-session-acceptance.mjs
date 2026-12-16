@@ -100,10 +100,38 @@ async function testActor(f, role) {
     } else {
       await action({ ...local, action: "managerList" }, 403);
     }
+    // These read-only probes verify the actual hosted RPC boundaries after migrations 081–084.
+    // Manager-visible internal reasons must not be returned by the employee profile.
+    step = role + " HR job profile";
+    const myProfile = await action({ ...local, action: "jobProfile", workerId: null, selfOnly: true });
+    check(myProfile.workerId === actor.userId && !myProfile.managerView && !myProfile.canEdit);
+    check(myProfile.items.every((e) => e.reason === null && e.actor_id === null));
+    const employee = foreign ? f.otherworker : f.worker;
+    const outsider = foreign ? f.worker : f.otherworker;
+    const managed = await action({ ...local, action: "jobProfile", workerId: employee.userId, selfOnly: false }, manage ? 200 : 403);
+    if (manage) check(managed.workerId === employee.userId && managed.managerView === true);
+    await action({ ...local, action: "jobProfile", workerId: outsider.userId, selfOnly: false }, 403);
+    step = role + " HR management catalogs";
+    for (const name of ["staffList", "recruitmentList", "hrOfferList", "templateList", "propertyTransferCatalog", "supervisorCatalog"]) {
+      const result = await action({ ...local, action: name }, manage ? 200 : 403);
+      if (manage && name === "propertyTransferCatalog") check(result.destinations.length === 0 && result.history.length === 0);
+    }
+    await action({ ...local, action: "promotionList", workerId: employee.userId }, manage ? 200 : 403);
+    await action({ ...local, action: "promotionList", workerId: outsider.userId }, 403);
+    const scopedReads = ["timeOffList", "swapList", "correctionList", "notificationList", "hrDocumentList", "developmentList", "followupList"];
+    for (const name of scopedReads) {
+      step = role + " " + name;
+      await action({ ...local, action: name, selfOnly: true });
+      await action({ ...local, action: name, selfOnly: false }, manage ? 200 : 403);
+      await action({ ...other, action: name, selfOnly: true }, 403);
+      await action({ ...f.sibling, action: name, selfOnly: true }, 403);
+    }
     for (const target of [other, f.sibling]) {
       step = role + " forbidden property";
       await request("auth/session?" + new URLSearchParams(target), null, pair.accessToken, 403);
       await action({ ...target, action: manage ? "managerList" : "selfList" }, 403);
+      for (const name of ["propertyTransferCatalog", "supervisorCatalog"])
+        await action({ ...target, action: name }, 403);
     }
     step = role + " refresh";
     pair = session.parse(await request("auth/refresh", { refreshToken: pair.refreshToken }));
@@ -115,7 +143,7 @@ async function testActor(f, role) {
     for (const bearer of [first, pair.accessToken])
       await request("auth/session", null, bearer, 401);
     await action({ action: "scopes" }, 401);
-    console.log("PASS", role, "scopes, access, refresh, logout and revocation");
+    console.log("PASS", role, "scopes, HR read boundaries, refresh, logout and revocation");
   } finally {
     if (!loggedOut)
       await request("auth/logout", {}, pair.accessToken, 204).catch(() => {
