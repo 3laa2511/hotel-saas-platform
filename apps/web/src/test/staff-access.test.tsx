@@ -175,6 +175,68 @@ describe("manager access controls", () => {
     expect(screen.getByText(m.required)).toBeVisible();
     expect(api).toHaveBeenCalledTimes(1);
   });
+  it("distinguishes role revocation from departure and filters the revoked row", async () => {
+    const { api } = await open();
+    api
+      .mockResolvedValueOnce(Response.json({ id: worker.user_id }))
+      .mockResolvedValueOnce(
+        Response.json({ ...catalog, grants: [{ ...worker, revoked_at: start }] }),
+      );
+    click(m.revoke);
+    fill(m.reason, "End of cover");
+    fireEvent.click(screen.getByLabelText(m.confirmRevoke));
+    click(m.save);
+    await screen.findByText(m.saved);
+    expect(JSON.parse(String(api.mock.calls[1]?.[1]?.body))).toEqual({
+      ...scope,
+      action: "grantRevoke",
+      departmentId: worker.department_id,
+      role: worker.role,
+      workerId: worker.user_id,
+      reason: "End of cover",
+      requestId: expect.any(String),
+    });
+    expect(screen.getByText(m.noResults)).toBeVisible();
+    fill(m.filter, "revoked");
+    expect(screen.getByText("Employee A")).toBeVisible();
+    expect(screen.queryByRole("button", { name: m.depart })).toBeNull();
+  });
+
+  it("keeps the one-time code out of the list and clears it when the invitation is revoked", async () => {
+    const { api } = await open();
+    const invitation = {
+      id: id(11),
+      recipient_email: "worker@example.test",
+      assigned_role: "frontDesk",
+      department_id: id(6),
+      issued_at: start,
+      expires_at: end,
+      status: "pending",
+    };
+    const token = "3".repeat(64);
+    api
+      .mockResolvedValueOnce(Response.json({ invitationId: id(11), token, expiresAt: end }))
+      .mockResolvedValueOnce(Response.json({ ...catalog, invites: [invitation] }))
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+      .mockResolvedValueOnce(
+        Response.json({ ...catalog, invites: [{ ...invitation, status: "revoked" }] }),
+      );
+    click(/^Invitations/);
+    fill(m.department, invitation.department_id);
+    fill(m.email, invitation.recipient_email);
+    click(m.issue);
+    await screen.findByText(token);
+    expect(screen.getByRole("button", { name: m.issue })).toBeDisabled();
+    click(m.revokeInvite);
+    await waitFor(() => expect(screen.queryByText(token)).toBeNull());
+    expect(screen.queryByRole("button", { name: m.revokeInvite })).toBeNull();
+    expect(JSON.parse(String(api.mock.calls[3]?.[1]?.body))).toEqual({
+      ...scope,
+      action: "inviteRevoke",
+      invitationId: invitation.id,
+    });
+  });
+
   it("removes confidential data after authentication expires", async () => {
     const { api, onExpired } = await open();
     api.mockResolvedValueOnce(new Response(null, { status: 401 }));

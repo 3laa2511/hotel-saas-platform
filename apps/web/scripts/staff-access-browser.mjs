@@ -33,6 +33,34 @@ export async function checkStaffAccess(browser) {
   };
   page.on("pageerror", (error) => errors.push(error.message));
   try {
+    // APIRequestContext goes to the preview server before the UI fixtures are installed.
+    const root = "http://127.0.0.1:4173/api/";
+    for (const path of [
+      "auth/login",
+      "auth/refresh",
+      "auth/logout",
+      "reservation/workforce",
+      "reservation/workforce?file=download",
+      "auth/session",
+    ]) {
+      const session = path === "auth/session";
+      const response = await page.request.fetch(root + path, {
+        method: session ? "POST" : "GET",
+        headers: { Accept: "text/html" },
+        maxRedirects: 0,
+      });
+      assert.equal(response.status(), 405, path);
+      assert.equal(response.headers()["allow"], session ? "GET" : "POST");
+      assert.match(response.headers()["cache-control"], /no-store/);
+      assert.deepEqual(await response.json(), { error: "method_not_allowed" });
+    }
+    assert.equal((await page.request.get(root + "auth/session")).status(), 401);
+    assert.equal(
+      (
+        await page.request.post(root + "reservation/workforce", { data: { action: "scopes" } })
+      ).status(),
+      401,
+    );
     await page.addInitScript(() => localStorage.setItem("hotel-ops.locale", "en"));
     await page.route("**/api/**", async (route) => {
       const request = route.request();

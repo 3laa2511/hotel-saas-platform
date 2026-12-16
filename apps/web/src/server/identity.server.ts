@@ -62,6 +62,13 @@ function jsonResponse(body: unknown, status = 200) {
   return Response.json(body,{status,headers:{"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff"}});
 }
 
+// Explicit server-route fallback prevents unsupported methods from rendering the HTML app.
+export function methodNotAllowed(allowed: "GET" | "POST") {
+  const response = jsonResponse({ error: "method_not_allowed" }, 405);
+  response.headers.set("Allow", allowed);
+  return response;
+}
+
 /** Read-only identity introspection. Every request verifies the token and checks its current session still exists. */
 export async function handleIdentityRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
   try {
