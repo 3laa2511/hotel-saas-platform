@@ -305,6 +305,15 @@ try{
  await role("Guest Portal");
  const live=page.getByTestId("live-workforce-page");
  await live.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+ assert.equal(await live.getAttribute("lang"),"en","Direct entry must follow hydrated site locale");
+ await live.locator("header select").selectOption("hi");
+ await live.getByRole("button",{name:"लॉग इन",exact:true}).waitFor();
+ await live.getByRole("link",{name:"उपस्थिति",exact:true}).click();
+ await page.waitForURL(url=>url.pathname==="/attendance");
+ await live.getByRole("button",{name:"लॉग इन",exact:true}).waitFor();
+ assert.equal(await live.getAttribute("lang"),"hi","Explicit HR locale must persist across routes");
+ await live.locator("header select").selectOption("en");
+ await live.getByRole("button",{name:"Sign in",exact:true}).waitFor();
  assert.equal(await live.getByRole("button",{name:"Load documents",exact:true}).count(),0);
  assert.equal(await live.getByRole("button",{name:"Load shifts",exact:true}).count(),0);
  assert.equal(await page.getByRole("link",{name:"Open demo-only preview (not connected to live records)",exact:true}).count(),0);
