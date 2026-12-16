@@ -1,3 +1,4 @@
+import { checkStaffAccess } from "./staff-access-browser.mjs";
 import assert from "node:assert/strict";
 import {join} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -324,6 +325,7 @@ try{
    assert.equal(await page.getByTestId("live-workforce-page").count(),0);
  }
  console.log("ACCEPTANCE PASS: live HR sign-in independent of preview, legacy demo remains denied");
+ await checkStaffAccess(browser);
  assert.deepEqual(errors,[],"Browser runtime errors");
  console.log("ACCEPTANCE MATRIX "+JSON.stringify({uniqueRoutes:visited.size,roles:roles.length,screenshots:results.length,overflowCandidates:results.filter(row=>row.mainScroll>row.mainWidth+2)}));
 }catch(error){console.error("ACCEPTANCE FAIL",page.url(),error);await page.screenshot({path:"/tmp/hotel-accept-failure.png"}).catch(()=>{});throw error;}finally{await browser.close();}

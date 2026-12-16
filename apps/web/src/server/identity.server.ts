@@ -1,3 +1,4 @@
+import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
 import { z } from "zod";
 
 // Server-only boundary. No service-role key, browser-selected role, or identity cache.
@@ -1434,7 +1435,6 @@ export async function handlePreventiveMaintenanceRequest(request:Request,config:
 }
 
 const workforceInstant=z.string().datetime({offset:true});
-const ordinaryStaffRole=z.enum(["frontDesk","housekeeping","foodBeverageStaff","guestRelations"]);
 const workforceAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("candidateWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("swapWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
@@ -1508,8 +1508,6 @@ const balanceResponse=z.object({managerView:z.boolean(),year:z.number().int().mi
 const templateResponse=z.object({count:boardCount,items:z.array(z.object({id:uuid,name:z.string().min(1).max(100),start_minute:boardCount.max(1439),duration_minutes:boardCount.min(1).max(1440),created_by:uuid,created_at:workforceInstant,archived_at:workforceInstant.nullable().optional(),archived_by:uuid.nullable().optional(),archive_reason:z.string().trim().min(1).max(500).nullable().optional()}).refine(x=>x.archived_at?!!x.archived_by&&!!x.archive_reason:!x.archived_by&&!x.archive_reason)).max(200)});
 const notificationResponse=z.object({managerView:z.boolean(),count:boardCount,unread:boardCount,items:z.array(z.object({event_key:z.string().min(1).max(120),kind:z.enum(["timeOffReview","swapReview","correctionReview","shiftPublished","shiftChanged","timeOffApproved","timeOffRejected","timeOffCancelled","swapPeer","swapApproved","swapRejected","swapWithdrawn","correctionApproved","correctionRejected"]),item_id:uuid,occurred_at:workforceInstant,read_at:workforceInstant.nullable()})).max(100)});
 const staffResponse=z.object({count:boardCount,items:z.array(z.object({user_id:uuid,display_name:z.string().max(160).nullable(),roles:z.array(z.string().min(1).max(50)).max(20)})).max(200)});
-const accessCatalogResponse=z.object({departments:z.array(z.object({id:uuid,name:z.string().max(200),code:z.string().max(50),role:ordinaryStaffRole})).max(100),invites:z.array(z.object({id:uuid,department_id:uuid,recipient_email:z.string().max(254),assigned_role:ordinaryStaffRole,issued_at:workforceInstant,expires_at:workforceInstant,status:z.enum(["pending","accepted","revoked","expired"])})).max(100),grants:z.array(z.object({user_id:uuid,department_id:uuid,role:ordinaryStaffRole,display_name:z.string().max(160).nullable(),revoked_at:workforceInstant.nullable(),starts_at:workforceInstant.optional()})).max(200),transfers:z.array(z.object({request_id:uuid,worker_id:uuid,source_department:uuid,source_role:ordinaryStaffRole,target_department:uuid,target_role:ordinaryStaffRole,actor_id:uuid,reason:z.string().max(500),occurred_at:workforceInstant})).max(100).optional()});
-const issuedInvite=z.object({invitationId:uuid,token:z.string().regex(/^[0-9a-f]{64}$/),expiresAt:workforceInstant});
 const recruitmentResponse=z.object({
  departments:z.array(z.object({id:uuid,name:z.string().max(200)})).max(200),
  requisitions:z.array(z.object({id:uuid,department_id:uuid,title:z.string().max(120),positions:z.number().int().min(1).max(100),reason:z.string().max(500),status:z.enum(["submitted","approved","rejected"]),created_at:workforceInstant,created_by:uuid,decided_by:uuid.nullable(),decided_at:workforceInstant.nullable(),decision_reason:z.string().max(500).nullable(),independent:z.boolean()})).max(200),
@@ -1527,6 +1525,7 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   const token=readBearer(request),parsed=workforceAction.safeParse(await boundedJson(request));
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const d=parsed.data;
+  if(d.action==="staffTransfer" && d.sourceDepartmentId===d.targetDepartmentId)throw new BoundaryError(400,"invalid_request");
   if(d.action==="publishSeries"&&(d.startsAt.length!==d.endsAt.length||d.startsAt.some((v,i)=>Date.parse(d.endsAt[i]!)<=Date.parse(v)||Date.parse(d.endsAt[i]!)-Date.parse(v)>86400000)))throw new BoundaryError(400,"invalid_request");
   if(d.action==="publish"&&(Date.parse(d.endsAt)<=Date.parse(d.startsAt)||Date.parse(d.endsAt)-Date.parse(d.startsAt)>86400000))throw new BoundaryError(400,"invalid_request");
   if(d.action==="change"&&(d.kind==="cancel"?d.startsAt!==null||d.endsAt!==null:d.startsAt===null||d.endsAt===null||Date.parse(d.endsAt)<=Date.parse(d.startsAt)||Date.parse(d.endsAt)-Date.parse(d.startsAt)>86400000))throw new BoundaryError(400,"invalid_request");
