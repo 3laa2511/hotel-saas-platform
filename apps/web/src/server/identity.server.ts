@@ -1477,7 +1477,10 @@ const workforceAction=z.discriminatedUnion("action",[
  z.strictObject({action:z.literal("scopes")}),
  z.strictObject({...offerScope,action:z.literal("managerList")}),
  z.strictObject({...offerScope,action:z.literal("jobProfile"),workerId:uuid.nullable(),selfOnly:z.boolean()}).refine(x=>x.selfOnly=== (x.workerId===null)),
- z.strictObject({...offerScope,action:z.literal("jobTitleRecord"),workerId:uuid,requestId:uuid,expectedVersion:z.number().int().min(0).max(2147483646),title:z.string().trim().min(1).max(120),kind:z.enum(["initial","titleChange","promotion"]),reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("jobTitleRecord"),workerId:uuid,requestId:uuid,expectedVersion:z.number().int().min(0).max(2147483646),title:z.string().trim().min(1).max(120),kind:z.enum(["initial","titleChange"]),reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("promotionList"),workerId:uuid}),
+ z.strictObject({...offerScope,action:z.literal("promotionSubmit"),workerId:uuid,requestId:uuid,expectedVersion:z.number().int().min(1).max(2147483646),title:z.string().trim().min(1).max(120),reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({...offerScope,action:z.literal("promotionDecide"),itemId:uuid,requestId:uuid,decision:z.enum(["approved","rejected"]),reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("staffList")}),
  z.strictObject({...offerScope,action:z.literal("staffLabel"),workerId:uuid,requestId:uuid,expectedName:z.string().max(160).nullable(),newName:z.string().trim().min(1).max(160),reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("notificationList"),selfOnly:z.boolean()}),
@@ -1519,6 +1522,7 @@ const workforceScopesResponse=z.object({count:boardCount,items:z.array(z.object(
 const balanceResponse=z.object({managerView:z.boolean(),year:z.number().int().min(2000).max(2100),count:boardCount,items:z.array(z.object({worker_id:uuid,display_name:z.string().max(160).nullable(),allowance_minutes:boardCount.nullable(),version:boardCount,used_minutes:boardCount,remaining_minutes:boardCount.nullable()})).max(200)});
 const templateResponse=z.object({count:boardCount,items:z.array(z.object({id:uuid,name:z.string().min(1).max(100),start_minute:boardCount.max(1439),duration_minutes:boardCount.min(1).max(1440),created_by:uuid,created_at:workforceInstant,archived_at:workforceInstant.nullable().optional(),archived_by:uuid.nullable().optional(),archive_reason:z.string().trim().min(1).max(500).nullable().optional()}).refine(x=>x.archived_at?!!x.archived_by&&!!x.archive_reason:!x.archived_by&&!x.archive_reason)).max(200)});
 const notificationResponse=z.object({managerView:z.boolean(),count:boardCount,unread:boardCount,items:z.array(z.object({event_key:z.string().min(1).max(120),kind:z.enum(["timeOffReview","swapReview","correctionReview","shiftPublished","shiftChanged","timeOffApproved","timeOffRejected","timeOffCancelled","swapPeer","swapApproved","swapRejected","swapWithdrawn","correctionApproved","correctionRejected"]),item_id:uuid,occurred_at:workforceInstant,read_at:workforceInstant.nullable()})).max(100)});
+const promotionResponse=z.object({workerId:uuid,items:z.array(z.object({id:uuid,worker_id:uuid,expected_version:z.number().int().positive(),title:z.string().min(1).max(120),reason:z.string().min(1).max(500),proposed_by:uuid,submitted_at:workforceInstant,status:z.enum(["pending","approved","rejected"]),decided_by:uuid.nullable(),decision_reason:z.string().max(500).nullable(),decided_at:workforceInstant.nullable(),can_review:z.boolean()})).max(100)});
 const jobProfileResponse=z.object({workerId:uuid,managerView:z.boolean(),version:z.number().int().min(0).max(2147483647),canEdit:z.boolean(),items:z.array(z.object({version:z.number().int().positive(),title:z.string().min(1).max(120),kind:z.enum(["initial","titleChange","promotion"]),occurred_at:workforceInstant,reason:z.string().max(500).nullable(),actor_id:uuid.nullable()})).max(100)});
 const staffResponse=z.object({count:boardCount,items:z.array(z.object({user_id:uuid,display_name:z.string().max(160).nullable(),roles:z.array(z.string().min(1).max(50)).max(20)})).max(200)});
 const recruitmentResponse=z.object({
@@ -1552,6 +1556,19 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   const scope={c:d.companyId,p:d.propertyId};
   if(d.action==="inviteIssue"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_issue_staff_invite",fetcher,{company_id:d.companyId,property_id:d.propertyId,department_id:d.departmentId,assigned_role:d.role,recipient_email:d.email},true);const x=issuedInvite.safeParse(raw);if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="inviteRevoke"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_revoke_scoped_workforce_invite",fetcher,{...scope,inv:d.invitationId},true);if(raw===false)throw new BoundaryError(409,"booking_action_unavailable");if(raw!==true)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({ok:true});}
+  if(d.action==="promotionList"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_promotion_register",fetcher,{...scope,w:d.workerId},true),x=promotionResponse.safeParse(raw);
+   if(!x.success||x.data.workerId!==d.workerId||new Set(x.data.items.map(e=>e.id)).size!==x.data.items.length||x.data.items.some(e=>e.worker_id!==d.workerId||e.proposed_by===e.worker_id||e.can_review!==(e.status==="pending"&&e.worker_id!==user.data.id&&e.proposed_by!==user.data.id)||(e.status==="pending"?(e.decided_by!==null||e.decision_reason!==null||e.decided_at!==null):(e.decided_by===null||e.decision_reason===null||e.decided_at===null||e.decided_by===e.worker_id||e.decided_by===e.proposed_by))))throw new BoundaryError(503,"identity_unavailable");
+   return jsonResponse(x.data);
+  }
+  if(d.action==="promotionSubmit"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_submit_workforce_promotion",fetcher,{...scope,w:d.workerId,req:d.requestId,expected:d.expectedVersion,new_title:d.title,why:d.reason},true),x=uuid.safeParse(raw);
+   if(!x.success)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({id:x.data});
+  }
+  if(d.action==="promotionDecide"){
+   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_decide_workforce_promotion",fetcher,{...scope,item:d.itemId,req:d.requestId,decision:d.decision,why:d.reason},true);
+   if(raw!==d.itemId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({id:raw});
+  }
   if(d.action==="jobProfile"){
    const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_job_profile",fetcher,{...scope,w:d.workerId,self_only:d.selfOnly},true),x=jobProfileResponse.safeParse(raw);
    if(!x.success||x.data.workerId!==(d.selfOnly?user.data.id:d.workerId)||x.data.managerView===d.selfOnly||x.data.items.length!==Math.min(x.data.version,100)||x.data.items.some((e,i)=>e.version!==x.data.version-i||(d.selfOnly&&(e.reason!==null||e.actor_id!==null)))||(d.selfOnly&&x.data.canEdit))throw new BoundaryError(503,"identity_unavailable");

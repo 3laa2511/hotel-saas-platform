@@ -391,3 +391,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/081_workforce_job_titles.sql
       - name: Verify immutable personnel history and no role escalation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_job_titles.sql
+
+      - name: Apply independent personnel promotion approval
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/082_workforce_promotion_approval.sql
+      - name: Verify independent approval and stale rejection without access escalation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workforce_promotion_approval.sql

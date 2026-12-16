@@ -295,9 +295,9 @@ describe("ordinary department transfer",()=>{
 
 describe("job title history",()=>{
  it("routes scoped title recording and rejects a wrong worker result",async()=>{
-  const q={...scope,action:"jobTitleRecord",workerId:id(6),requestId:id(4),expectedVersion:1,title:"Supervisor",kind:"promotion",reason:"Approved title"};
+  const q={...scope,action:"jobTitleRecord",workerId:id(6),requestId:id(4),expectedVersion:1,title:"Supervisor",kind:"titleChange",reason:"Approved title"};
   const f=provider(Response.json(id(6)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
-  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_record_workforce_job_title",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(6),req:id(4),expected:1,new_title:"Supervisor",k:"promotion",why:"Approved title"})}));
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_record_workforce_job_title",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(6),req:id(4),expected:1,new_title:"Supervisor",k:"titleChange",why:"Approved title"})}));
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json(id(9))))).status).toBe(503);
  });
  it("requires the actual signed-in employee for self profile and rejects leaked reasons",async()=>{
@@ -308,5 +308,18 @@ describe("job title history",()=>{
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,workerId:id(6)})))).status).toBe(503);
   expect((await handleWorkforceRequest(req(q),config,provider(Response.json({...result,items:[{...row,reason:"Private"}]})))).status).toBe(503);
   expect((await handleWorkforceRequest(req({...q,workerId:id(6)}),config,vi.fn<typeof fetch>())).status).toBe(400);
+ });
+});
+
+describe("independent personnel promotion",()=>{
+ it("routes submission and approval to separate RPCs and denies direct promotion records",async()=>{
+  const q={...scope,action:"promotionSubmit",workerId:id(6),requestId:id(4),expectedVersion:1,title:"Supervisor",reason:"Performance"};
+  const f=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req(q),config,f)).status).toBe(200);
+  expect(f).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_submit_workforce_promotion",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,w:id(6),req:id(4),expected:1,new_title:"Supervisor",why:"Performance"})}));
+  expect((await handleWorkforceRequest(req({...q,action:"jobTitleRecord",kind:"promotion"}),config,vi.fn<typeof fetch>())).status).toBe(400);
+  const d={...scope,action:"promotionDecide",itemId:id(8),requestId:id(9),decision:"approved",reason:"Independent review"};
+  const g=provider(Response.json(id(8)));expect((await handleWorkforceRequest(req(d),config,g)).status).toBe(200);
+  expect(g).toHaveBeenLastCalledWith(config.url+"/rest/v1/rpc/hotel_decide_workforce_promotion",expect.objectContaining({body:JSON.stringify({c:scope.companyId,p:scope.propertyId,item:id(8),req:id(9),decision:"approved",why:"Independent review"})}));
+  expect((await handleWorkforceRequest(req(d),config,provider(Response.json(id(6))))).status).toBe(503);
  });
 });
