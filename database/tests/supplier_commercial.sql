@@ -73,8 +73,26 @@ do $$ begin
 end $$;
 set local role authenticated;
 select public.hotel_supplier_decision('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041','suspend',current_setting('qa.master')::uuid,gen_random_uuid(),1,'suspend');
-do $ begin
+do $$ begin
  if public.hotel_supplier_commercial('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041',current_setting('qa.master')::uuid,'read')->>'eligible'<>'false' then raise exception 'suspended eligible';end if;
-end $;
+end $$;
+-- Reactivation does not override expired commercial evidence.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000044',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000044"}',true);
+select public.hotel_supplier_decision('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041','renew',current_setting('qa.master')::uuid,gen_random_uuid(),2,'renew',null,'ref',current_date+20);
+reset role;
+update hotel_private.supplier_commercial_profile
+ set payload=jsonb_set(payload,'{documents,0,expires}',to_jsonb((current_date-1)::text))
+ where supplier_id=current_setting('qa.master')::uuid;
+do $$ begin
+ begin perform hotel_private.require_eligible_supplier('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041',current_setting('qa.master')::uuid);raise exception 'expired document eligible';exception when insufficient_privilege then null;end;
+end $$;
+update public.hotel_company_grants set revoked_at=now() where user_id='00000000-0000-0000-0000-000000000044';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000044',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000044"}',true);
+do $$ begin
+ begin perform public.hotel_supplier_commercial('10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041',current_setting('qa.master')::uuid,'read');raise exception 'revoked governor read';exception when insufficient_privilege then null;end;
+end $$;
 reset role;
 rollback;
