@@ -121,7 +121,7 @@ begin
    if not found then raise exception 'scope_forbidden' using errcode='42501'; end if;
    return_qty:=hotel_private.pi06_quantity(x->'quantity');
    select coalesce(sum(e.returned),0) into old_returns from hotel_private.pi06_events e where e.source_id=source.id and e.kind=x->>'kind';
-   if return_qty<=0 or return_qty+old_returns>case when x->>'kind'='return_accepted' then source.accepted else source.rejected end
+   if return_qty<=0 or return_qty+old_returns>(case when x->>'kind'='return_accepted' then source.accepted else source.rejected end)
    then raise exception 'return_quantity_exceeded' using errcode='23514'; end if;
    insert into hotel_private.pi06_events(company_id,property_id,request_id,order_id,line_id,item_id,unit_id,location_id,batch,expiry,kind,source_id,returned,reason)
    values(c,p,req,po,line,source.item_id,source.unit_id,source.location_id,source.batch,source.expiry,x->>'kind',source.id,return_qty,why)
