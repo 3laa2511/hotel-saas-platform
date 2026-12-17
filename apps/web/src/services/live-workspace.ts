@@ -1,3 +1,4 @@
+import { commercialCommand, validateCommercial, type CommercialCommand } from "@/lib/supplier-commercial";
 import { z } from "zod";
 import {
   workspaceCommand,
@@ -105,6 +106,12 @@ export async function decide(token: string, input: Decision) {
   const receipt = z
     .strictObject({ id: z.string().uuid() })
     .parse(await post("workspace", payload.data, token));
-  if (input.action !== "qualify" && receipt.id !== input.itemId) throw new WorkspaceError("failed");
+  if (input.action !== "qualify" && input.action !== "linkDuplicate" && receipt.id !== input.itemId) throw new WorkspaceError("failed");
   return receipt.id;
+}
+
+export async function supplierCommercial(token: string, input: CommercialCommand, signal?: AbortSignal) {
+  const parsed = commercialCommand.safeParse(input);
+  if (!parsed.success) throw new WorkspaceError("invalid");
+  return validateCommercial(await post("workspace", parsed.data, token, signal), parsed.data);
 }

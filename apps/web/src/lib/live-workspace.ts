@@ -61,7 +61,7 @@ export function validateHistory(
 export const workspaceCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("directory") }),
   z.strictObject({ ...scope, action: z.literal("catalog") }),
-  z.strictObject({ ...scope, action: z.literal("page"), term, listing: page, waiting: page }),
+  z.strictObject({ ...scope, action: z.literal("page"), term, listing: page, waiting: page, statusFilter: z.enum(["all", "qualified", "unqualified", "expired", "suspended"]).optional() }),
   z.strictObject({
     ...scope,
     action: z.literal("history"),
@@ -75,6 +75,7 @@ export const workspaceCommand = z.discriminatedUnion("action", [
     version: z.literal(0),
     targets: hotels,
   }),
+  z.strictObject({ ...write, action: z.literal("linkDuplicate"), version: z.literal(0) }),
   z.strictObject({ ...update, action: z.literal("rescope"), targets: hotels }),
   z.strictObject({ ...update, action: z.literal("suspend") }),
   z.strictObject({ ...update, ...evidence, action: z.literal("renew") }),
@@ -126,7 +127,7 @@ export const catalogSchema = z
         z.strictObject({
           ...supplier,
           version: z.number().int().positive(),
-          status: z.enum(["qualified", "expired", "suspended"]),
+          status: z.enum(["qualified", "unqualified", "expired", "suspended"]),
           updated_at: instant,
           valid_until: z.iso.date(),
           properties: hotels,
@@ -174,7 +175,7 @@ export const pageSchema = catalogSchema
 export type Catalog = z.infer<typeof pageSchema>;
 export type PageFilter = Pick<
   Extract<WorkspaceCommand, { action: "page" }>,
-  "term" | "listing" | "waiting"
+  "term" | "listing" | "waiting" | "statusFilter"
 >;
 export type Directory = z.infer<typeof directorySchema>;
 export type Hotel = Directory["items"][number];
