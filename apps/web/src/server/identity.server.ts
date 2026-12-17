@@ -1,3 +1,4 @@
+import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
 import { z } from "zod";
 import {supervisorCatalog,supervisorOrdinary,supervisorOperation} from "@/lib/supervisor-access";
@@ -1699,4 +1700,76 @@ export async function handleHrFileRequest(request:Request,config:Config=configFr
   if(bytes.byteLength!==grant.data.size||await hrFileDigest(bytes)!==grant.data.sha256)throw new BoundaryError(503,"file_integrity_failed");
   return new Response(bytes,{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="employee-document.pdf"',"Cache-Control":"no-store, private","Vary":"Authorization","X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox; default-src 'none'"}});
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"file_storage_unavailable"},503);}
+}
+
+export async function handleSupplierIntake(
+  request: Request,
+  config: Config = configFromEnv(),
+  fetcher: Fetcher = fetch,
+) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const parsed = supplierRequest.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const d = parsed.data;
+    const user = userSchema.safeParse(
+      await providerRequest(config, token, "/auth/v1/user", fetcher),
+    );
+    if (!user.success) throw new BoundaryError(401, "authentication_required");
+    const live = await providerRequest(
+      config,
+      token,
+      "/rest/v1/rpc/hotel_current_session_exists",
+      fetcher,
+      {},
+    );
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const args = { c: d.companyId, p: d.propertyId };
+    const body =
+      d.action === "list"
+        ? { op: "list" }
+        : d.action === "submit"
+          ? {
+              op: "submit",
+              req: d.requestId,
+              business: d.name,
+              category_name: d.category,
+              contact_info: d.contact,
+            }
+          : { op: d.decision, req: d.requestId, item: d.itemId, why: d.reason };
+    const raw = await providerRequest(
+      config,
+      token,
+      "/rest/v1/rpc/hotel_supplier_intake",
+      fetcher,
+      { ...args, ...body },
+      true,
+    );
+    if (d.action === "list") {
+      const r = supplierRegister.safeParse(raw);
+      if (
+        !r.success ||
+        r.data.companyId !== d.companyId ||
+        r.data.propertyId !== d.propertyId
+      )
+        throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(r.data);
+    }
+    const receipt = supplierReceipt.safeParse(raw);
+    if (
+      !receipt.success ||
+      (d.action === "review" && d.itemId !== receipt.data.id)
+    )
+      throw new BoundaryError(503, "identity_unavailable");
+    return jsonResponse(receipt.data);
+  } catch (error) {
+    if (error instanceof BoundaryError)
+      return jsonResponse(
+        { error: error.status === 409 ? "supplier_conflict" : error.code },
+        error.status,
+      );
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
 }
