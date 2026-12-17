@@ -4,7 +4,7 @@ import { useWorkforceSession } from "@/providers/workforce-session-provider";
 import { authenticate, directory } from "@/services/live-workspace";
 import { signOutSupplier } from "@/services/supplier-intake";
 import { readMovements, writeMovement } from "@/services/stock-movements";
-import { movementKinds, type MovementCommand, type MovementKind, type MovementOperation, type MovementReadKind, type MovementRow } from "@/lib/stock-movements";
+import { movementKinds, type MovementCommand, type MovementKind, type MovementOperation, type MovementRow } from "@/lib/stock-movements";
 import type { Hotel } from "@/lib/live-workspace";
 
 type Scope = { companyId: string; propertyId: string };
@@ -54,6 +54,7 @@ export function StockMovementPage() {
   const tr = (en: string, arabic: string) => ar ? arabic : en;
   const { token, setToken, setChoices, setSelected, setSession, setManager } = useWorkforceSession();
   const [hotels, setHotels] = useState<Hotel[]>([]);
+  const [directoryToken, setDirectoryToken] = useState<string | null>(null);
   const [hotel, setHotel] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,7 @@ export function StockMovementPage() {
     directory(token, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
       const allowed = result.items.filter((h) => h.can_intake || h.can_master);
-      setHotels(allowed);
+      setHotels(allowed); setDirectoryToken(token);
       setHotel((previous) => allowed.some((h) => h.property_id === previous) ? previous : (allowed[0]?.property_id ?? ""));
     }).catch(() => { if (!controller.signal.aborted) { setHotels([]); setHotel(""); setNotice("directory"); } });
     return () => controller.abort();
@@ -85,7 +86,7 @@ export function StockMovementPage() {
     catch { setNotice("logout"); }
     finally { setToken(null); setChoices(null); setSelected(""); setSession(null); setManager(false); setHotels([]); setHotel(""); setBusy(false); }
   }
-  const selected = token ? hotels.find((h) => h.property_id === hotel) : undefined;
+  const selected = token && directoryToken === token ? hotels.find((h) => h.property_id === hotel) : undefined;
   return <main dir={ar ? "rtl" : "ltr"} className="mx-auto grid max-w-7xl gap-4">
     <header className={panel}>
       <h1 className="text-2xl font-semibold">{tr("Stock movements", "حركة المخزون")}</h1>
@@ -105,7 +106,7 @@ export function StockMovementPage() {
       </label>
       <button className={button} onClick={() => void logout()} disabled={busy}>{tr("Sign out", "تسجيل الخروج")}</button>
     </section>}
-    {token && selected && <MovementWorkspace key={selected.company_id + selected.property_id + token} token={token} scope={{companyId: selected.company_id, propertyId: selected.property_id}} ar={ar} />}
+    {token && selected && <MovementWorkspace key={selected.company_id + selected.property_id} token={token} scope={{companyId: selected.company_id, propertyId: selected.property_id}} ar={ar} />}
   </main>;
 }
 

@@ -27,7 +27,7 @@ end $$;
 
 create function hotel_private.pi07_read(c uuid,p uuid,kind text,term text,page int) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare a uuid:=auth.uid(); rows jsonb; needle text:=lower(btrim(term));
+declare a uuid:=auth.uid(); rows jsonb; requested_kind text:=kind; needle text:=lower(btrim(term));
 begin
  if not hotel_private.stock_scope(c,p) then raise exception 'scope_forbidden' using errcode='42501';end if;
  if kind is null or kind not in ('requests','balances','events','items','locations','lots','departments') or
@@ -44,7 +44,7 @@ begin
  from hotel_private.pi07_requests r join hotel_private.stock_items it on it.company_id=r.company_id and it.id=r.item_id
  join hotel_private.stock_locations loc on loc.company_id=r.company_id and loc.id=r.location_id
  left join hotel_private.stock_locations dst on dst.company_id=r.company_id and dst.id=r.destination_id
- where kind='requests' and r.company_id=c and hotel_private.stock_location_visible(c,p,r.location_id)
+ where requested_kind='requests' and r.company_id=c and hotel_private.stock_location_visible(c,p,r.location_id)
  and hotel_private.pi07_authorized(c,a,r.location_id,r.department_id,'read')
  and (r.destination_id is null or hotel_private.pi07_authorized(c,a,r.destination_id,null,'read'))
  union all
@@ -55,30 +55,30 @@ begin
  from hotel_private.stock_balances b join hotel_private.stock_items it on it.company_id=b.company_id and it.id=b.item_id
  join hotel_private.stock_locations loc on loc.company_id=b.company_id and loc.id=b.location_id
  left join hotel_private.stock_lots lot on lot.company_id=b.company_id and lot.item_id=b.item_id and lot.id=b.lot_id
- where kind='balances' and b.company_id=c and hotel_private.stock_location_visible(c,p,b.location_id) and hotel_private.pi07_authorized(c,a,b.location_id,null,'read')
+ where requested_kind='balances' and b.company_id=c and hotel_private.stock_location_visible(c,p,b.location_id) and hotel_private.pi07_authorized(c,a,b.location_id,null,'read')
  union all
  select e.occurred_at::text||l.id::text,jsonb_build_object('id',l.id,'eventId',e.id,'kind',e.source_kind,'sourceId',e.source_id,
  'item',it.sku,'location',loc.code,'state',l.state,'delta',l.delta::text,'reason',e.reason,'createdAt',e.occurred_at::text)
  from hotel_private.stock_ledger l join hotel_private.pi07_events e on e.company_id=l.company_id and e.id=l.pi07_event_id
  join hotel_private.stock_items it on it.company_id=l.company_id and it.id=l.item_id
  join hotel_private.stock_locations loc on loc.company_id=l.company_id and loc.id=l.location_id
- where kind='events' and l.company_id=c and hotel_private.stock_location_visible(c,p,l.location_id) and hotel_private.pi07_authorized(c,a,l.location_id,null,'read')
+ where requested_kind='events' and l.company_id=c and hotel_private.stock_location_visible(c,p,l.location_id) and hotel_private.pi07_authorized(c,a,l.location_id,null,'read')
  union all
  select it.sku||it.id::text,jsonb_build_object('id',it.id,'labelAr',it.sku||' — '||it.name_ar,'labelEn',it.sku||' — '||it.name_en,'tracking',it.tracking)
- from hotel_private.stock_items it where kind='items' and it.company_id=c and it.active
+ from hotel_private.stock_items it where requested_kind='items' and it.company_id=c and it.active
  union all
  select w.code||loc.code||loc.id::text,jsonb_build_object('id',loc.id,'labelAr',w.code||' / '||loc.name_ar,'labelEn',w.code||' / '||loc.name_en,
  'sourceAllowed',hotel_private.stock_location_visible(c,p,loc.id),'propertyId',w.property_id)
  from hotel_private.stock_locations loc join hotel_private.stock_warehouses w on w.company_id=loc.company_id and w.id=loc.warehouse_id
- where kind='locations' and loc.company_id=c and hotel_private.pi07_authorized(c,a,loc.id,null,'read')
+ where requested_kind='locations' and loc.company_id=c and hotel_private.pi07_authorized(c,a,loc.id,null,'read')
  union all
  select lot.code||lot.id::text,jsonb_build_object('id',lot.id,'labelAr',lot.code,'labelEn',lot.code,'itemId',lot.item_id,'expiresOn',lot.expires_on::text)
- from hotel_private.stock_lots lot where kind='lots' and lot.company_id=c
+ from hotel_private.stock_lots lot where requested_kind='lots' and lot.company_id=c
  and exists(select 1 from hotel_private.stock_ledger l where l.company_id=c and l.item_id=lot.item_id and l.lot_id=lot.id
  and hotel_private.stock_location_visible(c,p,l.location_id) and hotel_private.pi07_authorized(c,a,l.location_id,null,'read'))
  union all
  select dep.code||dep.id::text,jsonb_build_object('id',dep.id,'labelAr',dep.name,'labelEn',dep.name,'propertyId',dep.property_id)
- from public.hotel_departments dep where kind='departments' and dep.company_id=c and dep.property_id=p and dep.active
+ from public.hotel_departments dep where requested_kind='departments' and dep.company_id=c and dep.property_id=p and dep.active
  )
  select coalesce(jsonb_agg(q.data order by q.sort desc),'[]'::jsonb) into rows
  from(select data,sort from records where needle='' or strpos(lower(data::text),needle)>0 order by sort desc limit 51 offset page*50) q;
