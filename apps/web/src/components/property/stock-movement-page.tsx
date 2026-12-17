@@ -40,11 +40,11 @@ const columns: Record<ReportKind, string[]> = {
   events: ["kind", "item", "location", "state", "delta", "reason", "createdAt"],
 };
 function actions(row: MovementRow): MovementOperation[] {
-  if (row.status === "pending" && row.canReview === true) return ["approve", "reject"];
-  if (row.canOperate !== true) return [];
-  if (row.status === "approved") return row.kind === "transfer" ? ["dispatch"] : ["post"];
-  if (row.status === "in_transit") return ["receive"];
-  if (row.status === "posted" && row.kind === "reserve") return ["release"];
+  if (row["status"] === "pending" && row["canReview"] === true) return ["approve", "reject"];
+  if (row["canOperate"] !== true) return [];
+  if (row["status"] === "approved") return row["kind"] === "transfer" ? ["dispatch"] : ["post"];
+  if (row["status"] === "in_transit") return ["receive"];
+  if (row["status"] === "posted" && row["kind"] === "reserve") return ["release"];
   return [];
 }
 
@@ -134,7 +134,7 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
     let cancelled = false;
     Promise.all(catalogs.map((k) => readMovements(token, {companyId, propertyId, action:"read", kind:k, term:"", page:0}))).then((data) => {
       if (cancelled) return;
-      setCatalog({items:data[0].items, locations:data[1].items, lots:data[2].items, departments:data[3].items});
+      setCatalog({items:data[0]?.items ?? [], locations:data[1]?.items ?? [], lots:data[2]?.items ?? [], departments:data[3]?.items ?? []});
       setCatalogMore(data.some((x) => x.more)); setCatalogReady(true);
     }).catch(() => { if (!cancelled) { setCatalogReady(false); setNotice("unavailable"); } });
     return () => { cancelled = true; };
@@ -167,9 +167,9 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
       destinationId:kind==="transfer" ? get("destination") : null, lotKey:get("lot"), departmentId:kind==="issue" ? get("department") : null,
       quantity:get("quantity"), reason:get("reason")});
   }
-  const selectedItem = catalog.items.find((r) => r.id === item);
-  const selectedSource = catalog.locations.find((r) => r.id === source);
-  const options = (data: MovementRow[]) => data.map((r) => <option key={String(r.id)} value={String(r.id)}>{String(ar ? r.labelAr : r.labelEn)}</option>);
+  const selectedItem = catalog.items.find((r) => r["id"] === item);
+  const selectedSource = catalog.locations.find((r) => r["id"] === source);
+  const options = (data: MovementRow[]) => data.map((r) => <option key={String(r["id"])} value={String(r["id"])}>{String(ar ? r["labelAr"] : r["labelEn"])}</option>);
   return <>
     {notice && <p role="status" className={panel + " text-sm"}>{notice === "saved" ? tr("Saved. Reports refreshed.", "تم الحفظ وتحديث التقارير.") :
       notice === "unknown" ? tr("Outcome unknown. Retry the identical request key; do not create another transaction.", "النتيجة غير مؤكدة. أعد إرسال الطلب بنفس المفتاح، ولا تنشئ حركة أخرى.") :
@@ -182,10 +182,10 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label>{tr("Type", "النوع")}<select className={field} value={kind} onChange={(e) => setKind(e.target.value as MovementKind)}>{movementKinds.map((k) => <option key={k} value={k}>{label(k)}</option>)}</select></label>
         <label>{tr("Item", "الصنف")}<select className={field} required value={item} onChange={(e) => setItem(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.items)}</select></label>
-        <label>{tr("Source location", "الموقع المصدر")}<select className={field} required value={source} onChange={(e) => setSource(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r.sourceAllowed === true))}</select></label>
-        {kind === "transfer" && <label>{tr("Destination", "الوجهة")}<select className={field} name="destination" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r.id !== source))}</select></label>}
-        {kind === "issue" && <label>{tr("Department", "القسم")}<select className={field} name="department" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.departments.filter((r) => r.propertyId === selectedSource?.propertyId))}</select></label>}
-        {selectedItem && selectedItem.tracking !== "none" && <label>{tr("Lot", "التشغيلة")}<select className={field} name="lot" required key={item}><option value="">{tr("Select", "اختر")}</option>{options(catalog.lots.filter((r) => r.itemId === item))}</select></label>}
+        <label>{tr("Source location", "الموقع المصدر")}<select className={field} required value={source} onChange={(e) => setSource(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r["sourceAllowed"] === true))}</select></label>
+        {kind === "transfer" && <label>{tr("Destination", "الوجهة")}<select className={field} name="destination" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r["id"] !== source))}</select></label>}
+        {kind === "issue" && <label>{tr("Department", "القسم")}<select className={field} name="department" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.departments.filter((r) => r["propertyId"] === selectedSource?.["propertyId"]))}</select></label>}
+        {selectedItem && selectedItem["tracking"] !== "none" && <label>{tr("Lot", "التشغيلة")}<select className={field} name="lot" required key={item}><option value="">{tr("Select", "اختر")}</option>{options(catalog.lots.filter((r) => r["itemId"] === item))}</select></label>}
         <label>{kind === "count" ? tr("Counted base units", "الكمية المجردة بالوحدة الأساسية") : tr("Base-unit quantity", "الكمية بالوحدة الأساسية")}<input className={field} name="quantity" inputMode="decimal" required pattern="(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?" /></label>
         <label className="sm:col-span-2">{tr("Reason", "السبب")}<input className={field} name="reason" maxLength={500} required /></label>
       </div>
@@ -201,8 +201,8 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
       <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
           <thead><tr>{columns[tab].map((c) => <th className="border-b p-2 text-start" key={c}>{label(c)}</th>)}{tab === "requests" && <th className="border-b p-2">{tr("Actions", "الإجراءات")}</th>}</tr></thead>
-          <tbody>{rows.map((row) => <tr key={String(row.id)}>{columns[tab].map((c) => <td key={c} className="border-b p-2">{row[c] == null ? "—" : label(String(row[c]))}</td>)}
-            {tab === "requests" && <td className="border-b p-2"><div className="flex flex-wrap gap-1">{actions(row).map((op) => <button className={button} key={op} disabled={busy || !!pending || !reviewReason.trim()} onClick={() => void save({...scope, action:"transition", itemId:String(row.id), requestId:crypto.randomUUID(), operation:op, reason:reviewReason.trim()})}>{label(op)}</button>)}</div></td>}
+          <tbody>{rows.map((row) => <tr key={String(row["id"])}>{columns[tab].map((c) => <td key={c} className="border-b p-2">{row[c] == null ? "—" : label(String(row[c]))}</td>)}
+            {tab === "requests" && <td className="border-b p-2"><div className="flex flex-wrap gap-1">{actions(row).map((op) => <button className={button} key={op} disabled={busy || !!pending || !reviewReason.trim()} onClick={() => void save({...scope, action:"transition", itemId:String(row["id"]), requestId:crypto.randomUUID(), operation:op, reason:reviewReason.trim()})}>{label(op)}</button>)}</div></td>}
           </tr>)}</tbody>
         </table>
         {!rows.length && <p className="p-4 text-sm text-muted-foreground">{tr("No records loaded.", "لا توجد سجلات محمّلة.")}</p>}
