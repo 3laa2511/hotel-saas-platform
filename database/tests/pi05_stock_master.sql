@@ -25,7 +25,7 @@ select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":f
 do $$
 declare c uuid:='10000000-0000-0000-0000-000000000051';p uuid:='20000000-0000-0000-0000-000000000051';cat uuid:=gen_random_uuid();u uuid:=gen_random_uuid();i uuid:=gen_random_uuid();w uuid:=gen_random_uuid();l uuid:=gen_random_uuid();d jsonb:='{"code":"linen","name_ar":"مفروشات","name_en":"Linen"}';
 begin
- if has_table_privilege('authenticated','hotel_private.stock_ledger','insert') or has_table_privilege('authenticated','hotel_private.stock_ledger','update') or has_function_privilege('anon','public.hotel_stock_master_read(uuid,uuid,text,text,int)','execute') then raise exception 'unexpected grant';end if;
+ if has_table_privilege('authenticated','hotel_private.stock_items','insert') or has_table_privilege('authenticated','hotel_private.stock_items','update') or has_function_privilege('anon','public.hotel_stock_master_read(uuid,uuid,text,text,int)','execute') then raise exception 'unexpected grant';end if;
  if public.hotel_stock_master_write(c,p,'category',cat,d)<>cat or public.hotel_stock_master_write(c,p,'category',cat,d)<>cat then raise exception 'retry';end if;
  begin perform public.hotel_stock_master_write(c,p,'category',cat,d||'{"name_en":"Changed"}');raise exception 'replay';exception when invalid_parameter_value then null;end;
  begin perform public.hotel_stock_master_write(c,p,'category',gen_random_uuid(),d||'{"code":"LINEN"}');raise exception 'duplicate';exception when unique_violation then null;end;
@@ -34,8 +34,8 @@ begin
  perform public.hotel_stock_master_write(c,p,'warehouse',w,'{"code":"CENTRAL","name_ar":"مركزي","name_en":"Central","kind":"central"}');
  perform public.hotel_stock_master_write(c,p,'location',l,jsonb_build_object('code','SHELF','name_ar','رف','name_en','Shelf','warehouse_id',w));
  perform public.hotel_stock_master_write(c,p,'policy',gen_random_uuid(),jsonb_build_object('item_id',i,'location_id',l,'minimum','2','reorder_point','4','maximum','10','version',0));
- if public.hotel_stock_master_read(c,p,'reorder','',0)#>>'{items,0,low_stock}' is distinct from 'true' then raise exception 'alert';end if;
- if jsonb_array_length(public.hotel_stock_master_read(c,p,'balance','',0)->'items')<>0 then raise exception 'manufactured stock';end if;
+ begin perform public.hotel_stock_master_read(c,p,'reorder','',0);raise exception 'fabricated reorder';exception when feature_not_supported then null;end;
+ begin perform public.hotel_stock_master_read(c,p,'balance','',0);raise exception 'fabricated balance';exception when feature_not_supported then null;end;
  begin perform public.hotel_stock_master_write(c,p,'balance',gen_random_uuid(),'{"available":100}');raise exception 'balance write';exception when invalid_parameter_value then null;end;
  begin perform public.hotel_stock_master_write(c,p,'lot',gen_random_uuid(),jsonb_build_object('item_id',i,'code','LOT'));raise exception 'untracked lot';exception when invalid_parameter_value then null;end;
 end $$;

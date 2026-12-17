@@ -383,7 +383,7 @@ export function WorkPortal() {
                 )}
               </div>
               {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{locale==="ar"?"إدارة بيانات المخزون":"Inventory master"}</Button>}
-              {stock && (active.can_intake || active.can_master) && <StockMaster key={active.company_id+active.property_id} hotel={active} token={token}/>}
+              {stock && (active.can_intake || active.can_master) && <StockMaster key={active.company_id+active.property_id+token} hotel={active} token={token}/>}
               {catalog && (active.can_intake || active.can_master) && (
                 <SupplierMaster
                   key={active.property_id + String(active.can_master)}

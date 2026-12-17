@@ -425,6 +425,6 @@ jobs:
         run: bash database/tests/supplier_concurrency.sh ${{ job.services.postgres.id }}
 
       - name: Apply PI-05 stock master (isolated only)
-        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/105_pi05_stock_master.sql
-      - name: Verify PI-05 scope, catalogue and read-only balances
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/proposals/pi-05/stock_master.sql
+      - name: Verify PI-05 scope, catalogue and fail-closed balances
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/pi05_stock_master.sql

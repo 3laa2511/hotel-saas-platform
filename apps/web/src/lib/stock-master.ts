@@ -13,7 +13,7 @@ export const stockCommand = z.union([
  z.strictObject({ ...scope, action: z.literal("read"), kind: stockKind, term: z.string().trim().max(100), page: z.number().int().min(0).max(10000) }),
  z.strictObject({ ...write, kind: z.literal("category"), data: z.strictObject({ ...names, code }) }),
  z.strictObject({ ...write, kind: z.literal("unit"), data: z.strictObject({ ...names, code, dimension: z.enum(["count","mass","volume","length"]) }) }),
- z.strictObject({ ...write, kind: z.literal("item"), data: z.strictObject({ ...names, sku: code, barcode: code.nullable(), category_id: id, base_unit_id: id, tracking: z.enum(["none","lot","expiry"]) }) }),
+ z.strictObject({ ...write, kind: z.literal("item"), data: z.strictObject({ ...names, sku: code, barcode: code.nullable(), category_id: id, base_unit_id: id, tracking: z.enum(["none","lot","expiry"]), item_type: z.enum(["stock","service","asset"]) }) }),
  z.strictObject({ ...write, kind: z.literal("item_update"), data: z.strictObject({ ...names, item_id: id, version, active: z.boolean() }) }),
  z.strictObject({ ...write, kind: z.literal("conversion"), data: z.strictObject({ item_id: id, unit_id: id, factor: decimal }) }),
  z.strictObject({ ...write, kind: z.literal("warehouse"), data: z.strictObject({ ...names, code, kind: z.enum(["central","property","department"]), property_id: id.nullable(), department_id: id.nullable() }) }),
