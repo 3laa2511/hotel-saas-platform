@@ -188,6 +188,11 @@ begin
   insert into hotel_private.stock_item_units values(c,req,base,dim,1);
  elsif kind='item_update' then
   item:=(d->>'item_id')::uuid;expected:=(d->>'version')::int;
+  if (d->>'active')::boolean is false and to_regclass('hotel_private.pi07_balances') is not null then
+   if current_setting('transaction_isolation')<>'read committed' then raise exception 'stock_requires_read_committed' using errcode='25000';end if;
+   perform pg_advisory_xact_lock(hashtextextended('pi07:'||c::text,0));
+   if exists(select 1 from hotel_private.stock_balance_rows(c) b where b.item_id=item and (b.on_hand<>0 or b.reserved<>0 or b.in_transit<>0)) then raise exception 'item_has_stock' using errcode='22023';end if;
+  end if;
   update hotel_private.stock_items set name_ar=btrim(d->>'name_ar'),name_en=btrim(d->>'name_en'),active=(d->>'active')::boolean,version=version+1
   where company_id=c and id=item and version=expected;
   if not found then raise exception 'stale_item' using errcode='22023';end if;
