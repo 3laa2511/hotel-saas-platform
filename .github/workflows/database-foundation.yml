@@ -423,3 +423,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_search.sql
       - name: Race a repeated supplier qualification and two independent reviews
         run: bash database/tests/supplier_concurrency.sh ${{ job.services.postgres.id }}
+
+      - name: Apply PI-02 candidate on disposable database only
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/pending/pi-02/supplier_commercial.sql
+      - name: Verify commercial qualification and commitment guard
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_commercial.sql

@@ -1,3 +1,4 @@
+import { SupplierCommercial } from "@/components/property/supplier-commercial";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -443,6 +444,7 @@ export function SupplierMaster({
                         ),
                       )}
                     </div>
+                    <SupplierCommercial key={company_id + property_id + row.id} token={token} hotel={hotel} itemId={row.id} onExpire={onExpire} />
                     <details className="border-t pt-3 text-sm">
                       <summary className="cursor-pointer font-medium">{m.audit}</summary>
                       {row.history.map((h) => (
