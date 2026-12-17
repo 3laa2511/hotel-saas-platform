@@ -1,6 +1,6 @@
 import { z } from "zod";
 const id = z.string().uuid();
-const name = z.string().trim().min(1).max(160).regex(/^[^\x00-\x1f\x7f]+$/u);
+const name = z.string().trim().min(1).max(160).refine(value => !Array.from(value).some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127));
 const code = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
 const decimal = z.string().regex(/^\d{1,12}(\.\d{1,6})?$/);
 const names = { name_ar: name, name_en: name };
