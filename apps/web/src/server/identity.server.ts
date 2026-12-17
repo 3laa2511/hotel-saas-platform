@@ -1,3 +1,4 @@
+import { receiptCommand, receiptAck, checkedReport } from "@/lib/goods-receipt";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
@@ -1849,5 +1850,47 @@ export async function handleWorkspace(
         e.status,
       );
     return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+
+/** PI-06 stays disabled until the integration owner approves all three adapters. */
+export async function handleGoodsReceipt(
+  request: Request,
+  config: Config = configFromEnv(),
+  fetcher: Fetcher = fetch,
+  enabled = process.env["HOTEL_PI06_ENABLED"] === "true",
+) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    if (!enabled) throw new BoundaryError(503, "receipt_unavailable");
+    const token = readBearer(request);
+    const parsed = receiptCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const d = parsed.data;
+    const user = userSchema.safeParse(await providerRequest(config, token, "/auth/v1/user", fetcher));
+    if (!user.success) throw new BoundaryError(401, "authentication_required");
+    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "receipt_unavailable");
+    const scope = {c: d.companyId, p: d.propertyId};
+    if (d.action === "report") {
+      const raw = await providerRequest(config, token, "/rest/v1/rpc/hotel_pi06_report", fetcher,
+        {...scope, po: d.orderId, line: d.lineId, skip: d.skip}, true);
+      return jsonResponse(checkedReport(raw, d));
+    }
+    const body = d.action === "receive"
+      ? {action: d.action, orderId: d.orderId, lines: d.lines}
+      : {action: d.action, orderId: d.orderId, lineId: d.lineId, sourceId: d.sourceId,
+         quantity: d.quantity, kind: d.kind, reason: d.reason};
+    const raw = await providerRequest(config, token, "/rest/v1/rpc/hotel_pi06_write", fetcher,
+      {...scope, req: d.requestId, body}, true);
+    const ack = receiptAck.parse(raw);
+    if (ack.id !== d.requestId) throw new BoundaryError(503, "receipt_unavailable");
+    return jsonResponse(ack);
+  } catch (error) {
+    if (error instanceof BoundaryError)
+      return jsonResponse({error: error.status === 409 ? "receipt_conflict" : error.code}, error.status);
+    return jsonResponse({error: "receipt_unavailable"}, 503);
   }
 }
