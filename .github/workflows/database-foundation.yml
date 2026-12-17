@@ -412,6 +412,9 @@ jobs:
       - name: Check supplier review, deduplication, scope and replay
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_intake.sql
 
+      - name: Race PI-01 intake retries, duplicate names and independent reviews
+        run: bash database/tests/pi01_supplier_intake_concurrency.sh ${{ job.services.postgres.id }}
+
       - name: Apply signed workspace discovery and supplier master
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/086_workspace_supplier_master.sql
       - name: Verify company qualification, hotel scope, expiry, review and revocation
