@@ -68,6 +68,9 @@ begin
  if jsonb_array_length(legs) not between 1 and 100 then
   raise exception 'invalid_legs' using errcode='22023';
  end if;
+ if current_setting('transaction_isolation') <> 'read committed' then
+  raise exception 'pi07_requires_read_committed' using errcode='25000';
+ end if;
  perform pg_advisory_xact_lock(hashtextextended('pi07:'||c::text,0));
  -- Explicitly reject excess precision rather than rounding; no floating point stock.
  if exists(select 1 from jsonb_to_recordset(legs) as v(location_id uuid,item_id uuid,lot_key text,on_hand numeric,reserved numeric,transit numeric)

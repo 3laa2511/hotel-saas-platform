@@ -62,6 +62,9 @@ begin
  or hotel_private.pi07_master_allows(c,dest,it,lot) is distinct from true)) then
   raise exception 'scope_forbidden' using errcode='42501';
  end if;
+ if current_setting('transaction_isolation') <> 'read committed' then
+  raise exception 'pi07_requires_read_committed' using errcode='25000';
+ end if;
  perform pg_advisory_xact_lock(hashtextextended('pi07:'||c::text,0));
  select * into r from hotel_private.pi07_requests where company_id=c and request_key=key;
  if found then
@@ -90,6 +93,9 @@ begin
  if c is null or a is null or rid is null or key is null or op is null or
  op not in ('approve','reject','post','dispatch','receive','release') or why is null
  or length(btrim(why)) not between 1 and 500 then raise exception 'invalid_action' using errcode='22023'; end if;
+ if current_setting('transaction_isolation') <> 'read committed' then
+  raise exception 'pi07_requires_read_committed' using errcode='25000';
+ end if;
  perform pg_advisory_xact_lock(hashtextextended('pi07:'||c::text,0));
  select * into r from hotel_private.pi07_requests where company_id=c and id=rid for update;
  if not found or hotel_private.pi07_authorized(c,a,r.location_id,r.department_id,op) is distinct from true
