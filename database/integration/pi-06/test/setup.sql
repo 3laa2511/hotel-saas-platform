@@ -60,7 +60,7 @@ begin
  if location=pi06_test.id(99) then raise exception 'injected ledger failure' using errcode='23514';end if;
  insert into pi06_test.movements values(event,item,location,delta);
  insert into pi06_test.balances values(item,location,greatest(0,delta))
- on conflict(item,location) do update set qty=pi06_test.balances.qty+delta;
+ on conflict on constraint balances_pkey do update set qty=pi06_test.balances.qty+delta;
  if delta<0 and not exists(select 1 from pi06_test.movements m where m.item=$4 and m.location=$6 and m.delta>0)
  then raise exception 'negative stock' using errcode='23514';end if;
 end$$;
