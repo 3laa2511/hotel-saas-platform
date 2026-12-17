@@ -43,6 +43,8 @@ begin
  s:=public.hotel_supplier_decision(c,p,'qualify','50000000-0000-0000-0000-000000000041',gen_random_uuid(),0,'qualify',array[p],'ref',current_date+10);
  perform set_config('qa.master',s::text,true);
  if public.hotel_supplier_commercial(c,p,s,'read')->>'eligible'<>'false' then raise exception 'missing profile eligible';end if;
+ if public.hotel_supplier_filtered_page(c,p,'',0,0,'unqualified')#>>'{items,0,status}' is distinct from 'unqualified' then raise exception 'missing commercial status';end if;
+ if jsonb_array_length(public.hotel_supplier_filtered_page(c,p,'',0,0,'qualified')->'items')<>0 then raise exception 'unqualified in filtered page';end if;
  b:=jsonb_build_object('registration','CR-001','tax','','address','Test','email','qa@example.test','phone','123','terms','Net 30','currency','SAR','documents',jsonb_build_array(jsonb_build_object('kind','contract','reference','C-1','expires',(current_date+10)::text)));
  begin perform public.hotel_supplier_commercial(c,p,s,'submit',gen_random_uuid(),0,'draft',b||'{"file":"unsafe"}');raise exception 'file field accepted';exception when invalid_parameter_value then null;end;
  if public.hotel_supplier_commercial(c,p,s,'submit',req,0,'draft',b)->>'status'<>'pending' then raise exception 'not pending';end if;

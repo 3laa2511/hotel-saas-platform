@@ -1825,8 +1825,9 @@ export async function handleWorkspace(
       return jsonResponse(validateHistory(payload, d));
     }
     if (d.action === "page") {
-      const response = pageSchema.parse(await call("/rest/v1/rpc/hotel_supplier_page", {
+      const response = pageSchema.parse(await call(d.statusFilter ? "/rest/v1/rpc/hotel_supplier_filtered_page" : "/rest/v1/rpc/hotel_supplier_page", {
         ...scope, term: d.term, listing: d.listing, waiting: d.waiting,
+        ...(d.statusFilter ? { status_filter: d.statusFilter } : {}),
       }, true));
       if (response.companyId !== scope.c || response.propertyId !== scope.p ||
           response.listing !== d.listing || response.waiting !== d.waiting)

@@ -229,7 +229,7 @@ export function SupplierMaster({
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            navigate({ term: draft.trim(), listing: 0, waiting: 0 });
+            navigate({ ...filter, term: draft.trim(), listing: 0, waiting: 0 });
           }}
         >
           <label className={field + " min-w-0 flex-1 basis-60"}>
@@ -244,10 +244,18 @@ export function SupplierMaster({
               disabled={busy}
             />
           </label>
+          {data?.canManage && <label className={field}>
+            {m.statusFilter}
+            <select className="rounded border bg-background p-2" value={filter.statusFilter ?? "all"} disabled={busy}
+              onChange={(e) => navigate({ ...filter, statusFilter: e.target.value as NonNullable<PageFilter["statusFilter"]>, listing: 0, waiting: 0 })}>
+              <option value="all">{m.allStatuses}</option>
+              {(["qualified", "unqualified", "expired", "suspended"] as const).map((status) => <option key={status} value={status}>{m[status]}</option>)}
+            </select>
+          </label>}
           <Button type="submit" disabled={busy}>
             {m.searchAction}
           </Button>
-          {(filter.term || draft) && (
+          {(filter.term || draft || (filter.statusFilter && filter.statusFilter !== "all")) && (
             <Button
               variant="outline"
               type="button"
@@ -423,7 +431,7 @@ export function SupplierMaster({
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {(["renew", "rescope", "suspend"] as const).map((action) =>
-                        (action === "rescope" && row.status !== "qualified") ||
+                        (action === "rescope" && (row.status === "expired" || row.status === "suspended")) ||
                         (action === "suspend" && row.status === "suspended") ? null : (
                           <Button
                             variant="outline"
