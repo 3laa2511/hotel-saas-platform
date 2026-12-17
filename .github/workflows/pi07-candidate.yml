@@ -1,0 +1,57 @@
+name: PI-07 isolated candidate
+on:
+  push:
+    branches: [feat/pi-07-stock-movements]
+    paths: ['database/proposals/pi-07/**', '.github/workflows/pi07-candidate.yml']
+  pull_request:
+    paths: ['database/proposals/pi-07/**', '.github/workflows/pi07-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  stock-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: hotel_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hotel_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b0e666dea672f08b2bb1d3bfb9e5fc0f748bc02a
+          path: dependency-pi02
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 21d292ff3da053515fa25bf57069894fed01bcdc
+          path: dependency-pi05
+          persist-credentials: false
+      - name: Apply pinned dependencies and candidate in disposable PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          apply() { docker exec -i "$PG_CONTAINER" psql -X -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < "$1"; }
+          apply database/tests/bootstrap_ci.sql
+          docker exec "$PG_CONTAINER" psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 -c 'create role service_role nologin'
+          for f in 001_tenant_identity 002_scoped_roles 004_session_liveness 085_supplier_intake; do
+            apply "database/foundation/$f.sql"
+          done
+          apply dependency-pi02/database/foundation/086_workspace_supplier_master.sql
+          apply dependency-pi05/database/proposals/pi-05/stock_master.sql
+          apply database/proposals/pi-07/ledger.sql
+          apply database/proposals/pi-07/master-adapter.sql
+          apply database/proposals/pi-07/workflow.sql
+          apply database/proposals/pi-07/regression.sql
+          apply database/proposals/pi-07/rpc.sql
+          apply database/proposals/pi-07/receipt-adapter.sql
+          apply database/proposals/pi-07/signed-fixture.sql
+          bash database/proposals/pi-07/concurrency.sh "$PG_CONTAINER"
