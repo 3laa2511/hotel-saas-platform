@@ -31,6 +31,8 @@ insert into public.hotel_property_grants(company_id,property_id,user_id,role) va
 insert into hotel_private.supplier_intake(id,company_id,property_id,request_id,submitted_by,business_name,category,contact,status,review_id,reviewed_by,reviewed_at,review_reason)
 values ('50000000-0000-0000-0000-000000000041','10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000041',gen_random_uuid(),'00000000-0000-0000-0000-000000000041','QA Linen','Textiles','contact@example.test','verified',gen_random_uuid(),'00000000-0000-0000-0000-000000000043',now(),'OK');
 
+insert into hotel_private.supplier_intake(id,company_id,property_id,request_id,submitted_by,business_name,category,contact,status,review_id,reviewed_by,reviewed_at,review_reason)
+values ('50000000-0000-0000-0000-000000000045','10000000-0000-0000-0000-000000000041','20000000-0000-0000-0000-000000000043',gen_random_uuid(),'00000000-0000-0000-0000-000000000041','QA Linen','Textiles','contact@example.test','verified',gen_random_uuid(),'00000000-0000-0000-0000-000000000043',now(),'OK');
 -- A second independent central governor for commercial approval.
 insert into public.hotel_company_grants(company_id,user_id,role) values ('10000000-0000-0000-0000-000000000041','00000000-0000-0000-0000-000000000043','companyOwner');
 set local role authenticated;
@@ -42,6 +44,9 @@ begin
  if has_function_privilege('anon','public.hotel_supplier_commercial(uuid,uuid,uuid,text,uuid,int,text,jsonb)','execute') or has_table_privilege('authenticated','hotel_private.supplier_commercial_profile','select') or has_function_privilege('authenticated','hotel_private.require_eligible_supplier(uuid,uuid,uuid)','execute') then raise exception 'privilege leak';end if;
  s:=public.hotel_supplier_decision(c,p,'qualify','50000000-0000-0000-0000-000000000041',gen_random_uuid(),0,'qualify',array[p],'ref',current_date+10);
  perform set_config('qa.master',s::text,true);
+ if public.hotel_supplier_link_duplicate(c,p,'50000000-0000-0000-0000-000000000045',gen_random_uuid(),'same business after independent check')<>s then raise exception 'link result';end if;
+ if jsonb_array_length(public.hotel_supplier_page(c,p,'',0,0)->'pending')<>0 then raise exception 'linked duplicate still pending';end if;
+ if jsonb_array_length(public.hotel_supplier_page(c,p,'',0,0)#>'{items,0,properties}')<>1 then raise exception 'link expanded scope';end if;
  if public.hotel_supplier_commercial(c,p,s,'read')->>'eligible'<>'false' then raise exception 'missing profile eligible';end if;
  if public.hotel_supplier_filtered_page(c,p,'',0,0,'unqualified')#>>'{items,0,status}' is distinct from 'unqualified' then raise exception 'missing commercial status';end if;
  if jsonb_array_length(public.hotel_supplier_filtered_page(c,p,'',0,0,'qualified')->'items')<>0 then raise exception 'unqualified in filtered page';end if;

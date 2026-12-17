@@ -106,7 +106,7 @@ export async function decide(token: string, input: Decision) {
   const receipt = z
     .strictObject({ id: z.string().uuid() })
     .parse(await post("workspace", payload.data, token));
-  if (input.action !== "qualify" && receipt.id !== input.itemId) throw new WorkspaceError("failed");
+  if (input.action !== "qualify" && input.action !== "linkDuplicate" && receipt.id !== input.itemId) throw new WorkspaceError("failed");
   return receipt.id;
 }
 

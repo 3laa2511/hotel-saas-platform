@@ -75,6 +75,7 @@ export const workspaceCommand = z.discriminatedUnion("action", [
     version: z.literal(0),
     targets: hotels,
   }),
+  z.strictObject({ ...write, action: z.literal("linkDuplicate"), version: z.literal(0) }),
   z.strictObject({ ...update, action: z.literal("rescope"), targets: hotels }),
   z.strictObject({ ...update, action: z.literal("suspend") }),
   z.strictObject({ ...update, ...evidence, action: z.literal("renew") }),

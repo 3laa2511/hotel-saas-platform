@@ -121,6 +121,59 @@ returns jsonb language sql security invoker set search_path='' as $$select hotel
 revoke all on function hotel_private.supplier_commercial_validate(jsonb),hotel_private.require_eligible_supplier(uuid,uuid,uuid),hotel_private.supplier_commercial(uuid,uuid,uuid,text,uuid,int,text,jsonb),public.hotel_supplier_commercial(uuid,uuid,uuid,text,uuid,int,text,jsonb) from public,anon,authenticated;
 grant execute on function hotel_private.supplier_commercial(uuid,uuid,uuid,text,uuid,int,text,jsonb),public.hotel_supplier_commercial(uuid,uuid,uuid,text,uuid,int,text,jsonb) to authenticated;
 
+
+-- Preserve all intake records. Linking an independently verified duplicate never expands scope.
+create table hotel_private.supplier_intake_links (
+ company_id uuid not null, property_id uuid not null, intake_id uuid not null, supplier_id uuid not null,
+ request_id uuid not null, actor_id uuid not null, context_property uuid not null, reason text not null,
+ occurred_at timestamptz not null default clock_timestamp(),
+ primary key(company_id,intake_id),unique(company_id,request_id),
+ foreign key(company_id,property_id,intake_id) references hotel_private.supplier_intake(company_id,property_id,id),
+ foreign key(company_id,supplier_id) references hotel_private.supplier_master(company_id,id),
+ foreign key(company_id,actor_id) references public.hotel_memberships(company_id,user_id),
+ foreign key(company_id,context_property) references public.hotel_properties(company_id,id)
+);
+alter table hotel_private.supplier_intake_links enable row level security;
+revoke all on hotel_private.supplier_intake_links from public,anon,authenticated;
+
+create function hotel_private.supplier_link_duplicate(c uuid,p uuid,item uuid,req uuid,why text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); i hotel_private.supplier_intake%rowtype; previous hotel_private.supplier_intake_links%rowtype; target uuid; note text:=btrim(why);
+begin
+ if not hotel_private.current_session_exists() or not hotel_private.supplier_governor(c)
+ or not exists(select 1 from public.hotel_properties where company_id=c and id=p and active)
+ then raise exception 'scope_forbidden' using errcode='42501';end if;
+ if item is null or req is null or note is null or length(note) not between 1 and 500 or note ~ '[[:cntrl:]]' then raise exception 'invalid_link' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended('supplier-link:'||c::text||':'||req::text,0));
+ select * into previous from hotel_private.supplier_intake_links where company_id=c and request_id=req;
+ if found then
+  if previous.intake_id<>item or previous.actor_id<>actor or previous.context_property<>p or previous.reason<>note then raise exception 'replay_conflict' using errcode='22023';end if;
+  return previous.supplier_id;
+ end if;
+ select * into i from hotel_private.supplier_intake where company_id=c and id=item and status='verified' for update;
+ if not found or actor in(i.submitted_by,i.reviewed_by) then raise exception 'scope_forbidden' using errcode='42501';end if;
+ if exists(select 1 from hotel_private.supplier_master where intake_id=item) or exists(select 1 from hotel_private.supplier_intake_links where company_id=c and intake_id=item) then raise exception 'review_conflict' using errcode='22023';end if;
+ select m.id into target from hotel_private.supplier_master m where m.company_id=c and lower(m.business_name)=lower(i.business_name);
+ if target is null then raise exception 'duplicate_not_found' using errcode='22023';end if;
+ insert into hotel_private.supplier_intake_links(company_id,property_id,intake_id,supplier_id,request_id,actor_id,context_property,reason)
+ values(c,i.property_id,item,target,req,actor,p,note);
+ return target;
+end $$;
+create function public.hotel_supplier_link_duplicate(c uuid,p uuid,item uuid,req uuid,why text) returns uuid
+language sql security invoker set search_path='' as $$select hotel_private.supplier_link_duplicate(c,p,item,req,why)$$;
+revoke all on function hotel_private.supplier_link_duplicate(uuid,uuid,uuid,uuid,text),public.hotel_supplier_link_duplicate(uuid,uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function hotel_private.supplier_link_duplicate(uuid,uuid,uuid,uuid,text),public.hotel_supplier_link_duplicate(uuid,uuid,uuid,uuid,text) to authenticated;
+
+-- The old qualification RPC locks the same intake row before insert.
+create function hotel_private.supplier_prevent_linked_qualification() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if exists(select 1 from hotel_private.supplier_intake_links where company_id=new.company_id and intake_id=new.intake_id) then raise exception 'review_conflict' using errcode='22023';end if;
+ return new;
+end $$;
+revoke all on function hotel_private.supplier_prevent_linked_qualification() from public,anon,authenticated;
+create trigger supplier_prevent_linked_qualification before insert on hotel_private.supplier_master for each row execute function hotel_private.supplier_prevent_linked_qualification();
+
 -- Read-only predicate for the register. This does not replace the locking commitment guard.
 create function hotel_private.supplier_commercial_current(c uuid,s uuid) returns boolean
 language sql stable security invoker set search_path='' as $$
@@ -148,7 +201,7 @@ begin
     (auth.uid() not in(i.submitted_by,i.reviewed_by)) can_qualify,
     exists(select 1 from hotel_private.supplier_master d where d.company_id=c and lower(d.business_name)=lower(i.business_name)) duplicate
    from hotel_private.supplier_intake i join public.hotel_properties pr on pr.company_id=i.company_id and pr.id=i.property_id and pr.active
-   where i.company_id=c and i.status='verified' and not exists(select 1 from hotel_private.supplier_master m where m.intake_id=i.id)
+   where i.company_id=c and i.status='verified' and not exists(select 1 from hotel_private.supplier_master m where m.intake_id=i.id) and not exists(select 1 from hotel_private.supplier_intake_links l where l.company_id=c and l.intake_id=i.id)
    and (needle='' or strpos(lower(i.business_name),needle)>0 or strpos(lower(i.category),needle)>0)
    order by i.reviewed_at,i.id limit 21 offset (waiting * 20)) v;
  end if;
@@ -183,7 +236,7 @@ begin
     (auth.uid() not in(i.submitted_by,i.reviewed_by)) can_qualify,
     exists(select 1 from hotel_private.supplier_master d where d.company_id=c and lower(d.business_name)=lower(i.business_name)) duplicate
    from hotel_private.supplier_intake i join public.hotel_properties pr on pr.company_id=i.company_id and pr.id=i.property_id and pr.active
-   where i.company_id=c and i.status='verified' and not exists(select 1 from hotel_private.supplier_master m where m.intake_id=i.id)
+   where i.company_id=c and i.status='verified' and not exists(select 1 from hotel_private.supplier_master m where m.intake_id=i.id) and not exists(select 1 from hotel_private.supplier_intake_links l where l.company_id=c and l.intake_id=i.id)
    order by i.reviewed_at,i.id limit 100) v;
  end if;
  select coalesce(jsonb_agg(to_jsonb(q) order by q.updated_at desc,q.id),'[]') into items from (

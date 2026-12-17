@@ -32,6 +32,7 @@ export const en: Messages = {
     waiting: "Awaiting qualification",
     registry: "Company register",
     duplicate: "This name already exists in the company register. Review the existing supplier’s hotels.",
+    linkDuplicate: "Link submission to existing supplier without changing hotel access",
     authority: "Another administrator must complete this step.",
     proof: "Document review reference",
     proofHelp: "Enter a review reference only. Do not include sensitive information or files.",

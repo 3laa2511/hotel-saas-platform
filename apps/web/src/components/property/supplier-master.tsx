@@ -95,7 +95,9 @@ export function SupplierMaster({
     const command: Decision =
       editor.action === "qualify"
         ? { ...common, ...evidence, action: "qualify", version: 0, targets }
-        : editor.action === "rescope"
+        : editor.action === "linkDuplicate"
+          ? { ...common, action: "linkDuplicate", version: 0 }
+          : editor.action === "rescope"
           ? { ...common, action: "rescope", targets }
           : editor.action === "renew"
             ? { ...common, ...evidence, action: "renew" }
@@ -369,7 +371,10 @@ export function SupplierMaster({
                       </span>
                     </div>
                     {i.duplicate ? (
-                      <p>{m.duplicate}</p>
+                      <div className="space-y-2">
+                        <p>{m.duplicate}</p>
+                        {i.can_qualify && <Button type="button" disabled={busy} variant="outline" onClick={() => begin({ action: "linkDuplicate", id: i.id, name: i.business_name, version: 0, properties: [] })}>{m.linkDuplicate}</Button>}
+                      </div>
                     ) : !i.can_qualify ? (
                       <p>{m.authority}</p>
                     ) : (

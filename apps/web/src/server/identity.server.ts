@@ -1842,6 +1842,12 @@ export async function handleWorkspace(
         throw new BoundaryError(503, "identity_unavailable");
       return jsonResponse(response);
     }
+    if (d.action === "linkDuplicate") {
+      const id = uuid.parse(await call("/rest/v1/rpc/hotel_supplier_link_duplicate", {
+        ...scope, item: d.itemId, req: d.requestId, why: d.reason,
+      }, true));
+      return jsonResponse({ id });
+    }
     const args = {
       ...scope,
       op: d.action,
