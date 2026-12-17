@@ -25,3 +25,5 @@ Status: IN DEVELOPMENT, not acceptance passed. Baseline 0ebc18dc6faf010f6201034f
 
 ## Evidence
 Code and test sources are committed, not a claim that they pass. The database candidate is not part of the numbered foundation or existing CI registration. No local PostgreSQL or repository checkout available in this session; GitHub runner outcomes must be checked separately. Do not mark PI-03 complete or enable production UI before integration and staging acceptance.
+
+Candidate tests: `requisition_drafts_test.sql` covers permission denial, same-key replay, cross-department/company, other requester, stale version, approval denial and immediate revocation. `requisition_drafts_concurrency.sh` races identical creates then edit versus cancel; execute only on a fresh disposable CI container after all base migrations and candidate SQL. These scripts are authored but not executed in this session. Budget approval and PO concurrency remain blocked on contracts.
