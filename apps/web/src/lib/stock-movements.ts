@@ -15,7 +15,7 @@ export const movementCommand = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     ...scope, action: z.literal("submit"), requestId: id, kind: z.enum(movementKinds),
-    locationId: id, destinationId: id.nullable(), itemId: id, lotKey: z.union([z.literal(""), id]),
+    locationId: id, destinationId: id.nullable(), itemId: id, lotKey: z.union([z.literal(""), z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,63}$/)]),
     departmentId: id.nullable(), quantity: z.string().regex(/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$/), reason,
   }).refine((d) => (d.kind === "transfer") === (d.destinationId !== null) &&
     d.locationId !== d.destinationId && (d.kind !== "issue" || d.departmentId !== null) &&

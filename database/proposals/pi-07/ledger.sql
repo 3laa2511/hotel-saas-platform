@@ -1,5 +1,5 @@
 -- PI-07 candidate, NOT a numbered migration. Do not deploy before PI-05/06 agreement.
--- Install after PI-05 candidate 105; only stock_ledger contains quantity records.
+-- Install after the current PI-05 master candidate; PI-07 owns the sole stock_ledger.
 -- Requires PI-05 canonical tables and PI-07 master adapter.
 begin;
 create table hotel_private.pi07_events (
@@ -21,28 +21,42 @@ create table hotel_private.pi07_events (
  foreign key(company_id,reverses) references hotel_private.pi07_events(company_id,id),
  check((source_kind='reversal')=(reverses is not null))
 );
--- No second movement table. All deltas use PI-05's canonical stock_ledger.
-do $$ begin
- if exists(select 1 from hotel_private.stock_ledger) then
-  raise exception 'existing_stock_requires_reconciliation';
- end if;
-end $$;
-alter table hotel_private.stock_ledger drop constraint stock_ledger_state_check;
-alter table hotel_private.stock_ledger add constraint stock_ledger_state_check
- check(state in ('available','reserved','quarantined','damaged','in_transit'));
-alter table hotel_private.stock_ledger add column pi07_event_id uuid not null,
- add foreign key(company_id,pi07_event_id) references hotel_private.pi07_events(company_id,id);
+-- PI-05 no longer defines a competing ledger. This is the only physical quantity journal.
+create table hotel_private.stock_ledger (
+ company_id uuid not null, id uuid not null default gen_random_uuid(), item_id uuid not null, location_id uuid not null, lot_id uuid,
+ source_module text not null check(source_module in ('PI-06','PI-07','POS')),
+ source_id uuid not null, line_no integer not null check(line_no>0), leg_no integer not null check(leg_no>0),
+ state text not null check(state in ('available','reserved','quarantined','damaged','in_transit')),
+ delta numeric(18,6) not null check(delta<>0 and abs(delta)<1000000000000),
+ entered_quantity numeric(18,6) not null check(entered_quantity>0 and entered_quantity<1000000000000),
+ unit_id uuid not null, factor_snapshot numeric(18,6) not null check(factor_snapshot>0 and factor_snapshot<1000000000000),
+ approved_by uuid not null, actor_id uuid not null, recorded_at timestamptz not null default clock_timestamp(),
+ pi07_event_id uuid not null,
+ primary key(company_id,id), unique(company_id,source_module,source_id,line_no,leg_no),
+ foreign key(company_id,item_id) references hotel_private.stock_items(company_id,id),
+ foreign key(company_id,location_id) references hotel_private.stock_locations(company_id,id),
+ foreign key(company_id,item_id,lot_id) references hotel_private.stock_lots(company_id,item_id,id),
+ foreign key(company_id,item_id,unit_id) references hotel_private.stock_item_units(company_id,item_id,unit_id),
+ foreign key(company_id,approved_by) references public.hotel_memberships(company_id,user_id),
+ foreign key(company_id,actor_id) references public.hotel_memberships(company_id,user_id),
+ foreign key(company_id,pi07_event_id) references hotel_private.pi07_events(company_id,id),
+ check(abs(delta)=entered_quantity*factor_snapshot)
+);
+create index stock_ledger_position on hotel_private.stock_ledger(company_id,location_id,item_id,lot_id,state);
+alter table hotel_private.stock_ledger enable row level security;
+revoke all on hotel_private.stock_ledger from public,anon,authenticated,service_role;
 create index pi07_event_legs_lookup on hotel_private.stock_ledger(company_id,pi07_event_id);
 alter table hotel_private.pi07_events enable row level security;
 revoke all on hotel_private.pi07_events from public,anon,authenticated,service_role;
 create view hotel_private.pi07_legs with (security_invoker=true) as
- select company_id,pi07_event_id as event_id,location_id,item_id,coalesce(lot_id::text,'') as lot_key,
+ select l.company_id,l.pi07_event_id as event_id,l.location_id,l.item_id,coalesce(lot.code,'') as lot_key,
  coalesce(sum(delta) filter(where state in ('available','reserved')),0) as on_hand,
  coalesce(sum(delta) filter(where state='reserved'),0) as reserved,
  coalesce(sum(delta) filter(where state='in_transit'),0) as transit
- from hotel_private.stock_ledger group by company_id,pi07_event_id,location_id,item_id,lot_id;
+ from hotel_private.stock_ledger l left join hotel_private.stock_lots lot on lot.company_id=l.company_id and lot.item_id=l.item_id and lot.id=l.lot_id
+ group by l.company_id,l.pi07_event_id,l.location_id,l.item_id,lot.code;
 revoke all on hotel_private.pi07_legs from public,anon,authenticated,service_role;
-create or replace view hotel_private.stock_balances with (security_invoker=true) as
+create view hotel_private.stock_balances with (security_invoker=true) as
  select company_id,location_id,item_id,lot_id,
  coalesce(sum(delta) filter(where state='available'),0) available,
  coalesce(sum(delta) filter(where state='reserved'),0) reserved,
@@ -50,6 +64,7 @@ create or replace view hotel_private.stock_balances with (security_invoker=true)
  coalesce(sum(delta) filter(where state='damaged'),0) damaged,
  coalesce(sum(delta) filter(where state='in_transit'),0) in_transit
  from hotel_private.stock_ledger group by company_id,location_id,item_id,lot_id;
+revoke all on hotel_private.stock_balances from public,anon,authenticated,service_role;
 
 create function hotel_private.pi07_immutable() returns trigger
 language plpgsql set search_path='' as $$
@@ -73,7 +88,7 @@ returns uuid language plpgsql security invoker set search_path='' as $$
 declare
  prior hotel_private.pi07_events%rowtype;
  x record; eid uuid; normalized jsonb;
- oh numeric; rs numeric; tr numeric; y record; base_unit uuid; f numeric; u uuid; entered numeric; legno integer:=0;
+ oh numeric; rs numeric; tr numeric; y record; base_unit uuid; lot_uuid uuid; f numeric; u uuid; entered numeric; legno integer:=0;
 begin
  if c is null or src is null or a is null or approver is null or k is null or why is null or
     length(btrim(why)) not between 1 and 500 or
@@ -113,7 +128,7 @@ begin
  end if;
  if k='reversal' then
   select * into prior from hotel_private.pi07_events where company_id=c and id=undo;
-  if not found or prior.source_kind in ('reversal','dispatch','receive','reserve','release') or prior.actor=a or approver=a then
+  if not found or prior.source_kind not in ('issue','waste','count','department_return') or prior.actor=a or approver=a then
    raise exception 'reversal_forbidden' using errcode='42501';
   end if;
   if normalized is distinct from (select jsonb_agg(jsonb_build_object('location_id',location_id,'item_id',item_id,'lot_key',lot_key,
@@ -141,6 +156,10 @@ begin
  for x in select * from jsonb_to_recordset(normalized) as v(location_id uuid,item_id uuid,lot_key text,on_hand numeric,reserved numeric,transit numeric)
  loop
   select item.base_unit_id into strict base_unit from hotel_private.stock_items item where item.company_id=c and item.id=x.item_id;
+  lot_uuid:=null;
+  if x.lot_key<>'' then
+   select lot.id into strict lot_uuid from hotel_private.stock_lots lot where lot.company_id=c and lot.item_id=x.item_id and lot.code=x.lot_key;
+  end if;
   u:=coalesce(entered_unit,base_unit);
   select conv.factor into strict f from hotel_private.stock_item_units conv where conv.company_id=c and conv.item_id=x.item_id and conv.unit_id=u;
   if f is distinct from coalesce(factor_snapshot,1) then raise exception 'unit_snapshot_conflict' using errcode='23514';end if;
@@ -150,7 +169,7 @@ begin
    if entered<=0 or entered>=1000000000000 or entered*f<>abs(y.delta) then raise exception 'inexact_conversion' using errcode='22023';end if;
    legno:=legno+1;
    insert into hotel_private.stock_ledger(company_id,item_id,location_id,lot_id,source_module,source_id,line_no,leg_no,state,delta,entered_quantity,unit_id,factor_snapshot,approved_by,actor_id,pi07_event_id)
-   values(c,x.item_id,x.location_id,nullif(x.lot_key,'')::uuid,
+   values(c,x.item_id,x.location_id,lot_uuid,
     case when k in ('receipt','supplier_return') then 'PI-06' when k='consumption' then 'POS' else 'PI-07' end,
     src,1,legno,y.state,y.delta,entered,u,f,approver,a,eid);
   end loop;

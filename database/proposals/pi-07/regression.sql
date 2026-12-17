@@ -1,6 +1,6 @@
 -- Disposable DB only after PI-05 migration and PI-07 ledger/workflow.
 -- Fixtures below intentionally mock permission checks to test ledger invariants; no signed-session acceptance.
--- Requires service_role and actual PI-05 canonical tables. Run without installing master-adapter.sql.
+-- Requires service_role and actual PI-05 canonical tables. Run after master-adapter.sql; mock functions roll back.
 begin;
 insert into auth.users(id) values ('71000000-0000-0000-0000-000000000001'),('71000000-0000-0000-0000-000000000002');
 insert into public.hotel_companies(id,slug,name) values ('72000000-0000-0000-0000-000000000001','pi07-alpha','PI07 Alpha'),('72000000-0000-0000-0000-000000000002','pi07-beta','PI07 Beta');
@@ -20,15 +20,15 @@ insert into hotel_private.stock_warehouses(company_id,id,code,name_ar,name_en,ki
 insert into hotel_private.stock_locations(company_id,id,warehouse_id,code,name_ar,name_en) values
  ('72000000-0000-0000-0000-000000000001','73000000-0000-0000-0000-000000000001','77000000-0000-0000-0000-000000000001','A','A','A'),
  ('72000000-0000-0000-0000-000000000001','73000000-0000-0000-0000-000000000002','77000000-0000-0000-0000-000000000001','B','B','B');
-create function hotel_private.pi07_master_allows(c uuid,l uuid,i uuid,b text) returns boolean language sql as $$
- select c='72000000-0000-0000-0000-000000000001' and l in ('73000000-0000-0000-0000-000000000001','73000000-0000-0000-0000-000000000002')
- and i='74000000-0000-0000-0000-000000000001' and b in ('','expired')
+create or replace function hotel_private.pi07_master_allows(c uuid,loc uuid,it uuid,lot_key text) returns boolean language sql as $$
+ select c='72000000-0000-0000-0000-000000000001' and loc in ('73000000-0000-0000-0000-000000000001','73000000-0000-0000-0000-000000000002')
+ and it='74000000-0000-0000-0000-000000000001' and lot_key in ('','expired')
 $$;
-create function hotel_private.pi07_authorized(c uuid,a uuid,l uuid,d uuid,op text) returns boolean language sql as $$
+create or replace function hotel_private.pi07_can_act(c uuid,a uuid,l uuid,d uuid,op text) returns boolean language sql as $$
  select c='72000000-0000-0000-0000-000000000001' and a in ('71000000-0000-0000-0000-000000000001','71000000-0000-0000-0000-000000000002')
  and (l='73000000-0000-0000-0000-000000000001' or (l='73000000-0000-0000-0000-000000000002' and a='71000000-0000-0000-0000-000000000002'))
 $$;
-create function hotel_private.pi07_issuable(c uuid,i uuid,b text) returns boolean language sql as $$ select b<>'expired' $$;
+create or replace function hotel_private.pi07_issuable(c uuid,it uuid,lot_key text) returns boolean language sql as $ select lot_key<>'expired' $;
 do $$
 declare
  c uuid:='72000000-0000-0000-0000-000000000001'; a uuid:='71000000-0000-0000-0000-000000000001';
@@ -80,7 +80,7 @@ begin
  if n<>3 then raise exception 'unexpected posting count: %',n; end if;
 end $$;
 -- grant second hotel scope to both synthetic actors for transfer lifecycle tests only.
-create or replace function hotel_private.pi07_authorized(c uuid,a uuid,l uuid,d uuid,op text) returns boolean language sql as $$
+create or replace function hotel_private.pi07_can_act(c uuid,a uuid,l uuid,d uuid,op text) returns boolean language sql as $$
  select c='72000000-0000-0000-0000-000000000001' and a in ('71000000-0000-0000-0000-000000000001','71000000-0000-0000-0000-000000000002')
  and l in ('73000000-0000-0000-0000-000000000001','73000000-0000-0000-0000-000000000002')
 $$;

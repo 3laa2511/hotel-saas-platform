@@ -56,9 +56,9 @@ begin
     ((k='transfer')<>(dest is not null)) or (dest=loc) or (k='issue' and dept is null) then
   raise exception 'invalid_stock_request' using errcode='22023';
  end if;
- if hotel_private.pi07_authorized(c,a,loc,dept,'submit') is distinct from true
+ if hotel_private.pi07_can_act(c,a,loc,dept,'submit') is distinct from true
  or hotel_private.pi07_master_allows(c,loc,it,lot) is distinct from true
- or (dest is not null and (hotel_private.pi07_authorized(c,a,dest,null,'transfer_request') is distinct from true
+ or (dest is not null and (hotel_private.pi07_can_act(c,a,dest,null,'transfer_request') is distinct from true
  or hotel_private.pi07_master_allows(c,dest,it,lot) is distinct from true)) then
   raise exception 'scope_forbidden' using errcode='42501';
  end if;
@@ -98,8 +98,8 @@ begin
  end if;
  perform pg_advisory_xact_lock(hashtextextended('pi07:'||c::text,0));
  select * into r from hotel_private.pi07_requests where company_id=c and id=rid for update;
- if not found or hotel_private.pi07_authorized(c,a,r.location_id,r.department_id,op) is distinct from true
- or (r.destination_id is not null and hotel_private.pi07_authorized(c,a,r.destination_id,null,op) is distinct from true) then
+ if not found or hotel_private.pi07_can_act(c,a,r.location_id,r.department_id,op) is distinct from true
+ or (r.destination_id is not null and hotel_private.pi07_can_act(c,a,r.destination_id,null,op) is distinct from true) then
   raise exception 'scope_forbidden' using errcode='42501';
  end if;
  select * into prev from hotel_private.pi07_actions where company_id=c and action_key=key;
