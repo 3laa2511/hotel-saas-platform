@@ -89,7 +89,7 @@ function fillSubmission(name: string) {
     [m.name, name],
     [m.category, "Laundry"],
     [m.contact, "qa@example.test"],
-  ]) {
+  ] as const) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
   fireEvent.click(button(m.submit));
