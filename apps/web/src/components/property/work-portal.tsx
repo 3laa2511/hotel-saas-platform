@@ -24,6 +24,7 @@ import { authenticate, directory, endSession, WorkspaceError } from "@/services/
 import type { Directory, Hotel } from "@/lib/live-workspace";
 import { disableWorkforceDevicePush } from "./workforce-push-settings";
 import { SupplierMaster } from "./supplier-master";
+import { StockMaster } from "./stock-master";
 
 const card = "rounded-2xl border bg-card p-5 shadow-sm sm:p-7";
 const link =
@@ -51,6 +52,8 @@ export function WorkPortal() {
   const [error, setError] = useState<string>("");
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
+  const [stock, openStock] = useState(false);
+  const { locale } = usePreferences();
   const [revision, reload] = useState(0);
   const justVerified = useRef(false);
   const active = access?.items.find((h) => h.property_id === selected) ?? access?.items[0];
@@ -64,6 +67,7 @@ export function WorkPortal() {
     setNotice("");
     setLanguageOverride(null);
     open(false);
+    openStock(false);
   };
   useEffect(() => {
     if (!token) return;
@@ -105,6 +109,7 @@ export function WorkPortal() {
         setChoices(null);
         setSession(null);
         open(false);
+    openStock(false);
         if (e instanceof WorkspaceError && e.code === "expired") {
           setToken(null);
           setSelected("");
@@ -180,6 +185,7 @@ export function WorkPortal() {
     setNotice("");
     setManager(h.can_manage && !h.can_self);
     open(false);
+    openStock(false);
   }
   const employeeLinks = [
     ["/people-access", m.team, Users],
@@ -303,6 +309,7 @@ export function WorkPortal() {
                 disabled={busy}
                 onClick={() => {
                   open(false);
+    openStock(false);
                   setAccess(null);
                   reload((n) => n + 1);
                 }}
@@ -375,6 +382,8 @@ export function WorkPortal() {
                   </button>
                 )}
               </div>
+              {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{locale==="ar"?"إدارة بيانات المخزون":"Inventory master"}</Button>}
+              {stock && (active.can_intake || active.can_master) && <StockMaster key={active.company_id+active.property_id} hotel={active} token={token}/>}
               {catalog && (active.can_intake || active.can_master) && (
                 <SupplierMaster
                   key={active.property_id + String(active.can_master)}

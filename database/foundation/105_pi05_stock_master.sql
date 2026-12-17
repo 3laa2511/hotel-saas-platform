@@ -108,10 +108,12 @@ create table hotel_private.stock_master_events (
 do $$ declare t text; begin
  foreach t in array array['stock_categories','stock_units','stock_items','stock_item_units','stock_warehouses','stock_locations','stock_policies','stock_lots','stock_ledger','stock_master_events'] loop
  execute format('alter table hotel_private.%I enable row level security',t);
- execute format('revoke all on hotel_private.%I from public,anon,authenticated,service_role',t);
+ execute format('revoke all on hotel_private.%I from public,anon,authenticated',t);
+ if exists(select 1 from pg_roles where rolname='service_role') then execute format('revoke all on hotel_private.%I from service_role',t); end if;
  end loop;
 end $$;
-revoke all on hotel_private.stock_balances from public,anon,authenticated,service_role;
+revoke all on hotel_private.stock_balances from public,anon,authenticated;
+do $ begin if exists(select 1 from pg_roles where rolname='service_role') then execute 'revoke all on hotel_private.stock_balances from service_role'; end if;end $;
 
 create function hotel_private.stock_scope(c uuid,p uuid) returns boolean language sql stable security invoker set search_path='' as $$
  select hotel_private.current_session_exists() and exists(select 1 from public.hotel_properties h where h.company_id=c and h.id=p and h.active)
@@ -121,7 +123,7 @@ create function hotel_private.stock_location_visible(c uuid,p uuid,l uuid) retur
  select exists(select 1 from hotel_private.stock_locations x join hotel_private.stock_warehouses w on w.company_id=x.company_id and w.id=x.warehouse_id
  where x.company_id=c and x.id=l and (hotel_private.supplier_governor(c) or w.property_id=p))
 $$;
-create function hotel_private.stock_master_read(c uuid,p uuid,kind text,term text,page int) returns jsonb
+create function hotel_private.stock_master_read(c uuid,p uuid,requested_kind text,term text,page int) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare rows jsonb; needle text:=lower(btrim(term)); governor boolean:=hotel_private.supplier_governor(c);
 begin
@@ -129,28 +131,28 @@ begin
  if term is null or length(term)>100 or page is null or page not between 0 and 10000 then raise exception 'invalid_query' using errcode='22023';end if;
  -- Every branch explicitly scopes by company; warehouse-dependent data is additionally property scoped.
  with records as (
- select to_jsonb(x) - 'company_id' as data from hotel_private.stock_categories x where kind='category' and x.company_id=c
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_units x where kind='unit' and x.company_id=c
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_items x where kind='item' and x.company_id=c
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_item_units x where kind='conversion' and x.company_id=c
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_warehouses x where kind='warehouse' and x.company_id=c and (governor or x.property_id=p)
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_locations x where kind='location' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.id)
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_policies x where kind='policy' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
- union all select to_jsonb(x)-'company_id' from hotel_private.stock_lots x where kind='lot' and x.company_id=c and governor
- union all select jsonb_build_object('id',x.id,'name',x.name,'code',x.code) from public.hotel_properties x where kind='property' and x.company_id=c and x.active and (governor or x.id=p)
- union all select jsonb_build_object('id',x.id,'name',x.name,'code',x.code,'property_id',x.property_id) from public.hotel_departments x where kind='department' and x.company_id=c and x.active and (governor or x.property_id=p)
+ select to_jsonb(x) - 'company_id' as data from hotel_private.stock_categories x where requested_kind='category' and x.company_id=c
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_units x where requested_kind='unit' and x.company_id=c
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_items x where requested_kind='item' and x.company_id=c
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_item_units x where requested_kind='conversion' and x.company_id=c
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_warehouses x where requested_kind='warehouse' and x.company_id=c and (governor or x.property_id=p)
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_locations x where requested_kind='location' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.id)
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_policies x where requested_kind='policy' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
+ union all select to_jsonb(x)-'company_id' from hotel_private.stock_lots x where requested_kind='lot' and x.company_id=c and governor
+ union all select jsonb_build_object('id',x.id,'name',x.name,'code',x.code) from public.hotel_properties x where requested_kind='property' and x.company_id=c and x.active and (governor or x.id=p)
+ union all select jsonb_build_object('id',x.id,'name',x.name,'code',x.code,'property_id',x.property_id) from public.hotel_departments x where requested_kind='department' and x.company_id=c and x.active and (governor or x.property_id=p)
  union all select jsonb_build_object('item_id',x.item_id,'location_id',x.location_id,'available',coalesce(sum(b.available),0),'reserved',coalesce(sum(b.reserved),0),'minimum',x.minimum,'maximum',x.maximum,'reorder_point',x.reorder_point,'low_stock',coalesce(sum(b.available),0)<=x.reorder_point)
  from hotel_private.stock_policies x left join hotel_private.stock_balances b using(company_id,item_id,location_id)
- where kind='reorder' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
+ where requested_kind='reorder' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
  group by x.company_id,x.item_id,x.location_id,x.minimum,x.maximum,x.reorder_point
  union all select (to_jsonb(x)-'company_id') || jsonb_build_object('expired',coalesce(l.expires_on<current_date,false),'expiring',coalesce(l.expires_on between current_date and current_date+30,false),'expires_on',l.expires_on)
  from hotel_private.stock_balances x left join hotel_private.stock_lots l on l.company_id=x.company_id and l.item_id=x.item_id and l.id=x.lot_id
- where kind='balance' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
+ where requested_kind='balance' and x.company_id=c and hotel_private.stock_location_visible(c,p,x.location_id)
  )
  select coalesce(jsonb_agg(q.data order by q.data::text),'[]'::jsonb) into rows
  from (select data from records where needle='' or strpos(lower(data::text),needle)>0 order by data::text limit 51 offset page*50) q;
- if kind is null or kind not in ('category','unit','item','conversion','warehouse','location','policy','lot','property','department','reorder','balance') then raise exception 'invalid_kind' using errcode='22023';end if;
- return jsonb_build_object('companyId',c,'propertyId',p,'kind',kind,'page',page,'canManage',governor,'more',jsonb_array_length(rows)>50,'items',rows-50);
+ if requested_kind is null or requested_kind not in ('category','unit','item','conversion','warehouse','location','policy','lot','property','department','reorder','balance') then raise exception 'invalid_kind' using errcode='22023';end if;
+ return jsonb_build_object('companyId',c,'propertyId',p,'kind',requested_kind,'page',page,'canManage',governor,'more',jsonb_array_length(rows)>50,'items',rows-50);
 end $$;
 
 create function hotel_private.stock_master_write(c uuid,p uuid,kind text,req uuid,d jsonb) returns uuid
@@ -172,6 +174,75 @@ begin
  when 'policy' then array['item_id','location_id','minimum','reorder_point','maximum','version']
  when 'lot' then array['item_id','code','expires_on'] end;
  if allowed is null or exists(select 1 from jsonb_object_keys(d) k where not(k=any(allowed))) then raise exception 'invalid_payload' using errcode='22023';end if;
+ if exists(select 1 from jsonb_each(d) e where e.key in ('factor','minimum','reorder_point','maximum') and (jsonb_typeof(e.value)<>'string' or (e.value#>>'{}') !~ '^[0-9]{1,12}([.][0-9]{1,6})? No stock quantity fields accepted.
+ perform pg_advisory_xact_lock(hashtextextended('stock-master:'||c::text||':'||req::text,0));
+ select * into old from hotel_private.stock_master_events where company_id=c and request_id=req;
+ if found then
+  if old.property_id<>p or old.actor_id<>auth.uid() or old.entity<>kind or old.payload<>d then raise exception 'replay_conflict' using errcode='22023';end if;
+  return req;
+ end if;
+ if kind='category' then
+  insert into hotel_private.stock_categories(company_id,id,code,name_ar,name_en) values(c,req,upper(btrim(d->>'code')),btrim(d->>'name_ar'),btrim(d->>'name_en'));
+ elsif kind='unit' then
+  insert into hotel_private.stock_units(company_id,id,code,name_ar,name_en,dimension) values(c,req,upper(btrim(d->>'code')),btrim(d->>'name_ar'),btrim(d->>'name_en'),d->>'dimension');
+ elsif kind='item' then
+  base:=(d->>'base_unit_id')::uuid;
+  select u.dimension into strict dim from hotel_private.stock_units u where u.company_id=c and u.id=base;
+  insert into hotel_private.stock_items(company_id,id,sku,barcode,name_ar,name_en,category_id,base_unit_id,dimension,tracking)
+  values(c,req,upper(btrim(d->>'sku')),nullif(upper(btrim(d->>'barcode')),''),btrim(d->>'name_ar'),btrim(d->>'name_en'),(d->>'category_id')::uuid,base,dim,d->>'tracking');
+  insert into hotel_private.stock_item_units values(c,req,base,dim,1);
+ elsif kind='item_update' then
+  item:=(d->>'item_id')::uuid;expected:=(d->>'version')::int;
+  update hotel_private.stock_items set name_ar=btrim(d->>'name_ar'),name_en=btrim(d->>'name_en'),active=(d->>'active')::boolean,version=version+1
+  where company_id=c and id=item and version=expected;
+  if not found then raise exception 'stale_item' using errcode='22023';end if;
+ elsif kind='conversion' then
+  item:=(d->>'item_id')::uuid;
+  select x.dimension into strict dim from hotel_private.stock_items x where x.company_id=c and x.id=item and x.active;
+  insert into hotel_private.stock_item_units values(c,item,(d->>'unit_id')::uuid,dim,(d->>'factor')::numeric);
+ elsif kind='warehouse' then
+  prop:=(d->>'property_id')::uuid;dep:=(d->>'department_id')::uuid;
+  if (not governor and (prop is distinct from p or d->>'kind'='central')) or
+  (prop is not null and not exists(select 1 from public.hotel_properties h where h.company_id=c and h.id=prop and h.active)) or
+  (dep is not null and not exists(select 1 from public.hotel_departments h where h.company_id=c and h.property_id=prop and h.id=dep and h.active))
+  then raise exception 'scope_forbidden' using errcode='42501';end if;
+  insert into hotel_private.stock_warehouses(company_id,id,property_id,department_id,code,name_ar,name_en,kind)
+  values(c,req,prop,dep,upper(btrim(d->>'code')),btrim(d->>'name_ar'),btrim(d->>'name_en'),d->>'kind');
+ elsif kind='location' then
+  wh:=(d->>'warehouse_id')::uuid;
+  if not exists(select 1 from hotel_private.stock_warehouses w where w.company_id=c and w.id=wh and (governor or w.property_id=p)) then raise exception 'scope_forbidden' using errcode='42501';end if;
+  insert into hotel_private.stock_locations(company_id,id,warehouse_id,parent_id,code,name_ar,name_en)
+  values(c,req,wh,(d->>'parent_id')::uuid,upper(btrim(d->>'code')),btrim(d->>'name_ar'),btrim(d->>'name_en'));
+ elsif kind='policy' then
+  item:=(d->>'item_id')::uuid;loc:=(d->>'location_id')::uuid;expected:=(d->>'version')::int;
+  if not hotel_private.stock_location_visible(c,p,loc) then raise exception 'scope_forbidden' using errcode='42501';end if;
+  if expected=0 then
+   insert into hotel_private.stock_policies(company_id,item_id,location_id,minimum,reorder_point,maximum) values(c,item,loc,(d->>'minimum')::numeric,(d->>'reorder_point')::numeric,(d->>'maximum')::numeric);
+  else
+   update hotel_private.stock_policies set minimum=(d->>'minimum')::numeric,reorder_point=(d->>'reorder_point')::numeric,maximum=(d->>'maximum')::numeric,version=version+1
+   where company_id=c and item_id=item and location_id=loc and version=expected;
+   if not found then raise exception 'stale_policy' using errcode='22023';end if;
+  end if;
+ elsif kind='lot' then
+  item:=(d->>'item_id')::uuid;
+  select x.tracking into strict tr from hotel_private.stock_items x where x.company_id=c and x.id=item and x.active;
+  if tr='none' or (tr='expiry' and d->>'expires_on' is null) then raise exception 'invalid_tracking' using errcode='22023';end if;
+  insert into hotel_private.stock_lots(company_id,id,item_id,code,expires_on) values(c,req,item,upper(btrim(d->>'code')),(d->>'expires_on')::date);
+ end if;
+ insert into hotel_private.stock_master_events(company_id,request_id,property_id,actor_id,entity,payload) values(c,req,p,auth.uid(),kind,d);
+ return req;
+end $$;
+create function public.hotel_stock_master_read(c uuid,p uuid,kind text,term text,page int) returns jsonb language sql stable security invoker set search_path='' as $$select hotel_private.stock_master_read(c,p,kind,term,page)$$;
+create function public.hotel_stock_master_write(c uuid,p uuid,kind text,req uuid,d jsonb) returns uuid language sql security invoker set search_path='' as $$select hotel_private.stock_master_write(c,p,kind,req,d)$$;
+revoke all on function hotel_private.stock_scope(uuid,uuid),hotel_private.stock_location_visible(uuid,uuid,uuid),
+ hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),
+ public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) from public,anon,authenticated;
+do $ begin if exists(select 1 from pg_roles where rolname='service_role') then execute 'revoke all on function hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) from service_role'; end if;end $;
+grant execute on function hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),
+ public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) to authenticated;
+commit;
+)) then raise exception 'invalid_decimal' using errcode='22023';end if;
+ if exists(select 1 from jsonb_each(d) e where e.key in ('name_ar','name_en','sku','barcode','code') and jsonb_typeof(e.value)<>'null' and (jsonb_typeof(e.value)<>'string' or (e.value#>>'{}') ~ '[[:cntrl:]]')) then raise exception 'invalid_text' using errcode='22023';end if;
  -- Replays serialized by company/request. No stock quantity fields accepted.
  perform pg_advisory_xact_lock(hashtextextended('stock-master:'||c::text||':'||req::text,0));
  select * into old from hotel_private.stock_master_events where company_id=c and request_id=req;
@@ -234,7 +305,8 @@ create function public.hotel_stock_master_read(c uuid,p uuid,kind text,term text
 create function public.hotel_stock_master_write(c uuid,p uuid,kind text,req uuid,d jsonb) returns uuid language sql security invoker set search_path='' as $$select hotel_private.stock_master_write(c,p,kind,req,d)$$;
 revoke all on function hotel_private.stock_scope(uuid,uuid),hotel_private.stock_location_visible(uuid,uuid,uuid),
  hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),
- public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) from public,anon,authenticated,service_role;
+ public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) from public,anon,authenticated;
+do $ begin if exists(select 1 from pg_roles where rolname='service_role') then execute 'revoke all on function hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) from service_role'; end if;end $;
 grant execute on function hotel_private.stock_master_read(uuid,uuid,text,text,int),hotel_private.stock_master_write(uuid,uuid,text,uuid,jsonb),
  public.hotel_stock_master_read(uuid,uuid,text,text,int),public.hotel_stock_master_write(uuid,uuid,text,uuid,jsonb) to authenticated;
 commit;

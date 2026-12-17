@@ -1,3 +1,4 @@
+import { stockCommand, stockPage } from "@/lib/stock-master";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
@@ -1848,6 +1849,37 @@ export async function handleWorkspace(
         { error: e.status === 409 ? "supplier_conflict" : e.code },
         e.status,
       );
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+/** PI-05 signed stock master boundary; no stock movement action. */
+export async function handleStockMaster(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const result = stockCommand.safeParse(await boundedJson(request));
+    if (!result.success) throw new BoundaryError(400, "invalid_request");
+    const d = result.data;
+    const call = (path: string, body?: Record<string, unknown>, domain = false) =>
+      providerRequest(config, token, path, fetcher, body, domain);
+    if (!userSchema.safeParse(await call("/auth/v1/user")).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const scope = { c: d.companyId, p: d.propertyId, kind: d.kind };
+    if (d.action === "read") {
+      const response = stockPage.parse(await call("/rest/v1/rpc/hotel_stock_master_read", { ...scope, term: d.term, page: d.page }, true));
+      if (response.companyId !== d.companyId || response.propertyId !== d.propertyId || response.kind !== d.kind || response.page !== d.page)
+        throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(response);
+    }
+    const id = uuid.parse(await call("/rest/v1/rpc/hotel_stock_master_write", { ...scope, req: d.requestId, d: d.data }, true));
+    if (id !== d.requestId) throw new BoundaryError(503, "identity_unavailable");
+    return jsonResponse({ id });
+  } catch (e) {
+    if (e instanceof BoundaryError) return jsonResponse({ error: e.status === 409 ? "stock_conflict" : e.code }, e.status);
     return jsonResponse({ error: "identity_unavailable" }, 503);
   }
 }
