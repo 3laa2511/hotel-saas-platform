@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from "vitest";
+import { handleRequisitionDraft } from "@/server/identity.server";
+import { requisitionPayload } from "@/lib/requisition-draft";
+const id = (n: number) => "10000000-0000-4000-8000-" + String(n).padStart(12, "0");
+const scope = { companyId: id(1), propertyId: id(2), departmentId: id(3) };
+const payload = { costCenterId: id(4), requiredBy: "2027-01-05", priority: "normal", deliveryLocation: "Store", justification: "Supplies", lines: [{ itemId: id(5), unitId: id(6), quantity: 2, estimatedUnitCostMinor: 100 }] };
+const create = { ...scope, action: "create", requestId: id(7), payload };
+const config = { url: "https://hoteltest.supabase.co", publishableKey: "sb_publishable_test" };
+const req = (body: unknown, auth = "Bearer abc.def.xyz") => new Request("https://hotel.example/api/procurement/requisitions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: auth }, body: JSON.stringify(body) });
+const mock = (body: unknown, status = 200, live = true) => vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: id(9), is_anonymous: false })).mockResolvedValueOnce(Response.json(live)).mockResolvedValueOnce(Response.json(body, { status }));
+describe("PI-03 draft boundary", () => {
+  it("rejects overflow and invalid dates/quantities", () => {
+    for (const p of [{ ...payload, requiredBy: "2027-02-30" }, { ...payload, lines: [{ ...payload.lines[0], quantity: 0 }] }, { ...payload, lines: [{ ...payload.lines[0], estimatedUnitCostMinor: Number.MAX_SAFE_INTEGER }] }]) expect(requisitionPayload.safeParse(p).success).toBe(false);
+    expect(requisitionPayload.safeParse(payload).success).toBe(true);
+  });
+  it("blocks injected identities, approvals and commitments", async () => {
+    const f = vi.fn<typeof fetch>();
+    for (const q of [{ ...create, requesterId: id(9) }, { ...create, action: "approve" }, { ...create, action: "submit" }, { ...create, action: "handoff" }]) expect((await handleRequisitionDraft(req(q), config, f)).status).toBe(400);
+    expect((await handleRequisitionDraft(req(create, ""), config, f)).status).toBe(401);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("passes signed scope and idempotency key, not a client actor", async () => {
+    const f = mock({ id: id(8), version: 1 });
+    const result = await handleRequisitionDraft(req(create), config, f);
+    expect(result.status).toBe(200);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ op: "create", c: id(1), p: id(2), d: id(3), req: id(7), body: payload });
+  });
+  it("denies stale sessions and provider scope errors, never retries writes", async () => {
+    const f = mock({}, 200, false);
+    expect((await handleRequisitionDraft(req(create), config, f)).status).toBe(401);
+    expect(f).toHaveBeenCalledTimes(2);
+    for (const status of [403, 409, 503]) {
+      const call = mock({ detail: "private" }, status);
+      const result = await handleRequisitionDraft(req(create), config, call);
+      expect(result.status).toBe(status);
+      expect(await result.text()).not.toContain("private");
+      expect(call).toHaveBeenCalledTimes(3);
+    }
+  });
+  it("rejects cross-department list and stale receipt", async () => {
+    expect((await handleRequisitionDraft(req({ ...scope, action: "list" }), config, mock({ ...scope, departmentId: id(10), items: [] }))).status).toBe(503);
+    expect((await handleRequisitionDraft(req(create), config, mock({ id: id(8), version: 2 }))).status).toBe(503);
+  });
+});
