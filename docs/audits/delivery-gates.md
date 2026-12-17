@@ -1,11 +1,11 @@
 # Delivery gates — hotel SaaS
-Scope: feature branch feat/mvp-foundation; dedicated hotel staging only. No production release or main changes. This is a sequential acceptance ledger, not a percentage estimate. Existing preview work in later phases is not equivalent to acceptance.
+Scope: feature branch feat/mvp-foundation; dedicated hotel staging only. No production release or main changes. This is an acceptance ledger, not a percentage estimate. Development sequencing and operational acceptance are tracked separately; deferred release checks remain mandatory. Existing preview work in later phases is not equivalent to acceptance.
 
 ## Sequence
 | Gate | Scope | State |
 | --- | --- | --- |
-| 1 | HR and workforce closure | OPEN — current |
-| 2 | Procurement, suppliers and inventory | Await gate 1 |
+| 1 | HR and workforce closure | DEVELOPMENT CLOSED / operational acceptance OPEN |
+| 2 | Procurement, suppliers and inventory | NEXT development workstream; acceptance pending |
 | 3 | POS, food and beverage, guest services | Await gate 2 |
 | 4 | Accounting and finance integration | Await gate 3 |
 | 5 | Central/group administration | Await gate 4 |
@@ -14,7 +14,7 @@ Scope: feature branch feat/mvp-foundation; dedicated hotel staging only. No prod
 | 8 | Production launch and pilot sign-off | Await gate 7 |
 
 ## Gate 1 — HR
-Acceptance requires functioning real authentication, scoped records, correct role boundaries, verified business workflows, and actual storage/scanner checks before enabling document transfers. Record each check against its commit, environment and evidence. Do not skip a failed or unavailable check to open the next gate.
+Acceptance requires functioning real authentication, scoped records, correct role boundaries, verified business workflows, and actual storage/scanner checks before enabling document transfers. Record each check against its commit, environment and evidence. Do not skip a failed or unavailable check to grant operational acceptance. Development may proceed after a documented scope freeze; release remains gated.
 
 | ID | Check | Evidence/state |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 ## Reproducible checks
 Run database/audits/hosted_hr_preflight.sql only against the dedicated hotel staging database with an authorized owner connection. It is read-only and returns aggregate counts and bucket metadata, not employee information. Review any increase in privileges or public definers; counts are not an authorization test. Re-run on each release. Do not use real employee documents or secrets in test artifacts.
 
-For the next gate, define the inventory and procurement acceptance matrix only after gate 1 closes; retain all existing work but do not label previews as live. Each gate must link to test evidence and an explicit closure decision. No deployment protection changes or production migration implied.
+For the next development workstream, define the inventory and procurement acceptance matrix after the HR development freeze; retain all existing work but do not label previews as live. Each gate must link to test evidence and an explicit closure decision. No deployment protection changes or production migration implied.
 
 ## Verification on 17 December 2026, Cairo
 
@@ -109,3 +109,6 @@ Hosted rollback-only supervisor grant/revocation test passed on 084, with indepe
 
 ### HR scope freeze and operational regression checkpoint — 17 December 2026
 Do not expand HR functionality while acceptance is open. 691ff8d web quality 49936630229 and real-engine offline scanner 49936630159 both passed. Executed three additional hosted rollback-only regression transactions against schema 084, using existing QA-A1 manager and two confirmed synthetic housekeeping workers and existing session rows (transaction-local simulated claims, not signed JWTs). Reused the existing SQL tests for workforce_swaps, workforce_time_off, and hr_documents, substituting only synthetic fixture IDs/session claims, future non-conflicting dates and record-specific assertions instead of empty-table assumptions. PASS: swap request, self-consent denial, peer consent, independent manager approval, idempotency, updated shift times/history; leave request/approval, blocked overlapping shift, approval replay, other-worker isolation; document private/share visibility, legal-hold archive denial, hold release and archive. Post-rollback counts unchanged: 4 shifts, 3 leave requests, 1 swap, 1 document, 2 attendance records; zero new QA lifecycle documents. Corrected the acceptance launcher to disable the actual HOTEL_AUTH_STAFF_SIGNUP_ENABLED flag and web push explicitly. This is a safety correction to the local launcher, not a new feature. Gate remains open: genuine signed-session tests, hosted scanner/Storage byte transfer, invited signup and push, and release/security acceptance. No suitable existing scanner sandbox session was available; no paid infrastructure, credential changes, production deployment or scope deferral authorized. The previous percentage estimate is a maturity rubric, not comparable to earlier implementation percentages; freeze the scope and use evidence-based pass/open statuses instead of changing denominators.
+
+### Development closure decision and no-paid-services constraint
+See [HR development closure](hr-development-closure-2026-12-17.md) and [mandatory zero-paid-subscription policy](../operations/zero-paid-subscription-policy.md). Owner requested completion without paid services. Freeze HR development at 084 and move development to procurement/inventory. HR operational acceptance remains OPEN; HR-06–11 remain mandatory before applicable release. No acceptance rows promoted to PASS, no feature flags enabled, no credentials changed and no production or paid deployment. Earlier sequential notes describe the previous development policy; this checkpoint supersedes only the sequencing of development, not the acceptance criteria.

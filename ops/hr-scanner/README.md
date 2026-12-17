@@ -16,3 +16,6 @@ For real-session HR acceptance, on an authorized operator machine with dependenc
     bash scripts/hr-staging-acceptance.sh < /secure/location/qa-fixtures.json
 
 Use a protected file with only synthetic fixture credentials matching the existing schema of hr-session-acceptance.mjs. The launcher builds a private loopback preview, disables file storage, runs the existing acceptance checks and cleans up the child and transient logs. This does not provision the independent HR reviewer, or perform storage/antivirus acceptance.
+
+## No-paid-subscription rule
+Use an existing suitable isolated Linux device/VM instead of renting compute. Do not enable the worker without its actual acceptance checks. See [project cost policy](../../docs/operations/zero-paid-subscription-policy.md).

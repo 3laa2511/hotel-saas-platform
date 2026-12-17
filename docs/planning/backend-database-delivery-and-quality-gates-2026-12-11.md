@@ -64,3 +64,6 @@ Decision 0132 uses 2–3k guest/client records (confirm whether aggregate or per
 ## 7. First unit after frontend acceptance
 
 B1, not a full schema: review current runtime and lockfiles, define /api/v1 contract conventions and error example, create local-only scaffold + repeatable CI DB and health checks. B2 follows only after B1 tests pass. No production deployment, DB credentials, payment integrations or migrations are authorized yet.
+
+## 8. Development sequencing update — 17 December 2026
+Freeze the HR implementation workstream and advance procurement/inventory development as recorded in [HR development closure](../audits/hr-development-closure-2026-12-17.md). Outstanding operational HR acceptance remains mandatory in the consolidated release gate. No paid subscriptions or billable infrastructure; see [cost policy](../operations/zero-paid-subscription-policy.md). This changes development sequencing, not security or release criteria.
