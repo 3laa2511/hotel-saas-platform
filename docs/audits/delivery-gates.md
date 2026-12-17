@@ -23,9 +23,9 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 | HR-03 | SQL regression suite | PASS: [49927413993](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49927413993) on 074cf19. All 171 job steps passed, including both concurrency checks and the invitation upgrade replay. |
 | HR-04 | Preview build and unauthenticated HTTP boundary | PASS: [preview](https://hotel-saas-4gdbr0eit-mazenmahmoud88887-5885.vercel.app/people-access) returned HTTP 200 and live workforce markup; GET /api/auth/session without token returned 401 authentication_required and no-store. This does not prove positive login. Protected preview dpl_3gsohNPhRFs7UDsn4ge4f2hDjxhS on 5cfefe6. See HTTP evidence below. |
 | HR-05 | Full browser/quality suite | PASS: [49928512644](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49928512644) on 5cfefe6. All 22 job steps passed. The layout matrix covered 41 routes, 22 preview roles and 82 screenshots with zero overflow candidates. The staff transfer browser fixture also passed. |
-| HR-06 | Real Auth and two-tenant fixtures | OPEN: 7 confirmed synthetic Auth accounts, 2 QA companies, 3 properties. Hosted role simulation passed; signed login/refresh/logout and complete fixture credential/role coverage not verified. Do not insert managed Auth rows or apply CI bootstrap. |
-| HR-07 | Employment lifecycle, transfers/promotions | OPEN: ordinary invitations, revocation, departure and transfers between departments of the same hotel implemented. Real-session acceptance, employment history, cross-property placement and approval of elevated promotions remain open. Job titles confer no access. |
-| HR-08 | Attendance, shifts, leave, corrections, recruitment, development and housekeeping linkage | OPEN: implemented SQL/HTTP contracts and isolated tests; exercise with real sessions on staging, including actor separation and active assignment guards. |
+| HR-06 | Real Auth and two-tenant fixtures | PASS. Four signed accounts across two companies and three hotels. Refresh, logout, revocation, browser and API isolation passed on 084. [Evidence](hr-signed-session-results-2026-12-17.md) |
+| HR-07 | Employment lifecycle, transfers/promotions | PASS for the 084 scope. Signed department and hotel transfers, departure, fresh invitation, title history, independent promotion and supervisor grant/revocation verified. [Evidence](hr-signed-session-results-2026-12-17.md) |
+| HR-08 | Attendance, shifts, leave, corrections, recruitment, development and housekeeping linkage | PASS. Live attendance, leave balance, correction, swap, recruitment, performance, training, in-app notification and team cleaning exercises passed. [Evidence](hr-signed-session-results-2026-12-17.md) |
 | HR-09 | Private document and scanner | OPEN: storage configuration checked; actual upload/quarantine/scan/download, revocation, malicious test samples, controlled cleanup and worker deployment not verified. See [HR file acceptance](hr-file-staging-acceptance.md). |
 | HR-10 | Invitation and notification security | OPEN: migration 080 isolated the privileged proof. The public function runs with caller permissions. Invalid proof returned false. Email confirmation, abuse/rate-limit controls and external push delivery with revocation still need acceptance. |
 | HR-11 | Closure decision | OPEN: require all above and document scope/remaining exclusions. Payroll belongs to finance gate. |
@@ -58,12 +58,9 @@ The [aggregate preflight](../../database/audits/hosted_hr_preflight.sql) found z
 | Preview GET /api/auth/session without a token | HTTP 401, authentication_required, no-store |
 | Preview GET on /api/auth/login, /api/auth/logout, /api/auth/refresh, /api/reservation/workforce and its file download path | HTTP 405, method_not_allowed, Allow POST, no-store |
 
-### Next acceptance run
+### Signed-session follow-up
 
-1. Use the dedicated staging Auth service to create confirmed synthetic manager and employee accounts at each of two test companies. Include a second property within one company. Verify the fixture IDs before assigning narrow roles. Keep managed Auth tables and production untouched.
-2. Sign in with each account. Verify only assigned hotels appear, that manager-only actions reject employees and that a foreign hotel in either company is inaccessible. Test refresh, logout and reuse of the revoked session. Record only the check, environment, commit and outcome.
-3. Repeat transfer before and after resolving a shift and an active room-cleaning task. Confirm only the destination role remains, expiry stays fixed, history has one entry per request and the previous invitations cannot be reused.
-4. Exercise HR-08 workflows, the [private-file checks](hr-file-staging-acceptance.md) and HR-10 using controlled test infrastructure. Keep file transfers and invited signup disabled until their acceptance criteria pass.
+The [real Auth and workflow run](hr-signed-session-results-2026-12-17.md) supersedes earlier fixture-readiness notes below. Eight of eleven HR checks passed for the frozen scope. Complete the hosted file lifecycle and invitation/email/push controls before operational sign-off.
 
 ## Dependencies still using preview data
 

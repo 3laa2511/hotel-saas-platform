@@ -5,10 +5,12 @@ Decision: close the current development workstream and freeze HR feature scope a
 ## Delivered baseline
 - Migrations 001–084 applied to the dedicated hotel staging project.
 - HR attendance, shifts, leave, corrections, swaps, recruitment, development, ordinary staff access lifecycle, job-title history, independent promotion approval, same-company transfers and department-supervisor approvals implemented.
-- Hosted SQL regression evidence includes access boundaries, supervisor grant/revocation, shift swaps, leave conflicts and document metadata sharing/hold/archive. All temporary hosted test mutations were rolled back. Existing positive-session scripts require protected synthetic credentials.
+- Hosted SQL regression evidence includes access boundaries, supervisor grant/revocation, shift swaps, leave conflicts and document metadata sharing/hold/archive. The isolated hosted SQL tests rolled back their temporary mutations. The separate signed-session acceptance retained synthetic audit history. Existing positive-session scripts require protected synthetic credentials.
 - Database CI 49935111556 and web CI 49936630229 passed; scanner CLI integration 49937905284 passed with synthetic signatures. The most recent launcher-only web run 49937905549 was still in progress when checked. Preview dpl_8etixKaqhTFRJAKPMHAZFZWJNLBt was READY on d684bc2 and returned unauthenticated 401 on the session API.
 
-## Mandatory release backlog (not passed)
+## Release backlog at the freeze
+
+Later [signed-session evidence](hr-signed-session-results-2026-12-17.md) closes HR-06 through HR-08. HR-09 through HR-11 remain open. The table records the original backlog.
 | Item | Required evidence |
 | --- | --- |
 | HR-06 | Signed Auth sessions, login/refresh/logout, revocation and two-tenant browser/API isolation |
