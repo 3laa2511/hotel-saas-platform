@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   workspaceCommand,
   directorySchema,
-  catalogSchema,
+  pageSchema,
+  validateHistory,
+  type PageFilter,
   type WorkspaceCommand,
   type Hotel,
 } from "@/lib/live-workspace";
@@ -68,16 +70,35 @@ export async function getCatalog(
   token: string,
   hotel: Pick<Hotel, "property_id" | "company_id">,
   signal?: AbortSignal,
+  filter: PageFilter = { listing: 0, waiting: 0, term: "" },
 ) {
   const scope = selection(hotel);
-  const data = catalogSchema.parse(
-    await post("workspace", { ...scope, action: "catalog" }, token, signal),
+  const data = pageSchema.parse(
+    await post("workspace", { ...scope, action: "page", ...filter }, token, signal),
   );
-  if (data.companyId !== scope.companyId || data.propertyId !== scope.propertyId)
+  if (
+    data.companyId !== scope.companyId ||
+    data.propertyId !== scope.propertyId ||
+    data.listing !== filter.listing ||
+    data.waiting !== filter.waiting
+  )
     throw new WorkspaceError("denied");
   return data;
 }
-export type Decision = Exclude<WorkspaceCommand, { action: "catalog" | "directory" }>;
+export async function olderDecisions(
+  token: string,
+  hotel: Hotel,
+  itemId: string,
+  before: number,
+  signal: AbortSignal,
+) {
+  const query = { action: "history" as const, ...selection(hotel), itemId, before };
+  return validateHistory(await post("workspace", query, token, signal), query).history;
+}
+export type Decision = Exclude<
+  WorkspaceCommand,
+  { action: "catalog" | "directory" | "history" | "page" }
+>;
 export async function decide(token: string, input: Decision) {
   const payload = workspaceCommand.safeParse(input);
   if (!payload.success) throw new WorkspaceError("invalid");

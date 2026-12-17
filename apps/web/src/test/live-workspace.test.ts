@@ -149,7 +149,16 @@ describe("live work portal", () => {
       "fetch",
       vi
         .fn<typeof fetch>()
-        .mockResolvedValueOnce(Response.json({ ...empty, propertyId: id(9) }))
+        .mockResolvedValueOnce(
+          Response.json({
+            ...empty,
+            listing: 0,
+            waiting: 0,
+            moreItems: false,
+            morePending: false,
+            propertyId: id(9),
+          }),
+        )
         .mockResolvedValueOnce(Response.json({ id: id(9) })),
     );
     await expect(
@@ -165,5 +174,59 @@ describe("live work portal", () => {
         reason: "expired",
       }),
     ).rejects.toMatchObject({ code: "failed" });
+  });
+  it("binds search results to the requested page and hides private metadata", async () => {
+    const request = { ...scope, action: "page", listing: 1, waiting: 0, term: "  سجاد  " };
+    const result = { ...empty, listing: 1, waiting: 0, moreItems: false, morePending: false };
+    const f = mock(result);
+    expect(await (await handleWorkspace(req(request), config, f)).json()).toEqual(result);
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      c: id(1),
+      p: id(2),
+      listing: 1,
+      waiting: 0,
+      term: "سجاد",
+    });
+    for (const data of [
+      { ...result, listing: 0 },
+      { ...result, morePending: true },
+      { ...result, moreItems: true },
+      { ...result, companyId: id(8) },
+    ])
+      expect((await handleWorkspace(req(request), config, mock(data))).status).toBe(503);
+    for (const invalid of [
+      { ...request, term: "a".repeat(101) },
+      { ...request, listing: -1 },
+      { ...request, waiting: 0.5 },
+    ]) {
+      expect((await handleWorkspace(req(invalid), config, mock(result))).status).toBe(400);
+    }
+  });
+  it("rejects gaps, repeats, or another supplier's decision history", async () => {
+    const request = { ...scope, action: "history", itemId: id(5), before: 3 };
+    const entry = {
+      version: 2,
+      reason: "verified",
+      actor_id: id(6),
+      operation: "renew",
+      properties: [id(2)],
+      evidence: "reference",
+      occurred_at: "2026-12-17T10:00:00Z",
+      valid_until: "2027-01-26",
+    };
+    const result = {
+      ...scope,
+      itemId: id(5),
+      history: [entry, { ...entry, version: 1, operation: "qualify" }],
+    };
+    expect(await (await handleWorkspace(req(request), config, mock(result))).json()).toEqual(
+      result,
+    );
+    for (const data of [
+      { ...result, history: [entry] },
+      { ...result, history: [entry, entry] },
+      { ...result, itemId: id(9) },
+    ])
+      expect((await handleWorkspace(req(request), config, mock(data))).status).toBe(503);
   });
 });

@@ -1,4 +1,4 @@
-import { workspaceCommand, directorySchema, catalogSchema } from "@/lib/live-workspace";
+import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
 import { z } from "zod";
@@ -1803,6 +1803,21 @@ export async function handleWorkspace(
         ),
       );
     const scope = { c: d.companyId, p: d.propertyId };
+    if (d.action === "history") {
+      const payload = await call("/rest/v1/rpc/hotel_supplier_history", {
+        ...scope, item: d.itemId, before_version: d.before,
+      }, true);
+      return jsonResponse(validateHistory(payload, d));
+    }
+    if (d.action === "page") {
+      const response = pageSchema.parse(await call("/rest/v1/rpc/hotel_supplier_page", {
+        ...scope, term: d.term, listing: d.listing, waiting: d.waiting,
+      }, true));
+      if (response.companyId !== scope.c || response.propertyId !== scope.p ||
+          response.listing !== d.listing || response.waiting !== d.waiting)
+        throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(response);
+    }
     if (d.action === "catalog") {
       const response = catalogSchema.parse(
         await call("/rest/v1/rpc/hotel_supplier_catalog", scope, true),

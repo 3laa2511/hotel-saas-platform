@@ -19,9 +19,55 @@ const hotels = z
 const write = { ...scope, itemId: id, requestId: id, reason: text(500) };
 const update = { ...write, version: z.number().int().positive().max(2147483646) };
 const evidence = { proof: text(160), expiry: z.iso.date() };
+const page = z.number().int().min(0).max(1000000);
+const term = z
+  .string()
+  .trim()
+  .max(100)
+  .refine(
+    (value) => !Array.from(value).some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127),
+  );
+const eventSchema = z.strictObject({
+  version: z.number().int().positive(),
+  operation: z.enum(["qualify", "renew", "suspend", "rescope"]),
+  actor_id: id,
+  occurred_at: instant,
+  properties: hotels,
+  valid_until: z.iso.date(),
+  evidence: text(160).nullable(),
+  reason: text(500),
+});
+export const historySchema = z.strictObject({
+  ...scope,
+  itemId: id,
+  history: z.array(eventSchema).min(1).max(20),
+});
+export type HistoryPage = z.infer<typeof historySchema>;
+export function validateHistory(
+  raw: unknown,
+  query: Extract<WorkspaceCommand, { action: "history" }>,
+) {
+  const result = historySchema.parse(raw);
+  if (
+    result.companyId !== query.companyId ||
+    result.propertyId !== query.propertyId ||
+    result.itemId !== query.itemId ||
+    result.history.length !== Math.min(query.before - 1, 20) ||
+    !result.history.every((e, index) => e.version === query.before - 1 - index)
+  )
+    throw Error("history");
+  return result;
+}
 export const workspaceCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("directory") }),
   z.strictObject({ ...scope, action: z.literal("catalog") }),
+  z.strictObject({ ...scope, action: z.literal("page"), term, listing: page, waiting: page }),
+  z.strictObject({
+    ...scope,
+    action: z.literal("history"),
+    itemId: id,
+    before: z.number().int().min(2).max(2147483647),
+  }),
   z.strictObject({
     ...write,
     ...evidence,
@@ -84,20 +130,7 @@ export const catalogSchema = z
           updated_at: instant,
           valid_until: z.iso.date(),
           properties: hotels,
-          history: z
-            .array(
-              z.strictObject({
-                version: z.number().int().positive(),
-                operation: z.enum(["qualify", "renew", "suspend", "rescope"]),
-                actor_id: id,
-                occurred_at: instant,
-                properties: hotels,
-                valid_until: z.iso.date(),
-                evidence: text(160).nullable(),
-                reason: text(500),
-              }),
-            )
-            .max(20),
+          history: z.array(eventSchema).max(20),
         }),
       )
       .max(100),
@@ -122,6 +155,26 @@ export const catalogSchema = z
           )),
   );
 export type WorkspaceCommand = z.infer<typeof workspaceCommand>;
-export type Catalog = z.infer<typeof catalogSchema>;
+export const pageSchema = catalogSchema
+  .safeExtend({ listing: page, waiting: page, morePending: z.boolean(), moreItems: z.boolean() })
+  .refine(
+    (r) =>
+      r.items.length <= 20 &&
+      r.pending.length <= 20 &&
+      (!r.moreItems || r.items.length === 20) &&
+      (!r.morePending || r.pending.length === 20) &&
+      (r.canManage || (!r.waiting && !r.morePending)) &&
+      r.items.every(
+        (item) =>
+          !r.canManage ||
+          (item.history.length === Math.min(item.version, 20) &&
+            item.history.every((e, i) => e.version === item.version - i)),
+      ),
+  );
+export type Catalog = z.infer<typeof pageSchema>;
+export type PageFilter = Pick<
+  Extract<WorkspaceCommand, { action: "page" }>,
+  "term" | "listing" | "waiting"
+>;
 export type Directory = z.infer<typeof directorySchema>;
 export type Hotel = Directory["items"][number];

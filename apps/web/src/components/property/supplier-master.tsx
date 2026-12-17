@@ -2,10 +2,11 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePreferences } from "@/providers/preferences-provider";
-import type { Catalog, Hotel } from "@/lib/live-workspace";
+import type { Catalog, Hotel, PageFilter } from "@/lib/live-workspace";
 import {
   decide,
   getCatalog,
+  olderDecisions,
   selection,
   WorkspaceError,
   type Decision,
@@ -33,6 +34,10 @@ export function SupplierMaster({
     t: { workspacePortal: m, suppliers: s },
   } = usePreferences();
   const [data, setData] = useState<Catalog | null>(null);
+  const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState<PageFilter>({ term: "", waiting: 0, listing: 0 });
+  const olderRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => olderRequest.current?.abort(), []);
   const [revision, load] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +50,7 @@ export function SupplierMaster({
   useEffect(() => {
     const abort = new AbortController();
     setBusy(true);
-    getCatalog(token, { company_id, property_id }, abort.signal)
+    getCatalog(token, { company_id, property_id }, abort.signal, filter)
       .then((list) => {
         if (!abort.signal.aborted) setData(list);
       })
@@ -63,7 +68,7 @@ export function SupplierMaster({
         if (!abort.signal.aborted) setBusy(false);
       });
     return () => abort.abort();
-  }, [company_id, property_id, token, revision, m.failed, s.denied]);
+  }, [company_id, property_id, token, revision, filter, m.failed, s.denied]);
   function begin(value: Editor) {
     setNotice("");
     edit(value);
@@ -102,7 +107,7 @@ export function SupplierMaster({
       saved = true;
       edit(null);
       setData(null);
-      const result = await getCatalog(token, hotel);
+      const result = await getCatalog(token, hotel, undefined, filter);
       setData(result);
       setNotice(s.saved);
     } catch (error) {
@@ -130,6 +135,75 @@ export function SupplierMaster({
       setBusy(false);
     }
   }
+  function navigate(next: PageFilter) {
+    if (busy) return;
+    setDraft(next.term);
+    setData(null);
+    setNotice("");
+    setFilter(next);
+  }
+  function pager(key: "waiting" | "listing", more: boolean) {
+    const page = filter[key];
+    if (!page && !more) return null;
+    return (
+      <nav
+        aria-label={key === "waiting" ? m.waiting : m.registry}
+        className="flex flex-wrap items-center gap-3 text-sm"
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || !page}
+          onClick={() => navigate({ ...filter, [key]: page - 1 })}
+        >
+          {m.previousPage}
+        </Button>
+        <span>
+          {m.page} {page + 1}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || !more}
+          onClick={() => navigate({ ...filter, [key]: page + 1 })}
+        >
+          {m.nextPage}
+        </Button>
+      </nav>
+    );
+  }
+  async function history(itemId: string, before: number) {
+    if (busy || !data?.canManage) return;
+    const controller = new AbortController();
+    olderRequest.current = controller;
+    setBusy(true);
+    setNotice("");
+    try {
+      const entries = await olderDecisions(token, hotel, itemId, before, controller.signal);
+      if (!controller.signal.aborted)
+        setData(
+          (prev) =>
+            prev && {
+              ...prev,
+              items: prev.items.map((row) =>
+                row.id === itemId && row.history.at(-1)?.version === before
+                  ? { ...row, history: [...row.history, ...entries] }
+                  : row,
+              ),
+            },
+        );
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const status = error instanceof WorkspaceError ? error.code : null;
+      if (status === "expired") expire.current();
+      else {
+        if (status === "denied") setData(null);
+        setNotice(status === "denied" ? s.denied : m.failed);
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
   const hotelNames = (ids: string[]) =>
     ids.map((id) => data?.hotels.find((h) => h.id === id)?.name ?? id).join(" · ");
   return (
@@ -149,6 +223,41 @@ export function SupplierMaster({
           {s.refresh}
         </Button>
       </header>
+      {!editor && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            navigate({ term: draft.trim(), listing: 0, waiting: 0 });
+          }}
+        >
+          <label className={field + " min-w-0 flex-1 basis-60"}>
+            {s.search}
+            <Input
+              name="search"
+              type="search"
+              maxLength={100}
+              dir="auto"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <Button type="submit" disabled={busy}>
+            {m.searchAction}
+          </Button>
+          {(filter.term || draft) && (
+            <Button
+              variant="outline"
+              type="button"
+              disabled={busy}
+              onClick={() => navigate({ term: "", listing: 0, waiting: 0 })}
+            >
+              {m.clearSearch}
+            </Button>
+          )}
+        </form>
+      )}
       {data?.canManage && <p className="text-sm text-muted-foreground">{m.independent}</p>}
       {(notice || busy) && (
         <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">
@@ -272,6 +381,7 @@ export function SupplierMaster({
                     )}
                   </article>
                 ))}
+                {pager("waiting", data.morePending)}
                 <h3 className="pt-2 font-semibold">
                   {m.registry} · {data.items.length}
                 </h3>
@@ -360,11 +470,23 @@ export function SupplierMaster({
                           )}
                         </div>
                       ))}
+                      {(row.history.at(-1)?.version ?? 1) > 1 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="mt-3"
+                          disabled={busy}
+                          onClick={() => void history(row.id, row.history.at(-1)?.version ?? 1)}
+                        >
+                          {m.older}
+                        </Button>
+                      )}
                     </details>
                   </>
                 )}
               </article>
             ))}
+            {pager("listing", data.moreItems)}
             <p className="text-xs text-muted-foreground">{m.window}</p>
           </>
         )
