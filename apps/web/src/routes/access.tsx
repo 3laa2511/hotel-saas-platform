@@ -1,3 +1,5 @@
+import { WorkPortal } from "@/components/property/work-portal";
+import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Building2, CalendarDays, ShieldCheck } from "lucide-react";
@@ -5,6 +7,10 @@ import { usePreferences } from "@/providers/preferences-provider";
 
 export const Route = createFileRoute("/access")({
   head: () => ({ meta: [{ title: "Sign in & accounts · Hotel Platform" }, { name: "description", content: "Guest, staff and company account access." }] }),
+  validateSearch: (q:Record<string,unknown>):{preview?:"demo"; companyId?:string; propertyId?:string}=>({
+    ...(q["preview"]==="demo"?{preview:"demo" as const}:{}),
+    ...(typeof q["companyId"]==="string"&&typeof q["propertyId"]==="string"?{companyId:q["companyId"],propertyId:q["propertyId"]}:{}),
+  }),
   component: AccessPage,
 });
 
@@ -12,6 +18,13 @@ type Audience = "guest" | "staff" | "company";
 type GuestMode = "signin" | "signup" | "booking";
 
 function AccessPage() {
+ const {t,locale}=usePreferences();
+ const query=Route.useSearch();
+ if(query.preview==="demo")return <><aside className="mx-auto max-w-6xl rounded-lg border bg-muted p-3 text-sm">{t.workspacePortal.previewNote} <Link to="/access" search={{}} className="underline">{t.workspacePortal.portal}</Link></aside><AccessPreview/></>;
+ if(query.companyId&&query.propertyId)return <div className="mx-auto max-w-xl space-y-4"><Link className="underline" to="/access" search={{}}>{t.workspacePortal.portal}</Link><p>{t.workspacePortal.guestHelp}</p><CustomerOfferInbox ar={locale==="ar"}/></div>;
+ return <WorkPortal/>;
+}
+function AccessPreview() {
   const { locale } = usePreferences();
   const ar = locale === "ar";
   const [audience, setAudience] = useState<Audience>("guest");

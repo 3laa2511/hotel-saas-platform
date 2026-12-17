@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LogOut, Moon, Shapes, Sun } from "lucide-react";
+import { LogIn, Moon, Shapes, Sun } from "lucide-react";
 
 import { SampleBadge } from "@/components/common/sample-badge";
 import {
@@ -55,10 +55,8 @@ export function UserMenu() {
           {theme === "dark" ? t.topbar.themeLight : t.topbar.themeDark}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <LogOut aria-hidden="true" className="rtl:-scale-x-100" />
-          {t.topbar.signOut}
-          <span className="ms-auto text-xs">{t.common.notConnected}</span>
+        <DropdownMenuItem asChild>
+          <Link to="/access"><LogIn aria-hidden="true"/>{t.workspacePortal.portal}</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

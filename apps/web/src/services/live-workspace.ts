@@ -1,0 +1,89 @@
+import { z } from "zod";
+import {
+  workspaceCommand,
+  directorySchema,
+  catalogSchema,
+  type WorkspaceCommand,
+  type Hotel,
+} from "@/lib/live-workspace";
+
+export class WorkspaceError extends Error {
+  constructor(
+    readonly code:
+      "denied" | "expired" | "invalid" | "conflict" | "rate" | "failed" | "loginFailed",
+  ) {
+    super(code);
+  }
+}
+async function post(path: string, body: unknown, token?: string, signal?: AbortSignal) {
+  const response = await fetch("/api/" + path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    cache: "no-store",
+    redirect: "error",
+    body: JSON.stringify(body),
+    signal: signal ?? null,
+  });
+  if (!response.ok) {
+    if (path === "auth/logout" && response.status === 401) return;
+    if (response.status === 429) throw new WorkspaceError("rate");
+    if (path === "auth/login")
+      throw new WorkspaceError(response.status === 401 ? "loginFailed" : "failed");
+    throw new WorkspaceError(
+      response.status === 401
+        ? "expired"
+        : response.status === 403
+          ? "denied"
+          : response.status === 409
+            ? "conflict"
+            : response.status === 400
+              ? "invalid"
+              : "failed",
+    );
+  }
+  if (response.status !== 204) return response.json();
+}
+export const endSession = (token: string) => post("auth/logout", {}, token);
+export const directory = async (token: string, signal?: AbortSignal) =>
+  directorySchema.parse(await post("workspace", { action: "directory" }, token, signal));
+export async function authenticate(email: string, password: string) {
+  const { accessToken } = z
+    .object({ accessToken: z.string().min(1).max(8192) })
+    .parse(await post("auth/login", { email, password }));
+  try {
+    return { token: accessToken, access: await directory(accessToken) };
+  } catch (error) {
+    await endSession(accessToken).catch(() => undefined);
+    throw error;
+  }
+}
+export const selection = (hotel: Pick<Hotel, "property_id" | "company_id">) => ({
+  companyId: hotel.company_id,
+  propertyId: hotel.property_id,
+});
+export async function getCatalog(
+  token: string,
+  hotel: Pick<Hotel, "property_id" | "company_id">,
+  signal?: AbortSignal,
+) {
+  const scope = selection(hotel);
+  const data = catalogSchema.parse(
+    await post("workspace", { ...scope, action: "catalog" }, token, signal),
+  );
+  if (data.companyId !== scope.companyId || data.propertyId !== scope.propertyId)
+    throw new WorkspaceError("denied");
+  return data;
+}
+export type Decision = Exclude<WorkspaceCommand, { action: "catalog" | "directory" }>;
+export async function decide(token: string, input: Decision) {
+  const payload = workspaceCommand.safeParse(input);
+  if (!payload.success) throw new WorkspaceError("invalid");
+  const receipt = z
+    .strictObject({ id: z.string().uuid() })
+    .parse(await post("workspace", payload.data, token));
+  if (input.action !== "qualify" && receipt.id !== input.itemId) throw new WorkspaceError("failed");
+  return receipt.id;
+}

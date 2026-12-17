@@ -1,0 +1,398 @@
+import { useState, useEffect, useRef, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarDays,
+  CalendarRange,
+  Clock3,
+  Eye,
+  EyeOff,
+  Hotel as HotelIcon,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Truck,
+  Users,
+  Warehouse,
+} from "lucide-react";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useWorkforceSession } from "@/providers/workforce-session-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { authenticate, directory, endSession, WorkspaceError } from "@/services/live-workspace";
+import type { Directory, Hotel } from "@/lib/live-workspace";
+import { disableWorkforceDevicePush } from "./workforce-push-settings";
+import { SupplierMaster } from "./supplier-master";
+
+const card = "rounded-2xl border bg-card p-5 shadow-sm sm:p-7";
+const link =
+  "flex min-h-16 min-w-0 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-start text-sm font-medium hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
+export function WorkPortal() {
+  const {
+    t: { workspacePortal: m, suppliers: s, topbar },
+    toggleLocale,
+  } = usePreferences();
+  const {
+    token,
+    setToken,
+    setChoices,
+    selected,
+    setSelected,
+    setSession,
+    session,
+    setManager,
+    busy,
+    setBusy,
+    setNotice,
+    setLanguageOverride,
+  } = useWorkforceSession();
+  const [access, setAccess] = useState<Directory | null>(null);
+  const [error, setError] = useState<string>("");
+  const [reveal, show] = useState(false);
+  const [catalog, open] = useState(false);
+  const [revision, reload] = useState(0);
+  const justVerified = useRef(false);
+  const active = access?.items.find((h) => h.property_id === selected) ?? access?.items[0];
+  const clear = () => {
+    setToken(null);
+    setSession(null);
+    setChoices(null);
+    setManager(false);
+    setSelected("");
+    setAccess(null);
+    setNotice("");
+    setLanguageOverride(null);
+    open(false);
+  };
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (!controller.signal.aborted) reload((n) => n + 1);
+    };
+    window.addEventListener("focus", refresh);
+    const cleanup = () => {
+      controller.abort();
+      window.removeEventListener("focus", refresh);
+    };
+    if (justVerified.current) {
+      justVerified.current = false;
+      return cleanup;
+    }
+    directory(token, controller.signal)
+      .then((d) => {
+        if (controller.signal.aborted) return;
+        setAccess(d);
+        setError("");
+        const eligible = d.items.filter((h) => h.can_manage || h.can_self);
+        setChoices({ count: eligible.length, items: eligible });
+        setSession((previous) =>
+          previous &&
+          eligible.some(
+            (h) =>
+              h.property_id === previous.scope.propertyId &&
+              h.company_id === previous.scope.companyId &&
+              (previous.manager ? h.can_manage : h.can_self),
+          )
+            ? previous
+            : null,
+        );
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        setAccess(null);
+        setChoices(null);
+        setSession(null);
+        open(false);
+        if (e instanceof WorkspaceError && e.code === "expired") {
+          setToken(null);
+          setSelected("");
+          setManager(false);
+          setError(s.expired);
+        } else setError(m.failed);
+      });
+    return cleanup;
+  }, [
+    token,
+    revision,
+    setChoices,
+    setSession,
+    setToken,
+    setSelected,
+    setManager,
+    m.failed,
+    s.expired,
+  ]);
+
+  async function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const form = new FormData(e.currentTarget);
+    e.currentTarget.reset();
+    setBusy(true);
+    setError("");
+    show(false);
+    try {
+      const result = await authenticate(
+        String(form.get("email")).trim(),
+        String(form.get("password")),
+      );
+      const available = result.access.items.filter((h) => h.can_self || h.can_manage);
+      const initial = result.access.items[0];
+      setChoices({ count: available.length, items: available });
+      setSelected(initial?.property_id ?? "");
+      setManager(!!initial?.can_manage && !initial.can_self);
+      setNotice("");
+      setSession(null);
+      setAccess(result.access);
+      justVerified.current = true;
+      setToken(result.token);
+    } catch (e) {
+      setError(
+        e instanceof WorkspaceError && e.code === "rate"
+          ? m.rate
+          : e instanceof WorkspaceError && e.code === "loginFailed"
+            ? s.loginFailed
+            : m.failed,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function logout() {
+    if (!token || busy) return;
+    setBusy(true);
+    clear();
+    setError("");
+    try {
+      if (session) await disableWorkforceDevicePush(session.scope, token).catch(() => false);
+      await endSession(token);
+    } catch {
+      setError(s.logoutFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function select(h: Hotel) {
+    setSelected(h.property_id);
+    setSession(null);
+    setNotice("");
+    setManager(h.can_manage && !h.can_self);
+    open(false);
+  }
+  const employeeLinks = [
+    ["/people-access", m.team, Users],
+    ["/attendance", m.time, Clock3],
+    ["/shift-scheduling", m.shift, CalendarRange],
+    ["/leave-management", m.leave, CalendarDays],
+  ] as const;
+  return (
+    <section data-testid="work-portal" className="mx-auto max-w-5xl space-y-6 py-3 sm:py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <ShieldCheck size={18} />
+          {token ? m.verified : m.eyebrow}
+        </span>
+        <div className="flex gap-2">
+          <Button variant="outline" aria-label={topbar.switchLanguage} onClick={toggleLocale}>
+            {topbar.languageShort}
+          </Button>
+          {token && (
+            <Button variant="outline" disabled={busy} onClick={() => void logout()}>
+              <LogOut />
+              {s.signOut}
+            </Button>
+          )}
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-card p-3 text-sm">
+          {error}
+        </p>
+      )}
+      {!token ? (
+        <div className="grid min-w-0 gap-5 md:grid-cols-2">
+          <div className="relative flex min-h-52 flex-col justify-between gap-7 overflow-hidden rounded-2xl bg-[#322920] p-6 text-[#fffaf1] sm:p-9">
+            <HotelIcon
+              size={196}
+              strokeWidth={0.65}
+              aria-hidden="true"
+              className="pointer-events-none absolute -end-9 -top-6 text-[#c9a874]/15"
+            />
+            <div className="relative space-y-4">
+              <span className="inline-flex rounded-xl border border-[#c9a874]/40 p-3 text-[#ead0a5]">
+                <Building2 size={27} />
+              </span>
+              <h1 className="text-3xl font-semibold leading-snug">{m.title}</h1>
+              <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
+            </div>
+            <Link
+              to="/people-access"
+              className="relative flex w-fit items-center gap-2 text-sm text-[#ead0a5] hover:underline"
+            >
+              <KeyRound size={16} />
+              {m.invite}
+            </Link>
+          </div>
+          <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
+            <h2 className="text-xl font-semibold">{s.signIn}</h2>
+            <label className="grid gap-2 text-sm font-medium">
+              {s.email}
+              <Input
+                required
+                autoComplete="username"
+                name="email"
+                dir="ltr"
+                type="email"
+                maxLength={254}
+              />
+            </label>
+            <div className="grid gap-2 text-sm font-medium">
+              <label htmlFor="portal-password">{s.password}</label>
+              <div className="relative" dir="ltr">
+                <Input
+                  required
+                  id="portal-password"
+                  type={reveal ? "text" : "password"}
+                  className="pe-12"
+                  name="password"
+                  maxLength={1024}
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  aria-label={reveal ? m.hide : m.reveal}
+                  className="absolute end-0 top-0 grid size-10 place-items-center text-muted-foreground"
+                  onClick={() => show(!reveal)}
+                >
+                  {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+            <Button type="submit" disabled={busy}>
+              {busy ? s.working : s.signIn}
+            </Button>
+          </form>
+          <aside className="space-y-2 rounded-xl border bg-card p-5 text-sm md:col-span-2">
+            <h2 className="font-semibold">{m.guest}</h2>
+            <p className="text-muted-foreground">{m.guestHelp}</p>
+            <Link
+              to="/book"
+              className="inline-flex items-center gap-1 underline underline-offset-4"
+            >
+              {m.booking}
+              <ArrowUpRight size={15} />
+            </Link>
+          </aside>
+          <Link
+            to="/access"
+            search={{ preview: "demo" }}
+            className="w-fit text-xs text-muted-foreground underline"
+          >
+            {m.preview}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className={card + " space-y-4"}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-xl font-semibold">{m.access}</h1>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  open(false);
+                  setAccess(null);
+                  reload((n) => n + 1);
+                }}
+              >
+                {s.refresh}
+              </Button>
+            </div>
+            {active && access ? (
+              <>
+                <label className="grid min-w-0 gap-2 text-sm font-medium">
+                  {s.hotel}
+                  <select
+                    className="h-11 min-w-0 max-w-full rounded-lg border bg-background px-3"
+                    value={active.property_id}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const h = access.items.find((row) => row.property_id === e.target.value);
+                      if (h) select(h);
+                    }}
+                  >
+                    {access.items.map((h) => (
+                      <option key={h.property_id} value={h.property_id}>
+                        {h.company_name} · {h.property_name} ({h.property_code})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="break-words text-sm text-muted-foreground">
+                  <bdi>{active.company_name}</bdi> · <bdi>{active.property_name}</bdi> ·{" "}
+                  <bdi>{active.property_code}</bdi>
+                </p>
+                {access.count > access.items.length && <p>{m.limited}</p>}
+              </>
+            ) : access ? (
+              <p>{m.noAccess}</p>
+            ) : (
+              !error && <p role="status">{s.working}</p>
+            )}
+          </div>
+          {active && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(active.can_manage || active.can_self) &&
+                  employeeLinks.map(([to, title, Icon]) => (
+                    <Link className={link} key={to} to={to} onClick={() => select(active)}>
+                      <Icon size={20} />
+                      {title}
+                    </Link>
+                  ))}
+                {active.can_intake && (
+                  <Link
+                    className={link}
+                    to="/procurement"
+                    search={{ register: "live" }}
+                    onClick={() => select(active)}
+                  >
+                    <Truck size={20} />
+                    {m.intake}
+                  </Link>
+                )}
+                {(active.can_intake || active.can_master) && (
+                  <button
+                    type="button"
+                    className={link}
+                    aria-expanded={catalog}
+                    onClick={() => open(!catalog)}
+                  >
+                    <Warehouse size={20} />
+                    {active.can_master ? m.manage : m.master}
+                  </button>
+                )}
+              </div>
+              {catalog && (active.can_intake || active.can_master) && (
+                <SupplierMaster
+                  key={active.property_id + String(active.can_master)}
+                  hotel={active}
+                  token={token}
+                  onExpire={() => {
+                    clear();
+                    setError(s.expired);
+                  }}
+                />
+              )}
+            </>
+          )}
+          <Link className="inline-block text-sm underline underline-offset-4" to="/people-access">
+            {m.invite}
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}

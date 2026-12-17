@@ -4,8 +4,6 @@ import {
   supplierRegister,
   type SupplierRequest,
 } from "@/lib/supplier-intake";
-import { z } from "zod";
-import { workforceChoicesSchema } from "@/providers/workforce-session-provider";
 
 export class SupplierError extends Error {
   constructor(readonly code: "denied" | "conflict" | "expired" | "invalid") {
@@ -27,21 +25,6 @@ async function post(path: string, body: unknown, token?: string) {
 export async function signOutSupplier(token: string) {
   const r = await post("auth/logout", {}, token);
   return r.status === 204 || r.status === 401;
-}
-export async function signInSupplier(email: string, password: string) {
-  const login = await post("auth/login", { email, password });
-  if (!login.ok) throw Error("login");
-  const { accessToken } = z
-    .object({ accessToken: z.string().min(1).max(8192) })
-    .parse(await login.json());
-  try {
-    const scopes = await post("reservation/workforce", { action: "scopes" }, accessToken);
-    if (!scopes.ok) throw Error("scopes");
-    return { accessToken, choices: workforceChoicesSchema.parse(await scopes.json()) };
-  } catch {
-    await signOutSupplier(accessToken).catch(() => false);
-    throw Error("scope discovery");
-  }
 }
 async function call(token: string, request: SupplierRequest) {
   const parsed = supplierRequest.safeParse(request);

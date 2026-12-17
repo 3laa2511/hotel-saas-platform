@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { Building2, LogOut, Search, Truck } from "lucide-react";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
@@ -10,10 +10,11 @@ import type { SupplierRegister, SupplierRequest } from "@/lib/supplier-intake";
 import {
   readSuppliers,
   saveSupplier,
-  signInSupplier,
   signOutSupplier,
   SupplierError,
 } from "@/services/supplier-intake";
+import { authenticate, directory, WorkspaceError } from "@/services/live-workspace";
+import type { Hotel } from "@/lib/live-workspace";
 import type { Messages } from "@/i18n/messages.ar";
 
 type Message = keyof Messages["suppliers"];
@@ -23,14 +24,13 @@ const label = "grid min-w-0 gap-2 text-sm font-medium";
 
 export function SupplierIntakePage() {
   const {
-    t: { suppliers: m, topbar },
+    t: { suppliers: m, topbar, workspacePortal },
     toggleLocale,
     locale,
   } = usePreferences();
   const {
     token,
     setToken,
-    choices,
     setChoices,
     selected,
     setSelected,
@@ -45,7 +45,41 @@ export function SupplierIntakePage() {
   const [data, setData] = useState<SupplierRegister | null>(null);
   const [search, setSearch] = useState("");
   const [hotel, setHotel] = useState(selected);
-  const choice = choices?.items.find((c) => c.property_id === hotel);
+  const [choices, setIntake] = useState<Hotel[] | null>(null);
+  const justVerified = useRef(false);
+  useEffect(() => {
+    if (!token) return;
+    if (justVerified.current) {
+      justVerified.current = false;
+      return;
+    }
+    const controller = new AbortController();
+    directory(token, controller.signal)
+      .then((d) => {
+        if (controller.signal.aborted) return;
+        const allowed = d.items.filter((h) => h.can_intake);
+        setIntake(allowed);
+        setHotel((previous) =>
+          allowed.some((h) => h.property_id === previous)
+            ? previous
+            : (allowed[0]?.property_id ?? ""),
+        );
+      })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        setIntake(null);
+        if (e instanceof WorkspaceError && e.code === "expired") {
+          setToken(null);
+          setChoices(null);
+          setSession(null);
+          setSelected("");
+          setManager(false);
+          setNotice("expired");
+        } else setNotice("failed");
+      });
+    return () => controller.abort();
+  }, [token, setToken, setChoices, setSelected, setSession, setManager]);
+  const choice = choices?.find((c) => c.property_id === hotel);
   const scope = choice ? { companyId: choice.company_id, propertyId: choice.property_id } : null;
   const register =
     token && data && scope?.propertyId === data.propertyId && scope.companyId === data.companyId
@@ -64,6 +98,7 @@ export function SupplierIntakePage() {
     setManager(false);
     workforceNotice("");
     setData(null);
+    setIntake(null);
     setHotel("");
     setSearch("");
   }
@@ -75,13 +110,17 @@ export function SupplierIntakePage() {
     setBusy(true);
     setNotice(null);
     try {
-      const r = await signInSupplier(
+      const r = await authenticate(
         String(fields.get("email")).trim(),
         String(fields.get("password")),
       );
-      const initial = r.choices.items[0];
-      setToken(r.accessToken);
-      setChoices(r.choices);
+      const hotels = r.access.items.filter((h) => h.can_intake);
+      const initial = hotels[0];
+      const staff = r.access.items.filter((h) => h.can_self || h.can_manage);
+      justVerified.current = true;
+      setIntake(hotels);
+      setToken(r.token);
+      setChoices({ items: staff, count: staff.length });
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
       setHotel(initial?.property_id ?? "");
@@ -215,7 +254,7 @@ export function SupplierIntakePage() {
         </form>
       ) : (
         <div className={panel + " flex flex-wrap items-end gap-3"}>
-          {choices?.items.length ? (
+          {choices?.length ? (
             <>
               <label className={label + " flex-1 basis-72"}>
                 <span className="flex items-center gap-2">
@@ -233,7 +272,7 @@ export function SupplierIntakePage() {
                     setNotice(null);
                   }}
                 >
-                  {choices.items.map((c) => (
+                  {choices.map((c) => (
                     <option key={c.property_id} value={c.property_id}>
                       {c.property_name} ({c.property_code}) · {c.company_name}
                     </option>
@@ -251,7 +290,7 @@ export function SupplierIntakePage() {
               </Button>
             </>
           ) : (
-            <p>{m.noHotel}</p>
+            <p>{choices ? m.noHotel : !notice && m.working}</p>
           )}
         </div>
       )}
@@ -356,6 +395,9 @@ export function SupplierIntakePage() {
           </div>
         </div>
       )}
+      <Link to="/access" className="w-fit font-medium underline underline-offset-4">
+        {workspacePortal.portal}
+      </Link>
       <Link
         to="/procurement"
         search={{}}

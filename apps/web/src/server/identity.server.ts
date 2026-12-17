@@ -1,3 +1,4 @@
+import { workspaceCommand, directorySchema, catalogSchema } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
 import { z } from "zod";
@@ -1769,6 +1770,68 @@ export async function handleSupplierIntake(
       return jsonResponse(
         { error: error.status === 409 ? "supplier_conflict" : error.code },
         error.status,
+      );
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+export async function handleWorkspace(
+  request: Request,
+  config: Config = configFromEnv(),
+  fetcher: Fetcher = fetch,
+) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const parsed = workspaceCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const d = parsed.data;
+    const call = (
+      path: string,
+      body?: Record<string, unknown>,
+      domain = false,
+    ) => providerRequest(config, token, path, fetcher, body, domain);
+    if (!userSchema.safeParse(await call("/auth/v1/user")).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (d.action === "directory")
+      return jsonResponse(
+        directorySchema.parse(
+          await call("/rest/v1/rpc/hotel_workspace_directory", {}, true),
+        ),
+      );
+    const scope = { c: d.companyId, p: d.propertyId };
+    if (d.action === "catalog") {
+      const response = catalogSchema.parse(
+        await call("/rest/v1/rpc/hotel_supplier_catalog", scope, true),
+      );
+      if (response.companyId !== scope.c || response.propertyId !== scope.p)
+        throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(response);
+    }
+    const args = {
+      ...scope,
+      op: d.action,
+      item: d.itemId,
+      req: d.requestId,
+      expected: d.version,
+      why: d.reason,
+      ...("targets" in d ? { targets: d.targets } : {}),
+      ...("proof" in d ? { proof: d.proof, expiry: d.expiry } : {}),
+    };
+    const id = uuid.parse(
+      await call("/rest/v1/rpc/hotel_supplier_decision", args, true),
+    );
+    if (d.action !== "qualify" && id !== d.itemId)
+      throw new BoundaryError(503, "identity_unavailable");
+    return jsonResponse({ id });
+  } catch (e) {
+    if (e instanceof BoundaryError)
+      return jsonResponse(
+        { error: e.status === 409 ? "supplier_conflict" : e.code },
+        e.status,
       );
     return jsonResponse({ error: "identity_unavailable" }, 503);
   }
