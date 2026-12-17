@@ -416,3 +416,8 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/086_workspace_supplier_master.sql
       - name: Verify company qualification, hotel scope, expiry, review and revocation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/workspace_supplier_master.sql
+
+      - name: Apply supplier register search and history pages
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/087_supplier_search.sql
+      - name: Verify both queues beyond 100 records, history cursors and scoped search
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_search.sql
