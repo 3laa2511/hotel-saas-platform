@@ -22,11 +22,11 @@ create table hotel_private.pi07_events (
  check((source_kind='reversal')=(reverses is not null))
 );
 -- No second movement table. All deltas use PI-05's canonical stock_ledger.
-do $ begin
+do $$ begin
  if exists(select 1 from hotel_private.stock_ledger) then
   raise exception 'existing_stock_requires_reconciliation';
  end if;
-end $;
+end $$;
 alter table hotel_private.stock_ledger drop constraint stock_ledger_state_check;
 alter table hotel_private.stock_ledger add constraint stock_ledger_state_check
  check(state in ('available','reserved','quarantined','damaged','in_transit'));
