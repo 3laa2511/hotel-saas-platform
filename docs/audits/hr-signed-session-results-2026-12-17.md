@@ -42,3 +42,7 @@ These checks cover the frozen scope. They do not authorize arbitrary elevated ro
 ## Regression evidence
 
 [Web checks on 58f7176](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49931081305) passed. The original local run passed 1,001 tests across 122 files, type checking and build. Lint reported 17 existing warnings and no errors. [Web checks on 077c857](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49937905549) and the [offline scanner suite](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49937905284) also passed. The adapter, direct HTTP journeys and browser assertions have different coverage. No test secrets or bearer tokens are stored in this report.
+
+## End of the QA window
+
+After the procurement checks, the setup function remained inert on version 2. All seven synthetic accounts returned HTTP 204 on provider sign-out. The final aggregate check found zero remaining QA sessions, active memberships, unrevoked company, property or department grants, and enabled QA scanner identities. Synthetic history remains in the isolated hotels. The local password fixture was removed. A future acceptance run needs a newly authorized QA window and confirmed synthetic credentials.

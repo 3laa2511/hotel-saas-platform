@@ -5,7 +5,7 @@ Scope: feature branch feat/mvp-foundation; dedicated hotel staging only. No prod
 | Gate | Scope | State |
 | --- | --- | --- |
 | 1 | HR and workforce closure | DEVELOPMENT CLOSED / operational acceptance OPEN |
-| 2 | Procurement, suppliers and inventory | NEXT development workstream; acceptance pending |
+| 2 | Procurement, suppliers and inventory | IN DEVELOPMENT · [PI-01 passed, PI-02–09 open](procurement-inventory-acceptance.md) |
 | 3 | POS, food and beverage, guest services | Await gate 2 |
 | 4 | Accounting and finance integration | Await gate 3 |
 | 5 | Central/group administration | Await gate 4 |
@@ -18,7 +18,7 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 
 | ID | Check | Evidence/state |
 | --- | --- | --- |
-| HR-01 | Dedicated staging migrations | PASS: 84/84 foundation migrations on dedicated hotel staging dwjxcwanpayhqepuxjtw. |
+| HR-01 | Dedicated staging migrations | PASS: HR baseline 084 on dedicated hotel staging dwjxcwanpayhqepuxjtw. The next workstream added 085, bringing the hosted total to 85/85. |
 | HR-02 | Baseline access grants and bucket configuration | PASS: zero tables without RLS, zero direct private reads for anon/authenticated, zero direct table writes for those roles; private PDF-only 4 MiB bucket. Catalog checks do not prove end-to-end tenant isolation. |
 | HR-03 | SQL regression suite | PASS: [49927413993](https://github.com/3laa2511/hotel-saas-platform/actions/runs/49927413993) on 074cf19. All 171 job steps passed, including both concurrency checks and the invitation upgrade replay. |
 | HR-04 | Preview build and unauthenticated HTTP boundary | PASS: [preview](https://hotel-saas-4gdbr0eit-mazenmahmoud88887-5885.vercel.app/people-access) returned HTTP 200 and live workforce markup; GET /api/auth/session without token returned 401 authentication_required and no-store. This does not prove positive login. Protected preview dpl_3gsohNPhRFs7UDsn4ge4f2hDjxhS on 5cfefe6. See HTTP evidence below. |
@@ -30,10 +30,14 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 | HR-10 | Invitation and notification security | OPEN: migration 080 isolated the privileged proof. The public function runs with caller permissions. Invalid proof returned false. Email confirmation, abuse/rate-limit controls and external push delivery with revocation still need acceptance. |
 | HR-11 | Closure decision | OPEN: require all above and document scope/remaining exclusions. Payroll belongs to finance gate. |
 
+## Gate 2 — Procurement and inventory
+
+[PI-01 evidence and remaining work](procurement-inventory-acceptance.md). Supplier submissions and independent review are live on staging, with four synthetic submissions and no self-review. [Database CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50159629666) passed 181 steps on 4cdb94d. [Web CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50160944031) passed 22 on 1855a6a. Next is master supplier qualification and scope. Do not turn an intake verification into authority to order or pay.
+
 ## Reproducible checks
 Run database/audits/hosted_hr_preflight.sql only against the dedicated hotel staging database with an authorized owner connection. It is read-only and returns aggregate counts and bucket metadata, not employee information. Review any increase in privileges or public definers; counts are not an authorization test. Re-run on each release. Do not use real employee documents or secrets in test artifacts.
 
-For the next development workstream, define the inventory and procurement acceptance matrix after the HR development freeze; retain all existing work but do not label previews as live. Each gate must link to test evidence and an explicit closure decision. No deployment protection changes or production migration implied.
+Use the [procurement and inventory matrix](procurement-inventory-acceptance.md) after the HR development freeze. Keep preview data separate from operational records. Each gate must link to test evidence and an explicit closure decision. No deployment protection changes or production migration implied.
 
 ## Verification on 17 December 2026, Cairo
 
@@ -68,7 +72,7 @@ These are code observations for planning. No later gate has been accepted.
 
 | Area | Current evidence | Remaining work |
 | --- | --- | --- |
-| Procurement and inventory | [Procurement](../../apps/web/src/components/property/procurement-page.tsx) and [inventory](../../apps/web/src/components/property/inventory-page.tsx) use preview state. | Persist supplier orders, receipts, transfers and stock movements together. Verify concurrent updates and property boundaries. |
+| Procurement and inventory | [Supplier intake](procurement-inventory-acceptance.md) now persists at `/procurement?register=live`. The remaining [procurement](../../apps/web/src/components/property/procurement-page.tsx) and [inventory](../../apps/web/src/components/property/inventory-page.tsx) use preview state. | Persist supplier orders, receipts, transfers and stock movements together. Verify concurrent updates and property boundaries. |
 | POS, F&B and guest services | [F&B](../../apps/web/src/components/modules/food-beverage-workspace.tsx) and [guest services](../../apps/web/src/routes/guest-services.tsx) use preview folios. | Join orders to authorized stays and post each charge once to the authoritative folio. |
 | Finance | [Reservation subledger](../../database/foundation/019_reservation_subledger.sql) exists. [General ledger](../../apps/web/src/services/accounting-ledger.ts) and [supplier mapping](../../apps/web/src/services/payable-gl-mapping.ts) still reference preview data. | Verify ledger posting, approvals, reversals, settlement reconciliation, AP, AR and payroll with persistent records. |
 | Central administration | [Administration](../../apps/web/src/routes/administration.tsx) uses sample records. [Portfolio](../../apps/web/src/routes/property-portfolio.tsx) edits local state. | Persist portfolio, company and delegation workflows under authenticated permissions. |
