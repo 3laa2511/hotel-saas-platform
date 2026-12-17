@@ -32,7 +32,7 @@ begin
  if (select count(*) from jsonb_object_keys(body))<>8 or not (body ?& array['registration','tax','address','email','phone','terms','currency','documents']) then raise exception 'invalid_profile' using errcode='22023';end if;
  foreach k in array array['registration','tax','address','email','phone','terms','currency'] loop
   val:=body->>k;
-  if jsonb_typeof(body->k) is distinct from 'string' or val is null or val<>btrim(val) or length(val)>case when k in ('address','terms') then 500 else 160 end
+  if jsonb_typeof(body->k) is distinct from 'string' or val is null or val<>btrim(val) or length(val)>(case when k in ('address','terms') then 500 else 160 end)
    or (k<>'tax' and length(val)=0) or val ~ '[[:cntrl:]]' then raise exception 'invalid_profile' using errcode='22023';end if;
  end loop;
  if body->>'currency' !~ '^[A-Z]{3}$' or regexp_replace(lower(body->>'registration'),'[[:space:][:punct:]]','','g')='' or body->>'email' !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'invalid_profile' using errcode='22023';end if;
