@@ -11,7 +11,8 @@ if [[ "${HOTEL_SUPABASE_PUBLISHABLE_KEY:-}" != sb_publishable_* ]]; then
 fi
 export HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED=true
 export HOTEL_HR_FILE_STORAGE_ENABLED=false
-export HOTEL_STAFF_SIGNUP_ENABLED=false
+export HOTEL_AUTH_STAFF_SIGNUP_ENABLED=false
+export HOTEL_WEB_PUSH_ENABLED=false
 log_dir="$(mktemp -d)"
 pid=""
 cleanup() {
