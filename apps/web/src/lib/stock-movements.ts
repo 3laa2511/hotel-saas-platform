@@ -17,13 +17,16 @@ export const movementCommand = z.discriminatedUnion("action", [
     ...scope, action: z.literal("submit"), requestId: id, kind: z.enum(movementKinds),
     locationId: id, destinationId: id.nullable(), itemId: id, lotKey: z.union([z.literal(""), z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,63}$/)]),
     departmentId: id.nullable(), quantity: z.string().regex(/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$/), reason,
+    countMode: z.enum(['periodic','surprise','spot','full']).optional(),
   }).refine((d) => (d.kind === "transfer") === (d.destinationId !== null) &&
     d.locationId !== d.destinationId && (d.kind !== "issue" || d.departmentId !== null) &&
-    (d.kind === "count" || /[1-9]/.test(d.quantity))),
+    (d.kind === "count" || /[1-9]/.test(d.quantity)) && (d.kind === 'count' || d.countMode === undefined)),
   z.strictObject({
     ...scope, action: z.literal("transition"), requestId: id, itemId: id,
     operation: z.enum(movementOperations), reason,
-  }),
+    receivedQuantity: z.string().regex(/^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$/).optional(),
+  }).refine(d=>d.receivedQuantity===undefined || (d.operation==='receive' && /[1-9]/.test(d.receivedQuantity))),
+  z.strictObject({ ...scope, action:z.literal('requestReversal'), requestId:id, eventId:id, reason }),
 ]);
 export type MovementCommand = z.infer<typeof movementCommand>;
 export type MovementReadKind = (typeof movementReadKinds)[number];

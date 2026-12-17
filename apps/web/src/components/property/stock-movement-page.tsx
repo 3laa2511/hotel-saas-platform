@@ -26,7 +26,7 @@ const words: Record<string, [string, string]> = {
   in_transit: ["In transit", "قيد النقل"], posted: ["Posted", "مرحّل"], released: ["Released", "تم فك الحجز"],
   requests: ["Requests", "الطلبات"], balances: ["Balances", "الأرصدة"], events: ["Ledger", "سجل الحركات"],
   item: ["Item", "الصنف"], location: ["Location", "الموقع"], destination: ["Destination", "الوجهة"],
-  kind: ["Type", "النوع"], status: ["Status", "الحالة"], quantity: ["Quantity", "الكمية"],
+  kind: ["Type", "النوع"], status: ["Status", "الحالة"], quantity: ["Quantity", "الكمية"], received: ["Received", "المستلم"], countMode: ["Count mode", "نوع الجرد"], periodic: ["Periodic", "دوري"], surprise: ["Surprise", "مفاجئ"], spot: ["Spot", "موضعي"], full: ["Full", "كامل"],
   reason: ["Reason", "السبب"], createdAt: ["Date", "التاريخ"], available: ["Available", "المتاح"],
   reserved: ["Reserved", "المحجوز"], quarantined: ["Quarantined", "الحجر"], damaged: ["Damaged", "التالف"],
   inTransit: ["In transit", "قيد النقل"], onHand: ["On hand", "الرصيد الفعلي"], lot: ["Lot", "التشغيلة"],
@@ -35,7 +35,7 @@ const words: Record<string, [string, string]> = {
   reversal: ["Reversal", "حركة عكسية"], consumption: ["Consumption", "استهلاك"],
 };
 const columns: Record<ReportKind, string[]> = {
-  requests: ["kind", "item", "location", "destination", "quantity", "status", "reason", "createdAt"],
+  requests: ["kind", "item", "location", "destination", "quantity", "received", "countMode", "status", "reason", "createdAt"],
   balances: ["item", "location", "lot", "onHand", "available", "reserved", "quarantined", "damaged", "inTransit", "expiresOn"],
   events: ["kind", "item", "location", "state", "delta", "reason", "createdAt"],
 };
@@ -129,6 +129,7 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Write | null>(null);
   const [reviewReason, setReviewReason] = useState("");
+  const [receivedQuantity, setReceivedQuantity] = useState("");
   const { companyId, propertyId } = scope;
   useEffect(() => {
     let cancelled = false;
@@ -165,7 +166,7 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
     const get = (k: string) => String(f.get(k) ?? "").trim();
     void save({...scope, action:"submit", requestId:crypto.randomUUID(), kind, itemId:item, locationId:source,
       destinationId:kind==="transfer" ? get("destination") : null, lotKey:get("lot"), departmentId:kind==="issue" ? get("department") : null,
-      quantity:get("quantity"), reason:get("reason")});
+      quantity:get("quantity"), reason:get("reason"), ...(kind==="count" ? {countMode:get("countMode") as "periodic"|"surprise"|"spot"|"full"} : {})});
   }
   const selectedItem = catalog.items.find((r) => r["id"] === item);
   const selectedSource = catalog.locations.find((r) => r["id"] === source);
@@ -186,6 +187,7 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
         {kind === "transfer" && <label>{tr("Destination", "الوجهة")}<select className={field} name="destination" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r["id"] !== source))}</select></label>}
         {kind === "issue" && <label>{tr("Department", "القسم")}<select className={field} name="department" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.departments.filter((r) => r["propertyId"] === selectedSource?.["propertyId"]))}</select></label>}
         {selectedItem && selectedItem["tracking"] !== "none" && <label>{tr("Lot", "التشغيلة")}<select className={field} name="lot" required key={item}><option value="">{tr("Select", "اختر")}</option>{options(catalog.lots.filter((r) => r["itemId"] === item))}</select></label>}
+        {kind==="count" && <label>{tr("Count mode","نوع الجرد")}<select name="countMode" className={field}>{["periodic","surprise","spot","full"].map((m)=><option key={m} value={m}>{label(m)}</option>)}</select></label>}
         <label>{kind === "count" ? tr("Counted base units", "الكمية المجردة بالوحدة الأساسية") : tr("Base-unit quantity", "الكمية بالوحدة الأساسية")}<input className={field} name="quantity" inputMode="decimal" required pattern="(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?" /></label>
         <label className="sm:col-span-2">{tr("Reason", "السبب")}<input className={field} name="reason" maxLength={500} required /></label>
       </div>
@@ -197,12 +199,14 @@ function MovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; 
         <input className={field + " max-w-sm"} value={term} onChange={(e) => {setTerm(e.target.value); setPage(0); setRows([]);}} placeholder={tr("Search report", "بحث في التقرير")} maxLength={100} />
         <button className={button} onClick={() => setRevision((n) => n+1)}>{tr("Refresh", "تحديث")}</button>
       </div>
-      {tab === "requests" && <label>{tr("Approval / operation reason", "سبب الاعتماد أو الإجراء")}<input className={field} value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} maxLength={500} /></label>}
+      {tab !== "balances" && <label>{tr("Approval / operation reason", "سبب الاعتماد أو الإجراء")}<input className={field} value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} maxLength={500} /></label>}
+      {tab==="requests" && <label>{tr("Partial receipt quantity (blank = remaining)","كمية الاستلام الجزئي (فارغ = المتبقي)")}<input className={field} inputMode="decimal" value={receivedQuantity} onChange={(e)=>setReceivedQuantity(e.target.value)} /></label>}
       <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
-          <thead><tr>{columns[tab].map((c) => <th className="border-b p-2 text-start" key={c}>{label(c)}</th>)}{tab === "requests" && <th className="border-b p-2">{tr("Actions", "الإجراءات")}</th>}</tr></thead>
+          <thead><tr>{columns[tab].map((c) => <th className="border-b p-2 text-start" key={c}>{label(c)}</th>)}{tab !== "balances" && <th className="border-b p-2">{tr("Actions", "الإجراءات")}</th>}</tr></thead>
           <tbody>{rows.map((row) => <tr key={String(row["id"])}>{columns[tab].map((c) => <td key={c} className="border-b p-2">{row[c] == null ? "—" : label(String(row[c]))}</td>)}
-            {tab === "requests" && <td className="border-b p-2"><div className="flex flex-wrap gap-1">{actions(row).map((op) => <button className={button} key={op} disabled={busy || !!pending || !reviewReason.trim()} onClick={() => void save({...scope, action:"transition", itemId:String(row["id"]), requestId:crypto.randomUUID(), operation:op, reason:reviewReason.trim()})}>{label(op)}</button>)}</div></td>}
+            {tab === "requests" && <td className="border-b p-2"><div className="flex flex-wrap gap-1">{actions(row).map((op) => <button className={button} key={op} disabled={busy || !!pending || !reviewReason.trim()} onClick={() => void save({...scope, action:"transition", itemId:String(row["id"]), requestId:crypto.randomUUID(), operation:op, reason:reviewReason.trim(), ...(op==="receive"&&receivedQuantity.trim()?{receivedQuantity:receivedQuantity.trim()}:{})})}>{label(op)}</button>)}</div></td>}
+            {tab==="events" && <td className="border-b p-2">{row["canReverse"]===true && <button className={button} disabled={busy||!!pending||!reviewReason.trim()} onClick={()=>void save({...scope,action:"requestReversal",requestId:crypto.randomUUID(),eventId:String(row["eventId"]),reason:reviewReason.trim()})}>{tr("Request reversal","طلب حركة عكسية")}</button>}</td>}
           </tr>)}</tbody>
         </table>
         {!rows.length && <p className="p-4 text-sm text-muted-foreground">{tr("No records loaded.", "لا توجد سجلات محمّلة.")}</p>}

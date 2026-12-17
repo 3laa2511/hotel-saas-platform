@@ -37,7 +37,7 @@ declare
  k uuid:=gen_random_uuid(); e uuid; r uuid; t uuid; action_key uuid:=gen_random_uuid(); n bigint;
 begin
  if has_function_privilege('authenticated','hotel_private.pi07_post(uuid,text,uuid,uuid,text,jsonb,uuid,uuid,uuid,numeric)','EXECUTE')
- or has_function_privilege('anon','hotel_private.pi07_transition(uuid,uuid,uuid,uuid,text,text)','EXECUTE')
+ or has_function_privilege('anon','hotel_private.pi07_transition(uuid,uuid,uuid,uuid,text,text,numeric)','EXECUTE')
  or has_table_privilege('authenticated','hotel_private.pi07_legs','SELECT,INSERT,UPDATE,DELETE') then
   raise exception 'direct_access'; end if;
  e:=hotel_private.pi07_post(c,'receipt',k,a,'receipt',jsonb_build_array(hotel_private.pi07_leg(l,i,'',10,0,0)),b);
@@ -97,6 +97,13 @@ begin
  perform hotel_private.pi07_transition(c,b,r,k,'dispatch','sent');
  if not exists(select 1 from hotel_private.pi07_balances where company_id=c and location_id=l and item_id=i and lot_key='' and on_hand=6 and in_transit=4) then raise exception 'dispatch balance wrong'; end if;
  k:=gen_random_uuid();
+ perform hotel_private.pi07_transition(c,a,r,k,'receive','partial',2);
+ perform hotel_private.pi07_transition(c,a,r,k,'receive','partial',2);
+ if not exists(select 1 from hotel_private.pi07_balances where company_id=c and location_id=l and item_id=i and lot_key='' and in_transit=2)
+ then raise exception 'partial receipt mismatch';end if;
+ begin perform hotel_private.pi07_transition(c,a,r,gen_random_uuid(),'receive','excess',3);
+ raise exception 'excess transit received';exception when check_violation then null;end;
+ k:=gen_random_uuid();
  perform hotel_private.pi07_transition(c,a,r,k,'receive','received');
  perform hotel_private.pi07_transition(c,a,r,k,'receive','received');
  if not exists(select 1 from hotel_private.pi07_balances where company_id=c and location_id=d and item_id=i and lot_key='' and on_hand=4)
@@ -114,4 +121,26 @@ begin
  perform hotel_private.pi07_transition(c,b,r,gen_random_uuid(),'post','expired');
  raise exception 'expired lot reserved'; exception when check_violation then null; end;
 end $$;
+
+do $$
+declare c uuid:='72000000-0000-0000-0000-000000000001'; a uuid:='71000000-0000-0000-0000-000000000001';
+ b uuid:='71000000-0000-0000-0000-000000000002'; l uuid:='73000000-0000-0000-0000-000000000001';
+ i uuid:='74000000-0000-0000-0000-000000000001'; req uuid; evt uuid; rev uuid; k uuid:=gen_random_uuid(); before_qty numeric;
+begin
+ select available into before_qty from hotel_private.pi07_balances where company_id=c and location_id=l and item_id=i and lot_key='';
+ req:=hotel_private.pi07_submit(c,a,gen_random_uuid(),'waste',l,null,i,'',null,1,'discard');
+ perform hotel_private.pi07_transition(c,b,req,gen_random_uuid(),'approve','approved');
+ perform hotel_private.pi07_transition(c,a,req,gen_random_uuid(),'post','discarded');
+ select event_id into evt from hotel_private.pi07_actions where company_id=c and request_id=req and action='post';
+ rev:=hotel_private.pi07_request_reversal(c,a,k,evt,'mistaken disposal');
+ if rev<>hotel_private.pi07_request_reversal(c,a,k,evt,'mistaken disposal') then raise exception 'reversal retry mismatch';end if;
+ perform hotel_private.pi07_transition(c,b,rev,gen_random_uuid(),'approve','approved');
+ perform hotel_private.pi07_transition(c,a,rev,gen_random_uuid(),'post','reversed');
+ if not exists(select 1 from hotel_private.pi07_balances where company_id=c and location_id=l and item_id=i and available=before_qty)
+ then raise exception 'reversal did not restore stock';end if;
+ if (select count(*) from hotel_private.pi07_events where company_id=c and reverses=evt)<>1 then raise exception 'reversal link missing';end if;
+ req:=hotel_private.pi07_submit(c,a,gen_random_uuid(),'count',l,null,i,'',null,before_qty,'surprise','surprise');
+ if not exists(select 1 from hotel_private.pi07_requests where id=req and count_mode='surprise') then raise exception 'count mode missing';end if;
+end $$;
+
 rollback;

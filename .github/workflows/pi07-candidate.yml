@@ -52,5 +52,6 @@ jobs:
           apply database/proposals/pi-07/workflow.sql
           apply database/proposals/pi-07/regression.sql
           apply database/proposals/pi-07/rpc.sql
+          apply database/proposals/pi-07/receipt-adapter.sql
           apply database/proposals/pi-07/signed-fixture.sql
           bash database/proposals/pi-07/concurrency.sh "$PG_CONTAINER"

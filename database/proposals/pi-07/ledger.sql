@@ -128,7 +128,7 @@ begin
  end if;
  if k='reversal' then
   select * into prior from hotel_private.pi07_events where company_id=c and id=undo;
-  if not found or prior.source_kind not in ('issue','waste','count','department_return') or prior.actor=a or approver=a then
+  if not found or prior.source_kind not in ('issue','waste','count','department_return') or prior.actor=approver or approver=a then
    raise exception 'reversal_forbidden' using errcode='42501';
   end if;
   if normalized is distinct from (select jsonb_agg(jsonb_build_object('location_id',location_id,'item_id',item_id,'lot_key',lot_key,
