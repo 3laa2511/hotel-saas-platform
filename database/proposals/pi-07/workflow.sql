@@ -119,6 +119,8 @@ begin
  end if;
  if op in ('approve','reject') and r.status='pending' then
   if r.created_by=a then raise exception 'self_review_forbidden' using errcode='42501'; end if;
+  if op='approve' and r.reversal_event_id is not null and exists(select 1 from hotel_private.pi07_events e where e.company_id=c and e.id=r.reversal_event_id and e.actor=a) then
+   raise exception 'reversal_approval_forbidden' using errcode='42501'; end if;
   next_status:=case when op='approve' then 'approved' else 'rejected' end;
   update hotel_private.pi07_requests set reviewed_by=a,reviewed_at=clock_timestamp(),review_reason=btrim(why)
   where company_id=c and id=rid;
