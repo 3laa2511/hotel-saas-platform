@@ -9,7 +9,7 @@ create table hotel_private.pi07_requests (
  request_key uuid not null,
  kind text not null check(kind in ('issue','transfer','count','waste','reserve')),
  location_id uuid not null, destination_id uuid, item_id uuid not null, lot_key text not null,
- department_id uuid, quantity numeric(20,6) not null check(quantity>=0),
+ department_id uuid, quantity numeric(18,6) not null check(quantity>=0),
  snapshot numeric, reason text not null check(length(btrim(reason)) between 1 and 500),
  created_by uuid not null, created_at timestamptz not null default clock_timestamp(),
  status text not null default 'pending' check(status in ('pending','approved','rejected','in_transit','posted','released')),
@@ -35,7 +35,7 @@ create table hotel_private.pi07_actions (
 );
 alter table hotel_private.pi07_requests enable row level security;
 alter table hotel_private.pi07_actions enable row level security;
-revoke all on hotel_private.pi07_requests,hotel_private.pi07_actions from public,anon,authenticated;
+revoke all on hotel_private.pi07_requests,hotel_private.pi07_actions from public,anon,authenticated,service_role;
 create trigger pi07_action_immutable before update or delete or truncate on hotel_private.pi07_actions
  for each statement execute function hotel_private.pi07_immutable();
 
@@ -43,7 +43,7 @@ create function hotel_private.pi07_leg(loc uuid,it uuid,lot text,oh numeric,rs n
 returns jsonb language sql immutable set search_path='' as $$
  select jsonb_build_object('location_id',loc,'item_id',it,'lot_key',lot,'on_hand',oh,'reserved',rs,'transit',tr)
 $$;
-revoke all on function hotel_private.pi07_leg(uuid,uuid,text,numeric,numeric,numeric) from public,anon,authenticated;
+revoke all on function hotel_private.pi07_leg(uuid,uuid,text,numeric,numeric,numeric) from public,anon,authenticated,service_role;
 
 create function hotel_private.pi07_submit(c uuid,a uuid,key uuid,k text,loc uuid,dest uuid,it uuid,lot text,dept uuid,q numeric,why text)
 returns uuid language plpgsql security invoker set search_path='' as $$
@@ -51,7 +51,7 @@ declare r hotel_private.pi07_requests%rowtype; snap numeric; rid uuid;
 begin
  if c is null or a is null or key is null or loc is null or it is null or lot is null or
     k is null or k not in ('issue','transfer','count','waste','reserve') or q is null or
-    q<0 or q>=100000000000000 or scale(q)>6 or (k<>'count' and q=0) or
+    q<0 or q>=1000000000000 or scale(q)>6 or (k<>'count' and q=0) or
     why is null or length(btrim(why)) not between 1 and 500 or
     ((k='transfer')<>(dest is not null)) or (dest=loc) or (k='issue' and dept is null) then
   raise exception 'invalid_stock_request' using errcode='22023';
@@ -83,7 +83,7 @@ begin
  values(c,key,k,loc,dest,it,lot,dept,q,snap,btrim(why),a) returning id into rid;
  return rid;
 end $$;
-revoke all on function hotel_private.pi07_submit(uuid,uuid,uuid,text,uuid,uuid,uuid,text,uuid,numeric,text) from public,anon,authenticated;
+revoke all on function hotel_private.pi07_submit(uuid,uuid,uuid,text,uuid,uuid,uuid,text,uuid,numeric,text) from public,anon,authenticated,service_role;
 
 create function hotel_private.pi07_transition(c uuid,a uuid,rid uuid,key uuid,op text,why text)
 returns text language plpgsql security invoker set search_path='' as $$
@@ -147,11 +147,11 @@ begin
   legs:=jsonb_build_array(hotel_private.pi07_leg(r.location_id,r.item_id,r.lot_key,0,-r.quantity,0));
  else raise exception 'invalid_transition' using errcode='23514';
  end if;
- if legs is not null then eid:=hotel_private.pi07_post(c,movement,rid,a,why,legs); end if;
+ if legs is not null then eid:=hotel_private.pi07_post(c,movement,key,a,why,legs,r.reviewed_by); end if;
  update hotel_private.pi07_requests set status=next_status where company_id=c and id=rid;
  insert into hotel_private.pi07_actions(company_id,request_id,action_key,action,actor,reason,status_after,event_id)
  values(c,rid,key,op,a,btrim(why),next_status,eid);
  return next_status;
 end $$;
-revoke all on function hotel_private.pi07_transition(uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated;
+revoke all on function hotel_private.pi07_transition(uuid,uuid,uuid,uuid,text,text) from public,anon,authenticated,service_role;
 commit;
