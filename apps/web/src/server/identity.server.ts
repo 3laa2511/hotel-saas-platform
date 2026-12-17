@@ -1,3 +1,4 @@
+import { requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
@@ -1848,6 +1849,46 @@ export async function handleWorkspace(
         { error: e.status === 409 ? "supplier_conflict" : e.code },
         e.status,
       );
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+export async function handleRequisitionDraft(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const parsed = requisitionCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const q = parsed.data;
+    if (!userSchema.safeParse(await providerRequest(config, token, "/auth/v1/user", fetcher)).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const raw = await providerRequest(config, token, "/rest/v1/rpc/hotel_requisition_draft", fetcher, {
+      op: q.action,
+      ...("companyId" in q ? { c: q.companyId, p: q.propertyId, d: q.departmentId } : {}),
+      ...("requestId" in q ? { req: q.requestId } : {}),
+      ...("itemId" in q ? { item: q.itemId } : {}),
+      ...("version" in q ? { expected: q.version } : {}),
+      ...("payload" in q ? { body: q.payload } : "reason" in q ? { body: q.reason } : {}),
+    }, true);
+    if (q.action === "scopes") return jsonResponse(requisitionScopes.parse(raw));
+    if (q.action === "list") {
+      const result = requisitionList.parse(raw);
+      if (result.companyId !== q.companyId || result.propertyId !== q.propertyId || result.departmentId !== q.departmentId) throw Error("scope");
+      return jsonResponse(result);
+    }
+    if (q.action === "history") {
+      const result = requisitionHistory.parse(raw);
+      if (result.id !== q.itemId) throw Error("scope");
+      return jsonResponse(result);
+    }
+    const receipt = requisitionReceipt.parse(raw);
+    if (("itemId" in q && receipt.id !== q.itemId) || receipt.version !== ("version" in q ? q.version + 1 : 1)) throw Error("receipt");
+    return jsonResponse(receipt);
+  } catch (e) {
+    if (e instanceof BoundaryError) return jsonResponse({ error: e.status === 409 ? "requisition_conflict" : e.code }, e.status);
     return jsonResponse({ error: "identity_unavailable" }, 503);
   }
 }

@@ -1,0 +1,42 @@
+import { z } from "zod";
+const id = z.string().uuid();
+const line = (max: number) => z.string().trim().min(1).max(max).refine((s) =>
+  !Array.from(s).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127));
+const version = z.number().int().min(1).max(2147483646);
+const scope = { companyId: id, propertyId: id, departmentId: id };
+export const requisitionPayload = z.strictObject({
+  costCenterId: id,
+  requiredBy: z.iso.date(),
+  priority: z.enum(["normal", "high", "urgent"]),
+  deliveryLocation: line(200),
+  justification: line(500),
+  lines: z.array(z.strictObject({
+    itemId: id, unitId: id, quantity: z.number().int().min(1).max(1000000),
+    estimatedUnitCostMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  })).min(1).max(20),
+}).refine((p) => Number.isSafeInteger(p.lines.reduce((sum, l) => sum + l.quantity * l.estimatedUnitCostMinor, 0)));
+export const requisitionCommand = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("scopes") }),
+  z.strictObject({ ...scope, action: z.literal("list") }),
+  z.strictObject({ ...scope, action: z.literal("history"), itemId: id }),
+  z.strictObject({ ...scope, action: z.literal("create"), requestId: id, payload: requisitionPayload }),
+  z.strictObject({ ...scope, action: z.literal("edit"), requestId: id, itemId: id, version, payload: requisitionPayload }),
+  z.strictObject({ ...scope, action: z.literal("cancel"), requestId: id, itemId: id, version, reason: line(500) }),
+]);
+const currency = z.string().regex(/^[A-Z]{3}$/);
+export const requisitionScopes = z.strictObject({ scopes: z.array(z.strictObject({
+  company_id: id, property_id: id, department_id: id, property_name: line(200),
+  department_name: line(200), currency,
+})).max(200) });
+export const requisitionList = z.strictObject({ ...scope, items: z.array(z.strictObject({
+  id, version, status: z.enum(["draft", "cancelled"]), payload: requisitionPayload, currency,
+  updated_at: z.string().datetime({ offset: true }),
+})).max(100) });
+export const requisitionReceipt = z.strictObject({ id, version });
+export const requisitionHistory = z.strictObject({ id, history: z.array(z.strictObject({
+  version, operation: z.enum(["create", "edit", "cancel"]),
+  snapshot: z.strictObject({ status: z.enum(["draft", "cancelled"]), payload: requisitionPayload, reason: line(500).nullable() }),
+  occurred_at: z.string().datetime({ offset: true }),
+})).max(100) });
+export type RequisitionCommand = z.infer<typeof requisitionCommand>;
+export type RequisitionPayload = z.infer<typeof requisitionPayload>;
