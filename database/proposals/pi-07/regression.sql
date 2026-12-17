@@ -28,7 +28,7 @@ create or replace function hotel_private.pi07_can_act(c uuid,a uuid,l uuid,d uui
  select c='72000000-0000-0000-0000-000000000001' and a in ('71000000-0000-0000-0000-000000000001','71000000-0000-0000-0000-000000000002')
  and (l='73000000-0000-0000-0000-000000000001' or (l='73000000-0000-0000-0000-000000000002' and a='71000000-0000-0000-0000-000000000002'))
 $$;
-create or replace function hotel_private.pi07_issuable(c uuid,it uuid,lot_key text) returns boolean language sql as $ select lot_key<>'expired' $;
+create or replace function hotel_private.pi07_issuable(c uuid,it uuid,lot_key text) returns boolean language sql as $$ select lot_key<>'expired' $$;
 do $$
 declare
  c uuid:='72000000-0000-0000-0000-000000000001'; a uuid:='71000000-0000-0000-0000-000000000001';
