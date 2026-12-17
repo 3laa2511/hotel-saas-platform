@@ -1,0 +1,37 @@
+name: PI-06 disposable contract checks
+on:
+  push:
+    branches: [feat/pi-06-goods-receipt]
+    paths: ['database/integration/pi-06/**', '.github/workflows/pi06-disposable.yml']
+  pull_request:
+    paths: ['database/integration/pi-06/**', '.github/workflows/pi06-disposable.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: pi06_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pi06_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGDATABASE: pi06_ci
+      PGUSER: postgres
+      PGPASSWORD: disposable-ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install local PostgreSQL client if absent
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Run isolated fixture-based contract and concurrency checks
+        run: bash database/integration/pi-06/test/run.sh

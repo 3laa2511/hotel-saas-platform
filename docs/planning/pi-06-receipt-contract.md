@@ -19,3 +19,10 @@ Adapters must be private and not directly executable by authenticated or anonymo
 - [ ] Integrated reconciliation and PI-08 handoff; no shared database migration without approval.
 
 The SQL candidate is not operational until the adapters are installed. Neither CI on the baseline nor a mock adapter constitutes integrated acceptance.
+
+## Candidate web and disposable tests
+
+- API: `POST /api/procurement/receipts`; defaults to disabled unless `HOTEL_PI06_ENABLED=true` is explicitly set after integration. Auth provider user/session verification, strict Zod request validation, same signed token and no-store responses. Request UUID retained for manual retries within the current screen. No fake success, no direct browser DB writes.
+- UI: `/procurement-receipts` bilingual workspace. Hotel access comes from live directory. PO/line/location identifiers are manual until discovery APIs exist; link into live procurement navigation and replace identifiers with real scoped selectors during integration. A browser reload or hotel switch loses in-memory draft/retry state; retain request UUID and reconcile first. No deferred inspection/quarantine workflow.
+- `bash database/integration/pi-06/test/run.sh` uses a newly created disposable PostgreSQL database named pi06_ci only. Stubbed PO, destination, auth, and ledger adapters test atomicity/partial receipt/returns/rollback and two race scenarios. They do not demonstrate real PI-04/05/07 integration or hosted identity.
+- Web tests: `cd apps/web && bun run test -- src/test/goods-receipt.test.ts`. Run full lint/typecheck/test/build as well. No production or shared staging deployment authorized.
