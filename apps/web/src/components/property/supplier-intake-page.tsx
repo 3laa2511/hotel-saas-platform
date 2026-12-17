@@ -42,10 +42,12 @@ export function SupplierIntakePage() {
     setNotice: workforceNotice,
   } = useWorkforceSession();
   const [notice, setNotice] = useState<Message | null>(null);
-  const [data, setData] = useState<SupplierRegister | null>(null);
+  const [data, setData] = useState<{ token: string; register: SupplierRegister } | null>(null);
   const [search, setSearch] = useState("");
   const [hotel, setHotel] = useState(selected);
-  const [choices, setIntake] = useState<Hotel[] | null>(null);
+  const [intake, setIntake] = useState<{ token: string; items: Hotel[] } | null>(null);
+  const choices = token && intake?.token === token ? intake.items : null;
+  const retry = useRef<{ token: string; payload: string; requestId: string } | null>(null);
   const justVerified = useRef(false);
   useEffect(() => {
     if (!token) return;
@@ -58,7 +60,7 @@ export function SupplierIntakePage() {
       .then((d) => {
         if (controller.signal.aborted) return;
         const allowed = d.items.filter((h) => h.can_intake);
-        setIntake(allowed);
+        setIntake({ token, items: allowed });
         setHotel((previous) =>
           allowed.some((h) => h.property_id === previous)
             ? previous
@@ -82,8 +84,11 @@ export function SupplierIntakePage() {
   const choice = choices?.find((c) => c.property_id === hotel);
   const scope = choice ? { companyId: choice.company_id, propertyId: choice.property_id } : null;
   const register =
-    token && data && scope?.propertyId === data.propertyId && scope.companyId === data.companyId
-      ? data
+    token &&
+    data?.token === token &&
+    scope?.propertyId === data.register.propertyId &&
+    scope.companyId === data.register.companyId
+      ? data.register
       : null;
   const rows =
     register?.items.filter((x) =>
@@ -91,6 +96,7 @@ export function SupplierIntakePage() {
     ) ?? [];
 
   function clear() {
+    retry.current = null;
     setToken(null);
     setChoices(null);
     setSelected("");
@@ -118,7 +124,9 @@ export function SupplierIntakePage() {
       const initial = hotels[0];
       const staff = r.access.items.filter((h) => h.can_self || h.can_manage);
       justVerified.current = true;
-      setIntake(hotels);
+      retry.current = null;
+      setData(null);
+      setIntake({ token: r.token, items: hotels });
       setToken(r.token);
       setChoices({ items: staff, count: staff.length });
       setSelected(initial?.property_id ?? "");
@@ -153,15 +161,24 @@ export function SupplierIntakePage() {
     try {
       if (write) {
         await saveSupplier(token, write);
+        if (retry.current?.token === token && retry.current.requestId === write.requestId)
+          retry.current = null;
         saved = true;
         form?.reset();
         setSearch("");
       }
       const next = await readSuppliers(token, scope);
-      setData(next);
+      setData({ token, register: next });
       if (saved) setNotice("saved");
     } catch (error) {
       const code = error instanceof SupplierError ? error.code : null;
+      if (
+        code &&
+        write &&
+        retry.current?.token === token &&
+        retry.current.requestId === write.requestId
+      )
+        retry.current = null;
       if (code === "expired") clear();
       if (code !== "invalid") setData(null);
       setNotice(
@@ -173,30 +190,44 @@ export function SupplierIntakePage() {
   }
   function submit(e: FormEvent<HTMLFormElement>, itemId?: string) {
     e.preventDefault();
-    if (!scope || !register || busy) return;
+    if (!token || !scope || !register || busy) return;
     const form = e.currentTarget,
       fields = new FormData(form);
     const get = (key: string) => String(fields.get(key) ?? "").trim();
-    const requestId = crypto.randomUUID();
+    // An unconfirmed write may already have committed. Retry the exact command under its original key.
+    const requestIdFor = (
+      payload:
+        | Omit<Extract<Write, { action: "submit" }>, "requestId">
+        | Omit<Extract<Write, { action: "review" }>, "requestId">,
+    ) => {
+      const fingerprint = JSON.stringify(payload);
+      if (retry.current?.token === token && retry.current.payload === fingerprint)
+        return retry.current.requestId;
+      const requestId = crypto.randomUUID();
+      retry.current = { token, payload: fingerprint, requestId };
+      return requestId;
+    };
     if (itemId) {
       const decision = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
       if (decision !== "verified" && decision !== "returned") return;
-      void load(
-        { ...scope, action: "review", requestId, itemId, decision, reason: get("reason") },
-        form,
-      );
-    } else
-      void load(
-        {
-          ...scope,
-          requestId,
-          action: "submit",
-          name: get("name"),
-          category: get("category"),
-          contact: get("contact"),
-        },
-        form,
-      );
+      const payload = {
+        ...scope,
+        action: "review" as const,
+        itemId,
+        decision,
+        reason: get("reason"),
+      } as const;
+      void load({ ...payload, requestId: requestIdFor(payload) }, form);
+    } else {
+      const payload = {
+        ...scope,
+        action: "submit" as const,
+        name: get("name"),
+        category: get("category"),
+        contact: get("contact"),
+      };
+      void load({ ...payload, requestId: requestIdFor(payload) }, form);
+    }
   }
   return (
     <section data-testid="supplier-register" className="mx-auto grid max-w-6xl min-w-0 gap-5">
