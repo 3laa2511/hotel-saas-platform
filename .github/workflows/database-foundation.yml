@@ -457,3 +457,9 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_funding.sql
       - name: Race independent funding setup and approval retries
         run: bash database/tests/funding_concurrency.sh ${{ job.services.postgres.id }}
+      - name: Apply purchase handoff and independently reviewed release
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/095_requisition_disposition.sql
+      - name: Verify held funds, independent release and sourcing inbox isolation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_disposition.sql
+      - name: Race purchasing handoff against cancellation of the same reservation
+        run: bash database/tests/requisition_disposition_concurrency.sh ${{ job.services.postgres.id }}

@@ -49,6 +49,12 @@ begin
  select id into strict l from hotel_private.requisition_commitment_lines where requisition_id=pr and version=3;
  if (select committed_minor from hotel_private.requisition_allocations where cost_center_id=center) is distinct from 1000
  then raise exception 'unexpected reservation';end if;
+ perform set_config('request.jwt.claim.sub',requester::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000041"}',true);
+ perform public.hotel_requisition_review('handoff',c,p,dep,gen_random_uuid(),pr,3,'internal sourcing request');
+ if public.hotel_sourcing_inbox(c,p)#>>'{items,0,lines,0,lineId}' is distinct from l::text then raise exception 'wrong sourcing identity';end if;
+ perform set_config('request.jwt.claim.sub',reviewer::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000044"}',true);
  insert into hotel_private.pi04_rfqs(id,company_id,property_id,requisition_id,requisition_version,currency,status,version,created_by)
  values(rfq,c,p,pr,3,'SAR','closed',1,buyer);
  insert into hotel_private.pi04_quotes(id,company_id,property_id,rfq_id,supplier_id,currency,policy_version,valid_until,payment_terms,delivery_terms,

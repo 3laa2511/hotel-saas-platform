@@ -26,8 +26,9 @@ begin
  if not found then return null;end if;
  -- The accepted order must reuse exactly one reserved commitment for this approved version.
  select * into approved from hotel_private.purchase_requisitions a
- where a.company_id=c and a.property_id=p and a.id=r.requisition_id and a.version=r.requisition_version
-   and a.currency=h.currency and a.status='approved' and a.id=h.commitment_id and a.reserved_minor>=h.total_minor
+ where a.company_id=c and a.property_id=p and a.id=r.requisition_id and exists(
+    select 1 from hotel_private.purchase_requisition_events e where e.requisition_id=a.id and e.version=r.requisition_version and e.operation='approve')
+   and a.currency=h.currency and a.status='sourcing' and a.id=h.commitment_id and a.reserved_minor>=h.total_minor
  for share;
  if not found then return null;end if;
  -- All writers use the order-header lock first. Capture every quoted line in stable order.
@@ -44,7 +45,7 @@ begin
    for share of iu,i;
   if not found or factor is null or factor<=0 then raise exception 'invalid_stock_unit' using errcode='23514';end if;
   select * into source_line from hotel_private.requisition_commitment_lines z
-   where z.company_id=c and z.property_id=p and z.requisition_id=approved.id and z.version=approved.version
+   where z.company_id=c and z.property_id=p and z.requisition_id=approved.id and z.version=r.requisition_version
    and z.id=l.requisition_line_id and z.item_id=l.item_id and z.unit_id=l.unit_id
    and z.unit_factor=factor and z.quantity::bigint*1000000=l.quantity_micros for share;
   if not found then return null;end if;

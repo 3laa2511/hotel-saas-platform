@@ -2,7 +2,7 @@
 
 Run from the repository root with `bash database/integration/pi-09/rehearse.sh <fresh-postgres-container-id>` on an empty disposable PostgreSQL 17 container with a hotel_ci database, Docker exec access as postgres Node.js 24 and Git access to the pinned commits. The [dedicated workflow](../../../.github/workflows/pi09-receipt-rehearsal.yml) provisions this database and discards it after use. Never run the fixture on hosted Auth, staging or production.
 
-The script runs foundation 001–094 with isolated Auth and Storage metadata. It imports pinned PI-04, PI-06, PI-07 and PI-08 candidates. The supplier profile and its jurisdiction requirements each require independent review. The requester saves and submits a requisition and a separate reviewer reserves the amount through the PI-03 functions. The financial policy goes through proposal and approval using disposable finance and owner grants. The RFQ, quotation, purchase order and order authorization events remain synthetic. The exercise exposes no order issuance API.
+The script runs foundation 001–095 with isolated Auth and Storage metadata. It imports pinned PI-04, PI-06, PI-07 and PI-08 candidates. The supplier profile and its jurisdiction requirements each require independent review. The requester saves and submits a requisition and a separate reviewer reserves the amount through the PI-03 functions. The financial policy goes through proposal and approval using disposable finance and owner grants. The requester routes the approved items to the property inbox without a second reservation. The RFQ, quotation, purchase order and order authorization events remain synthetic. The exercise exposes no order issuance API.
 
 ## Proposed private boundary
 
