@@ -1,3 +1,4 @@
+import { SupplierCommercial } from "@/components/property/supplier-commercial";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,7 +95,9 @@ export function SupplierMaster({
     const command: Decision =
       editor.action === "qualify"
         ? { ...common, ...evidence, action: "qualify", version: 0, targets }
-        : editor.action === "rescope"
+        : editor.action === "linkDuplicate"
+          ? { ...common, action: "linkDuplicate", version: 0 }
+          : editor.action === "rescope"
           ? { ...common, action: "rescope", targets }
           : editor.action === "renew"
             ? { ...common, ...evidence, action: "renew" }
@@ -228,7 +231,7 @@ export function SupplierMaster({
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            navigate({ term: draft.trim(), listing: 0, waiting: 0 });
+            navigate({ ...filter, term: draft.trim(), listing: 0, waiting: 0 });
           }}
         >
           <label className={field + " min-w-0 flex-1 basis-60"}>
@@ -243,10 +246,18 @@ export function SupplierMaster({
               disabled={busy}
             />
           </label>
+          {data?.canManage && <label className={field}>
+            {m.statusFilter}
+            <select className="rounded border bg-background p-2" value={filter.statusFilter ?? "all"} disabled={busy}
+              onChange={(e) => navigate({ ...filter, statusFilter: e.target.value as NonNullable<PageFilter["statusFilter"]>, listing: 0, waiting: 0 })}>
+              <option value="all">{m.allStatuses}</option>
+              {(["qualified", "unqualified", "expired", "suspended"] as const).map((status) => <option key={status} value={status}>{m[status]}</option>)}
+            </select>
+          </label>}
           <Button type="submit" disabled={busy}>
             {m.searchAction}
           </Button>
-          {(filter.term || draft) && (
+          {(filter.term || draft || (filter.statusFilter && filter.statusFilter !== "all")) && (
             <Button
               variant="outline"
               type="button"
@@ -360,7 +371,10 @@ export function SupplierMaster({
                       </span>
                     </div>
                     {i.duplicate ? (
-                      <p>{m.duplicate}</p>
+                      <div className="space-y-2">
+                        <p>{m.duplicate}</p>
+                        {i.can_qualify && <Button type="button" disabled={busy} variant="outline" onClick={() => begin({ action: "linkDuplicate", id: i.id, name: i.business_name, version: 0, properties: [] })}>{m.linkDuplicate}</Button>}
+                      </div>
                     ) : !i.can_qualify ? (
                       <p>{m.authority}</p>
                     ) : (
@@ -422,7 +436,7 @@ export function SupplierMaster({
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {(["renew", "rescope", "suspend"] as const).map((action) =>
-                        (action === "rescope" && row.status !== "qualified") ||
+                        (action === "rescope" && (row.status === "expired" || row.status === "suspended")) ||
                         (action === "suspend" && row.status === "suspended") ? null : (
                           <Button
                             variant="outline"
@@ -443,6 +457,7 @@ export function SupplierMaster({
                         ),
                       )}
                     </div>
+                    <SupplierCommercial key={company_id + property_id + row.id} token={token} hotel={hotel} itemId={row.id} onExpire={onExpire} />
                     <details className="border-t pt-3 text-sm">
                       <summary className="cursor-pointer font-medium">{m.audit}</summary>
                       {row.history.map((h) => (

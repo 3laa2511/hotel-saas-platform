@@ -1,3 +1,6 @@
+import { requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
+import { stockCommand, stockPage } from "@/lib/stock-master";
+import { commercialCommand, validateCommercial } from "@/lib/supplier-commercial";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
 import { supplierReceipt, supplierRegister, supplierRequest } from "@/lib/supplier-intake";
 import { accessCatalogResponse, issuedInvite, ordinaryStaffRole } from "@/lib/staff-access";
@@ -1783,9 +1786,10 @@ export async function handleWorkspace(
   try {
     if (request.method !== "POST") return methodNotAllowed("POST");
     const token = readBearer(request);
-    const parsed = workspaceCommand.safeParse(await boundedJson(request));
-    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
-    const d = parsed.data;
+    const raw = await boundedJson(request);
+    const commercial = commercialCommand.safeParse(raw);
+    const parsed = workspaceCommand.safeParse(raw);
+    if (!parsed.success && !commercial.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1796,6 +1800,19 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (commercial.success) {
+      const command = commercial.data;
+      const args = { c: command.companyId, p: command.propertyId, s: command.itemId };
+      const rawResult = await call("/rest/v1/rpc/hotel_supplier_commercial", {
+        ...args,
+        op: { commercialRead: "read", commercialSubmit: "submit", commercialApprove: "approve", commercialReturn: "return" }[command.action],
+        ...("requestId" in command ? { req: command.requestId, expected: command.version, why: command.reason } : {}),
+        ...("profile" in command ? { body: command.profile } : {}),
+      }, true);
+      return jsonResponse(validateCommercial(rawResult, command));
+    }
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const d = parsed.data;
     if (d.action === "directory")
       return jsonResponse(
         directorySchema.parse(
@@ -1810,8 +1827,9 @@ export async function handleWorkspace(
       return jsonResponse(validateHistory(payload, d));
     }
     if (d.action === "page") {
-      const response = pageSchema.parse(await call("/rest/v1/rpc/hotel_supplier_page", {
+      const response = pageSchema.parse(await call(d.statusFilter ? "/rest/v1/rpc/hotel_supplier_filtered_page" : "/rest/v1/rpc/hotel_supplier_page", {
         ...scope, term: d.term, listing: d.listing, waiting: d.waiting,
+        ...(d.statusFilter ? { status_filter: d.statusFilter } : {}),
       }, true));
       if (response.companyId !== scope.c || response.propertyId !== scope.p ||
           response.listing !== d.listing || response.waiting !== d.waiting)
@@ -1825,6 +1843,12 @@ export async function handleWorkspace(
       if (response.companyId !== scope.c || response.propertyId !== scope.p)
         throw new BoundaryError(503, "identity_unavailable");
       return jsonResponse(response);
+    }
+    if (d.action === "linkDuplicate") {
+      const id = uuid.parse(await call("/rest/v1/rpc/hotel_supplier_link_duplicate", {
+        ...scope, item: d.itemId, req: d.requestId, why: d.reason,
+      }, true));
+      return jsonResponse({ id });
     }
     const args = {
       ...scope,
@@ -1848,6 +1872,78 @@ export async function handleWorkspace(
         { error: e.status === 409 ? "supplier_conflict" : e.code },
         e.status,
       );
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+/** PI-05 signed stock master boundary; no stock movement action. */
+export async function handleStockMaster(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const result = stockCommand.safeParse(await boundedJson(request));
+    if (!result.success) throw new BoundaryError(400, "invalid_request");
+    const d = result.data;
+    const call = (path: string, body?: Record<string, unknown>, domain = false) =>
+      providerRequest(config, token, path, fetcher, body, domain);
+    if (!userSchema.safeParse(await call("/auth/v1/user")).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const scope = { c: d.companyId, p: d.propertyId, kind: d.kind };
+    if (d.action === "read") {
+      const response = stockPage.parse(await call("/rest/v1/rpc/hotel_stock_master_read", { ...scope, term: d.term, page: d.page }, true));
+      if (response.companyId !== d.companyId || response.propertyId !== d.propertyId || response.kind !== d.kind || response.page !== d.page)
+        throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(response);
+    }
+    const id = uuid.parse(await call("/rest/v1/rpc/hotel_stock_master_write", { ...scope, req: d.requestId, d: d.data }, true));
+    if (id !== d.requestId) throw new BoundaryError(503, "identity_unavailable");
+    return jsonResponse({ id });
+  } catch (e) {
+    if (e instanceof BoundaryError) return jsonResponse({ error: e.status === 409 ? "stock_conflict" : e.code }, e.status);
+    return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+export async function handleRequisitionDraft(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const parsed = requisitionCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const q = parsed.data;
+    if (!userSchema.safeParse(await providerRequest(config, token, "/auth/v1/user", fetcher)).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const review = ["options", "submit", "approve", "reject", "return", "withdraw"].includes(q.action);
+    const raw = await providerRequest(config, token, review ? "/rest/v1/rpc/hotel_requisition_review" : "/rest/v1/rpc/hotel_requisition_draft", fetcher, {
+      op: q.action,
+      ...("companyId" in q ? { c: q.companyId, p: q.propertyId, d: q.departmentId } : {}),
+      ...("requestId" in q ? { req: q.requestId } : {}),
+      ...("itemId" in q ? { item: q.itemId } : {}),
+      ...("version" in q ? { expected: q.version } : {}),
+      ...("payload" in q ? { body: q.payload } : "reason" in q ? (review ? { why: q.reason } : { body: q.reason }) : {}),
+    }, true);
+    if (q.action === "scopes") return jsonResponse(requisitionScopes.parse(raw));
+    if (q.action === "list" || q.action === "options") {
+      const result = q.action === "list" ? requisitionList.parse(raw) : requisitionOptions.parse(raw);
+      if (result.companyId !== q.companyId || result.propertyId !== q.propertyId || result.departmentId !== q.departmentId) throw Error("scope");
+      return jsonResponse(result);
+    }
+    if (q.action === "history") {
+      const result = requisitionHistory.parse(raw);
+      if (result.id !== q.itemId) throw Error("scope");
+      return jsonResponse(result);
+    }
+    const receipt = requisitionReceipt.parse(raw);
+    if (("itemId" in q && receipt.id !== q.itemId) || receipt.version !== ("version" in q ? q.version + 1 : 1)) throw Error("receipt");
+    return jsonResponse(receipt);
+  } catch (e) {
+    if (e instanceof BoundaryError) return jsonResponse({ error: e.status === 409 ? "requisition_conflict" : e.code }, e.status);
     return jsonResponse({ error: "identity_unavailable" }, 503);
   }
 }

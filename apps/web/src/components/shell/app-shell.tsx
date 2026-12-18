@@ -30,11 +30,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }});
   const liveWorkforceEntry = pathname === "/attendance" || pathname === "/shift-scheduling" ||
     pathname === "/leave-management" || (pathname === "/people-access" && !peopleDemo);
-  const supplierRegister = useRouterState({ select: (state) =>
+  const liveProcurement = useRouterState({ select: (state) =>
     state.location.pathname === "/procurement" &&
-    (state.location.search as Record<string, unknown>)["register"] === "live" });
+    ["live", "requisitions"].includes(String((state.location.search as Record<string, unknown>)["register"])) });
   // The register resolves its own authenticated scope. Do not display the preview hotel's selector.
-  if (supplierRegister) {
+  if (liveProcurement) {
     return <main id="main-content" className="min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">{children}</main>;
   }
   const blocked=Boolean(module&&!liveWorkforceEntry&&!canAccess(module.key));
