@@ -1,0 +1,26 @@
+name: PI-09 disposable order and stock rehearsal
+on:
+  push:
+    branches: [feat/mvp-foundation]
+    paths: ['database/integration/pi-09/**', '.github/workflows/pi09-receipt-rehearsal.yml']
+permissions:
+  contents: read
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: hotel_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hotel_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise pinned candidates and race two receipts
+        run: bash database/integration/pi-09/rehearse.sh ${{ job.services.postgres.id }}
