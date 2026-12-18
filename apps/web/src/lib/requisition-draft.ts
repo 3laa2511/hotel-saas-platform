@@ -36,6 +36,8 @@ export const requisitionPayload = z
 export const requisitionCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("scopes") }),
   z.strictObject({ action: z.literal("inbox"), companyId: id, propertyId: id }),
+  z.strictObject({ ...scope, action: z.literal("notices") }),
+  z.strictObject({ ...scope, action: z.literal("readNotice"), itemId: id, version }),
   z.strictObject({ ...scope, action: z.literal("list") }),
   z.strictObject({ ...scope, action: z.literal("options") }),
   z.strictObject({ ...scope, action: z.literal("submit"), requestId: id, itemId: id, version }),
@@ -94,6 +96,32 @@ export const requisitionScopes = z.strictObject({
       }),
     )
     .max(200),
+});
+export const requisitionNotices = z.strictObject({
+  ...scope,
+  items: z
+    .array(
+      z
+        .strictObject({
+          item_id: id,
+          version,
+          subject: line(500),
+          operation: z.enum([
+            "submit",
+            "requestRelease",
+            "approve",
+            "return",
+            "reject",
+            "approveRelease",
+            "denyRelease",
+          ]),
+          reason: line(500).nullable(),
+          occurred_at: z.string().datetime({ offset: true }),
+        })
+        .refine((n) => (n.operation === "submit") === (n.reason === null)),
+    )
+    .max(100)
+    .refine((rows) => new Set(rows.map((n) => n.item_id + "-" + n.version)).size === rows.length),
 });
 export const requisitionList = z.strictObject({
   ...scope,

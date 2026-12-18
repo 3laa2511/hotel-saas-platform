@@ -1,3 +1,4 @@
+import { RequisitionNotices } from "./requisition-notices";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ClipboardList, Plus, RotateCw, Trash2 } from "lucide-react";
@@ -542,6 +543,13 @@ function Department({
       ) : null}
       {options && (
         <>
+          <RequisitionNotices
+            key={revision}
+            token={token}
+            scope={ids}
+            onExpire={expire}
+            disabled={busy}
+          />
           {!ready && (
             <div className={panel}>
               {!centers.length && <p>{m.noBudget}</p>}

@@ -1,6 +1,6 @@
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
-import { sourcingInbox, requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
+import { requisitionNotices, sourcingInbox, requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
 import { stockCommand, stockPage } from "@/lib/stock-master";
 import { commercialCommand, validateCommercial } from "@/lib/supplier-commercial";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
@@ -1932,6 +1932,16 @@ export async function handleRequisitionDraft(request: Request, config: Config = 
     const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (q.action === "notices" || q.action === "readNotice") {
+      const response = requisitionNotices.parse(await providerRequest(config, token, "/rest/v1/rpc/hotel_requisition_notices", fetcher, {
+        c: q.companyId, p: q.propertyId, d: q.departmentId,
+        ...(q.action === "readNotice" ? { item: q.itemId, expected: q.version } : {}),
+      }, true));
+      if (response.companyId !== q.companyId || response.propertyId !== q.propertyId || response.departmentId !== q.departmentId ||
+          (q.action === "readNotice" && response.items.some(x => x.item_id === q.itemId && x.version === q.version)))
+        throw Error("notice");
+      return jsonResponse(response);
+    }
     if (q.action === "inbox") {
       const result = sourcingInbox.parse(await providerRequest(config, token, "/rest/v1/rpc/hotel_sourcing_inbox", fetcher, {
         c: q.companyId, p: q.propertyId,

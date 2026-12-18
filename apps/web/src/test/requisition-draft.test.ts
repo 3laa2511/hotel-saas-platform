@@ -238,3 +238,66 @@ describe("approved requisitions", () => {
     ).toBe(400);
   });
 });
+
+describe("requisition notices", () => {
+  const decision = {
+    item_id: id(9),
+    version: 3,
+    subject: "Linen",
+    operation: "approve",
+    reason: "Budget reviewed",
+    occurred_at: "2026-12-18T12:04:01Z",
+  };
+  const q = { ...scope, action: "notices" };
+  const read = { ...scope, action: "readNotice", itemId: id(9), version: 3 };
+  it("acknowledges just the exact version with no client actor", async () => {
+    const f = mock({ ...scope, items: [{ ...decision, version: 5, operation: "denyRelease" }] });
+    for (const cmd of [
+      { ...q, readerId: id(8) },
+      { ...read, actor: id(9) },
+      { ...read, version: undefined },
+      { ...read, version: -1 },
+      { ...read, decision: "approved" },
+    ])
+      expect((await handleRequisitionDraft(req(cmd), config, f)).status).toBe(400);
+    expect(f).not.toHaveBeenCalled();
+    expect((await handleRequisitionDraft(req(read), config, f)).status).toBe(200);
+    expect(String(f.mock.calls[2]?.[0])).toContain("/hotel_requisition_notices");
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      c: id(1),
+      p: id(2),
+      d: id(3),
+      item: id(9),
+      expected: 3,
+    });
+    expect(
+      (await handleRequisitionDraft(req(read), config, mock({ ...scope, items: [decision] })))
+        .status,
+    ).toBe(503);
+  });
+  it("validates department, decision reasons, event type and duplicate versions", async () => {
+    const body = { ...scope, items: [decision] };
+    for (const patch of [
+      { companyId: id(8) },
+      { propertyId: id(8) },
+      { departmentId: id(8) },
+      { items: [decision, decision] },
+      { items: [{ ...decision, reason: null }] },
+      { items: [{ ...decision, operation: "create" }] },
+    ])
+      expect(
+        (await handleRequisitionDraft(req(q), config, mock({ ...body, ...patch }))).status,
+      ).toBe(503);
+    const result = await handleRequisitionDraft(
+      req(q),
+      config,
+      mock({
+        ...scope,
+        items: [decision, { ...decision, operation: "submit", version: 2, reason: null }],
+      }),
+    );
+    expect(result.status).toBe(200);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect((await handleRequisitionDraft(req(q), config, mock({}, 403))).status).toBe(403);
+  });
+});
