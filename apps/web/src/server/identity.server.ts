@@ -1,3 +1,4 @@
+import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
 import { requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
 import { stockCommand, stockPage } from "@/lib/stock-master";
 import { commercialCommand, validateCommercial } from "@/lib/supplier-commercial";
@@ -1787,9 +1788,10 @@ export async function handleWorkspace(
     if (request.method !== "POST") return methodNotAllowed("POST");
     const token = readBearer(request);
     const raw = await boundedJson(request);
+    const rules = requirementCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1800,6 +1802,16 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (rules.success) {
+      const q=rules.data;
+      const result=await call("/rest/v1/rpc/hotel_supplier_requirements",{
+        c:q.companyId,p:q.propertyId,
+        op:{requirementsList:"list",requirementsPropose:"propose",requirementsApprove:"approve",requirementsReject:"reject"}[q.action],
+        ...("requestId" in q?{req:q.requestId,policy:q.policyId,why:q.reason}:{}),
+        ...("rules" in q?{body:q.rules}:{})
+      },true);
+      return jsonResponse(checkRequirementReply(result,q));
+    }
     if (commercial.success) {
       const command = commercial.data;
       const args = { c: command.companyId, p: command.propertyId, s: command.itemId };

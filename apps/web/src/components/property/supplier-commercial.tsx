@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { usePreferences } from "@/providers/preferences-provider";
 import {
   documentKinds,
+  type SupplierRequirement,
   type CommercialCommand,
   type CommercialResult,
   type CommercialProfile,
@@ -27,15 +28,17 @@ export function SupplierCommercial({
   itemId,
   onExpire,
   onChanged,
+  rules,
 }: {
   token: string;
   hotel: Hotel;
   itemId: string;
   onExpire: () => void;
   onChanged: () => void;
+  rules: SupplierRequirement[];
 }) {
   const {
-    t: { supplierCommerce: m },
+    t: { supplierCommerce: m, supplierRules: r },
   } = usePreferences();
 
   const [result, setResult] = useState<CommercialResult | null>(null);
@@ -62,8 +65,14 @@ export function SupplierCommercial({
         if (retry.current?.signature !== signature)
           retry.current = { signature, id: crypto.randomUUID() };
         const args = { ...common, requestId: retry.current.id };
-        command =
-          action === "commercialSubmit" ? { ...args, action, profile: draft } : { ...args, action };
+        if (action === "commercialSubmit") {
+          if (!complete || !rule) throw new WorkspaceError("invalid");
+          command = {
+            ...args,
+            action,
+            profile: { ...draft, country: rule.country, policyId: rule.id },
+          };
+        } else command = { ...args, action };
       }
       const next = await supplierCommercial(token, command);
       setResult(next);
@@ -103,6 +112,12 @@ export function SupplierCommercial({
     certificate: m.certificate,
     other: m.other,
   };
+  const active = rules.filter((x) => x.status === "active");
+  const rule = active.find((x) => x.id === draft.policyId && x.country === draft.country);
+  const complete =
+    !!rule &&
+    (!rule.rules.taxRequired || !!draft.tax.trim()) &&
+    rule.rules.documents.every((kind) => draft.documents.some((x) => x.kind === kind));
   const editable = result && result.status !== "pending";
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -132,14 +147,44 @@ export function SupplierCommercial({
           </p>
           <form className="space-y-3" onSubmit={submit}>
             <fieldset disabled={busy || !editable} className="grid min-w-0 gap-2 sm:grid-cols-2">
+              <label className="grid min-w-0 gap-1 sm:col-span-2">
+                {r.country}
+                <select
+                  className="rounded-lg border bg-background p-2"
+                  required
+                  value={rule?.id ?? ""}
+                  onChange={(e) => {
+                    const next = active.find((x) => x.id === e.target.value);
+                    if (next) setDraft({ ...draft, country: next.country, policyId: next.id });
+                  }}
+                >
+                  <option value="" disabled>
+                    {r.choose}
+                  </option>
+                  {active.map((x) => (
+                    <option value={x.id} key={x.id}>
+                      {x.country} · {x.version}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="sm:col-span-2">
+                {!active.length
+                  ? r.missing
+                  : rule
+                    ? r.required + " · " + rule.rules.documents.map((k) => kinds[k]).join(" · ")
+                    : result.profile
+                      ? r.stale
+                      : r.choose}
+              </p>
               {Object.entries(labels).map(([key, label]) => {
                 const field = key as keyof typeof labels;
                 return (
                   <label key={key} className="grid min-w-0 gap-1">
-                    {label}
+                    {field === "tax" && rule?.rules.taxRequired ? r.tax : label}
                     <Input
                       dir="auto"
-                      required={field !== "tax"}
+                      required={field !== "tax" || !!rule?.rules.taxRequired}
                       type={field === "email" ? "email" : "text"}
                       maxLength={
                         field === "currency"
@@ -260,8 +305,9 @@ export function SupplierCommercial({
                 />
               </label>
             )}
+            {editable && rule && !complete && <p>{r.incomplete}</p>}
             {editable && (
-              <Button type="submit" disabled={busy || !reason.trim()}>
+              <Button type="submit" disabled={busy || !reason.trim() || !complete}>
                 {m.submitForIndependentReview}
               </Button>
             )}
@@ -269,7 +315,7 @@ export function SupplierCommercial({
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  disabled={busy || !reason.trim()}
+                  disabled={busy || !reason.trim() || !complete}
                   onClick={() => void run("commercialApprove")}
                 >
                   {m.approve}

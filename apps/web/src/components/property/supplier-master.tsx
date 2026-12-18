@@ -1,3 +1,5 @@
+import { SupplierRequirements } from "./supplier-requirements";
+import type { SupplierRequirement } from "@/lib/supplier-commercial";
 import { SupplierCommercial } from "@/components/property/supplier-commercial";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,7 @@ export function SupplierMaster({
   const {
     t: { workspacePortal: m, suppliers: s },
   } = usePreferences();
+  const [rules, setRules] = useState<SupplierRequirement[]>([]);
   const [data, setData] = useState<Catalog | null>(null);
   const [draft, setDraft] = useState("");
   const [filter, setFilter] = useState<PageFilter>({ term: "", waiting: 0, listing: 0 });
@@ -98,10 +101,10 @@ export function SupplierMaster({
         : editor.action === "linkDuplicate"
           ? { ...common, action: "linkDuplicate", version: 0 }
           : editor.action === "rescope"
-          ? { ...common, action: "rescope", targets }
-          : editor.action === "renew"
-            ? { ...common, ...evidence, action: "renew" }
-            : { ...common, action: "suspend" };
+            ? { ...common, action: "rescope", targets }
+            : editor.action === "renew"
+              ? { ...common, ...evidence, action: "renew" }
+              : { ...common, action: "suspend" };
     setBusy(true);
     setNotice("");
     let saved = false;
@@ -226,6 +229,17 @@ export function SupplierMaster({
           {s.refresh}
         </Button>
       </header>
+      {data?.canManage && (
+        <SupplierRequirements
+          token={token}
+          companyId={company_id}
+          propertyId={property_id}
+          items={rules}
+          onLoad={setRules}
+          onExpire={onExpire}
+          onChanged={() => load((n) => n + 1)}
+        />
+      )}
       {!editor && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -246,14 +260,31 @@ export function SupplierMaster({
               disabled={busy}
             />
           </label>
-          {data?.canManage && <label className={field}>
-            {m.statusFilter}
-            <select className="rounded border bg-background p-2" value={filter.statusFilter ?? "all"} disabled={busy}
-              onChange={(e) => navigate({ ...filter, statusFilter: e.target.value as NonNullable<PageFilter["statusFilter"]>, listing: 0, waiting: 0 })}>
-              <option value="all">{m.allStatuses}</option>
-              {(["qualified", "unqualified", "expired", "suspended"] as const).map((status) => <option key={status} value={status}>{m[status]}</option>)}
-            </select>
-          </label>}
+          {data?.canManage && (
+            <label className={field}>
+              {m.statusFilter}
+              <select
+                className="rounded border bg-background p-2"
+                value={filter.statusFilter ?? "all"}
+                disabled={busy}
+                onChange={(e) =>
+                  navigate({
+                    ...filter,
+                    statusFilter: e.target.value as NonNullable<PageFilter["statusFilter"]>,
+                    listing: 0,
+                    waiting: 0,
+                  })
+                }
+              >
+                <option value="all">{m.allStatuses}</option>
+                {(["qualified", "unqualified", "expired", "suspended"] as const).map((status) => (
+                  <option key={status} value={status}>
+                    {m[status]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Button type="submit" disabled={busy}>
             {m.searchAction}
           </Button>
@@ -373,7 +404,24 @@ export function SupplierMaster({
                     {i.duplicate ? (
                       <div className="space-y-2">
                         <p>{m.duplicate}</p>
-                        {i.can_qualify && <Button type="button" disabled={busy} variant="outline" onClick={() => begin({ action: "linkDuplicate", id: i.id, name: i.business_name, version: 0, properties: [] })}>{m.linkDuplicate}</Button>}
+                        {i.can_qualify && (
+                          <Button
+                            type="button"
+                            disabled={busy}
+                            variant="outline"
+                            onClick={() =>
+                              begin({
+                                action: "linkDuplicate",
+                                id: i.id,
+                                name: i.business_name,
+                                version: 0,
+                                properties: [],
+                              })
+                            }
+                          >
+                            {m.linkDuplicate}
+                          </Button>
+                        )}
                       </div>
                     ) : !i.can_qualify ? (
                       <p>{m.authority}</p>
@@ -436,7 +484,8 @@ export function SupplierMaster({
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {(["renew", "rescope", "suspend"] as const).map((action) =>
-                        (action === "rescope" && (row.status === "expired" || row.status === "suspended")) ||
+                        (action === "rescope" &&
+                          (row.status === "expired" || row.status === "suspended")) ||
                         (action === "suspend" && row.status === "suspended") ? null : (
                           <Button
                             variant="outline"
@@ -457,7 +506,15 @@ export function SupplierMaster({
                         ),
                       )}
                     </div>
-                    <SupplierCommercial key={company_id + property_id + row.id} token={token} hotel={hotel} itemId={row.id} onExpire={onExpire} onChanged={() => load(n=>n+1)} />
+                    <SupplierCommercial
+                      rules={rules}
+                      key={company_id + property_id + row.id}
+                      token={token}
+                      hotel={hotel}
+                      itemId={row.id}
+                      onExpire={onExpire}
+                      onChanged={() => load((n) => n + 1)}
+                    />
                     <details className="border-t pt-3 text-sm">
                       <summary className="cursor-pointer font-medium">{m.audit}</summary>
                       {row.history.map((h) => (

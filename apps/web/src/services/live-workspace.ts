@@ -1,3 +1,4 @@
+import { requirementCommand,checkRequirementReply,type RequirementCommand } from "@/lib/supplier-commercial";
 import { commercialCommand, validateCommercial, type CommercialCommand } from "@/lib/supplier-commercial";
 import { z } from "zod";
 import {
@@ -114,4 +115,9 @@ export async function supplierCommercial(token: string, input: CommercialCommand
   const parsed = commercialCommand.safeParse(input);
   if (!parsed.success) throw new WorkspaceError("invalid");
   return validateCommercial(await post("workspace", parsed.data, token, signal), parsed.data);
+}
+
+export async function supplierRequirements(token:string,input:RequirementCommand,signal?:AbortSignal){
+ const cmd=requirementCommand.parse(input);
+ return checkRequirementReply(await post("workspace",cmd,token,signal),cmd);
 }

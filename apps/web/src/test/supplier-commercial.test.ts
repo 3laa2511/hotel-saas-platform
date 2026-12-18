@@ -103,3 +103,60 @@ describe("supplier commercial HTTP boundary", () => {
     expect(await res.text()).not.toContain("private");
   });
 });
+describe("supplier requirement policies", () => {
+  const scope = { companyId: id, propertyId: id };
+  const rules = { country: "SA", taxRequired: true, documents: ["contract"] };
+  const propose = {
+    ...scope,
+    action: "requirementsPropose",
+    policyId: null,
+    requestId: id,
+    reason: "review rules",
+    rules,
+  };
+  it("refuses missing country, duplicate documents, extra powers and old submissions", async () => {
+    const f = vi.fn<typeof fetch>();
+    for (const body of [
+      { ...propose, actorId: id },
+      { ...propose, rules: { ...rules, country: "" } },
+      { ...propose, rules: { ...rules, documents: ["licence", "licence"] } },
+      {
+        ...command,
+        action: "commercialSubmit",
+        requestId: id,
+        version: 0,
+        profile,
+        reason: "verify",
+      },
+    ]) {
+      expect((await handleWorkspace(request(body), config, f)).status).toBe(400);
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("requires the response to identify the same hotel and request", async () => {
+    const f = mock({ id, requestId: id });
+    expect((await handleWorkspace(request(propose), config, f)).status).toBe(200);
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      c: id,
+      p: id,
+      op: "propose",
+      req: id,
+      policy: null,
+      body: rules,
+      why: "review rules",
+    });
+    const other = "10000000-0000-4000-8000-000000000042";
+    expect(
+      (
+        await handleWorkspace(
+          request({ ...scope, action: "requirementsList" }),
+          config,
+          mock({ ...scope, propertyId: other, items: [] }),
+        )
+      ).status,
+    ).toBe(503);
+    expect(
+      (await handleWorkspace(request(propose), config, mock({ id, requestId: other }))).status,
+    ).toBe(503);
+  });
+});
