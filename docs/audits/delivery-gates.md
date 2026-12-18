@@ -1,11 +1,17 @@
 # Delivery gates — hotel SaaS
 Scope: feature branch feat/mvp-foundation; dedicated hotel staging only. No production release or main changes. This is an acceptance ledger, not a percentage estimate. Development sequencing and operational acceptance are tracked separately; deferred release checks remain mandatory. Existing preview work in later phases is not equivalent to acceptance.
 
+## Current work
+
+[خطة التنفيذ ومعايير الإغلاق بالعربية](../planning/hotel-completion-plan.ar.md) · [Portal, supplier register and outstanding acceptance](procurement-inventory-acceptance.md#pi-02-implementation-and-verification)
+
+Dedicated hotel staging has migrations 001–087. Workforce development remains frozen at 8 of 11 operational checks. Scanner deployment, document transfer, invitation and notification acceptance move to gate 7. Keep the respective unavailable paths disabled until verified. Continue gate 2 development. The portal requires a provisioned account and an active membership.
+
 ## Sequence
 | Gate | Scope | State |
 | --- | --- | --- |
 | 1 | HR and workforce closure | DEVELOPMENT CLOSED / operational acceptance OPEN |
-| 2 | Procurement, suppliers and inventory | IN DEVELOPMENT · [PI-01 passed, PI-02–09 open](procurement-inventory-acceptance.md) |
+| 2 | Procurement, suppliers and inventory | IN DEVELOPMENT · [PI-01 passed, PI-02 in progress, PI-03–09 open](procurement-inventory-acceptance.md) |
 | 3 | POS, food and beverage, guest services | Await gate 2 |
 | 4 | Accounting and finance integration | Await gate 3 |
 | 5 | Central/group administration | Await gate 4 |
@@ -32,7 +38,7 @@ Acceptance requires functioning real authentication, scoped records, correct rol
 
 ## Gate 2 — Procurement and inventory
 
-[PI-01 evidence and remaining work](procurement-inventory-acceptance.md). Supplier submissions and independent review are live on staging, with four synthetic submissions and no self-review. [Database CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50159629666) passed 181 steps on 4cdb94d. [Web CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50160944031) passed 22 on 1855a6a. Next is master supplier qualification and scope. Do not turn an intake verification into authority to order or pay.
+[PI-01 evidence and remaining work](procurement-inventory-acceptance.md). Supplier submissions and independent review were tested on staging, with four synthetic submissions and no self-review. [Database CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50159629666) passed 181 steps on 4cdb94d. [Web CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50160944031) passed 22 on 1855a6a. The company register, property assignments, scoped search and history now have an implementation. Hosted signed acceptance of this expansion remains open. Do not turn an intake verification into authority to order or pay.
 
 ## Reproducible checks
 Run database/audits/hosted_hr_preflight.sql only against the dedicated hotel staging database with an authorized owner connection. It is read-only and returns aggregate counts and bucket metadata, not employee information. Review any increase in privileges or public definers; counts are not an authorization test. Re-run on each release. Do not use real employee documents or secrets in test artifacts.
