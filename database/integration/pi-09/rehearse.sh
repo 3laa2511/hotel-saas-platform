@@ -17,7 +17,7 @@ proposal() { git show "$1:database/$2" | sql_ci; }
 sql_ci <database/tests/bootstrap_ci.sql
 echo 'create role service_role nologin;' | sql_ci
 for file in database/foundation/0[0-9][0-9]_*.sql;do
-  [[ "$(basename "$file")" < 094 ]] || continue
+  [[ "$(basename "$file")" < 095 ]] || continue
   if [[ "$file" == */074_* ]];then sql_ci <database/tests/storage_ci_adapter.sql; fi
   sql_ci <"$file"
 done

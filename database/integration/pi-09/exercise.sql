@@ -23,12 +23,20 @@ begin
  values(c,w,'LINEN','مخزن','Store','property',p);
  insert into hotel_private.stock_locations(company_id,id,warehouse_id,code,name_ar,name_en)
  values(c,loc,w,'A','أ','A');
- -- Only policy setup and the RFQ/quote/PO artifacts are synthetic here. Drive PI-03 through its session-aware functions.
+ -- Use the finance proposal and approval path before the department request. The RFQ, quote and order remain fixtures.
  insert into public.hotel_departments(id,company_id,property_id,code,name) values(dep,c,p,'housekeeping','Housekeeping');
  insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) values
   (c,p,dep,requester,'housekeeping'),(c,p,dep,reviewer,'housekeeping');
- insert into hotel_private.requisition_allocations values(c,p,dep,center,'Linen','SAR',current_date-1,current_date+60,
-  1,reviewer,buyer,reviewer,now(),null,1000,1000,0);
+ insert into public.hotel_company_grants(company_id,user_id,role) values(c,reviewer,'financeDirector');
+ perform set_config('request.jwt.claim.sub',reviewer::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000044"}',true);
+ v:=public.hotel_requisition_funding('propose',c,p,dep,gen_random_uuid(),null,0,'test allocation',
+  jsonb_build_object('name','Linen','currency','SAR','validFrom',current_date-1,'validUntil',current_date+60,
+   'ceilingMinor',1000,'perRequestMinor',1000,'reviewerId',reviewer));
+ perform set_config('request.jwt.claim.sub',buyer::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000043"}',true);
+ perform public.hotel_requisition_funding('approve',c,p,dep,gen_random_uuid(),(v->>'id')::uuid,null,'independent policy decision');
+ center:=(public.hotel_requisition_funding('register',c,p,dep)#>>'{centers,0,cost_center_id}')::uuid;
  perform set_config('request.jwt.claim.sub',requester::text,true);
  perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000041"}',true);
  v:=jsonb_build_object('costCenterId',center,'requiredBy',current_date+7,'priority','normal','deliveryLocation','Store',
