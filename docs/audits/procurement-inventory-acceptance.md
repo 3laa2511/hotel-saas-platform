@@ -1,6 +1,6 @@
 # Procurement and inventory acceptance
 
-17 December 2026 · Gate 2 · In development
+18 December 2026 · Gate 2 · In development
 
 Follow [Decision 0016](../decisions/0016-procurement-and-supplier-management.md). Preserve independent approvals and delegated authority. The property intake register records preliminary checks only. Commercial qualification, commitments, receipts, stock and payment each need their own authorization and audit evidence. Do not backfill operational records from preview state.
 
@@ -9,16 +9,41 @@ Follow [Decision 0016](../decisions/0016-procurement-and-supplier-management.md)
 | ID | Capability | Required outcome | State |
 | --- | --- | --- | --- |
 | PI-01 | Supplier intake per hotel | Signed submissions, restricted review, separate submitter, duplicate and replay controls, durable decision history, Arabic and English UI | Passed on dedicated staging within the limits below |
-| PI-02 | Company supplier master | Link verified submissions to a controlled master with shared or restricted property scopes, due diligence, document requirements, suspension, reactivation and duplicate handling | In progress. Scope, decisions, search and history implemented. Full policy and signed acceptance pending |
-| PI-03 | Requisitions and delegated authority | Department, cost centre, item, unit, quantity, delivery location, required date, justification and budget. Enforce approval rules and retain decision history | Open |
-| PI-04 | Quotes and orders | Comparable approved offers, documented exceptions, order authorization and amendments. Preserve currency and integer minor units. Prevent duplicate commitments | Open |
-| PI-05 | Stock master | Item, base unit, warehouse, location and account mapping with company and property boundaries. Separate on-hand and reserved quantities | Open |
-| PI-06 | Receipt, inspection and return | Link ordered, delivered, accepted, rejected and returned quantities. Post stock once per accepted movement. Protect partial receipt and concurrent retries | Open |
-| PI-07 | Issues, transfers and stocktake | Atomic movement ledger, source and destination controls, negative-balance and concurrency checks, audit of adjustments and counts | Open |
-| PI-08 | Payable handoff | Match invoice to authorized order and accepted receipt. Verify duplicates, credits, disputes, reversals and authoritative totals. Finance posting remains subject to gate 4 | Open |
-| PI-09 | Release decision | Test the complete journey with different hotels and concurrent operators, verify recovery and reconcile balances. Retire the corresponding previews | Open |
+| PI-02 | Company supplier master | Link verified submissions to a controlled master with shared or restricted property scopes, due diligence, document requirements, suspension, reactivation and duplicate handling | IN DEVELOPMENT. Company scope, duplicate linking, commercial profile and independent review integrated. Jurisdiction rules and hosted checks remain. |
+| PI-03 | Requisitions and delegated authority | Department, cost centre, item, unit, quantity, delivery location, required date, justification and budget. Enforce approval rules and retain decision history | IN DEVELOPMENT. Scoped draft, review, budget reservation and captured lines tested. Multi-step policy provisioning, exceptions, notifications and operational conversion remain. |
+| PI-04 | Quotes and orders | Comparable approved offers, documented exceptions, order authorization and amendments. Preserve currency and integer minor units. Prevent duplicate commitments | IN DEVELOPMENT. Candidate order validated against reserved lines in an isolated test. No operational award or issue endpoint. |
+| PI-05 | Stock master | Item, base unit, warehouse, location and account mapping with company and property boundaries. Separate on-hand and reserved quantities | IN DEVELOPMENT. Catalog, units, locations, lots and stock rules integrated. Account mapping and live balances remain. |
+| PI-06 | Receipt, inspection and return | Link ordered, delivered, accepted, rejected and returned quantities. Post stock once per accepted movement. Protect partial receipt and concurrent retries | IN DEVELOPMENT. Isolated candidate passed partial inspection, return and competing receipt tests. Operational integration pending. |
+| PI-07 | Issues, transfers and stocktake | Atomic movement ledger, source and destination controls, negative-balance and concurrency checks, audit of adjustments and counts | IN DEVELOPMENT. Receipt and return movements reconcile in isolation. Transfers, issues and stocktake still need integration. |
+| PI-08 | Payable handoff | Match invoice to authorized order and accepted receipt. Verify duplicates, credits, disputes, reversals and authoritative totals. Finance posting remains subject to gate 4 | IN DEVELOPMENT. Isolated three-way matching exercised after returns. Durable invoices, disputes, credits and AP posting remain. |
+| PI-09 | Release decision | Test the complete journey with different hotels and concurrent operators, verify recovery and reconcile balances. Retire the corresponding previews | IN DEVELOPMENT. Rehearsal uses synthetic order issuance. Hosted acceptance and full reconciliation remain open. |
 
-The [cross-branch rehearsal](pi-integration-rehearsal-2026-12-18.md) records candidate work outside the shared branch. None of these candidate results replaces the signed acceptance above.
+## 18 December integrated evidence
+
+**Acceptance remains 1 of 9.** PI-01 is the only hosted pass. The [earlier rehearsal](pi-integration-rehearsal-2026-12-18.md) predates this update. Reviewed pieces of PI-01, PI-02, PI-03 and PI-05 now run on the shared branch. No hosted migration, deployment, account provisioning, file upload or charge was made in this update.
+
+| Evidence | Observed result |
+| --- | --- |
+| [088–090](https://github.com/3laa2511/hotel-saas-platform/commit/cd18656e99eeacbd2b18170410c800de6e728446) · [CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50338569732) | Commercial checks, duplicate links, stock master and departmental drafts. Concurrent intake and versioned draft tests passed. |
+| [091](https://github.com/3laa2511/hotel-saas-platform/commit/abcee5185449b4808e75388b8e024a65a9b3a7f8) · [CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50339153056) | Two requests for 200 minor units each competed for a 300-unit allocation. One approved, one denied, 200 reserved. Retrying the winning command is idempotent. |
+| [092](https://github.com/3laa2511/hotel-saas-platform/commit/5c4bf167ef9480e85977c864129da77ea4fbbaff) · [final database CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50341849945) | Recheck requester grant and capture one fixed line identity per approved position in the same transaction. All 186 local SQL files ran successfully. The separate CI service ran the concurrent sessions. |
+| [Web](https://github.com/3laa2511/hotel-saas-platform/commit/b650466e1d494195fc8e928d64808d190da82d7b) · [CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50341616442) | Web CI passed. Local production build, typecheck and 1,049 tests in 128 files passed. Lint reported 17 existing warnings outside this change and zero errors. |
+| [Order boundary](https://github.com/3laa2511/hotel-saas-platform/commit/620c7d69544a26afd6324c09be99ee5fdee0a8cc) · [matching](https://github.com/3laa2511/hotel-saas-platform/commit/76d8a9be470ca5f21c10b581017cbb25d8c1efde) · [CI](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50341849858) | The [offline exercise](../../database/integration/pi-09/README.md) reuses the approved commitment. It rejects a different reservation, stale version, changed unit or conversion, incorrect price total, excess value, unauthorized receiver and duplicate stock effects. |
+
+### Browser reproduction
+
+Run only on an isolated production build using PostgreSQL 17, CI Auth metadata and a synthetic local identity provider. The following cases were observed in Chromium, independently of the existing web CI suite.
+
+1. Try an invalid password, then sign in through /access. Qualify the intake for two hotels. The supplier remains commercially unqualified. Submit registration, contact, terms and document references. The submitter cannot approve. A second central governor approves. Check the badge refreshes immediately and a permitted operator sees the supplier.
+2. With an active department grant and an approved synthetic allocation, open /procurement?register=requisitions via the portal. Choose the cost center, item and unit, enter ٠٫٠٥ SAR, switch languages, save and submit. A second authorized department member reviews and reserves the amount. The requester can see the decision reason and the approved state. Verify the Arabic form and register at 375px and the English layout at 1360px.
+3. A sibling property operator without a department grant sees no requests. Revoking the allocation disables new requests in the form. Revoking a department grant during a session gives HTTP 403 on refresh and clears the loaded register. Removing the session gives HTTP 401 and returns the user to sign-in via the portal link.
+4. In the separate SQL exercise, 10 pairs are ordered, 6 accepted and 1 rejected. Returning 2 accepted pairs leaves 8 base units. Four retained pairs match 400 minor units. A 3 + 1 invoice split passes. Five pairs, duplicate references and mismatched currency, unit, property, price, discount or tax fail. Two concurrent receipts of 6 against 10 yield a single movement of 12 base units in a fresh fixture.
+
+### Limits and next steps
+
+- The private allocation is an input contract for a pre-approved single-review policy. Only the disposable test provisions it. There is no default amount or web permission to provision allocations. Add the finance-owned policy lifecycle, delegation, exception handling, commitment release and notification flow. Raw drafts may contain unresolved references. Submission and approval require matching active catalog entries, positive amounts, current currency, scope, dates and funds.
+- The form shows up to 200 scopes, 200 cost centers, 500 item-unit pairs and 100 requests per queue. Add paging for larger catalogs. The new register does not issue orders. A browser session on the hosted version has yet to verify these changes.
+- The exercise uses synthetic RFQ, quote, order and order approvals plus pinned receipt, movement and matching candidates. Make the signed order workflow authoritative before admitting operational receipt or invoice posting. No cash movement, purchase, invoice or journal resulted from this exercise.
 
 ## PI-01 evidence
 
@@ -61,9 +86,9 @@ The following passed on a production build with Chromium, real disposable Postgr
 3. Sign in as the property manager, follow Supplier submissions, open the property record and return without another password prompt. Switch hotels and confirm the previous register closes. Revoke the company role while signed in. Refocus the portal and check that the supplier register and selector disappear. Revoke the session, refocus and verify a 401 and a cleared portal.
 4. Populate more than one page of each queue. Advance one queue and check the other page stays selected. Search an Arabic category, find the supplier by name and load previous decisions back to version one. Verify Arabic at 360 px and English at 1,360 px without horizontal page overflow. Check both web storage areas for credential persistence. Reload requires sign-in.
 
-### Still open
+### Remaining supplier work after 092
 
 - Repeat using confirmed disposable accounts on the dedicated protected environment, including administrator role approval, cross-company denial and teardown. Existing temporary bootstrap remains inactive.
-- Implement conditional legal, tax, address, jurisdiction and document rules, controlled duplicate linking or merge, and any delegated supplier administrator role agreed for production. The current evidence reference records a review claim. It does not validate or scan a document.
+- Implement conditional legal, tax, address, jurisdiction and document rules, review of possible record merges beyond duplicate linking, and any delegated supplier administrator role agreed for production. The current evidence reference records a review claim. It does not validate or scan a document.
 - Discovery shows at most 200 hotels. The property intake screen retains the latest 100 submissions. The company register and eligible hotel catalog use paged search. Concurrent inserts can change page positions. Refresh before relying on a page for reconciliation.
-- Implement [PI-03 and the remaining purchase flow](../planning/hotel-completion-plan.ar.md) with effective dated policies and budget checks. File transfers stay disabled through operational acceptance.
+- Complete [the purchase flow](../planning/hotel-completion-plan.ar.md) with governed policy setup and authorized orders. File transfers stay disabled through operational acceptance.
