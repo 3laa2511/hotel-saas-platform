@@ -447,3 +447,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_review.sql
       - name: Race competing requisitions for one allocation
         run: bash database/tests/requisition_review_concurrency.sh ${{ job.services.postgres.id }}
+      - name: Apply company supplier requirements
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/093_supplier_requirements.sql
+      - name: Verify independent supplier policy changes and requalification
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_requirements.sql

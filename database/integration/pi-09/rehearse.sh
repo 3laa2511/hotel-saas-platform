@@ -17,7 +17,7 @@ proposal() { git show "$1:database/$2" | sql_ci; }
 sql_ci <database/tests/bootstrap_ci.sql
 echo 'create role service_role nologin;' | sql_ci
 for file in database/foundation/0[0-9][0-9]_*.sql;do
-  [[ "$(basename "$file")" < 093 ]] || continue
+  [[ "$(basename "$file")" < 094 ]] || continue
   if [[ "$file" == */074_* ]];then sql_ci <database/tests/storage_ci_adapter.sql; fi
   sql_ci <"$file"
 done
@@ -29,7 +29,7 @@ sql_ci <"$dir/order-line.sql"
 proposal "$pi06" integration/pi-06/receipt.sql
 
 # Reuse the approved commercial supplier before the upstream suspension test.
-sed '/^select public.hotel_supplier_decision.*suspend/,$d' database/tests/supplier_commercial.sql >"$temp/start.sql"
+sed '/^-- End of approved supplier fixture/,$d' database/tests/supplier_requirements.sql >"$temp/start.sql"
 grep -Fq 'approved not eligible' "$temp/start.sql"
 cat "$temp/start.sql" "$dir/exercise.sql" | sql_ci >"$temp/output"
 git show "$pi08:apps/web/src/services/supplier-invoice-matching.ts" >"$temp/matcher.mts"
