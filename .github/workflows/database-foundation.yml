@@ -423,3 +423,19 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_search.sql
       - name: Race a repeated supplier qualification and two independent reviews
         run: bash database/tests/supplier_concurrency.sh ${{ job.services.postgres.id }}
+      - name: Verify concurrent supplier intake
+        run: bash database/tests/pi01_supplier_intake_concurrency.sh ${{ job.services.postgres.id }}
+      - name: Apply commercial supplier controls
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/088_supplier_commercial.sql
+      - name: Verify commercial eligibility and controlled supplier linking
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/supplier_commercial.sql
+      - name: Apply stock master
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/089_stock_master.sql
+      - name: Verify inventory reference data and authorization
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/pi05_stock_master.sql
+      - name: Apply requisition drafts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/090_requisition_drafts.sql
+      - name: Test department requisition lifecycle
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_drafts_test.sql
+      - name: Race edits and retries of requisition drafts
+        run: bash database/tests/requisition_drafts_concurrency.sh ${{ job.services.postgres.id }}
