@@ -119,7 +119,7 @@ describe("PI-03 draft boundary", () => {
   });
   it("fails closed on foreign catalog scope or unexpected queue state", async () => {
     const q = { ...scope, action: "options" },
-      options = { ...scope, centers: [], catalog: [], queue: [] };
+      options = { ...scope, centers: [], catalog: [], queue: [], releases: [] };
     for (const response of [
       { ...options, companyId: id(99) },
       {
@@ -151,4 +151,90 @@ it("keeps Arabic and English amounts exact at each currency precision", () => {
     for (const digits of [0, 2, 3]) {
       expect(parseRequisitionPrice(requisitionPriceText(n, digits), digits)).toBe(n);
     }
+});
+
+describe("approved requisitions", () => {
+  it.each(["handoff", "requestRelease", "approveRelease", "denyRelease"])(
+    "limits %s to signed versioned decisions",
+    async (action) => {
+      const q = {
+        ...scope,
+        action,
+        requestId: id(7),
+        itemId: id(8),
+        version: 3,
+        reason: "Department review",
+      };
+      const f = mock({ id: id(8), version: 4 });
+      for (const patch of [
+        { reservedMinor: 5 },
+        { reviewerId: id(6) },
+        { reason: " " },
+        { version: 0 },
+      ]) {
+        expect((await handleRequisitionDraft(req({ ...q, ...patch }), config, f)).status).toBe(400);
+      }
+      expect(f).not.toHaveBeenCalled();
+      expect((await handleRequisitionDraft(req(q), config, f)).status).toBe(200);
+      expect(String(f.mock.calls[2]?.[0])).toContain("/hotel_requisition_review");
+      expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+        op: action,
+        c: id(1),
+        p: id(2),
+        d: id(3),
+        item: id(8),
+        req: id(7),
+        expected: 3,
+        why: q.reason,
+      });
+      expect(
+        (await handleRequisitionDraft(req(q), config, mock({ id: id(8), version: 3 }))).status,
+      ).toBe(503);
+    },
+  );
+  it("validates the inbox property, amount and immutable line identities", async () => {
+    const property = { companyId: id(1), propertyId: id(2) },
+      q = { action: "inbox", ...property };
+    const line = {
+      lineId: id(11),
+      sku: "S100",
+      nameAr: "صابون",
+      nameEn: "Soap",
+      unit: "PC",
+      quantity: 2,
+      estimatedUnitCostMinor: 100,
+    };
+    const row = {
+      id: id(8),
+      version: 4,
+      currency: "SAR",
+      updated_at: "2026-12-18T00:00:00Z",
+      department_name: "HK",
+      required_by: "2026-12-20",
+      delivery_location: "A",
+      justification: "Restock",
+      reason: "Route",
+      reserved_minor: 200,
+      lines: [line],
+    };
+    const body = { ...property, items: [row] };
+    const f = mock(body);
+    expect((await handleRequisitionDraft(req(q), config, f)).status).toBe(200);
+    expect(String(f.mock.calls[2]?.[0])).toContain("/hotel_sourcing_inbox");
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ c: id(1), p: id(2) });
+    for (const patch of [
+      { propertyId: id(3) },
+      { companyId: id(9) },
+      { items: [row, row] },
+      { items: [{ ...row, reserved_minor: 300 }] },
+      { items: [{ ...row, lines: [line, line], reserved_minor: 400 }] },
+    ])
+      expect(
+        (await handleRequisitionDraft(req(q), config, mock({ ...body, ...patch }))).status,
+      ).toBe(503);
+    expect((await handleRequisitionDraft(req(q), config, mock({}, 403))).status).toBe(403);
+    expect(
+      (await handleRequisitionDraft(req({ ...q, departmentId: id(3) }), config, f)).status,
+    ).toBe(400);
+  });
 });

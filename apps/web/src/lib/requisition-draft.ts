@@ -35,12 +35,22 @@ export const requisitionPayload = z
   );
 export const requisitionCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("scopes") }),
+  z.strictObject({ action: z.literal("inbox"), companyId: id, propertyId: id }),
   z.strictObject({ ...scope, action: z.literal("list") }),
   z.strictObject({ ...scope, action: z.literal("options") }),
   z.strictObject({ ...scope, action: z.literal("submit"), requestId: id, itemId: id, version }),
   z.strictObject({
     ...scope,
-    action: z.enum(["approve", "return", "reject", "withdraw"]),
+    action: z.enum([
+      "approve",
+      "return",
+      "reject",
+      "withdraw",
+      "handoff",
+      "requestRelease",
+      "approveRelease",
+      "denyRelease",
+    ]),
     requestId: id,
     itemId: id,
     version,
@@ -92,7 +102,15 @@ export const requisitionList = z.strictObject({
       z.strictObject({
         id,
         version,
-        status: z.enum(["draft", "cancelled", "submitted", "approved", "rejected"]),
+        status: z.enum([
+          "draft",
+          "cancelled",
+          "submitted",
+          "approved",
+          "rejected",
+          "release_pending",
+          "sourcing",
+        ]),
         payload: requisitionPayload,
         currency,
         updated_at: z.string().datetime({ offset: true }),
@@ -116,9 +134,21 @@ export const requisitionHistory = z.strictObject({
           "return",
           "reject",
           "withdraw",
+          "handoff",
+          "requestRelease",
+          "approveRelease",
+          "denyRelease",
         ]),
         snapshot: z.strictObject({
-          status: z.enum(["draft", "cancelled", "submitted", "approved", "rejected"]),
+          status: z.enum([
+            "draft",
+            "cancelled",
+            "submitted",
+            "approved",
+            "rejected",
+            "release_pending",
+            "sourcing",
+          ]),
           payload: requisitionPayload,
           reason: line(500).nullable(),
         }),
@@ -147,7 +177,54 @@ export const requisitionOptions = z.strictObject({
       }),
     )
     .max(500),
+  releases: z
+    .array(
+      requisitionList.shape.items.element.extend({
+        status: z.literal("release_pending"),
+        release_reason: line(500),
+      }),
+    )
+    .max(100),
   queue: requisitionList.shape.items.refine((rows) => rows.every((x) => x.status === "submitted")),
+});
+
+const sourcingLine = requisitionPayload.shape.lines.element
+  .omit({ itemId: true, unitId: true })
+  .extend({
+    lineId: id,
+    sku: line(64),
+    nameAr: line(160),
+    nameEn: line(160),
+    unit: line(64),
+  });
+export const sourcingInbox = z.strictObject({
+  companyId: id,
+  propertyId: id,
+  items: z
+    .array(
+      z
+        .strictObject({
+          id,
+          version,
+          currency,
+          updated_at: z.string().datetime({ offset: true }),
+          reserved_minor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          department_name: line(200),
+          required_by: z.iso.date(),
+          delivery_location: line(200),
+          justification: line(500),
+          reason: line(500),
+          lines: z.array(sourcingLine).min(1).max(20),
+        })
+        .refine(
+          (row) =>
+            new Set(row.lines.map((l) => l.lineId)).size === row.lines.length &&
+            row.lines.reduce((s, l) => s + l.quantity * l.estimatedUnitCostMinor, 0) ===
+              row.reserved_minor,
+        ),
+    )
+    .max(100)
+    .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
 });
 
 // Parse cost in the hotel's currency without rounding an extra decimal or floating multiplication.

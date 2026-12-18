@@ -1,3 +1,4 @@
+import { SourcingInbox } from "./sourcing-inbox";
 import {FundingLink} from "./funding-page";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
@@ -383,6 +384,14 @@ export function WorkPortal() {
                   </button>
                 )}
               </div>
+              {active.can_intake && (
+                <SourcingInbox key={active.company_id + active.property_id} hotel={active} token={token}
+                  onExpire={() => {
+                    clear();
+                    setError(s.expired);
+                  }}
+                />
+              )}
               {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
               {stock && (active.can_intake || active.can_master) && <StockMaster key={active.company_id+active.property_id+String(active.can_master)} hotel={active} token={token}/>}
               {catalog && (active.can_intake || active.can_master) && (

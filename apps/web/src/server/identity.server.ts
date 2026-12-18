@@ -1,6 +1,6 @@
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
-import { requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
+import { sourcingInbox, requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
 import { stockCommand, stockPage } from "@/lib/stock-master";
 import { commercialCommand, validateCommercial } from "@/lib/supplier-commercial";
 import { workspaceCommand, directorySchema, catalogSchema, pageSchema, validateHistory } from "@/lib/live-workspace";
@@ -1932,7 +1932,14 @@ export async function handleRequisitionDraft(request: Request, config: Config = 
     const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
-    const review = ["options", "submit", "approve", "reject", "return", "withdraw"].includes(q.action);
+    if (q.action === "inbox") {
+      const result = sourcingInbox.parse(await providerRequest(config, token, "/rest/v1/rpc/hotel_sourcing_inbox", fetcher, {
+        c: q.companyId, p: q.propertyId,
+      }, true));
+      if (result.companyId !== q.companyId || result.propertyId !== q.propertyId) throw Error("scope");
+      return jsonResponse(result);
+    }
+    const review = ["options", "submit", "approve", "reject", "return", "withdraw", "handoff", "requestRelease", "approveRelease", "denyRelease"].includes(q.action);
     const raw = await providerRequest(config, token, review ? "/rest/v1/rpc/hotel_requisition_review" : "/rest/v1/rpc/hotel_requisition_draft", fetcher, {
       op: q.action,
       ...("companyId" in q ? { c: q.companyId, p: q.propertyId, d: q.departmentId } : {}),

@@ -236,7 +236,7 @@ function Department({
               x.propertyId !== propertyId ||
               x.departmentId !== departmentId,
           ) ||
-          [...items.items, ...opts.queue].some((x) => x.currency !== currency)
+          [...items.items, ...opts.queue, ...opts.releases].some((x) => x.currency !== currency)
         )
           throw Error("scope");
         setRows(items.items);
@@ -324,7 +324,7 @@ function Department({
       lines: old.lines.map((l, i) => (index === i ? { ...l, ...patch } : l)),
     }));
   }
-  function card(row: Row, review = false) {
+  function card(row: Row & { release_reason?: string }, review = false) {
     const p = row.payload,
       reason = reasons[row.id] ?? "";
     const center = centers.find((x) => x.id === p.costCenterId);
@@ -375,7 +375,18 @@ function Department({
         <p className="font-semibold">
           {m.total} · <bdi>{money(total(p))}</bdi>
         </p>
-        {(row.status === "draft" || row.status === "submitted") && (
+        {row.release_reason && (
+          <p className="rounded-lg bg-secondary p-3">
+            {m.releaseReason} · {row.release_reason}
+          </p>
+        )}
+        {row.status === "approved" && (
+          <p className="text-xs text-muted-foreground">{m.dispositionNote}</p>
+        )}
+        {(row.status === "draft" ||
+          row.status === "submitted" ||
+          row.status === "approved" ||
+          (review && row.status === "release_pending")) && (
           <label className={field}>
             {m.reason}
             <input
@@ -389,7 +400,10 @@ function Department({
         )}
         <div className="flex flex-wrap gap-2">
           {review ? (
-            (["approve", "return", "reject"] as const).map((action) => (
+            (row.status === "release_pending"
+              ? (["approveRelease", "denyRelease"] as const)
+              : (["approve", "return", "reject"] as const)
+            ).map((action) => (
               <Button
                 key={action}
                 size="sm"
@@ -402,6 +416,20 @@ function Department({
             ))
           ) : (
             <>
+              {row.status === "approved" &&
+                (["handoff", "requestRelease"] as const).map((action) => (
+                  <Button
+                    key={action}
+                    size="sm"
+                    variant={action === "handoff" ? "default" : "outline"}
+                    disabled={
+                      busy || !!editing || !reason.trim() || (action === "handoff" && !valid)
+                    }
+                    onClick={() => void perform({ ...command(), action, reason })}
+                  >
+                    {m[action]}
+                  </Button>
+                ))}
               {row.status === "draft" && (
                 <>
                   <Button
@@ -724,10 +752,10 @@ function Department({
             </section>
             <section className={panel}>
               <h2 className="text-lg font-semibold">
-                {m.pending} · {options.queue.length}
+                {m.pending} · {options.queue.length + options.releases.length}
               </h2>
-              {options.queue.length ? (
-                options.queue.map((x) => card(x, true))
+              {options.queue.length + options.releases.length ? (
+                [...options.releases, ...options.queue].map((x) => card(x, true))
               ) : (
                 <p className="text-sm text-muted-foreground">{m.empty}</p>
               )}
@@ -735,6 +763,7 @@ function Department({
           </div>
           {(rows.length === 100 ||
             options.queue.length === 100 ||
+            options.releases.length === 100 ||
             options.centers.length === 200 ||
             options.catalog.length === 500) && (
             <p className="text-sm text-muted-foreground">{m.limit}</p>
