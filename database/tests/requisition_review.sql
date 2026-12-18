@@ -72,6 +72,26 @@ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":
 perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000003102',true);
 perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-4000-8000-000000003102"}',true);
 
+end $$;
+reset role;
+update public.hotel_department_grants set revoked_at=clock_timestamp() where user_id='00000000-0000-4000-8000-000000003101';
+set local role authenticated;
+do $$
+declare c uuid:='10000000-0000-4000-8000-000000003101';p uuid:='20000000-0000-4000-8000-000000003101';d uuid:='40000000-0000-4000-8000-000000003101'; i uuid;
+begin
+ select (l->>'id')::uuid into strict i from jsonb_array_elements(public.hotel_requisition_review('options',c,p,d)->'queue') l where l->>'version'='2';
+ begin perform public.hotel_requisition_review('approve',c,p,d,gen_random_uuid(),i,2,'requester revoked');raise exception 'revoked user approved';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+update public.hotel_department_grants set revoked_at=null where user_id='00000000-0000-4000-8000-000000003101';
+set local role authenticated;
+do $$
+declare c uuid:='10000000-0000-4000-8000-000000003101';p uuid:='20000000-0000-4000-8000-000000003101';d uuid:='40000000-0000-4000-8000-000000003101';
+ q jsonb; i uuid; j uuid; k uuid; result jsonb;
+begin
+ q:=public.hotel_requisition_review('options',c,p,d)->'queue';
+ select (l->>'id')::uuid into strict i from jsonb_array_elements(q) l where l->>'version'='2';
+ select (l->>'id')::uuid into strict j from jsonb_array_elements(q) l where l->>'version'='6';
  k:=gen_random_uuid();
  result:=public.hotel_requisition_review('approve',c,p,d,k,i,2,'within policy');
  if result<>public.hotel_requisition_review('approve',c,p,d,k,i,2,'within policy') then raise exception 'retry';end if;
@@ -81,7 +101,9 @@ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":
 end $$;
 reset role;
 do $$ begin
- if (select committed_minor from hotel_private.requisition_allocations where company_id='10000000-0000-4000-8000-000000003101') is distinct from 200
+ if has_table_privilege('authenticated','hotel_private.requisition_commitment_lines','SELECT,INSERT,UPDATE,DELETE')
+ or (select sum(quantity*estimated_unit_minor) from hotel_private.requisition_commitment_lines where company_id='10000000-0000-4000-8000-000000003101') is distinct from 200
+ or (select committed_minor from hotel_private.requisition_allocations where company_id='10000000-0000-4000-8000-000000003101') is distinct from 200
  or (select sum(reserved_minor) from hotel_private.purchase_requisitions where company_id='10000000-0000-4000-8000-000000003101')<>200
  then raise exception 'wrong budget reservation';end if;
 end $$;

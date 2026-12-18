@@ -441,6 +441,8 @@ jobs:
         run: bash database/tests/requisition_drafts_concurrency.sh ${{ job.services.postgres.id }}
       - name: Apply requisition budget reservations
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/091_requisition_review.sql
+      - name: Capture approved lines in the same reservation transaction
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/092_requisition_commitment_lines.sql
       - name: Test review separation, policy, catalog and reservation replay
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_review.sql
       - name: Race competing requisitions for one allocation
