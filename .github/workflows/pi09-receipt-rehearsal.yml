@@ -22,5 +22,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
       - name: Exercise the approved requisition, pinned candidates and competing receipts
         run: bash database/integration/pi-09/rehearse.sh ${{ job.services.postgres.id }}

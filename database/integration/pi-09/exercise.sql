@@ -126,6 +126,7 @@ begin
  exception when check_violation then if sqlerrm<>'return_quantity_exceeded' then raise;end if;end;
  report:=public.hotel_pi06_report(c,p,po,l,0);
  if (report#>>'{totals,remaining}')::numeric is distinct from 6 or jsonb_array_length(report->'events')<>2 then raise exception 'incorrect return';end if;
+ perform set_config('qa.totals',(report->'totals')::text,true);
 end $$;
 reset role;
 do $$ begin
@@ -133,4 +134,22 @@ do $$ begin
  or (select count(*) from hotel_private.pi06_commands where property_id='20000000-0000-0000-0000-000000000041')<>2
  or (select count(*) from hotel_private.pi07_events where company_id='10000000-0000-0000-0000-000000000041')<>2 then raise exception 'stock mismatch';end if;
 end $$;
+-- One disposable order, one line, no freight and no prior invoices. A match has no accounting effects.
+select 'PI08_INPUT='||jsonb_build_object(
+ 'companyId',o.company_id,'propertyId',o.property_id,'orderId',o.id,'supplierId',q.supplier_id,
+ 'currency',o.currency,'authorized',o.status='issued' and o.authorized_by<>o.selected_by,'commitmentMinor',o.total_minor,
+ 'lines',jsonb_build_array(jsonb_build_object(
+   'id',l.requisition_line_id,'unitId',l.unit_id,'costCentreId',r.payload->>'costCenterId',
+   'ordered',(current_setting('qa.totals')::jsonb->>'ordered')::numeric,
+   'accepted',(current_setting('qa.totals')::jsonb->>'accepted')::numeric,
+   'returned',(current_setting('qa.totals')::jsonb->>'returnedAccepted')::numeric,
+   'unitPriceMinor',l.unit_price_minor,'discountMinor',v.discount_minor,'taxMinor',v.tax_minor,
+   'allocatedQuantity',0,'allocated',jsonb_build_object('net',0,'discount',0,'tax',0)
+ )))::text as fixture
+ from hotel_private.pi04_orders o
+ join hotel_private.pi04_quotes q on q.company_id=o.company_id and q.property_id=o.property_id and q.id=o.quote_id
+ join hotel_private.pi04_quote_lines l on l.company_id=o.company_id and l.property_id=o.property_id and l.quote_id=q.id
+ join hotel_private.purchase_requisitions r on r.company_id=o.company_id and r.property_id=o.property_id and r.id=o.commitment_id
+ cross join lateral hotel_private.pi04_line_price(l.quantity_micros,l.unit_price_minor,l.discount_bps,l.tax_bps) v
+ where o.id=current_setting('qa.order')::uuid and l.requisition_line_id=current_setting('qa.line')::uuid and q.delivery_minor=0;
 rollback;

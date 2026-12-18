@@ -1,8 +1,8 @@
 # PI-09 · Disposable order-to-stock rehearsal
 
-Run from the repository root with `bash database/integration/pi-09/rehearse.sh <fresh-postgres-container-id>` on an empty disposable PostgreSQL 17 container with a hotel_ci database, Docker exec access as postgres and Git access to the pinned commits. The [dedicated workflow](../../../.github/workflows/pi09-receipt-rehearsal.yml) provisions this database and discards it after use. Never run the fixture on hosted Auth, staging or production.
+Run from the repository root with `bash database/integration/pi-09/rehearse.sh <fresh-postgres-container-id>` on an empty disposable PostgreSQL 17 container with a hotel_ci database, Docker exec access as postgres Node.js 24 and Git access to the pinned commits. The [dedicated workflow](../../../.github/workflows/pi09-receipt-rehearsal.yml) provisions this database and discards it after use. Never run the fixture on hosted Auth, staging or production.
 
-The script runs foundation 001–092 with isolated Auth and Storage metadata. It imports pinned PI-04, PI-06 and PI-07 candidates. The supplier profile requires independent review. The requester saves and submits a requisition and a separate reviewer reserves the amount through the PI-03 functions. The financial policy, RFQ, quotation, purchase order and order authorization events remain synthetic. The exercise exposes no order issuance API.
+The script runs foundation 001–092 with isolated Auth and Storage metadata. It imports pinned PI-04, PI-06, PI-07 and PI-08 candidates. The supplier profile requires independent review. The requester saves and submits a requisition and a separate reviewer reserves the amount through the PI-03 functions. The financial policy, RFQ, quotation, purchase order and order authorization events remain synthetic. The exercise exposes no order issuance API.
 
 ## Proposed private boundary
 
@@ -18,3 +18,7 @@ This candidate intentionally covers issued stock orders only. Service/asset line
 - Reject unsupported precision, missing approval, altered terms or conversion, foreign hotel, changed replay, excessive receipt, excessive return and receipt after supplier suspension.
 - For ten ordered pairs, accept six, reject one and return two accepted pairs. The receipt report must show six remaining pairs. Available stock must equal eight base units. A retry cannot add a posting.
 - In a separate fixture, two PostgreSQL sessions each attempt to receive six pairs against ten. Exactly one succeeds and twelve base units remain. The losing transaction must leave no command, receipt or posting.
+
+## Invoice reconciliation
+
+The exercise exports one synthetic order and its receipt totals before rollback. The pinned PI-08 matcher checks the remaining four pairs in order units, worth 400 minor units. It accepts a 3 + 1 split and refuses a fifth pair, a duplicate reference or an inconsistent supplier invoice. This assumes no freight or previous invoices. The supplier is suspended before the return, so the calculation conveys no permission to approve or pay. There is no invoice write, real AP handoff, journal or payment in this test.

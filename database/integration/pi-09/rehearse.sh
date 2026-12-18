@@ -8,7 +8,8 @@ trap 'rm -rf "$temp"' EXIT
 pi04=123952d79c31395364f2dd6cf26257046318184a
 pi06=a62cc2b592bd160960ba2ea4ba8840f5b5c22d53
 pi07=decefae029fff2842cadebae1a89844f3c2b48a1
-for rev in "$pi04" "$pi06" "$pi07";do
+pi08=7c2b40ea0aeee1117f81cd65ac3ce5b3e78b2761
+for rev in "$pi04" "$pi06" "$pi07" "$pi08";do
   git cat-file -e "$rev^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$rev"
 done
 sql_ci() { docker exec -i "$container" psql -X -qAt -U postgres -d hotel_ci -v ON_ERROR_STOP=1; }
@@ -30,7 +31,9 @@ proposal "$pi06" integration/pi-06/receipt.sql
 # Reuse the approved commercial supplier before the upstream suspension test.
 sed '/^select public.hotel_supplier_decision.*suspend/,$d' database/tests/supplier_commercial.sql >"$temp/start.sql"
 grep -Fq 'approved not eligible' "$temp/start.sql"
-cat "$temp/start.sql" "$dir/exercise.sql" | sql_ci
+cat "$temp/start.sql" "$dir/exercise.sql" | sql_ci >"$temp/output"
+git show "$pi08:apps/web/src/services/supplier-invoice-matching.ts" >"$temp/matcher.mts"
+node "$dir/invoice-match.mjs" "$temp/matcher.mts" <"$temp/output"
 echo 'PASS requisition, budget, authorization, conversion, partial inspection, idempotency, return and stock reconciliation'
 
 # Separate transactions now compete for the last ten pairs. Keep this fixture only in the container.
