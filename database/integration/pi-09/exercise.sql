@@ -4,35 +4,73 @@ do $$
 declare
  c uuid:='10000000-0000-0000-0000-000000000041'; p uuid:='20000000-0000-0000-0000-000000000041';
  s uuid:=current_setting('qa.master')::uuid; cat uuid:=gen_random_uuid(); i uuid:=gen_random_uuid();
- unit_id uuid:=gen_random_uuid(); pack uuid:=gen_random_uuid(); w uuid:=gen_random_uuid();
+ unit_id_var uuid:=gen_random_uuid(); pack uuid:=gen_random_uuid(); w uuid:=gen_random_uuid();
  loc uuid:=gen_random_uuid(); rfq uuid:=gen_random_uuid(); q uuid:=gen_random_uuid();
- po uuid:=gen_random_uuid(); l uuid:=gen_random_uuid(); terms jsonb;
+ po uuid:=gen_random_uuid(); l uuid; terms jsonb;
+ dep uuid:=gen_random_uuid(); center uuid:=gen_random_uuid(); pr uuid; v jsonb;
+ requester uuid:='00000000-0000-0000-0000-000000000041';
  buyer uuid:='00000000-0000-0000-0000-000000000043'; reviewer uuid:='00000000-0000-0000-0000-000000000044';
 begin
  if has_function_privilege('authenticated','hotel_private.pi06_lock_order_line(uuid,uuid,uuid,uuid)','execute')
  or has_function_privilege('anon','hotel_private.pi04_receipt_terms(uuid,uuid,uuid)','execute') then raise exception 'direct access';end if;
  insert into hotel_private.stock_categories(company_id,id,code,name_ar,name_en) values(c,cat,'LINEN','بياضات','Linen');
  insert into hotel_private.stock_units(company_id,id,code,name_ar,name_en,dimension)
- values(c,unit_id,'EA','قطعة','Each','count'),(c,pack,'PAIR','زوج','Pair','count');
+ values(c,unit_id_var,'EA','قطعة','Each','count'),(c,pack,'PAIR','زوج','Pair','count');
  insert into hotel_private.stock_items(company_id,id,sku,name_ar,name_en,category_id,base_unit_id,dimension,tracking)
- values(c,i,'SHEET','ملاءة','Sheet',cat,unit_id,'count','none');
- insert into hotel_private.stock_item_units values(c,i,unit_id,'count',1),(c,i,pack,'count',2);
+ values(c,i,'SHEET','ملاءة','Sheet',cat,unit_id_var,'count','none');
+ insert into hotel_private.stock_item_units values(c,i,unit_id_var,'count',1),(c,i,pack,'count',2);
  insert into hotel_private.stock_warehouses(company_id,id,code,name_ar,name_en,kind,property_id)
  values(c,w,'LINEN','مخزن','Store','property',p);
  insert into hotel_private.stock_locations(company_id,id,warehouse_id,code,name_ar,name_en)
  values(c,loc,w,'A','أ','A');
+ -- Only policy setup and the RFQ/quote/PO artifacts are synthetic here. Drive PI-03 through its session-aware functions.
+ insert into public.hotel_departments(id,company_id,property_id,code,name) values(dep,c,p,'housekeeping','Housekeeping');
+ insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) values
+  (c,p,dep,requester,'housekeeping'),(c,p,dep,reviewer,'housekeeping');
+ insert into hotel_private.requisition_allocations values(c,p,dep,center,'Linen','SAR',current_date-1,current_date+60,
+  1,reviewer,buyer,reviewer,now(),null,1000,1000,0);
+ perform set_config('request.jwt.claim.sub',requester::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000041"}',true);
+ v:=jsonb_build_object('costCenterId',center,'requiredBy',current_date+7,'priority','normal','deliveryLocation','Store',
+  'justification','Linen replacement','lines',jsonb_build_array(jsonb_build_object('itemId',i,'unitId',pack,'quantity',10,'estimatedUnitCostMinor',100)));
+ pr:=(public.hotel_requisition_draft('create',c,p,dep,gen_random_uuid(),null,null,v)->>'id')::uuid;
+ perform public.hotel_requisition_review('submit',c,p,dep,gen_random_uuid(),pr,1);
+ perform set_config('request.jwt.claim.sub',reviewer::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000044"}',true);
+ perform public.hotel_requisition_review('approve',c,p,dep,gen_random_uuid(),pr,2,'Within assigned budget');
+ select id into strict l from hotel_private.requisition_commitment_lines where requisition_id=pr and version=3;
+ if (select committed_minor from hotel_private.requisition_allocations where cost_center_id=center) is distinct from 1000
+ then raise exception 'unexpected reservation';end if;
  insert into hotel_private.pi04_rfqs(id,company_id,property_id,requisition_id,requisition_version,currency,status,version,created_by)
- values(rfq,c,p,gen_random_uuid(),1,'SAR','closed',1,buyer);
+ values(rfq,c,p,pr,3,'SAR','closed',1,buyer);
  insert into hotel_private.pi04_quotes(id,company_id,property_id,rfq_id,supplier_id,currency,policy_version,valid_until,payment_terms,delivery_terms,
  quality_evidence,quality_score,delivery_days,delivery_minor,delivery_tax_bps,recorded_by)
  values(q,c,p,rfq,s,'SAR','test',current_date+10,'Net 30','Dock','Inspected',95,1,0,0,buyer);
  insert into hotel_private.pi04_quote_lines values(c,p,rfq,q,'SAR',l,i,pack,10000001,100,0,0);
  insert into hotel_private.pi04_orders(id,company_id,property_id,rfq_id,quote_id,currency,commitment_id,version,total_minor,status,selected_by,authorized_by,selection_reason,issued_at)
- values(po,c,p,rfq,q,'SAR',gen_random_uuid(),2,1000,'issued',buyer,reviewer,'test order',now());
+ values(po,c,p,rfq,q,'SAR',pr,2,1000,'issued',buyer,reviewer,'test order',now());
  begin perform hotel_private.pi04_receipt_terms(c,p,po); raise exception 'quantity rounded';
  exception when invalid_parameter_value then if sqlerrm<>'unsupported_receipt_precision' then raise;end if;end;
  update hotel_private.pi04_quote_lines set quantity_micros=10000000 where quote_id=q;
  terms:=hotel_private.pi04_receipt_terms(c,p,po);
+ if (terms->>'commitmentId')::uuid is distinct from pr then raise exception 'unbound order';end if;
+ update hotel_private.pi04_orders set commitment_id=gen_random_uuid() where id=po;
+ if hotel_private.pi04_receipt_terms(c,p,po) is not null then raise exception 'different reservation';end if;
+ update hotel_private.pi04_orders set commitment_id=pr,total_minor=1001 where id=po;
+ if hotel_private.pi04_receipt_terms(c,p,po) is not null then raise exception 'excess commitment';end if;
+ update hotel_private.pi04_orders set total_minor=1000 where id=po;
+ update hotel_private.pi04_quote_lines set unit_price_minor=99 where quote_id=q;
+ if hotel_private.pi04_receipt_terms(c,p,po) is not null then raise exception 'wrong quote total';end if;
+ update hotel_private.pi04_quote_lines set unit_price_minor=100,unit_id=unit_id_var where quote_id=q;
+ if hotel_private.pi04_receipt_terms(c,p,po) is not null then raise exception 'substituted unit';end if;
+ update hotel_private.pi04_quote_lines set unit_id=pack where quote_id=q;
+ update hotel_private.pi04_rfqs set requisition_version=2 where id=rfq;
+ if hotel_private.pi04_receipt_terms(c,p,po) is not null then raise exception 'stale requisition';end if;
+ update hotel_private.pi04_rfqs set requisition_version=3 where id=rfq;
+ begin perform hotel_private.pi06_lock_order_line(c,p,po,l);raise exception 'reviewer cannot receive without operator access';
+ exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',requester::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000041"}',true);
  if hotel_private.pi06_lock_order_line(c,p,po,l) is not null then raise exception 'missing approval passed';end if;
  insert into hotel_private.pi04_order_events(company_id,property_id,order_id,version,request_id,actor_id,action,reason,after_snapshot)
  values(c,p,po,1,gen_random_uuid(),reviewer,'authorize','QA authorization',jsonb_build_object('receiving',terms)),

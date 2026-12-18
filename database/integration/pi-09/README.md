@@ -2,11 +2,11 @@
 
 Run from the repository root with `bash database/integration/pi-09/rehearse.sh <fresh-postgres-container-id>` on an empty disposable PostgreSQL 17 container with a hotel_ci database, Docker exec access as postgres and Git access to the pinned commits. The [dedicated workflow](../../../.github/workflows/pi09-receipt-rehearsal.yml) provisions this database and discards it after use. Never run the fixture on hosted Auth, staging or production.
 
-The script runs the 001–087 foundation with isolated Auth and Storage metadata, then imports fixed PI-02, PI-04, PI-05, PI-07 and PI-06 candidates from the reviewed commits. It exercises their actual qualification, receipt, destination, unit and ledger functions. Its order, requisition identifier and approval events are synthetic. It does not approve a budget or expose an order issuance API.
+The script runs foundation 001–092 with isolated Auth and Storage metadata. It imports pinned PI-04, PI-06 and PI-07 candidates. The supplier profile requires independent review. The requester saves and submits a requisition and a separate reviewer reserves the amount through the PI-03 functions. The financial policy, RFQ, quotation, purchase order and order authorization events remain synthetic. The exercise exposes no order issuance API.
 
 ## Proposed private boundary
 
-The PI-04 issuer owns authorization, supplier eligibility, commitment creation and issue. Under the order header lock it must store the result of `pi04_receipt_terms` under the receiving key of the authorization and issue event after_snapshot. The test contract uses consecutive versions, with the approving actor distinct from the buyer. The order and selected quote must be stable before either snapshot. Quote and order writers must follow the same lock order. A different approval sequence requires explicit version linkage before enabling.
+The PI-04 issuer owns authorization, supplier eligibility, commitment reuse and issue. Under the order header lock it must store the result of `pi04_receipt_terms` under the receiving key of the authorization and issue event after_snapshot. The test contract uses consecutive versions, with the approving actor distinct from the buyer. The order and selected quote must be stable before either snapshot. Quote and order writers must follow the same lock order. A different approval sequence requires explicit version linkage before enabling. The order must refer to the approved requisition ID as its commitment ID. A single order uses every captured line with its original quantity and unit factor. Its total must match the recomputed line, tax and delivery costs within the existing reservation. No second budget reservation is created. Release of any savings requires a separate, authorized finance operation.
 
 Within the order, a line is identified by the selected quote's requisition_line_id. The read adapter takes the property and company as part of every lookup. It validates the session, locks the header and selected quote, and checks the current ordered quantity, actor, amount, unit and factor against both snapshots. Terms with more than three fractional digits of order quantity are rejected until PI-06 can represent them exactly. The consumer gets a narrow stock contract. Both functions deny direct execution to client roles.
 
@@ -14,7 +14,7 @@ This candidate intentionally covers issued stock orders only. Service/asset line
 
 ## Checks
 
-- The isolated stock master test runs before PI-07 creates the balance view.
+- Reject an unrelated reservation, an outdated requisition, a different unit, an order above the reservation, an inconsistent quote total and a reviewer lacking property-level receiving access. The separate foundation workflow runs the stock master tests.
 - Reject unsupported precision, missing approval, altered terms or conversion, foreign hotel, changed replay, excessive receipt, excessive return and receipt after supplier suspension.
 - For ten ordered pairs, accept six, reject one and return two accepted pairs. The receipt report must show six remaining pairs. Available stock must equal eight base units. A retry cannot add a posting.
 - In a separate fixture, two PostgreSQL sessions each attempt to receive six pairs against ten. Exactly one succeeds and twelve base units remain. The losing transaction must leave no command, receipt or posting.

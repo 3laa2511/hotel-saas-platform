@@ -1,4 +1,4 @@
--- Integration candidate for the pinned PI-02/04/05/06/07 revisions. Disposable databases only.
+-- Integration candidate for the foundation 092 and pinned PI-04/06/07 revisions. Disposable databases only.
 -- The issuer must create the authorization and issue events under its own policy controls.
 -- These helpers cannot create an order, approve a requisition or move a budget.
 begin;
@@ -11,6 +11,9 @@ declare
  l hotel_private.pi04_quote_lines%rowtype;
  lines jsonb:='{}';
  factor numeric;
+ approved hotel_private.purchase_requisitions%rowtype;
+ source_line hotel_private.requisition_commitment_lines%rowtype;
+ line_count int:=0; actual numeric:=0;
 begin
  select * into h from hotel_private.pi04_orders
   where company_id=c and property_id=p and id=po for update;
@@ -20,6 +23,12 @@ begin
  if not found then return null;end if;
  select * into q from hotel_private.pi04_quotes
   where company_id=c and property_id=p and rfq_id=h.rfq_id and id=h.quote_id and currency=h.currency for share;
+ if not found then return null;end if;
+ -- The accepted order must reuse exactly one reserved commitment for this approved version.
+ select * into approved from hotel_private.purchase_requisitions a
+ where a.company_id=c and a.property_id=p and a.id=r.requisition_id and a.version=r.requisition_version
+   and a.currency=h.currency and a.status='approved' and a.id=h.commitment_id and a.reserved_minor>=h.total_minor
+ for share;
  if not found then return null;end if;
  -- All writers use the order-header lock first. Capture every quoted line in stable order.
  for l in select * from hotel_private.pi04_quote_lines where company_id=c and property_id=p
@@ -34,13 +43,23 @@ begin
    where iu.company_id=c and iu.item_id=l.item_id and iu.unit_id=l.unit_id and i.active and i.item_type='stock'
    for share of iu,i;
   if not found or factor is null or factor<=0 then raise exception 'invalid_stock_unit' using errcode='23514';end if;
+  select * into source_line from hotel_private.requisition_commitment_lines z
+   where z.company_id=c and z.property_id=p and z.requisition_id=approved.id and z.version=approved.version
+   and z.id=l.requisition_line_id and z.item_id=l.item_id and z.unit_id=l.unit_id
+   and z.unit_factor=factor and z.quantity::bigint*1000000=l.quantity_micros for share;
+  if not found then return null;end if;
+  actual:=actual+(select total_minor from hotel_private.pi04_line_price(l.quantity_micros,l.unit_price_minor,l.discount_bps,l.tax_bps));
+  line_count:=line_count+1;
   lines:=lines||jsonb_build_object(l.requisition_line_id::text,jsonb_build_object(
    'itemId',l.item_id,'unitId',l.unit_id,'factorSnapshot',factor::text,
    'authorized',(l.quantity_micros::numeric/1000000)::numeric(15,3)::text,
    'unitPriceMinor',l.unit_price_minor::text,'discountBps',l.discount_bps,'taxBps',l.tax_bps));
  end loop;
  if lines='{}'::jsonb then raise exception 'empty_order' using errcode='23514'; end if;
- return jsonb_build_object('companyId',c,'propertyId',p,'orderId',po,'commitmentId',h.commitment_id,
+ actual:=actual+q.delivery_minor+round(q.delivery_minor::numeric*q.delivery_tax_bps/10000);
+ if actual<>h.total_minor or line_count<>jsonb_array_length(approved.payload->'lines') then return null;end if;
+ return jsonb_build_object('departmentId',approved.department_id,'costCenterId',approved.payload->>'costCenterId',
+  'policyVersion',approved.policy_version,'reservedMinor',approved.reserved_minor::text,'companyId',c,'propertyId',p,'orderId',po,'commitmentId',h.commitment_id,
   'requisitionId',r.requisition_id,'requisitionVersion',r.requisition_version,'quote',to_jsonb(q),
   'currency',h.currency,'totalMinor',h.total_minor::text,'selectedBy',h.selected_by,'approvedBy',h.authorized_by,'lines',lines);
 end $$;
@@ -56,6 +75,7 @@ begin
  if not found or h.status<>'issued' or h.issued_at is null or h.issued_at>clock_timestamp()
   or h.selected_by=h.authorized_by or h.version<2 then return null;end if;
  terms:=hotel_private.pi04_receipt_terms(c,p,po);
+ if terms is null then return null;end if;
  receipt_line:=terms->'lines'->(line::text);
  if receipt_line is null then return null;end if;
  -- Require the previous authorization and the currently issued version to agree exactly.

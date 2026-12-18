@@ -2,7 +2,7 @@ name: PI-09 disposable order and stock rehearsal
 on:
   push:
     branches: [feat/mvp-foundation]
-    paths: ['database/integration/pi-09/**', '.github/workflows/pi09-receipt-rehearsal.yml']
+    paths: ['database/integration/pi-09/**', 'database/foundation/08[5-9]_*.sql', 'database/foundation/09[0-2]_*.sql', 'database/tests/supplier_commercial.sql', '.github/workflows/pi09-receipt-rehearsal.yml']
 permissions:
   contents: read
 jobs:
@@ -22,5 +22,5 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Exercise pinned candidates and race two receipts
+      - name: Exercise the approved requisition, pinned candidates and competing receipts
         run: bash database/integration/pi-09/rehearse.sh ${{ job.services.postgres.id }}
