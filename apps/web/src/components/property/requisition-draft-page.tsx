@@ -7,6 +7,8 @@ import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
 import { requestRequisition } from "@/services/requisitions";
 import {
+  parseRequisitionPrice,
+  requisitionPriceText,
   requisitionCommand,
   requisitionScopes,
   requisitionList,
@@ -60,7 +62,7 @@ export function RequisitionDraftPage() {
   const [scopes, setScopes] = useState<Scope[] | null>(null);
   const [selected, select] = useState("");
   const [revision, reload] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "expired" | ReturnType<typeof errorKey>>("");
   const [locked, lock] = useState(false);
   const active = scopes?.find((s) => s.department_id === selected) ?? scopes?.[0];
   const expire = () => {
@@ -70,7 +72,7 @@ export function RequisitionDraftPage() {
     setSelected("");
     setManager(false);
     setLanguageOverride(null);
-    setError(m.expired);
+    setError("expired");
   };
   useEffect(() => {
     if (!token) return;
@@ -90,14 +92,13 @@ export function RequisitionDraftPage() {
           setSelected("");
           setManager(false);
           setLanguageOverride(null);
-          setError(m.expired);
-        } else setError(m[errorKey(e)]);
+          setError("expired");
+        } else setError(errorKey(e));
       });
     return () => controller.abort();
   }, [
     token,
     revision,
-    m,
     setToken,
     setSession,
     setChoices,
@@ -130,7 +131,7 @@ export function RequisitionDraftPage() {
             <p className="mt-1 text-sm text-muted-foreground">{token ? m.intro : m.login}</p>
           </div>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{m[error]}</p>}
         {token && error && <Button onClick={() => reload((n) => n + 1)}>{m.refresh}</Button>}
         {token &&
           !error &&
@@ -194,9 +195,10 @@ function Department({
   const [rows, setRows] = useState<Row[]>([]);
   const [options, setOptions] = useState<Options | null>(null);
   const [revision, reload] = useState(0);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "expired" | ReturnType<typeof errorKey>>("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [prices, setPrices] = useState<string[]>([""]);
   const [draft, setDraft] = useState<RequisitionPayload>(blank);
   const [editing, edit] = useState<Row | "new" | null>(null);
   const [history, setHistory] = useState<{ id: string; events: History } | null>(null);
@@ -208,7 +210,8 @@ function Department({
     onExpire.current = expire;
   }, [expire]);
   const format = new Intl.NumberFormat(ar ? "ar-SA" : "en", { style: "currency", currency });
-  const scale = 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2);
+  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+  const scale = 10 ** digits;
   const money = (minor: number) =>
     Number.isSafeInteger(minor) ? format.format(minor / scale) : "—";
   useEffect(() => {
@@ -242,17 +245,17 @@ function Department({
       .catch((e) => {
         if (controller.signal.aborted) return;
         if (e instanceof Error && e.message === "401") onExpire.current();
-        else setError(m[errorKey(e)]);
+        else setError(errorKey(e));
       });
     return () => controller.abort();
-  }, [token, companyId, propertyId, departmentId, currency, revision, m]);
+  }, [token, companyId, propertyId, departmentId, currency, revision]);
   async function perform(input: RequisitionCommand) {
     if (inflight.current) return;
     setSaved(false);
     setError("");
     const parsed = requisitionCommand.safeParse(input);
     if (!parsed.success) {
-      setError(m.invalid);
+      setError("invalid");
       return;
     }
     const cmd = parsed.data;
@@ -285,7 +288,7 @@ function Department({
       }
     } catch (e) {
       if (e instanceof Error && e.message === "401") expire();
-      else setError(m[errorKey(e)]);
+      else setError(errorKey(e));
     } finally {
       inflight.current = false;
       lock(false);
@@ -295,6 +298,15 @@ function Department({
   function save(e: FormEvent) {
     e.preventDefault();
     if (!editing) return;
+    if (
+      draft.lines.some(
+        (line, index) =>
+          parseRequisitionPrice(prices[index] ?? "", digits) !== line.estimatedUnitCostMinor,
+      )
+    ) {
+      setError("invalid");
+      return;
+    }
     const data = { ...ids, requestId: crypto.randomUUID(), payload: draft };
     void perform(
       editing === "new"
@@ -405,6 +417,11 @@ function Department({
                     disabled={busy || !!editing || !ready}
                     onClick={() => {
                       setDraft(p);
+                      setPrices(
+                        p.lines.map((line) =>
+                          requisitionPriceText(line.estimatedUnitCostMinor, digits),
+                        ),
+                      );
                       edit(row);
                       setSaved(false);
                     }}
@@ -464,6 +481,7 @@ function Department({
           disabled={busy || !!editing || !ready}
           onClick={() => {
             setDraft(blank());
+            setPrices([""]);
             edit("new");
             setSaved(false);
           }}
@@ -485,7 +503,7 @@ function Department({
       </div>
       {error ? (
         <p role="alert" className="rounded-xl border border-destructive/50 p-4 text-sm">
-          {error}
+          {m[error]}
         </p>
       ) : !options ? (
         <p role="status">{m.loading}</p>
@@ -633,16 +651,22 @@ function Department({
                       {m.price} ({currency})
                       <input
                         className={control}
-                        type="number"
+                        type="text"
+                        inputMode="decimal"
+                        maxLength={32}
                         required
-                        min={1 / scale}
-                        step={1 / scale}
-                        value={l.estimatedUnitCostMinor ? l.estimatedUnitCostMinor / scale : ""}
-                        onChange={(e) =>
+                        dir="ltr"
+                        value={prices[i] ?? ""}
+                        aria-invalid={!!prices[i] && !l.estimatedUnitCostMinor}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrices((old) =>
+                            old.map((value, index) => (i === index ? raw : value)),
+                          );
                           change(i, {
-                            estimatedUnitCostMinor: Math.round(Number(e.target.value) * scale),
-                          })
-                        }
+                            estimatedUnitCostMinor: parseRequisitionPrice(raw, digits) ?? 0,
+                          });
+                        }}
                       />
                     </label>
                     <Button
@@ -652,9 +676,10 @@ function Department({
                       variant="outline"
                       aria-label={m.remove}
                       disabled={draft.lines.length === 1}
-                      onClick={() =>
-                        setDraft({ ...draft, lines: draft.lines.filter((_, n) => n !== i) })
-                      }
+                      onClick={() => {
+                        setDraft({ ...draft, lines: draft.lines.filter((_, n) => n !== i) });
+                        setPrices((old) => old.filter((_, n) => n !== i));
+                      }}
                     >
                       <Trash2 />
                     </Button>
@@ -665,7 +690,10 @@ function Department({
                     type="button"
                     variant="outline"
                     disabled={draft.lines.length >= 20}
-                    onClick={() => setDraft({ ...draft, lines: [...draft.lines, newLine()] })}
+                    onClick={() => {
+                      setDraft({ ...draft, lines: [...draft.lines, newLine()] });
+                      setPrices((old) => [...old, ""]);
+                    }}
                   >
                     <Plus />
                     {m.add}

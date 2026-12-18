@@ -1,3 +1,4 @@
+import { parseRequisitionPrice, requisitionPriceText } from "@/lib/requisition-draft";
 import { describe, expect, it, vi } from "vitest";
 import { handleRequisitionDraft } from "@/server/identity.server";
 import { requisitionPayload } from "@/lib/requisition-draft";
@@ -138,4 +139,16 @@ describe("PI-03 draft boundary", () => {
       expect((await handleRequisitionDraft(req(q), config, mock(response))).status).toBe(503);
     }
   });
+});
+
+it("keeps Arabic and English amounts exact at each currency precision", () => {
+  expect(parseRequisitionPrice("٠٫٠٥", 2)).toBe(5);
+  expect(parseRequisitionPrice("1.005", 3)).toBe(1005);
+  expect(parseRequisitionPrice("150", 0)).toBe(150);
+  for (const raw of ["1.005", "1e3", "-5", "9,000", "90071992547409.92", "0", "1."])
+    expect(parseRequisitionPrice(raw, 2)).toBeNull();
+  for (const n of [1, 9, 150, Number.MAX_SAFE_INTEGER])
+    for (const digits of [0, 2, 3]) {
+      expect(parseRequisitionPrice(requisitionPriceText(n, digits), digits)).toBe(n);
+    }
 });

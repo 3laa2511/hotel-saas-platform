@@ -149,3 +149,21 @@ export const requisitionOptions = z.strictObject({
     .max(500),
   queue: requisitionList.shape.items.refine((rows) => rows.every((x) => x.status === "submitted")),
 });
+
+// Parse cost in the hotel's currency without rounding an extra decimal or floating multiplication.
+export function parseRequisitionPrice(input: string, digits: number): number | null {
+  if (!Number.isInteger(digits) || digits < 0 || digits > 6 || input.length > 32) return null;
+  const normalized = input
+    .trim()
+    .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 1632))
+    .replace("٫", ".");
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+  const [whole, fraction = ""] = normalized.split(".");
+  if (fraction.length > digits) return null;
+  const minor = Number(whole + fraction.padEnd(digits, "0"));
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+}
+export function requisitionPriceText(minor: number, digits: number) {
+  const value = String(minor).padStart(digits + 1, "0");
+  return digits === 0 ? value : value.slice(0, -digits) + "." + value.slice(-digits);
+}

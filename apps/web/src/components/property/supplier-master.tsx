@@ -457,7 +457,7 @@ export function SupplierMaster({
                         ),
                       )}
                     </div>
-                    <SupplierCommercial key={company_id + property_id + row.id} token={token} hotel={hotel} itemId={row.id} onExpire={onExpire} />
+                    <SupplierCommercial key={company_id + property_id + row.id} token={token} hotel={hotel} itemId={row.id} onExpire={onExpire} onChanged={() => load(n=>n+1)} />
                     <details className="border-t pt-3 text-sm">
                       <summary className="cursor-pointer font-medium">{m.audit}</summary>
                       {row.history.map((h) => (

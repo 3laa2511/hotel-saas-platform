@@ -26,11 +26,13 @@ export function SupplierCommercial({
   hotel,
   itemId,
   onExpire,
+  onChanged,
 }: {
   token: string;
   hotel: Hotel;
   itemId: string;
   onExpire: () => void;
+  onChanged: () => void;
 }) {
   const {
     t: { supplierCommerce: m },
@@ -68,6 +70,7 @@ export function SupplierCommercial({
       setDraft(next.profile ?? empty);
       setReason("");
       retry.current = null;
+      if (action !== "commercialRead") onChanged();
     } catch (e) {
       if (e instanceof WorkspaceError && e.code === "expired") onExpire();
       else {
