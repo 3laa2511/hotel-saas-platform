@@ -1,3 +1,4 @@
+import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
 import { requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
 import { stockCommand, stockPage } from "@/lib/stock-master";
@@ -1957,5 +1958,32 @@ export async function handleRequisitionDraft(request: Request, config: Config = 
   } catch (e) {
     if (e instanceof BoundaryError) return jsonResponse({ error: e.status === 409 ? "requisition_conflict" : e.code }, e.status);
     return jsonResponse({ error: "identity_unavailable" }, 503);
+  }
+}
+
+export async function handleRequisitionFunding(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch){
+  try {
+    if(request.method!=="POST")return methodNotAllowed("POST");
+    const token=readBearer(request);
+    const parsed=fundingCommand.safeParse(await boundedJson(request));
+    if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+    const q=parsed.data;
+    if(!userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher)).success)
+      throw new BoundaryError(401,"authentication_required");
+    const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+    if(live===false)throw new BoundaryError(401,"authentication_required");
+    if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+    const result=await providerRequest(config,token,"/rest/v1/rpc/hotel_requisition_funding",fetcher,{
+      op:q.action,
+      ...("companyId" in q?{c:q.companyId,p:q.propertyId,d:q.departmentId}:{}),
+      ...("requestId" in q?{req:q.requestId,why:q.reason}:{}),
+      ...("centerId" in q?{item:q.centerId,expected:q.version}:{}),
+      ...("terms" in q?{body:q.terms}:{}),
+      ...("proposalId" in q?{item:q.proposalId}:{}),
+    },true);
+    return jsonResponse(validateFunding(result,q));
+  }catch(e){
+    if(e instanceof BoundaryError)return jsonResponse({error:e.status===409?"funding_conflict":e.code},e.status);
+    return jsonResponse({error:"identity_unavailable"},503);
   }
 }

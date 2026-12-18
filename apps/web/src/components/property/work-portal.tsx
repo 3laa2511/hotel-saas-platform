@@ -1,3 +1,4 @@
+import {FundingLink} from "./funding-page";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -397,6 +398,7 @@ export function WorkPortal() {
               )}
             </>
           )}
+          <FundingLink token={token} className={link}/>
           <Link className={link} to="/procurement" search={{register:"requisitions"}}>{purchasing.title}</Link>
           <Link className="inline-block text-sm underline underline-offset-4" to="/people-access">
             {m.invite}

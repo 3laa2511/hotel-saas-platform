@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === "/leave-management" || (pathname === "/people-access" && !peopleDemo);
   const liveProcurement = useRouterState({ select: (state) =>
     state.location.pathname === "/procurement" &&
-    ["live", "requisitions"].includes(String((state.location.search as Record<string, unknown>)["register"])) });
+    ["live", "requisitions", "budgets"].includes(String((state.location.search as Record<string, unknown>)["register"])) });
   // The register resolves its own authenticated scope. Do not display the preview hotel's selector.
   if (liveProcurement) {
     return <main id="main-content" className="min-h-dvh bg-background px-4 py-6 sm:px-8 sm:py-10">{children}</main>;
