@@ -55,6 +55,7 @@ export function WorkPortal() {
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
+  const [staffLogin, setStaffLogin] = useState(true);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -150,6 +151,7 @@ export function WorkPortal() {
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
+        staffLogin ? String(form.get("branch")).trim() : undefined,
       );
       const available = result.access.items.filter((h) => h.can_self || h.can_manage);
       const initial = result.access.items[0];
@@ -253,13 +255,30 @@ export function WorkPortal() {
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
             <label className="grid gap-2 text-sm font-medium">
-              {s.email}
+              {locale === "ar" ? "نوع الدخول" : "Sign in as"}
+              <select className="rounded-lg border bg-background p-3" disabled={busy}
+                value={staffLogin ? "staff" : "admin"} onChange={e=>{
+                  const mode=e.target.value; e.currentTarget.form?.reset();
+                  setStaffLogin(mode==="staff"); setError(""); show(false);
+                }}>
+                <option value="staff">{locale==="ar"?"موظف أو مدير فندق":"Hotel staff or manager"}</option>
+                <option value="admin">{locale==="ar"?"إدارة الشركة أو المنصة":"Company or platform administrator"}</option>
+              </select>
+            </label>
+            {staffLogin && <label className="grid gap-2 text-sm font-medium">
+              {locale==="ar"?"كود المنشأة":"Hotel code"}
+              <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
+              <span className="text-xs text-muted-foreground">{locale==="ar"?"لو الكود متكرر، اكتب كود الشركة/كود الفندق.":"For shared codes use company/hotel."}</span>
+            </label>}
+            <label className="grid gap-2 text-sm font-medium">
+              {staffLogin ? (locale==="ar"?"اسم المستخدم أو البريد الإلكتروني":"Username or email") : s.email}
+              {staffLogin && <span className="text-xs text-muted-foreground">{locale==="ar"?"استخدم الجزء قبل @ أو البريد الكامل لو الاسم متكرر.":"Use the part before @ or your full email if duplicated."}</span>}
               <Input
                 required
                 autoComplete="username"
                 name="email"
                 dir="ltr"
-                type="email"
+                type={staffLogin ? "text" : "email"}
                 maxLength={254}
               />
             </label>

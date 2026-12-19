@@ -159,7 +159,7 @@ export function PlatformDirectory({
                     className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
                   >
                     <span>
-                      {h.name} ({h.code})
+                      {h.name} · {t("كود الدخول", "Login code")} <bdi dir="ltr">{company.code}/{h.code}</bdi>
                     </span>
                     {status(h, company.id)}
                   </div>

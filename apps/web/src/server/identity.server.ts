@@ -137,7 +137,28 @@ export async function handleLogoutRequest(request: Request, config: Config = con
 
 const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const refreshToken = z.string().min(1).max(4096).regex(/^[A-Za-z0-9_-]+$/);
-const passwordInput = z.strictObject({email:z.string().trim().email().max(254),password:z.string().min(1).max(1024)});
+const emailAddress = z.string().trim().email().max(254);
+const passwordInput = z.strictObject({
+  email: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(1024),
+  branch: z.string().trim().min(1).max(96).optional(),
+}).refine(x => emailAddress.safeParse(x.email).success ||
+  (!!x.branch && /^[^@\s]{1,64}$/u.test(x.email)));
+
+async function resolveStaffEmail(config: Config, fetcher: Fetcher, alias: string, branch: string) {
+  const proof = process.env["HOTEL_LOGIN_LOOKUP_KEY"];
+  if (!proof || proof.length < 32) throw new BoundaryError(503,"identity_unavailable");
+  const r = await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_login_alias",{
+    method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},
+    body:JSON.stringify({alias_name:alias,branch,proof}),cache:"no-store",redirect:"error",
+    signal:AbortSignal.timeout(providerTimeoutMs),
+  });
+  if(r.status===429)throw new BoundaryError(429,"try_again_later");
+  if(!r.ok)throw new BoundaryError(503,"identity_unavailable");
+  const email=emailAddress.safeParse(await r.json());
+  if(!email.success)throw new BoundaryError(401,"authentication_required");
+  return email.data;
+}
 const refreshInput = z.strictObject({refreshToken});
 const tokenResult = z.object({
   access_token:z.string().max(8192).regex(tokenPattern),
@@ -147,6 +168,13 @@ const tokenResult = z.object({
   user:userSchema,
 });
 type GrantKind = "password" | "refresh_token";
+
+function branchCheck(value: unknown) {
+  const scope = z.object({companyId:z.string().uuid().optional(),propertyId:z.string().uuid().optional(),
+    invitationId:z.string().uuid().optional(),action:z.string().optional()}).parse(value);
+  return {c:scope.companyId??null,p:scope.propertyId??null,
+    invite:scope.action==="inviteAccept"?scope.invitationId??null:null};
+}
 
 async function boundedJson(request: Request): Promise<unknown> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") throw new BoundaryError(415,"json_required");
@@ -181,10 +209,14 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(!enabled)throw new BoundaryError(503,"identity_unavailable");
     const input=await boundedJson(request);
     let body:Record<string,string>;
+    let branch:string|null=null;
     if(grant==="password"){
       const result=passwordInput.safeParse(input);
       if(!result.success)throw new BoundaryError(400,"invalid_request");
-      body={email:result.data.email,password:result.data.password};
+      branch=result.data.branch??null;
+      const identifier=result.data.email;
+      const email=branch && !identifier.includes("@") ? await resolveStaffEmail(config,fetcher,identifier,branch) : identifier;
+      body={email,password:result.data.password};
     }else{
       const result=refreshInput.safeParse(input);
       if(!result.success)throw new BoundaryError(400,"invalid_request");
@@ -208,6 +240,15 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
     if(session===false)throw new BoundaryError(401,"authentication_required");
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
+    try {
+      const bound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_login",fetcher,{branch,renew:grant==="refresh_token"});
+      if(bound!==true)throw new BoundaryError(401,"authentication_required");
+    } catch(error) {
+      await handleLogoutRequest(new Request("https://localhost/api/auth/logout",{
+        method:"POST",headers:{Authorization:"Bearer "+pair.access_token}
+      }),config,fetcher);
+      throw error;
+    }
     // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
     return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
   }catch(error){
@@ -1330,7 +1371,7 @@ export async function handleOperationalTeamRequest(request:Request,config:Config
   if(d.action==="teamAssign"&&(!d.members.includes(d.lead)||((d.expectedTaskId===null)!==(d.expectedVersion===0))))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
@@ -1363,7 +1404,7 @@ export async function handleHousekeepingPerformanceRequest(request:Request,confi
   if((d.from===null)!==(d.to===null)||(d.from!==null&&d.to!==null&&(d.from>d.to||Date.parse(d.to)-Date.parse(d.from)>365*86400000)))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_housekeeping_performance",fetcher,{c:d.companyId,p:d.propertyId,from_day:d.from,to_day:d.to},true);
@@ -1391,7 +1432,7 @@ export async function handleCleaningDispatchRequest(request:Request,config:Confi
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const d=parsed.data,user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
@@ -1429,7 +1470,7 @@ export async function handlePreventiveMaintenanceRequest(request:Request,config:
   if((d.action==="inspect"||d.action==="repair")&&(d.kind==="internal"?d.workerId===null||d.provider!==null||d.technician!==null:d.workerId!==null||d.provider===null||d.technician===null))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId};
@@ -1564,7 +1605,7 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   if(d.action==="change"&&(d.kind==="cancel"?d.startsAt!==null||d.endsAt!==null:d.startsAt===null||d.endsAt===null||Date.parse(d.endsAt)<=Date.parse(d.startsAt)||Date.parse(d.endsAt)-Date.parse(d.startsAt)>86400000))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
   if(d.action==="scopes"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_scopes",fetcher,{},true);const x=workforceScopesResponse.safeParse(raw);if(!x.success||x.data.items.length>x.data.count||new Set(x.data.items.map(y=>y.company_id+":"+y.property_id)).size!==x.data.items.length||x.data.items.some(y=>!y.can_manage&&!y.can_self))throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
@@ -1802,7 +1843,7 @@ export async function handleWorkspace(
     ) => providerRequest(config, token, path, fetcher, body, domain);
     if (!userSchema.safeParse(await call("/auth/v1/user")).success)
       throw new BoundaryError(401, "authentication_required");
-    const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
+    const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
     if (platform.success) {
@@ -1907,7 +1948,7 @@ export async function handleStockMaster(request: Request, config: Config = confi
       providerRequest(config, token, path, fetcher, body, domain);
     if (!userSchema.safeParse(await call("/auth/v1/user")).success)
       throw new BoundaryError(401, "authentication_required");
-    const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
+    const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(d));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
     const scope = { c: d.companyId, p: d.propertyId, kind: d.kind };
@@ -1935,7 +1976,7 @@ export async function handleRequisitionDraft(request: Request, config: Config = 
     const q = parsed.data;
     if (!userSchema.safeParse(await providerRequest(config, token, "/auth/v1/user", fetcher)).success)
       throw new BoundaryError(401, "authentication_required");
-    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_current_session_exists", fetcher, {});
+    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_branch_session", fetcher, branchCheck(q));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
     if (q.action === "notices" || q.action === "readNotice") {
@@ -1993,7 +2034,7 @@ export async function handleRequisitionFunding(request:Request,config:Config=con
     const q=parsed.data;
     if(!userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher)).success)
       throw new BoundaryError(401,"authentication_required");
-    const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+    const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(q));
     if(live===false)throw new BoundaryError(401,"authentication_required");
     if(live!==true)throw new BoundaryError(503,"identity_unavailable");
     const result=await providerRequest(config,token,"/rest/v1/rpc/hotel_requisition_funding",fetcher,{

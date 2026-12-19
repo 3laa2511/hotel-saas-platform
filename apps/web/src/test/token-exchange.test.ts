@@ -6,7 +6,7 @@ const user={id:userId,is_anonymous:false};
 const issued={access_token:"aaa.bbb.ccc",refresh_token:"rotated_token",expires_in:3600,token_type:"bearer",user};
 const login={email:"user@example.test",password:" demo password "};
 const req=(body:unknown,headers:Record<string,string>={})=>new Request("https://hotel.example/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
-const provider=()=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true));
+const provider=(bound=true)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(bound));
 describe("guarded token exchange",()=>{
  it("is disabled by default in the absence of explicit enablement",async()=>{
   const f=vi.fn<typeof fetch>();
@@ -106,5 +106,33 @@ describe("invited staff signup",()=>{
  it("fails closed for provider auto-confirmation or a returned token",async()=>{
   const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({id:userId,email:body.email,access_token:"aaa.bbb.ccc"}));
   expect((await handleInvitedSignup(req(body),config,f,true)).status).toBe(503);
+ });
+});
+
+describe("hotel sign in",()=>{
+ it("binds the trimmed hotel code before returning a session",async()=>{
+  const f=provider();
+  expect((await handleTokenExchange(req({...login,branch:" east "}),"password",config,f,true)).status).toBe(200);
+  expect(f.mock.calls[3]?.[1]?.body).toEqual(JSON.stringify({branch:"east",renew:false}));
+ });
+ it("ends the new session on branch denial and never returns tokens",async()=>{
+  const f=provider(false).mockResolvedValueOnce(new Response(null,{status:204}));
+  const r=await handleTokenExchange(req({...login,branch:"west"}),"password",config,f,true);
+  expect(r.status).toBe(401);
+  expect(await r.json()).toEqual({error:"authentication_required"});
+  expect(f.mock.calls[4]?.[0]).toContain("/logout?scope=local");
+ });
+ it("resolves aliases privately without giving the resolver a password",async()=>{
+  vi.stubEnv("HOTEL_LOGIN_LOOKUP_KEY","x".repeat(64));
+  try{
+   const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(login.email))
+    .mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user))
+    .mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true));
+   const r=await handleTokenExchange(req({...login,email:"user",branch:"east"}),"password",config,f,true);
+   expect(r.status).toBe(200);
+   expect(f.mock.calls[0]?.[1]?.body).not.toContain("password");
+   expect(f.mock.calls[1]?.[1]?.body).toEqual(JSON.stringify(login));
+   expect(await r.text()).not.toContain(login.email);
+  }finally{vi.unstubAllEnvs()}
  });
 });

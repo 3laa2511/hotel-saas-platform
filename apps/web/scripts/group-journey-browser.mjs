@@ -595,7 +595,7 @@ try {
     const fulfill=(route,json,status=200)=>route.fulfill({status,json});
     await page.route("**/api/auth/login",async route=>{
       const body=route.request().postDataJSON();
-      if(!["worker@example.test","manager@example.test"].includes(body.email)||body.password!=="browser-fixture-password")return fulfill(route,{error:"authentication_required"},401);
+      if(body.branch!=="H1"||!["worker@example.test","manager@example.test"].includes(body.email)||body.password!=="browser-fixture-password")return fulfill(route,{error:"authentication_required"},401);
       logins++;return fulfill(route,{accessToken:body.email.startsWith("worker")?"worker.fixture.token":"manager.fixture.token"});
     });
     await page.route("**/api/auth/logout",route=>route.fulfill({status:204}));
@@ -648,7 +648,8 @@ try {
       const live=page.getByTestId("live-workforce-page");
       const off=page.getByTestId("live-time-off");
       const signIn=async email=>{
-        await live.getByLabel("Email",{exact:true}).fill(email);
+        await live.getByLabel("Hotel code",{exact:true}).fill("H1");
+        await live.getByLabel("Username or email",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
         await visible(live.getByTestId("workforce-hotel-select")).catch(async error=>{console.log("HR fixture page:",await live.innerText());throw error;});

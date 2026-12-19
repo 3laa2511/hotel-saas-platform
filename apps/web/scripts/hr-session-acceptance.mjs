@@ -7,6 +7,7 @@ const id = z.string().uuid();
 const account = z.object({
   email: z.string().email().endsWith("@example.test"),
   password: z.string().min(12).max(72),
+  branch: z.string().trim().min(1).max(96),
   userId: id,
 });
 const scope = z.object({ companyId: id, propertyId: id });
@@ -60,7 +61,7 @@ async function testActor(f, role) {
     other = foreign ? f.primary : f.foreign;
   step = role + " login";
   let pair = session.parse(
-    await request("auth/login", { email: actor.email, password: actor.password }),
+    await request("auth/login", { email: actor.email, password: actor.password, branch: actor.branch }),
   );
   const first = pair.accessToken;
   const action = (body, status) => request("reservation/workforce", body, pair.accessToken, status);

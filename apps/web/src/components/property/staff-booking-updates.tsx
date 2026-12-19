@@ -88,7 +88,7 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
   const email=String(data.get("email")??""),password=String(data.get("password")??"");
   form.reset();
   await perform(async()=>{
-   const response=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password}),cache:"no-store"});
+   const response=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,branch:String(data.get("branch")??"").trim()}),cache:"no-store"});
    if(!response.ok)throw new Error("error");
    setToken(z.object({accessToken:z.string().min(1).max(8192)}).parse(await response.json()).accessToken);
   });
@@ -126,7 +126,8 @@ function Panel({scope,ar}:{scope:Scope;ar:boolean}){
   {message!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[message]}</p>}
   {!token?<form onSubmit={login} className="grid gap-2 sm:grid-cols-2">
     <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"هذه الوظائف تستخدم حسابًا حقيقيًا وصلاحيات الفندق، ولا تعتمد على الدور التجريبي.":"These functions require a real staff account and hotel permissions, not the preview role."}</p>
-    <label className="grid gap-1 text-sm">{ar?"البريد الإلكتروني":"Email"}<input name="email" type="email" required autoComplete="email" maxLength={254} className={field}/></label>
+    <label className="grid gap-1 text-sm">{ar?"كود المنشأة":"Hotel code"}<input name="branch" required maxLength={96} className={field}/></label>
+    <label className="grid gap-1 text-sm">{ar?"اسم المستخدم أو البريد":"Username or email"}<input name="email" type="text" required autoComplete="username" maxLength={254} className={field}/></label>
     <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" required autoComplete="current-password" maxLength={1024} className={field}/></label>
     <button type="submit" disabled={busy} className={button+" sm:col-span-2"}>{ar?"دخول الموظف":"Staff sign in"}</button>
    </form>:<>

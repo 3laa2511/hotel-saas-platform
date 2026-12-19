@@ -53,10 +53,10 @@ async function post(path: string, body: unknown, token?: string, signal?: AbortS
 export const endSession = (token: string) => post("auth/logout", {}, token);
 export const directory = async (token: string, signal?: AbortSignal) =>
   directorySchema.parse(await post("workspace", { action: "directory" }, token, signal));
-export async function authenticate(email: string, password: string) {
+export async function authenticate(email: string, password: string, branch?: string) {
   const { accessToken } = z
     .object({ accessToken: z.string().min(1).max(8192) })
-    .parse(await post("auth/login", { email, password }));
+    .parse(await post("auth/login", { email, password, branch }));
   try {
     return { token: accessToken, access: await directory(accessToken) };
   } catch (error) {
