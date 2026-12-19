@@ -1,3 +1,4 @@
+import { StaffAccessConsole } from "./staff-access-console";
 import { SourcingInbox } from "./sourcing-inbox";
 import {FundingLink} from "./funding-page";
 import { useState, useEffect, useRef, type FormEvent } from "react";
@@ -34,6 +35,7 @@ const link =
 export function WorkPortal() {
   const {
     t: { workspacePortal: m, suppliers: s, topbar, purchasing },
+    locale,
     toggleLocale,
   } = usePreferences();
   const {
@@ -54,6 +56,7 @@ export function WorkPortal() {
   const [error, setError] = useState<string>("");
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
+  const [accounts, showAccounts] = useState(false);
   const [stock, openStock] = useState(false);
 
   const [revision, reload] = useState(0);
@@ -70,6 +73,7 @@ export function WorkPortal() {
     setLanguageOverride(null);
     open(false);
     openStock(false);
+    showAccounts(false);
   };
   useEffect(() => {
     if (!token) return;
@@ -112,6 +116,7 @@ export function WorkPortal() {
         setSession(null);
         open(false);
     openStock(false);
+    showAccounts(false);
         if (e instanceof WorkspaceError && e.code === "expired") {
           setToken(null);
           setSelected("");
@@ -188,6 +193,7 @@ export function WorkPortal() {
     setManager(h.can_manage && !h.can_self);
     open(false);
     openStock(false);
+    showAccounts(false);
   }
   const employeeLinks = [
     ["/people-access", m.team, Users],
@@ -312,6 +318,7 @@ export function WorkPortal() {
                 onClick={() => {
                   open(false);
     openStock(false);
+    showAccounts(false);
                   setAccess(null);
                   reload((n) => n + 1);
                 }}
@@ -361,6 +368,13 @@ export function WorkPortal() {
                       {title}
                     </Link>
                   ))}
+                {active.can_manage && (
+                  <button type="button" className={link} aria-expanded={accounts}
+                    onClick={() => showAccounts(!accounts)}>
+                    <KeyRound size={20} />
+                    {locale === "ar" ? "حسابات الموظفين والصلاحيات" : "Staff accounts and access"}
+                  </button>
+                )}
                 {active.can_intake && (
                   <Link
                     className={link}
@@ -384,6 +398,25 @@ export function WorkPortal() {
                   </button>
                 )}
               </div>
+              {active.can_manage && accounts && (
+                <section className="min-w-0 space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    {locale === "ar"
+                      ? "حدّث السجل، ثم اختر القسم والدور لإصدار دعوة. سلّم بيانات الدعوة للموظف عبر قناة خاصة."
+                      : "Refresh the register, then choose a department and role to issue an invitation. Share the invitation details privately."}
+                  </p>
+                  <StaffAccessConsole
+                    key={active.company_id + ":" + active.property_id}
+                    token={token}
+                    scope={{ companyId: active.company_id, propertyId: active.property_id }}
+                    ar={locale === "ar"}
+                    onExpired={() => {
+                      clear();
+                      setError(s.expired);
+                    }}
+                  />
+                </section>
+              )}
               {active.can_intake && (
                 <SourcingInbox key={active.company_id + active.property_id} hotel={active} token={token}
                   onExpire={() => {
