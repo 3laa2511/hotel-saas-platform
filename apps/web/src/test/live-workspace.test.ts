@@ -249,6 +249,6 @@ describe("platform management", () => {
     const f = mock({companies:[]});
     const r = await handleWorkspace(req(list),config,f);
     expect(await r.json()).toEqual({companies:[]});
-    expect(String(f.mock.calls[2][0])).toContain("/rpc/hotel_platform_directory");
+    expect(String(f.mock.calls[2]?.[0])).toContain("/rpc/hotel_platform_directory");
   });
 });

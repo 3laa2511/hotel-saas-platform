@@ -64,9 +64,9 @@ export function PlatformDirectory({
     if (
       !window.confirm(
         t("تأكيد منح الصلاحية إلى ", "Confirm role assignment to ") +
-          fields.email +
+          fields["email"] +
           " — " +
-          (company?.name ?? fields.name),
+          (company?.name ?? fields["name"]),
       )
     )
       return;
