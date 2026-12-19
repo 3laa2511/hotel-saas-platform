@@ -130,3 +130,7 @@ export async function savePortfolio(token:string,input:unknown){
  const command=platformCommand.parse(input);
  return platformSaved.parse(await post("workspace",command,token));
 }
+
+export function roomDesk(token:string,scope:{companyId:string;propertyId:string},command:object):Promise<unknown>{
+ return post("workspace",{action:"roomDesk",companyId:scope.companyId,propertyId:scope.propertyId,command},token);
+}

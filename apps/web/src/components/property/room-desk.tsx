@@ -1,0 +1,504 @@
+import { useState, type FormEvent } from "react";
+import { roomDesk, WorkspaceError } from "@/services/live-workspace";
+import {
+  deskCatalog,
+  deskOffers,
+  deskReceipt,
+  type DeskCatalog,
+  type DeskOffer,
+} from "@/lib/room-desk";
+import { FrontOfficeConsole } from "./front-office-console";
+import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const grid = "grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3 items-end";
+const row = "flex flex-wrap items-center gap-3 border-b py-3";
+const select = "h-10 w-full rounded-md border bg-background px-2";
+type Query = { arrival: string; departure: string; adults: number; children: number };
+type Props = {
+  token: string;
+  scope: { companyId: string; propertyId: string };
+  ar: boolean;
+  expire: () => void;
+};
+export function RoomDesk({ token, scope, ar, expire }: Props) {
+  const t = (a: string, b: string) => (ar ? a : b);
+  const [data, setData] = useState<DeskCatalog>();
+  const [tab, setTab] = useState("book");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState<{ query: Query; offers: DeskOffer[] }>();
+  const [pick, setPick] = useState<{ offer: DeskOffer; requestId: string }>();
+  const [building, setBuilding] = useState("");
+  const [retry, setRetry] = useState<object>();
+  const call = (command: object) => roomDesk(token, scope, command);
+  const money = new Intl.NumberFormat(ar ? "ar-SA" : "en", {
+    style: "currency",
+    currency: data?.currency ?? "SAR",
+  });
+  const digits = money.resolvedOptions().maximumFractionDigits ?? 2;
+  const price = (n: number) => money.format(n / 10 ** digits);
+  function resetSearch() {
+    setPick(undefined);
+    setSearch(undefined);
+  }
+  async function run(cmd: { op: string; [key: string]: unknown }, form?: HTMLFormElement) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    let saved = "";
+    try {
+      if (cmd.op === "search") {
+        resetSearch();
+        const { arrival, departure, adults, children } = cmd as Query & { op: string };
+        const { offers } = deskOffers.parse(await call(cmd));
+        setSearch({ query: { arrival, departure, adults, children }, offers });
+        return;
+      }
+      if (cmd.op !== "catalog") {
+        const receipt = deskReceipt.parse(await call(cmd));
+        saved = t("تم الحفظ", "Saved") + (cmd.op === "book" ? " · " + receipt.id : "");
+        setRetry(undefined);
+        resetSearch();
+        form?.reset();
+      }
+      setData(deskCatalog.parse(await call({ op: "catalog" })));
+      setMessage(saved);
+    } catch (e) {
+      if (e instanceof WorkspaceError && e.code === "expired") {
+        expire();
+        return;
+      }
+      if (e instanceof WorkspaceError && e.code === "denied") {
+        setData(undefined);
+        resetSearch();
+        setRetry(undefined);
+        setMessage(t("صلاحية غير متاحة لهذا الفرع", "No access to this hotel"));
+        return;
+      }
+      if (saved) {
+        setData(undefined);
+        setMessage(saved + t(" · أعد تحميل السجل", " · Reload the register"));
+        return;
+      }
+      if (cmd.op === "book" && (!(e instanceof WorkspaceError) || e.code === "failed")) {
+        setRetry(cmd);
+        setMessage(
+          t(
+            "لم يصل التأكيد. أعد إرسال نفس الطلب للتحقق.",
+            "Confirmation unavailable. Retry the same request.",
+          ),
+        );
+        return;
+      }
+      setRetry(undefined);
+      setMessage(
+        t(
+          "تعذر تنفيذ الطلب. راجع البيانات والتوافر والصلاحيات.",
+          "Check the details, availability and permissions.",
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const v = Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
+    const op = f.dataset["op"]!;
+    const val = (k: string) => v[k]?.trim() ?? "";
+    if (op === "search")
+      return void run({ op, ...v, adults: Number(v["adults"]), children: Number(v["children"]) });
+    if (op === "book" && pick && search) {
+      const { roomId, planId, quote } = pick.offer;
+      void run(
+        {
+          op,
+          ...search.query,
+          ...v,
+          roomId,
+          planId,
+          total: quote.totalMinor,
+          requestId: pick.requestId,
+        },
+        f,
+      );
+      return;
+    }
+    if (op === "building")
+      return void run(
+        {
+          op,
+          name: val("name"),
+          floors: val("floors")
+            .split(/[,،]/)
+            .map((x) => x.trim())
+            .filter(Boolean),
+        },
+        f,
+      );
+    if (op === "rate") {
+      const amount = Number(val("amount")) * 10 ** digits,
+        tax = Number(val("tax")) * 100;
+      if (
+        Math.abs(amount - Math.round(amount)) > 0.00001 ||
+        Math.abs(tax - Math.round(tax)) > 0.00001
+      ) {
+        setMessage(t("راجع دقة المبلغ والضريبة", "Check money and tax precision"));
+        return;
+      }
+      return void run({ op, ...v, amount: Math.round(amount), tax: Math.round(tax) }, f);
+    }
+    void run({ op, ...v, capacity: Number(val("capacity")) }, f);
+  }
+  const typeField = (
+    <label>
+      {t("نوع الغرفة", "Room type")}
+      <select className={select} required name="typeId" defaultValue="">
+        <option value="">—</option>
+        {data?.types.map((x) => (
+          <option value={x.id} key={x.id}>
+            {x.name} · {x.code} ({x.capacity})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const capacity = (
+    <label>
+      {t("السعة", "Capacity")}
+      <Input name="capacity" type="number" min={1} max={30} required />
+    </label>
+  );
+  const code = (
+    <label>
+      {t("الكود", "Code")}
+      <Input name="code" maxLength={32} required />
+    </label>
+  );
+  const name = (
+    <label>
+      {t("الاسم", "Name")}
+      <Input name="name" maxLength={100} required />
+    </label>
+  );
+  const states: Record<string, string> = {
+    unknown: "بانتظار الفحص",
+    dirty: "تحتاج تنظيف",
+    cleaned: "تم التنظيف",
+    ready: "جاهزة",
+    occupied: "مشغولة",
+    outOfService: "خارج الخدمة",
+    outOfOrder: "معطلة",
+  };
+  return (
+    <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          {t("الغرف والحجوزات والاستقبال", "Rooms, bookings and reception")}
+        </h2>
+        <Button
+          disabled={busy || !!retry}
+          onClick={() => {
+            resetSearch();
+            void run({ op: "catalog" });
+          }}
+        >
+          {data ? t("تحديث", "Refresh") : t("فتح سجل الفندق", "Open hotel register")}
+        </Button>
+      </div>
+      {message && (
+        <p role="status" className="break-words rounded-lg bg-muted p-3">
+          {message}
+        </p>
+      )}
+      {retry && (
+        <Button disabled={busy} onClick={() => void run(retry as { op: string })}>
+          {t("إعادة المحاولة بنفس المرجع", "Retry with same reference")}
+        </Button>
+      )}
+      {data && (
+        <fieldset disabled={busy || !!retry} className="min-w-0 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {Object.entries({
+              book: t("حجز جديد", "New booking"),
+              list: t("الحجوزات", "Reservations"),
+              desk: t("الاستقبال", "Reception"),
+              rooms: t("الغرف والجاهزية", "Rooms & readiness"),
+              ...(data.pricing ? { rates: t("الأسعار", "Rates") } : {}),
+              ...(data.manage ? { setup: t("إعداد الفندق", "Hotel setup") } : {}),
+            }).map(([k, label]) => (
+              <Button
+                type="button"
+                key={k}
+                variant={tab === k ? "default" : "outline"}
+                aria-pressed={tab === k}
+                onClick={() => {
+                  setTab(k);
+                  resetSearch();
+                  setMessage("");
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          {tab === "setup" && data.manage && (
+            <>
+              <form className={grid} data-op="building" onSubmit={submit}>
+                {name}
+                <label>
+                  {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
+                  <Input name="floors" required placeholder="G, 1, 2" />
+                </label>
+                <Button>{t("إضافة مبنى", "Add building")}</Button>
+              </form>
+              <form className={grid} data-op="type" onSubmit={submit}>
+                {name}
+                {code}
+                {capacity}
+                <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
+              </form>
+              <form className={grid} data-op="room" onSubmit={submit}>
+                <label>
+                  {t("المبنى", "Building")}
+                  <select
+                    required
+                    name="buildingId"
+                    className={select}
+                    value={building}
+                    onChange={(e) => setBuilding(e.target.value)}
+                  >
+                    <option value="">—</option>
+                    {data.buildings.map((x) => (
+                      <option value={x.id} key={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("الدور", "Floor")}
+                  <select key={building} name="floor" className={select} required>
+                    <option value="">—</option>
+                    {data.buildings
+                      .find((x) => x.id === building)
+                      ?.floors.map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                  </select>
+                </label>
+                {typeField}
+                {code}
+                {capacity}
+                <Button>{t("إضافة غرفة", "Add room")}</Button>
+              </form>
+            </>
+          )}
+          {tab === "rates" && data.pricing && (
+            <>
+              <form className={grid} data-op="rate" onSubmit={submit}>
+                {typeField}
+                {name}
+                <label>
+                  {t("سعر الليلة قبل الضريبة", "Nightly before tax")} ({data.currency})
+                  <Input
+                    type="number"
+                    name="amount"
+                    required
+                    min={10 ** -digits}
+                    step={10 ** -digits}
+                    max={1e9 / 10 ** digits}
+                  />
+                </label>
+                <label>
+                  {t("الضريبة", "Tax")} %
+                  <Input type="number" name="tax" required min={0} max={100} step="0.01" />
+                </label>
+                <label>
+                  {t("أول ليلة", "First night")}
+                  <Input type="date" name="start" required />
+                </label>
+                <label>
+                  {t("آخر ليلة", "Last night")}
+                  <Input type="date" name="end" required />
+                </label>
+                <Button>{t("تقديم سعر للمراجعة", "Submit rate for review")}</Button>
+              </form>
+              {data.rates.map((x) => (
+                <div key={x.id} className={row}>
+                  <b>
+                    {data.types.find((y) => y.id === x.typeId)?.name} · {x.name}
+                  </b>
+                  <span>
+                    {price(x.amount)} + {x.tax / 100}%
+                  </span>
+                  <bdi>
+                    {x.start} — {x.end}
+                  </bdi>
+                  {x.canApprove ? (
+                    <Button onClick={() => void run({ op: "approve", id: x.id })}>
+                      {t("اعتماد السعر", "Approve rate")}
+                    </Button>
+                  ) : x.approved ? (
+                    t("معتمد", "Approved")
+                  ) : (
+                    t("بانتظار مسؤول آخر", "Awaiting another reviewer")
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+          {tab === "rooms" && (
+            <>
+              {data.rooms.map((x) => (
+                <div key={x.code} className={row}>
+                  <strong>
+                    {x.code} · {x.type}
+                  </strong>
+                  <span>
+                    {x.building} {x.floor}
+                  </span>
+                  <span>
+                    {t("السعة", "Capacity")} {x.capacity}
+                  </span>
+                  <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
+                </div>
+              ))}
+              {data.manage && <HousekeepingReadinessConsole token={token} scope={scope} ar={ar} />}
+            </>
+          )}
+          {tab === "desk" && <FrontOfficeConsole token={token} scope={scope} ar={ar} />}
+          {tab === "list" && (
+            <>
+              <p>
+                {t("أقرب ١٠٠ حجز فردي قبل الوصول", "Next 100 individual bookings before check-in")}
+              </p>
+              {data.reservations.map((x) => (
+                <div key={x.id} className={row}>
+                  <b>
+                    {x.code} · {x.guest}
+                  </b>
+                  <bdi>
+                    {x.arrival} — {x.departure}
+                  </bdi>
+                  {x.status === "hold" ? (
+                    <Button
+                      onClick={() =>
+                        void run({ op: "confirm", id: x.id, allocation: x.allocation })
+                      }
+                    >
+                      {t("تأكيد الحجز المؤقت", "Confirm hold")}
+                    </Button>
+                  ) : (
+                    t("مؤكد", "Confirmed")
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      const reason = window.prompt(t("سبب إلغاء الحجز", "Reason for cancellation"));
+                      if (reason?.trim())
+                        void run({ op: "cancel", id: x.id, allocation: x.allocation, reason });
+                    }}
+                  >
+                    {t("إلغاء الحجز", "Cancel booking")}
+                  </Button>
+                </div>
+              ))}
+            </>
+          )}
+          {tab === "book" && (
+            <>
+              <form data-op="search" onSubmit={submit} onChange={resetSearch} className={grid}>
+                {typeField}
+                <label>
+                  {t("الوصول", "Arrival")}
+                  <Input
+                    required
+                    type="date"
+                    min={data.today}
+                    name="arrival"
+                    defaultValue={data.today}
+                  />
+                </label>
+                <label>
+                  {t("المغادرة", "Departure")}
+                  <Input required type="date" min={data.today} name="departure" />
+                </label>
+                <label>
+                  {t("البالغون", "Adults")}
+                  <Input required type="number" min={1} max={30} name="adults" defaultValue={1} />
+                </label>
+                <label>
+                  {t("الأطفال", "Children")}
+                  <Input required type="number" min={0} max={29} name="children" defaultValue={0} />
+                </label>
+                <Button>{t("بحث عن غرفة · حتى ١٤ ليلة", "Find room · up to 14 nights")}</Button>
+              </form>
+              {search && !search.offers.length && (
+                <p>
+                  {t(
+                    "لا توجد غرفة بسعر معتمد لهذه الفترة.",
+                    "No rooms with an approved rate for these dates.",
+                  )}
+                </p>
+              )}
+              {search?.offers.map((o) => (
+                <div key={o.roomId + o.planId} className={row}>
+                  <b>
+                    {o.code} · {o.plan}
+                  </b>
+                  <span>
+                    {price(o.quote.totalMinor)} · {t("شامل ضريبة", "includes tax of")}{" "}
+                    {price(o.quote.taxMinor)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    onClick={() => setPick({ offer: o, requestId: crypto.randomUUID() })}
+                  >
+                    {t("اختيار", "Choose")}
+                  </Button>
+                </div>
+              ))}
+              {pick && search && (
+                <form className={grid} onSubmit={submit} data-op="book">
+                  <strong>
+                    {pick.offer.code} · {pick.offer.plan} · {price(pick.offer.quote.totalMinor)}
+                  </strong>
+                  <label>
+                    {t("اسم النزيل", "Guest name")}
+                    <Input required name="guest" maxLength={100} />
+                  </label>
+                  <label>
+                    {t("الهاتف", "Phone")}
+                    <Input required name="phone" type="tel" minLength={3} maxLength={64} />
+                  </label>
+                  <label>
+                    {t("المصدر", "Source")}
+                    <select name="source" className={select}>
+                      <option value="direct">{t("مباشر", "Direct")}</option>
+                      <option value="phone">{t("هاتف", "Phone")}</option>
+                      {search.query.arrival === data.today && (
+                        <option value="walkIn">{t("حضور دون حجز", "Walk-in")}</option>
+                      )}
+                    </select>
+                  </label>
+                  <label>
+                    {t("الحالة", "Status")}
+                    <select name="initial" className={select}>
+                      <option value="confirmed">{t("مؤكد", "Confirmed")}</option>
+                      <option value="hold">{t("مؤقت لمدة ٣٠ دقيقة", "Hold for 30 minutes")}</option>
+                    </select>
+                  </label>
+                  <Button>{t("حفظ الحجز", "Save booking")}</Button>
+                </form>
+              )}
+            </>
+          )}
+        </fieldset>
+      )}
+    </section>
+  );
+}

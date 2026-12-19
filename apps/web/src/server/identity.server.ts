@@ -1,3 +1,4 @@
+import {deskCommand,deskCatalog,deskOffers,deskReceipt} from "@/lib/room-desk";
 import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
@@ -951,7 +952,7 @@ export async function handleFrontOfficeRequest(request:Request,config:Config=con
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(parsed.data));
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
@@ -986,7 +987,7 @@ export async function handleHousekeepingRequest(request:Request,config:Config=co
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(parsed.data));
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
@@ -1096,7 +1097,7 @@ export async function handleInHouseMoveRequest(request:Request,config:Config=con
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(parsed.data));
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data,scope={c:d.companyId,p:d.propertyId,res:d.reservationId,expected_alloc:d.allocationId};
@@ -1132,7 +1133,7 @@ export async function handleStayChangeRequest(request:Request,config:Config=conf
   if(d.action==="extend"&&(d.quote.reservationId!==d.reservationId||d.quote.allocationId!==d.allocationId))throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(parsed.data));
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const scope={c:d.companyId,p:d.propertyId,res:d.reservationId,alloc:d.allocationId};
@@ -1833,9 +1834,10 @@ export async function handleWorkspace(
     const raw = await boundedJson(request);
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
+    const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !desk.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1846,6 +1848,12 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (desk.success) {
+      const {companyId:c,propertyId:p,command:d}=desk.data;
+      const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);
+      const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:deskReceipt;
+      return jsonResponse(schema.parse(reply));
+    }
     if (platform.success) {
       const result = await call("/rest/v1/rpc/hotel_platform_directory", { payload: platform.data }, true);
       return jsonResponse(platform.data.action === "platformList" ? platformList.parse(result) : platformSaved.parse(result));
