@@ -1,3 +1,4 @@
+import { PlatformDirectory } from "./platform-directory";
 import { StaffAccessConsole } from "./staff-access-console";
 import { SourcingInbox } from "./sourcing-inbox";
 import {FundingLink} from "./funding-page";
@@ -440,6 +441,7 @@ export function WorkPortal() {
               )}
             </>
           )}
+          <PlatformDirectory token={token} ar={locale==="ar"} expired={()=>{clear();setError(s.expired)}} />
           <FundingLink token={token} className={link}/>
           <Link className={link} to="/procurement" search={{register:"requisitions"}}>{purchasing.title}</Link>
           <Link className="inline-block text-sm underline underline-offset-4" to="/people-access">

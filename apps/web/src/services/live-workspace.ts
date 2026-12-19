@@ -121,3 +121,12 @@ export async function supplierRequirements(token:string,input:RequirementCommand
  const cmd=requirementCommand.parse(input);
  return checkRequirementReply(await post("workspace",cmd,token,signal),cmd);
 }
+
+import { platformCommand, platformList, platformSaved } from "@/lib/platform-directory";
+export async function readPortfolio(token:string){
+ return platformList.parse(await post("workspace",{action:"platformList"},token));
+}
+export async function savePortfolio(token:string,input:unknown){
+ const command=platformCommand.parse(input);
+ return platformSaved.parse(await post("workspace",command,token));
+}

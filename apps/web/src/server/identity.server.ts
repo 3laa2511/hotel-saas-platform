@@ -1,3 +1,4 @@
+import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
 import { requisitionNotices, sourcingInbox, requisitionOptions, requisitionCommand, requisitionScopes, requisitionList, requisitionHistory, requisitionReceipt } from "@/lib/requisition-draft";
@@ -1790,9 +1791,10 @@ export async function handleWorkspace(
     const token = readBearer(request);
     const raw = await boundedJson(request);
     const rules = requirementCommand.safeParse(raw);
+    const platform = platformCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1803,6 +1805,10 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_current_session_exists", {});
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (platform.success) {
+      const result = await call("/rest/v1/rpc/hotel_platform_directory", { payload: platform.data }, true);
+      return jsonResponse(platform.data.action === "platformList" ? platformList.parse(result) : platformSaved.parse(result));
+    }
     if (rules.success) {
       const q=rules.data;
       const result=await call("/rest/v1/rpc/hotel_supplier_requirements",{

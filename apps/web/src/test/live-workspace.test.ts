@@ -230,3 +230,25 @@ describe("live work portal", () => {
       expect((await handleWorkspace(req(request), config, mock(data))).status).toBe(503);
   });
 });
+
+describe("platform management", () => {
+  const list = { action: "platformList" };
+  it("rejects user supplied grants and invalid status requests before dispatch", async () => {
+    const f = vi.fn<typeof fetch>();
+    for (const input of [{...list,role:"platformSuperAdmin"},{action:"platformStatus",...scope,active:"false",reason:"test"}]) {
+      expect((await handleWorkspace(req(input),config,f)).status).toBe(400);
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("blocks revoked sessions before platform discovery", async () => {
+    const f = mock({},200,false);
+    expect((await handleWorkspace(req(list),config,f)).status).toBe(401);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("reads only the platform register through the signed RPC", async () => {
+    const f = mock({companies:[]});
+    const r = await handleWorkspace(req(list),config,f);
+    expect(await r.json()).toEqual({companies:[]});
+    expect(String(f.mock.calls[2][0])).toContain("/rpc/hotel_platform_directory");
+  });
+});
