@@ -282,8 +282,12 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
 }
 
 const offerScope = {companyId:uuid,propertyId:uuid};
+const webStay={arrival:z.iso.date(),departure:z.iso.date(),adults:z.number().int().min(1).max(30),children:z.number().int().min(0).max(29)};
 const offerRequest = z.discriminatedUnion("action",[
   z.strictObject({...offerScope,action:z.literal("feed")}),
+  z.strictObject({...offerScope,action:z.literal("webHistory")}),
+  z.strictObject({...offerScope,action:z.literal("webSearch"),...webStay}),
+  z.strictObject({...offerScope,action:z.literal("webSubmit"),...webStay,planId:uuid,total:z.number().int().positive(),currency:z.string().length(3),guest:z.string().trim().min(1).max(100)}),
   z.strictObject({...offerScope,action:z.literal("subscribe"),enabled:z.boolean()}),
   z.strictObject({...offerScope,action:z.literal("read"),offerId:uuid}),
 ]);
@@ -306,6 +310,9 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
+      return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
+    }
     const name=data.action==="feed"?"hotel_offer_feed":data.action==="subscribe"?"hotel_set_offer_subscription":"hotel_mark_offer_read";
     const args=data.action==="subscribe"?{...scope,enabled:data.enabled}:data.action==="read"?{...scope,offer:data.offerId}:scope;
     const raw=await providerRequest(config,token,"/rest/v1/rpc/"+name,fetcher,args);
@@ -554,7 +561,7 @@ export async function handleReservationSettlementRequest(request:Request,config:
   if(!parsed.success)throw new BoundaryError(400,"invalid_request");
   const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
   if(!user.success)throw new BoundaryError(401,"authentication_required");
-  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+  const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(parsed.data));
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data;

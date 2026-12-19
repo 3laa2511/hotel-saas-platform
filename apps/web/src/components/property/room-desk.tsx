@@ -7,6 +7,7 @@ import {
   type DeskCatalog,
   type DeskOffer,
 } from "@/lib/room-desk";
+import { StaffSettlementConsole } from "../customer/reservation-settlement-panels";
 import { FrontOfficeConsole } from "./front-office-console";
 import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,9 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
       }
       if (cmd.op !== "catalog") {
         const receipt = deskReceipt.parse(await call(cmd));
-        saved = t("تم الحفظ", "Saved") + (cmd.op === "book" ? " · " + receipt.id : "");
+        saved =
+          t("تم الحفظ", "Saved") +
+          (cmd.op === "book" || cmd.op === "acceptWeb" ? " · " + receipt.id : "");
         setRetry(undefined);
         resetSearch();
         form?.reset();
@@ -224,6 +227,8 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           <div className="flex flex-wrap gap-2">
             {Object.entries({
               book: t("حجز جديد", "New booking"),
+              online: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
+              payments: t("العربون والاسترداد", "Deposits & refunds"),
               list: t("الحجوزات", "Reservations"),
               desk: t("الاستقبال", "Reception"),
               rooms: t("الغرف والجاهزية", "Rooms & readiness"),
@@ -351,6 +356,58 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               ))}
             </>
           )}
+          {tab === "payments" && <StaffSettlementConsole scope={scope} token={token} ar={ar} />}
+          {tab === "online" && (
+            <>
+              <label className="grid gap-2">
+                {t("رابط حجز الفرع للعميل", "Customer booking link")}
+                <Input
+                  readOnly
+                  dir="ltr"
+                  onFocus={(e) => e.target.select()}
+                  value={
+                    window.location.origin +
+                    "/book?companyId=" +
+                    scope.companyId +
+                    "&propertyId=" +
+                    scope.propertyId
+                  }
+                />
+              </label>
+              {!data.requests.length && <p>{t("لا توجد طلبات معلقة", "No pending requests")}</p>}
+              {data.requests.map((q) => (
+                <article className={row} key={q.id}>
+                  <strong>
+                    {q.guest} · {q.category} · {q.plan}
+                  </strong>
+                  <span dir="ltr">
+                    {q.arrival} → {q.departure}
+                  </span>
+                  <span>
+                    {q.adults} {t("بالغ", "adults")} · {q.children} {t("طفل", "children")} ·{" "}
+                    {price(q.total)}
+                  </span>
+                  {(["acceptWeb", "declineWeb"] as const).map((op) => {
+                    const label =
+                      op === "acceptWeb"
+                        ? t("تأكيد وتخصيص غرفة", "Confirm and assign room")
+                        : t("رفض", "Decline");
+                    return (
+                      <Button
+                        key={op}
+                        onClick={() => {
+                          if (window.confirm(label + " · " + q.guest + "?"))
+                            void run({ op, id: q.id });
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  })}
+                </article>
+              ))}
+            </>
+          )}
           {tab === "rooms" && (
             <>
               {data.rooms.map((x) => (
@@ -365,6 +422,63 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                     {t("السعة", "Capacity")} {x.capacity}
                   </span>
                   <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
+                  {data.manage && x.id && (
+                    <>
+                      {!x.paused && (
+                        <details key={x.revision}>
+                          <summary className="cursor-pointer">{t("تعديل", "Edit")}</summary>
+                          <form
+                            className={row}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const f = new FormData(e.currentTarget);
+                              void run({
+                                op: "editRoom",
+                                id: x.id,
+                                revision: x.revision,
+                                code: f.get("code"),
+                                capacity: Number(f.get("capacity")),
+                              });
+                            }}
+                          >
+                            <label>
+                              {t("الرقم", "Code")}
+                              <Input required name="code" maxLength={32} defaultValue={x.code} />
+                            </label>
+                            <label>
+                              {t("السعة", "Capacity")}
+                              <Input
+                                required
+                                name="capacity"
+                                type="number"
+                                min={1}
+                                max={30}
+                                defaultValue={x.capacity}
+                              />
+                            </label>
+                            <Button>{t("حفظ", "Save")}</Button>
+                          </form>
+                        </details>
+                      )}
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              t("تغيير حالة الغرفة", "Change room status") + " " + x.code + "?",
+                            )
+                          )
+                            void run({
+                              op: x.paused ? "resumeRoom" : "pauseRoom",
+                              id: x.id,
+                              revision: x.revision,
+                            });
+                        }}
+                      >
+                        {x.paused ? t("إعادة تشغيل", "Resume") : t("إيقاف", "Suspend")}
+                      </Button>
+                    </>
+                  )}
                 </div>
               ))}
               {data.manage && <HousekeepingReadinessConsole token={token} scope={scope} ar={ar} />}

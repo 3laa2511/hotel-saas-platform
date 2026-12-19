@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CarFront, Check, Coffee, MapPin, Minus, Plus, Search, ShieldCheck, Sparkles, Users, Utensils, Waves, Dumbbell, PartyPopper, BriefcaseBusiness, Clock3 } from "lucide-react";
 import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -49,6 +49,8 @@ const extras = [
 ];
 
 function BookingPage() {
+  const query = useLocation({ select: location => location.searchStr });
+  const scope = new URLSearchParams(query);
   const { locale } = usePreferences();
   const { addRequest } = useBookingRequestPreview();
   const { ratePlans: configuredRatePlans } = useRatePlanPreview();
@@ -170,6 +172,7 @@ function BookingPage() {
   };
   const back = () => { setNotice(""); setStep(step === 4 && mode === "service" ? 2 : Math.max(1, step - 1)); };
 
+  if (scope.has("companyId") || scope.has("propertyId")) return <main className="mx-auto max-w-3xl p-5"><CustomerOfferInbox ar={ar} /><Link to="/access">{ar ? "رجوع" : "Back"}</Link></main>;
   return <div className="mx-auto max-w-6xl space-y-6 pb-8">
     <Link to="/access" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />{ar ? "بوابة الحسابات" : "Account access"}</Link>
     <CustomerOfferInbox ar={ar} />

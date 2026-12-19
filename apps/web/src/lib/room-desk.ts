@@ -14,6 +14,9 @@ const stay = {
 const money = z.number().int().nonnegative();
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
+  z.strictObject({ op: z.enum(["acceptWeb", "declineWeb"]), id }),
+  z.strictObject({ op: z.enum(["pauseRoom", "resumeRoom"]), id, revision: money }),
+  z.strictObject({ op: z.literal("editRoom"), id, revision: money, code, capacity }),
   z.strictObject({ op: z.literal("building"), name, floors: z.array(code).min(1).max(150) }),
   z.strictObject({ op: z.literal("type"), name, code, capacity }),
   z.strictObject({
@@ -68,8 +71,16 @@ export const deskCatalog = z.object({
   pricing: z.boolean(),
   buildings: z.array(z.object({ id, name: str, floors: z.array(str) })),
   types: z.array(z.object({ id, name: str, code: str, capacity })),
+  requests: z
+    .array(
+      z.object({ id, ...stay, guest: str, category: str, plan: str, total: money, currency: str }),
+    )
+    .default([]),
   rooms: z.array(
     z.object({
+      id: id.optional(),
+      revision: money.optional(),
+      paused: z.boolean().optional(),
       code: str,
       type: str,
       capacity,

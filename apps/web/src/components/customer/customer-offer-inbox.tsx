@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { WebBooking } from "./web-booking";
 import { Bell, Gift } from "lucide-react";
 import { z } from "zod";
 import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
@@ -100,7 +101,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     none:"",error:ar?"تعذّر إكمال الطلب. تحقق من اتصالك أو تفعيل الخدمة.":"Request unavailable. Check your connection or service configuration.",
     expired:ar?"انتهت الجلسة. سجّل الدخول مجددًا.":"Session expired. Sign in again.",
     logoutFailed:ar?"أُغلقت الجلسة محليًا، لكن تعذّر تأكيد إلغائها على الخادم.":"Local session cleared; server revocation could not be confirmed.",
-    subscribed:ar?"تم الاشتراك في عروض الفندق.":"Subscribed to hotel offers.",
+    subscribed:ar?"تم الاشتراك في الحجز وعروض الفندق.":"Subscribed to hotel offers.",
     unsubscribed:ar?"تم إيقاف إشعارات عروض الفندق.":"Hotel offer notifications disabled.",
   };
   const unread=offers.filter(x=>!x.is_read).length;
@@ -112,10 +113,10 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     </div>
     {notice!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[notice]}</p>}
     {!token?<form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
-      <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد لمتابعة عروض هذا الفندق.":"Sign in with a verified account to follow this hotel's offers."}</p>
+      <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد للحجز ومتابعة عروض هذا الفندق.":"Sign in with a verified account to book and follow this hotel's offers."}</p>
       <label className="grid gap-1 text-sm">{ar?"البريد الإلكتروني":"Email"}<input name="email" type="email" autoComplete="email" required maxLength={254} className="min-w-0 rounded-md border bg-background p-2"/></label>
       <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" autoComplete="current-password" required maxLength={1024} className="min-w-0 rounded-md border bg-background p-2"/></label>
-      <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للعروض":"Sign in to offers"}</button>
+      <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
     </form>:<>
       <div className="flex flex-wrap gap-2">
         <button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"subscribe",enabled:true})}>{ar?"اشترك في العروض":"Follow offers"}</button>
@@ -123,6 +124,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         <button className={buttonClass} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث":"Refresh"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
       </div>
+      <WebBooking scope={scope} token={token} ar={ar}/>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">
           <Gift className="mt-1 size-5 shrink-0 text-primary"/>
