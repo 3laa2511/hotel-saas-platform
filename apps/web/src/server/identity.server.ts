@@ -284,6 +284,7 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
 const offerScope = {companyId:uuid,propertyId:uuid};
 const webStay={arrival:z.iso.date(),departure:z.iso.date(),adults:z.number().int().min(1).max(30),children:z.number().int().min(0).max(29)};
 const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
   z.strictObject({...offerScope,action:z.literal("feed")}),
   z.strictObject({...offerScope,action:z.literal("webHistory")}),
   z.strictObject({...offerScope,action:z.literal("webSearch"),...webStay}),
@@ -310,6 +311,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
     }

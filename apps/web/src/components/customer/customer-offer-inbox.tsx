@@ -1,3 +1,4 @@
+import { GuestServices } from "./guest-services";
 import { useEffect, useState, type FormEvent } from "react";
 import { WebBooking } from "./web-booking";
 import { Bell, Gift } from "lucide-react";
@@ -124,6 +125,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         <button className={buttonClass} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث":"Refresh"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
       </div>
+      <GuestServices scope={scope} ar={ar} token={token} staff={false}/>
       <WebBooking scope={scope} token={token} ar={ar}/>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">

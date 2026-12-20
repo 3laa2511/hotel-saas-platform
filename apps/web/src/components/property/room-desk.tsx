@@ -1,3 +1,4 @@
+import { GuestServices } from "../customer/guest-services";
 import { useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
 import {
@@ -228,7 +229,8 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
             {Object.entries({
               book: t("حجز جديد", "New booking"),
               online: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
-              payments: t("العربون والاسترداد", "Deposits & refunds"),
+              service:t("خدمة النزلاء والعهد","Guest services"),
+              payments: t("تسجيل التحصيل", "Record payment"),
               list: t("الحجوزات", "Reservations"),
               desk: t("الاستقبال", "Reception"),
               rooms: t("الغرف والجاهزية", "Rooms & readiness"),
@@ -356,7 +358,8 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               ))}
             </>
           )}
-          {tab === "payments" && <StaffSettlementConsole scope={scope} token={token} ar={ar} />}
+          {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff/>}
+          {tab === "payments" && <StaffSettlementConsole receiptsOnly scope={scope} token={token} ar={ar} />}
           {tab === "online" && (
             <>
               <label className="grid gap-2">

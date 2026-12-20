@@ -48,7 +48,7 @@ export function CustomerSettlementSummary({scope,token,ar,reservationId}:{scope:
  }
  return <div className="space-y-2"><button className={button} disabled={busy} onClick={()=>void load()}>{summary?(ar?"تحديث الرصيد":"Refresh balance"):(ar?"عرض المدفوعات والرصيد":"View payments and balance")}</button>{error&&<p role="status" className="text-xs">{ar?"تعذر تحميل الرصيد.":"Unable to load balance."}</p>}{summary&&<Amounts summary={summary} ar={ar}/>}<StatementView scope={scope} token={token} reservationId={reservationId} ar={ar}/></div>;
 }
-export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:string;ar:boolean}){
+export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{receiptsOnly?:boolean;scope:Scope;token:string;ar:boolean}){
  const [items,setItems]=useState<Row[]|null>(null);
  const [selected,setSelected]=useState<Row|null>(null);
  const [draft,setDraft]=useState<Draft|null>(null);
@@ -80,11 +80,11 @@ export function StaffSettlementConsole({scope,token,ar}:{scope:Scope;token:strin
   <button className={button} disabled={busy||!!draft} onClick={()=>void refresh()}>{ar?"تحميل الحجوزات والأرصدة":"Load bookings and balances"}</button>
   {items?.length===0&&<p className="text-sm">{ar?"لا توجد حجوزات.":"No reservations."}</p>}
   {items?.map(item=><article key={item.reservation_id} className="space-y-2 rounded-lg border p-3"><p className="text-xs break-all">{item.reservation_id}</p><p className="font-medium">{item.arrival} — {item.departure}</p><Amounts summary={item.summary} ar={ar}/><StatementView scope={scope} token={token} reservationId={item.reservation_id} ar={ar} staff/>
-   {!item.summary.reviewRequired&&((item.summary.dueMinor??0)>0||(item.summary.creditMinor??0)>0)&&<button className={button} disabled={busy||!!draft} onClick={()=>{setSelected(item);setMessage("idle");}}>{ar?"مراجعة تسجيل عملية":"Review settlement entry"}</button>}
+   {!item.summary.reviewRequired&&((item.summary.dueMinor??0)>0||!receiptsOnly&&(item.summary.creditMinor??0)>0)&&<button className={button} disabled={busy||!!draft} onClick={()=>{setSelected(item);setMessage("idle");}}>{ar?"مراجعة تسجيل عملية":"Review settlement entry"}</button>}
   </article>)}
   {selected&&!draft&&<form onSubmit={prepare} className="grid gap-2 rounded-lg border p-3">
    <p className="text-sm break-all">{selected.reservation_id}</p>
-   <label className="grid gap-1 text-sm">{ar?"نوع العملية":"Entry type"}<select name="kind" className={field} required>{(selected.summary.dueMinor??0)>0&&<option value="receipt">{ar?"تحصيل":"Receipt"}</option>}{(selected.summary.creditMinor??0)>0&&<option value="refund">{ar?"استرداد":"Refund"}</option>}</select></label>
+   <label className="grid gap-1 text-sm">{ar?"نوع العملية":"Entry type"}<select name="kind" className={field} required>{(selected.summary.dueMinor??0)>0&&<option value="receipt">{ar?"تحصيل":"Receipt"}</option>}{!receiptsOnly&&(selected.summary.creditMinor??0)>0&&<option value="refund">{ar?"استرداد":"Refund"}</option>}</select></label>
    <label className="grid gap-1 text-sm">{ar?"المبلغ":"Amount"} ({selected.summary.currency})<input name="amount" inputMode="decimal" required maxLength={15} className={field}/></label>
    <label className="grid gap-1 text-sm">{ar?"طريقة العملية الخارجية":"External method"}<select name="method" className={field}><option value="cash">{ar?"نقدًا":"Cash"}</option><option value="bankTransfer">{ar?"تحويل بنكي":"Bank transfer"}</option><option value="externalCard">{ar?"بطاقة خارجية":"External card"}</option></select></label>
    <label className="grid gap-1 text-sm">{ar?"مرجع إثبات العملية (بدون بيانات بطاقة)":"Transaction evidence reference (no card details)"}<input name="reference" maxLength={120} required className={field}/></label>
