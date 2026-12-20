@@ -11,7 +11,6 @@ import {
 } from "@/lib/room-desk";
 import { StaffSettlementConsole } from "../customer/reservation-settlement-panels";
 import { FrontOfficeConsole } from "./front-office-console";
-import { HousekeepingReadinessConsole } from "./housekeeping-readiness-console";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -685,7 +684,6 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                   )}
                 </div>
               ))}
-              {data.manage && <HousekeepingReadinessConsole token={token} scope={scope} ar={ar} />}
             </>
           )}
           {tab === "desk" && <FrontOfficeConsole token={token} scope={scope} ar={ar} />}

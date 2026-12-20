@@ -1,3 +1,4 @@
+import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
 import {deskCommand,deskCatalog,deskOffers,deskReceipt,dateQuote,stayPolicy} from "@/lib/room-desk";
 import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
@@ -1034,7 +1035,7 @@ const housekeepingAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("list")}),
  z.strictObject({...offerScope,action:z.literal("record"),roomId:uuid,requestId:uuid,expectedVersion:readinessVersion,target:z.enum(["dirty","cleaned","ready"]),reason:z.string().trim().min(1).max(500)}),
 ]);
-const housekeepingRow=z.object({room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),state:readinessState,version:readinessVersion,changed_at:z.string().datetime({offset:true}).nullable(),occupied:z.boolean(),priority:z.number().int().min(0).max(3)});
+const housekeepingRow=z.object({room_id:uuid,room_code:z.string(),inventory_status:z.enum(["active","outOfService","outOfOrder"]),state:readinessState,version:readinessVersion,changed_at:z.string().datetime({offset:true}).nullable(),occupied:z.boolean(),urgent_maintenance:z.boolean().optional(),priority:z.number().int().min(0).max(3)});
 const housekeepingList=z.object({items:z.array(housekeepingRow).max(200),canEdit:z.boolean(),canInspect:z.boolean(),roomCount:readinessVersion});
 export async function handleHousekeepingRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
@@ -1889,12 +1890,13 @@ export async function handleWorkspace(
     if (request.method !== "POST") return methodNotAllowed("POST");
     const token = readBearer(request);
     const raw = await boundedJson(request);
+    const operations = operationsCommand.safeParse(raw);
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !desk.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !desk.success && !operations.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1905,6 +1907,12 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if (operations.success) {
+      const { companyId: c, propertyId: p } = operations.data;
+      const result = operationsCapabilities.parse(await call("/rest/v1/rpc/hotel_operations_capabilities", { c, p }, true));
+      if (result.companyId !== c || result.propertyId !== p) throw new BoundaryError(503, "identity_unavailable");
+      return jsonResponse(result);
+    }
     if (desk.success) {
       const {companyId:c,propertyId:p,command:d}=desk.data;
       const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);

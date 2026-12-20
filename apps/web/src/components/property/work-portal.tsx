@@ -1,3 +1,4 @@
+import { LiveOperations } from "./live-operations";
 import { RoomDesk } from "./room-desk";
 import { PlatformDirectory } from "./platform-directory";
 import { StaffAccessConsole } from "./staff-access-console";
@@ -382,6 +383,10 @@ export function WorkPortal() {
           {active && (
             <>
               {(active.can_manage || active.can_self) && <RoomDesk key={active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"} expire={()=>{clear();setError(s.expired)}}/>}
+              {(active.can_manage || active.can_self) && <LiveOperations
+                key={active.company_id + ":" + active.property_id}
+                token={token} scope={{companyId:active.company_id, propertyId:active.property_id}}
+                ar={locale==="ar"} onExpired={()=>{clear();setError(s.expired)}}/>}
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {(active.can_manage || active.can_self) &&
                   employeeLinks.map(([to, title, Icon]) => (
