@@ -600,7 +600,7 @@ const settlementAction=z.discriminatedUnion("action",[
 const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
 const settlementWorklist=z.array(z.object({reservation_id:uuid,arrival:dateString,departure:dateString,status:z.enum(["hold","confirmed","cancelled","expired"]),summary:settlementSummary})).max(100);
 const subledgerAccount=z.enum(["booking_receivable","contracted_stay","receipt_clearing"]);
-const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount,is_correction:z.boolean().optional()})).max(200)});
+const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount,is_correction:z.boolean().optional()})).max(200)});
 export async function handleReservationSettlementRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
   if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
@@ -993,6 +993,7 @@ export async function handleSettlementCorrectionRequest(request:Request,config:C
 
 const stayOperation=z.enum(["checkIn","checkOut"]);
 const stayAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("checkoutReview"),reservationId:uuid}),
  z.strictObject({...offerScope,action:z.literal("list")}),
  z.strictObject({...offerScope,action:z.literal("record"),reservationId:uuid,allocationId:uuid,requestId:uuid,operation:stayOperation,confirmed:z.literal(true)}),
 ]);
@@ -1011,6 +1012,7 @@ export async function handleFrontOfficeRequest(request:Request,config:Config=con
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data,scope={c:d.companyId,p:d.propertyId};
+  if(d.action==="checkoutReview")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_folio",fetcher,{...scope,res:d.reservationId},true));
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="list"?"hotel_front_office_worklist":"hotel_record_stay_action"),fetcher,d.action==="list"?scope:{...scope,res:d.reservationId,alloc:d.allocationId,req:d.requestId,op:d.operation,confirmed:d.confirmed},true);
   if(d.action==="list"){
    const result=stayWorklist.safeParse(raw);

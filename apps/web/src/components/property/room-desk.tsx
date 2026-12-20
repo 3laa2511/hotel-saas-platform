@@ -62,7 +62,9 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
       if (cmd.op !== "catalog") {
         const receipt = deskReceipt.parse(await call(cmd));
         saved =
-          t("تم الحفظ", "Saved") +
+          (receipt.status === "pendingApproval"
+            ? t("تم إرسال طلب الإلغاء إلى مدير الفندق", "Cancellation sent for manager approval")
+            : t("تم الحفظ", "Saved")) +
           (cmd.op === "book" || cmd.op === "acceptWeb" ? " · " + receipt.id : "");
         setRetry(undefined);
         resetSearch();
@@ -689,6 +691,59 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           {tab === "desk" && <FrontOfficeConsole token={token} scope={scope} ar={ar} />}
           {tab === "list" && (
             <>
+              {data.cancellations.length > 0 && (
+                <section className="rounded-xl border p-4 space-y-3">
+                  <h3 className="font-semibold">
+                    {t(
+                      "إلغاء حجوزات محصلة · بانتظار الاعتماد",
+                      "Paid cancellations awaiting approval",
+                    )}
+                  </h3>
+                  {data.cancellations.map((q) => (
+                    <article className="rounded-lg border p-3 space-y-2" key={q.id}>
+                      <strong>{q.guest}</strong>
+                      <p>{q.reason}</p>
+                      <p>
+                        {t("صافي المدفوع", "Net paid")} {price(q.net)} ·{" "}
+                        {t(
+                          "اعتماد إلغاء كامل دون رسوم. المالية تسجل الاسترداد الفعلي بعد الموافقة.",
+                          "Full cancellation without fees; finance records the actual refund after approval.",
+                        )}
+                      </p>
+                      {q.canDecide && (
+                        <div className={row}>
+                          {(["approveCancel", "rejectCancel"] as const).map((op) => (
+                            <Button
+                              key={op}
+                              variant={op === "rejectCancel" ? "outline" : "default"}
+                              onClick={() => {
+                                const reason = prompt(t("سبب القرار", "Decision reason"));
+                                if (
+                                  reason?.trim() &&
+                                  confirm(
+                                    op === "approveCancel"
+                                      ? t(
+                                          "تأكيد الإلغاء الكامل وإتاحة المبلغ للاسترداد؟",
+                                          "Approve full cancellation and release credit for refund?",
+                                        )
+                                      : t("رفض الطلب؟", "Reject request?"),
+                                  )
+                                )
+                                  void run({ op, id: q.id, reason });
+                              }}
+                            >
+                              {op === "approveCancel"
+                                ? t("اعتماد الإلغاء الكامل", "Approve full cancellation")
+                                : t("رفض", "Reject")}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </section>
+              )}
+
               <p>
                 {t("أقرب ١٠٠ حجز فردي قبل الوصول", "Next 100 individual bookings before check-in")}
               </p>

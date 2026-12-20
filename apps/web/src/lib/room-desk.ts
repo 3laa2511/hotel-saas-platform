@@ -21,6 +21,11 @@ export const stayPolicy = z.object({
 });
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
+  z.strictObject({
+    op: z.enum(["approveCancel", "rejectCancel"]),
+    id,
+    reason: str.trim().min(1).max(500),
+  }),
   z.strictObject({ op: z.literal("policy"), ...stayPolicy.shape }),
   z.strictObject({
     op: z.literal("editLocation"),
@@ -111,6 +116,20 @@ export const deskCatalog = z.object({
   today: date,
   currency: str,
   manage: z.boolean(),
+  cancellations: z
+    .array(
+      z.object({
+        id,
+        reservation: id,
+        guest: str,
+        reason: str,
+        total: money,
+        net: z.number().int(),
+        currency: str,
+        canDecide: z.boolean(),
+      }),
+    )
+    .default([]),
   policy: stayPolicy.optional(),
   plans: z.array(z.object({ id, name: str, typeId: id, start: date, end: date })).default([]),
   pricing: z.boolean(),
@@ -181,6 +200,9 @@ export const deskOffers = z.object({
 export const dateQuote = z.object({
   quote: z.object({ totalMinor: money, currency: str, nights: capacity, taxMinor: money }),
 });
-export const deskReceipt = z.object({ id, status: z.enum(["confirmed", "cancelled"]).optional() });
+export const deskReceipt = z.object({
+  id,
+  status: z.enum(["confirmed", "cancelled", "pendingApproval"]).optional(),
+});
 export type DeskCatalog = z.infer<typeof deskCatalog>;
 export type DeskOffer = z.infer<typeof deskOffers>["offers"][number];

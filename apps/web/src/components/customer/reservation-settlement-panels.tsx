@@ -94,9 +94,9 @@ export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{rece
  </section>;
 }
 
-const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string(),is_correction:z.boolean().optional()})).max(200)});
+const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string(),is_correction:z.boolean().optional()})).max(200)});
 type Statement=z.infer<typeof statementSchema>;
-const postingLabels={initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
+const postingLabels={cancellation_credit:["عكس قيمة الحجز الملغى","Cancelled booking credit"],initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
 function StatementView({scope,token,reservationId,ar,staff=false}:{scope:Scope;token:string;reservationId:string;ar:boolean;staff?:boolean}){
  const [statement,setStatement]=useState<Statement|null>(null);
  const [busy,setBusy]=useState(false);
