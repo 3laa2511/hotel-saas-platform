@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
 import {
   deskCatalog,
+  dateQuote,
   deskOffers,
   deskReceipt,
   type DeskCatalog,
@@ -229,7 +230,7 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
             {Object.entries({
               book: t("حجز جديد", "New booking"),
               online: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
-              service:t("خدمة النزلاء والعهد","Guest services"),
+              service: t("خدمة النزلاء والعهد", "Guest services"),
               payments: t("تسجيل التحصيل", "Record payment"),
               list: t("الحجوزات", "Reservations"),
               desk: t("الاستقبال", "Reception"),
@@ -254,6 +255,77 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           </div>
           {tab === "setup" && data.manage && (
             <>
+              {data.policy && (
+                <form
+                  className={grid}
+                  key={JSON.stringify(data.policy)}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    void run({
+                      op: "policy",
+                      checkIn: f.get("checkIn"),
+                      checkOut: f.get("checkOut"),
+                      min: Number(f.get("min")),
+                      max: Number(f.get("max")),
+                      text: f.get("text"),
+                    });
+                  }}
+                >
+                  <h3 className="sm:col-span-2 font-semibold">
+                    {t("سياسة الإقامة والحجز", "Stay and booking policy")}
+                  </h3>
+                  <label>
+                    {t("وقت الوصول", "Check-in time")}
+                    <Input type="time" name="checkIn" required defaultValue={data.policy.checkIn} />
+                  </label>
+                  <label>
+                    {t("وقت المغادرة", "Check-out time")}
+                    <Input
+                      type="time"
+                      name="checkOut"
+                      required
+                      defaultValue={data.policy.checkOut}
+                    />
+                  </label>
+                  <label>
+                    {t("أقل عدد ليالٍ", "Minimum nights")}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={14}
+                      name="min"
+                      required
+                      defaultValue={data.policy.min}
+                    />
+                  </label>
+                  <label>
+                    {t("أقصى عدد ليالٍ", "Maximum nights")}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={14}
+                      name="max"
+                      required
+                      defaultValue={data.policy.max}
+                    />
+                  </label>
+                  <label className="sm:col-span-2">
+                    {t(
+                      "سياسة الفندق المعروضة للنزيل (بدون رسوم تلقائية)",
+                      "Guest-facing policy (no automatic fees)",
+                    )}
+                    <textarea
+                      className="border bg-background rounded-md p-2 w-full"
+                      name="text"
+                      maxLength={1000}
+                      defaultValue={data.policy.text}
+                    />
+                  </label>
+                  <Button>{t("حفظ السياسة", "Save policy")}</Button>
+                </form>
+              )}
+
               <form className={grid} data-op="building" onSubmit={submit}>
                 {name}
                 <label>
@@ -358,8 +430,10 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               ))}
             </>
           )}
-          {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff/>}
-          {tab === "payments" && <StaffSettlementConsole receiptsOnly scope={scope} token={token} ar={ar} />}
+          {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff />}
+          {tab === "payments" && (
+            <StaffSettlementConsole receiptsOnly scope={scope} token={token} ar={ar} />
+          )}
           {tab === "online" && (
             <>
               <label className="grid gap-2">
@@ -413,6 +487,62 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           )}
           {tab === "rooms" && (
             <>
+              <details className="rounded-xl border p-3">
+                <summary className="font-semibold">
+                  {t("تقويم إشغال الغرف · ١٤ يومًا", "Room allocation calendar · 14 days")}
+                </summary>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "محجوز = ليلة مخصصة لحجز. حالة الصيانة تظهر في سجل الغرف.",
+                    "Reserved = allocated night. Maintenance status is in the room register.",
+                  )}
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="text-xs border-collapse min-w-full">
+                    <thead>
+                      <tr>
+                        <th className="p-2">{t("الغرفة", "Room")}</th>
+                        {Array.from({ length: 14 }, (_, i) => {
+                          const d = new Date(data.today + "T00:00:00Z");
+                          d.setUTCDate(d.getUTCDate() + i);
+                          return d.toISOString().slice(0, 10);
+                        }).map((d) => (
+                          <th key={d} className="p-1 whitespace-nowrap">
+                            {d.slice(5)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.rooms.map((x) => (
+                        <tr key={x.id ?? x.code}>
+                          <th className="p-2">{x.code}</th>
+                          {Array.from({ length: 14 }, (_, i) => {
+                            const d = new Date(data.today + "T00:00:00Z");
+                            d.setUTCDate(d.getUTCDate() + i);
+                            return d.toISOString().slice(0, 10);
+                          }).map((d) => (
+                            <td
+                              key={d}
+                              className={
+                                "border p-1 text-center " +
+                                (x.nights.includes(d) ? "bg-primary/20" : "bg-muted/20")
+                              }
+                            >
+                              {x.nights.includes(d)
+                                ? t("محجوز", "Reserved")
+                                : x.paused
+                                  ? t("موقوف", "Off")
+                                  : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
               {data.rooms.map((x) => (
                 <div key={x.code} className={row}>
                   <strong>
@@ -463,6 +593,75 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                           </form>
                         </details>
                       )}
+                      {!x.paused && x.typeId && (
+                        <details className="basis-full">
+                          <summary>
+                            {t("تعديل نوع أو موقع الغرفة", "Change room category or location")}
+                          </summary>
+                          <form
+                            className={row}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const f = new FormData(e.currentTarget);
+                              const location = JSON.parse(String(f.get("location"))) as {
+                                buildingId: string;
+                                floor: string;
+                              };
+                              void run({
+                                op: "editLocation",
+                                id: x.id,
+                                revision: x.revision,
+                                typeId: f.get("typeId"),
+                                ...location,
+                              });
+                            }}
+                          >
+                            <label>
+                              {t("النوع", "Category")}
+                              <select
+                                className={select}
+                                name="typeId"
+                                required
+                                defaultValue={x.typeId}
+                              >
+                                {data.types
+                                  .filter((y) => y.capacity >= x.capacity)
+                                  .map((y) => (
+                                    <option key={y.id} value={y.id}>
+                                      {y.name}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                            <label>
+                              {t("المبنى والدور", "Building and floor")}
+                              <select
+                                className={select}
+                                required
+                                name="location"
+                                defaultValue={
+                                  x.buildingId && x.floor
+                                    ? JSON.stringify({ buildingId: x.buildingId, floor: x.floor })
+                                    : ""
+                                }
+                              >
+                                <option value="">{t("اختر", "Select")}</option>
+                                {data.buildings.flatMap((h) =>
+                                  h.floors.map((f) => (
+                                    <option
+                                      key={h.id + f}
+                                      value={JSON.stringify({ buildingId: h.id, floor: f })}
+                                    >
+                                      {h.name} · {f}
+                                    </option>
+                                  )),
+                                )}
+                              </select>
+                            </label>
+                            <Button>{t("حفظ", "Save")}</Button>
+                          </form>
+                        </details>
+                      )}
                       <Button
                         variant="outline"
                         onClick={() => {
@@ -501,6 +700,16 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                   <bdi>
                     {x.arrival} — {x.departure}
                   </bdi>
+                  {x.roomId && x.typeId && (
+                    <ReservationEditor
+                      key={x.allocation}
+                      data={data}
+                      item={x}
+                      ar={ar}
+                      call={call}
+                      save={(cmd) => void run(cmd)}
+                    />
+                  )}
                   {x.status === "hold" ? (
                     <Button
                       onClick={() =>
@@ -617,5 +826,167 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
         </fieldset>
       )}
     </section>
+  );
+}
+
+function ReservationEditor({
+  data,
+  item,
+  ar,
+  call,
+  save,
+}: {
+  data: DeskCatalog;
+  item: DeskCatalog["reservations"][number];
+  ar: boolean;
+  call: (command: object) => Promise<unknown>;
+  save: (command: { op: string; [key: string]: unknown }) => void;
+}) {
+  const t = (a: string, b: string) => (ar ? a : b);
+  const [quote, setQuote] = useState<{
+      arrival: string;
+      departure: string;
+      planId: string;
+      total: number;
+      currency: string;
+    }>(),
+    [working, setWorking] = useState(false),
+    [notice, setNotice] = useState("");
+  async function preview(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const v = {
+      arrival: String(f.get("arrival")),
+      departure: String(f.get("departure")),
+      planId: String(f.get("planId")),
+    };
+    setWorking(true);
+    setQuote(undefined);
+    setNotice("");
+    try {
+      const result = dateQuote.parse(
+        await call({ op: "quoteDates", id: item.id, allocation: item.allocation, ...v }),
+      );
+      setQuote({ ...v, total: result.quote.totalMinor, currency: result.quote.currency });
+    } catch {
+      setNotice(
+        t("تعذر احتساب السعر أو الغرفة غير متاحة.", "Quote unavailable or room not available."),
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+  const eligible = data.rooms.filter(
+    (r) =>
+      r.typeId === item.typeId &&
+      r.id !== item.roomId &&
+      !r.paused &&
+      r.capacity >= (item.adults ?? 1) + (item.children ?? 0),
+  );
+  const plans = data.plans.filter((r) => r.typeId === item.typeId);
+  return (
+    <details className="basis-full rounded-lg border p-3 space-y-2">
+      <summary className="font-medium">
+        {t("تعديل الحجز قبل الوصول", "Edit before arrival")}
+      </summary>
+      <form
+        className={row}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          if (confirm(t("تأكيد تغيير الغرفة", "Confirm room change")))
+            save({
+              op: "changeRoom",
+              id: item.id,
+              allocation: item.allocation,
+              roomId: f.get("roomId"),
+              reason: f.get("reason"),
+              requestId: crypto.randomUUID(),
+            });
+        }}
+      >
+        <label>
+          {t("غرفة من نفس النوع", "Room in same category")}
+          <select className={select} name="roomId" required>
+            <option value="">{t("اختر", "Select")}</option>
+            {eligible.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("السبب", "Reason")}
+          <Input name="reason" required maxLength={500} />
+        </label>
+        <Button disabled={!eligible.length}>{t("تغيير الغرفة", "Change room")}</Button>
+      </form>
+      <form className={row} onChange={() => setQuote(undefined)} onSubmit={preview}>
+        <label>
+          {t("الوصول الجديد", "New arrival")}
+          <Input name="arrival" type="date" min={data.today} defaultValue={item.arrival} required />
+        </label>
+        <label>
+          {t("المغادرة الجديدة", "New departure")}
+          <Input name="departure" type="date" defaultValue={item.departure} required />
+        </label>
+        <label>
+          {t("خطة السعر", "Rate plan")}
+          <select className={select} name="planId" required defaultValue={item.planId ?? ""}>
+            <option value="">{t("اختر", "Select")}</option>
+            {plans.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} ({r.start}–{r.end})
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button disabled={working || !plans.length}>
+          {t("احتساب السعر الجديد", "Calculate new price")}
+        </Button>
+      </form>
+      {notice && <p role="status">{notice}</p>}
+      {quote && (
+        <form
+          className={row}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            if (confirm(t("اعتماد السعر والتواريخ الجديدة؟", "Confirm new price and dates?")))
+              save({
+                op: "changeDates",
+                id: item.id,
+                allocation: item.allocation,
+                arrival: quote.arrival,
+                departure: quote.departure,
+                planId: quote.planId,
+                total: quote.total,
+                reason: f.get("reason"),
+                requestId: crypto.randomUUID(),
+              });
+          }}
+        >
+          <strong>
+            {new Intl.NumberFormat(ar ? "ar" : "en", {
+              style: "currency",
+              currency: quote.currency,
+            }).format(
+              quote.total /
+                10 **
+                  (new Intl.NumberFormat("en", {
+                    style: "currency",
+                    currency: quote.currency,
+                  }).resolvedOptions().maximumFractionDigits ?? 2),
+            )}
+          </strong>
+          <label>
+            {t("السبب", "Reason")}
+            <Input name="reason" required maxLength={500} />
+          </label>
+          <Button>{t("حفظ التعديل", "Save amendment")}</Button>
+        </form>
+      )}
+    </details>
   );
 }

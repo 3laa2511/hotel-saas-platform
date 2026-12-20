@@ -12,8 +12,51 @@ const stay = {
   children: z.number().int().min(0).max(29),
 };
 const money = z.number().int().nonnegative();
+export const stayPolicy = z.object({
+  checkIn: z.string().regex(/^\d{2}:\d{2}$/),
+  checkOut: z.string().regex(/^\d{2}:\d{2}$/),
+  min: z.number().int().min(1).max(14),
+  max: z.number().int().min(1).max(14),
+  text: z.string().max(1000),
+});
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
+  z.strictObject({ op: z.literal("policy"), ...stayPolicy.shape }),
+  z.strictObject({
+    op: z.literal("editLocation"),
+    id,
+    revision: money,
+    typeId: id,
+    buildingId: id,
+    floor: code,
+  }),
+  z.strictObject({
+    op: z.literal("changeRoom"),
+    id,
+    allocation: id,
+    roomId: id,
+    requestId: id,
+    reason: str.trim().min(1).max(500),
+  }),
+  z.strictObject({
+    op: z.literal("quoteDates"),
+    id,
+    allocation: id,
+    arrival: date,
+    departure: date,
+    planId: id,
+  }),
+  z.strictObject({
+    op: z.literal("changeDates"),
+    id,
+    allocation: id,
+    arrival: date,
+    departure: date,
+    planId: id,
+    total: money,
+    requestId: id,
+    reason: str.trim().min(1).max(500),
+  }),
   z.strictObject({ op: z.enum(["acceptWeb", "declineWeb"]), id }),
   z.strictObject({ op: z.enum(["pauseRoom", "resumeRoom"]), id, revision: money }),
   z.strictObject({ op: z.literal("editRoom"), id, revision: money, code, capacity }),
@@ -68,6 +111,8 @@ export const deskCatalog = z.object({
   today: date,
   currency: str,
   manage: z.boolean(),
+  policy: stayPolicy.optional(),
+  plans: z.array(z.object({ id, name: str, typeId: id, start: date, end: date })).default([]),
   pricing: z.boolean(),
   buildings: z.array(z.object({ id, name: str, floors: z.array(str) })),
   types: z.array(z.object({ id, name: str, code: str, capacity })),
@@ -79,6 +124,9 @@ export const deskCatalog = z.object({
   rooms: z.array(
     z.object({
       id: id.optional(),
+      typeId: id.optional(),
+      buildingId: id.nullable().optional(),
+      nights: z.array(date).default([]),
       revision: money.optional(),
       paused: z.boolean().optional(),
       code: str,
@@ -110,6 +158,11 @@ export const deskCatalog = z.object({
       arrival: date,
       departure: date,
       allocation: id,
+      roomId: id.optional(),
+      typeId: id.optional(),
+      adults: capacity.optional(),
+      children: z.number().int().optional(),
+      planId: id.nullable().optional(),
       code: str,
     }),
   ),
@@ -124,6 +177,9 @@ export const deskOffers = z.object({
       quote: z.object({ totalMinor: money, currency: str, taxMinor: money, nights: capacity }),
     }),
   ),
+});
+export const dateQuote = z.object({
+  quote: z.object({ totalMinor: money, currency: str, nights: capacity, taxMinor: money }),
 });
 export const deskReceipt = z.object({ id, status: z.enum(["confirmed", "cancelled"]).optional() });
 export type DeskCatalog = z.infer<typeof deskCatalog>;

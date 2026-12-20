@@ -1,3 +1,5 @@
+import {PasswordRecovery} from "./password-recovery";
+import { stayPolicy } from "@/lib/room-desk";
 import { GuestServices } from "./guest-services";
 import { useEffect, useState, type FormEvent } from "react";
 import { WebBooking } from "./web-booking";
@@ -35,6 +37,14 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   // Access token stays in this component only. No persistent storage or URL token.
   const [token,setToken]=useState<string|null>(null);
   const [signupStatus,setSignupStatus]=useState("");
+  const [brand,setBrand]=useState<{name:string;accent:string;onlineBooking:boolean;guestOrders:boolean;policy?:z.infer<typeof stayPolicy>|undefined}|null>();
+  useEffect(()=>{const controller=new AbortController();void (async()=>{
+    try{const r=await fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...scope,action:"portalInfo"}),signal:controller.signal,cache:"no-store"});
+      if(!r.ok)return;
+      setBrand(z.object({name:z.string(),accent:z.string().regex(/^#[0-9a-fA-F]{6}$/),onlineBooking:z.boolean(),guestOrders:z.boolean(),policy:stayPolicy.optional()}).nullable().parse(await r.json()));
+    }catch{/* No unauthenticated identity data when unavailable. */}
+  })();return()=>controller.abort()},[scope]);
+
   const [offers,setOffers]=useState<Offer[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<"none"|"error"|"expired"|"logoutFailed"|"subscribed"|"unsubscribed">("none");
@@ -125,6 +135,8 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       <h2 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"بوابة النزيل":"Guest portal"}</h2>
       {token&&<span aria-live="polite" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{unread} {ar?"غير مقروء":"unread"}</span>}
     </div>
+    {brand&&<div className="rounded-xl border p-3" style={{borderInlineStart:"5px solid "+brand.accent}}><h2 className="text-xl font-semibold">{brand.name}</h2><p className="text-sm">{ar?"خدمات النزيل والحجوزات":"Guest services and bookings"}</p></div>}
+    {brand===null&&<p role="status">{ar?"الفندق متوقف أو الرابط غير صالح.":"Hotel inactive or invalid link."}</p>}
     {notice!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[notice]}</p>}
     {!token?<><form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
       <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد للحجز ومتابعة عروض هذا الفندق.":"Sign in with a verified account to book and follow this hotel's offers."}</p>
@@ -132,6 +144,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" autoComplete="current-password" required maxLength={1024} className="min-w-0 rounded-md border bg-background p-2"/></label>
       <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
     </form>
+    <PasswordRecovery ar={ar}/>
     <details className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{ar?"أول مرة؟ إنشاء حساب نزيل برمز الحجز":"First time? Create a guest account with your booking code"}</summary>
       <form onSubmit={signup} className="mt-3 grid gap-3">
         <p className="text-sm">{ar?"اطلب رقم الحجز ورمز الربط الخاص من موظف الاستقبال. استخدم البريد المسجل لديك في الفندق.":"Ask reception for your reservation ID and private claim code. Use the email registered with the hotel."}</p>
@@ -152,9 +165,9 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       <nav aria-label={ar?"أقسام بوابة النزيل":"Guest portal sections"} className="flex flex-wrap gap-2">
         {[["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
       </nav>
-      <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false}/></div>
+      <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false} cafeDisabled={brand?.guestOrders===false}/></div>
       <div id="guest-reservations"><CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
-      <div id="guest-new-booking"><WebBooking scope={scope} token={token} ar={ar}/></div>
+      <div id="guest-new-booking">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
       <h3 id="guest-offers" className="font-semibold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">

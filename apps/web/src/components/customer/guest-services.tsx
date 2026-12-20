@@ -34,6 +34,22 @@ const ticket = z.object({
   receipt: z.object({ id: str, method: str, reference: opt, at: str }).nullable().default(null),
   messages: z.array(z.object({ id: num, staff: z.boolean(), body: str, at: str })).default([]),
 });
+const folio = z.object({
+  room: z
+    .object({
+      currency: str,
+      totalMinor: num,
+      recordedNetMinor: num,
+      dueMinor: num.nullable(),
+      creditMinor: num.nullable(),
+      reviewRequired: z.boolean(),
+    })
+    .nullable(),
+  services: z.array(z.object({ currency: str, charged: num, collected: num, due: num })),
+  outstandingItems: num,
+  pendingOrders: num,
+  consumptionSources: num,
+});
 const view = z.object({
   manager: z.boolean(),
   currency: str,
@@ -46,6 +62,7 @@ const view = z.object({
       arrived: str,
       departed: opt,
       tickets: z.array(ticket),
+      folio: folio.optional(),
     }),
   ),
 });
@@ -54,11 +71,12 @@ type Props = {
   staff: boolean;
   ar: boolean;
   token: string;
+  cafeDisabled?: boolean;
 };
 const panel = "rounded-xl border bg-card p-4 space-y-3";
 const line = "flex flex-wrap items-center gap-2";
 const styles = "rounded-md border bg-background px-2 py-2";
-export function GuestServices({ scope, token, staff, ar }: Props) {
+export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<z.infer<typeof view>>(),
     [selected, select] = useState(""),
@@ -367,6 +385,63 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                   {stay.departed ? date(stay.departed) : t("مقيم الآن", "In house")}
                 </p>
                 <p className="break-all text-xs">{stay.id}</p>
+                {stay.folio && (
+                  <section className="rounded-xl bg-muted/30 p-3 space-y-3 border">
+                    <h3 className="font-semibold">
+                      {t("حساب الإقامة والخدمات", "Stay & service statement")}
+                    </h3>
+                    {stay.folio.room && (
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <div>
+                          <p className="text-sm">{t("إجمالي الغرفة", "Room total")}</p>
+                          <strong>
+                            {money(stay.folio.room.totalMinor, stay.folio.room.currency)}
+                          </strong>
+                        </div>
+                        <div>
+                          <p className="text-sm">{t("صافي التحصيل", "Room net receipts")}</p>
+                          <strong>
+                            {money(stay.folio.room.recordedNetMinor, stay.folio.room.currency)}
+                          </strong>
+                        </div>
+                        <div>
+                          <p className="text-sm">{t("متبقي الغرفة", "Room balance")}</p>
+                          <strong>
+                            {stay.folio.room.dueMinor === null
+                              ? t("مراجعة مالية", "Review required")
+                              : money(stay.folio.room.dueMinor, stay.folio.room.currency)}
+                          </strong>
+                        </div>
+                      </div>
+                    )}
+                    {stay.folio.services.map((v) => (
+                      <div key={v.currency} className="border-t pt-2 grid gap-2 sm:grid-cols-3">
+                        <div>
+                          <p className="text-sm">{t("خدمات تم توصيلها", "Delivered services")}</p>
+                          <strong>{money(v.charged, v.currency)}</strong>
+                        </div>
+                        <div>
+                          <p className="text-sm">{t("مدفوعات الخدمات", "Service receipts")}</p>
+                          <strong>{money(v.collected, v.currency)}</strong>
+                        </div>
+                        <div>
+                          <p className="text-sm">{t("متبقي الخدمات", "Service balance")}</p>
+                          <strong>{money(v.due, v.currency)}</strong>
+                        </div>
+                      </div>
+                    ))}
+                    {staff && (
+                      <p className="border-t pt-2 text-sm">
+                        {t("مراجعة المغادرة: العهد المتبقية", "Checkout review: outstanding items")}{" "}
+                        {stay.folio.outstandingItems} · {t("طلبات كوفي مفتوحة", "Open café orders")}{" "}
+                        {stay.folio.pendingOrders} ·{" "}
+                        {t("مستندات صرف للاعتماد المخزني", "Consumption source documents")}{" "}
+                        {stay.folio.consumptionSources}
+                      </p>
+                    )}
+                  </section>
+                )}
+
                 {!staff && !stay.departed && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {Object.entries({
@@ -458,10 +533,21 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                     <Button>{t("إرسال", "Send")}</Button>
                   </form>
                 )}
+                {!staff && cafeDisabled && !stay.departed && (
+                  <p className="text-sm">
+                    {t(
+                      "طلبات الكوفي الجديدة متوقفة مؤقتًا.",
+                      "New café orders are temporarily closed.",
+                    )}
+                  </p>
+                )}
                 {!stay.departed &&
                   (staff
                     ? ["supply"]
-                    : ["supply", "cafe"].filter((k) => section === "all" || section === k)
+                    : ["supply", "cafe"].filter(
+                        (k) =>
+                          (section === "all" || section === k) && (!cafeDisabled || k !== "cafe"),
+                      )
                   ).map((kind) => (
                     <section key={kind} className="space-y-2">
                       <h3 className="font-semibold">

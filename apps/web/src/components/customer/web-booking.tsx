@@ -20,12 +20,17 @@ const feed = z.object({
   ),
 });
 type Feed = z.infer<typeof feed>;
-type Props = { scope: { companyId: string; propertyId: string }; token: string; ar: boolean };
+type Props = {
+  scope: { companyId: string; propertyId: string };
+  token: string;
+  ar: boolean;
+  disabled?: boolean;
+};
 function format(n: number, currency: string, ar: boolean) {
   const m = new Intl.NumberFormat(ar ? "ar-SA" : "en", { style: "currency", currency });
   return m.format(n / 10 ** (m.resolvedOptions().maximumFractionDigits ?? 2));
 }
-export function WebBooking({ scope, token, ar }: Props) {
+export function WebBooking({ scope, token, ar, disabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [history, setHistory] = useState<Feed["requests"]>([]);
   const [quote, setQuote] = useState<{ stay: object; feed: Feed }>();
@@ -96,7 +101,7 @@ export function WebBooking({ scope, token, ar }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="space-y-3 rounded-xl border p-4">
+    <fieldset disabled={busy || disabled} className="space-y-3 rounded-xl border p-4">
       <legend className="font-semibold">{t("طلب حجز غرفة", "Request a room")}</legend>
       <p>
         {t(

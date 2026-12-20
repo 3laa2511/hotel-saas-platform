@@ -110,6 +110,63 @@ export function PlatformDirectory({
       </Button>
     );
   }
+  const leadership = (
+    companyId: string,
+    managers: { id: string; email: string | null }[],
+    propertyId?: string,
+  ) => (
+    <details className="rounded-lg border p-3 space-y-2">
+      <summary className="font-medium">
+        {propertyId ? t("مديرو الفندق", "Hotel managers") : t("ملاك الشركة", "Company owners")}
+      </summary>
+      {managers.map((m) => (
+        <div key={m.id} className="flex flex-wrap gap-2 items-center">
+          <span>{m.email ?? m.id}</span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={managers.length <= 1}
+            onClick={() => {
+              const reason = prompt(t("سبب سحب الصلاحية", "Reason for revocation"));
+              if (
+                reason &&
+                reason.trim().length >= 3 &&
+                confirm(t("تأكيد سحب الصلاحية", "Confirm revocation"))
+              )
+                void run({ action: "platformRevoke", companyId, propertyId, userId: m.id, reason });
+            }}
+          >
+            {t("سحب الصلاحية", "Revoke")}
+          </Button>
+        </div>
+      ))}
+      <form
+        className="grid gap-2 sm:grid-cols-2 items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          if (confirm(t("تأكيد منح الصلاحية", "Confirm role grant")))
+            void run({
+              action: "platformGrant",
+              companyId,
+              propertyId,
+              email: f.get("email"),
+              reason: f.get("reason"),
+            });
+        }}
+      >
+        <label>
+          {t("بريد حساب مؤكد", "Verified account email")}
+          <Input name="email" type="email" required />
+        </label>
+        <label>
+          {t("السبب", "Reason")}
+          <Input name="reason" minLength={3} maxLength={500} required />
+        </label>
+        <Button>{t("إضافة مدير", "Grant access")}</Button>
+      </form>
+    </details>
+  );
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <Button
@@ -152,18 +209,89 @@ export function PlatformDirectory({
                 <strong>{company.name}</strong>
                 {status(company)}
               </div>
-              {company.active &&
-                company.hotels.map((h) => (
-                  <div
-                    key={h.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
-                  >
-                    <span>
-                      {h.name} · {t("كود الدخول", "Login code")} <bdi dir="ltr">{company.code}/{h.code}</bdi>
-                    </span>
-                    {status(h, company.id)}
+              {leadership(company.id, company.managers)}
+              {company.hotels.map((h) => (
+                <div key={h.id} className="space-y-3 rounded-xl border p-3">
+                  <span>
+                    {h.name} · {t("كود الدخول", "Login code")}{" "}
+                    <bdi dir="ltr">
+                      {company.code}/{h.code}
+                    </bdi>
+                  </span>
+                  {company.active && status(h, company.id)}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      [t("الغرف", "Rooms"), h.rooms],
+                      [t("مقيمون", "In house"), h.inHouse],
+                      [t("وصول اليوم", "Arrivals today"), h.arrivals],
+                      [t("طلبات الحجز", "Web requests"), h.pending],
+                    ].map(([label, value]) => (
+                      <div className="rounded-lg bg-muted p-2" key={label}>
+                        <p className="text-xs">{label}</p>
+                        <strong>{value}</strong>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                  {leadership(company.id, h.managers, h.id)}
+                  <details className="rounded-lg border p-3">
+                    <summary>{t("هوية الفرع والمميزات", "Hotel branding and features")}</summary>
+                    <form
+                      key={
+                        (h.brand ?? h.name) +
+                        (h.accent ?? "") +
+                        String(h.onlineBooking) +
+                        String(h.guestOrders)
+                      }
+                      className="grid gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const f = new FormData(e.currentTarget);
+                        void run({
+                          action: "platformExperience",
+                          companyId: company.id,
+                          propertyId: h.id,
+                          brand: f.get("brand"),
+                          accent: f.get("accent"),
+                          onlineBooking: f.get("onlineBooking") === "on",
+                          guestOrders: f.get("guestOrders") === "on",
+                          reason: f.get("reason"),
+                        });
+                      }}
+                    >
+                      <label>
+                        {t("الاسم الظاهر للنزيل", "Guest-facing name")}
+                        <Input
+                          name="brand"
+                          required
+                          maxLength={100}
+                          defaultValue={h.brand ?? h.name}
+                        />
+                      </label>
+                      <label>
+                        {t("لون الهوية", "Brand color")}
+                        <Input name="accent" type="color" defaultValue={h.accent ?? "#2563eb"} />
+                      </label>
+                      <label className="flex gap-2">
+                        <input
+                          type="checkbox"
+                          name="onlineBooking"
+                          defaultChecked={h.onlineBooking}
+                        />
+                        {t("السماح بطلبات حجز جديدة من الموقع", "Allow new web booking requests")}
+                      </label>
+                      <label className="flex gap-2">
+                        <input type="checkbox" name="guestOrders" defaultChecked={h.guestOrders} />
+                        {t("السماح بطلبات الكوفي الجديدة", "Allow new café orders")}
+                      </label>
+                      <label>
+                        {t("سبب التعديل", "Change reason")}
+                        <Input name="reason" required minLength={3} maxLength={500} />
+                      </label>
+                      <Button>{t("حفظ", "Save")}</Button>
+                    </form>
+                  </details>
+                </div>
+              ))}
             </>
           )}
           {(!company || company.active) && (

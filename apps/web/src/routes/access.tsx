@@ -1,3 +1,4 @@
+import {PasswordRecovery} from "@/components/customer/password-recovery";
 import { WorkPortal } from "@/components/property/work-portal";
 import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { useState } from "react";
@@ -22,7 +23,7 @@ function AccessPage() {
  const query=Route.useSearch();
  if(query.preview==="demo")return <><aside className="mx-auto max-w-6xl rounded-lg border bg-muted p-3 text-sm">{t.workspacePortal.previewNote} <Link to="/access" search={{}} className="underline">{t.workspacePortal.portal}</Link></aside><AccessPreview/></>;
  if(query.companyId&&query.propertyId)return <div className="mx-auto max-w-xl space-y-4"><Link className="underline" to="/access" search={{}}>{t.workspacePortal.portal}</Link><p>{t.workspacePortal.guestHelp}</p><CustomerOfferInbox ar={locale==="ar"}/></div>;
- return <WorkPortal/>;
+ return <><div className="mx-auto max-w-xl"><PasswordRecovery ar={locale==="ar"} allowCompletion/></div><WorkPortal/></>;
 }
 function AccessPreview() {
   const { locale } = usePreferences();

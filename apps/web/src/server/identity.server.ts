@@ -1,4 +1,4 @@
-import {deskCommand,deskCatalog,deskOffers,deskReceipt} from "@/lib/room-desk";
+import {deskCommand,deskCatalog,deskOffers,deskReceipt,dateQuote,stayPolicy} from "@/lib/room-desk";
 import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
 import { requirementCommand, checkRequirementReply } from "@/lib/supplier-commercial";
@@ -317,6 +317,34 @@ export async function handleOfferRequest(request: Request, config: Config = conf
   try {
     if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
     const rawInput=await boundedJson(request);
+    const recovery=z.strictObject({action:z.literal("passwordResetRequest"),email:z.string().trim().email().max(254)}).safeParse(rawInput);
+    if(recovery.success){
+      const origin=new URL(request.url).origin;
+      const redirect=process.env["HOTEL_AUTH_RECOVERY_REDIRECT_URL"]??origin+"/access";
+      const target=new URL(redirect);
+      if(target.protocol!=="https:"||target.username||target.password||target.pathname!=="/access"||target.search||target.hash)throw new BoundaryError(503,"identity_unavailable");
+      const r=await fetcher(validConfig(config)+"/auth/v1/recover?redirect_to="+encodeURIComponent(target.href),{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},body:JSON.stringify({email:recovery.data.email.toLowerCase()}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(r.status===429)throw new BoundaryError(429,"try_again_later");
+      if(r.status>=500)throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse({accepted:true},202);
+    }
+    const reset=z.strictObject({action:z.literal("passwordResetComplete"),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72)}).safeParse(rawInput);
+    if(reset.success){
+      const token=readBearer(request);
+      if(!userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher)).success)throw new BoundaryError(401,"authentication_required");
+      if(await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{})!==true)throw new BoundaryError(401,"authentication_required");
+      const r=await fetcher(validConfig(config)+"/auth/v1/user",{method:"PUT",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({password:reset.data.password}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(!r.ok)throw new BoundaryError(r.status>=500?503:400,"password_reset_unavailable");
+      const revoked=await fetcher(validConfig(config)+"/auth/v1/logout?scope=global",{method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)}).then(v=>v.ok).catch(()=>false);
+      return jsonResponse({updated:true,revoked});
+    }
+    const info=z.strictObject({...offerScope,action:z.literal("portalInfo")}).safeParse(rawInput);
+    if(info.success){
+      const r=await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_portal_info",{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({c:info.data.companyId,p:info.data.propertyId}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(!r.ok)throw new BoundaryError(503,"identity_unavailable");
+      const payload=z.object({name:z.string(),accent:z.string().regex(/^#[0-9a-fA-F]{6}$/),onlineBooking:z.boolean(),guestOrders:z.boolean(),policy:stayPolicy.optional()}).nullable().parse(await r.json());
+      return jsonResponse(payload);
+    }
     const signup=guestSignup.safeParse(rawInput);
     if(signup.success)return await registerGuest(signup.data,config,fetcher);
     const token=readBearer(request);
@@ -1878,7 +1906,7 @@ export async function handleWorkspace(
     if (desk.success) {
       const {companyId:c,propertyId:p,command:d}=desk.data;
       const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);
-      const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:deskReceipt;
+      const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:d.op==="quoteDates"?dateQuote:deskReceipt;
       return jsonResponse(schema.parse(reply));
     }
     if (platform.success) {
