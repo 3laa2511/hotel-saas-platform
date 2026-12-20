@@ -34,6 +34,7 @@ export function CustomerOfferInbox({ar}:{ar:boolean}){
 function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   // Access token stays in this component only. No persistent storage or URL token.
   const [token,setToken]=useState<string|null>(null);
+  const [signupStatus,setSignupStatus]=useState("");
   const [offers,setOffers]=useState<Offer[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<"none"|"error"|"expired"|"logoutFailed"|"subscribed"|"unsubscribed">("none");
@@ -78,6 +79,18 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       setOffers([]);setLoaded(false);
     }catch{setNotice("error");}finally{setBusy(false);}
   }
+  async function signup(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();if(busy)return;
+    const form=event.currentTarget,fields=new FormData(form);
+    setBusy(true);setSignupStatus("");
+    try{
+      const result=await fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...scope,action:"guestSignup",reservationId:fields.get("reservationId"),secret:fields.get("secret"),email:fields.get("email"),password:fields.get("password")}),cache:"no-store"});
+      if(!result.ok)throw Error();
+      form.reset();
+      setSignupStatus(ar?"راجع بريدك لتأكيد الحساب، ثم سجّل الدخول واربط الحجز بنفس الرمز من حجوزاتي.":"Confirm your email, sign in, then link your booking using the same code in My bookings.");
+    }catch{setSignupStatus(ar?"تعذر إنشاء الحساب. تأكد من بيانات الربط أو سجّل الدخول إن كان لديك حساب.":"Account creation unavailable. Check your booking code or sign in if you already have an account.");}
+    finally{setBusy(false)}
+  }
   async function mutate(action:OfferMutation){
     if(!token||busy)return;
     setBusy(true);setNotice("none");
@@ -107,26 +120,42 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   };
   const unread=offers.filter(x=>!x.is_read).length;
   const buttonClass="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
-  return <section aria-label={ar?"إشعارات العروض":"Offer notifications"} className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+  return <section aria-label={ar?"بوابة النزيل":"Guest portal"} className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"عروض الفندق وإشعاراته":"Hotel offers & notifications"}</h2>
+      <h2 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"بوابة النزيل":"Guest portal"}</h2>
       {token&&<span aria-live="polite" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{unread} {ar?"غير مقروء":"unread"}</span>}
     </div>
     {notice!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[notice]}</p>}
-    {!token?<form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
+    {!token?<><form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
       <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد للحجز ومتابعة عروض هذا الفندق.":"Sign in with a verified account to book and follow this hotel's offers."}</p>
       <label className="grid gap-1 text-sm">{ar?"البريد الإلكتروني":"Email"}<input name="email" type="email" autoComplete="email" required maxLength={254} className="min-w-0 rounded-md border bg-background p-2"/></label>
       <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" autoComplete="current-password" required maxLength={1024} className="min-w-0 rounded-md border bg-background p-2"/></label>
       <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
-    </form>:<>
+    </form>
+    <details className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{ar?"أول مرة؟ إنشاء حساب نزيل برمز الحجز":"First time? Create a guest account with your booking code"}</summary>
+      <form onSubmit={signup} className="mt-3 grid gap-3">
+        <p className="text-sm">{ar?"اطلب رقم الحجز ورمز الربط الخاص من موظف الاستقبال. استخدم البريد المسجل لديك في الفندق.":"Ask reception for your reservation ID and private claim code. Use the email registered with the hotel."}</p>
+        <label>{ar?"رقم الحجز":"Reservation ID"}<input className="w-full rounded-md border bg-background p-2" name="reservationId" required minLength={36} maxLength={36}/></label>
+        <label>{ar?"رمز الربط":"Claim code"}<input className="w-full rounded-md border bg-background p-2" name="secret" type="password" autoComplete="off" required minLength={64} maxLength={64}/></label>
+        <label>{ar?"البريد الإلكتروني":"Email"}<input className="w-full rounded-md border bg-background p-2" name="email" type="email" autoComplete="email" required maxLength={254}/></label>
+        <label>{ar?"كلمة مرور جديدة (١٢ حرفًا على الأقل)":"New password (at least 12 characters)"}<input className="w-full rounded-md border bg-background p-2" type="password" name="password" autoComplete="new-password" minLength={12} maxLength={72} required/></label>
+        <button className={buttonClass} disabled={busy} type="submit">{ar?"إنشاء حساب":"Create account"}</button>
+        <p role="status">{signupStatus}</p>
+      </form>
+    </details></>:<>
       <div className="flex flex-wrap gap-2">
         <button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"subscribe",enabled:true})}>{ar?"اشترك في العروض":"Follow offers"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>void mutate({action:"subscribe",enabled:false})}>{ar?"إلغاء الاشتراك":"Unsubscribe"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث":"Refresh"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
       </div>
-      <GuestServices scope={scope} ar={ar} token={token} staff={false}/>
-      <WebBooking scope={scope} token={token} ar={ar}/>
+      <nav aria-label={ar?"أقسام بوابة النزيل":"Guest portal sections"} className="flex flex-wrap gap-2">
+        {[["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
+      </nav>
+      <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false}/></div>
+      <div id="guest-reservations"><CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
+      <div id="guest-new-booking"><WebBooking scope={scope} token={token} ar={ar}/></div>
+      <h3 id="guest-offers" className="font-semibold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">
           <Gift className="mt-1 size-5 shrink-0 text-primary"/>
@@ -140,7 +169,6 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         </article>)}
       </div>}
       <CustomerPushSettings scope={scope} token={token} ar={ar}/>
-      <CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} />
       <p className="text-xs text-muted-foreground">{ar?"تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم.":"Offers refresh while the page is open. Redemption requires a server-confirmed quote."}</p>
     </>}
   </section>;

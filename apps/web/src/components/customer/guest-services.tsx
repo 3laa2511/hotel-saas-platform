@@ -12,6 +12,8 @@ const menu = z.object({
   price: num,
   cap: num,
   active: z.boolean(),
+  description: str.default(""),
+  returnable: z.boolean().default(false),
 });
 const ticket = z.object({
   id: str,
@@ -27,6 +29,10 @@ const ticket = z.object({
   created: str,
   currency: str,
   paid: opt,
+  returnable: z.boolean().default(false),
+  returnedQty: num.default(0),
+  receipt: z.object({ id: str, method: str, reference: opt, at: str }).nullable().default(null),
+  messages: z.array(z.object({ id: num, staff: z.boolean(), body: str, at: str })).default([]),
 });
 const view = z.object({
   manager: z.boolean(),
@@ -58,7 +64,11 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
     [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [claim, setClaim] = useState("");
+    [claim, setClaim] = useState(""),
+    [filter, setFilter] = useState(""),
+    [section, setSection] = useState("all"),
+    [draft, setDraft] = useState<{ op: string; values: object; stay: string | undefined }>();
+  const running = useRef(false);
   const seq = useRef(0);
   const { companyId, propertyId } = scope;
   const call = useCallback(
@@ -101,16 +111,19 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
   const stays = data?.stays ?? [];
   const stay = stays.find((x) => x.id === selected) ?? stays.find((x) => !x.departed) ?? stays[0];
   async function act(op: string, values: object = {}, form?: HTMLFormElement) {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setNotice("");
     setClaim("");
     try {
       const response = await call({ op, stay: stay?.id, ...values });
+      setDraft(undefined);
       if (op === "claim") setClaim(z.object({ code: str }).parse(response).code);
       form?.reset();
       setNotice(t("تم الحفظ", "Saved"));
     } catch {
+      if (op === "request") setDraft({ op, values, stay: stay?.id });
       setNotice(
         t(
           "تعذر تأكيد العملية. راجع السجل والصلاحيات قبل إعادة المحاولة.",
@@ -120,11 +133,13 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
     } finally {
       await refresh();
       setBusy(false);
+      running.current = false;
     }
   }
   const labels: Record<string, string> = {
     open: t("عند الاستقبال", "At reception"),
     sent: t("في الطريق", "On the way"),
+    delivered: t("تم التوصيل · في انتظار التحصيل", "Delivered · awaiting payment"),
     exception: t("بانتظار موافقة مدير الفندق", "Manager approval required"),
     done: t("مكتمل", "Completed"),
     returned: t("تم الإرجاع", "Returned"),
@@ -145,7 +160,19 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
     );
   }
   const pending = (x: (typeof stays)[number]) =>
-    x.tickets.filter((v) => ["open", "sent", "exception"].includes(v.state)).length;
+    x.tickets.filter((v) => ["open", "sent", "exception", "delivered"].includes(v.state)).length;
+  const heldCount = (x: (typeof stays)[number]) =>
+    x.tickets
+      .filter((v) => v.kind === "supply" && v.returnable && v.state === "done")
+      .reduce((sum, v) => sum + v.qty - v.returnedQty, 0);
+  const openCount = stays.reduce((sum, s) => sum + pending(s), 0);
+  const filtered = stays.filter(
+    (s) =>
+      !staff ||
+      [s.room, s.guest].some((v) =>
+        v.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+      ),
+  );
   return (
     <fieldset disabled={busy} className={panel}>
       <div className={line}>
@@ -159,6 +186,54 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
         </Button>
       </div>
       <p role="status">{notice}</p>
+      {draft && (
+        <div className={line}>
+          <Button
+            variant="outline"
+            onClick={() => void act(draft.op, { ...draft.values, stay: draft.stay })}
+          >
+            {t("إعادة محاولة نفس الطلب", "Retry same request")}
+          </Button>
+          <Button variant="ghost" onClick={() => setDraft(undefined)}>
+            {t("إغلاق التنبيه", "Dismiss")}
+          </Button>
+        </div>
+      )}
+      {staff && (
+        <label className="block text-sm">
+          {t("رابط بوابة النزيل لهذا الفرع", "Guest portal link for this hotel")}
+          <Input
+            readOnly
+            value={
+              typeof window !== "undefined"
+                ? window.location.origin +
+                  "/book?companyId=" +
+                  companyId +
+                  "&propertyId=" +
+                  propertyId
+                : ""
+            }
+            onFocus={(e) => e.target.select()}
+            dir="ltr"
+          />
+        </label>
+      )}
+      {staff && data && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className={panel}>
+            <p className="text-sm">{t("النزلاء المقيمون", "In-house stays")}</p>
+            <strong className="text-2xl">{stays.filter((s) => !s.departed).length}</strong>
+          </div>
+          <div className={panel}>
+            <p className="text-sm">{t("الطلبات المفتوحة", "Open requests")}</p>
+            <strong className="text-2xl">{openCount}</strong>
+          </div>
+          <div className={panel}>
+            <p className="text-sm">{t("العهد القابلة للإرجاع", "Items outstanding")}</p>
+            <strong className="text-2xl">{stays.reduce((a, s) => a + heldCount(s), 0)}</strong>
+          </div>
+        </div>
+      )}
       {!data ? (
         <p>
           {t(
@@ -193,6 +268,8 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                           ? 0
                           : Math.round(Number(v.get("price")) * scale(data.currency)),
                       cap: Number(v.get("cap")),
+                      description: v.get("description"),
+                      returnable: v.get("returnable") === "on",
                     },
                     f,
                   );
@@ -214,11 +291,23 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                   {t("الحد لكل إقامة", "Stay limit")}
                   <Input required type="number" min="0" max="999" name="cap" />
                 </label>
+                <label>
+                  {t("وصف الصنف أو مكوناته", "Item description or ingredients")}
+                  <Input name="description" maxLength={300} />
+                </label>
+                <label className="flex gap-2 items-center">
+                  <input name="returnable" type="checkbox" />
+                  {t(
+                    "عهدة قابلة للإرجاع (مثال مفتاح أو منشفة)",
+                    "Returnable supply (key or towel)",
+                  )}
+                </label>
                 <Button>{t("حفظ", "Save")}</Button>
               </form>
               {data.menu.map((m) => (
                 <div className={line} key={m.id}>
-                  {m.title} · {money(m.price, data.currency)} · {t("الحد", "Limit")} {m.cap}
+                  {m.title} · {money(m.price, data.currency)} · {t("الحد", "Limit")} {m.cap} ·{" "}
+                  {m.returnable ? t("قابل للإرجاع", "Returnable") : t("استهلاكي", "Consumable")}
                   <Button
                     variant="outline"
                     onClick={() => void act("toggle", { item: m.id, active: !m.active })}
@@ -240,8 +329,18 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
             </p>
           ) : (
             <>
+              {staff && (
+                <label className="block text-sm">
+                  {t("ابحث عن غرفة أو نزيل", "Find a room or guest")}
+                  <Input
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder={t("رقم الغرفة أو اسم النزيل", "Room or guest name")}
+                  />
+                </label>
+              )}
               <div className={line}>
-                {stays.map((s) => (
+                {filtered.map((s) => (
                   <Button
                     key={s.id}
                     variant={s.id === stay.id ? "default" : "outline"}
@@ -249,11 +348,13 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                       select(s.id);
                       setClaim("");
                       setNotice("");
+                      setSection("all");
                     }}
                   >
                     {staff ? s.guest : s.departed ? t("سابقة", "Previous") : t("حالية", "Current")}{" "}
                     · {s.room} · {date(s.arrived).split(" ")[0]}{" "}
-                    {pending(s) > 0 && "(" + pending(s) + ")"}
+                    {pending(s) > 0 && "(" + pending(s) + ")"}{" "}
+                    {heldCount(s) > 0 && " · " + heldCount(s) + " " + t("عهدة", "outstanding")}
                   </Button>
                 ))}
               </div>
@@ -266,6 +367,31 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                   {stay.departed ? date(stay.departed) : t("مقيم الآن", "In house")}
                 </p>
                 <p className="break-all text-xs">{stay.id}</p>
+                {!staff && !stay.departed && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {Object.entries({
+                      all: t("نظرة عامة", "Overview"),
+                      supply: t("المستلزمات", "Amenities"),
+                      cafe: t("الكوفي", "Café"),
+                      contact: t("تواصل وشكاوى", "Contact & complaints"),
+                      history: t("كل الطلبات", "Orders"),
+                    }).map(([key, label]) => (
+                      <Button
+                        key={key}
+                        variant={section === key ? "default" : "outline"}
+                        onClick={() => setSection(key)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                {staff && (
+                  <p className="text-sm">
+                    {t("عهد واجبة الاسترجاع", "Returnable items outstanding")}: {heldCount(stay)} ·{" "}
+                    {t("طلبات قائمة", "Open requests")}: {pending(stay)}
+                  </p>
+                )}
                 {!stay.departed && staff && (
                   <details>
                     <summary>{t("ربط حساب النزيل", "Link guest account")}</summary>
@@ -298,7 +424,7 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                     )}
                   </details>
                 )}
-                {!stay.departed && !staff && (
+                {!stay.departed && !staff && ["all", "contact"].includes(section) && (
                   <form
                     className={panel}
                     onSubmit={(e) => {
@@ -333,7 +459,10 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                   </form>
                 )}
                 {!stay.departed &&
-                  (staff ? ["supply"] : ["supply", "cafe"]).map((kind) => (
+                  (staff
+                    ? ["supply"]
+                    : ["supply", "cafe"].filter((k) => section === "all" || section === k)
+                  ).map((kind) => (
                     <section key={kind} className="space-y-2">
                       <h3 className="font-semibold">
                         {kind === "cafe"
@@ -356,10 +485,10 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                             const records = stay.tickets.filter(
                               (x) => x.item === m.id && !["returned", "rejected"].includes(x.state),
                             );
-                            const used = records.reduce((a, b) => a + b.qty, 0),
+                            const used = records.reduce((a, b) => a + b.qty - b.returnedQty, 0),
                               held = records
                                 .filter((x) => x.state === "done")
-                                .reduce((a, b) => a + b.qty, 0);
+                                .reduce((a, b) => a + b.qty - b.returnedQty, 0);
                             return (
                               <form
                                 className={panel}
@@ -405,6 +534,16 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                                 <strong>
                                   {m.title} {m.price > 0 && money(m.price, data.currency)}
                                 </strong>
+                                {m.description && (
+                                  <p className="text-sm text-muted-foreground">{m.description}</p>
+                                )}
+                                {kind === "supply" && (
+                                  <p className="text-xs">
+                                    {m.returnable
+                                      ? t("عهدة تُرد عند المغادرة", "Return before departure")
+                                      : t("مستهلك", "Consumable")}
+                                  </p>
+                                )}
                                 <p>
                                   {t("الحد", "Limit")} {m.cap} · {t("تم التسليم", "Issued")} {held}{" "}
                                   · {t("المتبقي", "Left")} {Math.max(0, m.cap - used)}
@@ -437,93 +576,233 @@ export function GuestServices({ scope, token, staff, ar }: Props) {
                   ))}
                 <h3 className="font-semibold">{t("الطلبات والرسائل", "Requests and messages")}</h3>
                 <div aria-live="polite" className="space-y-3">
-                  {stay.tickets.map((x) => {
-                    const button = (op: string, title: string, promptText?: string) => (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          const note = promptText ? prompt(promptText)?.trim() : undefined;
-                          if (promptText && !note) return;
-                          if (!promptText && !confirm(title + "?")) return;
-                          void act(op, {
-                            ticket: x.id,
-                            note,
-                            ...(op === "collect" ? { total: x.total, method: x.method } : {}),
-                          });
-                        }}
-                      >
-                        {title}
-                      </Button>
-                    );
-                    return (
-                      <article key={x.id} className={panel}>
-                        <div className={line}>
-                          <strong>
-                            {x.item
-                              ? data.menu.find((m) => m.id === x.item)?.title + " × " + x.qty
-                              : labels[x.kind]}
-                          </strong>
-                          <span>{labels[x.state]}</span>
-                          <small>{date(x.created)}</small>
-                        </div>
-                        {x.note && <p className="break-words">{x.note}</p>}
-                        {x.reply && (
-                          <p className="break-words">
-                            {t("رد الاستقبال", "Reception")} · {x.reply}
-                          </p>
-                        )}
-                        {x.method && (
-                          <p>
-                            {money(x.total, x.currency)} · {labels[x.method]} ·{" "}
-                            {x.paid
-                              ? t("تم التحصيل", "Paid")
-                              : t("لم يتم التحصيل", "Not collected")}{" "}
-                            {staff && x.worker}
-                          </p>
-                        )}
-                        {staff && (
+                  {stay.tickets
+                    .filter(
+                      (x) =>
+                        staff ||
+                        section === "all" ||
+                        section === "history" ||
+                        section === x.kind ||
+                        (section === "contact" && ["message", "complaint"].includes(x.kind)),
+                    )
+                    .map((x) => {
+                      const button = (op: string, title: string, promptText?: string) => (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            const note = promptText ? prompt(promptText)?.trim() : undefined;
+                            if (promptText && !note) return;
+                            if (!promptText && !confirm(title + "?")) return;
+                            void act(op, {
+                              ticket: x.id,
+                              note,
+                              ...(op === "collect" ? { total: x.total, method: x.method } : {}),
+                              ...(op === "return" ? { qty: Number(note), note: undefined } : {}),
+                            });
+                          }}
+                        >
+                          {title}
+                        </Button>
+                      );
+                      return (
+                        <article key={x.id} className={panel}>
                           <div className={line}>
-                            {x.state === "exception" &&
-                              data.manager &&
-                              !stay.departed &&
-                              button("approve", t("اعتماد الاستثناء", "Approve exception"))}
-                            {(x.state === "open" || (x.state === "exception" && data.manager)) &&
-                              button("reject", t("رفض", "Decline"), t("سبب الرفض", "Reason"))}
-                            {x.state === "open" &&
-                              !x.item &&
-                              button(
-                                "reply",
-                                t("رد وإغلاق", "Reply and close"),
-                                t("الرد", "Reply"),
-                              )}
-                            {x.state === "open" &&
-                              !stay.departed &&
-                              x.kind === "cafe" &&
-                              button(
-                                "dispatch",
-                                t("إرسال مع عامل", "Dispatch"),
-                                t("اسم العامل", "Worker name"),
-                              )}
-                            {x.state === "sent" &&
-                              button(
-                                "collect",
-                                t("تأكيد التسليم والتحصيل", "Confirm delivery and payment") +
-                                  " " +
-                                  money(x.total, x.currency),
-                              )}
-                            {x.kind === "supply" &&
-                              !stay.departed &&
-                              x.state === "open" &&
-                              button("issue", t("تم التسليم", "Issue"))}
-                            {x.kind === "supply" &&
-                              !stay.departed &&
-                              x.state === "done" &&
-                              button("return", t("استرجاع الكمية", "Return batch"))}
+                            <strong>
+                              {x.item
+                                ? data.menu.find((m) => m.id === x.item)?.title + " × " + x.qty
+                                : labels[x.kind]}
+                            </strong>
+                            <span>{labels[x.state]}</span>
+                            <small>{date(x.created)}</small>
                           </div>
-                        )}
-                      </article>
-                    );
-                  })}
+                          {x.note && <p className="break-words">{x.note}</p>}
+                          {x.reply && (
+                            <p className="break-words">
+                              {t("رد الاستقبال", "Reception")} · {x.reply}
+                            </p>
+                          )}
+                          {x.returnable && x.state === "done" && (
+                            <p>
+                              {t("الكمية لدى النزيل", "Outstanding")}: {x.qty - x.returnedQty} ·{" "}
+                              {t("تم إرجاع", "Returned")}: {x.returnedQty}
+                            </p>
+                          )}
+                          {x.messages.map((m) => (
+                            <div
+                              key={m.id}
+                              className={
+                                "rounded-lg p-2 text-sm " + (m.staff ? "bg-muted" : "border")
+                              }
+                            >
+                              <p className="font-medium">
+                                {m.staff ? t("الاستقبال", "Reception") : t("النزيل", "Guest")} ·{" "}
+                                {date(m.at)}
+                              </p>
+                              <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                            </div>
+                          ))}
+                          {x.receipt && (
+                            <p className="text-sm break-all">
+                              {t("رقم الإيصال", "Receipt ID")}: {x.receipt.id}{" "}
+                              {x.receipt.reference && " · " + x.receipt.reference}
+                            </p>
+                          )}
+                          {!staff &&
+                            !stay.departed &&
+                            ["message", "complaint"].includes(x.kind) &&
+                            ["open", "done"].includes(x.state) &&
+                            button(
+                              "followup",
+                              t("إضافة رد", "Add reply"),
+                              t("رسالتك", "Your message"),
+                            )}
+                          {!staff &&
+                            !stay.departed &&
+                            ["cafe", "supply"].includes(x.kind) &&
+                            ["open", "exception"].includes(x.state) &&
+                            button("cancel", t("إلغاء الطلب", "Cancel request"))}
+                          {x.method && (
+                            <p>
+                              {money(x.total, x.currency)} · {labels[x.method]} ·{" "}
+                              {x.paid
+                                ? t("تم التحصيل", "Paid")
+                                : t("لم يتم التحصيل", "Not collected")}{" "}
+                              {staff && x.worker}
+                            </p>
+                          )}
+                          {staff && (
+                            <div className={line}>
+                              {x.state === "exception" &&
+                                data.manager &&
+                                !stay.departed &&
+                                button(
+                                  "approve",
+                                  t("اعتماد الاستثناء", "Approve exception"),
+                                  t("سبب الموافقة", "Approval reason"),
+                                )}
+                              {(x.state === "open" || (x.state === "exception" && data.manager)) &&
+                                button("reject", t("رفض", "Decline"), t("سبب الرفض", "Reason"))}
+                              {x.state === "open" &&
+                                !x.item &&
+                                button("reply", t("إرسال رد", "Reply"), t("الرد", "Reply"))}
+                              {x.state === "open" &&
+                                !x.item &&
+                                button(
+                                  "close",
+                                  t("إغلاق المحادثة / الشكوى", "Resolve conversation / complaint"),
+                                )}
+                              {x.state === "open" &&
+                                !stay.departed &&
+                                x.kind === "cafe" &&
+                                button(
+                                  "dispatch",
+                                  t("إرسال مع عامل", "Dispatch"),
+                                  t("اسم العامل", "Worker name"),
+                                )}
+                              {x.state === "sent" &&
+                                button("deliver", t("تم التوصيل", "Mark delivered"))}
+                              {x.state === "sent" &&
+                                button(
+                                  "fail",
+                                  t("تعذر التوصيل", "Delivery failed"),
+                                  t("سبب تعذر التوصيل", "Reason"),
+                                )}
+                              {["sent", "delivered"].includes(x.state) && x.kind === "cafe" && (
+                                <form
+                                  className="grid gap-2 w-full rounded-lg border p-3"
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const f = e.currentTarget,
+                                      v = new FormData(f);
+                                    if (
+                                      confirm(
+                                        t(
+                                          "هل تم استلام المبلغ بالفعل؟",
+                                          "Has the amount actually been collected?",
+                                        ) +
+                                          " " +
+                                          money(x.total, x.currency),
+                                      )
+                                    )
+                                      void act(
+                                        "collect",
+                                        {
+                                          ticket: x.id,
+                                          total: x.total,
+                                          method: v.get("method"),
+                                          note: v.get("reference"),
+                                        },
+                                        f,
+                                      );
+                                  }}
+                                >
+                                  <strong>
+                                    {t("تحصيل", "Collect")} {money(x.total, x.currency)}
+                                  </strong>
+                                  <select
+                                    className={styles}
+                                    name="method"
+                                    defaultValue={x.method ?? "cash"}
+                                  >
+                                    <option value="cash">{labels["cash"]}</option>
+                                    <option value="terminal">{labels["terminal"]}</option>
+                                  </select>
+                                  <label>
+                                    {t(
+                                      "مرجع إيصال التحصيل (بدون بيانات البطاقة)",
+                                      "Receipt reference (no card details)",
+                                    )}
+                                    <Input
+                                      name="reference"
+                                      pattern="[A-Za-z0-9_.:-]{1,120}"
+                                      maxLength={120}
+                                      required
+                                    />
+                                  </label>
+                                  <Button>{t("تأكيد التحصيل", "Record payment")}</Button>
+                                </form>
+                              )}
+                              {x.kind === "supply" &&
+                                !stay.departed &&
+                                x.state === "open" &&
+                                button("issue", t("تم التسليم", "Issue"))}
+                              {x.kind === "supply" &&
+                                x.returnable &&
+                                x.state === "done" &&
+                                x.qty > x.returnedQty && (
+                                  <form
+                                    className={line}
+                                    onSubmit={(e) => {
+                                      e.preventDefault();
+                                      void act(
+                                        "return",
+                                        {
+                                          ticket: x.id,
+                                          qty: Number(new FormData(e.currentTarget).get("qty")),
+                                        },
+                                        e.currentTarget,
+                                      );
+                                    }}
+                                  >
+                                    <label>
+                                      {t("كمية الإرجاع", "Return quantity")}
+                                      <Input
+                                        name="qty"
+                                        type="number"
+                                        defaultValue={x.qty - x.returnedQty}
+                                        min={1}
+                                        max={x.qty - x.returnedQty}
+                                        required
+                                      />
+                                    </label>
+                                    <Button>{t("تسجيل الإرجاع", "Record return")}</Button>
+                                  </form>
+                                )}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
                 </div>
               </div>
             </>

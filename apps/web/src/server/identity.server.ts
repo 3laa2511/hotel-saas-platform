@@ -283,8 +283,23 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
 
 const offerScope = {companyId:uuid,propertyId:uuid};
 const webStay={arrival:z.iso.date(),departure:z.iso.date(),adults:z.number().int().min(1).max(30),children:z.number().int().min(0).max(29)};
+const guestSignup = z.strictObject({...offerScope,action:z.literal("guestSignup"),reservationId:uuid,secret:z.string().regex(/^[0-9a-f]{64}$/),email:z.string().trim().email().max(254),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72)});
+async function registerGuest(d:z.infer<typeof guestSignup>,config:Config,fetcher:Fetcher):Promise<Response>{
+  const origin=validConfig(config),email=d.email.toLowerCase();
+  const call=(path:string,body:object)=>fetcher(origin+path,{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+  const proof=await call("/rest/v1/rpc/hotel_guest_signup_allowed",{c:d.companyId,p:d.propertyId,res:d.reservationId,secret:d.secret,email_address:email});
+  if(proof.status===429)throw new BoundaryError(429,"try_again_later");
+  if(!proof.ok)throw new BoundaryError(503,"identity_unavailable");
+  if(await proof.json()!==true)throw new BoundaryError(409,"booking_action_unavailable");
+  const r=await call("/auth/v1/signup",{email,password:d.password});
+  if(r.status===429)throw new BoundaryError(429,"try_again_later");
+  if(!r.ok)throw new BoundaryError(r.status>=500?503:409,r.status>=500?"identity_unavailable":"signup_unavailable");
+  const result=z.object({id:uuid,email:z.string().email(),email_confirmed_at:z.null().optional(),confirmed_at:z.null().optional(),access_token:z.null().optional(),refresh_token:z.null().optional(),session:z.null().optional()}).safeParse(await r.json());
+  if(!result.success||result.data.email.toLowerCase()!==email)throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse({confirmationRequired:true},202);
+}
 const offerRequest = z.discriminatedUnion("action",[
-  z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
+  z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim","followup","close","cancel","deliver","fail"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),description:z.string().max(300).optional(),returnable:z.boolean().optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
   z.strictObject({...offerScope,action:z.literal("feed")}),
   z.strictObject({...offerScope,action:z.literal("webHistory")}),
   z.strictObject({...offerScope,action:z.literal("webSearch"),...webStay}),
@@ -301,8 +316,11 @@ const offerFeedRow = z.object({
 export async function handleOfferRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
   try {
     if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
+    const rawInput=await boundedJson(request);
+    const signup=guestSignup.safeParse(rawInput);
+    if(signup.success)return await registerGuest(signup.data,config,fetcher);
     const token=readBearer(request);
-    const input=offerRequest.safeParse(await boundedJson(request));
+    const input=offerRequest.safeParse(rawInput);
     if(!input.success)throw new BoundaryError(400,"invalid_request");
     const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
     if(!user.success)throw new BoundaryError(401,"authentication_required");
