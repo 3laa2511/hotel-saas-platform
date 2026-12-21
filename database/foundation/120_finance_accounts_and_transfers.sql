@@ -321,6 +321,7 @@ declare
  ref text;
  result jsonb;
  fund hotel_private.finance_fund_expenses%rowtype;
+ fund_id uuid;
  fund_account_id uuid;
  reason text;
 begin
