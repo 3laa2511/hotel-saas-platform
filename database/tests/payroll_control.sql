@@ -32,12 +32,17 @@ declare
  c uuid:='10000000-0000-0000-0000-000000000991';
  p uuid:='20000000-0000-0000-0000-000000000991';
  bank_id uuid:='40000000-0000-0000-0000-000000000991';
+ petty_id uuid:='40000000-0000-0000-0000-000000000992';
  result jsonb;
 begin
  result:=public.hotel_finance_control(c,p,jsonb_build_object(
   'op','createAccount','requestId',bank_id,'code','PAYROLL-BANK',
   'name','Payroll Bank','accountType','bank','openingMinor',20000));
  if result->>'ok'<>'true' then raise exception 'payroll test bank account creation failed'; end if;
+ result:=public.hotel_finance_control(c,p,jsonb_build_object(
+  'op','createAccount','requestId',petty_id,'code','PAYROLL-PETTY',
+  'name','Payroll Petty Cash','accountType','petty_cash','openingMinor',1000));
+ if result->>'ok'<>'true' then raise exception 'payroll test petty cash account creation failed'; end if;
 end $$;
 
 -- Run is created by the property manager and may not be approved by the same user.
@@ -136,4 +141,34 @@ begin
 end $$;
 
 reset role;
+do $
+begin
+ begin
+  insert into hotel_private.operating_expenses(
+   id,company_id,property_id,actor,category,description,payee,amount_minor,currency,method,reference
+  ) values(
+   '45000000-0000-0000-0000-000000000991',
+   '10000000-0000-0000-0000-000000000991',
+   '20000000-0000-0000-0000-000000000991',
+   '00000000-0000-0000-0000-000000000992',
+   'salary','Generic salary voucher','Employee',1000,'SAR','bankTransfer','GEN-SAL-001'
+  );
+  raise exception 'generic salary expense was not blocked';
+ exception when invalid_parameter_value then null;
+ end;
+ begin
+  insert into hotel_private.finance_fund_expenses(
+   id,company_id,property_id,account_id,category,description,payee,amount_minor,currency,reference,recorded_by
+  ) values(
+   '45000000-0000-0000-0000-000000000992',
+   '10000000-0000-0000-0000-000000000991',
+   '20000000-0000-0000-0000-000000000991',
+   '40000000-0000-0000-0000-000000000992',
+   'salary','Generic petty salary voucher','Employee',1000,'SAR','GEN-SAL-002',
+   '00000000-0000-0000-0000-000000000992'
+  );
+  raise exception 'generic petty-cash salary expense was not blocked';
+ exception when invalid_parameter_value then null;
+ end;
+end $;
 rollback;
