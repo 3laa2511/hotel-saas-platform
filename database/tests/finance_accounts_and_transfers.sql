@@ -83,6 +83,36 @@ begin
  end if;
  if jsonb_array_length(snapshot->'transfers')<>3 then raise exception 'transfer replay duplicated a transfer'; end if;
 
+ cmd:=jsonb_build_object('op','fundExpense','requestId','45000000-0000-0000-0000-000000000981',
+  'accountId',petty_id,'category','maintenance','description','Emergency repair supplies',
+  'payee','Maintenance supplier','amountMinor',2000,'reference','PC-001');
+ perform public.hotel_finance_control(c,p,cmd);
+ -- Replaying the same voucher is safe and does not spend twice.
+ perform public.hotel_finance_control(c,p,cmd);
+ begin
+  perform public.hotel_finance_control(c,p,jsonb_build_object(
+   'op','fundExpense','requestId','45000000-0000-0000-0000-000000000982',
+   'accountId',petty_id,'category','maintenance','description','Over-limit expense',
+   'payee','Supplier','amountMinor',9000,'reference','PC-002'));
+  raise exception 'petty cash overdraft unexpectedly succeeded';
+ exception when invalid_parameter_value then null;
+ end;
+ snapshot:=public.hotel_finance_control(c,p,jsonb_build_object('op','accountsRead'));
+ select (a->>'balanceMinor')::bigint into petty_balance
+ from jsonb_array_elements(snapshot->'accounts') a where a->>'id'=petty_id::text;
+ if petty_balance<>8000 or jsonb_array_length(snapshot->'fundExpenses')<>1 then
+  raise exception 'petty cash expense or idempotent replay failed: balance %, vouchers %',petty_balance,jsonb_array_length(snapshot->'fundExpenses');
+ end if;
+ perform public.hotel_finance_control(c,p,jsonb_build_object(
+  'op','voidFundExpense','requestId','45000000-0000-0000-0000-000000000983',
+  'expenseId','45000000-0000-0000-0000-000000000981','reason','Recorded against wrong fund'));
+ snapshot:=public.hotel_finance_control(c,p,jsonb_build_object('op','accountsRead'));
+ select (a->>'balanceMinor')::bigint into petty_balance
+ from jsonb_array_elements(snapshot->'accounts') a where a->>'id'=petty_id::text;
+ if petty_balance<>10000 or snapshot->'fundExpenses'->0->>'voidReason' is null then
+  raise exception 'petty cash reversal did not restore the fund balance';
+ end if;
+
  begin
   perform public.hotel_finance_control(c,p_other,jsonb_build_object('op','accountsRead'));
   raise exception 'cross-property finance read unexpectedly succeeded';
