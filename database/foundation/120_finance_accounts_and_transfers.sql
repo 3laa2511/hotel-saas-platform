@@ -311,8 +311,8 @@ declare
  opening bigint;
  payment_method text;
  route_actor uuid;
- source_id uuid;
- destination_id uuid;
+ transfer_source_id uuid;
+ transfer_destination_id uuid;
  source_account hotel_private.finance_accounts%rowtype;
  destination_account hotel_private.finance_accounts%rowtype;
  current_balance numeric;
@@ -379,14 +379,14 @@ begin
    'unassigned',jsonb_build_object(
     'count',coalesce((select count(*) from hotel_private.operational_money_rows m
      where m.company_id=c and m.property_id=p and m.currency=cur and not exists(
-      select 1 from hotel_private.finance_account_movements x where x.source_id=m.id and
+      select 1 from hotel_private.finance_account_movements x where x.transfer_source_id=m.id and
        ((m.kind in ('room_receipt','room_refund') and x.source_kind='settlement')
         or (m.kind='cafe_receipt' and x.source_kind='cafe_receipt')
         or (m.kind='expense' and x.source_kind='operating_expense'))
      )),0),
     'amountMinor',coalesce((select sum(m.amount_minor) from hotel_private.operational_money_rows m
      where m.company_id=c and m.property_id=p and m.currency=cur and not exists(
-      select 1 from hotel_private.finance_account_movements x where x.source_id=m.id and
+      select 1 from hotel_private.finance_account_movements x where x.transfer_source_id=m.id and
        ((m.kind in ('room_receipt','room_refund') and x.source_kind='settlement')
         or (m.kind='cafe_receipt' and x.source_kind='cafe_receipt')
         or (m.kind='expense' and x.source_kind='operating_expense'))
@@ -423,7 +423,7 @@ begin
   values(req,c,p,account_code,account_name,account_type,cur,custodian,actor);
   if opening>0 then
    insert into hotel_private.finance_account_movements(
-    id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
+    id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
    ) values(gen_random_uuid(),c,p,req,'opening','in',opening,'account_opening',req,'opening balance',clock_timestamp(),actor);
   end if;
 
@@ -448,40 +448,40 @@ begin
   values(req,c,p,cur,payment_method,route_actor,selected_account_id,actor) on conflict do nothing;
 
  elsif op='transfer' then
-  source_id:=(d->>'fromAccountId')::uuid;
-  destination_id:=(d->>'toAccountId')::uuid;
+  transfer_source_id:=(d->>'fromAccountId')::uuid;
+  transfer_destination_id:=(d->>'toAccountId')::uuid;
   amount:=(d->>'amountMinor')::bigint;
   fee:=coalesce(nullif(d->>'feeMinor','')::bigint,0);
   ref:=btrim(d->>'reference');
-  if source_id=destination_id or amount not between 1 and 28000000000
+  if transfer_source_id=transfer_destination_id or amount not between 1 and 28000000000
    or fee not between 0 and 28000000000 or ref is null or ref !~ '^[A-Za-z0-9_.:-]{1,120}$' then
    raise exception 'invalid_transfer' using errcode='22023';
   end if;
   perform 1 from hotel_private.finance_accounts a
-  where a.company_id=c and a.property_id=p and a.id in (source_id,destination_id)
+  where a.company_id=c and a.property_id=p and a.id in (transfer_source_id,transfer_destination_id)
   order by a.id for update;
   select * into strict source_account from hotel_private.finance_accounts a
-  where a.company_id=c and a.property_id=p and a.id=source_id and a.active and a.currency=cur;
+  where a.company_id=c and a.property_id=p and a.id=transfer_source_id and a.active and a.currency=cur;
   select * into strict destination_account from hotel_private.finance_accounts a
-  where a.company_id=c and a.property_id=p and a.id=destination_id and a.active and a.currency=cur;
+  where a.company_id=c and a.property_id=p and a.id=transfer_destination_id and a.active and a.currency=cur;
   select coalesce(sum(case when m.direction='in' then m.amount_minor else -m.amount_minor end),0)
    into current_balance from hotel_private.finance_account_movements m
-   where m.company_id=c and m.property_id=p and m.account_id=source_id;
+   where m.company_id=c and m.property_id=p and m.account_id=transfer_source_id;
   if current_balance<amount+fee then raise exception 'insufficient_funds' using errcode='22023'; end if;
   if fee>0 and source_account.account_type<>'bank' then
    raise exception 'transfer_fee_requires_bank_account' using errcode='22023';
   end if;
   insert into hotel_private.finance_transfers(id,company_id,property_id,from_account_id,to_account_id,currency,amount_minor,fee_minor,reference,created_by)
-  values(req,c,p,source_id,destination_id,cur,amount,fee,ref,actor);
+  values(req,c,p,transfer_source_id,transfer_destination_id,cur,amount,fee,ref,actor);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
   ) values
-   (gen_random_uuid(),c,p,source_id,req,'transfer_out','out',amount,'transfer',req,ref,clock_timestamp(),actor),
-   (gen_random_uuid(),c,p,destination_id,req,'transfer_in','in',amount,'transfer',req,ref,clock_timestamp(),actor);
+   (gen_random_uuid(),c,p,transfer_source_id,req,'transfer_out','out',amount,'transfer',req,ref,clock_timestamp(),actor),
+   (gen_random_uuid(),c,p,transfer_destination_id,req,'transfer_in','in',amount,'transfer',req,ref,clock_timestamp(),actor);
   if fee>0 then
    insert into hotel_private.finance_account_movements(
-    id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
-   ) values(gen_random_uuid(),c,p,source_id,req,'transfer_fee','out',fee,'transfer',req,'bank-fee:'||ref,clock_timestamp(),actor);
+    id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+   ) values(gen_random_uuid(),c,p,transfer_source_id,req,'transfer_fee','out',fee,'transfer',req,'bank-fee:'||ref,clock_timestamp(),actor);
   end if;
 
  elsif op='fundExpense' then
@@ -505,7 +505,7 @@ begin
   insert into hotel_private.finance_fund_expenses(id,company_id,property_id,account_id,category,description,payee,amount_minor,currency,reference,recorded_by)
   values(req,c,p,fund_account_id,d->>'category',btrim(d->>'description'),btrim(d->>'payee'),amount,cur,ref,actor);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
   ) values(gen_random_uuid(),c,p,fund_account_id,'petty_cash_expense','out',amount,'fund_expense',req,ref,clock_timestamp(),actor);
 
  elsif op='voidFundExpense' then
@@ -519,7 +519,7 @@ begin
   end if;
   insert into hotel_private.finance_fund_expense_voids(id,expense_id,actor_id,reason) values(req,fund_id,actor,reason);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
   ) values(gen_random_uuid(),c,p,fund.account_id,'reversal','in',fund.amount_minor,'fund_expense_void',req,'void:'||fund.reference,clock_timestamp(),actor);
 
  else
