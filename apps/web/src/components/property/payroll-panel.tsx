@@ -70,7 +70,14 @@ export function PayrollPanel({scope,token,ar}:{scope:{companyId:string;propertyI
  async function load(){
   if(busy)return;
   setBusy(true);setNotice("");
-  try{await read();}
+  try{
+   const loaded=await read("");
+   const latest=loaded.runs[0];
+   if(latest){
+    setSelectedRun(latest.id);
+    await read(latest.id);
+   }
+  }
   catch{setNotice(t("تعذر تحميل مسيرات الرواتب أو لا توجد صلاحية موارد بشرية/مالية.","Unable to load payroll or payroll access is not granted."));}
   finally{setBusy(false);}
  }
