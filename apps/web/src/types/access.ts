@@ -59,6 +59,7 @@ export const MODULE_KEYS = [
   "guestDirectory",
   "guestServices",
   "folios",
+  "finance",
   "reports",
   "settings",
   "procurement",
