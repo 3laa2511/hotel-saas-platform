@@ -17,6 +17,7 @@ export const Route = createFileRoute("/finance")({
 function FinancePage() {
   const { locale, t } = usePreferences();
   const { canAccess } = useWorkspace();
+  const canManageFunds = canAccess("folios");
   const { token, session } = useWorkforceSession();
   const ar = locale === "ar";
 
@@ -60,7 +61,7 @@ function FinancePage() {
           ? "إدارة أرصدة الفندق والصناديق والتحويلات ومصروفات العهدة، ومراجعة التقارير من سجل الحركات الفعلي."
           : "Manage this property's accounts, funds, transfers and petty-cash expenses, with reports derived from persisted financial movements."}
       />
-      <OperationalFinance scope={session.scope} token={token} ar={ar} />
+      {canManageFunds && <OperationalFinance scope={session.scope} token={token} ar={ar} />}
       <PayrollPanel scope={session.scope} token={token} ar={ar} />
     </main>
   );
