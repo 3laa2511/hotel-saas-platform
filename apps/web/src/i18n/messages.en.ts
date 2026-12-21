@@ -149,6 +149,11 @@ export const en: Messages = {
     baseUnit: "Base unit",
     tracking: "Tracking",
     itemType: "Item type",
+    cafePolicy: "Supplier return policy",
+    cafeNoReturn: "Café consumable — non-returnable",
+    standardReturnPolicy: "Standard item",
+    cafePolicyNote:
+      "The café consumable classification is permanent company-wide. Select expiry tracking for dated products; supplier returns after receipt are prohibited.",
     version: "Version",
     active: "Active",
     alternativeUnit: "Alternative unit",

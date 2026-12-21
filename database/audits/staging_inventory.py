@@ -28,6 +28,10 @@ def manifest():
         if not re.fullmatch(rf"{number:03d}_[a-z0-9_]+", path.stem):
             raise ValueError(f"Unexpected migration name or sequence at {path.name}")
         name = path.stem[4:] if number in (85, 86, 87) else path.stem
+        # Café policy was deployed while 113 was concurrently allocated on GitHub;
+        # 114 preserves that exact SQL with its original staging history entry.
+        if path.stem == "114_cafe_stock_retention":
+            name = "113_cafe_stock_retention"
         yield f"('{name}','{digest(path, number)}')"
 
 

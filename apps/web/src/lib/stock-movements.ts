@@ -5,7 +5,7 @@ const scope = { companyId: id, propertyId: id };
 const reason = z.string().trim().min(1).max(500).refine((s) =>
   Array.from(s).every((ch) => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) !== 127),
 );
-export const movementKinds = ["issue", "transfer", "count", "waste", "reserve"] as const;
+export const movementKinds = ["issue", "transfer", "count", "waste", "expiry_writeoff", "reserve"] as const;
 export const movementOperations = ["approve", "reject", "post", "dispatch", "receive", "release"] as const;
 export const movementReadKinds = ["requests", "balances", "events", "items", "locations", "lots", "departments", "guestSources"] as const;
 export const movementCommand = z.discriminatedUnion("action", [
@@ -20,7 +20,7 @@ export const movementCommand = z.discriminatedUnion("action", [
     countMode: z.enum(['periodic','surprise','spot','full']).optional(),
   }).refine((d) => (d.kind === "transfer") === (d.destinationId !== null) &&
     d.locationId !== d.destinationId && (d.kind !== "issue" || d.departmentId !== null) &&
-    (d.kind === "count" || /[1-9]/.test(d.quantity)) && (d.kind === 'count' || d.countMode === undefined)),
+    (d.kind !== "expiry_writeoff" || d.lotKey !== "") && (d.kind === "count" || /[1-9]/.test(d.quantity)) && (d.kind === 'count' || d.countMode === undefined)),
   z.strictObject({
     ...scope, action: z.literal("submitConsumption"), requestId: id, guestTicket: id,
     locationId: id, itemId: id, lotKey: z.union([z.literal(""), z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,63}$/)]),

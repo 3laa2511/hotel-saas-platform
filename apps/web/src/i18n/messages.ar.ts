@@ -148,6 +148,11 @@ export const ar = {
     baseUnit: "الوحدة الأساسية",
     tracking: "التتبع",
     itemType: "نوع الصنف",
+    cafePolicy: "سياسة مرتجع المورد",
+    cafeNoReturn: "مستهلكات الكوفي — غير قابلة للإرجاع",
+    standardReturnPolicy: "صنف عادي",
+    cafePolicyNote:
+      "تصنيف مستهلكات الكوفي دائم على مستوى الشركة. اختر تتبع الصلاحية للمواد ذات تاريخ انتهاء؛ بعد الاستلام لا يسمح بمرتجع المورد.",
     version: "الإصدار",
     active: "الحالة",
     alternativeUnit: "الوحدة البديلة",

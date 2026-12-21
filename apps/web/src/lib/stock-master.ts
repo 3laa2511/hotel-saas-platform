@@ -59,20 +59,29 @@ export const stockCommand = z.union([
   z.strictObject({
     ...write,
     kind: z.literal("item"),
-    data: z.strictObject({
-      ...names,
-      sku: code,
-      barcode: code.nullable(),
-      category_id: id,
-      base_unit_id: id,
-      tracking: z.enum(["none", "lot", "expiry"]),
-      item_type: z.enum(["stock", "service", "asset"]),
-    }),
+    data: z
+      .strictObject({
+        ...names,
+        sku: code,
+        barcode: code.nullable(),
+        category_id: id,
+        base_unit_id: id,
+        tracking: z.enum(["none", "lot", "expiry"]),
+        item_type: z.enum(["stock", "service", "asset"]),
+        cafe_consumable: z.boolean().optional(),
+      })
+      .refine((d) => !d.cafe_consumable || d.item_type === "stock"),
   }),
   z.strictObject({
     ...write,
     kind: z.literal("item_update"),
-    data: z.strictObject({ ...names, item_id: id, version, active: z.boolean() }),
+    data: z.strictObject({
+      ...names,
+      item_id: id,
+      version,
+      active: z.boolean(),
+      cafe_consumable: z.boolean().optional(),
+    }),
   }),
   z.strictObject({
     ...write,

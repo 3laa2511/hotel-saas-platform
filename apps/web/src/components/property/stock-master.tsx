@@ -20,7 +20,17 @@ const f = (key: string, title: string, extra: Partial<Field> = {}): Field => ({
 const columns: Record<string, string[]> = {
   category: ["code", "name_ar", "name_en"],
   unit: ["code", "name_ar", "name_en", "dimension"],
-  item: ["sku", "barcode", "name_ar", "name_en", "item_type", "tracking", "active", "version"],
+  item: [
+    "sku",
+    "barcode",
+    "name_ar",
+    "name_en",
+    "item_type",
+    "tracking",
+    "cafe_consumable",
+    "active",
+    "version",
+  ],
   conversion: ["item_id", "unit_id", "factor"],
   warehouse: ["code", "name_ar", "name_en", "kind", "property_id", "department_id"],
   location: ["code", "name_ar", "name_en", "warehouse_id", "parent_id"],
@@ -65,12 +75,14 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
       f("base_unit_id", m.baseUnit, { lookup: "unit" }),
       f("tracking", m.tracking, { options: ["none", "lot", "expiry"] }),
       f("item_type", m.itemType, { options: ["stock", "service", "asset"] }),
+      f("cafe_consumable", m.cafePolicy, { options: ["standard", "cafe_permanent"] }),
     ],
     item_update: [
       item,
       ...names,
       f("version", m.version),
       f("active", m.active, { options: ["true", "false"] }),
+      f("cafe_consumable", m.cafePolicy, { options: ["standard", "cafe_permanent"] }),
     ],
     conversion: [item, f("unit_id", m.alternativeUnit, { lookup: "unit" }), f("factor", m.factor)],
     warehouse: [
@@ -122,10 +134,13 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
     department: m.departmentLabel,
     true: m.activeLabel,
     false: m.inactive,
+    standard: m.standardReturnPolicy,
+    cafe_permanent: m.cafeNoReturn,
   };
 
   const headings: Record<string, string> = {
     item_type: m.itemType,
+    cafe_consumable: m.cafePolicy,
     on_hand: m.onHand,
     in_transit: m.inTransit,
     code: m.code,
@@ -262,7 +277,9 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
   };
   const open = (m: string) => {
     setMode(m);
-    setValues(m === "policy" ? { version: "0" } : {});
+    setValues(
+      m === "policy" ? { version: "0" } : m === "item" ? { cafe_consumable: "standard" } : {},
+    );
     setRetry(null);
     setError("");
   };
@@ -270,6 +287,7 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
     String(r[ar ? "name_ar" : "name_en"] ?? r["name"] ?? r["sku"] ?? r["code"] ?? r["id"]);
   const display = (key: string, value: unknown) => {
     if (value === null || value === undefined) return "—";
+    if (key === "cafe_consumable") return value === true ? m.cafeNoReturn : m.standardReturnPolicy;
     const map: Record<string, StockKind> = {
       item_id: "item",
       unit_id: "unit",
@@ -303,9 +321,11 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
           ? Number(value)
           : field.key === "active"
             ? value === "true"
-            : field.optional && !value
-              ? null
-              : value;
+            : field.key === "cafe_consumable"
+              ? value === "cafe_permanent"
+              : field.optional && !value
+                ? null
+                : value;
     }
     const fingerprint = JSON.stringify([mode, payload]);
     const requestId = retry?.fingerprint === fingerprint ? retry.id : crypto.randomUUID();
@@ -394,13 +414,24 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
       {mode && (
         <form onSubmit={submit} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
           <h3 className="font-semibold sm:col-span-2">{label(mode)}</h3>
+          {(mode === "item" || mode === "item_update") && (
+            <p className="text-sm text-muted-foreground sm:col-span-2">{m.cafePolicyNote}</p>
+          )}
           {forms[mode]?.map((field) => (
             <label key={field.key} className="grid gap-1 text-sm">
               {field.title}
               {field.lookup || field.options ? (
                 <select
                   required={!field.optional}
-                  disabled={busy}
+                  disabled={
+                    busy ||
+                    (mode === "item_update" &&
+                      (field.key === "item_id" ||
+                        (field.key === "cafe_consumable" &&
+                          data?.items.find((r) => r["id"] === values["item_id"])?.[
+                            "cafe_consumable"
+                          ] === true)))
+                  }
                   className="h-10 rounded border bg-background px-2"
                   value={values[field.key] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
@@ -479,7 +510,11 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
                               selected[field.key] = String(
                                 field.key === "item_id" && kind === "item"
                                   ? row["id"]
-                                  : (row[field.key] ?? ""),
+                                  : field.key === "cafe_consumable"
+                                    ? row[field.key] === true
+                                      ? "cafe_permanent"
+                                      : "standard"
+                                    : (row[field.key] ?? ""),
                               );
                             setValues(selected);
                           }}

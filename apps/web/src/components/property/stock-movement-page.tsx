@@ -15,7 +15,7 @@ const primary = "rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primar
 const panel = "min-w-0 rounded-xl border bg-card p-4 sm:p-5";
 const words: Record<string, [string, string]> = {
   issue: ["Issue", "صرف"], transfer: ["Transfer", "تحويل"], count: ["Stock count", "جرد"],
-  waste: ["Write-off", "إعدام تالف"], reserve: ["Reserve", "حجز"], release: ["Release", "فك الحجز"],
+  waste: ["Write-off", "إعدام تالف"], expiry_writeoff: ["Expired stock write-off", "إعدام منتهي الصلاحية"], reserve: ["Reserve", "حجز"], release: ["Release", "فك الحجز"],
   approve: ["Approve", "اعتماد"], reject: ["Reject", "رفض"], post: ["Post", "ترحيل"],
   dispatch: ["Dispatch", "إرسال"], receive: ["Receive", "استلام"],
   pending: ["Pending", "قيد المراجعة"], approved: ["Approved", "معتمد"], rejected: ["Rejected", "مرفوض"],
@@ -26,7 +26,7 @@ const words: Record<string, [string, string]> = {
   reason: ["Reason", "السبب"], createdAt: ["Date", "التاريخ"], available: ["Available", "المتاح"],
   reserved: ["Reserved", "المحجوز"], quarantined: ["Quarantined", "الحجر"], damaged: ["Damaged", "التالف"],
   inTransit: ["In transit", "قيد النقل"], onHand: ["On hand", "الرصيد الفعلي"], lot: ["Lot", "التشغيلة"],
-  expiresOn: ["Expiry", "الصلاحية"], delta: ["Change", "التغير"], state: ["Bucket", "حالة الرصيد"],
+  expiresOn: ["Expiry", "الصلاحية"], expired: ["Expired", "منتهي الصلاحية"], usable: ["Usable available", "المتاح الصالح للاستخدام"], cafeConsumable: ["Café non-returnable", "كوفي غير قابل للإرجاع"], delta: ["Change", "التغير"], state: ["Bucket", "حالة الرصيد"],
   receipt: ["Purchase receipt", "استلام مشتريات"], supplier_return: ["Supplier return", "مرتجع مورد"],
   reversal: ["Reversal", "حركة عكسية"], consumption: ["Consumption", "استهلاك"],
   guestSources: ["Guest service sources", "مصادر استهلاك النزلاء"], guestTicket: ["Source ticket", "مرجع طلب النزيل"],
@@ -36,7 +36,7 @@ const words: Record<string, [string, string]> = {
 const columns: Record<ReportKind, string[]> = {
   requests: ["kind", "item", "location", "destination", "quantity", "received", "countMode", "guestService", "guestTicket", "quantityPerUnit", "status", "reason", "createdAt"],
   guestSources: ["id", "labelAr", "kind", "quantity", "status", "createdAt"],
-  balances: ["item", "location", "lot", "onHand", "available", "reserved", "quarantined", "damaged", "inTransit", "expiresOn"],
+  balances: ["item", "location", "lot", "onHand", "available", "reserved", "quarantined", "damaged", "inTransit", "expiresOn", "expired", "usable", "cafeConsumable"],
   events: ["kind", "item", "location", "state", "delta", "reason", "createdAt"],
 };
 function actions(row: MovementRow): MovementOperation[] {
@@ -53,6 +53,7 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
   const label = (key: string) => words[key]?.[ar ? 1 : 0] ?? key;
   const [kind, setKind] = useState<MovementKind | "consumption">("issue");
   const [item, setItem] = useState("");
+  const [guestTicket, setGuestTicket] = useState("");
   const [source, setSource] = useState("");
   const [catalog, setCatalog] = useState<Record<CatalogKind, MovementRow[]>>({items: [], locations: [], lots: [], departments: [], guestSources: []});
   const { t: { inventoryMaster: messages } } = usePreferences();
@@ -158,6 +159,11 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
       quantity:get("quantity"), reason:get("reason"), ...(kind==="count" ? {countMode:get("countMode") as "periodic"|"surprise"|"spot"|"full"} : {})});
   }
   const selectedItem = catalog.items.find((r) => r["id"] === item);
+  const cafeSource = kind === "consumption" && catalog.guestSources.some((r) => r["id"] === guestTicket && r["kind"] === "cafe");
+  const eligibleItems = catalog.items.filter((r) => (!cafeSource || r["cafeConsumable"] === true) &&
+    (kind !== "expiry_writeoff" || catalog.lots.some((l) => l["itemId"] === r["id"] && l["expired"] === true)));
+  const eligibleLots = catalog.lots.filter((r) => r["itemId"] === item &&
+    (kind === "expiry_writeoff" ? r["expired"] === true : !["issue","reserve","consumption","transfer"].includes(kind) || r["expired"] !== true));
   const selectedSource = catalog.locations.find((r) => r["id"] === source);
   const options = (data: MovementRow[]) => data.map((r) => <option key={String(r["id"])} value={String(r["id"])}>{String(ar ? r["labelAr"] : r["labelEn"])}</option>);
   return <>
@@ -183,18 +189,20 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label>{tr("Type", "النوع")}<select className={field} value={kind} onChange={(e) => {setKind(e.target.value as MovementKind | "consumption"); setSource("");}}>{[...movementKinds, "consumption"].map((k) => <option key={k} value={k}>{label(k)}</option>)}</select></label>
-        <label>{tr("Item", "الصنف")}<select className={field} required value={item} onChange={(e) => setItem(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.items)}</select></label>
+        <label>{tr("Type", "النوع")}<select className={field} value={kind} onChange={(e) => {setKind(e.target.value as MovementKind | "consumption"); setSource(""); setItem(""); setGuestTicket("");}}>{[...movementKinds, "consumption"].map((k) => <option key={k} value={k}>{label(k)}</option>)}</select></label>
+        <label>{tr("Item", "الصنف")}<select className={field} required value={item} onChange={(e) => setItem(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(eligibleItems)}</select></label>
         <label>{tr("Source location", "الموقع المصدر")}<select className={field} required value={source} onChange={(e) => setSource(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r["sourceAllowed"] === true && (kind !== "consumption" || r["propertyId"] === propertyId)))}</select></label>
         {kind === "transfer" && <label>{tr("Destination", "الوجهة")}<select className={field} name="destination" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.locations.filter((r) => r["id"] !== source))}</select></label>}
         {(kind === "issue" || kind === "consumption") && <label>{tr("Department", "القسم")}<select className={field} name="department" required key={source}><option value="">{tr("Select", "اختر")}</option>{options(catalog.departments.filter((r) => r["propertyId"] === selectedSource?.["propertyId"]))}</select></label>}
-        {selectedItem && selectedItem["tracking"] !== "none" && <label>{tr("Lot", "التشغيلة")}<select className={field} name="lot" required key={item}><option value="">{tr("Select", "اختر")}</option>{options(catalog.lots.filter((r) => r["itemId"] === item))}</select></label>}
+        {selectedItem && selectedItem["tracking"] !== "none" && <label>{tr("Lot", "التشغيلة")}<select className={field} name="lot" required key={item + kind}><option value="">{tr("Select", "اختر")}</option>{options(eligibleLots)}</select></label>}
         {kind==="count" && <label>{tr("Count mode","نوع الجرد")}<select name="countMode" className={field}>{["periodic","surprise","spot","full"].map((m)=><option key={m} value={m}>{label(m)}</option>)}</select></label>}
         {kind === "consumption" ? <>
-          <label>{tr("Delivered guest service", "خدمة النزيل المسلمة")}<select className={field} name="guestTicket" required defaultValue=""><option value="">{tr("Select unlinked source", "اختر طلبًا غير مربوط")}</option>{options(catalog.guestSources.filter(r => r["status"] === "unlinked"))}</select></label>
+          <label>{tr("Delivered guest service", "خدمة النزيل المسلمة")}<select className={field} name="guestTicket" required value={guestTicket} onChange={(e) => {setGuestTicket(e.target.value); setItem("");}}><option value="">{tr("Select unlinked source", "اختر طلبًا غير مربوط")}</option>{options(catalog.guestSources.filter(r => r["status"] === "unlinked"))}</select></label>
           <label>{tr("Verified base units per service unit", "وحدات المخزون الفعلية لكل وحدة خدمة")}<input className={field} name="quantityPerUnit" inputMode="decimal" required pattern="(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?" /></label>
           <p className="text-xs text-muted-foreground sm:col-span-2">{tr("Link only a finished item or consumable that has not already been deducted. The server multiplies delivered quantity by this factor. A separate manager must approve it.", "اربط فقط صنفًا نهائيًا أو مستلزمًا لم يُخصم من المخزون سابقًا. يحسب الخادم الكمية من الطلب المسلّم والمعامل المحدد؛ ويجب اعتمادها من مسؤول آخر.")}</p>
         </> :         <label>{kind === "count" ? tr("Counted base units", "الكمية المجردة بالوحدة الأساسية") : tr("Base-unit quantity", "الكمية بالوحدة الأساسية")}<input className={field} name="quantity" inputMode="decimal" required pattern="(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?" /></label>}
+        {kind === "expiry_writeoff" && <p className="sm:col-span-2 text-sm text-muted-foreground">{tr("Select an expired lot and actual discarded quantity. Stock is reduced only after independent approval and posting; no supplier return is created.", "اختر التشغيلة المنتهية والكمية التي سيتم إعدامها فعليًا. يُخصم المخزون فقط بعد الاعتماد المستقل والترحيل، دون إنشاء مرتجع مورد.")}</p>}
+        {cafeSource && <p className="sm:col-span-2 text-sm text-muted-foreground">{tr("Only non-returnable café consumables may be linked to this source. Classify them in stock master first.", "يمكن ربط هذا الطلب بمستهلكات الكوفي غير القابلة للإرجاع فقط؛ صنّفها في البيانات الأساسية للمخزون أولًا.")}</p>}
         <label className="sm:col-span-2">{tr("Reason", "السبب")}<input className={field} name="reason" maxLength={500} required /></label>
       </div>
       <button className={primary + " justify-self-start"} disabled={busy || !!pending || !catalogReady || loadingMore}>{tr("Submit for approval", "إرسال للاعتماد")}</button>
@@ -210,7 +218,7 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
       <div className="overflow-x-auto">
         <table className="w-full text-start text-sm">
           <thead><tr>{columns[tab].map((c) => <th className="border-b p-2 text-start" key={c}>{label(c)}</th>)}{(tab === "requests" || tab === "events") && <th className="border-b p-2">{tr("Actions", "الإجراءات")}</th>}</tr></thead>
-          <tbody>{rows.map((row) => <tr key={String(row["id"])}>{columns[tab].map((c) => <td key={c} className="border-b p-2">{row[c] == null ? "—" : label(String(row[c]))}</td>)}
+          <tbody>{rows.map((row) => <tr key={String(row["id"])}>{columns[tab].map((c) => <td key={c} className="border-b p-2">{row[c] == null ? "—" : typeof row[c] === "boolean" ? (row[c] === true ? tr("Yes","نعم") : tr("No","لا")) : label(String(row[c]))}</td>)}
             {tab === "requests" && <td className="border-b p-2"><div className="flex flex-wrap gap-1">{actions(row).map((op) => <button className={button} key={op} disabled={busy || !!pending || !reviewReason.trim()} onClick={() => void save({...scope, action:"transition", itemId:String(row["id"]), requestId:crypto.randomUUID(), operation:op, reason:reviewReason.trim(), ...(op==="receive"&&receivedQuantity.trim()?{receivedQuantity:receivedQuantity.trim()}:{})})}>{label(op)}</button>)}</div></td>}
             {tab==="events" && <td className="border-b p-2">{row["canReverse"]===true && <button className={button} disabled={busy||!!pending||!reviewReason.trim()} onClick={()=>void save({...scope,action:"requestReversal",requestId:crypto.randomUUID(),eventId:String(row["eventId"]),reason:reviewReason.trim()})}>{tr("Request reversal","طلب حركة عكسية")}</button>}</td>}
           </tr>)}</tbody>
