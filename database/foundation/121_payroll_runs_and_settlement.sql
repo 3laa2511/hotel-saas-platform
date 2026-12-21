@@ -169,6 +169,7 @@ declare
  ref text;
  run_row hotel_private.payroll_runs%rowtype;
  line_row hotel_private.payroll_lines%rowtype;
+ source_account hotel_private.finance_accounts%rowtype;
  employee_name text;
  nlines bigint;
  gross bigint;
@@ -474,6 +475,6 @@ end $$;
 revoke all on function hotel_private.payroll_manager(uuid,uuid),hotel_private.guard_payroll_line_draft(),
  hotel_private.payroll_control(uuid,uuid,jsonb),public.hotel_payroll_control(uuid,uuid,jsonb)
 from public,anon,authenticated,service_role;
-grant execute on function public.hotel_payroll_control(uuid,uuid,jsonb) to authenticated;
+grant execute on function hotel_private.payroll_control(uuid,uuid,jsonb),public.hotel_payroll_control(uuid,uuid,jsonb) to authenticated;
 
 commit;
