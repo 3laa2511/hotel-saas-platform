@@ -174,7 +174,7 @@ begin
  end if;
  return new;
 end $;
-create trigger finance_account_balance_guard before insert on hotel_private.finance_account_movements
+create trigger finance_account_balance_guard; before insert on hotel_private.finance_account_movements
 for each row execute function hotel_private.guard_finance_account_balance();
 
 create function hotel_private.post_operational_settlement_to_finance()
