@@ -312,6 +312,8 @@ const operationalFinanceCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("createAccount"),...financeRequestId,code:z.string().regex(/^[A-Z0-9_-]{1,32}$/),name:z.string().trim().min(1).max(120),accountType:z.enum(["cash_drawer","cash_safe","petty_cash","bank","card_clearing","wallet_clearing"]),openingMinor:financeAmount,custodianId:uuid.optional()}),
  z.strictObject({op:z.literal("setRoute"),...financeRequestId,method:z.enum(["cash","bankTransfer","externalCard"]),accountId:uuid,actorId:uuid.optional()}),
  z.strictObject({op:z.literal("transfer"),...financeRequestId,fromAccountId:uuid,toAccountId:uuid,amountMinor:financeAmount.min(1),feeMinor:financeAmount.optional(),reference:financeReference}),
+ z.strictObject({op:z.literal("fundExpense"),...financeRequestId,accountId:uuid,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),reference:financeReference}),
+ z.strictObject({op:z.literal("voidFundExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({op:z.literal("openShift"),...financeRequestId,amountMinor:financeAmount}),
  z.strictObject({op:z.literal("closeShift"),...financeRequestId,shiftId:uuid,amountMinor:financeAmount,reason:z.string().max(500)}),
  z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
@@ -382,7 +384,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
     if(data.action==="operationalFinance") {
-      const controlOps=["accountsRead","createAccount","setRoute","transfer"];
+      const controlOps=["accountsRead","createAccount","setRoute","transfer","fundExpense","voidFundExpense"];
       const rpc=controlOps.includes(data.command.op)?"hotel_finance_control":data.command.op==="report"?"hotel_operational_finance_report":"hotel_operational_finance";
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
     }
