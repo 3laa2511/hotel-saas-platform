@@ -1,6 +1,7 @@
 -- Live account registry, append-only movements and internal transfer invariants.
 begin;
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000981');
+update auth.users set email_confirmed_at=clock_timestamp() where id='00000000-0000-0000-0000-000000000981';
 insert into auth.sessions(id,user_id) values ('30000000-0000-0000-0000-000000000981','00000000-0000-0000-0000-000000000981');
 insert into public.hotel_companies(id,slug,name)
 values ('10000000-0000-0000-0000-000000000981','finance-ledger-test','Finance Ledger Test');
