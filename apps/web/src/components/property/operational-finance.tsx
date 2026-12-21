@@ -10,17 +10,27 @@ const response=z.object({manager:z.boolean(),currency:s,day:s,actor:s,totals,una
  entries:z.array(z.object({id:s,kind:s,method:s,amount_minor:n,reference:s,recorded_at:s,cashier_shift_id:ns,employee:s,guest_name:ns}))
 });
 type Data=z.infer<typeof response>;
+const reportResponse=z.object({
+ propertyId:s,currency:s,timeZone:s,fromDate:s,toDate:s,generatedAt:s,
+ totals:z.object({receiptsMinor:n,refundsMinor:n,expensesMinor:n,netMovementMinor:n,transactionCount:n}),
+ daily:z.array(z.object({date:s,receiptsMinor:n,refundsMinor:n,expensesMinor:n,netMovementMinor:n,transactionCount:n})),
+ paymentMethods:z.array(z.object({method:s,receiptsMinor:n,refundsMinor:n,expensesMinor:n})),
+ expenseCategories:z.array(z.object({category:s,amountMinor:n,transactionCount:n}))
+});
+type Report=z.infer<typeof reportResponse>;
 type Command=Record<string,string|number|boolean>;
 const categories=[["cafe_supplier","مشتريات وفواتير الكوفي","Café supplier bills"],["electricity","كهرباء","Electricity"],["water","مياه","Water"],["operating_service","خدمات تشغيلية وإيواء","Operating services"],["salary","رواتب الموظفين","Salaries"],["worker_wages","أجور العمال","Worker wages"],["room_supplies","مستلزمات الغرف (سليبر، كراتين، مفارش)","Room supplies"],["maintenance","صيانة","Maintenance"],["other","مصروفات أخرى","Other"]];
 const input="rounded-md border bg-background p-2 text-sm min-w-0",btn="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50",panel="rounded-lg border p-3 space-y-3";
 export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;propertyId:string};token:string;ar:boolean}){
  const [data,setData]=useState<Data|null>(null),[day,setDay]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[pending,setPending]=useState<Command|null>(null),[guest,setGuest]=useState("");
+ const [reportFrom,setReportFrom]=useState(""),[reportTo,setReportTo]=useState(""),[report,setReport]=useState<Report|null>(null);
  const t=(a:string,b:string)=>ar?a:b;
  const money=(v:number)=>formatMinorUnits(v,data?.currency??"SAR",ar?"ar":"en");
  const get=(f:FormData,k:string)=>String(f.get(k)??"").trim();
  const amount=(f:FormData,k="amount")=>{const v=parseMoneyToMinorUnits(get(f,k),data?.currency??"");if(v===null||v<0||v>28000000000)throw Error("invalid");return v;};
  async function call(command:Command){const r=await fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,action:"operationalFinance",command}),cache:"no-store"});if(!r.ok)throw Error(r.status===403?"denied":"failed");return r.json() as Promise<unknown>;}
  async function read(d=day){const next=response.parse(await call({op:"read",...(d?{day:d}:{})}));setData(next);setDay(next.day);}
+ async function loadReport(){if(busy||!data?.manager)return;const from=reportFrom||data.day,to=reportTo||data.day;if(from>to){setNotice(t("تاريخ النهاية يجب ألا يسبق البداية.","End date must not be before start date."));return;}setBusy(true);setNotice("");try{setReport(reportResponse.parse(await call({op:"report",fromDate:from,toDate:to})));}catch{setReport(null);setNotice(t("تعذر تحميل التقرير المالي من السجل الفعلي أو لا توجد صلاحية.","Unable to load live financial report or access denied."));}finally{setBusy(false);}}
  async function load(){if(busy||pending)return;setBusy(true);setNotice("");try{await read();}catch{setNotice(t("تعذر تحميل السجل أو لا توجد صلاحية مالية.","Unable to load finance or access denied."));}finally{setBusy(false);}}
  function prepare(e:FormEvent<HTMLFormElement>,build:(f:FormData)=>Command){e.preventDefault();if(busy||pending)return;try{setPending({...build(new FormData(e.currentTarget)),requestId:crypto.randomUUID()});setNotice("");}catch{setNotice(t("راجع القيم المدخلة.","Check the entered values."));}}
  async function save(){if(!pending||busy)return;setBusy(true);try{z.object({ok:z.literal(true)}).parse(await call(pending));setPending(null);setNotice(t("تم تسجيل العملية.","Recorded."));try{await read();}catch{setData(null);}}catch{setNotice(t("لم يتأكد التسجيل. أعد المحاولة بنفس الطلب أو راجع السجل قبل إنشاء عملية جديدة.","Recording not confirmed. Retry the same request or reconcile before a new entry."));}finally{setBusy(false);}}
@@ -37,6 +47,27 @@ export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;pro
  {notice&&<p role="status" className="text-sm">{notice}</p>}
  {pending&&<div className="rounded-lg border p-3 space-y-2"><p>{t("راجع البيانات وأكد التسجيل. التحصيل والاسترداد والمصروف تسجيل لحركة مالية تمت بالفعل.","Confirm the details. Receipts, refunds and expenses record completed external transactions.")}</p><p className="text-sm font-medium">{ops[String(pending["op"])]} {pending["reservationId"]?selected?.guest_name:""} {String(pending["title"]??pending["payee"]??"")} {pending["category"]?cat(String(pending["category"])):""}</p><p className="text-sm">{String(pending["method"]??"")} {String(pending["reference"]??"")} {String(pending["description"]??"")}</p><p className="text-sm">{typeof pending["amountMinor"]==="number"?money(pending["amountMinor"]):typeof pending["unitMinor"]==="number"?money(pending["unitMinor"]*Number(pending["quantity"])):String(pending["reason"]??pending["op"])}</p><button className={btn} disabled={busy} onClick={()=>void save()}>{t("تأكيد التسجيل / إعادة المحاولة","Confirm / retry same request")}</button><button className={btn} disabled={busy} onClick={()=>{setPending(null);setData(null);setNotice(t("أعد تحميل السجل قبل تسجيل عملية أخرى.","Reload before recording another entry."));}}>{t("إغلاق ومراجعة السجل","Close and reconcile")}</button></div>}
  {data&&<>
+ {data.manager&&<div className={panel}>
+  <h4 className="font-semibold">{t("التقارير المالية الفعلية","Live financial reports")}</h4>
+  <p className="text-xs text-muted-foreground">{t("تُحسب من حركات التحصيل والاسترداد والمصروفات المسجلة في قاعدة البيانات، حسب التوقيت المحلي للفندق. الحد الأقصى للفترة 367 يومًا.","Calculated from persisted receipts, refunds and paid expenses using the hotel's local timezone. Maximum range: 367 calendar days.")}</p>
+  <div className="flex flex-wrap items-end gap-2">
+   <label className="grid gap-1 text-sm">{t("من","From")}<input className={input} type="date" value={reportFrom||data.day} onChange={e=>setReportFrom(e.target.value)}/></label>
+   <label className="grid gap-1 text-sm">{t("إلى","To")}<input className={input} type="date" value={reportTo||data.day} min={reportFrom||data.day} onChange={e=>setReportTo(e.target.value)}/></label>
+   <button type="button" className={btn} disabled={busy||!!pending} onClick={()=>void loadReport()}>{t("إنشاء التقرير","Generate report")}</button>
+  </div>
+  {report&&<div className="space-y-3 border-t pt-3">
+   <p className="text-xs text-muted-foreground">{report.fromDate} — {report.toDate} · {report.timeZone} · {t("وقت الإنشاء","Generated")}: {new Date(report.generatedAt).toLocaleString()}</p>
+   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    {[[t("التحصيلات","Receipts"),report.totals.receiptsMinor],[t("الاستردادات","Refunds"),report.totals.refundsMinor],[t("المصروفات المدفوعة","Paid expenses"),report.totals.expensesMinor],[t("صافي حركة الأموال","Net movement"),report.totals.netMovementMinor]].map(([k,v])=><div className={panel} key={String(k)}><p className="text-xs text-muted-foreground">{k}</p><strong className="tabular-nums">{money(Number(v))}</strong></div>)}
+   </div>
+   <p className="text-xs text-muted-foreground">{t("عدد الحركات","Transactions")}: {report.totals.transactionCount}</p>
+   <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr className="border-b text-start"><th className="p-2 text-start">{t("التاريخ","Date")}</th><th className="p-2 text-end">{t("تحصيل","Receipts")}</th><th className="p-2 text-end">{t("استرداد","Refunds")}</th><th className="p-2 text-end">{t("مصروفات","Expenses")}</th><th className="p-2 text-end">{t("الصافي","Net")}</th></tr></thead><tbody>{report.daily.map(row=><tr className="border-b" key={row.date}><td className="p-2">{row.date}</td><td className="p-2 text-end tabular-nums">{money(row.receiptsMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.refundsMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.expensesMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.netMovementMinor)}</td></tr>)}</tbody></table></div>
+   <div className="grid gap-3 lg:grid-cols-2">
+    <div><h5 className="mb-2 text-sm font-medium">{t("حسب وسيلة الدفع","By payment method")}</h5>{report.paymentMethods.map(row=><p key={row.method} className="flex justify-between gap-2 border-b py-1 text-sm"><span>{row.method}</span><span className="tabular-nums">{money(row.receiptsMinor)} / {money(row.refundsMinor)} / {money(row.expensesMinor)}</span></p>)}</div>
+    <div><h5 className="mb-2 text-sm font-medium">{t("حسب فئة المصروف","By expense category")}</h5>{report.expenseCategories.map(row=><p key={row.category} className="flex justify-between gap-2 border-b py-1 text-sm"><span>{cat(row.category)}</span><span className="tabular-nums">{money(row.amountMinor)}</span></p>)}</div>
+   </div>
+  </div>}
+ </div>}
  <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">{[[t("تحصيل الغرف والخدمات","Room & extras receipts"),data.totals.room],[t("تحصيل الكوفي","Café receipts"),data.totals.cafe],[t("المبالغ المستردة","Refunds"),data.totals.refunds],[t("المصروفات المدفوعة","Paid expenses"),data.totals.expenses],[t("صافي حركة الأموال","Net money movement"),data.totals.room+data.totals.cafe-data.totals.refunds-data.totals.expenses]].map(([k,v])=><div className={panel} key={k}><p className="text-sm">{k}</p><strong>{money(Number(v))}</strong></div>)}</div>
  <p className="text-sm">{t("صافي النقد","Net cash")}: {money(data.totals.cash)} · {t("الشبكة","Card")}: {money(data.totals.card)} · {t("التحويل","Transfer")}: {money(data.totals.bank)}</p>
  {data.unassigned!==0&&<p className="text-sm">{t("حركات قديمة غير مرتبطة بشيفت","Historical movements without shift")}: {money(data.unassigned)}</p>}
