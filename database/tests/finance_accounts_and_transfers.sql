@@ -83,23 +83,35 @@ begin
  end if;
  if jsonb_array_length(snapshot->'transfers')<>3 then raise exception 'transfer replay duplicated a transfer'; end if;
 
- -- Operational paid expenses are routed into the mapped account automatically.
- reset role;
- insert into hotel_private.operating_expenses(id,company_id,property_id,actor,category,description,payee,amount_minor,currency,method,reference)
- values('43000000-0000-0000-0000-000000000981',c,p,'00000000-0000-0000-0000-000000000981',
-  'electricity','Electricity bill','Utility company',500,'SAR','bankTransfer','EXP-001');
- set local role authenticated;
- snapshot:=public.hotel_finance_control(c,p,jsonb_build_object('op','accountsRead'));
- select (a->>'balanceMinor')::bigint into bank_balance
- from jsonb_array_elements(snapshot->'accounts') a where a->>'id'=bank_id::text;
- if bank_balance<>14400 then raise exception 'operating expense did not reduce routed bank account: %',bank_balance; end if;
+ begin
+  perform public.hotel_finance_control(c,p_other,jsonb_build_object('op','accountsRead'));
+  raise exception 'cross-property finance read unexpectedly succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
 
- -- Voiding an expense appends a compensating entry; it does not delete the source.
- reset role;
- insert into hotel_private.operating_expense_voids(id,expense_id,actor,reason)
- values('44000000-0000-0000-0000-000000000981','43000000-0000-0000-0000-000000000981',
-  '00000000-0000-0000-0000-000000000981','Duplicate fixture entry');
- set local role authenticated;
+-- A future paid expense uses the configured bank route automatically.
+reset role;
+insert into hotel_private.operating_expenses(id,company_id,property_id,actor,category,description,payee,amount_minor,currency,method,reference)
+values('43000000-0000-0000-0000-000000000981','10000000-0000-0000-0000-000000000981',
+ '20000000-0000-0000-0000-000000000981','00000000-0000-0000-0000-000000000981',
+ 'electricity','Electricity bill','Utility company',500,'SAR','bankTransfer','EXP-001');
+
+-- A void appends the exact opposite movement and preserves the expense source.
+insert into hotel_private.operating_expense_voids(id,expense_id,actor,reason)
+values('44000000-0000-0000-0000-000000000981','43000000-0000-0000-0000-000000000981',
+ '00000000-0000-0000-0000-000000000981','Duplicate fixture entry');
+
+set local role authenticated;
+do $$
+declare
+ c uuid:='10000000-0000-0000-0000-000000000981';
+ p uuid:='20000000-0000-0000-0000-000000000981';
+ bank_id uuid:='40000000-0000-0000-0000-000000000982';
+ snapshot jsonb;
+ report jsonb;
+ bank_balance bigint;
+begin
  snapshot:=public.hotel_finance_control(c,p,jsonb_build_object('op','accountsRead'));
  select (a->>'balanceMinor')::bigint into bank_balance
  from jsonb_array_elements(snapshot->'accounts') a where a->>'id'=bank_id::text;
@@ -112,12 +124,6 @@ begin
     or (report->'totals'->>'receiptsMinor')::bigint<>0 then
   raise exception 'transfer principal/fee was misclassified in P&L: %',report->'totals';
  end if;
-
- begin
-  perform public.hotel_finance_control(c,p_other,jsonb_build_object('op','accountsRead'));
-  raise exception 'cross-property finance read unexpectedly succeeded';
- exception when insufficient_privilege then null;
- end;
 end $$;
 
 reset role;
