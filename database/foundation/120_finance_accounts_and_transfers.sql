@@ -242,7 +242,7 @@ begin
  select pr.currency into strict cur from public.hotel_properties pr
  where pr.company_id=c and pr.id=p and pr.active;
 
- if op='read' then
+ if op in ('read','accountsRead') then
    return jsonb_build_object(
      'currency',cur,
      'accounts',coalesce((select jsonb_agg(jsonb_build_object(
