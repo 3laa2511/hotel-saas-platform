@@ -134,8 +134,12 @@ begin
  result:=public.hotel_operational_finance_report(c,p,jsonb_build_object(
   'op','report','fromDate',(now() at time zone 'Asia/Riyadh')::date::text,
   'toDate',(now() at time zone 'Asia/Riyadh')::date::text));
- if (result->'totals'->>'expensesMinor')::bigint<>12000 then
-  raise exception 'payroll cost must be recognized once at accrual, not at payment: %',result->'totals';
+ if (result->'totals'->>'expensesMinor')::bigint<>12000
+  or (result->'totals'->>'paidExpensesMinor')::bigint<>0
+  or (result->'totals'->>'payrollAccruedMinor')::bigint<>12000
+  or (result->'totals'->>'payrollPaymentsMinor')::bigint<>11000
+  or (result->'totals'->>'netMovementMinor')::bigint<>-11000 then
+  raise exception 'recognized payroll cost and cash settlement must remain separate: %',result->'totals';
  end if;
  if not exists(select 1 from jsonb_array_elements(result->'expenseCategories') x
   where x->>'category'='salary' and (x->>'amountMinor')::bigint=12000) then
