@@ -1,3 +1,4 @@
+import { StockMovementWorkspace } from "./stock-movement-page";
 import { LiveOperations } from "./live-operations";
 import { RoomDesk } from "./room-desk";
 import { PlatformDirectory } from "./platform-directory";
@@ -453,7 +454,11 @@ export function WorkPortal() {
                 />
               )}
               {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
-              {stock && (active.can_intake || active.can_master) && <StockMaster key={active.company_id+active.property_id+String(active.can_master)} hotel={active} token={token}/>}
+              {stock && (active.can_intake || active.can_master) && <div className="space-y-4">
+                <StockMaster key={active.company_id+active.property_id+String(active.can_master)} hotel={active} token={token}/>
+                <StockMovementWorkspace key={active.company_id+":"+active.property_id}
+                  scope={{companyId:active.company_id,propertyId:active.property_id}} token={token} ar={locale==="ar"}/>
+              </div>}
               {catalog && (active.can_intake || active.can_master) && (
                 <SupplierMaster
                   key={active.property_id + String(active.can_master)}

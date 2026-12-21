@@ -1,3 +1,4 @@
+import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
 import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
 import {deskCommand,deskCatalog,deskOffers,deskReceipt,dateQuote,stayPolicy} from "@/lib/room-desk";
 import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
@@ -2122,5 +2123,34 @@ export async function handleRequisitionFunding(request:Request,config:Config=con
   }catch(e){
     if(e instanceof BoundaryError)return jsonResponse({error:e.status===409?"funding_conflict":e.code},e.status);
     return jsonResponse({error:"identity_unavailable"},503);
+  }
+}
+
+export async function handleStockMovement(
+  request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch,
+  enabled = process.env["HOTEL_PI07_ENABLED"] !== "false",
+): Promise<Response> {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    if (!enabled) return jsonResponse({ error: "inventory_unavailable" }, 503);
+    const token = readBearer(request);
+    const parsed = movementCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400, "invalid_request");
+    const d = parsed.data;
+    if (!userSchema.safeParse(await providerRequest(config, token, "/auth/v1/user", fetcher)).success)
+      throw new BoundaryError(401, "authentication_required");
+    const live = await providerRequest(config, token, "/rest/v1/rpc/hotel_branch_session", fetcher, branchCheck(d));
+    if (live === false) throw new BoundaryError(401, "authentication_required");
+    if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    const { companyId, propertyId, ...body } = d;
+    const args = { c: companyId, p: propertyId };
+    const raw = d.action === "read"
+      ? await providerRequest(config, token, "/rest/v1/rpc/hotel_pi07_read", fetcher, { ...args, kind: d.kind, term: d.term, page: d.page }, true)
+      : await providerRequest(config, token, "/rest/v1/rpc/hotel_pi07_command", fetcher, { ...args, body }, true);
+    return jsonResponse(validateMovementResponse(raw, d));
+  } catch (error) {
+    if (error instanceof BoundaryError)
+      return jsonResponse({ error: error.status === 409 ? "movement_conflict" : error.code }, error.status);
+    return jsonResponse({ error: "inventory_unavailable" }, 503);
   }
 }
