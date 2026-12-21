@@ -48,6 +48,7 @@ const folio = z.object({
     })
     .nullable(),
   services: z.array(z.object({ currency: str, charged: num, collected: num, due: num })),
+  extras: z.array(z.object({id:str,title:str,quantity:num,amountMinor:num,currency:str,credited:z.boolean()})).default([]),
   outstandingItems: num,
   pendingOrders: num,
   consumptionSources: num,
@@ -396,7 +397,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                     {stay.folio.room && (
                       <div className="grid gap-2 sm:grid-cols-3">
                         <div>
-                          <p className="text-sm">{t("إجمالي الغرفة", "Room total")}</p>
+                          <p className="text-sm">{t("الغرفة والخدمات الإضافية", "Room and extras total")}</p>
                           <strong>
                             {money(stay.folio.room.totalMinor, stay.folio.room.currency)}
                           </strong>
@@ -417,6 +418,11 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                         </div>
                       </div>
                     )}
+                    {stay.folio.room && <div className="grid gap-1 border-t pt-2 text-sm">
+                      <p>{t("إجمالي صافي المدفوع شامل الكوفي","Total net paid including café")}: <strong>{money(stay.folio.room.recordedNetMinor+stay.folio.services.filter(v=>v.currency===stay.folio?.room?.currency).reduce((sum,v)=>sum+v.collected,0),stay.folio.room.currency)}</strong></p>
+                      <p>{t("رصيد قابل للاسترداد بعد المراجعة","Credit available for review")}: {stay.folio.room.creditMinor===null?t("مراجعة مالية","Review required"):money(stay.folio.room.creditMinor,stay.folio.room.currency)}</p>
+                      {stay.folio.extras.map(e=><p key={e.id}>{e.title} × {e.quantity} — {money(e.amountMinor,e.currency)} {e.credited?t("(ملغاة)","(credited)"):""}</p>)}
+                    </div>}
                     {stay.folio.services.map((v) => (
                       <div key={v.currency} className="border-t pt-2 grid gap-2 sm:grid-cols-3">
                         <div>

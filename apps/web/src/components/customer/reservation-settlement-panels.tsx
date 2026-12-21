@@ -2,7 +2,7 @@ import {useState,type FormEvent} from "react";
 import {z} from "zod";
 type Scope={companyId:string;propertyId:string};
 const minor=z.number().int().nonnegative().safe();
-const summarySchema=z.object({currency:z.string().regex(/^[A-Z]{3}$/),totalMinor:minor,recordedReceiptsMinor:minor,recordedRefundsMinor:minor,recordedNetMinor:minor,dueMinor:minor.nullable(),creditMinor:minor.nullable(),reviewRequired:z.boolean()});
+const summarySchema=z.object({currency:z.string().regex(/^[A-Z]{3}$/),totalMinor:minor,roomBaseMinor:minor.optional(),extrasMinor:minor.optional(),recordedReceiptsMinor:minor,recordedRefundsMinor:minor,recordedNetMinor:minor,dueMinor:minor.nullable(),creditMinor:minor.nullable(),reviewRequired:z.boolean()});
 type Summary=z.infer<typeof summarySchema>;
 const row=z.object({reservation_id:z.string().uuid(),arrival:z.string(),departure:z.string(),status:z.string(),summary:summarySchema});
 type Row=z.infer<typeof row>;
@@ -26,7 +26,8 @@ async function call(scope:Scope,token:string,action:Record<string,string|number>
 }
 function Amounts({summary:s,ar}:{summary:Summary;ar:boolean}){
  return <div className="grid gap-1 text-sm">
-  <p>{ar?"إجمالي الحجز":"Booking total"}: {money(s.totalMinor,s.currency,ar)}</p>
+  <p>{ar?"إجمالي الحجز والخدمات الإضافية":"Booking total including extras"}: {money(s.totalMinor,s.currency,ar)}</p>
+  {s.extrasMinor!==undefined&&s.extrasMinor>0&&<p>{ar?"الخدمات الإضافية":"Extras"}: {money(s.extrasMinor,s.currency,ar)}</p>}
   <p>{ar?"المدفوعات المسجلة":"Recorded receipts"}: {money(s.recordedReceiptsMinor,s.currency,ar)}</p>
   <p>{ar?"الاستردادات المسجلة":"Recorded refunds"}: {money(s.recordedRefundsMinor,s.currency,ar)}</p>
   <p>{ar?"صافي المدفوع":"Recorded net"}: {money(s.recordedNetMinor,s.currency,ar)}</p>
@@ -94,9 +95,9 @@ export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{rece
  </section>;
 }
 
-const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string(),is_correction:z.boolean().optional()})).max(200)});
+const statementSchema=z.object({documentType:z.literal("reservation_statement"),summary:summarySchema,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:z.string().uuid(),source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit","extra_charge","extra_credit"]),amount_minor:minor,currency:z.string().length(3),occurred_at:z.string(),debit_account:z.string(),credit_account:z.string(),is_correction:z.boolean().optional()})).max(200)});
 type Statement=z.infer<typeof statementSchema>;
-const postingLabels={cancellation_credit:["عكس قيمة الحجز الملغى","Cancelled booking credit"],initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
+const postingLabels={extra_charge:["خدمة إضافية","Extra service"],extra_credit:["إلغاء رسوم خدمة","Service credit"],cancellation_credit:["عكس قيمة الحجز الملغى","Cancelled booking credit"],initial_charge:["رسوم الحجز الأصلية","Original booking charge"],date_adjustment:["تعديل قيمة الحجز","Booking price adjustment"],receipt:["تحصيل مسجل","Recorded receipt"],refund:["استرداد مسجل","Recorded refund"]} as const;
 function StatementView({scope,token,reservationId,ar,staff=false}:{scope:Scope;token:string;reservationId:string;ar:boolean;staff?:boolean}){
  const [statement,setStatement]=useState<Statement|null>(null);
  const [busy,setBusy]=useState(false);

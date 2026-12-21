@@ -301,7 +301,23 @@ async function registerGuest(d:z.infer<typeof guestSignup>,config:Config,fetcher
   if(!result.success||result.data.email.toLowerCase()!==email)throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({confirmationRequired:true},202);
 }
+const financeAmount=z.number().int().min(0).max(28000000000);
+const financeRequestId={requestId:uuid};
+const financeMethod=z.enum(["cash","bankTransfer","externalCard"]);
+const financeReference=z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/);
+const operationalFinanceCommand=z.discriminatedUnion("op",[
+ z.strictObject({op:z.literal("read"),day:z.iso.date().optional()}),
+ z.strictObject({op:z.literal("openShift"),...financeRequestId,amountMinor:financeAmount}),
+ z.strictObject({op:z.literal("closeShift"),...financeRequestId,shiftId:uuid,amountMinor:financeAmount,reason:z.string().max(500)}),
+ z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
+ z.strictObject({op:z.literal("voidExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("addExtra"),...financeRequestId,reservationId:uuid,title:z.string().trim().min(1).max(120),quantity:z.number().int().min(1).max(999),unitMinor:financeAmount.min(1)}),
+ z.strictObject({op:z.literal("creditExtra"),...financeRequestId,reservationId:uuid,extraId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("receipt"),...financeRequestId,reservationId:uuid,amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference}),
+ z.strictObject({op:z.literal("refund"),...financeRequestId,reservationId:uuid,amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
+]);
 const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("operationalFinance"),command:operationalFinanceCommand}),
   z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim","followup","close","cancel","deliver","fail"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),description:z.string().max(300).optional(),returnable:z.boolean().optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
   z.strictObject({...offerScope,action:z.literal("feed")}),
   z.strictObject({...offerScope,action:z.literal("webHistory")}),
@@ -360,6 +376,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="operationalFinance") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_operational_finance",fetcher,{...scope,d:data.command},true));
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
@@ -600,10 +617,10 @@ const settlementAction=z.discriminatedUnion("action",[
  z.strictObject({...offerScope,action:z.literal("summary"),reservationId:uuid}),
  z.strictObject({...offerScope,action:z.literal("record"),reservationId:uuid,requestId:uuid,kind:z.enum(["receipt","refund"]),amountMinor:moneyMinor.positive(),currency:z.string().regex(/^[A-Z]{3}$/),method:z.enum(["cash","bankTransfer","externalCard"]),reference:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/)}),
 ]);
-const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
+const settlementSummary=z.object({currency:z.string().length(3),totalMinor:moneyMinor,roomBaseMinor:moneyMinor.optional(),extrasMinor:moneyMinor.optional(),recordedReceiptsMinor:z.number().int().nonnegative().safe(),recordedRefundsMinor:z.number().int().nonnegative().safe(),recordedNetMinor:moneyMinor,dueMinor:moneyMinor.nullable(),creditMinor:moneyMinor.nullable(),reviewRequired:z.boolean()});
 const settlementWorklist=z.array(z.object({reservation_id:uuid,arrival:dateString,departure:dateString,status:z.enum(["hold","confirmed","cancelled","expired"]),summary:settlementSummary})).max(100);
 const subledgerAccount=z.enum(["booking_receivable","contracted_stay","receipt_clearing"]);
-const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount,is_correction:z.boolean().optional()})).max(200)});
+const financialStatement=z.object({documentType:z.literal("reservation_statement"),summary:settlementSummary,ledgerNetMinor:z.number().int().safe(),reconciled:z.boolean(),truncated:z.boolean(),postings:z.array(z.object({id:uuid,source_kind:z.enum(["initial_charge","date_adjustment","receipt","refund","cancellation_credit","extra_charge","extra_credit"]),amount_minor:moneyMinor,currency:z.string().length(3),occurred_at:z.string().datetime({offset:true}),debit_account:subledgerAccount,credit_account:subledgerAccount,is_correction:z.boolean().optional()})).max(200)});
 export async function handleReservationSettlementRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
  try{
   if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
