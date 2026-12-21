@@ -222,7 +222,7 @@ begin
       r.total_advance_recovery_minor as "advanceRecoveryMinor",
       r.total_employer_contributions_minor as "employerContributionsMinor",
       r.total_net_minor as "netMinor",r.total_cost_minor as "costMinor",
-      r.created_at as "createdAt",r.accrued_at as "accruedAt",
+      r.created_at as "createdAt",r.created_by as "createdBy",r.accrued_at as "accruedAt",
       coalesce((select sum(pay.amount_minor) from hotel_private.payroll_payments pay where pay.run_id=r.id),0) as "paidMinor",
       (select count(*) from hotel_private.payroll_lines x where x.run_id=r.id) as "employeeCount"
      from hotel_private.payroll_runs r
