@@ -303,13 +303,13 @@ declare
  req uuid;
  prior jsonb;
  cur text;
- account_id uuid;
+ selected_account_id uuid;
  account_code text;
  account_name text;
  account_type text;
  custodian uuid;
  opening bigint;
- method text;
+ payment_method text;
  route_actor uuid;
  source_id uuid;
  destination_id uuid;
@@ -428,24 +428,24 @@ begin
   end if;
 
  elsif op='setRoute' then
-  method:=d->>'method'; account_id:=(d->>'accountId')::uuid;
+  payment_method:=d->>'method'; selected_account_id:=(d->>'accountId')::uuid;
   route_actor:=nullif(d->>'actorId','')::uuid;
   select * into strict source_account from hotel_private.finance_accounts a
-  where a.company_id=c and a.property_id=p and a.id=account_id and a.currency=cur and a.active;
-  if method not in ('cash','bankTransfer','externalCard')
-   or (method='cash' and ((route_actor is null and source_account.account_type<>'cash_safe')
+  where a.company_id=c and a.property_id=p and a.id=selected_account_id and a.currency=cur and a.active;
+  if payment_method not in ('cash','bankTransfer','externalCard')
+   or (payment_method='cash' and ((route_actor is null and source_account.account_type<>'cash_safe')
      or (route_actor is not null and (source_account.account_type<>'cash_drawer' or source_account.custodian_id<>route_actor))))
-   or (method='bankTransfer' and (route_actor is not null or source_account.account_type<>'bank'))
-   or (method='externalCard' and (route_actor is not null or source_account.account_type<>'card_clearing')) then
+   or (payment_method='bankTransfer' and (route_actor is not null or source_account.account_type<>'bank'))
+   or (payment_method='externalCard' and (route_actor is not null or source_account.account_type<>'card_clearing')) then
    raise exception 'incompatible_account_route' using errcode='22023';
   end if;
   if exists(select 1 from hotel_private.finance_account_routes r where r.company_id=c and r.property_id=p
-   and r.currency=cur and r.method=method and r.actor_id is not distinct from route_actor
-   and r.account_id<>account_id) then
+   and r.currency=cur and r.method=payment_method and r.actor_id is not distinct from route_actor
+   and r.account_id<>selected_account_id) then
    raise exception 'route_already_configured' using errcode='22023';
   end if;
   insert into hotel_private.finance_account_routes(id,company_id,property_id,currency,method,actor_id,account_id,created_by)
-  values(req,c,p,cur,method,route_actor,account_id,actor) on conflict do nothing;
+  values(req,c,p,cur,payment_method,route_actor,selected_account_id,actor) on conflict do nothing;
 
  elsif op='transfer' then
   source_id:=(d->>'fromAccountId')::uuid;
