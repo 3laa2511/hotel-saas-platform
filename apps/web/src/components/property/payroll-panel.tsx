@@ -92,10 +92,11 @@ export function PayrollPanel({scope,token,ar}:{scope:{companyId:string;propertyI
  useEffect(()=>{void load();},[]);
  function addLine(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
-  const v:Record<string,number>={};
+  const v={base:0,allowances:0,overtime:0,incentives:0,deductions:0,advanceRecovery:0,employerContributions:0};
   try{
-   for(const [key,value] of Object.entries(amounts)){
-    const parsed=parseMoneyToMinorUnits(value,data?.currency??"");
+   const keys=Object.keys(amounts) as Array<keyof typeof amounts>;
+   for(const key of keys){
+    const parsed=parseMoneyToMinorUnits(amounts[key],data?.currency??"");
     if(parsed===null||parsed<0)throw new Error("amount");
     v[key]=parsed;
    }
