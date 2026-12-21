@@ -55,7 +55,7 @@ export function FrontDeskWorkflowPage() {
   const title = queue === "arrivals" ? (ar ? "قائمة الوصول" : "Arrival queue") : queue === "in_house" ? (ar ? "النزلاء المقيمون" : "In-house guests") : (ar ? "قائمة المغادرة" : "Departure queue");
 
   if (!canAccess("frontDesk")) return <div className="panel"><PermissionDenied /></div>;
-  if (!hasOperationalPreview(propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد بيانات استقبال تجريبية لهذا العقار" : "No front-desk sample data for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "سجل الوصول والإقامة والمغادرة مستقل لكل عقار. أضف بياناته عند إعداده بدل عرض سجلات فندق آخر." : "Arrival, in-house and departure records are property-specific. Configure this property's records instead of showing another hotel's data."}</p></div>;
+  if (!hasOperationalPreview(propertyId) && !(token && session?.scope.propertyId === propertyId)) return <div className="panel p-6"><h2 className="font-semibold">{ar ? "لا توجد بيانات استقبال تجريبية لهذا العقار" : "No front-desk sample data for this property"}</h2><p className="mt-2 text-sm text-muted-foreground">{ar ? "سجل الوصول والإقامة والمغادرة مستقل لكل عقار. أضف بياناته عند إعداده بدل عرض سجلات فندق آخر." : "Arrival, in-house and departure records are property-specific. Configure this property's records instead of showing another hotel's data."}</p></div>;
 
   const cards = [
     { key: "arrivals" as const, title: ar ? "الوصول المستحق" : "Arrivals due", count: getFrontDeskQueue(reservations, "arrivals", businessDate).length, icon: CalendarCheck },
