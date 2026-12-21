@@ -28,7 +28,7 @@ const accountsResponse=z.object({
 });
 type Accounts=z.infer<typeof accountsResponse>;
 type Command=Record<string,string|number|boolean>;
-const categories=[["cafe_supplier","مشتريات وفواتير الكوفي","Café supplier bills"],["electricity","كهرباء","Electricity"],["water","مياه","Water"],["operating_service","خدمات تشغيلية وإيواء","Operating services"],["salary","رواتب الموظفين","Salaries"],["worker_wages","أجور العمال","Worker wages"],["room_supplies","مستلزمات الغرف (سليبر، كراتين، مفارش)","Room supplies"],["maintenance","صيانة","Maintenance"],["other","مصروفات أخرى","Other"]];
+const categories=[["cafe_supplier","مشتريات وفواتير الكوفي","Café supplier bills"],["electricity","كهرباء","Electricity"],["water","مياه","Water"],["operating_service","خدمات تشغيلية وإيواء","Operating services"],["worker_wages","أجور العمال","Worker wages"],["room_supplies","مستلزمات الغرف (سليبر، كراتين، مفارش)","Room supplies"],["maintenance","صيانة","Maintenance"],["other","مصروفات أخرى","Other"]];
 const input="rounded-md border bg-background p-2 text-sm min-w-0",btn="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50",panel="rounded-lg border p-3 space-y-3";
 export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;propertyId:string};token:string;ar:boolean}){
  const [data,setData]=useState<Data|null>(null),[day,setDay]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[pending,setPending]=useState<Command|null>(null),[guest,setGuest]=useState("");
