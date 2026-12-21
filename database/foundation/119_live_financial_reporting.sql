@@ -9,7 +9,6 @@ security definer
 set search_path=''
 as $$
 declare
-  a uuid:=auth.uid();
   cur text;
   tz text;
   from_day date;
@@ -25,8 +24,8 @@ begin
 
   if jsonb_typeof(d)<>'object'
      or coalesce(d->>'op','')<>'report'
-     or coalesce(d->>'fromDate','') !~ '^\\d{4}-\\d{2}-\\d{2}$'
-     or coalesce(d->>'toDate','') !~ '^\\d{4}-\\d{2}-\\d{2}$' then
+     or coalesce(d->>'fromDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+     or coalesce(d->>'toDate','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
     raise exception 'invalid_report_range' using errcode='22023';
   end if;
 
