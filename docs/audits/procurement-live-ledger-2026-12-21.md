@@ -18,3 +18,15 @@ Vite production builds and TypeScript no-emit checks passed; added regression so
 
 ## Next
 PI-04 actual approved order issuance and immutable line/conversion snapshots, PI-06 authorized purchase receipts/returns posting through this ledger, PI-08 three-way matching and existing AP/GL handoff remain to integrate; supplier payment not enabled here. Complete signed scenarios and reconciliation before production release. No alternative stock balance, auto supplier payment or statutory journal was created.
+
+## Follow-up through 113
+
+The [physical balance migration](../../database/foundation/113_stock_physical_balance.sql) was applied to hotel staging. The master register and its deactivation guard now use the same physical balance as the movement page. On-site stock includes available, reserved, quarantined and damaged units. Transit remains separate. Reorder decisions still use available units only. No entries were posted. For recovery, restore the earlier private view definition from 111 in a new migration after reviewing any quarantined or damaged balances. Do not replay 111.
+
+The supplier intake server now checks the selected branch before invoking the existing scoped SQL function. Movement selectors can load further 50-row pages independently for items, locations, lots, departments and delivered services. Reloading discards prior selections and ignores stale page responses. Refresh a changing catalogue before acting, as concurrent inserts can shift offset pages.
+
+### Reconciling the recorded SQL
+
+From the repository root, run `python3 database/audits/staging_inventory.py`. It emits a read-only metadata query. Run that SELECT on the dedicated hotel staging database with authorized history access. No credentials or customer data are needed in the script. It accounts for the three old names, outer transaction wrappers and the 111 bundle. Review differences manually before making changes. Never apply a file just because its number is missing from the migration names.
+
+On 21 December the 103 history rows represented all 113 files, with no SHA-256 mismatches after normalization. All 203 distinct literal hotel function names identified in server TypeScript were present in the public function catalogue. This comparison covers recorded SQL and function names only. It cannot establish live body equivalence, parameter compatibility, operational results or production readiness. The web build completed. Operational testing remains with the user. The existing database CI workflow ends at 096 and is not evidence for later migrations.

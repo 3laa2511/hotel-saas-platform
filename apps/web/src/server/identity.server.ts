@@ -1828,9 +1828,9 @@ export async function handleSupplierIntake(
     const live = await providerRequest(
       config,
       token,
-      "/rest/v1/rpc/hotel_current_session_exists",
+      "/rest/v1/rpc/hotel_branch_session",
       fetcher,
-      {},
+      branchCheck(d),
     );
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");

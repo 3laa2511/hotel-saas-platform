@@ -130,6 +130,13 @@ export const en: Messages = {
     limit: "Lists show up to 500 item and unit combinations, 200 cost centers and 100 requests per queue.",
   },
   inventoryMaster: {
+    moreStockOptions: {
+      items: "Load more items",
+      locations: "Load more locations",
+      lots: "Load more lots",
+      departments: "Load more departments",
+      guestSources: "Load older guest orders",
+    },
     arabicName: "Arabic name",
     englishName: "English name",
     code: "Code",
@@ -209,7 +216,7 @@ export const en: Messages = {
     refresh: "Refresh",
     add: "Add",
     checkRequiredFields: "Check required fields.",
-    balancesAndAlertsRequireThe: "Balances and alerts require the verified movement ledger or a valid session.",
+    balancesAndAlertsRequireThe: "Could not load inventory balances or reorder alerts. Refresh and check your branch access.",
     operationUnavailableCheckScopeOr: "Operation unavailable. Check scope or values and retry.",
     select: "Select",
     save: "Save",

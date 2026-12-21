@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { usePreferences } from "@/providers/preferences-provider";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { readMovements, writeMovement } from "@/services/stock-movements";
 import { movementKinds, type MovementCommand, type MovementKind, type MovementOperation, type MovementRow } from "@/lib/stock-movements";
 
@@ -54,7 +55,10 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
   const [item, setItem] = useState("");
   const [source, setSource] = useState("");
   const [catalog, setCatalog] = useState<Record<CatalogKind, MovementRow[]>>({items: [], locations: [], lots: [], departments: [], guestSources: []});
-  const [catalogMore, setCatalogMore] = useState(false);
+  const { t: { inventoryMaster: messages } } = usePreferences();
+  const [nextPages, setNextPages] = useState<Partial<Record<CatalogKind, number>>>({});
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
   const [tab, setTab] = useState<ReportKind>("requests");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(0);
@@ -70,26 +74,69 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
   const { companyId, propertyId } = scope;
   useEffect(() => {
     let cancelled = false;
+    generation.current++;
+    setLoadingMore(false);
+    setCatalogReady(false);
+    setNextPages({});
+    setItem("");
+    setSource("");
+    setCatalog({items: [], locations: [], lots: [], departments: [], guestSources: []});
     Promise.all(catalogs.map((k) => readMovements(token, {companyId, propertyId, action:"read", kind:k, term:"", page:0}))).then((data) => {
       if (cancelled) return;
       setCatalog({items:data[0]?.items ?? [], locations:data[1]?.items ?? [], lots:data[2]?.items ?? [], departments:data[3]?.items ?? [], guestSources:data[4]?.items ?? []});
-      setCatalogMore(data.some((x) => x.more)); setCatalogReady(true);
+      const next: Partial<Record<CatalogKind, number>> = {};
+      catalogs.forEach((key, index) => { if (data[index]?.more) next[key] = 1; });
+      setNextPages(next);
+      setCatalogReady(true);
     }).catch(() => { if (!cancelled) { setCatalogReady(false); setNotice("unavailable"); } });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; generation.current++; };
   }, [companyId, propertyId, token, revision]);
   useEffect(() => {
     let cancelled = false;
+    setRows([]); setMore(false);
     readMovements(token, {companyId, propertyId, action:"read", kind:tab, term, page}).then((data) => {
       if (!cancelled) { setRows(data.items); setMore(data.more); }
     }).catch(() => { if (!cancelled) { setRows([]); setMore(false); setNotice("unavailable"); } });
     return () => { cancelled = true; };
   }, [companyId, propertyId, token, tab, term, page, revision]);
+  async function loadMore(key: CatalogKind) {
+    const next = nextPages[key];
+    if (!next || loadingMore || !catalogReady) return;
+    const current = generation.current;
+    setLoadingMore(true);
+    try {
+      const result = await readMovements(token, {companyId, propertyId, action:"read", kind:key, term:"", page:next});
+      if (current !== generation.current) return;
+      setCatalog(previous => {
+        // Lot codes are unique per item, not company-wide.
+        const unique = new Map<string, MovementRow>();
+        for (const row of [...previous[key], ...result.items]) {
+          unique.set(JSON.stringify([row["itemId"], row["id"]]), row);
+        }
+        return {...previous, [key]: Array.from(unique.values())};
+      });
+      setNextPages(previous => {
+        const updated = {...previous};
+        if (result.more && next < 10000) updated[key] = next + 1;
+        else delete updated[key];
+        return updated;
+      });
+    } catch {
+      if (current === generation.current) {
+        setCatalogReady(false);
+        setCatalog({items: [], locations: [], lots: [], departments: [], guestSources: []});
+        setNotice("unavailable");
+      }
+    } finally {
+      if (current === generation.current) setLoadingMore(false);
+    }
+  }
   async function save(command: Write) {
     if (busy) return;
     setBusy(true); setPending(command); setNotice("");
     try {
       await writeMovement(token, command);
-      setPending(null); setNotice("saved"); setRevision((n) => n + 1);
+      setReviewReason(""); setReceivedQuantity(""); setPending(null); setNotice("saved"); setRevision((n) => n + 1);
     } catch (error) {
       const status = error instanceof Error ? error.message : "";
       if (["400", "401", "403", "409"].includes(status)) { setPending(null); setNotice("denied"); }
@@ -98,7 +145,7 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || busy) return;
+    if (pending || busy || !catalogReady || loadingMore) return;
     const f = new FormData(e.currentTarget);
     const get = (k: string) => String(f.get(k) ?? "").trim();
     if (kind === "consumption") {
@@ -118,14 +165,23 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
       <h2 className="text-lg font-semibold">{tr("Stock movements", "حركة المخزون")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{tr("Record actual counts, issues, transfers and reservations in base units. Independent approval and posting are separate. Purchase receipts are not enabled here.", "سجل الجرد الفعلي والصرف والتحويل وحجز المخزون بالوحدة الأساسية. الاعتماد المستقل والترحيل مرحلتان منفصلتان. استلام المشتريات ليس متاحًا من هذه الشاشة.")}</p>
     </div>
-    {notice && <p role="status" className={panel + " text-sm"}>{notice === "saved" ? tr("Saved. Reports refreshed.", "تم الحفظ وتحديث التقارير.") :
+    {notice && <p role="status" className={panel + " text-sm"}>{notice === "saved" ? tr("Saved. Refreshing reports.", "تم الحفظ. جارٍ تحديث التقارير.") :
       notice === "unknown" ? tr("Outcome unknown. Retry the identical request key; do not create another transaction.", "النتيجة غير مؤكدة. أعد إرسال الطلب بنفس المفتاح، ولا تنشئ حركة أخرى.") :
       notice === "denied" ? tr("Request denied or conflicted. Refresh and review scope and balance.", "الطلب مرفوض أو متعارض. حدّث البيانات وراجع الصلاحيات والرصيد.") :
       tr("Live data unavailable. No demo balance is displayed.", "البيانات الحية غير متاحة. لا يتم عرض أرصدة تجريبية.")}</p>}
     {pending && <button className={primary} disabled={busy} onClick={() => void save(pending)}>{tr("Retry same request", "إعادة إرسال نفس الطلب")}</button>}
     <form onSubmit={submit} className={panel + " grid gap-3"}>
       <h2 className="font-semibold">{tr("Create stock request", "إنشاء طلب مخزون")}</h2>
-      {catalogMore && <p className="text-sm text-muted-foreground">{tr("Selectors currently show the first 50 results per catalogue. Full selector paging is pending.", "تعرض القوائم أول 50 نتيجة لكل سجل حاليًا. التصفح الكامل قيد التكامل.")}</p>}
+      {catalogReady && Object.keys(nextPages).length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-busy={loadingMore}>
+          {catalogs.map(key => nextPages[key] && (
+            <button key={key} type="button" className={button} disabled={busy || loadingMore}
+              onClick={() => void loadMore(key)}>
+              {messages.moreStockOptions[key]} · {catalog[key].length}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label>{tr("Type", "النوع")}<select className={field} value={kind} onChange={(e) => {setKind(e.target.value as MovementKind | "consumption"); setSource("");}}>{[...movementKinds, "consumption"].map((k) => <option key={k} value={k}>{label(k)}</option>)}</select></label>
         <label>{tr("Item", "الصنف")}<select className={field} required value={item} onChange={(e) => setItem(e.target.value)}><option value="">{tr("Select", "اختر")}</option>{options(catalog.items)}</select></label>
@@ -141,13 +197,13 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
         </> :         <label>{kind === "count" ? tr("Counted base units", "الكمية المجردة بالوحدة الأساسية") : tr("Base-unit quantity", "الكمية بالوحدة الأساسية")}<input className={field} name="quantity" inputMode="decimal" required pattern="(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?" /></label>}
         <label className="sm:col-span-2">{tr("Reason", "السبب")}<input className={field} name="reason" maxLength={500} required /></label>
       </div>
-      <button className={primary + " justify-self-start"} disabled={busy || !!pending || !catalogReady}>{tr("Submit for approval", "إرسال للاعتماد")}</button>
+      <button className={primary + " justify-self-start"} disabled={busy || !!pending || !catalogReady || loadingMore}>{tr("Submit for approval", "إرسال للاعتماد")}</button>
     </form>
     <section className={panel + " grid gap-3"}>
-      <div className="flex flex-wrap gap-2">{reports.map((r) => <button key={r} className={r === tab ? primary : button} onClick={() => {setRows([]); setTab(r); setPage(0);}}>{label(r)}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{reports.map((r) => <button key={r} className={r === tab ? primary : button} aria-pressed={r === tab} onClick={() => {setTab(r); setPage(0);}}>{label(r)}</button>)}</div>
       <div className="flex flex-wrap gap-2">
         <input className={field + " max-w-sm"} value={term} onChange={(e) => {setTerm(e.target.value); setPage(0); setRows([]);}} placeholder={tr("Search report", "بحث في التقرير")} maxLength={100} />
-        <button className={button} onClick={() => setRevision((n) => n+1)}>{tr("Refresh", "تحديث")}</button>
+        <button className={button} onClick={() => {setNotice(""); setRevision((n) => n+1);}}>{tr("Refresh", "تحديث")}</button>
       </div>
       {(tab === "requests" || tab === "events") && <label>{tr("Approval / operation reason", "سبب الاعتماد أو الإجراء")}<input className={field} value={reviewReason} onChange={(e) => setReviewReason(e.target.value)} maxLength={500} /></label>}
       {tab==="requests" && <label>{tr("Partial receipt quantity (blank = remaining)","كمية الاستلام الجزئي (فارغ = المتبقي)")}<input className={field} inputMode="decimal" value={receivedQuantity} onChange={(e)=>setReceivedQuantity(e.target.value)} /></label>}
@@ -161,7 +217,7 @@ export function StockMovementWorkspace({ token, scope, ar }: { token: string; sc
         </table>
         {!rows.length && <p className="p-4 text-sm text-muted-foreground">{tr("No records loaded.", "لا توجد سجلات محمّلة.")}</p>}
       </div>
-      <div className="flex gap-2"><button className={button} disabled={page===0} onClick={() => {setRows([]); setPage((p) => p-1);}}>{tr("Previous", "السابق")}</button><button className={button} disabled={!more} onClick={() => {setRows([]); setPage((p) => p+1);}}>{tr("Next", "التالي")}</button></div>
+      <div className="flex gap-2"><button className={button} disabled={page===0} onClick={() => {setRows([]); setPage((p) => p-1);}}>{tr("Previous", "السابق")}</button><button className={button} disabled={!more || page >= 10000} onClick={() => {setRows([]); setPage((p) => p+1);}}>{tr("Next", "التالي")}</button></div>
     </section>
   </>;
 }

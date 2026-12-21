@@ -129,6 +129,13 @@ export const ar = {
     limit: "قد تُعرض أول 500 وحدة صنف و200 مركز تكلفة و100 طلب لكل قائمة فقط.",
   },
   inventoryMaster: {
+    moreStockOptions: {
+      items: "تحميل أصناف إضافية",
+      locations: "تحميل مواقع إضافية",
+      lots: "تحميل تشغيلات إضافية",
+      departments: "تحميل أقسام إضافية",
+      guestSources: "تحميل طلبات نزلاء أقدم",
+    },
     arabicName: "الاسم بالعربية",
     englishName: "الاسم بالإنجليزية",
     code: "الكود",
@@ -208,7 +215,7 @@ export const ar = {
     refresh: "تحديث",
     add: "إضافة",
     checkRequiredFields: "تحقق من البيانات المطلوبة.",
-    balancesAndAlertsRequireThe: "الأرصدة والتنبيهات غير متاحة حتى دمج سجل الحركات والتحقق منه، أو تحقق من صلاحية الجلسة.",
+    balancesAndAlertsRequireThe: "تعذّر تحميل أرصدة المخزون أو تنبيهات الطلب. حدّث البيانات وتحقق من صلاحية الدخول للفرع.",
     operationUnavailableCheckScopeOr: "تعذر إكمال العملية. تحقق من الصلاحيات أو البيانات وأعد المحاولة.",
     select: "اختر",
     save: "حفظ",
