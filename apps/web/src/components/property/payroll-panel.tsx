@@ -78,9 +78,10 @@ export function PayrollPanel({scope,token,ar}:{scope:{companyId:string;propertyI
   if(busy)return;
   setBusy(true);setNotice("");
   try{
-   z.object({ok:z.literal(true)}).parse(await call({...command,requestId:crypto.randomUUID()}));
-   const refreshed=await read(runId);
-   if(!runId&&refreshed.runs[0])setSelectedRun(refreshed.runs[0].id);
+   const saved=z.object({ok:z.literal(true),id:s}).parse(await call({...command,requestId:crypto.randomUUID()}));
+   const nextRunId=runId===""?saved.id:runId;
+   await read(nextRunId);
+   if(nextRunId)setSelectedRun(nextRunId);
    setNotice(t("تم حفظ العملية بنجاح.","Payroll action saved."));
   }catch(error){
    setNotice(error instanceof Error&&error.message==="denied"
