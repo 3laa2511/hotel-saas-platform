@@ -23,6 +23,7 @@ const accountsResponse=z.object({
  accounts:z.array(z.object({id:s,code:s,name:s,accountType:s,currency:s,custodianId:ns,active:z.boolean(),openingMinor:n,balanceMinor:n})),
  routes:z.array(z.object({id:s,method:s,actorId:ns,accountId:s,accountName:s,accountType:s})),
  transfers:z.array(z.object({id:s,fromAccountId:s,fromAccountName:s,toAccountId:s,toAccountName:s,amountMinor:n,feeMinor:n,currency:s,reference:s,createdAt:s})),
+ fundExpenses:z.array(z.object({id:s,accountId:s,accountName:s,category:s,description:s,payee:s,amountMinor:n,currency:s,reference:s,occurredAt:s,voidReason:ns})),
  unassigned:z.object({count:n,amountMinor:n})
 });
 type Accounts=z.infer<typeof accountsResponse>;
@@ -49,7 +50,7 @@ export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;pro
  const method=<label className="grid gap-1 text-sm">{t("وسيلة الدفع","Payment method")}<select name="method" className={input}><option value="cash">{t("كاش","Cash")}</option><option value="externalCard">{t("شبكة","Card")}</option><option value="bankTransfer">{t("تحويل","Transfer")}</option></select></label>;
  const selected=data?.stays.find(v=>v.id===guest),own=data?.shifts.find(v=>v.actor===data.actor&&!v.closed_at);
  const kinds:Record<string,string>={room_receipt:t("تحصيل الغرف والخدمات","Room and extras receipt"),cafe_receipt:t("تحصيل الكوفي","Café receipt"),room_refund:t("استرداد","Refund"),expense:t("مصروف","Expense")};
- const ops:Record<string,string>={openShift:t("فتح شيفت","Open shift"),closeShift:t("قفل شيفت","Close shift"),receipt:t("تحصيل","Receipt"),refund:t("استرداد","Refund"),expense:t("مصروف مدفوع","Paid expense"),voidExpense:t("تصحيح مصروف","Void expense"),addExtra:t("إضافة خدمة","Add service"),creditExtra:t("إلغاء رسوم خدمة","Credit service"),createAccount:t("إنشاء حساب مالي","Create financial account"),setRoute:t("ربط وسيلة تحصيل بحساب","Set payment route"),transfer:t("تحويل بين الحسابات","Transfer between accounts")};
+ const ops:Record<string,string>={openShift:t("فتح شيفت","Open shift"),closeShift:t("قفل شيفت","Close shift"),receipt:t("تحصيل","Receipt"),refund:t("استرداد","Refund"),expense:t("مصروف مدفوع","Paid expense"),voidExpense:t("تصحيح مصروف","Void expense"),addExtra:t("إضافة خدمة","Add service"),creditExtra:t("إلغاء رسوم خدمة","Credit service"),createAccount:t("إنشاء حساب مالي","Create financial account"),setRoute:t("ربط وسيلة تحصيل بحساب","Set payment route"),transfer:t("تحويل بين الحسابات","Transfer between accounts"),fundExpense:t("صرف من العهدة النثرية","Petty cash expense"),voidFundExpense:t("عكس مصروف عهدة","Reverse petty cash expense")};
  const cat=(key:string)=>categories.find(v=>v[0]===key)?.[ar?1:2]??key;
  const submit=<button disabled={busy||!!pending} className={btn}>{t("مراجعة التسجيل","Review entry")}</button>;
  return <section className="rounded-xl border bg-card p-4 space-y-3" dir={ar?"rtl":"ltr"}>
@@ -127,6 +128,25 @@ export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;pro
      {submit}
     </form>
     <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b"><th className="p-2 text-start">{t("التاريخ","Date")}</th><th className="p-2 text-start">{t("من","From")}</th><th className="p-2 text-start">{t("إلى","To")}</th><th className="p-2 text-end">{t("المبلغ","Amount")}</th><th className="p-2 text-end">{t("الرسوم","Fee")}</th><th className="p-2 text-start">{t("المرجع","Reference")}</th></tr></thead><tbody>{accounts.transfers.map(tr=><tr key={tr.id} className="border-b"><td className="p-2">{new Date(tr.createdAt).toLocaleString()}</td><td className="p-2">{tr.fromAccountName}</td><td className="p-2">{tr.toAccountName}</td><td className="p-2 text-end tabular-nums">{money(tr.amountMinor)}</td><td className="p-2 text-end tabular-nums">{money(tr.feeMinor)}</td><td className="p-2">{tr.reference}</td></tr>)}</tbody></table></div>
+   </div>
+   <div className={panel}>
+    <h5 className="font-medium">{t("صرف من العهدة النثرية","Petty cash expense")}</h5>
+    <p className="text-xs text-muted-foreground">{t("يُخصم الصرف من العهدة المختارة ويُسجل مصروفًا مرة واحدة. لا يمكن الصرف بأكثر من الرصيد المتاح.","The selected petty-cash fund is reduced and the amount is recorded as an expense exactly once. Spending above the available balance is blocked.")}</p>
+    {accounts.accounts.some(a=>a.accountType==="petty_cash")?<form className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" onSubmit={e=>prepare(e,f=>({op:"fundExpense",accountId:get(f,"accountId"),category:get(f,"category"),description:get(f,"description"),payee:get(f,"payee"),amountMinor:amount(f,"amount"),reference:get(f,"reference")}))}>
+     <label className="grid gap-1 text-sm">{t("العهدة","Petty-cash fund")}<select name="accountId" className={input} required><option value="">{t("اختر العهدة","Select fund")}</option>{accounts.accounts.filter(a=>a.accountType==="petty_cash").map(a=><option key={a.id} value={a.id}>{a.name} · {money(a.balanceMinor)}</option>)}</select></label>
+     <label className="grid gap-1 text-sm">{t("نوع المصروف","Expense category")}<select className={input} name="category">{categories.map(v=><option key={v[0]} value={v[0]}>{v[ar?1:2]}</option>)}</select></label>
+     {label("description",t("البيان","Description"))}
+     {label("payee",t("المستفيد","Payee"))}
+     {label("amount",t("المبلغ","Amount"))}
+     {label("reference",t("مرجع الإيصال","Receipt reference"))}
+     {submit}
+    </form>:<p className="text-sm text-muted-foreground">{t("أنشئ حسابًا من نوع عهدة نثرية ثم حوّل إليه مبلغًا قبل تسجيل الصرف.","Create a petty-cash fund and transfer money into it before recording expenses.")}</p>}
+    <div className="space-y-2 border-t pt-2">
+     {accounts.fundExpenses.map(e=><div key={e.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div><strong>{e.accountName} · {cat(e.category)} · {money(e.amountMinor)}</strong><p className="text-xs text-muted-foreground">{e.payee} · {e.description} · {e.reference} {e.voidReason?t("· معكوس: ","· Reversed: ")+e.voidReason:""}</p></div>
+      {!e.voidReason&&<form onSubmit={ev=>prepare(ev,form=>({op:"voidFundExpense",expenseId:e.id,reason:get(form,"reason")}))} className="flex items-end gap-2">{label("reason",t("سبب العكس","Reversal reason"))}{submit}</form>}
+     </div>)}
+    </div>
    </div>
   </>}
  </div>}
