@@ -465,3 +465,61 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/requisition_disposition.sql
       - name: Race purchasing handoff against cancellation of the same reservation
         run: bash database/tests/requisition_disposition_concurrency.sh ${{ job.services.postgres.id }}
+      - name: Apply 097_platform_directory
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/097_platform_directory.sql
+      - name: Apply 098_branch_login
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/098_branch_login.sql
+      - name: Apply 099_room_desk
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/099_room_desk.sql
+      - name: Apply 100_room_operations
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/100_room_operations.sql
+      - name: Apply 101_guest_services
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/101_guest_services.sql
+      - name: Apply 102_guest_service_operations
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/102_guest_service_operations.sql
+      - name: Apply 103_guest_signup_proof
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/103_guest_signup_proof.sql
+      - name: Apply 104_platform_experience
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/104_platform_experience.sql
+      - name: Apply 105_room_release_controls
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/105_room_release_controls.sql
+      - name: Apply 106_guest_folio_handoff
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/106_guest_folio_handoff.sql
+      - name: Apply 107_branch_scope_closure
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/107_branch_scope_closure.sql
+      - name: Apply 108_individual_cancellation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/108_individual_cancellation.sql
+      - name: Apply 109_live_operations_scope
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/109_live_operations_scope.sql
+      - name: Apply 110_procurement_branch_scope
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/110_procurement_branch_scope.sql
+      - name: Apply 111_stock_movement_ledger
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/111_stock_movement_ledger.sql
+      - name: Apply 112_guest_stock_consumption
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/112_guest_stock_consumption.sql
+      - name: Apply 113_stock_physical_balance
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/113_stock_physical_balance.sql
+      - name: Apply 114_cafe_stock_retention
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/114_cafe_stock_retention.sql
+      - name: Apply 115_purchase_stock_receipts
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/115_purchase_stock_receipts.sql
+      - name: Apply 116_cafe_recipe_allocation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/116_cafe_recipe_allocation.sql
+      - name: Apply 117_purchase_cafe_stock_hardening
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/117_purchase_cafe_stock_hardening.sql
+      - name: Apply 118_operational_finance
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/118_operational_finance.sql
+      - name: Apply 119_live_financial_reporting
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/119_live_financial_reporting.sql
+      - name: Apply 120_finance_accounts_and_transfers
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/120_finance_accounts_and_transfers.sql
+      - name: Verify finance accounts, routed movements, transfers and fee treatment
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/finance_accounts_and_transfers.sql
+      - name: Apply 121_payroll_runs_and_settlement
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/121_payroll_runs_and_settlement.sql
+      - name: Apply 122_salary_requires_payroll
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/122_salary_requires_payroll.sql
+      - name: Apply 123_finance_cash_vs_payroll_accrual
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/123_finance_cash_vs_payroll_accrual.sql
+      - name: Verify payroll accrual, independent approval, partial payments and salary reporting
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/payroll_control.sql

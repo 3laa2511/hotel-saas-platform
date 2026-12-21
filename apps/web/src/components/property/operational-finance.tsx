@@ -10,33 +10,146 @@ const response=z.object({manager:z.boolean(),currency:s,day:s,actor:s,totals,una
  entries:z.array(z.object({id:s,kind:s,method:s,amount_minor:n,reference:s,recorded_at:s,cashier_shift_id:ns,employee:s,guest_name:ns}))
 });
 type Data=z.infer<typeof response>;
+const reportResponse=z.object({
+ propertyId:s,currency:s,timeZone:s,fromDate:s,toDate:s,generatedAt:s,
+ totals:z.object({receiptsMinor:n,refundsMinor:n,expensesMinor:n,paidExpensesMinor:n,payrollAccruedMinor:n,payrollPaymentsMinor:n,netMovementMinor:n,transactionCount:n}),
+ daily:z.array(z.object({date:s,receiptsMinor:n,refundsMinor:n,expensesMinor:n,paidExpensesMinor:n,payrollAccruedMinor:n,payrollPaymentsMinor:n,netMovementMinor:n,transactionCount:n})),
+ paymentMethods:z.array(z.object({method:s,receiptsMinor:n,refundsMinor:n,expensesMinor:n})),
+ expenseCategories:z.array(z.object({category:s,amountMinor:n,transactionCount:n}))
+});
+type Report=z.infer<typeof reportResponse>;
+const accountsResponse=z.object({
+ currency:s,
+ accounts:z.array(z.object({id:s,code:s,name:s,accountType:s,currency:s,custodianId:ns,active:z.boolean(),openingMinor:n,balanceMinor:n})),
+ routes:z.array(z.object({id:s,method:s,actorId:ns,accountId:s,accountName:s,accountType:s})),
+ transfers:z.array(z.object({id:s,fromAccountId:s,fromAccountName:s,toAccountId:s,toAccountName:s,amountMinor:n,feeMinor:n,currency:s,reference:s,createdAt:s})),
+ fundExpenses:z.array(z.object({id:s,accountId:s,accountName:s,category:s,description:s,payee:s,amountMinor:n,currency:s,reference:s,occurredAt:s,voidReason:ns})),
+ unassigned:z.object({count:n,amountMinor:n})
+});
+type Accounts=z.infer<typeof accountsResponse>;
 type Command=Record<string,string|number|boolean>;
-const categories=[["cafe_supplier","مشتريات وفواتير الكوفي","Café supplier bills"],["electricity","كهرباء","Electricity"],["water","مياه","Water"],["operating_service","خدمات تشغيلية وإيواء","Operating services"],["salary","رواتب الموظفين","Salaries"],["worker_wages","أجور العمال","Worker wages"],["room_supplies","مستلزمات الغرف (سليبر، كراتين، مفارش)","Room supplies"],["maintenance","صيانة","Maintenance"],["other","مصروفات أخرى","Other"]];
+const categories=[["cafe_supplier","مشتريات وفواتير الكوفي","Café supplier bills"],["electricity","كهرباء","Electricity"],["water","مياه","Water"],["operating_service","خدمات تشغيلية وإيواء","Operating services"],["worker_wages","أجور العمال","Worker wages"],["room_supplies","مستلزمات الغرف (سليبر، كراتين، مفارش)","Room supplies"],["maintenance","صيانة","Maintenance"],["other","مصروفات أخرى","Other"]];
 const input="rounded-md border bg-background p-2 text-sm min-w-0",btn="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50",panel="rounded-lg border p-3 space-y-3";
 export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;propertyId:string};token:string;ar:boolean}){
  const [data,setData]=useState<Data|null>(null),[day,setDay]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[pending,setPending]=useState<Command|null>(null),[guest,setGuest]=useState("");
+ const [reportFrom,setReportFrom]=useState(""),[reportTo,setReportTo]=useState(""),[report,setReport]=useState<Report|null>(null);
+ const [accounts,setAccounts]=useState<Accounts|null>(null);
+ const [routeMethod,setRouteMethod]=useState("cash");
  const t=(a:string,b:string)=>ar?a:b;
  const money=(v:number)=>formatMinorUnits(v,data?.currency??"SAR",ar?"ar":"en");
  const get=(f:FormData,k:string)=>String(f.get(k)??"").trim();
  const amount=(f:FormData,k="amount")=>{const v=parseMoneyToMinorUnits(get(f,k),data?.currency??"");if(v===null||v<0||v>28000000000)throw Error("invalid");return v;};
  async function call(command:Command){const r=await fetch("/api/customer/offers",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({...scope,action:"operationalFinance",command}),cache:"no-store"});if(!r.ok)throw Error(r.status===403?"denied":"failed");return r.json() as Promise<unknown>;}
- async function read(d=day){const next=response.parse(await call({op:"read",...(d?{day:d}:{})}));setData(next);setDay(next.day);}
- async function load(){if(busy||pending)return;setBusy(true);setNotice("");try{await read();}catch{setNotice(t("تعذر تحميل السجل أو لا توجد صلاحية مالية.","Unable to load finance or access denied."));}finally{setBusy(false);}}
+ async function read(d=day){const next=response.parse(await call({op:"read",...(d?{day:d}:{})}));setData(next);setDay(next.day);return next;}
+ async function readAccounts(){const next=accountsResponse.parse(await call({op:"accountsRead"}));setAccounts(next);}
+ async function loadReport(){if(busy||!data?.manager)return;const from=reportFrom||data.day,to=reportTo||data.day;if(from>to){setNotice(t("تاريخ النهاية يجب ألا يسبق البداية.","End date must not be before start date."));return;}setBusy(true);setNotice("");try{setReport(reportResponse.parse(await call({op:"report",fromDate:from,toDate:to})));}catch{setReport(null);setNotice(t("تعذر تحميل التقرير المالي من السجل الفعلي أو لا توجد صلاحية.","Unable to load live financial report or access denied."));}finally{setBusy(false);}}
+ async function load(){if(busy||pending)return;setBusy(true);setNotice("");try{const loaded=await read();if(loaded.manager)await readAccounts();}catch{setNotice(t("تعذر تحميل السجل أو لا توجد صلاحية مالية.","Unable to load finance or access denied."));}finally{setBusy(false);}}
  function prepare(e:FormEvent<HTMLFormElement>,build:(f:FormData)=>Command){e.preventDefault();if(busy||pending)return;try{setPending({...build(new FormData(e.currentTarget)),requestId:crypto.randomUUID()});setNotice("");}catch{setNotice(t("راجع القيم المدخلة.","Check the entered values."));}}
- async function save(){if(!pending||busy)return;setBusy(true);try{z.object({ok:z.literal(true)}).parse(await call(pending));setPending(null);setNotice(t("تم تسجيل العملية.","Recorded."));try{await read();}catch{setData(null);}}catch{setNotice(t("لم يتأكد التسجيل. أعد المحاولة بنفس الطلب أو راجع السجل قبل إنشاء عملية جديدة.","Recording not confirmed. Retry the same request or reconcile before a new entry."));}finally{setBusy(false);}}
+ async function save(){if(!pending||busy)return;setBusy(true);try{z.object({ok:z.literal(true)}).parse(await call(pending));setPending(null);setNotice(t("تم تسجيل العملية.","Recorded."));try{const loaded=await read();if(loaded.manager)await readAccounts();}catch{setData(null);setAccounts(null);}}catch{setNotice(t("لم يتأكد التسجيل. أعد المحاولة بنفس الطلب أو راجع السجل قبل إنشاء عملية جديدة.","Recording not confirmed. Retry the same request or reconcile before a new entry."));}finally{setBusy(false);}}
  const label=(name:string,caption:string,placeholder="",type="text",required=true)=><label className="grid gap-1 text-sm">{caption}<input className={input} name={name} placeholder={placeholder} type={type} required={required} maxLength={name==="reason"||name==="description"?500:120}/></label>;
  const method=<label className="grid gap-1 text-sm">{t("وسيلة الدفع","Payment method")}<select name="method" className={input}><option value="cash">{t("كاش","Cash")}</option><option value="externalCard">{t("شبكة","Card")}</option><option value="bankTransfer">{t("تحويل","Transfer")}</option></select></label>;
  const selected=data?.stays.find(v=>v.id===guest),own=data?.shifts.find(v=>v.actor===data.actor&&!v.closed_at);
  const kinds:Record<string,string>={room_receipt:t("تحصيل الغرف والخدمات","Room and extras receipt"),cafe_receipt:t("تحصيل الكوفي","Café receipt"),room_refund:t("استرداد","Refund"),expense:t("مصروف","Expense")};
- const ops:Record<string,string>={openShift:t("فتح شيفت","Open shift"),closeShift:t("قفل شيفت","Close shift"),receipt:t("تحصيل","Receipt"),refund:t("استرداد","Refund"),expense:t("مصروف مدفوع","Paid expense"),voidExpense:t("تصحيح مصروف","Void expense"),addExtra:t("إضافة خدمة","Add service"),creditExtra:t("إلغاء رسوم خدمة","Credit service")};
+ const ops:Record<string,string>={openShift:t("فتح شيفت","Open shift"),closeShift:t("قفل شيفت","Close shift"),receipt:t("تحصيل","Receipt"),refund:t("استرداد","Refund"),expense:t("مصروف مدفوع","Paid expense"),voidExpense:t("تصحيح مصروف","Void expense"),addExtra:t("إضافة خدمة","Add service"),creditExtra:t("إلغاء رسوم خدمة","Credit service"),createAccount:t("إنشاء حساب مالي","Create financial account"),setRoute:t("ربط وسيلة تحصيل بحساب","Set payment route"),transfer:t("تحويل بين الحسابات","Transfer between accounts"),fundExpense:t("صرف من العهدة النثرية","Petty cash expense"),voidFundExpense:t("عكس مصروف عهدة","Reverse petty cash expense")};
  const cat=(key:string)=>categories.find(v=>v[0]===key)?.[ar?1:2]??key;
  const submit=<button disabled={busy||!!pending} className={btn}>{t("مراجعة التسجيل","Review entry")}</button>;
  return <section className="rounded-xl border bg-card p-4 space-y-3" dir={ar?"rtl":"ltr"}>
  <h3 className="font-semibold">{t("الحسابات والتشغيل المالي","Daily hotel finance")}</h3>
  <div className="flex flex-wrap gap-2 items-center"><label className="text-sm">{t("اليوم","Date")} <input className={input} type="date" value={day} onChange={e=>setDay(e.target.value)}/></label><button className={btn} disabled={busy||!!pending} onClick={()=>void load()}>{t("عرض / تحديث الحسابات","Load / refresh finance")}</button></div>
  {notice&&<p role="status" className="text-sm">{notice}</p>}
- {pending&&<div className="rounded-lg border p-3 space-y-2"><p>{t("راجع البيانات وأكد التسجيل. التحصيل والاسترداد والمصروف تسجيل لحركة مالية تمت بالفعل.","Confirm the details. Receipts, refunds and expenses record completed external transactions.")}</p><p className="text-sm font-medium">{ops[String(pending["op"])]} {pending["reservationId"]?selected?.guest_name:""} {String(pending["title"]??pending["payee"]??"")} {pending["category"]?cat(String(pending["category"])):""}</p><p className="text-sm">{String(pending["method"]??"")} {String(pending["reference"]??"")} {String(pending["description"]??"")}</p><p className="text-sm">{typeof pending["amountMinor"]==="number"?money(pending["amountMinor"]):typeof pending["unitMinor"]==="number"?money(pending["unitMinor"]*Number(pending["quantity"])):String(pending["reason"]??pending["op"])}</p><button className={btn} disabled={busy} onClick={()=>void save()}>{t("تأكيد التسجيل / إعادة المحاولة","Confirm / retry same request")}</button><button className={btn} disabled={busy} onClick={()=>{setPending(null);setData(null);setNotice(t("أعد تحميل السجل قبل تسجيل عملية أخرى.","Reload before recording another entry."));}}>{t("إغلاق ومراجعة السجل","Close and reconcile")}</button></div>}
+ {pending&&<div className="rounded-lg border p-3 space-y-2"><p>{t("راجع البيانات وأكد التسجيل. التحصيل والاسترداد والمصروف تسجيل لحركة مالية تمت بالفعل.","Confirm the details. Receipts, refunds and expenses record completed external transactions.")}</p><p className="text-sm font-medium">{ops[String(pending["op"])]} {pending["reservationId"]?selected?.guest_name:""} {String(pending["title"]??pending["payee"]??"")} {pending["category"]?cat(String(pending["category"])):""}</p><p className="text-sm">{String(pending["method"]??"")} {String(pending["reference"]??"")} {String(pending["description"]??"")} {String(pending["code"]??"")}</p><p className="text-sm">{typeof pending["amountMinor"]==="number"?money(pending["amountMinor"]):typeof pending["openingMinor"]==="number"?t("الرصيد الافتتاحي: ","Opening balance: ")+money(pending["openingMinor"]):typeof pending["unitMinor"]==="number"?money(pending["unitMinor"]*Number(pending["quantity"])):String(pending["reason"]??pending["op"])}</p><button className={btn} disabled={busy} onClick={()=>void save()}>{t("تأكيد التسجيل / إعادة المحاولة","Confirm / retry same request")}</button><button className={btn} disabled={busy} onClick={()=>{setPending(null);setData(null);setNotice(t("أعد تحميل السجل قبل تسجيل عملية أخرى.","Reload before recording another entry."));}}>{t("إغلاق ومراجعة السجل","Close and reconcile")}</button></div>}
  {data&&<>
+ {data.manager&&<div className={panel}>
+  <h4 className="font-semibold">{t("التقارير المالية الفعلية","Live financial reports")}</h4>
+  <p className="text-xs text-muted-foreground">{t("تُحسب من حركات التحصيل والاسترداد والمصروفات المسجلة في قاعدة البيانات، حسب التوقيت المحلي للفندق. الحد الأقصى للفترة 367 يومًا.","Calculated from persisted receipts, refunds and paid expenses using the hotel's local timezone. Maximum range: 367 calendar days.")}</p>
+  <div className="flex flex-wrap items-end gap-2">
+   <label className="grid gap-1 text-sm">{t("من","From")}<input className={input} type="date" value={reportFrom||data.day} onChange={e=>setReportFrom(e.target.value)}/></label>
+   <label className="grid gap-1 text-sm">{t("إلى","To")}<input className={input} type="date" value={reportTo||data.day} min={reportFrom||data.day} onChange={e=>setReportTo(e.target.value)}/></label>
+   <button type="button" className={btn} disabled={busy||!!pending} onClick={()=>void loadReport()}>{t("إنشاء التقرير","Generate report")}</button>
+  </div>
+  {report&&<div className="space-y-3 border-t pt-3">
+   <p className="text-xs text-muted-foreground">{report.fromDate} — {report.toDate} · {report.timeZone} · {t("وقت الإنشاء","Generated")}: {new Date(report.generatedAt).toLocaleString()}</p>
+   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    {[[t("التحصيلات","Receipts"),report.totals.receiptsMinor],[t("الاستردادات","Refunds"),report.totals.refundsMinor],[t("إجمالي المصروفات المعترف بها","Recognized expenses"),report.totals.expensesMinor],[t("المصروفات المدفوعة","Paid expenses"),report.totals.paidExpensesMinor],[t("رواتب مستحقة","Payroll accrued"),report.totals.payrollAccruedMinor],[t("رواتب مدفوعة","Payroll paid"),report.totals.payrollPaymentsMinor],[t("صافي حركة النقد","Net cash movement"),report.totals.netMovementMinor]].map(([k,v])=><div className={panel} key={String(k)}><p className="text-xs text-muted-foreground">{k}</p><strong className="tabular-nums">{money(Number(v))}</strong></div>)}
+   </div>
+   <p className="text-xs text-muted-foreground">{t("عدد الحركات","Transactions")}: {report.totals.transactionCount}</p>
+   <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="border-b text-start"><th className="p-2 text-start">{t("التاريخ","Date")}</th><th className="p-2 text-end">{t("تحصيل","Receipts")}</th><th className="p-2 text-end">{t("استرداد","Refunds")}</th><th className="p-2 text-end">{t("مصروفات مدفوعة","Paid expenses")}</th><th className="p-2 text-end">{t("رواتب مستحقة","Payroll accrued")}</th><th className="p-2 text-end">{t("رواتب مدفوعة","Payroll paid")}</th><th className="p-2 text-end">{t("إجمالي المصروف","Recognized expense")}</th><th className="p-2 text-end">{t("حركة النقد","Cash movement")}</th></tr></thead><tbody>{report.daily.map(row=><tr className="border-b" key={row.date}><td className="p-2">{row.date}</td><td className="p-2 text-end tabular-nums">{money(row.receiptsMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.refundsMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.paidExpensesMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.payrollAccruedMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.payrollPaymentsMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.expensesMinor)}</td><td className="p-2 text-end tabular-nums">{money(row.netMovementMinor)}</td></tr>)}</tbody></table></div>
+   <div className="grid gap-3 lg:grid-cols-2">
+    <div><h5 className="mb-2 text-sm font-medium">{t("حسب وسيلة الدفع","By payment method")}</h5>{report.paymentMethods.map(row=><p key={row.method} className="flex justify-between gap-2 border-b py-1 text-sm"><span>{row.method}</span><span className="tabular-nums">{money(row.receiptsMinor)} / {money(row.refundsMinor)} / {money(row.expensesMinor)}</span></p>)}</div>
+    <div><h5 className="mb-2 text-sm font-medium">{t("حسب فئة المصروف","By expense category")}</h5>{report.expenseCategories.map(row=><p key={row.category} className="flex justify-between gap-2 border-b py-1 text-sm"><span>{cat(row.category)}</span><span className="tabular-nums">{money(row.amountMinor)}</span></p>)}</div>
+   </div>
+  </div>}
+ </div>}
+ {data.manager&&<div className={panel}>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{t("الحسابات والصناديق","Funds & accounts")}</h4><button type="button" className={btn} disabled={busy||!!pending} onClick={()=>void readAccounts()}>{t("تحديث الأرصدة","Refresh balances")}</button></div>
+  <p className="text-xs text-muted-foreground">{t("الأرصدة محسوبة من دفتر الحركات غير القابل للتعديل. ربط وسيلة الدفع يطبّق على الحركات الجديدة فقط؛ الحركات السابقة غير المربوطة تظهر أدناه ولا تُنقل تلقائيًا.","Balances come from the append-only movement ledger. Payment routing applies to new transactions only; previously unassigned activity is shown below and is not silently backfilled.")}</p>
+  {accounts&&<>
+   {accounts.unassigned.count>0&&<div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm"><strong>{t("توجد حركات سابقة غير مربوطة بحساب","Some prior movements are not assigned to an account")}</strong><p className="mt-1">{accounts.unassigned.count} · {money(accounts.unassigned.amountMinor)}</p></div>}
+   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    {accounts.accounts.map(a=><div key={a.id} className={panel}>
+     <div className="flex items-start justify-between gap-2"><div><strong>{a.name}</strong><p className="text-xs text-muted-foreground">{a.code} · {a.accountType}</p></div><span className="text-xs">{a.active?t("نشط","Active"):t("موقوف","Inactive")}</span></div>
+     <p className="text-xl font-semibold tabular-nums">{money(a.balanceMinor)}</p>
+     <p className="text-xs text-muted-foreground">{t("الرصيد الافتتاحي","Opening balance")}: {money(a.openingMinor)}</p>
+    </div>)}
+   </div>
+   <div className="grid gap-3 lg:grid-cols-2">
+    <div className={panel}>
+     <h5 className="font-medium">{t("إنشاء صندوق أو حساب","Create fund or account")}</h5>
+     <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>prepare(e,f=>({op:"createAccount",code:get(f,"code").toUpperCase(),name:get(f,"name"),accountType:get(f,"accountType"),openingMinor:amount(f,"opening")}))}>
+      {label("code",t("كود الحساب","Account code"),"CASH-01")}
+      {label("name",t("اسم الحساب","Account name"))}
+      <label className="grid gap-1 text-sm">{t("نوع الحساب","Account type")}<select name="accountType" className={input}>
+       <option value="cash_safe">{t("خزنة نقدية","Cash safe")}</option><option value="petty_cash">{t("عهدة نثرية","Petty cash")}</option><option value="bank">{t("حساب بنكي","Bank account")}</option><option value="card_clearing">{t("تسويات بطاقات / POS","Card / POS clearing")}</option><option value="wallet_clearing">{t("محافظ إلكترونية","Wallet clearing")}</option>
+      </select></label>
+      {label("opening",t("الرصيد الافتتاحي","Opening balance"),"0")}
+      {submit}
+     </form>
+    </div>
+    <div className={panel}>
+     <h5 className="font-medium">{t("ربط وسيلة التحصيل بالحساب","Route payment method to account")}</h5>
+     <p className="text-xs text-muted-foreground">{t("النقد إلى خزنة الفندق، والتحويل إلى البنك، والبطاقة إلى حساب تسوية البطاقات.","Cash routes to a hotel safe, transfers to a bank account, and cards to card clearing.")}</p>
+     <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>prepare(e,f=>({op:"setRoute",method:get(f,"method"),accountId:get(f,"accountId")}))}>
+      <label className="grid gap-1 text-sm">{t("وسيلة التحصيل","Payment method")}<select name="method" className={input} value={routeMethod} onChange={e=>setRouteMethod(e.target.value)}><option value="cash">{t("كاش","Cash")}</option><option value="bankTransfer">{t("تحويل بنكي","Bank transfer")}</option><option value="externalCard">{t("بطاقة / POS","Card / POS")}</option></select></label>
+      <label className="grid gap-1 text-sm">{t("الحساب","Account")}<select name="accountId" className={input} required><option value="">{t("اختر الحساب","Select account")}</option>{accounts.accounts.filter(a=>routeMethod==="cash"?a.accountType==="cash_safe":routeMethod==="bankTransfer"?a.accountType==="bank":a.accountType==="card_clearing").map(a=><option key={a.id} value={a.id}>{a.name} · {a.accountType}</option>)}</select></label>
+      {submit}
+     </form>
+     <div className="space-y-1 border-t pt-2 text-xs">{accounts.routes.map(r=><p key={r.id}>{r.method} → {r.accountName}{r.actorId?" · "+r.actorId:""}</p>)}</div>
+    </div>
+   </div>
+   <div className={panel}>
+    <h5 className="font-medium">{t("تحويل بين الصناديق والحسابات","Transfer between funds and accounts")}</h5>
+    <p className="text-xs text-muted-foreground">{t("التحويل يغيّر مكان حفظ الرصيد ولا يُسجل إيرادًا أو مصروفًا. الرسوم البنكية تسجل كمصروف مستقل.","A transfer only changes where money is held; it is not revenue or expense. Bank fees are recorded separately as an expense.")}</p>
+    <form className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" onSubmit={e=>prepare(e,f=>({op:"transfer",fromAccountId:get(f,"fromAccountId"),toAccountId:get(f,"toAccountId"),amountMinor:amount(f,"amount"),feeMinor:get(f,"fee")?amount(f,"fee"):0,reference:get(f,"reference")}))}>
+     <label className="grid gap-1 text-sm">{t("من حساب","From account")}<select name="fromAccountId" className={input} required><option value="">{t("اختر المصدر","Select source")}</option>{accounts.accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {money(a.balanceMinor)}</option>)}</select></label>
+     <label className="grid gap-1 text-sm">{t("إلى حساب","To account")}<select name="toAccountId" className={input} required><option value="">{t("اختر الوجهة","Select destination")}</option>{accounts.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+     {label("amount",t("مبلغ التحويل","Transfer amount"))}
+     {label("fee",t("رسوم بنكية (اختياري)","Bank fee (optional)"),"0","number",false)}
+     {label("reference",t("مرجع التحويل","Transfer reference"))}
+     {submit}
+    </form>
+    <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b"><th className="p-2 text-start">{t("التاريخ","Date")}</th><th className="p-2 text-start">{t("من","From")}</th><th className="p-2 text-start">{t("إلى","To")}</th><th className="p-2 text-end">{t("المبلغ","Amount")}</th><th className="p-2 text-end">{t("الرسوم","Fee")}</th><th className="p-2 text-start">{t("المرجع","Reference")}</th></tr></thead><tbody>{accounts.transfers.map(tr=><tr key={tr.id} className="border-b"><td className="p-2">{new Date(tr.createdAt).toLocaleString()}</td><td className="p-2">{tr.fromAccountName}</td><td className="p-2">{tr.toAccountName}</td><td className="p-2 text-end tabular-nums">{money(tr.amountMinor)}</td><td className="p-2 text-end tabular-nums">{money(tr.feeMinor)}</td><td className="p-2">{tr.reference}</td></tr>)}</tbody></table></div>
+   </div>
+   <div className={panel}>
+    <h5 className="font-medium">{t("صرف من العهدة النثرية","Petty cash expense")}</h5>
+    <p className="text-xs text-muted-foreground">{t("يُخصم الصرف من العهدة المختارة ويُسجل مصروفًا مرة واحدة. لا يمكن الصرف بأكثر من الرصيد المتاح.","The selected petty-cash fund is reduced and the amount is recorded as an expense exactly once. Spending above the available balance is blocked.")}</p>
+    {accounts.accounts.some(a=>a.accountType==="petty_cash")?<form className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" onSubmit={e=>prepare(e,f=>({op:"fundExpense",accountId:get(f,"accountId"),category:get(f,"category"),description:get(f,"description"),payee:get(f,"payee"),amountMinor:amount(f,"amount"),reference:get(f,"reference")}))}>
+     <label className="grid gap-1 text-sm">{t("العهدة","Petty-cash fund")}<select name="accountId" className={input} required><option value="">{t("اختر العهدة","Select fund")}</option>{accounts.accounts.filter(a=>a.accountType==="petty_cash").map(a=><option key={a.id} value={a.id}>{a.name} · {money(a.balanceMinor)}</option>)}</select></label>
+     <label className="grid gap-1 text-sm">{t("نوع المصروف","Expense category")}<select className={input} name="category">{categories.map(v=><option key={v[0]} value={v[0]}>{v[ar?1:2]}</option>)}</select></label>
+     {label("description",t("البيان","Description"))}
+     {label("payee",t("المستفيد","Payee"))}
+     {label("amount",t("المبلغ","Amount"))}
+     {label("reference",t("مرجع الإيصال","Receipt reference"))}
+     {submit}
+    </form>:<p className="text-sm text-muted-foreground">{t("أنشئ حسابًا من نوع عهدة نثرية ثم حوّل إليه مبلغًا قبل تسجيل الصرف.","Create a petty-cash fund and transfer money into it before recording expenses.")}</p>}
+    <div className="space-y-2 border-t pt-2">
+     {accounts.fundExpenses.map(e=><div key={e.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div><strong>{e.accountName} · {cat(e.category)} · {money(e.amountMinor)}</strong><p className="text-xs text-muted-foreground">{e.payee} · {e.description} · {e.reference} {e.voidReason?t("· معكوس: ","· Reversed: ")+e.voidReason:""}</p></div>
+      {!e.voidReason&&<form onSubmit={ev=>prepare(ev,form=>({op:"voidFundExpense",expenseId:e.id,reason:get(form,"reason")}))} className="flex items-end gap-2">{label("reason",t("سبب العكس","Reversal reason"))}{submit}</form>}
+     </div>)}
+    </div>
+   </div>
+  </>}
+ </div>}
  <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">{[[t("تحصيل الغرف والخدمات","Room & extras receipts"),data.totals.room],[t("تحصيل الكوفي","Café receipts"),data.totals.cafe],[t("المبالغ المستردة","Refunds"),data.totals.refunds],[t("المصروفات المدفوعة","Paid expenses"),data.totals.expenses],[t("صافي حركة الأموال","Net money movement"),data.totals.room+data.totals.cafe-data.totals.refunds-data.totals.expenses]].map(([k,v])=><div className={panel} key={k}><p className="text-sm">{k}</p><strong>{money(Number(v))}</strong></div>)}</div>
  <p className="text-sm">{t("صافي النقد","Net cash")}: {money(data.totals.cash)} · {t("الشبكة","Card")}: {money(data.totals.card)} · {t("التحويل","Transfer")}: {money(data.totals.bank)}</p>
  {data.unassigned!==0&&<p className="text-sm">{t("حركات قديمة غير مرتبطة بشيفت","Historical movements without shift")}: {money(data.unassigned)}</p>}
