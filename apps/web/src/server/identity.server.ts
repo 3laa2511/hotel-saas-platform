@@ -307,6 +307,7 @@ const financeMethod=z.enum(["cash","bankTransfer","externalCard"]);
 const financeReference=z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/);
 const operationalFinanceCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("read"),day:z.iso.date().optional()}),
+ z.strictObject({op:z.literal("report"),fromDate:z.iso.date(),toDate:z.iso.date()}),
  z.strictObject({op:z.literal("openShift"),...financeRequestId,amountMinor:financeAmount}),
  z.strictObject({op:z.literal("closeShift"),...financeRequestId,shiftId:uuid,amountMinor:financeAmount,reason:z.string().max(500)}),
  z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
@@ -376,7 +377,10 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
-    if(data.action==="operationalFinance") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_operational_finance",fetcher,{...scope,d:data.command},true));
+    if(data.action==="operationalFinance") {
+      const rpc=data.command.op==="report"?"hotel_operational_finance_report":"hotel_operational_finance";
+      return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
+    }
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
