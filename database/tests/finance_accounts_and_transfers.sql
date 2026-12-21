@@ -3,6 +3,8 @@ begin;
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000981');
 update auth.users set email_confirmed_at=clock_timestamp() where id='00000000-0000-0000-0000-000000000981';
 insert into auth.sessions(id,user_id) values ('30000000-0000-0000-0000-000000000981','00000000-0000-0000-0000-000000000981');
+insert into hotel_private.login_branches(sid,actor,company_id,property_id)
+values ('30000000-0000-0000-0000-000000000981','00000000-0000-0000-0000-000000000981','10000000-0000-0000-0000-000000000981','20000000-0000-0000-0000-000000000981');
 insert into public.hotel_companies(id,slug,name)
 values ('10000000-0000-0000-0000-000000000981','finance-ledger-test','Finance Ledger Test');
 insert into public.hotel_properties(id,company_id,code,name,currency,time_zone)
