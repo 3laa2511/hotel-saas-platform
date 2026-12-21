@@ -434,7 +434,7 @@ begin
   where a.company_id=c and a.property_id=p and a.id=account_id and a.currency=cur and a.active;
   if method not in ('cash','bankTransfer','externalCard')
    or (method='cash' and ((route_actor is null and source_account.account_type<>'cash_safe')
-     or (route_actor is not null and (source_account.account_type<>'cash_drawer' or source_account.custodian_id<>route_actor)))
+     or (route_actor is not null and (source_account.account_type<>'cash_drawer' or source_account.custodian_id<>route_actor))))
    or (method='bankTransfer' and (route_actor is not null or source_account.account_type<>'bank'))
    or (method='externalCard' and (route_actor is not null or source_account.account_type<>'card_clearing')) then
    raise exception 'incompatible_account_route' using errcode='22023';
