@@ -519,3 +519,5 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/121_payroll_runs_and_settlement.sql
       - name: Verify payroll accrual, independent approval, partial payments and salary reporting
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/payroll_control.sql
+      - name: Apply 122_salary_requires_payroll
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/122_salary_requires_payroll.sql
