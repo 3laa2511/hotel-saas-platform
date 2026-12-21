@@ -168,7 +168,7 @@ language plpgsql security definer set search_path=''
 as $$
 declare account uuid;
 begin
- account:=hotel_private.finance_route_account(new.company_id,new.property_id,new.currency,new.method,new.actor);
+ account:=hotel_private.finance_route_account(new.company_id,new.property_id,new.currency,new.method,case when new.cashier_shift_id is not null then new.actor else null end);
  if account is not null then
    insert into hotel_private.finance_account_movements(id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by)
    values(new.id,new.company_id,new.property_id,account,'operational_expense','out',new.amount_minor,'operating_expense',new.id,new.reference,new.recorded_at,new.actor)
@@ -258,15 +258,16 @@ begin
      ) order by r.method,r.actor_id nulls first) from hotel_private.finance_account_routes r
        join hotel_private.finance_accounts a on a.id=r.account_id
        where r.company_id=c and r.property_id=p and r.currency=cur),'[]'::jsonb),
-     'transfers',coalesce((select jsonb_agg(jsonb_build_object(
-       'id',t.id,'fromAccountId',t.from_account_id,'fromAccountName',fa.name,
-       'toAccountId',t.to_account_id,'toAccountName',ta.name,
-       'amountMinor',t.amount_minor,'feeMinor',t.fee_minor,'currency',t.currency,
-       'reference',t.reference,'createdAt',t.created_at
-     ) order by t.created_at desc) from hotel_private.finance_transfers t
+     'transfers',coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc) from (
+       select t.id,t.from_account_id as "fromAccountId",fa.name as "fromAccountName",
+         t.to_account_id as "toAccountId",ta.name as "toAccountName",
+         t.amount_minor as "amountMinor",t.fee_minor as "feeMinor",t.currency,
+         t.reference,t.created_at as "createdAt"
+       from hotel_private.finance_transfers t
        join hotel_private.finance_accounts fa on fa.id=t.from_account_id
        join hotel_private.finance_accounts ta on ta.id=t.to_account_id
-       where t.company_id=c and t.property_id=p order by t.created_at desc limit 100),'[]'::jsonb),
+       where t.company_id=c and t.property_id=p order by t.created_at desc limit 100
+     ) q),'[]'::jsonb),
      'unassigned',jsonb_build_object(
        'count',coalesce((select count(*) from hotel_private.operational_money_rows m
          where m.company_id=c and m.property_id=p and m.currency=cur and not exists(
