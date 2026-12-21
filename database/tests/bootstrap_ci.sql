@@ -1,6 +1,8 @@
 -- Disposable CI database only. Never run against a hosted Auth schema.
 create role anon nologin;
 create role authenticated nologin;
+-- Supabase creates this elevated API role; financial and stock migrations revoke from it.
+create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
