@@ -18,6 +18,8 @@ import { useStayOperationsPreview } from "@/providers/stay-operations-preview-pr
 import { useFolioPreview } from "@/providers/folio-preview-provider";
 import { usePropertyAccommodation } from "@/providers/property-accommodation-preview-provider";
 import { useRoomOperationsPreview } from "@/providers/room-operations-preview-provider";
+import { useWorkforceSession } from "@/providers/workforce-session-provider";
+import { OperationalFinance } from "@/components/property/operational-finance";
 
 export function FrontDeskWorkflowPage() {
   const { locale } = usePreferences();
@@ -26,6 +28,7 @@ export function FrontDeskWorkflowPage() {
   const { folios } = useFolioPreview();
   const { getStructure } = usePropertyAccommodation();
   const { verificationRound, housekeepingTasks, maintenanceOrders } = useRoomOperationsPreview();
+  const { token, session } = useWorkforceSession();
   const accommodation = getStructure(propertyId);
   const roomStates = useMemo(() => accommodation ? applyRoomReleaseReadinessToStayRoomStates({
     roomStates: mapPhysicalUnitsToStayRoomStates(accommodation.units),
@@ -79,6 +82,7 @@ export function FrontDeskWorkflowPage() {
         </div>}
       </section>
     </div>
+    {token && session?.scope.propertyId === propertyId && <OperationalFinance scope={session.scope} token={token} ar={ar} />}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-3.5"/>{ar ? "تُحسب قوائم الوصول والإقامة والمغادرة حسب التاريخ المحلي للفندق (" + businessDate + ")." : "Arrival, in-house and departure queues use the property's local business date (" + businessDate + ")."}</p>
   </div>;
 }
