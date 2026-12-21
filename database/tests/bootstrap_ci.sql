@@ -16,4 +16,6 @@ revoke all on auth.sessions from public,anon,authenticated;
 grant execute on function auth.jwt() to authenticated;
 
 -- Minimal verified email fields for invitation acceptance tests.
-alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+alter table auth.users add column email text, add column email_confirmed_at timestamptz,
+  add column deleted_at timestamptz, add column banned_until timestamptz,
+  add column is_anonymous boolean not null default false;
