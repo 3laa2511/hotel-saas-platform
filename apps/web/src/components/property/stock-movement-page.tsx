@@ -36,7 +36,7 @@ const words: Record<string, [string, string]> = {
 const columns: Record<ReportKind, string[]> = {
   requests: ["kind", "item", "location", "destination", "quantity", "received", "countMode", "guestService", "guestTicket", "quantityPerUnit", "status", "reason", "createdAt"],
   guestSources: ["id", "labelAr", "kind", "quantity", "status", "createdAt"],
-  balances: ["item", "location", "lot", "onHand", "available", "reserved", "quarantined", "damaged", "inTransit", "expiresOn", "expired", "usable", "cafeConsumable"],
+  balances: ["item", "location", "lot", "onHand", "available", "reserved", "cafeHeld", "quarantined", "damaged", "inTransit", "expiresOn", "expired", "usable", "cafeConsumable"],
   events: ["kind", "item", "location", "state", "delta", "reason", "createdAt"],
 };
 function actions(row: MovementRow): MovementOperation[] {
@@ -50,7 +50,8 @@ function actions(row: MovementRow): MovementOperation[] {
 
 export function StockMovementWorkspace({ token, scope, ar }: { token: string; scope: Scope; ar: boolean }) {
   const tr = (en: string, arabic: string) => ar ? arabic : en;
-  const label = (key: string) => words[key]?.[ar ? 1 : 0] ?? key;
+  const { t: { supplyChain: supplyWords } } = usePreferences();
+  const label = (key: string) => key==="cafeHeld"?supplyWords.held:words[key]?.[ar ? 1 : 0] ?? key;
   const [kind, setKind] = useState<MovementKind | "consumption">("issue");
   const [item, setItem] = useState("");
   const [guestTicket, setGuestTicket] = useState("");

@@ -1,3 +1,4 @@
+import { supplyCommand, validateSupply } from "@/lib/supply-chain";
 import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
 import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
 import {deskCommand,deskCatalog,deskOffers,deskReceipt,dateQuote,stayPolicy} from "@/lib/room-desk";
@@ -2152,5 +2153,26 @@ export async function handleStockMovement(
     if (error instanceof BoundaryError)
       return jsonResponse({ error: error.status === 409 ? "movement_conflict" : error.code }, error.status);
     return jsonResponse({ error: "inventory_unavailable" }, 503);
+  }
+}
+
+export async function handleSupplyChain(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch) {
+  try {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    const token = readBearer(request);
+    const parsed = supplyCommand.safeParse(await boundedJson(request));
+    if (!parsed.success) throw new BoundaryError(400,"invalid_request");
+    const d = parsed.data;
+    if (!userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher)).success)
+      throw new BoundaryError(401,"authentication_required");
+    const live = await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
+    if (live === false) throw new BoundaryError(401,"authentication_required");
+    if (live !== true) throw new BoundaryError(503,"identity_unavailable");
+    const raw = await providerRequest(config,token,d.domain==="purchase" ? "/rest/v1/rpc/hotel_purchase_stock" : "/rest/v1/rpc/hotel_cafe_recipe",fetcher,
+      {c:d.companyId,p:d.propertyId,b:d.command},true);
+    return jsonResponse(validateSupply(raw,d));
+  } catch(e) {
+    if (e instanceof BoundaryError) return jsonResponse({error:e.code},e.status);
+    return jsonResponse({error:"inventory_unavailable"},503);
   }
 }

@@ -1,3 +1,4 @@
+import { usePreferences } from "@/providers/preferences-provider";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ const menu = z.object({
   active: z.boolean(),
   description: str.default(""),
   returnable: z.boolean().default(false),
+  stockAvailable: num.nullable().default(null),
 });
 const ticket = z.object({
   id: str,
@@ -78,6 +80,7 @@ const line = "flex flex-wrap items-center gap-2";
 const styles = "rounded-md border bg-background px-2 py-2";
 export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
+  const { t: { supplyChain: stockWords } } = usePreferences();
   const [data, setData] = useState<z.infer<typeof view>>(),
     [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
@@ -156,7 +159,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
   }
   const labels: Record<string, string> = {
     open: t("عند الاستقبال", "At reception"),
-    sent: t("في الطريق", "On the way"),
+    sent: stockWords.preparing,
     delivered: t("تم التوصيل · في انتظار التحصيل", "Delivered · awaiting payment"),
     exception: t("بانتظار موافقة مدير الفندق", "Manager approval required"),
     done: t("مكتمل", "Completed"),
@@ -634,13 +637,16 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                                   {t("الحد", "Limit")} {m.cap} · {t("تم التسليم", "Issued")} {held}{" "}
                                   · {t("المتبقي", "Left")} {Math.max(0, m.cap - used)}
                                 </p>
+                                {kind === "cafe" && <p className="text-sm font-medium">{(m.stockAvailable??0)>0?stockWords.available+": "+m.stockAvailable:stockWords.unavailable}</p>}
+                                {kind === "cafe" && <p className="text-xs text-muted-foreground">{stockWords.cancelNote}</p>}
                                 <label>
                                   {t("الكمية", "Quantity")}
                                   <Input
                                     type="number"
                                     name="qty"
                                     min={1}
-                                    max={999}
+                                    max={kind==="cafe"?Math.max(1,m.stockAvailable??0):999}
+                                    disabled={kind==="cafe"&&(m.stockAvailable??0)===0}
                                     defaultValue={1}
                                     required
                                   />
@@ -651,7 +657,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                                     <option value="terminal">{labels["terminal"]}</option>
                                   </select>
                                 )}
-                                <Button>
+                                <Button disabled={kind==="cafe"&&(m.stockAvailable??0)===0}>
                                   {staff ? t("تسجيل عهدة", "Issue item") : t("طلب", "Order")}
                                 </Button>
                               </form>
@@ -676,6 +682,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                         <Button
                           variant="outline"
                           onClick={() => {
+                            if (op === "dispatch" && !confirm(stockWords.dispatchNote)) return;
                             const note = promptText ? prompt(promptText)?.trim() : undefined;
                             if (promptText && !note) return;
                             if (!promptText && !confirm(title + "?")) return;
@@ -782,7 +789,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                                 x.kind === "cafe" &&
                                 button(
                                   "dispatch",
-                                  t("إرسال مع عامل", "Dispatch"),
+                                  stockWords.prepareDispatch,
                                   t("اسم العامل", "Worker name"),
                                 )}
                               {x.state === "sent" &&
