@@ -33,6 +33,7 @@ export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;pro
  const [data,setData]=useState<Data|null>(null),[day,setDay]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[pending,setPending]=useState<Command|null>(null),[guest,setGuest]=useState("");
  const [reportFrom,setReportFrom]=useState(""),[reportTo,setReportTo]=useState(""),[report,setReport]=useState<Report|null>(null);
  const [accounts,setAccounts]=useState<Accounts|null>(null);
+ const [routeMethod,setRouteMethod]=useState("cash");
  const t=(a:string,b:string)=>ar?a:b;
  const money=(v:number)=>formatMinorUnits(v,data?.currency??"SAR",ar?"ar":"en");
  const get=(f:FormData,k:string)=>String(f.get(k)??"").trim();
@@ -107,8 +108,8 @@ export function OperationalFinance({scope,token,ar}:{scope:{companyId:string;pro
      <h5 className="font-medium">{t("ربط وسيلة التحصيل بالحساب","Route payment method to account")}</h5>
      <p className="text-xs text-muted-foreground">{t("النقد إلى خزنة الفندق، والتحويل إلى البنك، والبطاقة إلى حساب تسوية البطاقات.","Cash routes to a hotel safe, transfers to a bank account, and cards to card clearing.")}</p>
      <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>prepare(e,f=>({op:"setRoute",method:get(f,"method"),accountId:get(f,"accountId")}))}>
-      <label className="grid gap-1 text-sm">{t("وسيلة التحصيل","Payment method")}<select name="method" className={input}><option value="cash">{t("كاش","Cash")}</option><option value="bankTransfer">{t("تحويل بنكي","Bank transfer")}</option><option value="externalCard">{t("بطاقة / POS","Card / POS")}</option></select></label>
-      <label className="grid gap-1 text-sm">{t("الحساب","Account")}<select name="accountId" className={input} required><option value="">{t("اختر الحساب","Select account")}</option>{accounts.accounts.map(a=><option key={a.id} value={a.id}>{a.name} · {a.accountType}</option>)}</select></label>
+      <label className="grid gap-1 text-sm">{t("وسيلة التحصيل","Payment method")}<select name="method" className={input} value={routeMethod} onChange={e=>setRouteMethod(e.target.value)}><option value="cash">{t("كاش","Cash")}</option><option value="bankTransfer">{t("تحويل بنكي","Bank transfer")}</option><option value="externalCard">{t("بطاقة / POS","Card / POS")}</option></select></label>
+      <label className="grid gap-1 text-sm">{t("الحساب","Account")}<select name="accountId" className={input} required><option value="">{t("اختر الحساب","Select account")}</option>{accounts.accounts.filter(a=>routeMethod==="cash"?a.accountType==="cash_safe":routeMethod==="bankTransfer"?a.accountType==="bank":a.accountType==="card_clearing").map(a=><option key={a.id} value={a.id}>{a.name} · {a.accountType}</option>)}</select></label>
       {submit}
      </form>
      <div className="space-y-1 border-t pt-2 text-xs">{accounts.routes.map(r=><p key={r.id}>{r.method} → {r.accountName}{r.actorId?" · "+r.actorId:""}</p>)}</div>
