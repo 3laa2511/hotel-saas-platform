@@ -153,6 +153,30 @@ as $$
  limit 1
 $$;
 
+create function hotel_private.guard_finance_account_balance()
+returns trigger
+language plpgsql security definer set search_path=''
+as $
+declare available numeric;
+begin
+ if new.direction='out' then
+  perform 1 from hotel_private.finance_accounts a
+  where a.company_id=new.company_id and a.property_id=new.property_id and a.id=new.account_id and a.active
+  for update;
+  if not found then raise exception 'finance_account_unavailable' using errcode='22023'; end if;
+  select coalesce(sum(case when m.direction='in' then m.amount_minor else -m.amount_minor end),0)
+   into available
+  from hotel_private.finance_account_movements m
+  where m.company_id=new.company_id and m.property_id=new.property_id and m.account_id=new.account_id;
+  if available<new.amount_minor then
+   raise exception 'insufficient_funds' using errcode='22023';
+  end if;
+ end if;
+ return new;
+end $;
+create trigger finance_account_balance_guard before insert on hotel_private.finance_account_movements
+for each row execute function hotel_private.guard_finance_account_balance();
+
 create function hotel_private.post_operational_settlement_to_finance()
 returns trigger
 language plpgsql security definer set search_path=''
@@ -604,6 +628,7 @@ begin
 end $$;
 
 revoke all on function hotel_private.finance_route_account(uuid,uuid,text,text,uuid),
+ hotel_private.guard_finance_account_balance(),
  hotel_private.post_operational_settlement_to_finance(),
  hotel_private.post_operational_cafe_receipt_to_finance(),
  hotel_private.post_operational_expense_to_finance(),
