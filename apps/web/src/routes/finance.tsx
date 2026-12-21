@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { PageHeader } from "@/components/common/page-header";
 import { OperationalFinance } from "@/components/property/operational-finance";
+import { PayrollPanel } from "@/components/property/payroll-panel";
 import { PermissionDenied } from "@/components/states";
 import { moduleHead } from "@/config/head";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -60,6 +61,7 @@ function FinancePage() {
           : "Manage this property's accounts, funds, transfers and petty-cash expenses, with reports derived from persisted financial movements."}
       />
       <OperationalFinance scope={session.scope} token={token} ar={ar} />
+      <PayrollPanel scope={session.scope} token={token} ar={ar} />
     </main>
   );
 }
