@@ -156,7 +156,7 @@ $$;
 create function hotel_private.guard_finance_account_balance()
 returns trigger
 language plpgsql security definer set search_path=''
-as $
+as $$
 declare available numeric;
 begin
  if new.direction='out' then
@@ -173,7 +173,7 @@ begin
   end if;
  end if;
  return new;
-end $;
+end $$;
 create trigger finance_account_balance_guard before insert on hotel_private.finance_account_movements
 for each row execute function hotel_private.guard_finance_account_balance();
 
