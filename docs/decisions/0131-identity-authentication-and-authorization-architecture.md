@@ -1,6 +1,6 @@
 # 0131 — Identity, Authentication, Authorization & Access Architecture
 
-- **Status:** Portal and authorization principles retained; provider implementation blocked and governed by ADR-0002
+- **Status:** Portal and authorization principles retained; current Supabase Auth integration remains the implementation baseline; owner dashboard credentials are managed separately
 - **Decision area:** Platform identity, guest/staff/company access, authorization, account lifecycle, and tenant isolation
 - **Product surface:** One responsive web application with four entry portals: platform owner, management, staff and guest
 - **Related decisions:** 0005, 0045, 0053, 0079, 0080, 0081
@@ -188,18 +188,15 @@ All portals require loading, empty, denied, expired-session, recovery and failur
 
 ## 12. Decisions still open before backend implementation
 
-- **Provider constraint:** Supabase is expressly prohibited for the current recovery scope. No alternative identity provider, production database provider, connection pooler or session-delivery mechanism has been selected or approved. Do not install a replacement SDK/service or add a paid dependency without a new owner-approved ADR.
-- Database engine remains PostgreSQL; deployment/hosting and authenticated database access require a separately accepted implementation decision.
-- Email/SMS delivery providers, OTP/password/passkey mix and costs.
-- MFA requirements by role and action.
-- Exact tenant verification and independent-hotel provisioning workflow.
-- Final permission catalogue, role conflict matrix, separation-of-duties rules and field-level classifications.
-- Session duration, device/session policy, recovery escalation and lockout thresholds.
+- The application already integrates with the owner's Supabase Auth/PostgreSQL project and Vercel deployment. These resources are managed in a separate account from the tools connected to this session. Preserve existing project references, environment variables and session contracts; do not create a replacement project or provider solely because this session cannot inspect the dashboard.
+- Whether the owner needs to grant read-only dashboard access for direct inspection of deployed migration state, backups, environment configuration and deployment settings.
+- MFA requirements by role and action, final permission catalogue, role conflict matrix, separation-of-duties rules and field-level classifications.
+- Session duration, device/session policy, recovery escalation and lockout thresholds, after reviewing existing configured behavior.
 - Applicable legal requirements for guest registration, identity checks, privacy, retention and consent in each operating jurisdiction.
 - Whether a guest may create an account before any booking, and which non-booking services may be used anonymously.
 - Exact route copy and visual designs.
 
 ## 13. Implementation guardrails
 
-This is an identity/access architecture record, not approval to connect a live identity provider, provision real tenants, create/apply production migrations, access production data or deploy. Existing Supabase Auth/PostgREST code and SQL contracts depending on auth.users/auth.uid() are legacy and non-compliant with the current owner constraint; do not extend or activate them. Replacement implementation is blocked until provider and server integration are explicitly approved. Preserve existing records and migration history.
+This record does not authorize rotating credentials, creating a duplicate identity provider, replacing the existing Supabase project, altering production database data, applying production migrations, or changing the deployed Vercel project. Continue using the existing owner-managed Supabase Auth/PostgreSQL integration and server-only environment configuration. Dashboard access from this session is separate; do not infer that a resource is absent because the linked account cannot list it.
 

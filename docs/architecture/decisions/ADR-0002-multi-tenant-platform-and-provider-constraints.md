@@ -1,15 +1,15 @@
-# ADR-0002 — Multi-tenant Platform and Provider Constraints
+# ADR-0002 — Multi-tenant Platform and Existing Infrastructure
 
-- **Status:** Accepted for product scope and hard constraints; identity/database provider implementation remains blocked.
+- **Status:** Accepted for multi-tenant scope and portal model; existing Supabase/Vercel integration is retained.
 - **Date:** 2026-12-22
 - **Decision owner:** Product owner
-- **Scope:** Tenant model, four portal audiences, isolation and provider constraints.
+- **Scope:** Tenant model, four portal audiences, isolation and preservation of existing infrastructure.
 
 ## 1. Context
 
 Earlier product records described a single hotel-operating company, while the identity record separately mentioned multiple SaaS customer companies. The owner-directed recovery scope resolves the conflict: the platform supports multiple independent customer tenants, including companies with property portfolios and hotels operating independently. Four distinct portal experiences are required: platform owner, management, staff and guest.
 
-The current source tree contains PostgreSQL schema, server handlers and UI foundations, but the identity/workspace API boundary calls Supabase Auth and PostgREST directly. Supabase is expressly not permitted. No replacement provider or production database connection architecture has been approved.
+The current source tree contains PostgreSQL schema, server handlers and UI foundations. The identity/workspace API boundary already calls the owner's Supabase Auth and PostgREST endpoints. The application is deployed through the owner's Vercel project. Those services are managed in a separate account from the tools currently connected to this session; this is an access boundary, not a reason to replace the working integration.
 
 ## 2. Tenant and property model
 
@@ -58,14 +58,13 @@ Platform-owner status does not imply unrestricted access to guest profiles, iden
 
 ## 5. Provider and dependency constraints
 
-- **Supabase is prohibited** for this recovery scope. This includes Supabase Auth, Supabase-hosted PostgreSQL, PostgREST, Storage, Realtime, Edge Functions, Supabase CLI as an environment/deployment path and direct HTTP calls to Supabase endpoints.
-- PostgreSQL remains the intended relational database engine. Production database host/provider, network access, pooling, migration runner and backup/restore model remain TBD.
-- No alternative identity provider, OAuth/OIDC broker, session store, email/SMS provider or paid hosted dependency is selected by this ADR.
-- Do not add a new SDK, provider, server service or paid integration until the owner explicitly approves a separate architecture decision.
-- Current repository uses TanStack Start server handlers inside apps/web; no separate apps/api or NestJS service was found in the 2026-12-22 tree audit. Retain the existing app surface while reviewing its server boundary; do not create another backend by assumption.
-- Existing Supabase-coupled code and SQL are legacy. In particular, identity.server.ts calls /auth/v1 and /rest/v1/rpc; foundation SQL references auth.users and auth.uid(). Do not extend or activate those paths.
-
-This provider constraint blocks live login/session, tenant provisioning and live reads/writes. Until resolved, pages must show honest unavailable states and must not claim an action succeeded.
+- Retain the existing Supabase Auth and PostgreSQL integration configured by the owner. Its dashboard, secrets and project ownership are managed in a separate account from the tools currently connected to this session.
+- Retain the existing Vercel project/deployment and its current project/environment configuration.
+- Do not provision duplicate Supabase or Vercel projects, create a second database, rotate/replace credentials, change project references or migrate providers simply because direct dashboard access is unavailable in this session.
+- Continue using current server-side environment configuration and typed API boundaries. Never expose service-role/secret keys or database credentials to browser code.
+- Existing direct Supabase Auth and PostgREST calls in identity.server.ts are part of the current implementation. Preserve them unless a separately approved architecture decision requires a change.
+- No claim is made that live Supabase project settings, Vercel environment variables, deployed migration ledger or backups were inspected during this audit. Direct verification of those settings requires access to the owner's account.
+- Continue using versioned SQL migrations, transactions, constraints, idempotency and security tests. Preserve migration history and verify actual applied migrations before planning schema changes.
 
 ## 6. Data, finance and audit invariants
 
@@ -94,11 +93,10 @@ Positive consequences:
 - Provider selection is not silently inferred from imported architecture or legacy code.
 
 Known blockers:
-1. No permitted identity provider/session model has been selected.
-2. No permitted production PostgreSQL hosting/connection approach has been selected.
-3. Existing hotel_properties.company_id is non-null and does not yet represent independent-hotel tenancy.
-4. Platform-control and employee workspaces contain preview data and can be wired only after the identity/data boundary is replaced.
-5. Existing CI/schema tests have not been rerun as part of this recovery commit; no E2E acceptance is claimed.
+1. Direct inspection of the owner-managed Supabase/Vercel dashboards, environment variables, applied migration ledger and production data was not available through the currently connected account.
+2. Existing hotel_properties.company_id is non-null and does not yet represent independent-hotel tenancy.
+3. Platform-control and employee workspaces contain preview data in the inspected source; those specific screens still need verification against the deployed app.
+4. Existing CI/schema tests and E2E acceptance were not complete at the time of the original Phase 0 inspection.
 
 ## 9. Acceptance tests required before live enablement
 
@@ -113,4 +111,4 @@ Known blockers:
 - Money, journals, cashier, reservation and inventory invariants remain transactionally correct.
 - Arabic/English RTL/LTR and desktop/tablet/mobile journeys pass E2E tests.
 
-ADR-0002 does not authorize production infrastructure, migration execution, deployment or public tenant signup.
+ADR-0002 does not authorize changing production infrastructure, applying migrations, changing the deployed project or enabling public tenant signup. Existing production services should remain intact.

@@ -3,7 +3,7 @@
 **Status:** Canonical working baseline aligned to approved product decisions and the master roadmap  
 **Last reconciled:** 2026-12-22
 
-> Recovery override: multi-tenant company/independent-hotel operation, four portals and the no-Supabase constraint are governed by ADR-0002. Older single-company assumptions are superseded where they conflict.  
+> Recovery override: multi-tenant company/independent-hotel operation and four portals are governed by ADR-0002. The existing Supabase and Vercel environments remain the baseline and are managed under a separate owner account; do not replace or duplicate them.  
 **Repository:** `3laa2511/hotel-saas-platform`
 
 > This document supersedes conflicting assumptions in the imported blueprint. Approved decision records and the master roadmap remain authoritative for detailed domain requirements. Architecture choices marked **TBD** are not silently approved by this document.
@@ -84,13 +84,12 @@ The tenant model is not deferred: multiple company and independent-hotel tenants
 ## 7. Architecture direction
 
 - Modular monolith first; do not introduce microservices without measured evidence and an approved decision.
-- PostgreSQL remains the intended authoritative relational database engine. Production provider, hosting and connection model are unselected.
-- Supabase is prohibited for this recovery scope. Existing Supabase Auth, PostgREST and auth.users/auth.uid() dependencies are legacy and must not be extended or activated.
-- Current repository implementation is TanStack Start + React + TypeScript; trusted server handlers are inside apps/web. No separate NestJS apps/api service exists in the audited tree.
-- No alternative identity provider, paid database service or new backend package is approved yet. Resolve this through ADR-0002 before implementing real login, sessions or tenant writes.
+- Retain the existing TanStack Start + React + TypeScript application and current server routes.
+- Retain the existing Supabase Auth + PostgreSQL backend and existing Vercel project/deployment. Their dashboards and credentials are maintained in a separate owner account.
+- Do not provision a duplicate Supabase project, create a parallel database, replace Auth, change project references or migrate providers merely because direct dashboard access is unavailable in this session.
+- Use existing server-only Supabase configuration. Never place secrets or privileged database access in browser code.
 - Trusted backend owns identity verification, tenant resolution, authorization, business rules, validation and database access.
-- API contract first; frontend uses typed services and clearly marked mock adapters only until real integration is approved.
-- SQL migrations, constraints, transactions, idempotency and automated database/security tests are version-controlled.
+- Preserve existing SQL migrations, transactions, constraints, idempotency and security tests.
 - Server-side authorization is mandatory; browser role previews and hidden controls are UX only.
 - Preserve records and migration history. Do not edit applied migrations or run production migrations without explicit approval.
 

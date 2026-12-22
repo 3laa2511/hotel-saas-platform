@@ -4,7 +4,7 @@
 **Project:** `3laa2511/hotel-saas-platform`  
 **Last reconciled:** 2026-12-22
 
-> Current owner-directed scope and provider constraints are in ADR-0002. It overrides older single-company and Supabase assumptions.
+> Current owner-directed multi-tenant scope is in ADR-0002. The existing Supabase/Vercel project is active under a separate owner account; preserve it and do not provision duplicate projects or replace it because connected tools cannot see that account.
 
 These instructions apply to AI coding agents, human contributors, and automated development workflows.
 
@@ -68,17 +68,16 @@ A route, migration file or isolated test is not proof that a workflow is live, i
 
 ## 5. Architecture rules
 
-ADR-0002 governs current product scope, tenant boundaries and provider prohibitions. Retain compatible engineering controls from ADR-0001.
+The existing implementation and owner-managed account configuration are the baseline. Preserve the deployed application and integration while extending it safely.
 
-- PostgreSQL remains the intended transactional database engine; production provider and connection model are not selected.
-- Supabase is prohibited for this recovery scope. Existing Supabase Auth/PostgREST calls and SQL objects depending on auth.users/auth.uid() are legacy and must not be extended or activated.
-- The current repository web application is TanStack Start + React + TypeScript. Server handlers live under apps/web/src/server and API routes under apps/web/src/routes; no apps/api or deployed NestJS service exists in the audited tree.
-- Do not scaffold another backend, install an identity provider, add a paid integration or replace persistence until an owner-approved ADR specifies the permitted implementation.
+- Retain the current TanStack Start + React + TypeScript application and trusted server routes.
+- Retain the existing Supabase Auth/PostgreSQL integration and current Supabase project configured by the owner. Its credentials and dashboard are managed in a separate account from the tools connected to this session.
+- Retain the existing Vercel deployment/project. Do not create duplicate projects, swap project references, rotate credentials or replace providers because connected tools cannot see the owner's account.
+- Use existing server-only environment variables and API contracts. Never expose keys, service credentials or database URLs in browser code or commits.
 - The trusted server owns identity verification, tenant resolution, authorization, validation, business rules and privileged data access.
-- API contracts first; frontend services consume typed contracts. Fixtures remain preview/test data and never represent production success.
-- Versioned SQL migrations, transactions, constraints, idempotency and automated security/integration tests are required.
-- Server-side authorization is mandatory. UI role previews, hidden controls, client-side filters and browser storage are never authorization boundaries.
-- Preserve records and applied migration history. Never edit an applied migration; verify each target migration ledger before proposing a forward migration.
+- Fixtures remain clearly identified as preview/test data and never represent production success.
+- Versioned SQL migrations, transactions, constraints, idempotency and automated security/integration tests remain required.
+- Preserve records and applied migration history. Never edit an applied migration; verify the target database migration ledger before proposing a forward migration.
 
 ## 6. Security, privacy, and authorization
 

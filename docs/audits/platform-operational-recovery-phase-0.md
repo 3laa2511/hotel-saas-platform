@@ -11,9 +11,9 @@
 
 Phase 0 repository inspection is complete. The repository contains a substantial web application, server-side handlers, 119 numbered SQL foundation files, database test scripts and GitHub Actions workflows. It is not documentation-only.
 
-The highest-priority architecture blocker is that the current identity/workspace server path is coupled directly to Supabase Auth and PostgREST, while the owner direction prohibits Supabase. The current schema also requires every property to reference a company, so an independent hotel is not represented as a first-class tenant.
+The repository uses Supabase Auth/PostgREST as its existing identity and database integration and has an existing Vercel deployment. The owner clarified that the working projects are managed under a separate account from the tools currently connected to this session. Preserve the integration; direct inspection of service dashboards, secrets and live migration ledger was not available here.
 
-No replacement identity provider, production database access, deployment verification, migration application or end-to-end operational test was performed during this audit.
+A separate data-model gap remains: the current schema requires every property to reference a company, so an independent hotel is not represented as a first-class tenant. No production database was accessed and no migration was applied during this audit.
 
 ## 2. Branch and repository state
 
@@ -46,7 +46,7 @@ Route/module presence does not prove an integrated or production-ready workflow.
 
 ## 4. Authentication, portals and tenancy
 
-### 4.1 Supabase coupling — critical blocker
+### 4.1 Existing Supabase integration — external account not directly inspected
 
 apps/web/src/server/identity.server.ts:
 - Reads HOTEL_SUPABASE_URL and HOTEL_SUPABASE_PUBLISHABLE_KEY.
@@ -56,7 +56,7 @@ apps/web/src/server/identity.server.ts:
 
 Route files api.auth.login.ts, api.auth.session.ts, api.auth.refresh.ts, api.auth.logout.ts and api.workspace.ts rely on that server boundary. This is a direct provider dependency even though no Supabase SDK is required in the web package manifest.
 
-The owner constraint is no Supabase. These endpoints are legacy/non-compliant for recovery scope and must not be extended or treated as live implementation. No replacement provider is approved, so real login/session/tenant writes are blocked rather than simulated.
+The owner clarified that this is the existing backend integration, with Supabase/Vercel managed under a separate account. These endpoints should not be removed or replaced just because dashboard access is unavailable here. The repository code shows the intended integration contract; it does not expose secret values or establish the current production migration state.
 
 ### 4.2 Preview identity is not authentication
 
@@ -126,9 +126,8 @@ All were Draft at inspection time. Refresh current status before integration dec
 
 | Priority | Blocker | Required evidence before closure |
 |---|---|---|
-| P0 | No approved non-Supabase identity/session implementation | Accepted provider/architecture decision, login/session/API tests, revocation and audience validation |
+| P1 | Owner-managed Supabase/Vercel dashboard settings are not directly visible in the connected account | Read-only owner-account access when live environment, secrets, migration ledger or deployment settings need inspection |
 | P0 | No independent-hotel tenant root in current schema | Reviewed tenant ERD, non-destructive mapping, SQL integration and cross-tenant tests |
-| P0 | Current platform API path is Supabase-bound | New trusted server adapter and authorization tests without Supabase |
 | P1 | Platform and employee pages contain preview behavior | Live typed service contracts; remove preview identities from live mode; show honest unavailable state until connected |
 | P1 | Four distinct portals not verified as implemented | Route inventory, audience denial tests and portal E2E |
 | P1 | Operational modules not verified end-to-end | UI/API/database traceability and role-scoped integration tests |
@@ -141,7 +140,7 @@ All were Draft at inspection time. Refresh current status before integration dec
 - Repository and branch reality: **inspected**.
 - Existing product/technical contradictions: **documented**.
 - Tenant and portal target: **recorded in ADR-0002**.
-- Provider replacement: **blocked / not selected**.
+- Existing provider integration: **present in source; owner dashboard not directly inspected from this session**.
 - Production database/deployment: **not verified and not accessed**.
 - Operational acceptance: **not started**.
 
