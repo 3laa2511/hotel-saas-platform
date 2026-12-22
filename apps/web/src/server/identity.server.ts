@@ -316,7 +316,17 @@ const operationalFinanceCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("receipt"),...financeRequestId,reservationId:uuid,amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference}),
  z.strictObject({op:z.literal("refund"),...financeRequestId,reservationId:uuid,amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
+const financeCategory=z.enum(["all","payroll","cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]);
+const financeReportCommand=z.strictObject({scope:z.enum(["property","company"]),period:z.enum(["day","month","year"]),anchor:z.iso.date().optional(),category:financeCategory,page:z.number().int().min(0).max(100000)});
+const treasuryCommand=z.discriminatedUnion("op",[
+ z.strictObject({op:z.literal("read"),page:z.number().int().min(0).max(100000)}),
+ z.strictObject({op:z.literal("opening"),...financeRequestId,toMethod:financeMethod,amountMinor:financeAmount.min(1),reference:financeReference,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("transfer"),...financeRequestId,fromMethod:financeMethod,toMethod:financeMethod,amountMinor:financeAmount.min(1),reference:financeReference,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
+]);
 const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("financeReporting"),command:financeReportCommand}),
+  z.strictObject({...offerScope,action:z.literal("treasury"),command:treasuryCommand}),
   z.strictObject({...offerScope,action:z.literal("operationalFinance"),command:operationalFinanceCommand}),
   z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim","followup","close","cancel","deliver","fail"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),description:z.string().max(300).optional(),returnable:z.boolean().optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
   z.strictObject({...offerScope,action:z.literal("feed")}),
@@ -376,6 +386,8 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="financeReporting") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_finance_reporting",fetcher,{...scope,d:data.command},true));
+    if(data.action==="treasury") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_treasury_operation",fetcher,{...scope,d:data.command},true));
     if(data.action==="operationalFinance") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_operational_finance",fetcher,{...scope,d:data.command},true));
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
