@@ -135,7 +135,7 @@ The repository is not documentation-only. The recovery branch contains:
 - 119 numbered SQL foundation files under database/foundation, plus database tests and GitHub Actions workflows.
 - Existing reservation, front-desk, rooms, housekeeping, maintenance, guest services, workforce, procurement, inventory and financial modules/routes at different maturity levels.
 
-Repository presence is not production acceptance. Platform-control and employee overview still use preview data. Identity/workspace handlers directly call Supabase Auth/PostgREST over HTTP, although Supabase is prohibited. The schema requires a company parent for hotel_properties, so first-class independent-hotel tenancy is not established. Live database state, migration application, deployments, CI execution and full E2E behavior were not verified.
+Repository presence is not production acceptance. Platform-control and employee overview still use preview data. Identity/workspace handlers directly call the owner's existing Supabase Auth/PostgREST integration; the associated account is not directly visible through the currently connected tools. The schema requires a company parent for hotel_properties, so first-class independent-hotel tenancy is not established. Live database state, migration application, deployments, CI execution and full E2E behavior were not verified.
 
 See docs/audits/platform-operational-recovery-phase-0.md and docs/planning/platform-recovery-tracker.md for evidence and blockers.
 
