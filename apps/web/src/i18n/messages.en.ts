@@ -353,7 +353,7 @@ export const en: Messages = {
     noAccess: "Your account has no active access here. Contact your administrator or open a staff invitation.",
     guest: "Guest services",
     guestHelp: "Use your hotel's own link to view booking updates and hotel offers.",
-    booking: "Explore the booking preview",
+    booking: "Open the booking page",
     invite: "Open a staff invitation",
     preview: "Preview account forms",
     previewNote: "These forms are for demonstration. Use fictional data only.",
