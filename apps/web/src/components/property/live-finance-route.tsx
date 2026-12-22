@@ -1,3 +1,5 @@
+import { extendedFinance } from "@/lib/finance-mode";
+import { PayrollPanel } from "./payroll-panel";
 import { Link } from "@tanstack/react-router";
 import { FinanceAccounts } from "./finance-accounts";
 import { OperationalFinance } from "./operational-finance";
@@ -20,7 +22,7 @@ export function LiveFinanceRoute({ reports = false }: { reports?: boolean }) {
       <Link to="/access" search={{}} className="inline-flex rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm">{ar?"الانتقال إلى تسجيل الدخول":"Go to sign in"}</Link>
     </section>;
   }
-  return reports
+  return reports && !extendedFinance
     ? <FinanceAccounts key={scope.companyId+":"+scope.propertyId} scope={scope} token={token} ar={ar}/>
-    : <OperationalFinance key={scope.companyId+":"+scope.propertyId} scope={scope} token={token} ar={ar}/>;
+    : <><OperationalFinance key={scope.companyId+":"+scope.propertyId} scope={scope} token={token} ar={ar}/>{extendedFinance && <PayrollPanel key={scope.companyId+scope.propertyId} scope={scope} token={token} ar={ar}/>}</>;
 }

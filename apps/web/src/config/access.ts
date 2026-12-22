@@ -31,14 +31,14 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
 
 const PROPERTY_LEAD: readonly ModuleKey[] = [
   "overview", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance",
-  "guestServices", "guestDirectory", "folios", "reports", "settings", "approvals", "hr", "attendance",
+  "guestServices", "guestDirectory", "folios", "finance", "reports", "settings", "approvals", "hr", "attendance",
   "scheduling", "procurement", "inventory", "laundry", "foodBeverage", "revenueManagement",
   "groupBookings", "assetsFacilities", "safety", "sustainability", "vendorManagement",
   "documents",
 ];
 const COMPANY_LEAD: readonly ModuleKey[] = [
   "overview", "companyPortfolio", "peopleAccess", "centralDepartments", "approvals",
-  "hr", "scheduling", "reservations", "folios", "reports", "settings", "procurement", "inventory",
+  "hr", "scheduling", "reservations", "folios", "finance", "reports", "settings", "procurement", "inventory",
   "revenueManagement", "groupBookings", "guestDirectory", "loyalty", "auditCompliance", "integrations",
   "analytics", "sustainability", "vendorManagement", "directBooking", "contactCenter",
   "privacy", "documents",
@@ -61,8 +61,8 @@ export const ROLE_MODULE_ACCESS: Record<Role, readonly ModuleKey[]> = {
   companyOwner: COMPANY_LEAD,
   headOfficeAdmin: COMPANY_LEAD,
   operationsDirector: ["overview", "myWork", "companyPortfolio", "centralDepartments", "peopleAccess", "reservations", "frontDesk", "rooms", "housekeeping", "maintenance", "guestServices", "reports", "approvals", "hr", "scheduling", "procurement", "inventory", "assetsFacilities", "safety", "vendorManagement"],
-  financeDirector: ["overview", "companyPortfolio", "folios", "reports", "revenueManagement", "groupBookings", "analytics", "documents", "procurement"],
-  hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "reports"],
+  financeDirector: ["overview", "companyPortfolio", "folios", "finance", "reports", "revenueManagement", "groupBookings", "analytics", "documents", "procurement"],
+  hrManager: ["overview", "peopleAccess", "hr", "attendance", "scheduling", "approvals", "documents", "finance", "reports"],
   revenueManager: ["overview", "reservations", "folios", "reports", "revenueManagement", "groupBookings", "directBooking", "analytics"],
   propertyManager: [...PROPERTY_LEAD, "myWork"],
   frontDeskManager: DEPARTMENT["frontDeskManager"]!,

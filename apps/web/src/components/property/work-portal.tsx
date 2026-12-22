@@ -324,13 +324,6 @@ export function WorkPortal() {
               <ArrowUpRight size={15} />
             </Link>
           </aside>
-          <Link
-            to="/access"
-            search={{ preview: "demo" }}
-            className="w-fit text-xs text-muted-foreground underline"
-          >
-            {m.preview}
-          </Link>
         </div>
       ) : (
         <>

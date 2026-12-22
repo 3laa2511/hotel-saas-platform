@@ -1,3 +1,4 @@
+import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
 import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
 import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
@@ -307,9 +308,21 @@ const financeMethod=z.enum(["cash","bankTransfer","externalCard"]);
 const financeReference=z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/);
 const operationalFinanceCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("read"),day:z.iso.date().optional()}),
+ z.strictObject({op:z.literal("report"),fromDate:z.iso.date(),toDate:z.iso.date()}),
+ z.strictObject({op:z.literal("accountsRead")}),
+ z.strictObject({op:z.literal("createAccount"),...financeRequestId,code:z.string().regex(/^[A-Z0-9_-]{1,32}$/),name:z.string().trim().min(1).max(120),accountType:z.enum(["cash_drawer","cash_safe","petty_cash","bank","card_clearing","wallet_clearing"]),openingMinor:financeAmount,custodianId:uuid.optional()}),
+ z.strictObject({op:z.literal("setRoute"),...financeRequestId,method:z.enum(["cash","bankTransfer","externalCard"]),accountId:uuid,actorId:uuid.optional()}),
+ z.strictObject({op:z.literal("transfer"),...financeRequestId,fromAccountId:uuid,toAccountId:uuid,amountMinor:financeAmount.min(1),feeMinor:financeAmount.optional(),reference:financeReference}),
+ z.strictObject({op:z.literal("fundExpense"),...financeRequestId,accountId:uuid,category:z.enum(["cafe_supplier","electricity","water","operating_service","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),reference:financeReference}),
+ z.strictObject({op:z.literal("voidFundExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("payrollRead"),runId:uuid.optional()}),
+ z.strictObject({op:z.literal("createPayrollRun"),...financeRequestId,periodStart:z.iso.date(),periodEnd:z.iso.date()}),
+ z.strictObject({op:z.literal("setPayrollLine"),...financeRequestId,runId:uuid,employeeId:uuid,baseMinor:financeAmount,allowancesMinor:financeAmount,overtimeMinor:financeAmount,incentivesMinor:financeAmount,deductionsMinor:financeAmount,advanceRecoveryMinor:financeAmount,employerContributionsMinor:financeAmount}),
+ z.strictObject({op:z.literal("approvePayrollRun"),...financeRequestId,runId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("payrollPayment"),...financeRequestId,runId:uuid,accountId:uuid,amountMinor:financeAmount.min(1),reference:financeReference}),
  z.strictObject({op:z.literal("openShift"),...financeRequestId,amountMinor:financeAmount}),
  z.strictObject({op:z.literal("closeShift"),...financeRequestId,shiftId:uuid,amountMinor:financeAmount,reason:z.string().max(500)}),
- z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
+ z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
  z.strictObject({op:z.literal("voidExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({op:z.literal("addExtra"),...financeRequestId,reservationId:uuid,title:z.string().trim().min(1).max(120),quantity:z.number().int().min(1).max(999),unitMinor:financeAmount.min(1)}),
  z.strictObject({op:z.literal("creditExtra"),...financeRequestId,reservationId:uuid,extraId:uuid,reason:z.string().trim().min(1).max(500)}),
@@ -386,9 +399,18 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(extendedFinance && (data.action==="financeReporting" || data.action==="treasury"))
+      throw new BoundaryError(403,"scope_forbidden");
     if(data.action==="financeReporting") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_finance_reporting",fetcher,{...scope,d:data.command},true));
     if(data.action==="treasury") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_treasury_operation",fetcher,{...scope,d:data.command},true));
-    if(data.action==="operationalFinance") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_operational_finance",fetcher,{...scope,d:data.command},true));
+    if(data.action==="operationalFinance") {
+      const controlOps=["accountsRead","createAccount","setRoute","transfer","fundExpense","voidFundExpense"];
+      const payrollOps=["payrollRead","createPayrollRun","setPayrollLine","approvePayrollRun","payrollPayment"];
+      if(!extendedFinance && (payrollOps.includes(data.command.op) || controlOps.includes(data.command.op) || data.command.op==="report"))
+        throw new BoundaryError(403,"scope_forbidden");
+      const rpc=payrollOps.includes(data.command.op)?"hotel_payroll_control":controlOps.includes(data.command.op)?"hotel_finance_control":data.command.op==="report"?"hotel_operational_finance_report":"hotel_operational_finance";
+      return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
+    }
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));

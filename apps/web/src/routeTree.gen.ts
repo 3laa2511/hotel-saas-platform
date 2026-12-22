@@ -9,42 +9,96 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AccessRouteImport } from './routes/access'
-import { Route as BookRouteImport } from './routes/book'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdministrationRouteImport } from './routes/administration'
+import { Route as AccessRouteImport } from './routes/access'
 import { Route as AccommodationSetupRouteImport } from './routes/accommodation-setup'
+import { Route as AdministrationRouteImport } from './routes/administration'
+import { Route as AttendanceRouteImport } from './routes/attendance'
+import { Route as BookRouteImport } from './routes/book'
 import { Route as CashierShiftRouteImport } from './routes/cashier-shift'
 import { Route as CompanyLifecycleRouteImport } from './routes/company-lifecycle'
+import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as FoliosRouteImport } from './routes/folios'
 import { Route as FrontDeskRouteImport } from './routes/front-desk'
-import { Route as GuestServicesRouteImport } from './routes/guest-services'
 import { Route as GuestDirectoryRouteImport } from './routes/guest-directory'
-import { Route as HousekeepingOperationsRouteImport } from './routes/housekeeping-operations'
+import { Route as GuestServicesRouteImport } from './routes/guest-services'
 import { Route as HousekeepingRouteImport } from './routes/housekeeping'
-import { Route as MaintenanceRouteImport } from './routes/maintenance'
+import { Route as HousekeepingOperationsRouteImport } from './routes/housekeeping-operations'
 import { Route as InventoryRouteImport } from './routes/inventory'
+import { Route as LaundryRouteImport } from './routes/laundry'
+import { Route as LeaveManagementRouteImport } from './routes/leave-management'
+import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as MyWorkRouteImport } from './routes/my-work'
 import { Route as OperationsRouteImport } from './routes/operations'
+import { Route as OrganizationStructureRouteImport } from './routes/organization-structure'
+import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as PlatformControlRouteImport } from './routes/platform-control'
+import { Route as ProcurementRouteImport } from './routes/procurement'
 import { Route as PropertyPortfolioRouteImport } from './routes/property-portfolio'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ReservationsRouteImport } from './routes/reservations'
 import { Route as RevenueManagementRouteImport } from './routes/revenue-management'
-import { Route as OrganizationStructureRouteImport } from './routes/organization-structure'
-import { Route as PeopleAccessRouteImport } from './routes/people-access'
 import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShiftSchedulingRouteImport } from './routes/shift-scheduling'
-import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
+import { Route as WorkerCleaningRouteImport } from './routes/worker-cleaning'
+import { Route as ApiWorkspaceRouteImport } from './routes/api.workspace'
+import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
+import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
+import { Route as ApiAuthRefreshRouteImport } from './routes/api.auth.refresh'
+import { Route as ApiAuthSessionRouteImport } from './routes/api.auth.session'
+import { Route as ApiCustomerBookingsRouteImport } from './routes/api.customer.bookings'
+import { Route as ApiCustomerOffersRouteImport } from './routes/api.customer.offers'
+import { Route as ApiCustomerPushRouteImport } from './routes/api.customer.push'
+import { Route as ApiInventoryMasterRouteImport } from './routes/api.inventory.master'
+import { Route as ApiInventoryMovementsRouteImport } from './routes/api.inventory.movements'
+import { Route as ApiInventorySupplyChainRouteImport } from './routes/api.inventory.supply-chain'
+import { Route as ApiProcurementFundingRouteImport } from './routes/api.procurement.funding'
+import { Route as ApiProcurementRequisitionsRouteImport } from './routes/api.procurement.requisitions'
+import { Route as ApiProcurementSuppliersRouteImport } from './routes/api.procurement.suppliers'
+import { Route as ApiReservationCleaningDispatchRouteImport } from './routes/api.reservation.cleaning-dispatch'
+import { Route as ApiReservationCleaningTasksRouteImport } from './routes/api.reservation.cleaning-tasks'
+import { Route as ApiReservationCorporateRouteImport } from './routes/api.reservation.corporate'
+import { Route as ApiReservationCorporateTermsRouteImport } from './routes/api.reservation.corporate-terms'
+import { Route as ApiReservationDailyRoomBoardRouteImport } from './routes/api.reservation.daily-room-board'
+import { Route as ApiReservationFrontOfficeRouteImport } from './routes/api.reservation.front-office'
+import { Route as ApiReservationGroupBillingRouteImport } from './routes/api.reservation.group-billing'
+import { Route as ApiReservationGroupDocumentsRouteImport } from './routes/api.reservation.group-documents'
+import { Route as ApiReservationGroupOperationsRouteImport } from './routes/api.reservation.group-operations'
+import { Route as ApiReservationGroupRefundsRouteImport } from './routes/api.reservation.group-refunds'
+import { Route as ApiReservationGroupStaysRouteImport } from './routes/api.reservation.group-stays'
+import { Route as ApiReservationGroupsRouteImport } from './routes/api.reservation.groups'
+import { Route as ApiReservationHousekeepingRouteImport } from './routes/api.reservation.housekeeping'
+import { Route as ApiReservationHousekeepingPerformanceRouteImport } from './routes/api.reservation.housekeeping-performance'
+import { Route as ApiReservationInHouseMovesRouteImport } from './routes/api.reservation.in-house-moves'
+import { Route as ApiReservationMaintenanceRouteImport } from './routes/api.reservation.maintenance'
+import { Route as ApiReservationMaintenanceAnalyticsRouteImport } from './routes/api.reservation.maintenance-analytics'
+import { Route as ApiReservationMaintenanceAssignmentsRouteImport } from './routes/api.reservation.maintenance-assignments'
+import { Route as ApiReservationOperationalTeamsRouteImport } from './routes/api.reservation.operational-teams'
+import { Route as ApiReservationPreventiveMaintenanceRouteImport } from './routes/api.reservation.preventive-maintenance'
+import { Route as ApiReservationRoomHistoryRouteImport } from './routes/api.reservation.room-history'
+import { Route as ApiReservationSettlementCorrectionsRouteImport } from './routes/api.reservation.settlement-corrections'
+import { Route as ApiReservationSettlementsRouteImport } from './routes/api.reservation.settlements'
+import { Route as ApiReservationStayChangesRouteImport } from './routes/api.reservation.stay-changes'
+import { Route as ApiReservationWorkforceRouteImport } from './routes/api.reservation.workforce'
+import { Route as ApiStaffBookingUpdatesRouteImport } from './routes/api.staff.booking-updates'
+import { Route as ApiStaffOffersRouteImport } from './routes/api.staff.offers'
 
-const BookRoute = BookRouteImport.update({ id: '/book', path: '/book', getParentRoute: () => rootRouteImport } as any)
-const AccessRoute = AccessRouteImport.update({ id: '/access', path: '/access', getParentRoute: () => rootRouteImport } as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessRoute = AccessRouteImport.update({
+  id: '/access',
+  path: '/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccommodationSetupRoute = AccommodationSetupRouteImport.update({
+  id: '/accommodation-setup',
+  path: '/accommodation-setup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministrationRoute = AdministrationRouteImport.update({
@@ -52,9 +106,14 @@ const AdministrationRoute = AdministrationRouteImport.update({
   path: '/administration',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccommodationSetupRoute = AccommodationSetupRouteImport.update({
-  id: '/accommodation-setup',
-  path: '/accommodation-setup',
+const AttendanceRoute = AttendanceRouteImport.update({
+  id: '/attendance',
+  path: '/attendance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookRoute = BookRouteImport.update({
+  id: '/book',
+  path: '/book',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CashierShiftRoute = CashierShiftRouteImport.update({
@@ -65,6 +124,11 @@ const CashierShiftRoute = CashierShiftRouteImport.update({
 const CompanyLifecycleRoute = CompanyLifecycleRouteImport.update({
   id: '/company-lifecycle',
   path: '/company-lifecycle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinanceRoute = FinanceRouteImport.update({
+  id: '/finance',
+  path: '/finance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FoliosRoute = FoliosRouteImport.update({
@@ -87,24 +151,34 @@ const GuestServicesRoute = GuestServicesRouteImport.update({
   path: '/guest-services',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HousekeepingOperationsRoute = HousekeepingOperationsRouteImport.update({
-  id: '/housekeeping-operations',
-  path: '/housekeeping-operations',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const HousekeepingRoute = HousekeepingRouteImport.update({
   id: '/housekeeping',
   path: '/housekeeping',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MaintenanceRoute = MaintenanceRouteImport.update({
-  id: '/maintenance',
-  path: '/maintenance',
+const HousekeepingOperationsRoute = HousekeepingOperationsRouteImport.update({
+  id: '/housekeeping-operations',
+  path: '/housekeeping-operations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaundryRoute = LaundryRouteImport.update({
+  id: '/laundry',
+  path: '/laundry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaveManagementRoute = LeaveManagementRouteImport.update({
+  id: '/leave-management',
+  path: '/leave-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MaintenanceRoute = MaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MyWorkRoute = MyWorkRouteImport.update({
@@ -117,9 +191,24 @@ const OperationsRoute = OperationsRouteImport.update({
   path: '/operations',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OrganizationStructureRoute = OrganizationStructureRouteImport.update({
+  id: '/organization-structure',
+  path: '/organization-structure',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PeopleAccessRoute = PeopleAccessRouteImport.update({
+  id: '/people-access',
+  path: '/people-access',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlatformControlRoute = PlatformControlRouteImport.update({
   id: '/platform-control',
   path: '/platform-control',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProcurementRoute = ProcurementRouteImport.update({
+  id: '/procurement',
+  path: '/procurement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropertyPortfolioRoute = PropertyPortfolioRouteImport.update({
@@ -142,16 +231,6 @@ const RevenueManagementRoute = RevenueManagementRouteImport.update({
   path: '/revenue-management',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OrganizationStructureRoute = OrganizationStructureRouteImport.update({
-  id: '/organization-structure',
-  path: '/organization-structure',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PeopleAccessRoute = PeopleAccessRouteImport.update({
-  id: '/people-access',
-  path: '/people-access',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RoomsRoute = RoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
@@ -167,11 +246,6 @@ const ShiftSchedulingRoute = ShiftSchedulingRouteImport.update({
   path: '/shift-scheduling',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AttendanceRoute = AttendanceRouteImport.update({
-  id: '/attendance',
-  path: '/attendance',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StayOperationsRoute = StayOperationsRouteImport.update({
   id: '/stay-operations',
   path: '/stay-operations',
@@ -182,238 +256,793 @@ const UiStatesRoute = UiStatesRouteImport.update({
   path: '/ui-states',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkerCleaningRoute = WorkerCleaningRouteImport.update({
+  id: '/worker-cleaning',
+  path: '/worker-cleaning',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWorkspaceRoute = ApiWorkspaceRouteImport.update({
+  id: '/api/workspace',
+  path: '/api/workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
+  id: '/api/auth/login',
+  path: '/api/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
+  id: '/api/auth/logout',
+  path: '/api/auth/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthRefreshRoute = ApiAuthRefreshRouteImport.update({
+  id: '/api/auth/refresh',
+  path: '/api/auth/refresh',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSessionRoute = ApiAuthSessionRouteImport.update({
+  id: '/api/auth/session',
+  path: '/api/auth/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCustomerBookingsRoute = ApiCustomerBookingsRouteImport.update({
+  id: '/api/customer/bookings',
+  path: '/api/customer/bookings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCustomerOffersRoute = ApiCustomerOffersRouteImport.update({
+  id: '/api/customer/offers',
+  path: '/api/customer/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCustomerPushRoute = ApiCustomerPushRouteImport.update({
+  id: '/api/customer/push',
+  path: '/api/customer/push',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInventoryMasterRoute = ApiInventoryMasterRouteImport.update({
+  id: '/api/inventory/master',
+  path: '/api/inventory/master',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInventoryMovementsRoute = ApiInventoryMovementsRouteImport.update({
+  id: '/api/inventory/movements',
+  path: '/api/inventory/movements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInventorySupplyChainRoute = ApiInventorySupplyChainRouteImport.update({
+  id: '/api/inventory/supply-chain',
+  path: '/api/inventory/supply-chain',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProcurementFundingRoute = ApiProcurementFundingRouteImport.update({
+  id: '/api/procurement/funding',
+  path: '/api/procurement/funding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProcurementRequisitionsRoute =
+  ApiProcurementRequisitionsRouteImport.update({
+    id: '/api/procurement/requisitions',
+    path: '/api/procurement/requisitions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiProcurementSuppliersRoute = ApiProcurementSuppliersRouteImport.update({
+  id: '/api/procurement/suppliers',
+  path: '/api/procurement/suppliers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReservationCleaningDispatchRoute =
+  ApiReservationCleaningDispatchRouteImport.update({
+    id: '/api/reservation/cleaning-dispatch',
+    path: '/api/reservation/cleaning-dispatch',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationCleaningTasksRoute =
+  ApiReservationCleaningTasksRouteImport.update({
+    id: '/api/reservation/cleaning-tasks',
+    path: '/api/reservation/cleaning-tasks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationCorporateRoute = ApiReservationCorporateRouteImport.update({
+  id: '/api/reservation/corporate',
+  path: '/api/reservation/corporate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReservationCorporateTermsRoute =
+  ApiReservationCorporateTermsRouteImport.update({
+    id: '/api/reservation/corporate-terms',
+    path: '/api/reservation/corporate-terms',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationDailyRoomBoardRoute =
+  ApiReservationDailyRoomBoardRouteImport.update({
+    id: '/api/reservation/daily-room-board',
+    path: '/api/reservation/daily-room-board',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationFrontOfficeRoute =
+  ApiReservationFrontOfficeRouteImport.update({
+    id: '/api/reservation/front-office',
+    path: '/api/reservation/front-office',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupBillingRoute =
+  ApiReservationGroupBillingRouteImport.update({
+    id: '/api/reservation/group-billing',
+    path: '/api/reservation/group-billing',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupDocumentsRoute =
+  ApiReservationGroupDocumentsRouteImport.update({
+    id: '/api/reservation/group-documents',
+    path: '/api/reservation/group-documents',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupOperationsRoute =
+  ApiReservationGroupOperationsRouteImport.update({
+    id: '/api/reservation/group-operations',
+    path: '/api/reservation/group-operations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupRefundsRoute =
+  ApiReservationGroupRefundsRouteImport.update({
+    id: '/api/reservation/group-refunds',
+    path: '/api/reservation/group-refunds',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupStaysRoute =
+  ApiReservationGroupStaysRouteImport.update({
+    id: '/api/reservation/group-stays',
+    path: '/api/reservation/group-stays',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationGroupsRoute = ApiReservationGroupsRouteImport.update({
+  id: '/api/reservation/groups',
+  path: '/api/reservation/groups',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReservationHousekeepingRoute =
+  ApiReservationHousekeepingRouteImport.update({
+    id: '/api/reservation/housekeeping',
+    path: '/api/reservation/housekeeping',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationHousekeepingPerformanceRoute =
+  ApiReservationHousekeepingPerformanceRouteImport.update({
+    id: '/api/reservation/housekeeping-performance',
+    path: '/api/reservation/housekeeping-performance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationInHouseMovesRoute =
+  ApiReservationInHouseMovesRouteImport.update({
+    id: '/api/reservation/in-house-moves',
+    path: '/api/reservation/in-house-moves',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationMaintenanceRoute =
+  ApiReservationMaintenanceRouteImport.update({
+    id: '/api/reservation/maintenance',
+    path: '/api/reservation/maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationMaintenanceAnalyticsRoute =
+  ApiReservationMaintenanceAnalyticsRouteImport.update({
+    id: '/api/reservation/maintenance-analytics',
+    path: '/api/reservation/maintenance-analytics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationMaintenanceAssignmentsRoute =
+  ApiReservationMaintenanceAssignmentsRouteImport.update({
+    id: '/api/reservation/maintenance-assignments',
+    path: '/api/reservation/maintenance-assignments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationOperationalTeamsRoute =
+  ApiReservationOperationalTeamsRouteImport.update({
+    id: '/api/reservation/operational-teams',
+    path: '/api/reservation/operational-teams',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationPreventiveMaintenanceRoute =
+  ApiReservationPreventiveMaintenanceRouteImport.update({
+    id: '/api/reservation/preventive-maintenance',
+    path: '/api/reservation/preventive-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationRoomHistoryRoute =
+  ApiReservationRoomHistoryRouteImport.update({
+    id: '/api/reservation/room-history',
+    path: '/api/reservation/room-history',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationSettlementCorrectionsRoute =
+  ApiReservationSettlementCorrectionsRouteImport.update({
+    id: '/api/reservation/settlement-corrections',
+    path: '/api/reservation/settlement-corrections',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationSettlementsRoute =
+  ApiReservationSettlementsRouteImport.update({
+    id: '/api/reservation/settlements',
+    path: '/api/reservation/settlements',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationStayChangesRoute =
+  ApiReservationStayChangesRouteImport.update({
+    id: '/api/reservation/stay-changes',
+    path: '/api/reservation/stay-changes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiReservationWorkforceRoute = ApiReservationWorkforceRouteImport.update({
+  id: '/api/reservation/workforce',
+  path: '/api/reservation/workforce',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffBookingUpdatesRoute = ApiStaffBookingUpdatesRouteImport.update({
+  id: '/api/staff/booking-updates',
+  path: '/api/staff/booking-updates',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStaffOffersRoute = ApiStaffOffersRouteImport.update({
+  id: '/api/staff/offers',
+  path: '/api/staff/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/shift-scheduling': typeof ShiftSchedulingRoute
+  '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/accommodation-setup': typeof AccommodationSetupRoute
+  '/administration': typeof AdministrationRoute
   '/attendance': typeof AttendanceRoute
   '/book': typeof BookRoute
-  '/access': typeof AccessRoute
-  '/revenue-management': typeof RevenueManagementRoute
-  '/': typeof IndexRoute
-  '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
   '/company-lifecycle': typeof CompanyLifecycleRoute
+  '/finance': typeof FinanceRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
-  '/maintenance': typeof MaintenanceRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
   '/inventory': typeof InventoryRoute
+  '/laundry': typeof LaundryRoute
+  '/leave-management': typeof LeaveManagementRoute
+  '/maintenance': typeof MaintenanceRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
-  '/reports': typeof ReportsRoute
-  '/reservations': typeof ReservationsRoute
-  '/rooms': typeof RoomsRoute
-  '/settings': typeof SettingsRoute
-  '/ui-states': typeof UiStatesRoute
-  '/platform-control': typeof PlatformControlRoute
-  '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
-  '/accommodation-setup': typeof AccommodationSetupRoute
+  '/platform-control': typeof PlatformControlRoute
+  '/procurement': typeof ProcurementRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
+  '/reports': typeof ReportsRoute
+  '/reservations': typeof ReservationsRoute
+  '/revenue-management': typeof RevenueManagementRoute
+  '/rooms': typeof RoomsRoute
+  '/settings': typeof SettingsRoute
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
-  '/housekeeping-operations': typeof HousekeepingOperationsRoute
+  '/ui-states': typeof UiStatesRoute
+  '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/refresh': typeof ApiAuthRefreshRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/customer/bookings': typeof ApiCustomerBookingsRoute
+  '/api/customer/offers': typeof ApiCustomerOffersRoute
+  '/api/customer/push': typeof ApiCustomerPushRoute
+  '/api/inventory/master': typeof ApiInventoryMasterRoute
+  '/api/inventory/movements': typeof ApiInventoryMovementsRoute
+  '/api/inventory/supply-chain': typeof ApiInventorySupplyChainRoute
+  '/api/procurement/funding': typeof ApiProcurementFundingRoute
+  '/api/procurement/requisitions': typeof ApiProcurementRequisitionsRoute
+  '/api/procurement/suppliers': typeof ApiProcurementSuppliersRoute
+  '/api/reservation/cleaning-dispatch': typeof ApiReservationCleaningDispatchRoute
+  '/api/reservation/cleaning-tasks': typeof ApiReservationCleaningTasksRoute
+  '/api/reservation/corporate': typeof ApiReservationCorporateRoute
+  '/api/reservation/corporate-terms': typeof ApiReservationCorporateTermsRoute
+  '/api/reservation/daily-room-board': typeof ApiReservationDailyRoomBoardRoute
+  '/api/reservation/front-office': typeof ApiReservationFrontOfficeRoute
+  '/api/reservation/group-billing': typeof ApiReservationGroupBillingRoute
+  '/api/reservation/group-documents': typeof ApiReservationGroupDocumentsRoute
+  '/api/reservation/group-operations': typeof ApiReservationGroupOperationsRoute
+  '/api/reservation/group-refunds': typeof ApiReservationGroupRefundsRoute
+  '/api/reservation/group-stays': typeof ApiReservationGroupStaysRoute
+  '/api/reservation/groups': typeof ApiReservationGroupsRoute
+  '/api/reservation/housekeeping': typeof ApiReservationHousekeepingRoute
+  '/api/reservation/housekeeping-performance': typeof ApiReservationHousekeepingPerformanceRoute
+  '/api/reservation/in-house-moves': typeof ApiReservationInHouseMovesRoute
+  '/api/reservation/maintenance': typeof ApiReservationMaintenanceRoute
+  '/api/reservation/maintenance-analytics': typeof ApiReservationMaintenanceAnalyticsRoute
+  '/api/reservation/maintenance-assignments': typeof ApiReservationMaintenanceAssignmentsRoute
+  '/api/reservation/operational-teams': typeof ApiReservationOperationalTeamsRoute
+  '/api/reservation/preventive-maintenance': typeof ApiReservationPreventiveMaintenanceRoute
+  '/api/reservation/room-history': typeof ApiReservationRoomHistoryRoute
+  '/api/reservation/settlement-corrections': typeof ApiReservationSettlementCorrectionsRoute
+  '/api/reservation/settlements': typeof ApiReservationSettlementsRoute
+  '/api/reservation/stay-changes': typeof ApiReservationStayChangesRoute
+  '/api/reservation/workforce': typeof ApiReservationWorkforceRoute
+  '/api/staff/booking-updates': typeof ApiStaffBookingUpdatesRoute
+  '/api/staff/offers': typeof ApiStaffOffersRoute
 }
 export interface FileRoutesByTo {
-  '/shift-scheduling': typeof ShiftSchedulingRoute
+  '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/accommodation-setup': typeof AccommodationSetupRoute
+  '/administration': typeof AdministrationRoute
   '/attendance': typeof AttendanceRoute
   '/book': typeof BookRoute
-  '/access': typeof AccessRoute
-  '/revenue-management': typeof RevenueManagementRoute
-  '/': typeof IndexRoute
-  '/administration': typeof AdministrationRoute
   '/cashier-shift': typeof CashierShiftRoute
   '/company-lifecycle': typeof CompanyLifecycleRoute
+  '/finance': typeof FinanceRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
-  '/maintenance': typeof MaintenanceRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
   '/inventory': typeof InventoryRoute
+  '/laundry': typeof LaundryRoute
+  '/leave-management': typeof LeaveManagementRoute
+  '/maintenance': typeof MaintenanceRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
-  '/reports': typeof ReportsRoute
-  '/reservations': typeof ReservationsRoute
-  '/rooms': typeof RoomsRoute
-  '/settings': typeof SettingsRoute
-  '/ui-states': typeof UiStatesRoute
-  '/platform-control': typeof PlatformControlRoute
-  '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
-  '/accommodation-setup': typeof AccommodationSetupRoute
+  '/platform-control': typeof PlatformControlRoute
+  '/procurement': typeof ProcurementRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
+  '/reports': typeof ReportsRoute
+  '/reservations': typeof ReservationsRoute
+  '/revenue-management': typeof RevenueManagementRoute
+  '/rooms': typeof RoomsRoute
+  '/settings': typeof SettingsRoute
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
-  '/housekeeping-operations': typeof HousekeepingOperationsRoute
+  '/ui-states': typeof UiStatesRoute
+  '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/refresh': typeof ApiAuthRefreshRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/customer/bookings': typeof ApiCustomerBookingsRoute
+  '/api/customer/offers': typeof ApiCustomerOffersRoute
+  '/api/customer/push': typeof ApiCustomerPushRoute
+  '/api/inventory/master': typeof ApiInventoryMasterRoute
+  '/api/inventory/movements': typeof ApiInventoryMovementsRoute
+  '/api/inventory/supply-chain': typeof ApiInventorySupplyChainRoute
+  '/api/procurement/funding': typeof ApiProcurementFundingRoute
+  '/api/procurement/requisitions': typeof ApiProcurementRequisitionsRoute
+  '/api/procurement/suppliers': typeof ApiProcurementSuppliersRoute
+  '/api/reservation/cleaning-dispatch': typeof ApiReservationCleaningDispatchRoute
+  '/api/reservation/cleaning-tasks': typeof ApiReservationCleaningTasksRoute
+  '/api/reservation/corporate': typeof ApiReservationCorporateRoute
+  '/api/reservation/corporate-terms': typeof ApiReservationCorporateTermsRoute
+  '/api/reservation/daily-room-board': typeof ApiReservationDailyRoomBoardRoute
+  '/api/reservation/front-office': typeof ApiReservationFrontOfficeRoute
+  '/api/reservation/group-billing': typeof ApiReservationGroupBillingRoute
+  '/api/reservation/group-documents': typeof ApiReservationGroupDocumentsRoute
+  '/api/reservation/group-operations': typeof ApiReservationGroupOperationsRoute
+  '/api/reservation/group-refunds': typeof ApiReservationGroupRefundsRoute
+  '/api/reservation/group-stays': typeof ApiReservationGroupStaysRoute
+  '/api/reservation/groups': typeof ApiReservationGroupsRoute
+  '/api/reservation/housekeeping': typeof ApiReservationHousekeepingRoute
+  '/api/reservation/housekeeping-performance': typeof ApiReservationHousekeepingPerformanceRoute
+  '/api/reservation/in-house-moves': typeof ApiReservationInHouseMovesRoute
+  '/api/reservation/maintenance': typeof ApiReservationMaintenanceRoute
+  '/api/reservation/maintenance-analytics': typeof ApiReservationMaintenanceAnalyticsRoute
+  '/api/reservation/maintenance-assignments': typeof ApiReservationMaintenanceAssignmentsRoute
+  '/api/reservation/operational-teams': typeof ApiReservationOperationalTeamsRoute
+  '/api/reservation/preventive-maintenance': typeof ApiReservationPreventiveMaintenanceRoute
+  '/api/reservation/room-history': typeof ApiReservationRoomHistoryRoute
+  '/api/reservation/settlement-corrections': typeof ApiReservationSettlementCorrectionsRoute
+  '/api/reservation/settlements': typeof ApiReservationSettlementsRoute
+  '/api/reservation/stay-changes': typeof ApiReservationStayChangesRoute
+  '/api/reservation/workforce': typeof ApiReservationWorkforceRoute
+  '/api/staff/booking-updates': typeof ApiStaffBookingUpdatesRoute
+  '/api/staff/offers': typeof ApiStaffOffersRoute
 }
 export interface FileRoutesById {
-  '/shift-scheduling': typeof ShiftSchedulingRoute
-  '/attendance': typeof AttendanceRoute
-  '/book': typeof BookRoute
-  '/access': typeof AccessRoute
-  '/revenue-management': typeof RevenueManagementRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/access': typeof AccessRoute
+  '/accommodation-setup': typeof AccommodationSetupRoute
   '/administration': typeof AdministrationRoute
+  '/attendance': typeof AttendanceRoute
+  '/book': typeof BookRoute
   '/cashier-shift': typeof CashierShiftRoute
   '/company-lifecycle': typeof CompanyLifecycleRoute
+  '/finance': typeof FinanceRoute
   '/folios': typeof FoliosRoute
   '/front-desk': typeof FrontDeskRoute
   '/guest-directory': typeof GuestDirectoryRoute
   '/guest-services': typeof GuestServicesRoute
   '/housekeeping': typeof HousekeepingRoute
-  '/maintenance': typeof MaintenanceRoute
+  '/housekeeping-operations': typeof HousekeepingOperationsRoute
   '/inventory': typeof InventoryRoute
+  '/laundry': typeof LaundryRoute
+  '/leave-management': typeof LeaveManagementRoute
+  '/maintenance': typeof MaintenanceRoute
+  '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
-  '/reports': typeof ReportsRoute
-  '/reservations': typeof ReservationsRoute
-  '/rooms': typeof RoomsRoute
-  '/settings': typeof SettingsRoute
-  '/ui-states': typeof UiStatesRoute
-  '/platform-control': typeof PlatformControlRoute
-  '/property-portfolio': typeof PropertyPortfolioRoute
   '/organization-structure': typeof OrganizationStructureRoute
   '/people-access': typeof PeopleAccessRoute
-  '/accommodation-setup': typeof AccommodationSetupRoute
+  '/platform-control': typeof PlatformControlRoute
+  '/procurement': typeof ProcurementRoute
+  '/property-portfolio': typeof PropertyPortfolioRoute
+  '/reports': typeof ReportsRoute
+  '/reservations': typeof ReservationsRoute
+  '/revenue-management': typeof RevenueManagementRoute
+  '/rooms': typeof RoomsRoute
+  '/settings': typeof SettingsRoute
+  '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
-  '/housekeeping-operations': typeof HousekeepingOperationsRoute
+  '/ui-states': typeof UiStatesRoute
+  '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/workspace': typeof ApiWorkspaceRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/refresh': typeof ApiAuthRefreshRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
+  '/api/customer/bookings': typeof ApiCustomerBookingsRoute
+  '/api/customer/offers': typeof ApiCustomerOffersRoute
+  '/api/customer/push': typeof ApiCustomerPushRoute
+  '/api/inventory/master': typeof ApiInventoryMasterRoute
+  '/api/inventory/movements': typeof ApiInventoryMovementsRoute
+  '/api/inventory/supply-chain': typeof ApiInventorySupplyChainRoute
+  '/api/procurement/funding': typeof ApiProcurementFundingRoute
+  '/api/procurement/requisitions': typeof ApiProcurementRequisitionsRoute
+  '/api/procurement/suppliers': typeof ApiProcurementSuppliersRoute
+  '/api/reservation/cleaning-dispatch': typeof ApiReservationCleaningDispatchRoute
+  '/api/reservation/cleaning-tasks': typeof ApiReservationCleaningTasksRoute
+  '/api/reservation/corporate': typeof ApiReservationCorporateRoute
+  '/api/reservation/corporate-terms': typeof ApiReservationCorporateTermsRoute
+  '/api/reservation/daily-room-board': typeof ApiReservationDailyRoomBoardRoute
+  '/api/reservation/front-office': typeof ApiReservationFrontOfficeRoute
+  '/api/reservation/group-billing': typeof ApiReservationGroupBillingRoute
+  '/api/reservation/group-documents': typeof ApiReservationGroupDocumentsRoute
+  '/api/reservation/group-operations': typeof ApiReservationGroupOperationsRoute
+  '/api/reservation/group-refunds': typeof ApiReservationGroupRefundsRoute
+  '/api/reservation/group-stays': typeof ApiReservationGroupStaysRoute
+  '/api/reservation/groups': typeof ApiReservationGroupsRoute
+  '/api/reservation/housekeeping': typeof ApiReservationHousekeepingRoute
+  '/api/reservation/housekeeping-performance': typeof ApiReservationHousekeepingPerformanceRoute
+  '/api/reservation/in-house-moves': typeof ApiReservationInHouseMovesRoute
+  '/api/reservation/maintenance': typeof ApiReservationMaintenanceRoute
+  '/api/reservation/maintenance-analytics': typeof ApiReservationMaintenanceAnalyticsRoute
+  '/api/reservation/maintenance-assignments': typeof ApiReservationMaintenanceAssignmentsRoute
+  '/api/reservation/operational-teams': typeof ApiReservationOperationalTeamsRoute
+  '/api/reservation/preventive-maintenance': typeof ApiReservationPreventiveMaintenanceRoute
+  '/api/reservation/room-history': typeof ApiReservationRoomHistoryRoute
+  '/api/reservation/settlement-corrections': typeof ApiReservationSettlementCorrectionsRoute
+  '/api/reservation/settlements': typeof ApiReservationSettlementsRoute
+  '/api/reservation/stay-changes': typeof ApiReservationStayChangesRoute
+  '/api/reservation/workforce': typeof ApiReservationWorkforceRoute
+  '/api/staff/booking-updates': typeof ApiStaffBookingUpdatesRoute
+  '/api/staff/offers': typeof ApiStaffOffersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/book'
-    | '/access'
     | '/'
+    | '/access'
+    | '/accommodation-setup'
     | '/administration'
+    | '/attendance'
+    | '/book'
     | '/cashier-shift'
     | '/company-lifecycle'
+    | '/finance'
     | '/folios'
     | '/front-desk'
     | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
-    | '/maintenance'
+    | '/housekeeping-operations'
     | '/inventory'
+    | '/laundry'
+    | '/leave-management'
+    | '/maintenance'
     | '/my-work'
     | '/operations'
+    | '/organization-structure'
+    | '/people-access'
+    | '/platform-control'
+    | '/procurement'
+    | '/property-portfolio'
     | '/reports'
     | '/reservations'
     | '/revenue-management'
     | '/rooms'
     | '/settings'
-    | '/ui-states'
-    | '/platform-control'
-    | '/property-portfolio'
-    | '/organization-structure'
-    | '/people-access'
-    | '/accommodation-setup'
-    | '/stay-operations'
-    | '/housekeeping-operations'
     | '/shift-scheduling'
-    | '/attendance'
+    | '/stay-operations'
+    | '/ui-states'
+    | '/worker-cleaning'
+    | '/api/workspace'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/refresh'
+    | '/api/auth/session'
+    | '/api/customer/bookings'
+    | '/api/customer/offers'
+    | '/api/customer/push'
+    | '/api/inventory/master'
+    | '/api/inventory/movements'
+    | '/api/inventory/supply-chain'
+    | '/api/procurement/funding'
+    | '/api/procurement/requisitions'
+    | '/api/procurement/suppliers'
+    | '/api/reservation/cleaning-dispatch'
+    | '/api/reservation/cleaning-tasks'
+    | '/api/reservation/corporate'
+    | '/api/reservation/corporate-terms'
+    | '/api/reservation/daily-room-board'
+    | '/api/reservation/front-office'
+    | '/api/reservation/group-billing'
+    | '/api/reservation/group-documents'
+    | '/api/reservation/group-operations'
+    | '/api/reservation/group-refunds'
+    | '/api/reservation/group-stays'
+    | '/api/reservation/groups'
+    | '/api/reservation/housekeeping'
+    | '/api/reservation/housekeeping-performance'
+    | '/api/reservation/in-house-moves'
+    | '/api/reservation/maintenance'
+    | '/api/reservation/maintenance-analytics'
+    | '/api/reservation/maintenance-assignments'
+    | '/api/reservation/operational-teams'
+    | '/api/reservation/preventive-maintenance'
+    | '/api/reservation/room-history'
+    | '/api/reservation/settlement-corrections'
+    | '/api/reservation/settlements'
+    | '/api/reservation/stay-changes'
+    | '/api/reservation/workforce'
+    | '/api/staff/booking-updates'
+    | '/api/staff/offers'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/book'
-    | '/access'
-    | '/guest-directory'
     | '/'
+    | '/access'
+    | '/accommodation-setup'
     | '/administration'
+    | '/attendance'
+    | '/book'
     | '/cashier-shift'
     | '/company-lifecycle'
+    | '/finance'
     | '/folios'
     | '/front-desk'
+    | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
-    | '/maintenance'
+    | '/housekeeping-operations'
     | '/inventory'
+    | '/laundry'
+    | '/leave-management'
+    | '/maintenance'
     | '/my-work'
     | '/operations'
+    | '/organization-structure'
+    | '/people-access'
     | '/platform-control'
+    | '/procurement'
     | '/property-portfolio'
     | '/reports'
     | '/reservations'
     | '/revenue-management'
     | '/rooms'
     | '/settings'
-    | '/ui-states'
-    | '/organization-structure'
-    | '/people-access'
-    | '/accommodation-setup'
-    | '/stay-operations'
-    | '/housekeeping-operations'
     | '/shift-scheduling'
-    | '/attendance'
+    | '/stay-operations'
+    | '/ui-states'
+    | '/worker-cleaning'
+    | '/api/workspace'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/refresh'
+    | '/api/auth/session'
+    | '/api/customer/bookings'
+    | '/api/customer/offers'
+    | '/api/customer/push'
+    | '/api/inventory/master'
+    | '/api/inventory/movements'
+    | '/api/inventory/supply-chain'
+    | '/api/procurement/funding'
+    | '/api/procurement/requisitions'
+    | '/api/procurement/suppliers'
+    | '/api/reservation/cleaning-dispatch'
+    | '/api/reservation/cleaning-tasks'
+    | '/api/reservation/corporate'
+    | '/api/reservation/corporate-terms'
+    | '/api/reservation/daily-room-board'
+    | '/api/reservation/front-office'
+    | '/api/reservation/group-billing'
+    | '/api/reservation/group-documents'
+    | '/api/reservation/group-operations'
+    | '/api/reservation/group-refunds'
+    | '/api/reservation/group-stays'
+    | '/api/reservation/groups'
+    | '/api/reservation/housekeeping'
+    | '/api/reservation/housekeeping-performance'
+    | '/api/reservation/in-house-moves'
+    | '/api/reservation/maintenance'
+    | '/api/reservation/maintenance-analytics'
+    | '/api/reservation/maintenance-assignments'
+    | '/api/reservation/operational-teams'
+    | '/api/reservation/preventive-maintenance'
+    | '/api/reservation/room-history'
+    | '/api/reservation/settlement-corrections'
+    | '/api/reservation/settlements'
+    | '/api/reservation/stay-changes'
+    | '/api/reservation/workforce'
+    | '/api/staff/booking-updates'
+    | '/api/staff/offers'
   id:
-    | '/book'
-    | '/access'
-    | '/guest-directory'
     | '__root__'
     | '/'
+    | '/access'
+    | '/accommodation-setup'
     | '/administration'
+    | '/attendance'
+    | '/book'
     | '/cashier-shift'
     | '/company-lifecycle'
+    | '/finance'
     | '/folios'
     | '/front-desk'
+    | '/guest-directory'
     | '/guest-services'
     | '/housekeeping'
-    | '/maintenance'
+    | '/housekeeping-operations'
     | '/inventory'
+    | '/laundry'
+    | '/leave-management'
+    | '/maintenance'
+    | '/my-work'
     | '/operations'
+    | '/organization-structure'
+    | '/people-access'
+    | '/platform-control'
+    | '/procurement'
+    | '/property-portfolio'
     | '/reports'
     | '/reservations'
     | '/revenue-management'
     | '/rooms'
     | '/settings'
-    | '/ui-states'
-    | '/platform-control'
-    | '/property-portfolio'
-    | '/organization-structure'
-    | '/people-access'
-    | '/accommodation-setup'
-    | '/stay-operations'
-    | '/housekeeping-operations'
     | '/shift-scheduling'
-    | '/attendance'
+    | '/stay-operations'
+    | '/ui-states'
+    | '/worker-cleaning'
+    | '/api/workspace'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/refresh'
+    | '/api/auth/session'
+    | '/api/customer/bookings'
+    | '/api/customer/offers'
+    | '/api/customer/push'
+    | '/api/inventory/master'
+    | '/api/inventory/movements'
+    | '/api/inventory/supply-chain'
+    | '/api/procurement/funding'
+    | '/api/procurement/requisitions'
+    | '/api/procurement/suppliers'
+    | '/api/reservation/cleaning-dispatch'
+    | '/api/reservation/cleaning-tasks'
+    | '/api/reservation/corporate'
+    | '/api/reservation/corporate-terms'
+    | '/api/reservation/daily-room-board'
+    | '/api/reservation/front-office'
+    | '/api/reservation/group-billing'
+    | '/api/reservation/group-documents'
+    | '/api/reservation/group-operations'
+    | '/api/reservation/group-refunds'
+    | '/api/reservation/group-stays'
+    | '/api/reservation/groups'
+    | '/api/reservation/housekeeping'
+    | '/api/reservation/housekeeping-performance'
+    | '/api/reservation/in-house-moves'
+    | '/api/reservation/maintenance'
+    | '/api/reservation/maintenance-analytics'
+    | '/api/reservation/maintenance-assignments'
+    | '/api/reservation/operational-teams'
+    | '/api/reservation/preventive-maintenance'
+    | '/api/reservation/room-history'
+    | '/api/reservation/settlement-corrections'
+    | '/api/reservation/settlements'
+    | '/api/reservation/stay-changes'
+    | '/api/reservation/workforce'
+    | '/api/staff/booking-updates'
+    | '/api/staff/offers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  AccessRoute: typeof AccessRoute
-  BookRoute: typeof BookRoute
   IndexRoute: typeof IndexRoute
+  AccessRoute: typeof AccessRoute
+  AccommodationSetupRoute: typeof AccommodationSetupRoute
   AdministrationRoute: typeof AdministrationRoute
+  AttendanceRoute: typeof AttendanceRoute
+  BookRoute: typeof BookRoute
   CashierShiftRoute: typeof CashierShiftRoute
   CompanyLifecycleRoute: typeof CompanyLifecycleRoute
+  FinanceRoute: typeof FinanceRoute
   FoliosRoute: typeof FoliosRoute
   FrontDeskRoute: typeof FrontDeskRoute
   GuestDirectoryRoute: typeof GuestDirectoryRoute
   GuestServicesRoute: typeof GuestServicesRoute
   HousekeepingRoute: typeof HousekeepingRoute
-  MaintenanceRoute: typeof MaintenanceRoute
+  HousekeepingOperationsRoute: typeof HousekeepingOperationsRoute
   InventoryRoute: typeof InventoryRoute
+  LaundryRoute: typeof LaundryRoute
+  LeaveManagementRoute: typeof LeaveManagementRoute
+  MaintenanceRoute: typeof MaintenanceRoute
   MyWorkRoute: typeof MyWorkRoute
   OperationsRoute: typeof OperationsRoute
+  OrganizationStructureRoute: typeof OrganizationStructureRoute
+  PeopleAccessRoute: typeof PeopleAccessRoute
+  PlatformControlRoute: typeof PlatformControlRoute
+  ProcurementRoute: typeof ProcurementRoute
+  PropertyPortfolioRoute: typeof PropertyPortfolioRoute
   ReportsRoute: typeof ReportsRoute
   ReservationsRoute: typeof ReservationsRoute
   RevenueManagementRoute: typeof RevenueManagementRoute
   RoomsRoute: typeof RoomsRoute
   SettingsRoute: typeof SettingsRoute
-  UiStatesRoute: typeof UiStatesRoute
-  PlatformControlRoute: typeof PlatformControlRoute
-  PropertyPortfolioRoute: typeof PropertyPortfolioRoute
-  OrganizationStructureRoute: typeof OrganizationStructureRoute
-  PeopleAccessRoute: typeof PeopleAccessRoute
-  AccommodationSetupRoute: typeof AccommodationSetupRoute
-  StayOperationsRoute: typeof StayOperationsRoute
-  HousekeepingOperationsRoute: typeof HousekeepingOperationsRoute
   ShiftSchedulingRoute: typeof ShiftSchedulingRoute
-  AttendanceRoute: typeof AttendanceRoute
+  StayOperationsRoute: typeof StayOperationsRoute
+  UiStatesRoute: typeof UiStatesRoute
+  WorkerCleaningRoute: typeof WorkerCleaningRoute
+  ApiWorkspaceRoute: typeof ApiWorkspaceRoute
+  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
+  ApiAuthRefreshRoute: typeof ApiAuthRefreshRoute
+  ApiAuthSessionRoute: typeof ApiAuthSessionRoute
+  ApiCustomerBookingsRoute: typeof ApiCustomerBookingsRoute
+  ApiCustomerOffersRoute: typeof ApiCustomerOffersRoute
+  ApiCustomerPushRoute: typeof ApiCustomerPushRoute
+  ApiInventoryMasterRoute: typeof ApiInventoryMasterRoute
+  ApiInventoryMovementsRoute: typeof ApiInventoryMovementsRoute
+  ApiInventorySupplyChainRoute: typeof ApiInventorySupplyChainRoute
+  ApiProcurementFundingRoute: typeof ApiProcurementFundingRoute
+  ApiProcurementRequisitionsRoute: typeof ApiProcurementRequisitionsRoute
+  ApiProcurementSuppliersRoute: typeof ApiProcurementSuppliersRoute
+  ApiReservationCleaningDispatchRoute: typeof ApiReservationCleaningDispatchRoute
+  ApiReservationCleaningTasksRoute: typeof ApiReservationCleaningTasksRoute
+  ApiReservationCorporateRoute: typeof ApiReservationCorporateRoute
+  ApiReservationCorporateTermsRoute: typeof ApiReservationCorporateTermsRoute
+  ApiReservationDailyRoomBoardRoute: typeof ApiReservationDailyRoomBoardRoute
+  ApiReservationFrontOfficeRoute: typeof ApiReservationFrontOfficeRoute
+  ApiReservationGroupBillingRoute: typeof ApiReservationGroupBillingRoute
+  ApiReservationGroupDocumentsRoute: typeof ApiReservationGroupDocumentsRoute
+  ApiReservationGroupOperationsRoute: typeof ApiReservationGroupOperationsRoute
+  ApiReservationGroupRefundsRoute: typeof ApiReservationGroupRefundsRoute
+  ApiReservationGroupStaysRoute: typeof ApiReservationGroupStaysRoute
+  ApiReservationGroupsRoute: typeof ApiReservationGroupsRoute
+  ApiReservationHousekeepingRoute: typeof ApiReservationHousekeepingRoute
+  ApiReservationHousekeepingPerformanceRoute: typeof ApiReservationHousekeepingPerformanceRoute
+  ApiReservationInHouseMovesRoute: typeof ApiReservationInHouseMovesRoute
+  ApiReservationMaintenanceRoute: typeof ApiReservationMaintenanceRoute
+  ApiReservationMaintenanceAnalyticsRoute: typeof ApiReservationMaintenanceAnalyticsRoute
+  ApiReservationMaintenanceAssignmentsRoute: typeof ApiReservationMaintenanceAssignmentsRoute
+  ApiReservationOperationalTeamsRoute: typeof ApiReservationOperationalTeamsRoute
+  ApiReservationPreventiveMaintenanceRoute: typeof ApiReservationPreventiveMaintenanceRoute
+  ApiReservationRoomHistoryRoute: typeof ApiReservationRoomHistoryRoute
+  ApiReservationSettlementCorrectionsRoute: typeof ApiReservationSettlementCorrectionsRoute
+  ApiReservationSettlementsRoute: typeof ApiReservationSettlementsRoute
+  ApiReservationStayChangesRoute: typeof ApiReservationStayChangesRoute
+  ApiReservationWorkforceRoute: typeof ApiReservationWorkforceRoute
+  ApiStaffBookingUpdatesRoute: typeof ApiStaffBookingUpdatesRoute
+  ApiStaffOffersRoute: typeof ApiStaffOffersRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/book': { id: '/book'; path: '/book'; fullPath: '/book'; preLoaderRoute: typeof BookRouteImport; parentRoute: typeof rootRouteImport }
-  '/access': { id: '/access'; path: '/access'; fullPath: '/access'; preLoaderRoute: typeof AccessRouteImport; parentRoute: typeof rootRouteImport }
     '/': {
       id: '/'
       path: '/'
@@ -421,11 +1050,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/access': {
+      id: '/access'
+      path: '/access'
+      fullPath: '/access'
+      preLoaderRoute: typeof AccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accommodation-setup': {
+      id: '/accommodation-setup'
+      path: '/accommodation-setup'
+      fullPath: '/accommodation-setup'
+      preLoaderRoute: typeof AccommodationSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administration': {
       id: '/administration'
       path: '/administration'
       fullPath: '/administration'
       preLoaderRoute: typeof AdministrationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/attendance': {
+      id: '/attendance'
+      path: '/attendance'
+      fullPath: '/attendance'
+      preLoaderRoute: typeof AttendanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book': {
+      id: '/book'
+      path: '/book'
+      fullPath: '/book'
+      preLoaderRoute: typeof BookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cashier-shift': {
@@ -442,6 +1099,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompanyLifecycleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/finance': {
+      id: '/finance'
+      path: '/finance'
+      fullPath: '/finance'
+      preLoaderRoute: typeof FinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/folios': {
       id: '/folios'
       path: '/folios'
@@ -456,8 +1120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FrontDeskRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/guest-directory': { id: '/guest-directory'; path: '/guest-directory'; fullPath: '/guest-directory'; preLoaderRoute: typeof GuestDirectoryRouteImport; parentRoute: typeof rootRouteImport }
-    '/guest-directory': { id: '/guest-directory'; path: '/guest-directory'; fullPath: '/guest-directory'; preLoaderRoute: typeof GuestDirectoryRouteImport; parentRoute: typeof rootRouteImport }
+    '/guest-directory': {
+      id: '/guest-directory'
+      path: '/guest-directory'
+      fullPath: '/guest-directory'
+      preLoaderRoute: typeof GuestDirectoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/guest-services': {
       id: '/guest-services'
       path: '/guest-services'
@@ -472,11 +1141,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HousekeepingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/maintenance': {
-      id: '/maintenance'
-      path: '/maintenance'
-      fullPath: '/maintenance'
-      preLoaderRoute: typeof MaintenanceRouteImport
+    '/housekeeping-operations': {
+      id: '/housekeeping-operations'
+      path: '/housekeeping-operations'
+      fullPath: '/housekeeping-operations'
+      preLoaderRoute: typeof HousekeepingOperationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -486,6 +1155,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InventoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/laundry': {
+      id: '/laundry'
+      path: '/laundry'
+      fullPath: '/laundry'
+      preLoaderRoute: typeof LaundryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leave-management': {
+      id: '/leave-management'
+      path: '/leave-management'
+      fullPath: '/leave-management'
+      preLoaderRoute: typeof LeaveManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/maintenance': {
+      id: '/maintenance'
+      path: '/maintenance'
+      fullPath: '/maintenance'
+      preLoaderRoute: typeof MaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/my-work': {
       id: '/my-work'
       path: '/my-work'
@@ -493,32 +1183,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyWorkRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/shift-scheduling': {
-      id: '/shift-scheduling'
-      path: '/shift-scheduling'
-      fullPath: '/shift-scheduling'
-      preLoaderRoute: typeof ShiftSchedulingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/attendance': {
-      id: '/attendance'
-      path: '/attendance'
-      fullPath: '/attendance'
-      preLoaderRoute: typeof AttendanceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/shift-scheduling': {
-      id: '/shift-scheduling'
-      path: '/shift-scheduling'
-      fullPath: '/shift-scheduling'
-      preLoaderRoute: typeof ShiftSchedulingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/operations': {
       id: '/operations'
       path: '/operations'
       fullPath: '/operations'
       preLoaderRoute: typeof OperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/organization-structure': {
+      id: '/organization-structure'
+      path: '/organization-structure'
+      fullPath: '/organization-structure'
+      preLoaderRoute: typeof OrganizationStructureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/people-access': {
+      id: '/people-access'
+      path: '/people-access'
+      fullPath: '/people-access'
+      preLoaderRoute: typeof PeopleAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform-control': {
+      id: '/platform-control'
+      path: '/platform-control'
+      fullPath: '/platform-control'
+      preLoaderRoute: typeof PlatformControlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/procurement': {
+      id: '/procurement'
+      path: '/procurement'
+      fullPath: '/procurement'
+      preLoaderRoute: typeof ProcurementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/property-portfolio': {
+      id: '/property-portfolio'
+      path: '/property-portfolio'
+      fullPath: '/property-portfolio'
+      preLoaderRoute: typeof PropertyPortfolioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -556,46 +1260,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ui-states': {
-      id: '/ui-states'
-      path: '/ui-states'
-      fullPath: '/ui-states'
-      preLoaderRoute: typeof UiStatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/platform-control': {
-      id: '/platform-control'
-      path: '/platform-control'
-      fullPath: '/platform-control'
-      preLoaderRoute: typeof PlatformControlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/property-portfolio': {
-      id: '/property-portfolio'
-      path: '/property-portfolio'
-      fullPath: '/property-portfolio'
-      preLoaderRoute: typeof PropertyPortfolioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/organization-structure': {
-      id: '/organization-structure'
-      path: '/organization-structure'
-      fullPath: '/organization-structure'
-      preLoaderRoute: typeof OrganizationStructureRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/people-access': {
-      id: '/people-access'
-      path: '/people-access'
-      fullPath: '/people-access'
-      preLoaderRoute: typeof PeopleAccessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/accommodation-setup': {
-      id: '/accommodation-setup'
-      path: '/accommodation-setup'
-      fullPath: '/accommodation-setup'
-      preLoaderRoute: typeof AccommodationSetupRouteImport
+    '/shift-scheduling': {
+      id: '/shift-scheduling'
+      path: '/shift-scheduling'
+      fullPath: '/shift-scheduling'
+      preLoaderRoute: typeof ShiftSchedulingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stay-operations': {
@@ -605,47 +1274,392 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StayOperationsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/housekeeping-operations': {
-      id: '/housekeeping-operations'
-      path: '/housekeeping-operations'
-      fullPath: '/housekeeping-operations'
-      preLoaderRoute: typeof HousekeepingOperationsRouteImport
+    '/ui-states': {
+      id: '/ui-states'
+      path: '/ui-states'
+      fullPath: '/ui-states'
+      preLoaderRoute: typeof UiStatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/worker-cleaning': {
+      id: '/worker-cleaning'
+      path: '/worker-cleaning'
+      fullPath: '/worker-cleaning'
+      preLoaderRoute: typeof WorkerCleaningRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/workspace': {
+      id: '/api/workspace'
+      path: '/api/workspace'
+      fullPath: '/api/workspace'
+      preLoaderRoute: typeof ApiWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/login': {
+      id: '/api/auth/login'
+      path: '/api/auth/login'
+      fullPath: '/api/auth/login'
+      preLoaderRoute: typeof ApiAuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/logout': {
+      id: '/api/auth/logout'
+      path: '/api/auth/logout'
+      fullPath: '/api/auth/logout'
+      preLoaderRoute: typeof ApiAuthLogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/refresh': {
+      id: '/api/auth/refresh'
+      path: '/api/auth/refresh'
+      fullPath: '/api/auth/refresh'
+      preLoaderRoute: typeof ApiAuthRefreshRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/session': {
+      id: '/api/auth/session'
+      path: '/api/auth/session'
+      fullPath: '/api/auth/session'
+      preLoaderRoute: typeof ApiAuthSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/customer/bookings': {
+      id: '/api/customer/bookings'
+      path: '/api/customer/bookings'
+      fullPath: '/api/customer/bookings'
+      preLoaderRoute: typeof ApiCustomerBookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/customer/offers': {
+      id: '/api/customer/offers'
+      path: '/api/customer/offers'
+      fullPath: '/api/customer/offers'
+      preLoaderRoute: typeof ApiCustomerOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/customer/push': {
+      id: '/api/customer/push'
+      path: '/api/customer/push'
+      fullPath: '/api/customer/push'
+      preLoaderRoute: typeof ApiCustomerPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/inventory/master': {
+      id: '/api/inventory/master'
+      path: '/api/inventory/master'
+      fullPath: '/api/inventory/master'
+      preLoaderRoute: typeof ApiInventoryMasterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/inventory/movements': {
+      id: '/api/inventory/movements'
+      path: '/api/inventory/movements'
+      fullPath: '/api/inventory/movements'
+      preLoaderRoute: typeof ApiInventoryMovementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/inventory/supply-chain': {
+      id: '/api/inventory/supply-chain'
+      path: '/api/inventory/supply-chain'
+      fullPath: '/api/inventory/supply-chain'
+      preLoaderRoute: typeof ApiInventorySupplyChainRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/procurement/funding': {
+      id: '/api/procurement/funding'
+      path: '/api/procurement/funding'
+      fullPath: '/api/procurement/funding'
+      preLoaderRoute: typeof ApiProcurementFundingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/procurement/requisitions': {
+      id: '/api/procurement/requisitions'
+      path: '/api/procurement/requisitions'
+      fullPath: '/api/procurement/requisitions'
+      preLoaderRoute: typeof ApiProcurementRequisitionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/procurement/suppliers': {
+      id: '/api/procurement/suppliers'
+      path: '/api/procurement/suppliers'
+      fullPath: '/api/procurement/suppliers'
+      preLoaderRoute: typeof ApiProcurementSuppliersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/cleaning-dispatch': {
+      id: '/api/reservation/cleaning-dispatch'
+      path: '/api/reservation/cleaning-dispatch'
+      fullPath: '/api/reservation/cleaning-dispatch'
+      preLoaderRoute: typeof ApiReservationCleaningDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/cleaning-tasks': {
+      id: '/api/reservation/cleaning-tasks'
+      path: '/api/reservation/cleaning-tasks'
+      fullPath: '/api/reservation/cleaning-tasks'
+      preLoaderRoute: typeof ApiReservationCleaningTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/corporate': {
+      id: '/api/reservation/corporate'
+      path: '/api/reservation/corporate'
+      fullPath: '/api/reservation/corporate'
+      preLoaderRoute: typeof ApiReservationCorporateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/corporate-terms': {
+      id: '/api/reservation/corporate-terms'
+      path: '/api/reservation/corporate-terms'
+      fullPath: '/api/reservation/corporate-terms'
+      preLoaderRoute: typeof ApiReservationCorporateTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/daily-room-board': {
+      id: '/api/reservation/daily-room-board'
+      path: '/api/reservation/daily-room-board'
+      fullPath: '/api/reservation/daily-room-board'
+      preLoaderRoute: typeof ApiReservationDailyRoomBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/front-office': {
+      id: '/api/reservation/front-office'
+      path: '/api/reservation/front-office'
+      fullPath: '/api/reservation/front-office'
+      preLoaderRoute: typeof ApiReservationFrontOfficeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/group-billing': {
+      id: '/api/reservation/group-billing'
+      path: '/api/reservation/group-billing'
+      fullPath: '/api/reservation/group-billing'
+      preLoaderRoute: typeof ApiReservationGroupBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/group-documents': {
+      id: '/api/reservation/group-documents'
+      path: '/api/reservation/group-documents'
+      fullPath: '/api/reservation/group-documents'
+      preLoaderRoute: typeof ApiReservationGroupDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/group-operations': {
+      id: '/api/reservation/group-operations'
+      path: '/api/reservation/group-operations'
+      fullPath: '/api/reservation/group-operations'
+      preLoaderRoute: typeof ApiReservationGroupOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/group-refunds': {
+      id: '/api/reservation/group-refunds'
+      path: '/api/reservation/group-refunds'
+      fullPath: '/api/reservation/group-refunds'
+      preLoaderRoute: typeof ApiReservationGroupRefundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/group-stays': {
+      id: '/api/reservation/group-stays'
+      path: '/api/reservation/group-stays'
+      fullPath: '/api/reservation/group-stays'
+      preLoaderRoute: typeof ApiReservationGroupStaysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/groups': {
+      id: '/api/reservation/groups'
+      path: '/api/reservation/groups'
+      fullPath: '/api/reservation/groups'
+      preLoaderRoute: typeof ApiReservationGroupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/housekeeping': {
+      id: '/api/reservation/housekeeping'
+      path: '/api/reservation/housekeeping'
+      fullPath: '/api/reservation/housekeeping'
+      preLoaderRoute: typeof ApiReservationHousekeepingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/housekeeping-performance': {
+      id: '/api/reservation/housekeeping-performance'
+      path: '/api/reservation/housekeeping-performance'
+      fullPath: '/api/reservation/housekeeping-performance'
+      preLoaderRoute: typeof ApiReservationHousekeepingPerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/in-house-moves': {
+      id: '/api/reservation/in-house-moves'
+      path: '/api/reservation/in-house-moves'
+      fullPath: '/api/reservation/in-house-moves'
+      preLoaderRoute: typeof ApiReservationInHouseMovesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/maintenance': {
+      id: '/api/reservation/maintenance'
+      path: '/api/reservation/maintenance'
+      fullPath: '/api/reservation/maintenance'
+      preLoaderRoute: typeof ApiReservationMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/maintenance-analytics': {
+      id: '/api/reservation/maintenance-analytics'
+      path: '/api/reservation/maintenance-analytics'
+      fullPath: '/api/reservation/maintenance-analytics'
+      preLoaderRoute: typeof ApiReservationMaintenanceAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/maintenance-assignments': {
+      id: '/api/reservation/maintenance-assignments'
+      path: '/api/reservation/maintenance-assignments'
+      fullPath: '/api/reservation/maintenance-assignments'
+      preLoaderRoute: typeof ApiReservationMaintenanceAssignmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/operational-teams': {
+      id: '/api/reservation/operational-teams'
+      path: '/api/reservation/operational-teams'
+      fullPath: '/api/reservation/operational-teams'
+      preLoaderRoute: typeof ApiReservationOperationalTeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/preventive-maintenance': {
+      id: '/api/reservation/preventive-maintenance'
+      path: '/api/reservation/preventive-maintenance'
+      fullPath: '/api/reservation/preventive-maintenance'
+      preLoaderRoute: typeof ApiReservationPreventiveMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/room-history': {
+      id: '/api/reservation/room-history'
+      path: '/api/reservation/room-history'
+      fullPath: '/api/reservation/room-history'
+      preLoaderRoute: typeof ApiReservationRoomHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/settlement-corrections': {
+      id: '/api/reservation/settlement-corrections'
+      path: '/api/reservation/settlement-corrections'
+      fullPath: '/api/reservation/settlement-corrections'
+      preLoaderRoute: typeof ApiReservationSettlementCorrectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/settlements': {
+      id: '/api/reservation/settlements'
+      path: '/api/reservation/settlements'
+      fullPath: '/api/reservation/settlements'
+      preLoaderRoute: typeof ApiReservationSettlementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/stay-changes': {
+      id: '/api/reservation/stay-changes'
+      path: '/api/reservation/stay-changes'
+      fullPath: '/api/reservation/stay-changes'
+      preLoaderRoute: typeof ApiReservationStayChangesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reservation/workforce': {
+      id: '/api/reservation/workforce'
+      path: '/api/reservation/workforce'
+      fullPath: '/api/reservation/workforce'
+      preLoaderRoute: typeof ApiReservationWorkforceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/booking-updates': {
+      id: '/api/staff/booking-updates'
+      path: '/api/staff/booking-updates'
+      fullPath: '/api/staff/booking-updates'
+      preLoaderRoute: typeof ApiStaffBookingUpdatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/offers': {
+      id: '/api/staff/offers'
+      path: '/api/staff/offers'
+      fullPath: '/api/staff/offers'
+      preLoaderRoute: typeof ApiStaffOffersRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  BookRoute: BookRoute,
-  AccessRoute: AccessRoute,
   IndexRoute: IndexRoute,
+  AccessRoute: AccessRoute,
+  AccommodationSetupRoute: AccommodationSetupRoute,
   AdministrationRoute: AdministrationRoute,
+  AttendanceRoute: AttendanceRoute,
+  BookRoute: BookRoute,
   CashierShiftRoute: CashierShiftRoute,
   CompanyLifecycleRoute: CompanyLifecycleRoute,
+  FinanceRoute: FinanceRoute,
   FoliosRoute: FoliosRoute,
   FrontDeskRoute: FrontDeskRoute,
   GuestDirectoryRoute: GuestDirectoryRoute,
   GuestServicesRoute: GuestServicesRoute,
   HousekeepingRoute: HousekeepingRoute,
-  MaintenanceRoute: MaintenanceRoute,
+  HousekeepingOperationsRoute: HousekeepingOperationsRoute,
   InventoryRoute: InventoryRoute,
+  LaundryRoute: LaundryRoute,
+  LeaveManagementRoute: LeaveManagementRoute,
+  MaintenanceRoute: MaintenanceRoute,
   MyWorkRoute: MyWorkRoute,
   OperationsRoute: OperationsRoute,
+  OrganizationStructureRoute: OrganizationStructureRoute,
+  PeopleAccessRoute: PeopleAccessRoute,
+  PlatformControlRoute: PlatformControlRoute,
+  ProcurementRoute: ProcurementRoute,
+  PropertyPortfolioRoute: PropertyPortfolioRoute,
   ReportsRoute: ReportsRoute,
   ReservationsRoute: ReservationsRoute,
   RevenueManagementRoute: RevenueManagementRoute,
   RoomsRoute: RoomsRoute,
   SettingsRoute: SettingsRoute,
-  UiStatesRoute: UiStatesRoute,
-  PlatformControlRoute: PlatformControlRoute,
-  PropertyPortfolioRoute: PropertyPortfolioRoute,
-  OrganizationStructureRoute: OrganizationStructureRoute,
-  PeopleAccessRoute: PeopleAccessRoute,
-  AccommodationSetupRoute: AccommodationSetupRoute,
-  StayOperationsRoute: StayOperationsRoute,
-  HousekeepingOperationsRoute: HousekeepingOperationsRoute,
   ShiftSchedulingRoute: ShiftSchedulingRoute,
-  AttendanceRoute: AttendanceRoute,
+  StayOperationsRoute: StayOperationsRoute,
+  UiStatesRoute: UiStatesRoute,
+  WorkerCleaningRoute: WorkerCleaningRoute,
+  ApiWorkspaceRoute: ApiWorkspaceRoute,
+  ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiAuthLogoutRoute: ApiAuthLogoutRoute,
+  ApiAuthRefreshRoute: ApiAuthRefreshRoute,
+  ApiAuthSessionRoute: ApiAuthSessionRoute,
+  ApiCustomerBookingsRoute: ApiCustomerBookingsRoute,
+  ApiCustomerOffersRoute: ApiCustomerOffersRoute,
+  ApiCustomerPushRoute: ApiCustomerPushRoute,
+  ApiInventoryMasterRoute: ApiInventoryMasterRoute,
+  ApiInventoryMovementsRoute: ApiInventoryMovementsRoute,
+  ApiInventorySupplyChainRoute: ApiInventorySupplyChainRoute,
+  ApiProcurementFundingRoute: ApiProcurementFundingRoute,
+  ApiProcurementRequisitionsRoute: ApiProcurementRequisitionsRoute,
+  ApiProcurementSuppliersRoute: ApiProcurementSuppliersRoute,
+  ApiReservationCleaningDispatchRoute: ApiReservationCleaningDispatchRoute,
+  ApiReservationCleaningTasksRoute: ApiReservationCleaningTasksRoute,
+  ApiReservationCorporateRoute: ApiReservationCorporateRoute,
+  ApiReservationCorporateTermsRoute: ApiReservationCorporateTermsRoute,
+  ApiReservationDailyRoomBoardRoute: ApiReservationDailyRoomBoardRoute,
+  ApiReservationFrontOfficeRoute: ApiReservationFrontOfficeRoute,
+  ApiReservationGroupBillingRoute: ApiReservationGroupBillingRoute,
+  ApiReservationGroupDocumentsRoute: ApiReservationGroupDocumentsRoute,
+  ApiReservationGroupOperationsRoute: ApiReservationGroupOperationsRoute,
+  ApiReservationGroupRefundsRoute: ApiReservationGroupRefundsRoute,
+  ApiReservationGroupStaysRoute: ApiReservationGroupStaysRoute,
+  ApiReservationGroupsRoute: ApiReservationGroupsRoute,
+  ApiReservationHousekeepingRoute: ApiReservationHousekeepingRoute,
+  ApiReservationHousekeepingPerformanceRoute:
+    ApiReservationHousekeepingPerformanceRoute,
+  ApiReservationInHouseMovesRoute: ApiReservationInHouseMovesRoute,
+  ApiReservationMaintenanceRoute: ApiReservationMaintenanceRoute,
+  ApiReservationMaintenanceAnalyticsRoute:
+    ApiReservationMaintenanceAnalyticsRoute,
+  ApiReservationMaintenanceAssignmentsRoute:
+    ApiReservationMaintenanceAssignmentsRoute,
+  ApiReservationOperationalTeamsRoute: ApiReservationOperationalTeamsRoute,
+  ApiReservationPreventiveMaintenanceRoute:
+    ApiReservationPreventiveMaintenanceRoute,
+  ApiReservationRoomHistoryRoute: ApiReservationRoomHistoryRoute,
+  ApiReservationSettlementCorrectionsRoute:
+    ApiReservationSettlementCorrectionsRoute,
+  ApiReservationSettlementsRoute: ApiReservationSettlementsRoute,
+  ApiReservationStayChangesRoute: ApiReservationStayChangesRoute,
+  ApiReservationWorkforceRoute: ApiReservationWorkforceRoute,
+  ApiStaffBookingUpdatesRoute: ApiStaffBookingUpdatesRoute,
+  ApiStaffOffersRoute: ApiStaffOffersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

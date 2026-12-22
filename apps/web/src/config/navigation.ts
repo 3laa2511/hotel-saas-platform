@@ -28,6 +28,7 @@ import {
   Users,
   UserRoundCheck,
   Warehouse,
+  Wallet,
   Wrench,
   WashingMachine,
   type LucideIcon,
@@ -60,6 +61,7 @@ export type ModulePath =
   | "/procurement"
   | "/guest-services"
   | "/folios"
+  | "/finance"
   | "/reports"
   | "/settings"
   | "/platform-control"
@@ -90,6 +92,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { key: "guestDirectory", to: "/guest-directory", icon: Users, group: "guest", workspaces: ["company", "property"], status: "preview" },
   { key: "guestServices", to: "/guest-services", icon: ConciergeBell, group: "guest", workspaces: ["company", "property", "guest"], status: "partial" },
   { key: "folios", to: "/folios", icon: ReceiptText, group: "finance", workspaces: ["company", "property", "guest"], status: "preview" },
+  { key: "finance", to: "/finance", icon: Wallet, group: "finance", workspaces: ["company", "property"], status: "partial" },
   { key: "reports", to: "/reports", icon: Activity, group: "finance", workspaces: ["platform", "company", "property", "owner"], status: "partial" },
   { key: "settings", to: "/settings", icon: Settings2, group: "governance", workspaces: ["platform", "company", "property"], status: "partial" },
   { key: "procurement", to: "/procurement", icon: BookOpenCheck, group: "supplyChain", workspaces: ["company", "property"], status: "preview" },
