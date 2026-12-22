@@ -1,3 +1,4 @@
+import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
 import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
@@ -1946,10 +1947,11 @@ export async function handleWorkspace(
     const operations = operationsCommand.safeParse(raw);
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
+    const setup=setupCommand.safeParse(raw);
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !desk.success && !operations.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !desk.success && !operations.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1971,6 +1973,16 @@ export async function handleWorkspace(
       const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);
       const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:d.op==="quoteDates"?dateQuote:deskReceipt;
       return jsonResponse(schema.parse(reply));
+    }
+    if(setup.success){
+      const command=setup.data;
+      const result=await call("/rest/v1/rpc/hotel_platform_setup",{payload:command},true);
+      if(command.action==="setupOptions")return jsonResponse(setupOptions.parse(result));
+      const created=setupReceipt.parse(result);
+      if((command.action==="setupCompany")!==(created.propertyId===null) ||
+         (command.action==="setupHotel" && command.companyId!==created.companyId))
+        throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse(created);
     }
     if (platform.success) {
       const result = await call("/rest/v1/rpc/hotel_platform_directory", { payload: platform.data }, true);

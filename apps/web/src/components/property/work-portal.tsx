@@ -1,3 +1,4 @@
+import {PlatformSetup} from "./platform-setup";
 import {portalHeaders} from "@/services/portal-session";
 import { LivePurchaseStock, LiveCafeRecipes } from "./supply-chain-live";
 import { StockMovementWorkspace } from "./stock-movement-page";
@@ -385,11 +386,19 @@ export function WorkPortal() {
                 {access.count > access.items.length && <p>{m.limited}</p>}
               </>
             ) : access ? (
-              <p>{m.noAccess}</p>
+              <p>{locale==="ar"?"لا يوجد فندق مرتبط بحسابك حتى الآن.":"No property is linked to this account yet."}</p>
             ) : (
               !error && <p role="status">{s.working}</p>
             )}
           </div>
+          {access && <PlatformSetup token={token} ar={locale==="ar"} empty={!access.items.length} onCreated={id=>{
+             setSelected(id);
+             setSession(null);
+             setManager(true);
+             open(false);openStock(false);showAccounts(false);
+             reload(n=>n+1);
+             window.scrollTo({top:0,behavior:"smooth"});
+          }}/>}
           {active && (
             <>
               <OperationalFinance key={"finance:"+active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"}/>

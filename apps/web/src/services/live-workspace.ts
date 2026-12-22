@@ -1,3 +1,4 @@
+import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import {portalHeaders,startTab,forgetTab} from "./portal-session";
 import { requirementCommand,checkRequirementReply,type RequirementCommand } from "@/lib/supplier-commercial";
 import { commercialCommand, validateCommercial, type CommercialCommand } from "@/lib/supplier-commercial";
@@ -134,4 +135,11 @@ export async function savePortfolio(token:string,input:unknown){
 
 export function roomDesk(token:string,scope:{companyId:string;propertyId:string},command:object):Promise<unknown>{
  return post("workspace",{action:"roomDesk",companyId:scope.companyId,propertyId:scope.propertyId,command},token);
+}
+
+export async function ownCompanies(token:string,signal:AbortSignal){
+ return setupOptions.parse(await post("workspace",{action:"setupOptions"},token,signal)).companies;
+}
+export async function createWorkspace(token:string,fields:unknown){
+ return setupReceipt.parse(await post("workspace",setupCommand.parse(fields),token));
 }
