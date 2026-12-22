@@ -1,36 +1,41 @@
 # Hotel SaaS Platform — Canonical Product & Delivery Plan
 
 **Status:** Canonical working baseline aligned to approved product decisions and the master roadmap  
-**Last reconciled:** 2026-11-30  
+**Last reconciled:** 2026-12-22
+
+> Recovery override: multi-tenant company/independent-hotel operation, four portals and the no-Supabase constraint are governed by ADR-0002. Older single-company assumptions are superseded where they conflict.  
 **Repository:** `3laa2511/hotel-saas-platform`
 
 > This document supersedes conflicting assumptions in the imported blueprint. Approved decision records and the master roadmap remain authoritative for detailed domain requirements. Architecture choices marked **TBD** are not silently approved by this document.
 
 ## 1. Product purpose and operating model
 
-Build one integrated hospitality operations platform for **one hotel-operating company** managing its own portfolio of hotels and accommodation properties. Head Office governs the portfolio; property teams operate within explicitly assigned scopes. The first rollout activates one pilot property, then expands to the company's other properties.
+Build one hospitality operations platform for multiple independent customer tenants. A tenant is either:
+- A hotel-operating company managing one or more hotels/accommodation properties; or
+- An independent hotel/property operating as its own tenant.
 
-This is not currently a public marketplace SaaS for unrelated hotel owners. Do not design onboarding, pricing, subscription checkout, tenant self-service, or operational workflows around unrelated customer companies. Preserve a clean company/property data boundary and extensibility without allowing future multi-customer assumptions to complicate the pilot.
+The platform owner provisions and governs tenants. Each company manages its authorized portfolio and central departments. An independent hotel receives property-level operational capability without a fictitious company parent. Platform metadata, company data and property operations remain separated through explicit server-side scope.
 
-Supported property categories include hotels, serviced/hotel apartments, tourist accommodation units such as chalets, and guesthouses. Category-specific workflows may vary.
+Public self-service tenant signup, subscription checkout, pricing tiers and commercial billing are not part of this recovery scope. Tenant creation is an authorized platform-owner action. Supported accommodation categories include hotels, serviced/hotel apartments, tourist units such as chalets and guesthouses.
 
 ## 2. Product surface and experience
 
-- One responsive browser-based Web Application for Head Office, property management, staff, and guest-facing journeys.
-- Desktop, tablet, and mobile browser support; no separate native Android/iOS application.
+- One responsive browser-based Web Application for platform owner, company/hotel management, staff and guest journeys.
+- Four distinct entry points: /platform/login, /management/login, /staff/login and /guest/login. Shared identity infrastructure may be used only after approval; audience checks and post-login routing are server-controlled.
+- Desktop, tablet and mobile browser support; no separate native Android/iOS application.
 - Arabic and English from day one, including correct RTL/LTR behavior.
-- Role-, company-, property-, and department-aware workspaces. UI visibility is not authorization.
+- Role-, tenant-, company-, property- and department-aware workspaces. UI visibility is not authorization.
 - Guest self-service is delivered through responsive web/portal/QR flows.
 - Premium, calm guest experience; efficient, clear operational workspaces.
 
 ## 3. Commercial and platform administration
 
-- Internal Platform Super Admin controls provisioning, company/property activation, modules, entitlements, and audited exceptions.
-- The previously agreed 14-day trial (starting at first property activation) plus 7-day grace remain default evaluation settings.
-- This is a single-client rollout; commercial pricing, billing schedule, and monetization are not decided.
-- No automated billing, paid conversion, lockout, suspension, or service restriction until a separate commercial/enforcement decision is approved.
-- Super Admin must be able to provision required properties, rooms/units, users, and modules during implementation and rollout without provisional commercial limits blocking operations.
-- Temporary/permanent entitlement overrides require authorization, scope, reason, effective dates, and audit history.
+- Internal Platform Super Admin controls tenant provisioning, tenant/property activation, modules and audited exceptions.
+- Platform owner can provision company tenants and independent-hotel tenants, assign their initial verified managers, and inspect platform-level metadata.
+- No public tenant self-registration, subscription checkout, paid plan selection or automated billing in this scope.
+- No automatic lockout, suspension or service restriction based on invented pricing or quotas.
+- Platform provisioning does not imply a support path into guest, HR, finance or identity records. Exceptional tenant-data access needs a separate narrow, temporary, approved and audited workflow.
+- Temporary/permanent entitlement overrides require authorization, scope, reason, effective dates and audit history.
 
 ## 4. MVP boundary
 
@@ -49,18 +54,18 @@ The MVP is a complete vertical slice, not a collection of attractive screens. A 
 
 ## 5. Explicitly deferred or excluded unless separately approved
 
-- Public marketplace for unrelated properties/owners and public multi-customer SaaS onboarding.
-- Public pricing tiers, subscription checkout, automatic billing, and automated service lockout.
+- Public self-service tenant onboarding, public marketplace discovery, subscription checkout, automated billing and commercial service lockout.
+- Paid integrations, paid gateways or new hosted dependencies not explicitly approved by the owner.
 - Online payment gateway and remote online settlement. Record partial payments only when actually collected through configured in-person/offline methods.
 - OTA/channel manager/GDS integrations.
 - Native mobile applications.
-- AI approval or autonomous consequential actions for payments, payroll, legal, HR, or safety.
+- AI approval or autonomous consequential actions for payments, payroll, legal, HR or safety.
 - Collection of unnecessary guest medical data.
-- Live CCTV viewing, facial recognition, continuous guest/staff tracking, or default call recording.
-- Remote control of building OT, electrical, generator, fire, lift, or other safety systems.
-- Legal, tax, security, or regulatory compliance claims without current specialist validation.
+- Live CCTV viewing, facial recognition, continuous guest/staff tracking or default call recording.
+- Remote control of building OT, electrical, generator, fire, lift or other safety systems.
+- Legal, tax, security or regulatory compliance claims without current specialist validation.
 
-The full approved capability catalogue remains in `docs/decisions/` and the master roadmap; MVP exclusion does not delete the long-term product vision.
+The tenant model is not deferred: multiple company and independent-hotel tenants are in scope. Only public self-service tenant signup and monetization are deferred.
 
 ## 6. Core domain and financial invariants
 
@@ -78,16 +83,16 @@ The full approved capability catalogue remains in `docs/decisions/` and the mast
 
 ## 7. Architecture direction
 
-- Modular monolith first; no microservices without measured evidence and an approved decision.
-- PostgreSQL is the authoritative transactional source of truth.
-- Trusted backend owns authentication integration, authorization, business rules, validation, and database access.
-- API contract first; frontend builds against the agreed versioned contract and mock adapters until integration.
-- SQL migrations, constraints, transactions, and automated database/security tests are version-controlled.
-- Defense in depth: server-side authorization is mandatory; RLS may be used as an additional database boundary after its context and threat model are finalized.
-- Lovable owns UI/design-system implementation and mock adapters; Codex/backend engineering owns backend, data, authorization, migrations, CI, and tests. No overlapping file ownership.
-- No production schema changes, credentials, integration activation, deployment, or live property operation without separate explicit approval.
-
-The exact frontend framework/runtime, backend runtime, database library, authentication provider, RLS implementation, object storage, background-job provider, hosting, and deployment topology are governed by the Architecture Decision Record. Do not infer those choices from old imported recommendations.
+- Modular monolith first; do not introduce microservices without measured evidence and an approved decision.
+- PostgreSQL remains the intended authoritative relational database engine. Production provider, hosting and connection model are unselected.
+- Supabase is prohibited for this recovery scope. Existing Supabase Auth, PostgREST and auth.users/auth.uid() dependencies are legacy and must not be extended or activated.
+- Current repository implementation is TanStack Start + React + TypeScript; trusted server handlers are inside apps/web. No separate NestJS apps/api service exists in the audited tree.
+- No alternative identity provider, paid database service or new backend package is approved yet. Resolve this through ADR-0002 before implementing real login, sessions or tenant writes.
+- Trusted backend owns identity verification, tenant resolution, authorization, business rules, validation and database access.
+- API contract first; frontend uses typed services and clearly marked mock adapters only until real integration is approved.
+- SQL migrations, constraints, transactions, idempotency and automated database/security tests are version-controlled.
+- Server-side authorization is mandatory; browser role previews and hidden controls are UX only.
+- Preserve records and migration history. Do not edit applied migrations or run production migrations without explicit approval.
 
 ## 8. Delivery sequence
 
@@ -121,9 +126,19 @@ A vertical slice is complete only when:
 
 ## 10. Repository reality at the last audit
 
-The remote `feat/mvp-foundation` branch audit found a documentation-only repository at the audited commit: Markdown files, with no application source, package manifests, migrations/schema, backend/API, auth implementation, tests, CI workflow, or build configuration. No application build/test could therefore be run. The audit did not inspect a local working tree or local environment.
+## 10. Repository reality — recovery audit 2026-12-22
 
-See `docs/audits/implementation-repository-reality-audit.md`. Re-run the repository audit before scaffolding in case the branch has changed.
+The inspected recovery branch fix/platform-operational-recovery points to f8924aa546dcb9207d46b52ae67f2d9f59a69727, whose parent is the inspected feat/mvp-foundation head b7a03901b52569dc125f14460de09309e9156055. The repository default branch docs/phase-0-blueprint-import is older and must not be treated as the current implementation baseline.
+
+The repository is not documentation-only. The recovery branch contains:
+- A TanStack Start / React / TypeScript web application in apps/web.
+- Server-side route handlers and server modules under apps/web/src/routes and apps/web/src/server.
+- 119 numbered SQL foundation files under database/foundation, plus database tests and GitHub Actions workflows.
+- Existing reservation, front-desk, rooms, housekeeping, maintenance, guest services, workforce, procurement, inventory and financial modules/routes at different maturity levels.
+
+Repository presence is not production acceptance. Platform-control and employee overview still use preview data. Identity/workspace handlers directly call Supabase Auth/PostgREST over HTTP, although Supabase is prohibited. The schema requires a company parent for hotel_properties, so first-class independent-hotel tenancy is not established. Live database state, migration application, deployments, CI execution and full E2E behavior were not verified.
+
+See docs/audits/platform-operational-recovery-phase-0.md and docs/planning/platform-recovery-tracker.md for evidence and blockers.
 
 ## 11. Source-of-truth hierarchy
 

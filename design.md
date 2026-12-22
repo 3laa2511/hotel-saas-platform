@@ -3,7 +3,9 @@
 **Status:** Canonical UX baseline aligned to approved product decisions  
 **Product surface:** One responsive browser-based Web Application  
 **Languages:** Arabic and English, with RTL/LTR  
-**Last reconciled:** 2026-11-30
+**Last reconciled:** 2026-12-22
+
+> Current recovery UX covers platform, management, staff and guest portals for multiple tenants. ADR-0002 supersedes older single-company assumptions.
 
 ## 1. Experience principles
 
@@ -39,32 +41,39 @@ Define semantic tokens for light/dark themes, status colors, borders, focus ring
 ## 4. Shared application shell
 
 The shell should support:
-- Company and authorized property context switcher.
+- Current tenant/company/property/department context, with a switcher limited to server-confirmed memberships.
 - Permission-scoped global search where appropriate.
 - Notifications and task inbox.
-- Language, appearance, and profile controls.
+- Language, appearance and profile controls.
 - Breadcrumbs and contextual page actions.
 - Role- and scope-aware navigation.
-- Clear current company/property/department context.
+- Clear current audience, tenant, company and property context without leaking records from another scope.
 
-The UI may adapt to role and context, but it never grants access. Hidden menu items are not security controls. Do not expose links or contextual hints that reveal restricted records.
+Platform-owner screens show tenant registry and platform metadata by default. They do not inherit access to guest, HR, identity or finance details. The shell may adapt to role and context, but it never grants access. Hidden menu items are not security controls.
 
 ## 5. Workspaces and navigation
 
-Navigation is modular and introduced in phases. Initial MVP workspaces:
+Use four distinct entry portals inside one responsive web application. The portal is an entry/experience boundary, not proof of authority:
 
-- **Head Office / Platform administration:** company and property provisioning, authorized entitlements/overrides, portfolio overview, audited administration. No public pricing/checkout or automated commercial enforcement is assumed.
-- **Property overview:** operational dashboard and exceptions.
-- **Reservations:** calendar, availability, inquiries, bookings, modifications, and walk-ins.
-- **Front Desk:** arrivals, departures, check-in/out, guest lookup, room assignment/moves, and folios.
-- **Rooms & Housekeeping:** room/unit board, cleaning queues, readiness, and status changes.
-- **Maintenance:** work orders, priority, room/asset, and status.
-- **Guest Services:** service requests, QR guest journey, complaints, and authorized communication.
-- **Finance & Cashiering:** folios, payments, drawers, shift closeout, and reconciliation.
-- **Reports:** defined operational and financial KPIs.
-- **Property Settings:** property profile, departments, room inventory, policies, locale, and enabled modules.
+- **Platform owner — /platform/login:** tenant provisioning, independent-hotel/company registry, platform configuration, entitlement/override administration and platform audit. Tenant-data support access is separate, narrow, time-limited and audited.
+- **Management — /management/login:** company portfolio for authorized company managers, or a single-property workspace for an independent hotel. Property managers are limited to assigned properties.
+- **Staff — /staff/login:** invitation-based workforce access, assigned tasks, shift/attendance and department work. Employee identity selectors in preview screens are not real sessions.
+- **Guest — /guest/login:** verified guest access to the guest's own authorized reservations, current stay, permitted folio details, requests and profile.
 
-Additional modules appear only when their implementation phase, role permissions, and acceptance criteria are approved. Avoid presenting the full long-term catalogue as a finished or enabled product.
+Shared product navigation remains modular:
+- Company/tenant portfolio and central administration.
+- Property overview and property settings.
+- Reservations, availability, inquiries, bookings, modifications and walk-ins.
+- Front Desk: arrivals, departures, check-in/out, guest lookup, room assignment/moves and folios.
+- Rooms & Housekeeping: room/unit board, cleaning queues, readiness and status changes.
+- Maintenance: work orders, priority, room/asset and status.
+- Guest Services: service requests, QR guest journey, complaints and authorized communication.
+- Finance & Cashiering: folios, payments, drawers, shift closeout and reconciliation.
+- Procurement, suppliers, inventory and stock movements.
+- People & HR: employee records, accounts, invitations, scoped assignments and workforce operations.
+- Reports and audit views within the current authorized tenant/scope.
+
+Additional modules appear only when implementation phase, role permissions and acceptance criteria are approved. Do not present the full long-term catalogue as a finished or enabled product.
 
 ## 6. Guest experience
 
