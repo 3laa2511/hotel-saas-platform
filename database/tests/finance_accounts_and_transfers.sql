@@ -130,7 +130,7 @@ values('43000000-0000-0000-0000-000000000981','10000000-0000-0000-0000-000000000
  '20000000-0000-0000-0000-000000000981','00000000-0000-0000-0000-000000000981',
  'electricity','Electricity bill','Utility company',500,'SAR','bankTransfer','EXP-001');
 
-do $ begin
+do $$ begin
  begin
   insert into hotel_private.operating_expenses(id,company_id,property_id,actor,category,description,payee,amount_minor,currency,method,reference)
   values('43000000-0000-0000-0000-000000000982','10000000-0000-0000-0000-000000000981',
@@ -139,7 +139,7 @@ do $ begin
   raise exception 'overdrawn operating expense unexpectedly succeeded';
  exception when invalid_parameter_value then null;
  end;
-end $;
+end $$;
 
 -- A void appends the exact opposite movement and preserves the expense source.
 insert into hotel_private.operating_expense_voids(id,expense_id,actor,reason)

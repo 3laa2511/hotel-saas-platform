@@ -1,3 +1,4 @@
+import {portalHeaders,startTab,forgetTab} from "./portal-session";
 import { requirementCommand,checkRequirementReply,type RequirementCommand } from "@/lib/supplier-commercial";
 import { commercialCommand, validateCommercial, type CommercialCommand } from "@/lib/supplier-commercial";
 import { z } from "zod";
@@ -19,10 +20,10 @@ export class WorkspaceError extends Error {
     super(code);
   }
 }
-async function post(path: string, body: unknown, token?: string, signal?: AbortSignal) {
+async function post(path: string, body: unknown, token?: string, signal?: AbortSignal, headers:Record<string,string>={}) {
   const response = await fetch("/api/" + path, {
     method: "POST",
-    headers: {
+    headers: { ...headers,
       "Content-Type": "application/json",
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
@@ -50,13 +51,13 @@ async function post(path: string, body: unknown, token?: string, signal?: AbortS
   }
   if (response.status !== 204) return response.json();
 }
-export const endSession = (token: string) => post("auth/logout", {}, token);
+export const endSession = (token: string, headers=portalHeaders()) => {forgetTab(); return post("auth/logout", {}, token,undefined,headers)};
 export const directory = async (token: string, signal?: AbortSignal) =>
   directorySchema.parse(await post("workspace", { action: "directory" }, token, signal));
 export async function authenticate(email: string, password: string, branch?: string) {
   const { accessToken } = z
     .object({ accessToken: z.string().min(1).max(8192) })
-    .parse(await post("auth/login", { email, password, branch }));
+    .parse(await post("auth/login", { email, password, branch },undefined,undefined,startTab()).catch(e=>{forgetTab();throw e}));
   try {
     return { token: accessToken, access: await directory(accessToken) };
   } catch (error) {

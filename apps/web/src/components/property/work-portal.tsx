@@ -1,3 +1,4 @@
+import {portalHeaders} from "@/services/portal-session";
 import { LivePurchaseStock, LiveCafeRecipes } from "./supply-chain-live";
 import { StockMovementWorkspace } from "./stock-movement-page";
 import { LiveOperations } from "./live-operations";
@@ -68,7 +69,18 @@ export function WorkPortal() {
 
   const [revision, reload] = useState(0);
   const justVerified = useRef(false);
-  const active = access?.items.find((h) => h.property_id === selected) ?? access?.items[0];
+  const active = access?.items.find((h) => h.property_id === selected);
+  useEffect(()=>{
+    if(!active || !(active.can_intake || active.can_master))return;
+    const jump=()=>{
+      if(window.location.hash!=="#inventory")return;
+      openStock(true);
+      document.getElementById("inventory")?.scrollIntoView({block:"start"});
+    };
+    jump();
+    window.addEventListener("hashchange",jump);
+    return ()=>window.removeEventListener("hashchange",jump);
+  },[active]);
   const clear = () => {
     setToken(null);
     setSession(null);
@@ -102,7 +114,7 @@ export function WorkPortal() {
         if (controller.signal.aborted) return;
         setAccess(d);
         setError("");
-        const eligible = d.items.filter((h) => h.can_manage || h.can_self);
+        const eligible = d.items;
         setChoices({ count: eligible.length, items: eligible });
         setSession((previous) =>
           previous &&
@@ -158,8 +170,8 @@ export function WorkPortal() {
         String(form.get("password")),
         staffLogin ? String(form.get("branch")).trim() : undefined,
       );
-      const available = result.access.items.filter((h) => h.can_self || h.can_manage);
-      const initial = result.access.items[0];
+      const available = result.access.items;
+      const initial = result.access.items.length===1 ? result.access.items[0] : undefined;
       setChoices({ count: available.length, items: available });
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
@@ -182,12 +194,13 @@ export function WorkPortal() {
   }
   async function logout() {
     if (!token || busy) return;
+    const headers=portalHeaders();
     setBusy(true);
     clear();
     setError("");
     try {
       if (session) await disableWorkforceDevicePush(session.scope, token).catch(() => false);
-      await endSession(token);
+      await endSession(token,headers);
     } catch {
       setError(s.logoutFailed);
     } finally {
@@ -344,30 +357,31 @@ export function WorkPortal() {
                 {s.refresh}
               </Button>
             </div>
-            {active && access ? (
+            {access && access.items.length>0 ? (
               <>
                 <label className="grid min-w-0 gap-2 text-sm font-medium">
                   {s.hotel}
                   <select
                     className="h-11 min-w-0 max-w-full rounded-lg border bg-background px-3"
-                    value={active.property_id}
+                    value={active?.property_id??""}
                     disabled={busy}
                     onChange={(e) => {
                       const h = access.items.find((row) => row.property_id === e.target.value);
                       if (h) select(h);
                     }}
                   >
-                    {access.items.map((h) => (
+                    {!active && <option disabled value="">{locale==="ar"?"اختر الفندق":"Select property"}</option>}{access.items.map((h) => (
                       <option key={h.property_id} value={h.property_id}>
                         {h.company_name} · {h.property_name} ({h.property_code})
                       </option>
                     ))}
                   </select>
                 </label>
-                <p className="break-words text-sm text-muted-foreground">
+                {active && <p className="break-words text-sm text-muted-foreground">
                   <bdi>{active.company_name}</bdi> · <bdi>{active.property_name}</bdi> ·{" "}
                   <bdi>{active.property_code}</bdi>
-                </p>
+                </p>}
+                {active&&<Link className="inline-block text-sm underline" to="/book" search={{companyId:active.company_id,propertyId:active.property_id}}>{locale==="ar"?"رابط حجز هذا الفندق":"Property booking link"}</Link>}
                 {access.count > access.items.length && <p>{m.limited}</p>}
               </>
             ) : access ? (
@@ -449,7 +463,7 @@ export function WorkPortal() {
                   }}
                 />
               )}
-              {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
+              {(active.can_intake || active.can_master) && <Button id="inventory" variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
               {stock && (active.can_intake || active.can_master) && <div className="space-y-4">
                 <LivePurchaseStock key={active.company_id+":"+active.property_id+":purchase"} scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>
                 {(active.can_manage || active.can_master) && <LiveCafeRecipes key={active.company_id+":"+active.property_id+":recipes"} scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>}

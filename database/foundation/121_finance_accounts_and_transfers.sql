@@ -352,7 +352,7 @@ begin
     where r.company_id=c and r.property_id=p and r.currency=cur
    ),'[]'::jsonb),
    'transfers',coalesce((
-    select jsonb_agg(to_jsonb(q) order by q.created_at desc)
+    select jsonb_agg(to_jsonb(q) order by q."createdAt" desc)
     from (
      select t.id,t.from_account_id as "fromAccountId",fa.name as "fromAccountName",
       t.to_account_id as "toAccountId",ta.name as "toAccountName",
@@ -365,7 +365,7 @@ begin
     ) q
    ),'[]'::jsonb),
    'fundExpenses',coalesce((
-    select jsonb_agg(to_jsonb(q) order by q.occurred_at desc)
+    select jsonb_agg(to_jsonb(q) order by q."occurredAt" desc)
     from (
      select e.id,e.account_id as "accountId",a.name as "accountName",e.category,e.description,e.payee,
       e.amount_minor as "amountMinor",e.currency,e.reference,e.occurred_at as "occurredAt",v.reason as "voidReason"
@@ -379,14 +379,14 @@ begin
    'unassigned',jsonb_build_object(
     'count',coalesce((select count(*) from hotel_private.operational_money_rows m
      where m.company_id=c and m.property_id=p and m.currency=cur and not exists(
-      select 1 from hotel_private.finance_account_movements x where x.transfer_source_id=m.id and
+      select 1 from hotel_private.finance_account_movements x where x.source_id=m.id and
        ((m.kind in ('room_receipt','room_refund') and x.source_kind='settlement')
         or (m.kind='cafe_receipt' and x.source_kind='cafe_receipt')
         or (m.kind='expense' and x.source_kind='operating_expense'))
      )),0),
     'amountMinor',coalesce((select sum(m.amount_minor) from hotel_private.operational_money_rows m
      where m.company_id=c and m.property_id=p and m.currency=cur and not exists(
-      select 1 from hotel_private.finance_account_movements x where x.transfer_source_id=m.id and
+      select 1 from hotel_private.finance_account_movements x where x.source_id=m.id and
        ((m.kind in ('room_receipt','room_refund') and x.source_kind='settlement')
         or (m.kind='cafe_receipt' and x.source_kind='cafe_receipt')
         or (m.kind='expense' and x.source_kind='operating_expense'))
@@ -423,7 +423,7 @@ begin
   values(req,c,p,account_code,account_name,account_type,cur,custodian,actor);
   if opening>0 then
    insert into hotel_private.finance_account_movements(
-    id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+    id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
    ) values(gen_random_uuid(),c,p,req,'opening','in',opening,'account_opening',req,'opening balance',clock_timestamp(),actor);
   end if;
 
@@ -474,13 +474,13 @@ begin
   insert into hotel_private.finance_transfers(id,company_id,property_id,from_account_id,to_account_id,currency,amount_minor,fee_minor,reference,created_by)
   values(req,c,p,transfer_source_id,transfer_destination_id,cur,amount,fee,ref,actor);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
   ) values
    (gen_random_uuid(),c,p,transfer_source_id,req,'transfer_out','out',amount,'transfer',req,ref,clock_timestamp(),actor),
    (gen_random_uuid(),c,p,transfer_destination_id,req,'transfer_in','in',amount,'transfer',req,ref,clock_timestamp(),actor);
   if fee>0 then
    insert into hotel_private.finance_account_movements(
-    id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+    id,company_id,property_id,account_id,transfer_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
    ) values(gen_random_uuid(),c,p,transfer_source_id,req,'transfer_fee','out',fee,'transfer',req,'bank-fee:'||ref,clock_timestamp(),actor);
   end if;
 
@@ -505,7 +505,7 @@ begin
   insert into hotel_private.finance_fund_expenses(id,company_id,property_id,account_id,category,description,payee,amount_minor,currency,reference,recorded_by)
   values(req,c,p,fund_account_id,d->>'category',btrim(d->>'description'),btrim(d->>'payee'),amount,cur,ref,actor);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
   ) values(gen_random_uuid(),c,p,fund_account_id,'petty_cash_expense','out',amount,'fund_expense',req,ref,clock_timestamp(),actor);
 
  elsif op='voidFundExpense' then
@@ -519,7 +519,7 @@ begin
   end if;
   insert into hotel_private.finance_fund_expense_voids(id,expense_id,actor_id,reason) values(req,fund_id,actor,reason);
   insert into hotel_private.finance_account_movements(
-   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,transfer_source_id,reference,occurred_at,recorded_by
+   id,company_id,property_id,account_id,movement_kind,direction,amount_minor,source_kind,source_id,reference,occurred_at,recorded_by
   ) values(gen_random_uuid(),c,p,fund.account_id,'reversal','in',fund.amount_minor,'fund_expense_void',req,'void:'||fund.reference,clock_timestamp(),actor);
 
  else

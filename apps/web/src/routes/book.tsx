@@ -1,22 +1,78 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { usePreferences } from "@/providers/preferences-provider";
 import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { z } from "zod";
-
-const hotelScope = z.object({companyId:z.string().uuid(),propertyId:z.string().uuid()});
+const hotelScope = z.object({ companyId: z.string().uuid(), propertyId: z.string().uuid() });
 export const Route = createFileRoute("/book")({
-  validateSearch: (raw: Record<string,unknown>): Partial<z.infer<typeof hotelScope>> =>
+  validateSearch: (raw: Record<string, unknown>): Partial<z.infer<typeof hotelScope>> =>
     hotelScope.safeParse(raw).data ?? {},
   component: BookingPage,
 });
-
-function BookingPage(){
-  const {locale,t} = usePreferences();
-  const {companyId, propertyId} = Route.useSearch();
-  if (companyId && propertyId) return <CustomerOfferInbox key={companyId+propertyId} ar={locale==="ar"}/>;
-  return <section className="mx-auto max-w-xl space-y-4 rounded-xl border bg-card p-6">
-    <h1 className="text-xl font-semibold">{t.workspacePortal.booking}</h1>
-    <p>{t.workspacePortal.guestHelp}</p>
-    <Link className="underline" to="/access">{t.workspacePortal.portal}</Link>
-  </section>;
+function BookingPage() {
+  const { locale, t } = usePreferences();
+  const ar = locale === "ar";
+  const navigate = useNavigate();
+  const [error, setError] = useState(false);
+  const { companyId, propertyId } = Route.useSearch();
+  if (companyId && propertyId) return <CustomerOfferInbox key={companyId + propertyId} ar={ar} />;
+  return (
+    <section className="mx-auto max-w-xl space-y-4 rounded-xl border bg-card p-6">
+      <h1 className="text-xl font-semibold">{t.workspacePortal.booking}</h1>
+      <p>{t.workspacePortal.guestHelp}</p>
+      <form
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            const url = new URL(
+              String(new FormData(e.currentTarget).get("address")).trim(),
+              window.location.origin,
+            );
+            const q = url.searchParams;
+            if (
+              url.origin !== window.location.origin ||
+              !["/book", "/access"].includes(url.pathname) ||
+              q.getAll("companyId").length !== 1 ||
+              q.getAll("propertyId").length !== 1
+            )
+              throw Error();
+            const search = hotelScope.parse({
+              companyId: q.get("companyId"),
+              propertyId: q.get("propertyId"),
+            });
+            setError(false);
+            void navigate({ to: "/book", search });
+          } catch {
+            setError(true);
+          }
+        }}
+      >
+        <label className="grid gap-2">
+          {ar ? "الصق رابط حجز الفندق" : "Paste your hotel booking link"}
+          <input
+            className="rounded-lg border bg-background p-3"
+            name="address"
+            dir="ltr"
+            required
+            maxLength={2048}
+            autoComplete="off"
+          />
+        </label>
+        {error && (
+          <p role="alert">
+            {ar
+              ? "الرابط غير صالح. اطلب رابط الحجز من الفندق."
+              : "Invalid link. Ask your hotel for its booking link."}
+          </p>
+        )}
+        <button className="rounded-lg bg-primary p-3 text-primary-foreground">
+          {ar ? "فتح صفحة الفندق" : "Open hotel page"}
+        </button>
+      </form>
+      <Link className="underline" to="/access" search={{}}>
+        {t.workspacePortal.portal}
+      </Link>
+    </section>
+  );
 }

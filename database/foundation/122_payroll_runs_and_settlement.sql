@@ -215,7 +215,7 @@ begin
       and a.account_type in ('cash_safe','cash_drawer','bank')
    ),'[]'::jsonb),
    'runs',coalesce((
-    select jsonb_agg(to_jsonb(q) order by q.period_start desc,q.created_at desc)
+    select jsonb_agg(to_jsonb(q) order by q."periodStart" desc,q."createdAt" desc)
     from (
      select r.id,r.period_start as "periodStart",r.period_end as "periodEnd",r.status,
       r.total_gross_minor as "grossMinor",r.total_deductions_minor as "deductionsMinor",

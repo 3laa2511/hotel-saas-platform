@@ -60,7 +60,7 @@ declare
  employee uuid:='00000000-0000-0000-0000-000000000993';
  cmd jsonb;
  period_start date:=date_trunc('month',now() at time zone 'Asia/Riyadh')::date;
- period_end date:=(date_trunc('month',now() at time zone 'Asia/Riyadh')+interval '1 month-1 day')::date;
+ period_end date:=(date_trunc('month',now() at time zone 'Asia/Riyadh')+interval '1 month -1 day')::date;
  result jsonb;
 begin
  cmd:=jsonb_build_object('op','createPayrollRun','requestId',run_id,'periodStart',period_start,'periodEnd',period_end);
@@ -148,7 +148,7 @@ begin
 end $$;
 
 reset role;
-do $
+do $$
 begin
  begin
   insert into hotel_private.operating_expenses(
@@ -177,5 +177,5 @@ begin
   raise exception 'generic petty-cash salary expense was not blocked';
  exception when invalid_parameter_value then null;
  end;
-end $;
+end $$;
 rollback;
