@@ -227,3 +227,14 @@ function Field({ label, value, onChange, placeholder, type = "text", min, requir
 function Counter({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   return <div className="space-y-1.5"><span className="block text-sm">{label}</span><div className="flex h-11 items-center justify-between rounded-lg border px-2"><button type="button" aria-label={label + " minus"} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} className="grid size-7 place-items-center rounded-md hover:bg-muted disabled:opacity-30"><Minus className="size-3.5" /></button><span className="text-sm font-semibold tabular-nums">{value}</span><button type="button" aria-label={label + " plus"} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className="grid size-7 place-items-center rounded-md hover:bg-muted disabled:opacity-30"><Plus className="size-3.5" /></button></div></div>;
 }
+
+
+// Kept as a compatibility entry for the separately routed guest sign-in page.
+// The public booking experience remains the approved booking page above.
+export function GuestEntry({ companyId, propertyId }: { companyId?: string; propertyId?: string }) {
+  const { locale } = usePreferences();
+  if (companyId && propertyId) {
+    return <CustomerOfferInbox key={companyId + propertyId} ar={locale === "ar"} />;
+  }
+  return <BookingPage />;
+}
