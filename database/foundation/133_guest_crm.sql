@@ -200,12 +200,15 @@ revoke all on hotel_private.customer_profiles,hotel_private.customer_contacts,
  from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_directory_allowed(c uuid,p uuid)
-returns boolean language sql stable security definer set search_path='' as $$
+returns boolean language sql stable security definer set search_path='' as $
  select hotel_private.branch_session(c,p,null)
-    and hotel_private.can_allocate_room(auth.uid(),c,p)
+    and (hotel_private.can_allocate_room(auth.uid(),c,p) or exists(
+      select 1 from public.hotel_memberships m join public.hotel_company_grants g on g.company_id=m.company_id and g.user_id=m.user_id
+      where m.company_id=c and m.user_id=auth.uid() and m.active and g.role in ('companyOwner','headOfficeAdmin')
+       and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())))
     and exists(select 1 from public.hotel_companies co join public.hotel_properties pr on pr.company_id=co.id
       where co.id=c and pr.id=p and co.active and pr.active)
-$$;
+$;
 revoke all on function hotel_private.customer_directory_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_manager_allowed(c uuid,p uuid)
@@ -226,8 +229,8 @@ returns boolean language sql stable security definer set search_path='' as $
 $;
 revoke all on function hotel_private.customer_company_manager_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
-create function hotel_private.customer_potential_matches(c uuid,n text,e text,ph text,lim integer default 10)
-returns jsonb language sql stable security definer set search_path='' as $$
+create function hotel_private.customer_potential_matches(c uuid,property_scope uuid,n text,e text,ph text,lim integer default 10)
+returns jsonb language sql stable security definer set search_path='' as $
  select coalesce(jsonb_agg(jsonb_build_object(
    'id',x.id,'customerId',x.customer_code,'fullName',x.full_name,
    'matchedOn',x.matched_on
@@ -244,15 +247,16 @@ returns jsonb language sql stable security definer set search_path='' as $$
     +case when ph<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null) then 0 else 4 end) as match_rank
   from hotel_private.customer_profiles p
   where p.company_id=c and p.account_status<>'merged'
-   and (hotel_private.customer_company_manager_allowed(c,coalesce((select id from public.hotel_properties where company_id=c and id is not null order by id limit 1),null))
-     or p.origin_property_id in (select id from public.hotel_properties where company_id=c and id in (select property_id from hotel_private.reservations where company_id=c and customer_profile_id=p.id union select origin_property_id from hotel_private.customer_profiles where company_id=c and id=p.id)))
+   and (hotel_private.customer_company_manager_allowed(c,property_scope)
+     or p.origin_property_id=property_scope
+     or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=property_scope and b.customer_profile_id=p.id))
    and ((n<>'' and p.normalized_name=hotel_private.customer_normalize_name(n))
     or (e<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='email' and k.normalized_value=hotel_private.customer_normalize_contact('email',e) and k.revoked_at is null))
     or (ph<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null)))
   order by match_rank,p.full_name,p.id limit greatest(1,least(coalesce(lim,10),20))
  ) x
 $$;
-revoke all on function hotel_private.customer_potential_matches(uuid,text,text,text,integer) from public,anon,authenticated,service_role;
+revoke all on function hotel_private.customer_potential_matches(uuid,uuid,text,text,text,integer) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_crm(c uuid,p uuid,d jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -296,6 +300,8 @@ declare
       from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.revoked_at is null) as contacts
    from hotel_private.customer_profiles q
    where q.company_id=c and q.account_status<>'merged'
+    and (hotel_private.customer_company_manager_allowed(c,p) or q.origin_property_id=p
+      or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=p and b.customer_profile_id=q.id))
     and (q.customer_code ilike '%'||btrim(d->>'term')||'%'
       or q.full_name ilike '%'||btrim(d->>'term')||'%'
       or (q.full_name_en is not null and q.full_name_en ilike '%'||btrim(d->>'term')||'%')
@@ -324,7 +330,7 @@ declare
       or (ph is not null and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null)))
      and not (hotel_private.customer_company_manager_allowed(c,p) or q.origin_property_id=p or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=p and b.customer_profile_id=q.id))) into hidden_matches;
   if hidden_matches then return jsonb_build_object('created',false,'requiresManagerReview',true,'matches','[]'::jsonb);end if;
-  matches:=hotel_private.customer_potential_matches(c,nm,coalesce(em,''),coalesce(ph,''),10);
+  matches:=hotel_private.customer_potential_matches(c,p,nm,coalesce(em,''),coalesce(ph,''),10);
   if jsonb_array_length(matches)>0 and coalesce((d->>'forceNew')::boolean,false) is not true then
    return jsonb_build_object('created',false,'replayed',false,'matches',matches);
   end if;
@@ -478,8 +484,8 @@ declare
  end if;
 
  if op='merge' then
-  if not hotel_private.customer_manager_allowed(c,p) or source_id is null or target_id is null
-    or source_id=target_id or req is null or length(btrim(coalesce(d->>'reason',''))) not between 8 and 500 then
+  if source_id is null or target_id is null or source_id=target_id or req is null
+    or length(btrim(coalesce(d->>'reason',''))) not between 8 and 500 then
    raise insufficient_privilege;end if;
   if not hotel_private.customer_company_manager_allowed(c,p) then raise insufficient_privilege;end if;
   perform pg_advisory_xact_lock(hashtextextended('customer-merge:'||c::text||':'||least(source_id,target_id)::text||':'||greatest(source_id,target_id)::text,0));
