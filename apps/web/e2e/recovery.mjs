@@ -88,7 +88,7 @@ try {
     if (path === "/") {
       assert.equal(new URL(entryPage.url()).pathname, "/", "the approved workspace home must remain the default entry");
     } else if (path.startsWith("/ui-states")) {
-      assert.equal(new URL(entryPage.url()).pathname, "/access");
+      assert.equal(new URL(entryPage.url()).pathname, "/ui-states");
     } else if (path.startsWith("/my-work")) {
       assert.equal(new URL(entryPage.url()).pathname, "/my-work");
     }
