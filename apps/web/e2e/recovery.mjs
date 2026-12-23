@@ -93,6 +93,7 @@ try {
       assert.equal(new URL(entryPage.url()).pathname, "/my-work");
     }
   }
+  await entryPage.goto(origin + "/access", { waitUntil: "networkidle" });
   for (const locale of ["ar", "en"]) {
     if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
     await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
