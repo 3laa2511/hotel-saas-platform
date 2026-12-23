@@ -962,7 +962,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
   );
 }
 
-function GuestInvitation({
+export function GuestInvitation({
   ar,
   scope,
   id,

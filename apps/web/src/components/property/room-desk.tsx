@@ -11,7 +11,8 @@ import {
   type DeskCatalog,
   type DeskOffer,
 } from "@/lib/room-desk";
-import { StaffSettlementConsole } from "../customer/reservation-settlement-panels";
+import { BookingCashier } from "./booking-cashier";
+import { OperationalFinance } from "./operational-finance";
 import { FrontOfficeConsole } from "./front-office-console";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,8 +28,9 @@ type Props = {
   expire: () => void;
   navigate: (page: "operations" | "team" | "directory") => void;
   owner: boolean;
+  staff?: boolean;
 };
-export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
+export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
@@ -83,6 +85,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
     setBusy(true);
     setMessage("");
     let saved = "";
+    let booked: string | undefined;
     try {
       if (cmd.op === "search") {
         resetSearch();
@@ -93,6 +96,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
       }
       if (cmd.op !== "catalog") {
         const receipt = deskReceipt.parse(await call(cmd));
+        if (cmd.op === "book" || cmd.op === "acceptWeb") booked = receipt.id;
+        if (cmd.op === "confirm") booked = String(cmd["id"]);
         saved =
           (receipt.status === "pendingApproval"
             ? t("تم إرسال طلب الإلغاء إلى مدير الفندق", "Cancellation sent for manager approval")
@@ -115,6 +120,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
         form?.reset();
       }
       const next = deskCatalog.parse(await call({ op: "catalog" }));
+      if (staff) {
+        next.manage = false;
+        next.pricing = false;
+        next.cancellations = [];
+      }
       setData(next);
       if (!data) setTab(next.manage && !next.rooms.length ? "setup" : "rooms");
       if (!data || cmd.op === "type" || cmd.op === "building")
@@ -131,9 +141,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
           "تم تقديم السعر. يلزم اعتماده بحساب مسؤول آخر.",
           "Submitted. A separate reviewer must approve the rate.",
         );
-      if (cmd.op === "book") {
+      if (booked) {
         setGuestSearch("");
-        setTab("list");
+        const created = next.reservations.find((x) => x.id === booked);
+        setFocus(created);
+        setTab(created?.status === "confirmed" ? "payments" : "list");
       }
       setMessage(saved);
     } catch (e) {
@@ -322,7 +334,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
         >
           {data
             ? t("تحديث", "Refresh")
-            : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
+            : staff
+              ? t("فتح الاستقبال والحجوزات", "Open reception and bookings")
+              : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
         </Button>
       </div>
       {!data && !message && (
@@ -717,16 +731,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
             </>
           )}
           {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff />}
-          {tab === "payments" && (
-            <StaffSettlementConsole
-              key={focus?.id ?? "all"}
-              focusId={focus?.id}
-              receiptsOnly
-              scope={scope}
-              token={token}
-              ar={ar}
-            />
-          )}
+          {tab === "payments" &&
+            (focus ? (
+              <BookingCashier key={focus.id} token={token} scope={scope} ar={ar} id={focus.id} />
+            ) : (
+              <OperationalFinance ar={ar} token={token} scope={scope} view="folios" />
+            ))}
           {tab === "online" && (
             <>
               <label className="grid gap-2">
@@ -1118,11 +1128,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
                           setTab("payments");
                         }}
                       >
-                        {t("عرض الرصيد والتحصيل", "Balance and payment")}
+                        {t("التحصيل ورابط العميل", "Collect & invite")}
                       </Button>
                     </>
                   )}
-                  {x.roomId && x.typeId && (
+                  {!staff && x.roomId && x.typeId && (
                     <ReservationEditor
                       key={x.allocation}
                       data={data}
@@ -1143,16 +1153,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
                   ) : (
                     t("مؤكد", "Confirmed")
                   )}
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      const reason = window.prompt(t("سبب إلغاء الحجز", "Reason for cancellation"));
-                      if (reason?.trim())
-                        void run({ op: "cancel", id: x.id, allocation: x.allocation, reason });
-                    }}
-                  >
-                    {t("إلغاء الحجز", "Cancel booking")}
-                  </Button>
+                  {!staff && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const reason = window.prompt(
+                          t("سبب إلغاء الحجز", "Reason for cancellation"),
+                        );
+                        if (reason?.trim())
+                          void run({ op: "cancel", id: x.id, allocation: x.allocation, reason });
+                      }}
+                    >
+                      {t("إلغاء الحجز", "Cancel booking")}
+                    </Button>
+                  )}
                 </div>
               ))}
             </>

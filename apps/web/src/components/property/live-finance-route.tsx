@@ -8,9 +8,11 @@ import { useWorkforceSession } from "@/providers/workforce-session-provider";
 
 /** Real finance routes intentionally never fall back to demo datasets or preview roles. */
 export function LiveFinanceRoute({
+  view = "finance",
   reports = false,
   folioId,
 }: {
+  view?: "finance" | "shift" | "folios";
   reports?: boolean;
   folioId?: string | undefined;
 }) {
@@ -21,12 +23,25 @@ export function LiveFinanceRoute({
   const scope = active
     ? { companyId: active.company_id, propertyId: active.property_id }
     : undefined;
+  const title = reports
+    ? ar
+      ? "التقارير"
+      : "Reports"
+    : view === "shift"
+      ? ar
+        ? "وردية الصندوق"
+        : "Cashier shift"
+      : view === "folios"
+        ? ar
+          ? "حسابات النزلاء"
+          : "Guest folios"
+        : ar
+          ? "الحسابات"
+          : "Finance";
   if (!token || !scope) {
     return (
       <section className="rounded-xl border bg-card p-6 space-y-3" dir={ar ? "rtl" : "ltr"}>
-        <h2 className="font-semibold">
-          {ar ? "الحسابات المالية الفعلية" : "Live financial accounts"}
-        </h2>
+        <h2 className="font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">
           {ar
             ? "سجل الدخول بحساب الشركة أو الموظف المصرح له واختر الفندق. لن تظهر بيانات افتراضية في الحسابات."
@@ -44,6 +59,7 @@ export function LiveFinanceRoute({
   }
   return reports && !extendedFinance ? (
     <FinanceAccounts
+      reportsOnly
       key={scope.companyId + ":" + scope.propertyId}
       scope={scope}
       token={token}
@@ -51,14 +67,18 @@ export function LiveFinanceRoute({
     />
   ) : (
     <>
+      <h1 className="text-2xl font-semibold">
+        {title} · {active?.property_name}
+      </h1>
       <OperationalFinance
+        view={reports ? "reports" : view}
         folioId={folioId}
         key={scope.companyId + ":" + scope.propertyId}
         scope={scope}
         token={token}
         ar={ar}
       />
-      {extendedFinance && (
+      {extendedFinance && !reports && view === "finance" && (
         <PayrollPanel
           key={scope.companyId + scope.propertyId}
           scope={scope}

@@ -374,8 +374,40 @@ try {
   await button("تحميل قائمة الاستقبال").click();
   await button("مراجعة تسجيل الوصول").waitFor();
   await button("تحصيل هذا الحجز").click();
-  await button("تحميل الحجوزات والأرصدة").click();
-  await page.getByText(reservationId, { exact: true }).nth(1).waitFor();
+  await button("فتح وردية الصندوق").waitFor();
+  for (const label of ["كاش", "مدى", "فيزا", "ماستركارد", "تحويل بنكي", "نسخ رابط العميل"])
+    await button(label).waitFor();
+  assert.equal(await button("مراجعة الدفعة").isDisabled(), true);
+  const cashier = (command, who = token) =>
+    rpc({ action: "bookingCashier", ...scopeIds, command }, who);
+  const balance = await ok(cashier({ op: "balance", reservationId }, m), "manager balance");
+  assert.equal(balance.shiftId, null);
+  assert.equal(balance.summary.dueMinor, quote.totalMinor);
+  const address = "traveler" + secret() + "@example.invalid";
+  const invite = await ok(
+    cashier({ op: "invite", reservationId, email: address }, m),
+    "invite before arrival",
+  );
+  assert.equal(invite.code.length, 64);
+  const [traveler] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${address},${await hash(password, 10)},now()) returning id`;
+  const travelerToken = (
+    await ok(api("auth/login", { email: address, password, portal: "guest" }), "traveler")
+  ).accessToken;
+  await ok(
+    api(
+      "customer/bookings",
+      { ...scopeIds, action: "claim", reservationId, secret: invite.code },
+      travelerToken,
+    ),
+    "link reservation",
+  );
+  const linked = await ok(cashier({ op: "balance", reservationId }), "linked");
+  assert.equal(linked.linked, true);
+  assert.equal((await cashier({ op: "balance", reservationId }, travelerToken)).status, 403);
+  console.log(
+    "PASS before-arrival guest link, verified claim, scoped balance, closed shift and tender choices",
+  );
   await button("رجوع للحجوزات").click();
   assert.equal(await page.getByRole("searchbox").inputValue(), "Isolated booking");
   console.log("PASS reservation search, scoped front desk and payments, preserved search");
@@ -425,9 +457,24 @@ try {
   assert.equal((await finance(receipt)).status, 409);
   const cash = (command) =>
     api("customer/offers", { action: "operationalFinance", ...scopeIds, command }, token);
-  await ok(cash({ op: "openShift", requestId: crypto.randomUUID(), amountMinor: 0 }), "open shift");
-  const payment = await ok(finance(receipt), "payment");
-  assert.equal((await ok(finance(receipt), "payment retry")).entryId, payment.entryId);
+  await button("التحصيل ورابط العميل").click();
+  await page.locator("input[name=opening]").fill("0");
+  await button("فتح وردية الصندوق").click();
+  await page.locator("input[name=opening]").waitFor({ state: "detached" });
+  await button("كاش").click();
+  await button("مراجعة الدفعة").click();
+  const postedCash = page.waitForRequest(
+    (r) => r.url().endsWith("/api/workspace") && r.postDataJSON()?.command?.op === "collect",
+  );
+  await button("تأكيد استلام المبلغ").click();
+  await page.getByText("تم السداد بالكامل", { exact: true }).waitFor();
+  assert.equal(await button("مراجعة الدفعة").count(), 0);
+  const sent = (await postedCash).postDataJSON().command;
+  const payment = await ok(cashier(sent), "payment retry");
+  assert.equal(payment.receipts.length, 1);
+  assert.equal(payment.receipts[0].id, payment.entryId);
+  await button("رجوع للحجوزات").click();
+  console.log("PASS browser shift, cash receipt, retry and fully paid state");
   const { statement } = await ok(finance({ action: "statement" }), "statement");
   assert.equal(statement.summary.dueMinor, 0);
   assert.ok(statement.reconciled);
@@ -500,6 +547,103 @@ try {
   const staff = (await ok(api("auth/login", staffLogin), "staff login")).accessToken;
   await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
   assert.equal((await rpc(inbox, staff)).status, 403);
+  assert.equal((await ok(cashier({ op: "access" }, staff), "not reception")).reception, false);
+  assert.equal((await cashier({ op: "balance", reservationId }, staff)).status, 403);
+  await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) select company_id,property_id,id,${employee.id},'frontDesk' from public.hotel_departments where property_id=${scope.property_id} and code='frontOffice'`;
+  assert.equal((await ok(cashier({ op: "access" }, staff), "reception")).reception, true);
+  const staffDesk = (command) => rpc({ action: "roomDesk", ...scopeIds, command }, staff);
+  assert.equal((await staffDesk({ ...terms, op: "publishRate" })).status, 403);
+  const bookingDates = { ...stay, arrival: day(8), departure: day(10) };
+  const offer = (
+    await ok(staffDesk({ ...bookingDates, op: "search", typeId }), "staff availability")
+  ).offers[0];
+  const second = (
+    await ok(
+      staffDesk({
+        ...bookingDates,
+        op: "book",
+        roomId: offer.roomId,
+        planId: offer.planId,
+        requestId: crypto.randomUUID(),
+        guest: "Isolated second",
+        phone: "0500000001",
+        source: "phone",
+        initial: "confirmed",
+        total: offer.quote.totalMinor,
+      }),
+      "staff booking",
+    )
+  ).id;
+  const staffInvite = await ok(
+    cashier({ op: "invite", reservationId: second, email: "staff-booking@example.invalid" }, staff),
+    "reception guest invitation",
+  );
+  assert.equal(staffInvite.code.length, 64);
+  assert.notEqual(
+    (
+      await cashier(
+        { op: "invite", reservationId: second, email: "different@example.invalid" },
+        staff,
+      )
+    ).status,
+    200,
+  );
+  const shiftId = crypto.randomUUID();
+  await ok(
+    api(
+      "customer/offers",
+      {
+        ...scopeIds,
+        action: "operationalFinance",
+        command: { op: "openShift", requestId: shiftId, amountMinor: 0 },
+      },
+      staff,
+    ),
+    "open employee drawer",
+  );
+  const partialCard = {
+    op: "collect",
+    reservationId: second,
+    requestId: crypto.randomUUID(),
+    shiftId,
+    amountMinor: 5000,
+    currency: quote.currency,
+    expectedDue: 20000,
+    method: "externalCard",
+    network: "mada",
+    reference: crypto.randomUUID(),
+  };
+  const pair = await Promise.all([1, 2].map(() => ok(cashier(partialCard, staff), "same payment")));
+  assert.equal(pair[0].entryId, pair[1].entryId);
+  assert.equal(pair[0].summary.dueMinor, 15000);
+  assert.equal(pair[0].receipts[0].network, "mada");
+  assert.equal(
+    (
+      await cashier(
+        { ...partialCard, requestId: crypto.randomUUID(), reference: crypto.randomUUID() },
+        staff,
+      )
+    ).status,
+    409,
+  );
+  const finalCard = {
+    ...partialCard,
+    network: "visa",
+    expectedDue: 15000,
+    amountMinor: 15000,
+    requestId: crypto.randomUUID(),
+    reference: crypto.randomUUID(),
+  };
+  const paid = await ok(cashier(finalCard, staff), "visa");
+  assert.equal(paid.summary.dueMinor, 0);
+  assert.equal(paid.receipts.length, 2);
+  assert.equal(
+    (await cashier({ ...finalCard, requestId: crypto.randomUUID() }, staff)).status,
+    409,
+  );
+  console.log(
+    "PASS receptionist booking, granular rights, concurrent Mada retry, stale balance rejection and Visa completion",
+  );
   console.log("PASS employee self-service and guest services with management access denied");
   const groupApi = (body) => api("reservation/groups", { ...scopeIds, ...body }, token);
   const arrival = day(5),
@@ -599,6 +743,23 @@ try {
   await page.getByRole("button", { name: "تحميل سجل المجموعات" }).click();
   await page.getByText("Isolated group", { exact: true }).first().waitFor();
   console.log("PASS corporate group, independent finance login, payer and partial collection");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const [path, title] of [
+    ["finance", "الحسابات والتشغيل المالي"],
+    ["reports", /تقارير الإيرادات والمصروفات|نتائج التشغيل/],
+    ["cashier-shift", "شيفت التحصيل"],
+    ["folios", "حساب النزيل والخدمات الإضافية"],
+  ]) {
+    await page
+      .locator('a[href="/' + path + '"]')
+      .first()
+      .click();
+    await page.getByText(title, { exact: true }).first().waitFor();
+    assert.equal(await button("فتح وردية الصندوق").count(), 0);
+    console.log("PASS finance route", path);
+  }
+  await page.locator('select:has(option[value="' + second + '"])').selectOption(second);
+  await page.getByText("تم السداد بالكامل", { exact: true }).waitFor();
   for (const [role, address] of [
     ["management", manager],
     ["staff", employee.email],
@@ -637,6 +798,11 @@ try {
     assert.equal((await logged).status(), 200, role);
     if (role === "guest") await portal.locator("#guest-stay").waitFor();
     if (role === "staff") await portal.getByText(/الفنادق المصرح بها · 1\/1/).waitFor();
+    if (role === "staff") {
+      await portal.getByRole("button", { name: "فتح الاستقبال والحجوزات" }).click();
+      await portal.getByRole("button", { name: "الحجوزات", exact: true }).waitFor();
+      assert.equal(await portal.getByRole("button", { name: "الأسعار", exact: true }).count(), 0);
+    }
     if (role === "management")
       await portal.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).waitFor();
     await portal.waitForLoadState("networkidle");

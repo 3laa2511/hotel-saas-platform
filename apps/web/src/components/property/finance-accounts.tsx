@@ -59,7 +59,7 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
   const url = URL.createObjectURL(blob), el = document.createElement("a");
   el.href=url;el.download=filename;el.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export function FinanceAccounts({scope, token, ar}: {scope: Scope; token: string; ar: boolean}) {
+export function FinanceAccounts({scope, token, ar, reportsOnly = false}: {reportsOnly?: boolean; scope: Scope; token: string; ar: boolean}) {
   const [tab,setTab]=useState<Tab>("report");
   const [period,setPeriod]=useState<Period>("month");
   const [anchor,setAnchor]=useState("");
@@ -168,10 +168,10 @@ export function FinanceAccounts({scope, token, ar}: {scope: Scope; token: string
     ]);
   };
   return <section className="rounded-2xl border bg-card p-4 space-y-4 sm:p-5" dir={ar?"rtl":"ltr"}>
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">{t("لوحة الحسابات والتقارير","Accounts & reporting")}</h2><p className="text-sm text-muted-foreground">{t("تقارير التحصيل والمصروفات الفعلية وصناديق كل فندق.","Recorded receipts, paid expenses and property treasury balances.")}</p></div>
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">{reportsOnly?t("تقارير الإيرادات والمصروفات","Revenue and expense reports"):t("لوحة الحسابات والتقارير","Accounts & reporting")}</h2><p className="text-sm text-muted-foreground">{t("تقارير التحصيل والمصروفات الفعلية وصناديق كل فندق.","Recorded receipts, paid expenses and property treasury balances.")}</p></div>
     <button className={button} disabled={busy||!!draft} onClick={()=>void load()}>{busy?t("جاري التحميل…","Loading…"):t("تحميل / تحديث","Load / refresh")}</button></header>
     <div className="flex flex-wrap gap-2" role="group" aria-label={t("أقسام الحسابات","Finance sections")}>
-      {([{id:"report",icon:CalendarDays,ar:"التقارير المالية",en:"Financial reports"},{id:"payroll",icon:Users,ar:"الرواتب والأجور",en:"Payroll expenses"},{id:"treasury",icon:Wallet,ar:"الصناديق المالية",en:"Treasury"},{id:"voucher",icon:ReceiptText,ar:"سند مصروفات",en:"Expense voucher"}] as const).map(x=><button key={x.id} type="button" className={tab===x.id?primary:button} aria-pressed={tab===x.id} disabled={busy||!!draft} onClick={()=>selectTab(x.id)}><x.icon className="size-4"/>{ar?x.ar:x.en}</button>)}
+      {([{id:"report",icon:CalendarDays,ar:"التقارير المالية",en:"Financial reports"},{id:"payroll",icon:Users,ar:"الرواتب والأجور",en:"Payroll expenses"},{id:"treasury",icon:Wallet,ar:"الصناديق المالية",en:"Treasury"},{id:"voucher",icon:ReceiptText,ar:"سند مصروفات",en:"Expense voucher"}] as const).filter(x=>!reportsOnly||x.id==="report"||x.id==="payroll").map(x=><button key={x.id} type="button" className={tab===x.id?primary:button} aria-pressed={tab===x.id} disabled={busy||!!draft} onClick={()=>selectTab(x.id)}><x.icon className="size-4"/>{ar?x.ar:x.en}</button>)}
     </div>
     {notice&&<p role="status" className="rounded-lg border bg-muted/30 p-3 text-sm break-words">{notice}</p>}
     {report&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -11,5 +11,5 @@ export const Route = createFileRoute("/folios")({
 
 function FolioPage() {
   const { folioId } = Route.useSearch();
-  return <LiveFinanceRoute key={folioId} folioId={folioId} />;
+  return <LiveFinanceRoute view="folios" key={folioId} folioId={folioId} />;
 }

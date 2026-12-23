@@ -1,3 +1,4 @@
+import {cashierCommand,cashierBalance,invitation,receptionAccess} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,authorizePortalCall} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
@@ -1972,10 +1973,11 @@ export async function handleWorkspace(
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
     const setup=setupCommand.safeParse(raw);
+    const cashier=cashierCommand.safeParse(raw);
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !cashier.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1992,6 +1994,15 @@ export async function handleWorkspace(
       const result = operationsCapabilities.parse(await call("/rest/v1/rpc/hotel_operations_capabilities", { c, p }, true));
       if (result.companyId !== c || result.propertyId !== p) throw new BoundaryError(503, "identity_unavailable");
       return jsonResponse(result);
+    }
+    if(cashier.success){
+      const {companyId:c,propertyId:p,command:d}=cashier.data;
+      const reply=await call("/rest/v1/rpc/hotel_booking_cashier",{c,p,d},true);
+      if(d.op==="access")return jsonResponse(receptionAccess.parse(reply));
+      if(d.op==="invite")return jsonResponse(invitation.parse(reply));
+      const balance=cashierBalance.parse(reply);
+      if(balance.id!==d.reservationId||(d.op==="collect"&&!balance.entryId))throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse(balance);
     }
     if (desk.success) {
       const {companyId:c,propertyId:p,command:d}=desk.data;

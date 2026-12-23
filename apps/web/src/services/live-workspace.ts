@@ -148,3 +148,7 @@ export async function createWorkspace(token:string,fields:unknown){
 export async function operationsInbox(token:string,offset:number,closed:boolean,signal:AbortSignal){
  return inboxRows.parse(await post("workspace",{action:"operationsInbox",offset,closed},token,signal));
 }
+
+export function bookingCashier(token:string,scope:{companyId:string;propertyId:string},command:object){
+ return post("workspace",{action:"bookingCashier",companyId:scope.companyId,propertyId:scope.propertyId,command},token);
+}
