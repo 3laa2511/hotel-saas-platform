@@ -127,6 +127,14 @@ try {
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
   await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  // Direct navigation in the same authenticated browser must not display
+  // another audience's workspace under that portal's URL.
+  for (const wrong of ["management", "staff"]) {
+    await page.goto(origin + "/" + wrong + "/login", { waitUntil: "networkidle" });
+    await page.waitForURL(origin + "/platform/login");
+    await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  }
+  console.log("PASS platform session stays in platform portal");
   await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
   await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
   await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();
@@ -569,6 +577,19 @@ try {
       await portal.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).waitFor();
     await portal.waitForLoadState("networkidle");
     assert.deepEqual(failed, []);
+    if (role !== "guest") {
+      for (const wrong of ["platform", "management", "staff"].filter((p) => p !== role)) {
+        await portal.goto(origin + "/" + wrong + "/login", { waitUntil: "networkidle" });
+        await portal.waitForURL(origin + "/" + role + "/login");
+        if (role === "staff") await portal.getByText(/الفنادق المصرح بها · 1\/1/).waitFor();
+        else await portal.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).waitFor();
+      }
+      await portal.goto(origin + "/access", { waitUntil: "networkidle" });
+      if (role === "staff") await portal.getByTestId("live-workforce-page").waitFor();
+      else await portal.getByTestId("work-portal").waitFor();
+      assert.deepEqual(failed, []);
+      console.log("PASS session route boundary", role);
+    }
     // Keep contexts alive until all concurrent dashboard requests complete.
     console.log("PASS mobile browser", role);
   }

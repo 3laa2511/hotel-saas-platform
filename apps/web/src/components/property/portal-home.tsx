@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { Building2, BriefcaseBusiness, CalendarDays, KeyRound, ArrowUpRight } from "lucide-react";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
@@ -38,19 +38,26 @@ const entrances = [
     "Book and manage a stay with your hotel link",
   ],
 ] as const;
-export function PortalHome({ entry }: { entry?: "platform" | "management" }) {
+export function PortalHome({
+  entry,
+  shared = false,
+}: {
+  entry?: "platform" | "management" | "staff";
+  shared?: boolean;
+}) {
   const { locale, t, toggleLocale } = usePreferences();
   const { token, audience } = useWorkforceSession();
   const ar = locale === "ar";
-  if (token && audience === "staff") return <LiveWorkforcePage section="attendance" />;
-  if (token || entry)
-    return (
-      <WorkPortal
-        portal={
-          token ? (audience === "platform" ? "platform" : "management") : (entry ?? "management")
-        }
-      />
-    );
+  const current = token ? audience : entry;
+  // A URL never changes the audience of an existing session. Dedicated entry
+  // routes redirect to its actual portal; the shared access page keeps recovery.
+  if (token && entry && !shared && audience !== entry) {
+    if (audience === "platform") return <Navigate to="/platform/login" replace />;
+    if (audience === "management") return <Navigate to="/management/login" replace />;
+    return <Navigate to="/staff/login" replace />;
+  }
+  if (current === "staff") return <LiveWorkforcePage section="attendance" />;
+  if (current) return <WorkPortal portal={current} />;
   return (
     <section className="mx-auto max-w-5xl py-6 lg:py-14">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
