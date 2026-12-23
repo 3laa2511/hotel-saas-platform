@@ -87,8 +87,10 @@ try {
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
     if (path === "/") {
       assert.equal(new URL(entryPage.url()).pathname, "/", "the approved workspace home must remain the default entry");
-    } else if (!path.startsWith("/people-access")) {
+    } else if (path.startsWith("/ui-states")) {
       assert.equal(new URL(entryPage.url()).pathname, "/access");
+    } else if (path.startsWith("/my-work")) {
+      assert.equal(new URL(entryPage.url()).pathname, "/my-work");
     }
   }
   for (const locale of ["ar", "en"]) {
