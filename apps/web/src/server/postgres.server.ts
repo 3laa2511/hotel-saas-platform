@@ -132,7 +132,6 @@ export async function nativeLogout(token: string) {
   });
 }
 const guestCalls = new Set([
-  "hotel_guest_services",
   "hotel_web_booking",
   "hotel_offer_feed",
   "hotel_set_offer_subscription",
@@ -160,6 +159,14 @@ const staffCalls = new Set([
   "hotel_acknowledge_workforce_shift",
   "hotel_worker_cleaning_alerts",
   "hotel_worker_cleaning_worklist",
+  "hotel_record_cleaning_task",
+  "hotel_complete_cleaning_team",
+  "hotel_withdraw_workforce_swap",
+  "hotel_withdraw_workforce_correction",
+  "hotel_workforce_correction_candidates",
+  "hotel_workforce_job_profile",
+  "hotel_register_workforce_push_device",
+  "hotel_disable_workforce_push_device",
   "hotel_workforce_time_off_register",
   "hotel_submit_workforce_time_off",
   "hotel_withdraw_workforce_time_off",
@@ -187,7 +194,11 @@ export async function nativeRpc(token: string, path: string, body: Record<string
       if (!name) throw forbidden();
       if (!shared.has(name)) {
         if (name.startsWith("hotel_platform_") && audience !== "platform") throw forbidden();
-        if (guestCalls.has(name) !== (audience === "guest")) throw forbidden();
+        const guestRequest =
+          name === "hotel_guest_services"
+            ? (body["d"] as { staff?: boolean })?.staff === false
+            : guestCalls.has(name);
+        if (guestRequest !== (audience === "guest")) throw forbidden();
         if (audience === "staff" && !staffCalls.has(name)) throw forbidden();
       }
       // Names come from internal handlers. Never pass an incoming path, action or SQL expression here.

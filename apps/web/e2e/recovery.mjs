@@ -255,6 +255,57 @@ try {
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   assert.equal((await offers()).length, 3);
   console.log("PASS independent price approval, quote and competing reservations");
+  const inbox = { action: "operationsInbox", offset: 0, closed: false };
+  const maintenance = (action, more) =>
+    api(
+      "reservation/maintenance",
+      {
+        ...scopeIds,
+        roomId,
+        action,
+        requestId: crypto.randomUUID(),
+        reason: "Isolated service request",
+        ...more,
+      },
+      token,
+    );
+  const { ticketId } = await ok(maintenance("report", { severity: "urgent" }), "report");
+  await ok(maintenance("start", { ticketId, expectedVersion: 1 }), "start");
+  const queue = await ok(rpc(inbox), "inbox");
+  assert.equal(queue[0].id, ticketId);
+  assert.ok(queue[0].response);
+  assert.equal((await ok(rpc(inbox, m), "manager inbox"))[0].status, "inProgress");
+  await page.getByRole("button", { name: "مركز متابعة الفنادق" }).click();
+  await page.getByText("Isolated service request", { exact: true }).first().waitFor();
+  console.log("PASS maintenance dispatch, response clock, manager and mobile operations inbox");
+  const makeUser = async (prefix) => {
+    const address = prefix + secret() + "@example.invalid";
+    const [u] =
+      await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${address},${await hash(password, 10)},now()) returning id`;
+    return { email: address, id: u.id };
+  };
+  const visitor = await makeUser("guest");
+  const guest = (
+    await ok(api("auth/login", { email: visitor.email, password, portal: "guest" }), "guest login")
+  ).accessToken;
+  assert.equal((await rpc(inbox, guest)).status, 403);
+  const services = (staff) => ({
+    ...scopeIds,
+    action: "guestService",
+    command: { op: "view", staff },
+  });
+  await ok(api("customer/offers", services(false), guest), "guest services");
+  assert.equal((await api("customer/offers", services(true), guest)).status, 403);
+  await ok(api("customer/offers", services(true), m), "management services");
+  const employee = await makeUser("staff");
+  await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${employee.id})`;
+  await sql`insert into public.hotel_limited_grants(company_id,property_id,user_id,role,subject_id) values(${scope.company_id},${scope.property_id},${employee.id},'employee',${employee.id})`;
+  const staffLogin = { email: employee.email, password, portal: "staff", branch: "isolated-01" };
+  assert.equal((await api("auth/login", { ...staffLogin, portal: "management" })).status, 403);
+  const staff = (await ok(api("auth/login", staffLogin), "staff login")).accessToken;
+  await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
+  assert.equal((await rpc(inbox, staff)).status, 403);
+  console.log("PASS employee self-service and guest services with management access denied");
   await ok(
     rpc({ action: "platformRevoke", ...scopeIds, userId: reviewer.id, reason: "End of review" }),
     "revoke",

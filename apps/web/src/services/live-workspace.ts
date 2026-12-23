@@ -1,3 +1,4 @@
+import {inboxRows} from "@/lib/operations-inbox";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import {portalHeaders,startTab,forgetTab} from "./portal-session";
 import { requirementCommand,checkRequirementReply,type RequirementCommand } from "@/lib/supplier-commercial";
@@ -142,4 +143,8 @@ export async function ownCompanies(token:string,signal:AbortSignal){
 }
 export async function createWorkspace(token:string,fields:unknown){
  return setupReceipt.parse(await post("workspace",setupCommand.parse(fields),token));
+}
+
+export async function operationsInbox(token:string,offset:number,closed:boolean,signal:AbortSignal){
+ return inboxRows.parse(await post("workspace",{action:"operationsInbox",offset,closed},token,signal));
 }

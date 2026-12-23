@@ -1,3 +1,4 @@
+import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
@@ -1946,13 +1947,14 @@ export async function handleWorkspace(
     const token = readBearer(request);
     const raw = await boundedJson(request);
     const operations = operationsCommand.safeParse(raw);
+    const inbox=inboxQuery.safeParse(raw);
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
     const setup=setupCommand.safeParse(raw);
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !desk.success && !operations.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1963,6 +1965,7 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if(inbox.success)return jsonResponse(inboxRows.parse(await call("/rest/v1/rpc/hotel_operations_inbox",{skip_rows:inbox.data.offset,include_closed:inbox.data.closed})));
     if (operations.success) {
       const { companyId: c, propertyId: p } = operations.data;
       const result = operationsCapabilities.parse(await call("/rest/v1/rpc/hotel_operations_capabilities", { c, p }, true));

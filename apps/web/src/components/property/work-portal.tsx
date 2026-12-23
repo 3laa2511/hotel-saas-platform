@@ -1,3 +1,4 @@
+import {OperationsInbox} from "./operations-inbox";
 import {PlatformSetup} from "./platform-setup";
 import {portalHeaders} from "@/services/portal-session";
 import { LivePurchaseStock, LiveCafeRecipes } from "./supply-chain-live";
@@ -392,6 +393,7 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
               !error && <p role="status">{s.working}</p>
             )}
           </div>
+          {access&&<OperationsInbox token={token} ar={locale==="ar"}/> }
           {portal==="platform"&&access && <PlatformSetup token={token} ar={locale==="ar"} empty={!access.items.length} onCreated={id=>{
              setSelected(id);
              setSession(null);
