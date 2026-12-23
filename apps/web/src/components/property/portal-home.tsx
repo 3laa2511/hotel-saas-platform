@@ -52,12 +52,15 @@ export function PortalHome({ entry }: { entry?: "platform" | "management" }) {
       />
     );
   return (
-    <section className="mx-auto max-w-5xl py-6 lg:py-14">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">
+    <section className="mx-auto max-w-5xl py-5 lg:py-10">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           {ar ? "اختر بوابة الدخول" : "Choose your portal"}
         </h1>
-        <button onClick={toggleLocale} className="rounded-full border px-4 py-2 text-sm">
+        <button
+          onClick={toggleLocale}
+          className="rounded-lg border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"
+        >
           {t.topbar.languageShort}
         </button>
       </div>
@@ -67,13 +70,25 @@ export function PortalHome({ entry }: { entry?: "platform" | "management" }) {
             key={url}
             to={url}
             className={
-              "group flex min-h-48 flex-col justify-between gap-6 rounded-2xl border p-6 transition hover:border-primary focus-visible:ring-2 " +
-              (i === 0 ? "bg-[#302820] text-[#fffaf1]" : "bg-card")
+              "group flex min-h-44 flex-col justify-between gap-5 rounded-2xl border p-5 shadow-panel transition hover:border-brand focus-visible:ring-2 sm:p-6 " +
+              (i === 0
+                ? "border-primary bg-primary text-primary-foreground"
+                : "bg-card text-card-foreground")
             }
           >
             <div className="flex items-center justify-between">
-              <Icon size={28} />
-              <ArrowUpRight className="opacity-60 group-hover:opacity-100 rtl:-scale-x-100" />
+              <span
+                className={
+                  "grid size-12 place-items-center rounded-xl " +
+                  (i === 0 ? "bg-primary-foreground/10" : "bg-brand-soft text-brand-ink")
+                }
+              >
+                <Icon size={25} aria-hidden="true" />
+              </span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="opacity-60 group-hover:opacity-100 rtl:-scale-x-100"
+              />
             </div>
             <div>
               <h2 className="text-xl font-semibold">{ar ? title : en}</h2>
