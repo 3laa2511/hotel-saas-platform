@@ -403,17 +403,15 @@ try {
     "group options",
   );
   assert.ok(options.items.length >= 2);
-  const lines = options.items
-    .slice(0, 2)
-    .map((x, i) => ({
-      roomId: x.room_id,
-      planId: x.plan_id,
-      adults: 1,
-      children: 0,
-      guestName: "Isolated member " + i,
-      phone: "050000000" + i,
-      expectedTotal: x.total_minor,
-    }));
+  const lines = options.items.slice(0, 2).map((x, i) => ({
+    roomId: x.room_id,
+    planId: x.plan_id,
+    adults: 1,
+    children: 0,
+    guestName: "Isolated member " + i,
+    phone: "050000000" + i,
+    expectedTotal: x.total_minor,
+  }));
   const expectedTotal = lines.reduce((s, l) => s + l.expectedTotal, 0);
   const group = {
     action: "create",
@@ -490,6 +488,9 @@ try {
     }),
     "bank close",
   );
+  await page.getByRole("button", { name: "الحجوزات الجماعية", exact: true }).click();
+  await page.getByRole("button", { name: "تحميل سجل المجموعات" }).click();
+  await page.getByText("Isolated group", { exact: true }).first().waitFor();
   console.log("PASS corporate group, independent finance login, payer and partial collection");
   for (const [role, address] of [
     ["management", manager],
