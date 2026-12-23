@@ -23,6 +23,7 @@ import {
   EyeOff,
   Hotel as HotelIcon,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   ShieldCheck,
   Truck,
@@ -69,7 +70,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
-  const [section, setSection] = useState("desk");
+  const [section, setSection] = useState("home");
   const [navQuery, setNavQuery] = useState("");
   const ar = locale === "ar";
   function navigate(page: string) {
@@ -186,7 +187,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       const available = result.access.items;
       const initial = result.access.items.length === 1 ? result.access.items[0] : undefined;
       setChoices({ count: available.length, items: available });
-      setSection("desk");
+      setSection(portal === "platform" && !initial ? "directory" : "home");
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
       setNotice("");
@@ -223,7 +224,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     }
   }
   function select(h: Hotel) {
-    setSection("desk");
+    setSection("home");
     setSelected(h.property_id);
     setSession(null);
     setNotice("");
@@ -233,6 +234,9 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     showAccounts(false);
   }
   const menu = [
+    ...(portal === "management" || active
+      ? [{ id: "home", label: ar ? "ملخص العمل" : "Workspace overview", icon: LayoutDashboard, group: "home" }]
+      : []),
     ...(active && (active.can_manage || active.can_self)
       ? [
           { id: "desk", label: ar ? "الغرف والحجوزات" : "Rooms & bookings", icon: DoorOpen, group: "operations" },
@@ -259,6 +263,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       : []),
   ];
   const groupMeta = [
+    { id: "home", title: ar ? "نظرة عامة" : "Overview" },
     { id: "operations", title: ar ? "التشغيل اليومي" : "Daily operations" },
     { id: "followup", title: ar ? "المتابعة والمهام" : "Follow-up" },
     { id: "finance", title: ar ? "المالية" : "Finance" },
@@ -276,11 +281,21 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     }))
     .filter((group) => group.items.length > 0);
   const page =
-    !active && portal === "platform" && section === "desk"
+    !active && portal === "platform"
       ? "directory"
       : menu.some((i) => i.id === section)
         ? section
         : menu[0]?.id;
+  const homeDescriptions: Record<string, string> = {
+    desk: ar ? "إدارة الغرف والحجوزات ومتابعة حركة النزلاء." : "Manage rooms, reservations and guest movement.",
+    operations: ar ? "متابعة تشغيل الفندق والمهام الميدانية." : "Follow daily hotel operations and on-the-floor tasks.",
+    finance: ar ? "مراجعة الحسابات والتحصيل والتسويات." : "Review accounts, collections and settlements.",
+    team: ar ? "إدارة فريق العمل والوصول والورديات." : "Manage staff, access and shift operations.",
+    inbox: ar ? "مراجعة التنبيهات والطلبات التي تحتاج متابعة." : "Review alerts and requests that need attention.",
+    supply: ar ? "متابعة المشتريات والموردين وحركة المخزون." : "Track procurement, suppliers and inventory movement.",
+    directory: ar ? "إدارة الشركات والفنادق وإعداداتها." : "Manage companies, hotels and their setup.",
+  };
+  const homeActions = menu.filter((item) => item.id !== "home");
   const employeeLinks = [
     ["/people-access", m.team, Users],
     ["/attendance", m.time, Clock3],
@@ -614,6 +629,53 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   </div>
                 </div>
               </header>
+              {page === "home" && (
+                <section className="space-y-4">
+                  {active ? (
+                    <>
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                          <h3 className="text-lg font-bold">{ar ? "ابدأ من المكان المناسب" : "Start from the right place"}</h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {ar ? "اختصارات لمساحات العمل المتاحة لهذا الفندق. كل مساحة تفتح سجلاتها وإجراءاتها الفعلية." : "Shortcuts to this hotel's available workspaces. Each opens its operational records and actions."}
+                          </p>
+                        </div>
+                        <span className="rounded-full border bg-card px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+                          {ar ? "الفندق المحدد" : "Selected property"} · <bdi>{active.property_code}</bdi>
+                        </span>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                        {homeActions.map(({ id, label, icon: Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => navigate(id)}
+                            className="group flex min-h-44 flex-col rounded-2xl border border-border/80 bg-card p-4 text-start shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                          >
+                            <span className="flex size-11 items-center justify-center rounded-xl bg-[#203e3a]/10 text-[#203e3a] transition group-hover:bg-[#203e3a] group-hover:text-[#ead0a5] dark:text-[#ead0a5]">
+                              <Icon size={21} />
+                            </span>
+                            <span className="mt-4 text-sm font-bold">{label}</span>
+                            <span className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{homeDescriptions[id] ?? (ar ? "افتح مساحة العمل المصرح بها." : "Open the authorized workspace.")}</span>
+                            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                              {ar ? "فتح مساحة العمل" : "Open workspace"}
+                              <ArrowUpRight size={14} className="rtl:-scale-x-100" />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <section className="rounded-2xl border border-dashed bg-card px-5 py-12 text-center">
+                      <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><Building2 size={25} /></span>
+                      <h3 className="mt-4 text-lg font-bold">{ar ? "اختر الفندق لبدء الإدارة" : "Choose a hotel to start managing"}</h3>
+                      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
+                        {ar ? "حدد الفندق من قائمة نطاق التشغيل حتى تظهر لك مساحات العمل المرتبطة بصلاحيات حسابك." : "Select a hotel in the operating scope panel to see the workspaces assigned to your account."}
+                      </p>
+                    </section>
+                  )}
+                </section>
+              )}
               {page === "inbox" && access && <OperationsInbox token={token} ar={ar} />}
               {page === "directory" && portal === "platform" && access && (
                 <PlatformSetup
@@ -621,7 +683,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   ar={locale === "ar"}
                   empty={!access.items.length}
                   onCreated={(id) => {
-                    setSection("desk");
+                    setSection("home");
                     setSelected(id);
                     setSession(null);
                     setManager(true);
