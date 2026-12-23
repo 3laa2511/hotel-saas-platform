@@ -405,7 +405,7 @@ begin
     return result;
   end if;
 
-  if op not in ('create','update','contact_add','contact_retire','link_reservation','consent','merge','archive') then
+  if op is null or op not in ('create','update','contact_add','contact_retire','link_reservation','consent','merge','archive') then
     raise exception 'unknown_guest_crm_operation' using errcode='22023';
   end if;
   if coalesce(d->>'requestId','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
