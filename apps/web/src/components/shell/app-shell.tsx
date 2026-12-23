@@ -94,7 +94,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             ) : (
               <Link to="/book" search={booking} className={item}>
-                {ar ? "احجز إقامتك" : "Book a stay"}
+                {dedicatedPortal
+                  ? (ar ? "بوابة الحجز" : "Booking portal")
+                  : (ar ? "احجز إقامتك" : "Book a stay")}
               </Link>
             )}
           </div>
