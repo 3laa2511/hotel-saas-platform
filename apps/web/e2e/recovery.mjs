@@ -95,7 +95,7 @@ try {
   }
   await entryPage.goto(origin + "/access", { waitUntil: "networkidle" });
   for (const locale of ["ar", "en"]) {
-    if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
+    if (locale === "en") await entryPage.locator("button").filter({ hasText: /^EN$/ }).click();
     await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
     assert.equal(await entryPage.locator('[data-testid="work-portal"]').count(), 1);
     assert.ok(
