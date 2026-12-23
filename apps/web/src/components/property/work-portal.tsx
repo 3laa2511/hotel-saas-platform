@@ -70,7 +70,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
-  const [section, setSection] = useState("home");
+  const [section, setSection] = useState(portal === "platform" ? "desk" : "home");
   const [navQuery, setNavQuery] = useState("");
   const [navCollapsed, setNavCollapsed] = useState(false);
   const ar = locale === "ar";
