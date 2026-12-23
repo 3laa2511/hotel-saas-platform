@@ -1,5 +1,6 @@
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
-import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,nativeCompleteRecovery} from "./postgres.server";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,nativeCompleteRecovery,nativeFinishStaffSignup} from "./postgres.server";
+import {requestNativeStaffSignup} from "./staff-signup.server";
 import {requestNativeRecovery} from "./password-recovery.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
@@ -272,7 +273,9 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
   if(!enabled)throw new BoundaryError(503,"identity_unavailable");
   const input=z.strictObject({email:z.string().trim().email().max(254),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72),invitationId:uuid,code:z.string().regex(/^[0-9a-f]{64}$/),captchaToken:z.string().min(1).max(4096).optional()}).safeParse(await boundedJson(request));
   if(!input.success)throw new BoundaryError(400,"invalid_request");
-  const d=input.data,origin=validConfig(config),email=d.email.toLowerCase();
+  const d=input.data;
+  if(config.url==="postgresql:")return jsonResponse(await requestNativeStaffSignup(d,fetcher),202);
+  const origin=validConfig(config),email=d.email.toLowerCase();
   const call=(path:string,body:object)=>fetcher(origin+path,{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
   const proof=await call("/rest/v1/rpc/hotel_staff_signup_allowed",{inv:d.invitationId,secret:d.code,email});
   if(proof.status===429)throw new BoundaryError(429,"try_again_later");
@@ -285,6 +288,16 @@ export async function handleInvitedSignup(request:Request,config:Config=configFr
   const result=z.object({id:uuid,email:z.string().email(),email_confirmed_at:z.null().optional(),confirmed_at:z.null().optional(),access_token:z.null().optional(),refresh_token:z.null().optional(),session:z.null().optional()}).safeParse(await r.json());
   if(!result.success||result.data.email.toLowerCase()!==email)throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse({confirmationRequired:true},202);
+ }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
+}
+
+export async function handleStaffConfirmation(request:Request,config:Config=configFromEnv()):Promise<Response>{
+ try{
+  if(request.method!=="POST")return methodNotAllowed("POST");
+  if(config.url!=="postgresql:")throw new BoundaryError(503,"identity_unavailable");
+  const d=z.strictObject({token:z.string().regex(/^staff\.v1\.[A-Za-z0-9_-]{43}$/),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72)}).safeParse(await boundedJson(request));
+  if(!d.success)throw new BoundaryError(400,"invalid_request");
+  return jsonResponse(await nativeFinishStaffSignup(d.data.token,d.data.password));
  }catch(error){if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);return jsonResponse({error:"identity_unavailable"},503);}
 }
 

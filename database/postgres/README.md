@@ -31,3 +31,7 @@ Public recovery email requests remain disabled unless server-only `HOTEL_AUTH_PA
 ## Staff invitations to already verified accounts
 
 Install `staff-invitation.sql` after the independent profile's foundation and portal SQL. A branch-bound staff session with a currently valid invitation may reach the existing acceptance screen before it has workforce grants. Its operational directory is empty, and only identity/session verification, scopes and invite acceptance are allowed until the existing database invitation transaction creates a scoped grant. Revoked, expired or wrong-recipient invitations cannot grant access. Native new-account email confirmation remains a separate release gate.
+
+## Native new-account confirmation
+
+Install `staff-signup.sql` after the previous independent-profile scripts. An invitation proof creates a short-lived pending registration, not an Auth account or grant. The mail link contains a separate one-time token (digest only in PostgreSQL); the recipient must also enter the chosen password before a verified account is created. The invitation's live eligibility is rechecked under lock, existing accounts are never overwritten, and the recipient still accepts the original invitation after signing in. Creation requires explicit `HOTEL_AUTH_STAFF_SIGNUP_ENABLED=true`, the existing Resend sender credentials, and a trusted HTTPS `HOTEL_AUTH_STAFF_CONFIRM_REDIRECT_URL` ending in `/staff/login`. Do not enable until authorized staging delivery and edge abuse limits have been verified; tests use no external email.
