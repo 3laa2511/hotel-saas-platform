@@ -85,8 +85,11 @@ try {
     await entryPage.goto(origin + path, { waitUntil: "networkidle" });
     assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
-    if (!path.startsWith("/people-access"))
+    if (path === "/") {
+      assert.equal(new URL(entryPage.url()).pathname, "/", "the approved workspace home must remain the default entry");
+    } else if (!path.startsWith("/people-access")) {
       assert.equal(new URL(entryPage.url()).pathname, "/access");
+    }
   }
   for (const locale of ["ar", "en"]) {
     if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
