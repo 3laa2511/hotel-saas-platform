@@ -136,3 +136,33 @@ describe("hotel sign in",()=>{
   }finally{vi.unstubAllEnvs()}
  });
 });
+
+describe("Supabase portal binding",()=>{
+ const live={...config,enforcePortal:true};
+ it("sends only credentials to Auth and binds the portal after branch validation",async()=>{
+  const f=provider().mockResolvedValueOnce(Response.json("platform"));
+  const response=await handleTokenExchange(req({...login,email:"owner@hotel.com",portal:"platform"}),"password",live,f,true);
+  expect((await response.json()).audience).toBe("platform");
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({...login,email:"owner@hotel.com"});
+  expect(f).toHaveBeenNthCalledWith(5,config.url+"/rest/v1/rpc/hotel_portal_session",expect.objectContaining({body:'{"requested":"platform"}'}));
+ });
+ it("restores the bound audience without requesting a new one",async()=>{
+  const f=provider().mockResolvedValueOnce(Response.json("guest"));
+  const response=await handleTokenExchange(req({refreshToken:"old_token"}),"refresh_token",live,f,true);
+  expect((await response.json()).audience).toBe("guest");
+  expect(f.mock.calls[4]?.[1]?.body).toBe('{"requested":null}');
+ });
+ it("denies an unbound or mismatched session and logs it out",async()=>{
+  for(const value of [null,"staff"]){
+   const f=provider().mockResolvedValueOnce(Response.json(value)).mockResolvedValueOnce(new Response(null,{status:204}));
+   expect((await handleTokenExchange(req({...login,email:"owner@hotel.com",portal:"platform"}),"password",live,f,true)).status).toBe(403);
+   expect(f.mock.calls[5]?.[0]).toContain("/auth/v1/logout");
+  }
+ });
+ it("rejects missing portals and test addresses before Auth",async()=>{
+  const f=vi.fn<typeof fetch>();
+  expect((await handleTokenExchange(req(login),"password",live,f,true)).status).toBe(400);
+  expect((await handleTokenExchange(req({...login,portal:"guest"}),"password",live,f,true)).status).toBe(401);
+  expect(f).not.toHaveBeenCalled();
+ });
+});

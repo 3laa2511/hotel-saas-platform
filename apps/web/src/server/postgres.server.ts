@@ -192,15 +192,7 @@ export async function nativeRpc(token: string, path: string, body: Record<string
       if (path === "/auth/v1/user") return { id: session["user_id"], is_anonymous: false };
       const name = /^\/rest\/v1\/rpc\/(hotel_[a-z0-9_]+)$/.exec(path)?.[1];
       if (!name) throw forbidden();
-      if (!shared.has(name)) {
-        if (name.startsWith("hotel_platform_") && audience !== "platform") throw forbidden();
-        const guestRequest =
-          name === "hotel_guest_services"
-            ? (body["d"] as { staff?: boolean })?.staff === false
-            : guestCalls.has(name);
-        if (guestRequest !== (audience === "guest")) throw forbidden();
-        if (audience === "staff" && !staffCalls.has(name)) throw forbidden();
-      }
+      authorizePortalCall(audience, name, body);
       // Names come from internal handlers. Never pass an incoming path, action or SQL expression here.
       const keys = Object.keys(body);
       if (keys.some((k) => !/^[a-z][a-z0-9_]*$/.test(k))) throw forbidden();
@@ -252,4 +244,16 @@ export async function nativePortalInfo(c: string, p: string) {
     const [r] = await tx`select public.hotel_portal_info(${c},${p}) as info`;
     return r?.["info"] ?? null;
   });
+}
+
+export function authorizePortalCall(audience: string, name: string, body: Record<string, unknown>) {
+  if (!shared.has(name)) {
+    if (name.startsWith("hotel_platform_") && audience !== "platform") throw forbidden();
+    const guestRequest =
+      name === "hotel_guest_services"
+        ? (body["d"] as { staff?: boolean })?.staff === false
+        : guestCalls.has(name);
+    if (guestRequest !== (audience === "guest")) throw forbidden();
+    if (audience === "staff" && !staffCalls.has(name)) throw forbidden();
+  }
 }

@@ -1,6 +1,6 @@
-# Independent PostgreSQL recovery profile
+# Isolated PostgreSQL recovery tests
 
-This profile targets a fresh PostgreSQL 17 cluster. The 2026-12-23 recovery decision supersedes the original hosted identity requirement for this branch. The web server uses a PostgreSQL URL supplied through the server-only HOTEL_DATABASE_URL variable. The previous REST adapter is retained for injected test configurations only.
+Only for disposable local PostgreSQL 17. The runner explicitly opts into HOTEL_ISOLATED_TEST on loopback. Production uses the existing Supabase Auth and PostgreSQL project. Never configure this harness on Vercel.
 
 ## Run the isolated journey
 

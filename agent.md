@@ -4,7 +4,7 @@
 **Project:** `3laa2511/hotel-saas-platform`  
 **Last reconciled:** 2026-12-23
 
-> The owner selected direct work on main and independent PostgreSQL. Preserve the existing deployment and all records pending explicit production approval.
+> The owner selected direct work on main and the existing Supabase Auth and PostgreSQL project. Preserve the existing deployment and all records pending explicit production approval.
 
 These instructions apply to AI coding agents, human contributors, and automated development workflows.
 
@@ -71,7 +71,7 @@ A route, migration file or isolated test is not proof that a workflow is live, i
 The existing implementation and owner-managed account configuration are the baseline. Preserve the deployed application and integration while extending it safely.
 
 - Retain the current TanStack Start + React + TypeScript application and trusted server routes.
-- Use the native PostgreSQL server adapter. Do not contact Supabase. Rehearse migration in an isolated environment and require explicit approval before production cutover.
+- Use existing Supabase Auth and PostgreSQL through the server adapter. Reserve native PostgreSQL for isolated tests. Rehearse migrations before any explicitly authorized production changes.
 - Retain the existing Vercel deployment/project. Do not create duplicate projects, swap project references, rotate credentials or replace providers because connected tools cannot see the owner's account.
 - Use existing server-only environment variables and API contracts. Never expose keys, service credentials or database URLs in browser code or commits.
 - The trusted server owns identity verification, tenant resolution, authorization, validation, business rules and privileged data access.

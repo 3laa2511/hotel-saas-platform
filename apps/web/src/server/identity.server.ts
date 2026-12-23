@@ -1,5 +1,5 @@
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
-import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,authorizePortalCall} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
@@ -20,7 +20,8 @@ import {supervisorCatalog,supervisorOrdinary,supervisorOperation} from "@/lib/su
 import {propertyTransferCatalog} from "@/lib/property-transfer";
 
 // Server-only boundary. No service-role key, browser-selected role, or identity cache.
-type Config = { url: string; publishableKey: string };
+type Config = { url: string; publishableKey: string; enforcePortal?: boolean };
+const portalName=z.enum(["platform","management","staff","guest"]);
 type Fetcher = typeof fetch;
 // A cold staging Auth request can exceed five seconds. Bound each call and
 // keep token exchanges and writes single-attempt, even on an ambiguous timeout.
@@ -38,7 +39,10 @@ const roleRow = z.object({ role: z.string(), scope_kind: z.string(), scope_id: u
 type RoleRow = z.infer<typeof roleRow>;
 
 function configFromEnv():Config {
-  return {url:"postgresql:",publishableKey:""};
+  if(!process.env["VERCEL"] && process.env["HOTEL_ISOLATED_TEST"]==="true" &&
+    /^postgresql:\/\/[^/]+@127\.0\.0\.1:56101\/postgres$/.test(process.env["HOTEL_DATABASE_URL"]??""))
+    return {url:"postgresql:",publishableKey:""};
+  return {url:process.env["HOTEL_SUPABASE_URL"]??"",publishableKey:process.env["HOTEL_SUPABASE_PUBLISHABLE_KEY"]??"",enforcePortal:true};
 }
 function validConfig(config: Config) {
   let url: URL;
@@ -58,6 +62,12 @@ function readBearer(request: Request) {
 async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
   if(config.url==="postgresql:")return nativeRpc(token,path,body);
   const origin = validConfig(config);
+  const name=/^\/rest\/v1\/rpc\/(hotel_[a-z0-9_]+)$/.exec(path)?.[1];
+  if(config.enforcePortal && name && !["hotel_current_session_exists","hotel_bind_login","hotel_portal_session","hotel_branch_session"].includes(name)){
+    const bound=portalName.safeParse(await providerRequest(config,token,"/rest/v1/rpc/hotel_portal_session",fetcher,{requested:null}));
+    if(!bound.success)throw new BoundaryError(401,"authentication_required");
+    authorizePortalCall(bound.data,name,body??{});
+  }
   let result: Response;
   try {
     result = await fetcher(origin + path, {
@@ -145,6 +155,7 @@ const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const refreshToken = z.string().min(1).max(4096).regex(/^[A-Za-z0-9_-]+$/);
 const emailAddress = z.string().trim().email().max(254);
 const passwordInput = z.strictObject({
+  portal:portalName.optional(),
   email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(1024),
   branch: z.string().trim().min(1).max(96).optional(),
@@ -217,12 +228,17 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(config.url==="postgresql:")return jsonResponse(await nativeExchange(input,grant==="refresh_token"));
     let body:Record<string,string>;
     let branch:string|null=null;
+    let audience:z.infer<typeof portalName>|undefined;
     if(grant==="password"){
       const result=passwordInput.safeParse(input);
       if(!result.success)throw new BoundaryError(400,"invalid_request");
       branch=result.data.branch??null;
+      audience=result.data.portal;
+      if(config.enforcePortal && (!audience || (audience==="staff" && !branch) ||
+        (branch && (audience==="platform"||audience==="guest")))) throw new BoundaryError(400,"invalid_request");
       const identifier=result.data.email;
       const email=branch && !identifier.includes("@") ? await resolveStaffEmail(config,fetcher,identifier,branch) : identifier;
+      if(config.enforcePortal && email.toLowerCase().endsWith("@example.test")) throw new BoundaryError(401,"authentication_required");
       body={email,password:result.data.password};
     }else{
       const result=refreshInput.safeParse(input);
@@ -250,6 +266,11 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     try {
       const bound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_login",fetcher,{branch,renew:grant==="refresh_token"});
       if(bound!==true)throw new BoundaryError(401,"authentication_required");
+      if(config.enforcePortal||audience){
+        const binding=portalName.safeParse(await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_portal_session",fetcher,{requested:audience??null}));
+        if(!binding.success || (audience && binding.data!==audience))throw new BoundaryError(403,"scope_forbidden");
+        audience=binding.data;
+      }
     } catch(error) {
       await handleLogoutRequest(new Request("https://localhost/api/auth/logout",{
         method:"POST",headers:{Authorization:"Bearer "+pair.access_token}
@@ -257,7 +278,7 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
       throw error;
     }
     // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
-    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
+    return jsonResponse({audience,userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
   }catch(error){
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);

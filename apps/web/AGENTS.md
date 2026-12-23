@@ -9,7 +9,7 @@
 - The four entry audiences are platform owner, management, staff and guest. Portal selection is not authentication and must not grant a role.
 - Role preview, selected employee, tenant/property selectors, browser storage and hidden navigation are visual UX only. They are never authentication, authorization or proof of scope.
 - The trusted server must validate identity, portal audience, tenant membership, property/department scope and permission for every protected request.
-- Use the independent PostgreSQL adapter and work directly on main. Production deployment and data changes require separate explicit approval.
+- Use the existing Supabase server adapter and work directly on main. Production deployment and data changes require separate explicit approval.
 - Use existing server-only environment variables. Never add secrets, provider credentials, production URLs or privileged database access to browser code or source control.
 - Unimplemented workflows must remain visibly unavailable; do not fake successful provisioning, check-in, payment, booking changes, employee actions or financial posting.
 - Preserve records and applied migration history. Never edit an applied migration; create and review a forward migration only after environment history is verified.

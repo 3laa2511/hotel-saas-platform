@@ -3,7 +3,7 @@
 **Status:** Canonical working baseline aligned to approved product decisions and the master roadmap  
 **Last reconciled:** 2026-12-22
 
-> Owner update 2026-12-23. Work directly on main. Use independent PostgreSQL and real operational records. Keep fixtures isolated to tests and preserve the current deployment until explicitly approved.
+> Owner update 2026-12-23. Work directly on main. Use the existing Supabase Auth and PostgreSQL project and real operational records. Keep fixtures isolated to tests and preserve the current deployment until explicitly approved.
 **Repository:** `3laa2511/hotel-saas-platform`
 
 > This document supersedes conflicting assumptions in the imported blueprint. Approved decision records and the master roadmap remain authoritative for detailed domain requirements. Architecture choices marked **TBD** are not silently approved by this document.

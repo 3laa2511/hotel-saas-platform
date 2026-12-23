@@ -2,8 +2,8 @@
 
 - **As of:** 2026-12-23
 - **Repository:** 3laa2511/hotel-saas-platform
-- **Active recovery branch:** fix/platform-operational-recovery
-- **Base:** feat/mvp-foundation
+- **Current branch:** main
+- **Current decision:** The owner selected existing Supabase Auth and PostgreSQL for production, approved migrations 126–130 and deployment to the current Vercel site. Local PostgreSQL is for isolated tests. This takes precedence over older entries below.
 - **Status policy:** Evidence-backed states only. COMPLETE closes the task in that row, not the overall product. No estimated percentages.
 
 ## 2026-12-23 execution evidence

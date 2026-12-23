@@ -34,6 +34,7 @@ try {
       PORT: "58206",
       HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED: "true",
       HOTEL_DATABASE_URL: uri.href,
+      HOTEL_ISOLATED_TEST: "true",
     },
     stdio: "inherit",
   });

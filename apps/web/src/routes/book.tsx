@@ -33,7 +33,7 @@ export function GuestEntry({companyId,propertyId}:Partial<z.infer<typeof hotelSc
             const q = url.searchParams;
             if (
               url.origin !== window.location.origin ||
-              !["/book", "/access"].includes(url.pathname) ||
+              !["/book", "/access", "/guest/login"].includes(url.pathname) ||
               q.getAll("companyId").length !== 1 ||
               q.getAll("propertyId").length !== 1
             )
