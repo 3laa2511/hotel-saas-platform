@@ -198,7 +198,8 @@ export function PlatformDirectory({
               <option value="">{t("إنشاء شركة", "Create company")}</option>
               {data.companies.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
+                  {c.name} ({c.code}){" "}
+                  {c.independent ? t("· فندق مستقل", "· Independent hotel") : ""}
                 </option>
               ))}
             </select>
@@ -294,7 +295,15 @@ export function PlatformDirectory({
               ))}
             </>
           )}
-          {(!company || company.active) && (
+          {company?.independent && (
+            <p>
+              {t(
+                "الفندق المستقل له مساحة خاصة. لإضافة فرع، اختر شركة متعددة الفنادق.",
+                "Independent hotels have their own workspace. Select a company to add a branch.",
+              )}
+            </p>
+          )}
+          {(!company || (company.active && !company.independent)) && (
             <form
               key={selected + String(data.companies.length) + String(company?.hotels.length)}
               onSubmit={create}

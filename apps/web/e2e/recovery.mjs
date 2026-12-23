@@ -167,6 +167,24 @@ try {
     return r.json();
   };
   const scopeIds = { companyId: scope.company_id, propertyId: scope.property_id };
+  const own = await ok(rpc({ action: "setupOptions" }), "setup options");
+  assert.equal(own.companies.length, 0);
+  const profile = await ok(rpc({ action: "platformList" }), "platform directory");
+  assert.equal(profile.companies[0].independent, true);
+  assert.equal(
+    (
+      await rpc({
+        action: "setupHotel",
+        companyId: scope.company_id,
+        name: "Unexpected",
+        code: "unexpected",
+        zone: "Asia/Riyadh",
+        currency: "SAR",
+      })
+    ).status,
+    409,
+  );
+  console.log("PASS independent hotel cannot silently become a multi-property company");
   const manager = "manager-" + secret() + "@example.invalid";
   const [reviewer] =
     await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${manager},${await hash(password, 10)},now()) returning id`;
@@ -231,7 +249,7 @@ try {
   const approve = { op: "approve", id: rate.id };
   assert.equal((await desk(approve)).status, 409);
   await ok(review(approve), "approval");
-  const stay = { arrival: day(1), departure: day(3), adults: 1, children: 0 };
+  const stay = { arrival: day(0), departure: day(2), adults: 1, children: 0 };
   const offers = async () =>
     (await ok(desk({ op: "search", typeId, ...stay }), "availability")).offers;
   const available = await offers();
@@ -255,6 +273,77 @@ try {
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   assert.equal((await offers()).length, 3);
   console.log("PASS independent price approval, quote and competing reservations");
+  const reservationId = (await results.find((r) => r.ok).json()).id;
+  const reception = (body) => api("reservation/front-office", { ...scopeIds, ...body }, token);
+  const finance = (body) =>
+    api("reservation/settlements", { ...scopeIds, reservationId, ...body }, token);
+  const front = await ok(reception({ action: "list" }), "front desk");
+  const row = front.items.find((x) => x.reservation_id === reservationId);
+  assert.equal(row.status, "arrivalDue");
+  const record = (operation) =>
+    reception({
+      action: "record",
+      reservationId,
+      allocationId: row.allocation_id,
+      requestId: crypto.randomUUID(),
+      operation,
+      confirmed: true,
+    });
+  assert.equal((await record("checkIn")).status, 409);
+  for (const [expectedVersion, target] of ["cleaned", "ready"].entries())
+    await ok(
+      api(
+        "reservation/housekeeping",
+        {
+          ...scopeIds,
+          action: "record",
+          roomId,
+          requestId: crypto.randomUUID(),
+          expectedVersion,
+          target,
+          reason: "Room inspection",
+        },
+        expectedVersion ? m : token,
+      ),
+      target,
+    );
+  assert.equal((await ok(record("checkIn"), "check-in")).stay.status, "inHouse");
+  const receipt = {
+    action: "record",
+    requestId: crypto.randomUUID(),
+    kind: "receipt",
+    amountMinor: quote.totalMinor,
+    currency: quote.currency,
+    method: "cash",
+    reference: crypto.randomUUID(),
+  };
+  assert.equal((await finance(receipt)).status, 409);
+  const cash = (command) =>
+    api("customer/offers", { action: "operationalFinance", ...scopeIds, command }, token);
+  await ok(cash({ op: "openShift", requestId: crypto.randomUUID(), amountMinor: 0 }), "open shift");
+  const payment = await ok(finance(receipt), "payment");
+  assert.equal((await ok(finance(receipt), "payment retry")).entryId, payment.entryId);
+  const { statement } = await ok(finance({ action: "statement" }), "statement");
+  assert.equal(statement.summary.dueMinor, 0);
+  assert.ok(statement.reconciled);
+  assert.equal((await ok(record("checkOut"), "check-out")).stay.status, "checkedOut");
+  const ledger = await ok(cash({ op: "read" }), "cashier report");
+  assert.equal(ledger.shifts[0].totals.cash, quote.totalMinor);
+  await ok(
+    cash({
+      op: "closeShift",
+      requestId: crypto.randomUUID(),
+      shiftId: ledger.shifts[0].id,
+      amountMinor: quote.totalMinor,
+      reason: "Reconciled",
+    }),
+    "close shift",
+  );
+  assert.equal(
+    (await ok(cash({ op: "read" }), "closing report")).shifts[0].expected_minor,
+    quote.totalMinor,
+  );
+  console.log("PASS check-in, payment retry, reconciled statement and check-out");
   const inbox = { action: "operationsInbox", offset: 0, closed: false };
   const maintenance = (action, more) =>
     api(

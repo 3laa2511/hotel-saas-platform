@@ -164,8 +164,8 @@ export function PlatformSetup({
                 )
               : mode === "setupStandalone"
                 ? t(
-                    "هننشئ شركة باسم الفندق ونفس الكود، وهتكون مالك الشركة ومدير الفندق بحسابك الحالي.",
-                    "Creates a company with the same name and code. You will own it and manage the hotel.",
+                    "هنفتح مساحة مستقلة لفندق واحد، وهتديرها بحسابك الحالي.",
+                    "Creates an independent workspace for one hotel, managed by your account.",
                   )
                 : t(
                     "هتكون مدير الفندق الجديد بحسابك الحالي.",

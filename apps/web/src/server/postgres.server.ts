@@ -207,11 +207,23 @@ export async function nativeRpc(token: string, path: string, body: Record<string
       const args = keys.map((k, i) => '"' + k + '" => $' + (i + 1)).join(",");
       const values = keys.map((k) => {
         const v = body[k];
+        if (Array.isArray(v)) {
+          if (
+            (name === "hotel_assign_cleaning_team" && k === "members") ||
+            (name === "hotel_complete_cleaning_team" && k === "actual") ||
+            (name === "hotel_supplier_decision" && k === "targets")
+          )
+            return tx.array(v, 2950);
+          if (name === "hotel_publish_workforce_series" && (k === "starts" || k === "ends"))
+            return tx.array(v, 1184);
+        }
         return v == null
           ? null
           : typeof v === "object"
             ? tx.json(v as postgres.JSONValue)
-            : String(v);
+            : typeof v === "boolean"
+              ? v
+              : String(v);
       });
       const rows = await tx.unsafe('select * from public."' + name + '"(' + args + ")", values);
       if (rows.length === 1 && Object.hasOwn(rows[0]!, name)) return rows[0]![name];
