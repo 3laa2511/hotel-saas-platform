@@ -13,6 +13,7 @@ trap cleanup EXIT
 base=a1d3f0b0331c36bb7a9e5976c5837bf03fd5caf5
 git -C "$root" archive HEAD apps/web | tar -x -C "$sandbox"
 cd "$sandbox/apps/web"
+git -C "$root" show "$base:apps/web/vite.config.ts" >vite.config.ts
 # Only supply the retired test host and view adapters. Business modules, guards,
 # services and API routes under test come from HEAD.
 for view in routes/__root routes/people-access routes/folios routes/reports routes/cashier-shift routes/procurement components/shell/app-shell; do

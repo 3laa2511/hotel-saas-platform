@@ -1,3 +1,4 @@
+import { livePages } from "./src/config/operational-pages";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -6,6 +7,34 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [
+    {
+      name: "hotel-operational-pages",
+      enforce: "pre",
+      load(id) {
+        const file = id.split("?")[0]!.replaceAll("\\", "/");
+        const route = /\/src\/routes\/([^/]+)\.tsx$/.exec(file)?.[1];
+        if (!route || route === "__root" || route.startsWith("api.")) return;
+        const path = route === "index" ? "/" : "/" + route.replaceAll(".", "/");
+        if (livePages.has(path)) return;
+        // Retired routes retain their links without loading their fixture-backed modules.
+        return `import {createFileRoute, redirect} from "@tanstack/react-router";
+          export const Route = createFileRoute(${JSON.stringify(path)})({
+            beforeLoad: () => { throw redirect({to:"/access",replace:true}) }
+          });`;
+      },
+      generateBundle(_, bundle) {
+        for (const file of Object.values(bundle)) {
+          if (file.type !== "chunk") continue;
+          for (const id of Object.keys(file.modules)) {
+            if (
+              id.includes("/src/fixtures/") ||
+              /\/src\/providers\/[^/]*preview-provider\./.test(id)
+            )
+              this.error("Test-only module in application bundle: " + id);
+          }
+        }
+      },
+    },
     tanstackStart({
       // Keep the existing SSR error wrapper as the TanStack Start server entry.
       server: { entry: "server" },

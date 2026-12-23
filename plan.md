@@ -3,7 +3,7 @@
 **Status:** Canonical working baseline aligned to approved product decisions and the master roadmap  
 **Last reconciled:** 2026-12-22
 
-> Recovery override: multi-tenant company/independent-hotel operation and four portals are governed by ADR-0002. The existing Supabase and Vercel environments remain the baseline and are managed under a separate owner account; do not replace or duplicate them.  
+> Owner update 2026-12-23. Work directly on main. Use independent PostgreSQL and real operational records. Keep fixtures isolated to tests and preserve the current deployment until explicitly approved.
 **Repository:** `3laa2511/hotel-saas-platform`
 
 > This document supersedes conflicting assumptions in the imported blueprint. Approved decision records and the master roadmap remain authoritative for detailed domain requirements. Architecture choices marked **TBD** are not silently approved by this document.

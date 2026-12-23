@@ -2,9 +2,9 @@
 
 **Status:** Canonical engineering contract  
 **Project:** `3laa2511/hotel-saas-platform`  
-**Last reconciled:** 2026-12-22
+**Last reconciled:** 2026-12-23
 
-> Current owner-directed multi-tenant scope is in ADR-0002. The existing Supabase/Vercel project is active under a separate owner account; preserve it and do not provision duplicate projects or replace it because connected tools cannot see that account.
+> The owner selected direct work on main and independent PostgreSQL. Preserve the existing deployment and all records pending explicit production approval.
 
 These instructions apply to AI coding agents, human contributors, and automated development workflows.
 
@@ -24,7 +24,7 @@ Keep this repository, data, credentials and decisions isolated from all other pr
 
 1. Inspect current branch, working tree, latest commit, repository tree, package manager, and existing behavior before changes.
 2. Never assume a repository is empty or that prior work is absent.
-3. Never push directly to `main`; use a focused feature branch and pull request.
+3. Work directly on `main` as instructed by the owner. Verify the remote head and use fast-forward updates only. Do not create working branches.
 4. Do not modify production data, apply production migrations, connect production credentials, or deploy without explicit user approval.
 5. Do not claim code, tests, security, integration, or deployment is complete unless it was actually executed and evidence is available.
 6. Work in coherent, reviewable increments; avoid disconnected patches and unrelated changes.
@@ -71,11 +71,11 @@ A route, migration file or isolated test is not proof that a workflow is live, i
 The existing implementation and owner-managed account configuration are the baseline. Preserve the deployed application and integration while extending it safely.
 
 - Retain the current TanStack Start + React + TypeScript application and trusted server routes.
-- Retain the existing Supabase Auth/PostgreSQL integration and current Supabase project configured by the owner. Its credentials and dashboard are managed in a separate account from the tools connected to this session.
+- Use the native PostgreSQL server adapter. Do not contact Supabase. Rehearse migration in an isolated environment and require explicit approval before production cutover.
 - Retain the existing Vercel deployment/project. Do not create duplicate projects, swap project references, rotate credentials or replace providers because connected tools cannot see the owner's account.
 - Use existing server-only environment variables and API contracts. Never expose keys, service credentials or database URLs in browser code or commits.
 - The trusted server owns identity verification, tenant resolution, authorization, validation, business rules and privileged data access.
-- Fixtures remain clearly identified as preview/test data and never represent production success.
+- Keep synthetic records and role previews in isolated tests only. Operational bundles must exclude fixture modules.
 - Versioned SQL migrations, transactions, constraints, idempotency and automated security/integration tests remain required.
 - Preserve records and applied migration history. Never edit an applied migration; verify the target database migration ledger before proposing a forward migration.
 
