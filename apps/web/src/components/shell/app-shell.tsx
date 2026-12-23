@@ -18,15 +18,15 @@ import {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { locale, t } = usePreferences();
-  const { token, choices, selected } = useWorkforceSession();
+  const { audience, token, choices, selected } = useWorkforceSession();
   const { pathname, searchStr } = useRouterState({ select: (s) => s.location });
   const query = new URLSearchParams(searchStr);
   const search = { companyId: query.get("companyId"), propertyId: query.get("propertyId") };
   const ar = locale === "ar";
   const hotel = choices?.items.find((x) => x.property_id === selected);
   const guest =
-    pathname === "/book" || !!(pathname === "/access" && search.companyId && search.propertyId);
-  const signed = !!token && !guest;
+    pathname === "/guest/login" || pathname === "/book" || !!(pathname === "/access" && search.companyId && search.propertyId);
+  const signed = !!token && !guest && audience!=="staff";
   if (pathname === "/worker-cleaning") return <>{children}</>;
   const booking =
     guest && search.companyId && search.propertyId

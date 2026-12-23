@@ -45,6 +45,10 @@ import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 import { Route as WorkerCleaningRouteImport } from './routes/worker-cleaning'
 import { Route as ApiWorkspaceRouteImport } from './routes/api.workspace'
+import { Route as GuestLoginRouteImport } from './routes/guest.login'
+import { Route as ManagementLoginRouteImport } from './routes/management.login'
+import { Route as PlatformLoginRouteImport } from './routes/platform.login'
+import { Route as StaffLoginRouteImport } from './routes/staff.login'
 import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
 import { Route as ApiAuthRefreshRouteImport } from './routes/api.auth.refresh'
@@ -264,6 +268,26 @@ const WorkerCleaningRoute = WorkerCleaningRouteImport.update({
 const ApiWorkspaceRoute = ApiWorkspaceRouteImport.update({
   id: '/api/workspace',
   path: '/api/workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuestLoginRoute = GuestLoginRouteImport.update({
+  id: '/guest/login',
+  path: '/guest/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManagementLoginRoute = ManagementLoginRouteImport.update({
+  id: '/management/login',
+  path: '/management/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformLoginRoute = PlatformLoginRouteImport.update({
+  id: '/platform/login',
+  path: '/platform/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffLoginRoute = StaffLoginRouteImport.update({
+  id: '/staff/login',
+  path: '/staff/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
@@ -527,6 +551,10 @@ export interface FileRoutesByFullPath {
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/workspace': typeof ApiWorkspaceRoute
+  '/guest/login': typeof GuestLoginRoute
+  '/management/login': typeof ManagementLoginRoute
+  '/platform/login': typeof PlatformLoginRoute
+  '/staff/login': typeof StaffLoginRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -605,6 +633,10 @@ export interface FileRoutesByTo {
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/workspace': typeof ApiWorkspaceRoute
+  '/guest/login': typeof GuestLoginRoute
+  '/management/login': typeof ManagementLoginRoute
+  '/platform/login': typeof PlatformLoginRoute
+  '/staff/login': typeof StaffLoginRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -684,6 +716,10 @@ export interface FileRoutesById {
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/workspace': typeof ApiWorkspaceRoute
+  '/guest/login': typeof GuestLoginRoute
+  '/management/login': typeof ManagementLoginRoute
+  '/platform/login': typeof PlatformLoginRoute
+  '/staff/login': typeof StaffLoginRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -764,6 +800,10 @@ export interface FileRouteTypes {
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/workspace'
+    | '/guest/login'
+    | '/management/login'
+    | '/platform/login'
+    | '/staff/login'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -842,6 +882,10 @@ export interface FileRouteTypes {
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/workspace'
+    | '/guest/login'
+    | '/management/login'
+    | '/platform/login'
+    | '/staff/login'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -920,6 +964,10 @@ export interface FileRouteTypes {
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/workspace'
+    | '/guest/login'
+    | '/management/login'
+    | '/platform/login'
+    | '/staff/login'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -999,6 +1047,10 @@ export interface RootRouteChildren {
   UiStatesRoute: typeof UiStatesRoute
   WorkerCleaningRoute: typeof WorkerCleaningRoute
   ApiWorkspaceRoute: typeof ApiWorkspaceRoute
+  GuestLoginRoute: typeof GuestLoginRoute
+  ManagementLoginRoute: typeof ManagementLoginRoute
+  PlatformLoginRoute: typeof PlatformLoginRoute
+  StaffLoginRoute: typeof StaffLoginRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAuthRefreshRoute: typeof ApiAuthRefreshRoute
@@ -1293,6 +1345,34 @@ declare module '@tanstack/react-router' {
       path: '/api/workspace'
       fullPath: '/api/workspace'
       preLoaderRoute: typeof ApiWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guest/login': {
+      id: '/guest/login'
+      path: '/guest/login'
+      fullPath: '/guest/login'
+      preLoaderRoute: typeof GuestLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/management/login': {
+      id: '/management/login'
+      path: '/management/login'
+      fullPath: '/management/login'
+      preLoaderRoute: typeof ManagementLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/login': {
+      id: '/platform/login'
+      path: '/platform/login'
+      fullPath: '/platform/login'
+      preLoaderRoute: typeof PlatformLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/login': {
+      id: '/staff/login'
+      path: '/staff/login'
+      fullPath: '/staff/login'
+      preLoaderRoute: typeof StaffLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/login': {
@@ -1615,6 +1695,10 @@ const rootRouteChildren: RootRouteChildren = {
   UiStatesRoute: UiStatesRoute,
   WorkerCleaningRoute: WorkerCleaningRoute,
   ApiWorkspaceRoute: ApiWorkspaceRoute,
+  GuestLoginRoute: GuestLoginRoute,
+  ManagementLoginRoute: ManagementLoginRoute,
+  PlatformLoginRoute: PlatformLoginRoute,
+  StaffLoginRoute: StaffLoginRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAuthRefreshRoute: ApiAuthRefreshRoute,

@@ -9,12 +9,13 @@ export const Route = createFileRoute("/book")({
     hotelScope.safeParse(raw).data ?? {},
   component: BookingPage,
 });
-function BookingPage() {
+function BookingPage() { return <GuestEntry {...Route.useSearch()}/> }
+export function GuestEntry({companyId,propertyId}:Partial<z.infer<typeof hotelScope>>) {
   const { locale, t } = usePreferences();
   const ar = locale === "ar";
   const navigate = useNavigate();
   const [error, setError] = useState(false);
-  const { companyId, propertyId } = Route.useSearch();
+
   if (companyId && propertyId) return <CustomerOfferInbox key={companyId + propertyId} ar={ar} />;
   return (
     <section className="mx-auto max-w-xl space-y-4 rounded-xl border bg-card p-6">

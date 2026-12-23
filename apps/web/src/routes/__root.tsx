@@ -86,6 +86,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 // Fail closed before child loaders can read a local preview catalogue.
 const livePages = new Set([
+  "/platform/login","/management/login","/staff/login","/guest/login",
   "/access", "/book", "/worker-cleaning", "/people-access", "/shift-scheduling",
   "/attendance", "/leave-management", "/procurement", "/finance", "/reports",
   "/cashier-shift", "/folios",

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PasswordRecovery } from "@/components/customer/password-recovery";
-import { WorkPortal } from "@/components/property/work-portal";
+import { PortalHome } from "@/components/property/portal-home";
 import { CustomerOfferInbox } from "@/components/customer/customer-offer-inbox";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -37,7 +37,7 @@ function AccessPage() {
       <div className="mx-auto max-w-xl">
         <PasswordRecovery ar={locale === "ar"} allowCompletion />
       </div>
-      <WorkPortal />
+      <PortalHome />
     </>
   );
 }

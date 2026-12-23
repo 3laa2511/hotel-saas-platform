@@ -43,7 +43,7 @@ export function portalHeaders(): Record<string, string> {
   const id = tabId();
   return id ? { "X-Portal-Tab": id } : {};
 }
-const pair = z.object({
+const pair = z.object({audience:z.enum(["platform","management","staff"]),
   accessToken: z.string().min(1).max(8192),
   expiresIn: z.number().positive(),
 });

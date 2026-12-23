@@ -83,7 +83,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     const email=String(fields.get("email")??""),password=String(fields.get("password")??"");
     form.reset();setBusy(true);setNotice("none");
     try{
-      const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password}),cache:"no-store"});
+      const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,portal:"guest"}),cache:"no-store"});
       if(!result.ok)throw new Error("login");
       setToken(tokenSchema.parse(await result.json()).accessToken);
       setOffers([]);setLoaded(false);

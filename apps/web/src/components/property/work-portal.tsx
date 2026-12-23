@@ -40,7 +40,7 @@ import { StockMaster } from "./stock-master";
 const card = "rounded-2xl border bg-card p-5 shadow-sm sm:p-7";
 const link =
   "flex min-h-16 min-w-0 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-start text-sm font-medium hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
-export function WorkPortal() {
+export function WorkPortal({portal="management"}:{portal?:"management"|"platform"}) {
   const {
     t: { workspacePortal: m, suppliers: s, topbar, purchasing },
     locale,
@@ -48,6 +48,7 @@ export function WorkPortal() {
   } = usePreferences();
   const {
     token,
+    setAudience,
     setToken,
     setChoices,
     selected,
@@ -62,7 +63,7 @@ export function WorkPortal() {
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
-  const [staffLogin, setStaffLogin] = useState(true);
+  const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -169,7 +170,7 @@ export function WorkPortal() {
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
-        staffLogin ? String(form.get("branch")).trim() : undefined,
+        staffLogin ? String(form.get("branch")).trim() : undefined,portal,
       );
       const available = result.access.items;
       const initial = result.access.items.length===1 ? result.access.items[0] : undefined;
@@ -180,7 +181,7 @@ export function WorkPortal() {
       setSession(null);
       setAccess(result.access);
       justVerified.current = true;
-      setToken(result.token);
+      setAudience(portal);setToken(result.token);
     } catch (e) {
       setError(
         e instanceof WorkspaceError && e.code === "rate"
@@ -225,6 +226,7 @@ export function WorkPortal() {
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-5xl space-y-6 py-3 sm:py-8">
+      {!token&&<Link to="/access" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <ShieldCheck size={18} />
@@ -260,7 +262,7 @@ export function WorkPortal() {
               <span className="inline-flex rounded-xl border border-[#c9a874]/40 p-3 text-[#ead0a5]">
                 <Building2 size={27} />
               </span>
-              <h1 className="text-3xl font-semibold leading-snug">{m.title}</h1>
+              <h1 className="text-3xl font-semibold leading-snug">{portal==="platform"?(locale==="ar"?"إدارة المنصة":"Platform administration"):(locale==="ar"?"إدارة الشركة والفندق":"Company & hotel management")}</h1>
               <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
             </div>
             <Link
@@ -273,31 +275,30 @@ export function WorkPortal() {
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
-            <label className="grid gap-2 text-sm font-medium">
+            {portal==="management"&&<label className="grid gap-2 text-sm font-medium">
               {locale === "ar" ? "نوع الدخول" : "Sign in as"}
               <select className="rounded-lg border bg-background p-3" disabled={busy}
                 value={staffLogin ? "staff" : "admin"} onChange={e=>{
                   const mode=e.target.value; e.currentTarget.form?.reset();
                   setStaffLogin(mode==="staff"); setError(""); show(false);
                 }}>
-                <option value="staff">{locale==="ar"?"موظف أو مدير فندق":"Hotel staff or manager"}</option>
-                <option value="admin">{locale==="ar"?"إدارة الشركة أو المنصة":"Company or platform administrator"}</option>
+                <option value="staff">{locale==="ar"?"مدير فندق":"Hotel manager"}</option>
+                <option value="admin">{locale==="ar"?"إدارة الشركة":"Company administrator"}</option>
               </select>
-            </label>
+            </label>}
             {staffLogin && <label className="grid gap-2 text-sm font-medium">
               {locale==="ar"?"كود المنشأة":"Hotel code"}
               <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
               <span className="text-xs text-muted-foreground">{locale==="ar"?"لو الكود متكرر، اكتب كود الشركة/كود الفندق.":"For shared codes use company/hotel."}</span>
             </label>}
             <label className="grid gap-2 text-sm font-medium">
-              {staffLogin ? (locale==="ar"?"اسم المستخدم أو البريد الإلكتروني":"Username or email") : s.email}
-              {staffLogin && <span className="text-xs text-muted-foreground">{locale==="ar"?"استخدم الجزء قبل @ أو البريد الكامل لو الاسم متكرر.":"Use the part before @ or your full email if duplicated."}</span>}
+              {s.email}
               <Input
                 required
                 autoComplete="username"
                 name="email"
                 dir="ltr"
-                type={staffLogin ? "text" : "email"}
+                type="email"
                 maxLength={254}
               />
             </label>
@@ -391,7 +392,7 @@ export function WorkPortal() {
               !error && <p role="status">{s.working}</p>
             )}
           </div>
-          {access && <PlatformSetup token={token} ar={locale==="ar"} empty={!access.items.length} onCreated={id=>{
+          {portal==="platform"&&access && <PlatformSetup token={token} ar={locale==="ar"} empty={!access.items.length} onCreated={id=>{
              setSelected(id);
              setSession(null);
              setManager(true);
@@ -493,7 +494,7 @@ export function WorkPortal() {
               )}
             </>
           )}
-          <PlatformDirectory token={token} ar={locale==="ar"} expired={()=>{clear();setError(s.expired)}} />
+          {portal==="platform"&&<PlatformDirectory token={token} ar={locale==="ar"} expired={()=>{clear();setError(s.expired)}} />}
           <FundingLink token={token} className={link}/>
           <Link className={link} to="/procurement" search={{register:"requisitions"}}>{purchasing.title}</Link>
           <Link className="inline-block text-sm underline underline-offset-4" to="/people-access">

@@ -55,10 +55,10 @@ async function post(path: string, body: unknown, token?: string, signal?: AbortS
 export const endSession = (token: string, headers=portalHeaders()) => {forgetTab(); return post("auth/logout", {}, token,undefined,headers)};
 export const directory = async (token: string, signal?: AbortSignal) =>
   directorySchema.parse(await post("workspace", { action: "directory" }, token, signal));
-export async function authenticate(email: string, password: string, branch?: string) {
+export async function authenticate(email: string, password: string, branch?: string, portal?:"platform"|"management"|"staff") {
   const { accessToken } = z
     .object({ accessToken: z.string().min(1).max(8192) })
-    .parse(await post("auth/login", { email, password, branch },undefined,undefined,startTab()).catch(e=>{forgetTab();throw e}));
+    .parse(await post("auth/login", { email, password, branch, portal },undefined,undefined,startTab()).catch(e=>{forgetTab();throw e}));
   try {
     return { token: accessToken, access: await directory(accessToken) };
   } catch (error) {

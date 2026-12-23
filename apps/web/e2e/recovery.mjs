@@ -1,0 +1,282 @@
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { strict as assert } from "node:assert";
+import { setTimeout as pause } from "node:timers/promises";
+import { hash } from "bcryptjs";
+import postgres from "postgres";
+import { chromium } from "playwright";
+const uri = new URL(process.env.ISOLATED_POSTGRES);
+assert.equal(uri.hostname, "127.0.0.1");
+assert.equal(uri.pathname, "/postgres");
+const sql = postgres(uri.href, { max: 1 });
+const secret = () => randomBytes(24).toString("hex");
+const password = secret(),
+  runtime = secret(),
+  origin = "http://127.0.0.1:58206";
+const email = "owner-" + secret() + "@example.invalid";
+let server, browser;
+try {
+  const [env] = await sql`select current_setting('hotel.disposable',true) as isolated`;
+  assert.equal(env.isolated, "yes", "Requires a disposable PostgreSQL cluster");
+  await sql.unsafe(
+    "create role hotel_web login noinherit password '" + runtime + "' in role hotel_runtime",
+  );
+  const [owner] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${email},${await hash(password, 10)},now()) returning id`;
+  await sql`insert into public.hotel_platform_grants(user_id) values(${owner.id})`;
+  uri.username = "hotel_web";
+  uri.password = runtime;
+  server = spawn(process.execPath, [".output/server/index.mjs"], {
+    env: {
+      PATH: process.env.PATH,
+      HOST: "127.0.0.1",
+      PORT: "58206",
+      HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED: "true",
+      HOTEL_DATABASE_URL: uri.href,
+    },
+    stdio: "inherit",
+  });
+  for (let i = 0; i < 40; i++) {
+    if (
+      await fetch(origin + "/access")
+        .then((r) => r.ok)
+        .catch(() => false)
+    )
+      break;
+    await pause(150);
+  }
+  const api = async (path, body, token) =>
+    fetch(origin + "/api/" + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: origin,
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  const login = async (portal) => api("auth/login", { email, password, portal });
+  for (const audience of ["staff", "guest", "management"])
+    assert.equal((await login(audience)).status, 403);
+  console.log("PASS wrong portal denial");
+  const signed = await login("platform");
+  assert.equal(signed.status, 200);
+  const { accessToken, refreshToken } = await signed.json();
+  const rotated = await api("auth/refresh", { refreshToken });
+  assert.equal(rotated.status, 200);
+  const token = (await rotated.json()).accessToken;
+  const rpc = (data, tok = token) => api("workspace", data, tok);
+  assert.equal((await rpc({ action: "directory" }, accessToken)).status, 401);
+  assert.equal((await api("auth/refresh", { refreshToken })).status, 401);
+  console.log("PASS refresh rotation and replay denial");
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    headless: true,
+  });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.on("dialog", (d) => d.accept());
+  page.on("pageerror", (err) => console.error("Browser error", err.message.slice(0, 180)));
+  page.on("response", (r) => {
+    if (r.status() >= 400)
+      console.log(r.status(), new URL(r.url()).pathname, r.request().postDataJSON()?.action);
+  });
+  page.setDefaultTimeout(9000);
+  await page.goto(origin + "/access");
+  await page.locator('a[href="/platform/login"]').click();
+  await page.locator("input[name=email]").fill(email);
+  await page.locator("#portal-password").fill(password);
+  await page.locator("button[type=submit]").last().click();
+  await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
+  await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
+  await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();
+  await page.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).click();
+  const form = (op) => page.locator('form[data-op="' + op + '"]');
+  const fill = async (op, values) => {
+    for (const [key, value] of Object.entries(values))
+      await form(op)
+        .locator('[name="' + key + '"]')
+        .fill(value);
+  };
+  const submit = async (op) => {
+    const wait = page.waitForResponse(
+      (r) => r.url().endsWith("/api/workspace") && r.request().postDataJSON().command?.op === op,
+    );
+    await form(op).locator("button").last().click();
+    assert.equal((await wait).status(), 200);
+  };
+  await fill("building", { name: "Main", floors: "1،2" });
+  await submit("building");
+  await fill("type", { name: "Suite", code: "ST", capacity: "3" });
+  await submit("type");
+  const rooms = form("roomsBatch");
+  for (const key of ["buildingId", "floor", "typeId"])
+    await rooms.locator('[name="' + key + '"]').selectOption({ index: 1 });
+  await rooms.locator('input[placeholder="101, 102, 103"]').fill("101،102");
+  await fill("roomsBatch", { capacity: "3", beds: "2" });
+  await submit("roomsBatch");
+  await page
+    .locator("tbody th")
+    .getByText("101", { exact: true })
+    .or(page.locator("tbody th").filter({ hasText: /^101$/ }))
+    .first()
+    .waitFor();
+  console.log(
+    "PASS browser platform login, new property, building, room type, two rooms and calendar",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).click();
+  await page.getByRole("searchbox").fill("101");
+  await page.getByText("101 · Suite", { exact: true }).waitFor();
+  assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
+  console.log("PASS mobile session restoration, hotel reopen and room search");
+  const scope = (await (await rpc({ action: "directory" })).json()).items[0];
+  const desk = (command) =>
+    rpc({
+      action: "roomDesk",
+      companyId: scope.company_id,
+      propertyId: scope.property_id,
+      command,
+    });
+  const data = await (await desk({ op: "catalog" })).json();
+  assert.equal(data.rooms.length, 2);
+  const batch = {
+    op: "roomsBatch",
+    kind: "room",
+    floor: "1",
+    capacity: 2,
+    beds: 2,
+    amenities: "",
+    wing: "",
+    buildingId: data.buildings[0].id,
+    typeId: data.types[0].id,
+    requestId: crypto.randomUUID(),
+    codes: ["103", "104"],
+  };
+  const same = await Promise.all([desk(batch), desk(batch)]);
+  assert.deepEqual(
+    same.map((r) => r.status),
+    [200, 200],
+  );
+  assert.equal((await (await desk({ op: "catalog" })).json()).rooms.length, 4);
+  const ok = async (p, label) => {
+    const r = await p;
+    assert.equal(r.status, 200, label + " returned " + r.status);
+    return r.json();
+  };
+  const scopeIds = { companyId: scope.company_id, propertyId: scope.property_id };
+  const manager = "manager-" + secret() + "@example.invalid";
+  const [reviewer] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${manager},${await hash(password, 10)},now()) returning id`;
+  await ok(
+    rpc({ action: "platformGrant", ...scopeIds, email: manager, reason: "Independent review" }),
+    "grant",
+  );
+  const other = await ok(
+    rpc({ action: "setupCompany", name: "Independent", code: "independent" }),
+    "company",
+  );
+  const hotel = await ok(
+    rpc({
+      action: "setupHotel",
+      companyId: other.companyId,
+      name: "Other",
+      code: "other",
+      zone: "Asia/Riyadh",
+      currency: "SAR",
+    }),
+    "hotel",
+  );
+  const m = (
+    await ok(
+      api("auth/login", { portal: "management", branch: "isolated-01", email: manager, password }),
+      "manager",
+    )
+  ).accessToken;
+  const review = (command) => rpc({ action: "roomDesk", ...scopeIds, command }, m);
+  assert.equal((await ok(review({ op: "catalog" }), "manager rooms")).rooms.length, 4);
+  assert.ok(
+    [401, 403].includes(
+      (
+        await rpc(
+          {
+            action: "roomDesk",
+            companyId: other.companyId,
+            propertyId: hotel.propertyId,
+            command: { op: "catalog" },
+          },
+          m,
+        )
+      ).status,
+    ),
+  );
+  assert.equal((await rpc({ action: "setupOptions" }, m)).status, 403);
+  console.log("PASS company, linked hotel, manager, tenant and platform isolation");
+  const day = (n) => new Date(Date.parse(data.today) + n * 86400000).toISOString().slice(0, 10);
+  const typeId = data.types[0].id;
+  const rate = await ok(
+    desk({
+      op: "rate",
+      typeId,
+      name: "Flexible",
+      amount: 10000,
+      tax: 0,
+      start: data.today,
+      end: day(10),
+    }),
+    "rate",
+  );
+  const approve = { op: "approve", id: rate.id };
+  assert.equal((await desk(approve)).status, 409);
+  await ok(review(approve), "approval");
+  const stay = { arrival: day(1), departure: day(3), adults: 1, children: 0 };
+  const offers = async () =>
+    (await ok(desk({ op: "search", typeId, ...stay }), "availability")).offers;
+  const available = await offers();
+  assert.equal(available.length, 4);
+  const { roomId, planId, quote } = available[0];
+  assert.equal(quote.totalMinor, 20000);
+  const book = () =>
+    desk({
+      op: "book",
+      ...stay,
+      roomId,
+      planId,
+      requestId: crypto.randomUUID(),
+      guest: "Isolated booking",
+      phone: "0500000000",
+      source: "direct",
+      initial: "confirmed",
+      total: quote.totalMinor,
+    });
+  const results = await Promise.all([book(), book()]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await offers()).length, 3);
+  console.log("PASS independent price approval, quote and competing reservations");
+  await ok(
+    rpc({ action: "platformRevoke", ...scopeIds, userId: reviewer.id, reason: "End of review" }),
+    "revoke",
+  );
+  assert.equal((await review({ op: "catalog" })).status, 401);
+  console.log("PASS grant revocation on active session");
+  assert.equal((await api("auth/logout", {}, token)).status, 204);
+  assert.equal((await desk({ op: "catalog" })).status, 401);
+  console.log("PASS concurrent retry, durable counts, logout revocation");
+} catch (err) {
+  console.error(
+    (await browser?.contexts()[0]?.pages()[0]?.locator("body").innerText({ timeout: 1500 }))?.slice(
+      480,
+      1350,
+    ),
+  );
+  throw err;
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null) {
+    server.kill("SIGKILL");
+    await once(server, "exit");
+  }
+  await sql.end();
+}

@@ -39,6 +39,7 @@ function useWorkforceSessionState() {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [languageOverride, setLanguageOverride] = useState<WorkforceLanguage | null>(null);
+  const [audience,setAudience]=useState("management");
   const [restoring, setRestoring] = useState(false);
   const hadToken = useRef(false);
   useEffect(() => {
@@ -75,7 +76,7 @@ function useWorkforceSessionState() {
             ? old
             : null,
         );
-        setToken(pair.accessToken);
+        setAudience(pair.audience);setToken(pair.accessToken);
       } catch {
         if (active()) {
           forgetTab();
@@ -112,7 +113,7 @@ function useWorkforceSessionState() {
     };
   }, [token]);
   return {
-    restoring,
+    audience,setAudience,restoring,
     languageOverride,
     setLanguageOverride,
     token,
