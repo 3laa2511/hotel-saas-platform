@@ -164,6 +164,7 @@ try {
   assert.equal(await page.getByRole("progressbar").getAttribute("value"), "3");
   await page.getByRole("button", { name: "التالي · أسعار معتمدة" }).click();
   await form("rate").waitFor();
+  await form("rate").getByRole("button", { name: "حفظ ونشر السعر" }).waitFor();
   await page.getByRole("button", { name: "إدارة مديري الفندق" }).click();
   await page.getByRole("button", { name: "سجل الشركات والفنادق وتفويض الإدارة" }).waitFor();
   await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
@@ -275,21 +276,44 @@ try {
   console.log("PASS company, linked hotel, manager, tenant and platform isolation");
   const day = (n) => new Date(Date.parse(data.today) + n * 86400000).toISOString().slice(0, 10);
   const typeId = data.types[0].id;
-  const rate = await ok(
-    desk({
-      op: "rate",
-      typeId,
-      name: "Flexible",
-      amount: 10000,
-      tax: 0,
-      start: data.today,
-      end: day(10),
-    }),
-    "rate",
+  const terms = {
+    typeId,
+    name: "Flexible",
+    amount: 10000,
+    tax: 0,
+    start: data.today,
+    end: day(10),
+  };
+  assert.equal(data.directPricing, true);
+  assert.equal((await ok(review({ op: "catalog" }), "manager capability")).directPricing, false);
+  assert.ok([403, 409].includes((await review({ ...terms, op: "publishRate" })).status));
+  const submitted = await ok(
+    review({ ...terms, op: "rate", name: "Separate", start: day(20), end: day(23) }),
+    "manager draft",
   );
-  const approve = { op: "approve", id: rate.id };
-  assert.equal((await desk(approve)).status, 409);
-  await ok(review(approve), "approval");
+  assert.equal((await review({ op: "approve", id: submitted.id })).status, 409);
+  await ok(desk({ op: "approve", id: submitted.id }), "manager draft approved by another person");
+  const old = await ok(
+    desk({ ...terms, op: "rate", name: "Older", start: day(24), end: day(26) }),
+    "old draft",
+  );
+  const approvals = await Promise.all([1, 2].map(() => desk({ op: "approve", id: old.id })));
+  assert.deepEqual(approvals.map((r) => r.status).sort(), [200, 409]);
+  await page.getByRole("button", { name: "الأسعار", exact: true }).click();
+  await form("rate").locator("select").selectOption({ value: typeId });
+  await fill("rate", {
+    name: terms.name,
+    amount: "100",
+    tax: "0",
+    start: terms.start,
+    end: terms.end,
+  });
+  await form("rate").getByRole("button", { name: "حفظ ونشر السعر" }).click();
+  await page.getByText(/تم نشر السعر واعتماده/).waitFor();
+  await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
+  console.log(
+    "PASS platform owner publishes on mobile, concurrent prior approval and manager separation",
+  );
   const stay = { arrival: day(0), departure: day(2), adults: 1, children: 0 };
   const offers = async () =>
     (await ok(desk({ op: "search", typeId, ...stay }), "availability")).offers;
@@ -313,7 +337,7 @@ try {
   const results = await Promise.all([book(), book()]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   assert.equal((await offers()).length, 3);
-  console.log("PASS independent price approval, quote and competing reservations");
+  console.log("PASS published owner price, quote and competing reservations");
   const reservationId = (await results.find((r) => r.ok).json()).id;
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page

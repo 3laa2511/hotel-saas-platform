@@ -93,7 +93,7 @@ const operations = z.discriminatedUnion("op", [
     capacity,
   }),
   z.strictObject({
-    op: z.literal("rate"),
+    op: z.enum(["rate", "publishRate"]),
     typeId: id,
     name,
     amount: money.min(1).max(1e9),
@@ -150,6 +150,7 @@ export const deskCatalog = z.object({
   policy: stayPolicy.optional(),
   plans: z.array(z.object({ id, name: str, typeId: id, start: date, end: date })).default([]),
   pricing: z.boolean(),
+  directPricing: z.boolean().default(false),
   buildings: z.array(z.object({ id, name: str, floors: z.array(str) })),
   types: z.array(z.object({ id, name: str, code: str, capacity })),
   requests: z

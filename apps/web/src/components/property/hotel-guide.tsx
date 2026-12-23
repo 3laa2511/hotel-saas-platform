@@ -35,15 +35,20 @@ export function HotelGuide({
             "راجع السعر المقدّم واعتمده إذا كان صحيحًا.",
             "Review the submitted price before approval.",
           )
-        : pending.length
+        : data.directPricing
           ? t(
-              "السعر بانتظار اعتماد مسؤول آخر. افتح الأسعار لمراجعة الطلب.",
-              "Another reviewer must approve the submitted rate. Open Rates to review.",
+              "اختر نوع غرفة نشطًا وحدد السعر والفترة ثم اضغط حفظ ونشر السعر.",
+              "Choose an active room type, enter the rate and dates, then save and publish.",
             )
-          : t(
-              "قدّم سعرًا لنوع له غرف نشطة. يحتاج السعر لاعتماد شخص آخر.",
-              "Submit a rate for an active room type. A different person must approve it.",
-            ),
+          : pending.length
+            ? t(
+                "السعر بانتظار اعتماد مسؤول آخر. افتح الأسعار لمراجعة الطلب.",
+                "Another reviewer must approve the submitted rate. Open Rates to review.",
+              )
+            : t(
+                "قدّم سعرًا لنوع له غرف نشطة. يحتاج السعر لاعتماد شخص آخر.",
+                "Submit a rate for an active room type. A different person must approve it.",
+              ),
     t(
       "من تشغيل الفندق افتح النظافة وجاهزية الغرف. سجّل التنظيف والفحص قبل التسكين.",
       "Under Hotel operations open Housekeeping. Record cleaning and inspection before check-in.",

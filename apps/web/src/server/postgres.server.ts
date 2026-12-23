@@ -109,8 +109,8 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     await identify(tx, id, sid);
     const [binding] =
       await tx`select public.hotel_bind_login(${user?.branch ?? null},${refresh}) as bound`;
-    const [scope] = await tx`select hotel_private.portal_allowed(${audience}) as allowed`;
-    if (!binding?.["bound"] || !scope?.["allowed"]) throw forbidden();
+    const [scope] = await tx`select public.hotel_portal_session(${audience}) as allowed`;
+    if (!binding?.["bound"] || scope?.["allowed"] !== audience) throw forbidden();
     await runtime(tx);
     const expiresIn = 1800;
     const meta = Buffer.from(

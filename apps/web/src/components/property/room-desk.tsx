@@ -121,6 +121,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
         setStage(!next.buildings.length ? 0 : !next.types.length ? 1 : 2);
       if (cmd.op === "building")
         setBuilding(next.buildings.find((b) => b.name === cmd["name"])?.id ?? "");
+      if (cmd.op === "publishRate")
+        saved = t(
+          "تم نشر السعر واعتماده. يمكنك البحث عن غرفة بالتواريخ المحددة.",
+          "Rate published. Search for rooms using the covered dates.",
+        );
       if (cmd.op === "rate")
         saved = t(
           "تم تقديم السعر. يلزم اعتماده بحساب مسؤول آخر.",
@@ -241,7 +246,24 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
         setMessage(t("راجع دقة المبلغ والضريبة", "Check money and tax precision"));
         return;
       }
-      return void run({ op, ...v, amount: Math.round(amount), tax: Math.round(tax) }, f);
+      if (val("end") < val("start")) {
+        setMessage(
+          t(
+            "آخر ليلة يجب أن تكون في نفس تاريخ أول ليلة أو بعده.",
+            "The last night must be on or after the first night.",
+          ),
+        );
+        return;
+      }
+      return void run(
+        {
+          ...v,
+          op: data?.directPricing ? "publishRate" : op,
+          amount: Math.round(amount),
+          tax: Math.round(tax),
+        },
+        f,
+      );
     }
     void run({ op, ...v, capacity: Number(val("capacity")) }, f);
   }
@@ -616,10 +638,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
             <>
               <div className="space-y-2 rounded-xl border bg-muted/40 p-4">
                 <p>
-                  {t(
-                    "يقدّم مسؤول السعر، ويعتمده مدير فندق أو مدير إيرادات آخر. بعد الاعتماد اضغط تحديث.",
-                    "A second hotel or revenue manager must approve each rate. Refresh after approval.",
-                  )}
+                  {data.directPricing
+                    ? t(
+                        "بصفتك مالك المنصة، يمكنك نشر السعر فورًا أو اعتماد سعر معلّق بنفسك.",
+                        "As platform owner, publish immediately or approve a pending rate yourself.",
+                      )
+                    : t(
+                        "يقدّم مسؤول السعر، ويعتمده مدير فندق أو مدير إيرادات آخر. بعد الاعتماد اضغط تحديث.",
+                        "A second hotel or revenue manager must approve each rate. Refresh after approval.",
+                      )}
                 </p>
                 {data.manage && (
                   <Button
@@ -659,7 +686,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
                   {t("آخر ليلة", "Last night")}
                   <Input type="date" name="end" required />
                 </label>
-                <Button>{t("تقديم سعر للمراجعة", "Submit rate for review")}</Button>
+                <Button>
+                  {data.directPricing
+                    ? t("حفظ ونشر السعر", "Save and publish rate")
+                    : t("تقديم سعر للمراجعة", "Submit rate for review")}
+                </Button>
               </form>
               {data.rates.map((x) => (
                 <div key={x.id} className={row}>
