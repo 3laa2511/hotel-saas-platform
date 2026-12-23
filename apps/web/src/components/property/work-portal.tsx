@@ -290,7 +290,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         ? section
         : menu[0]?.id;
   const homeDescriptions: Record<string, string> = {
-    desk: ar ? "إدارة الغرف والحجوزات ومتابعة حركة النزلاء." : "Manage rooms, reservations and guest movement.",
+    desk: ar ? "إضافة الغرف وإدارة الإتاحة، ومتابعة الحجوزات وحركة النزلاء." : "Add rooms, manage availability, reservations and guest movement.",
     operations: ar ? "متابعة تشغيل الفندق والمهام الميدانية." : "Follow daily hotel operations and on-the-floor tasks.",
     finance: ar ? "مراجعة الحسابات والتحصيل والتسويات." : "Review accounts, collections and settlements.",
     team: ar ? "إدارة فريق العمل والوصول والورديات." : "Manage staff, access and shift operations.",
