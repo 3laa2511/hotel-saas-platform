@@ -2,19 +2,23 @@
 
 **Status:** Canonical engineering contract  
 **Project:** `3laa2511/hotel-saas-platform`  
-**Last reconciled:** 2026-11-30
+**Last reconciled:** 2026-12-22
+
+> Current owner-directed multi-tenant scope is in ADR-0002. The existing Supabase/Vercel project is active under a separate owner account; preserve it and do not provision duplicate projects or replace it because connected tools cannot see that account.
 
 These instructions apply to AI coding agents, human contributors, and automated development workflows.
 
 ## 1. Mission and product boundary
 
-Build a secure hospitality operations platform for **one hotel-operating company and its portfolio**, with Head Office governance and property-level operations. Start with one pilot property, then expand across the company's portfolio.
+Build a secure multi-tenant hospitality operations platform for multiple independent customer tenants. A tenant may be a hotel-operating company managing one or more properties, or an independent hotel/property operating as its own tenant without an artificial company parent.
 
-This is not currently a public marketplace SaaS for unrelated hotel owners. Do not introduce public tenant signup, public subscription checkout, or unrelated-owner marketplace assumptions. Keep company/property boundaries explicit and extensible.
+The platform owner operates above tenant boundaries. Company/hotel management, staff and guests receive distinct entry portals and strictly scoped workspaces. Companies manage only their own authorized portfolio; independent hotels remain isolated tenants.
 
-The product is one responsive browser-based Web Application, Arabic and English, RTL/LTR, for desktop/tablet/mobile browsers. Do not create separate native mobile apps unless a new decision explicitly authorizes them.
+Public tenant self-registration, subscription checkout and commercial billing remain out of scope until separately approved. Tenant provisioning is controlled by an authorized platform owner.
 
-Keep this repository and its data, credentials, and decisions isolated from all other projects.
+The product is one responsive browser-based Web Application, Arabic and English, RTL/LTR, for desktop/tablet/mobile browsers. Use four entry experiences: platform owner, management, staff and guest. A portal is not proof of authority; access derives from verified identity, tenant membership, scope and permission on the trusted server.
+
+Keep this repository, data, credentials and decisions isolated from all other projects.
 
 ## 2. Non-negotiable operating rules
 
@@ -34,45 +38,46 @@ Keep this repository and its data, credentials, and decisions isolated from all 
 ## 3. Source-of-truth hierarchy
 
 When sources disagree, use:
-1. Explicit user-confirmed decisions and approved decision records in `docs/decisions/`.
-2. The reconciled `plan.md`, `design.md`, `agent.md`, and approved master roadmap.
-3. Approved Architecture Decision Records, respecting their status (proposed is not accepted).
-4. Existing implementation and tests after verifying current state.
-5. Official technical documentation and current jurisdiction-specific legal/regulatory sources.
-6. Agent assumptions, clearly labeled and never silently promoted to decisions.
+1. Explicit current owner-confirmed instructions, including the recovery direction dated 2026-12-22.
+2. Accepted tenant/provider constraints in ADR-0002.
+3. Approved decision records that have not been superseded.
+4. Reconciled plan.md, design.md, agent.md and master roadmap, treating older single-company/provider statements as historical where superseded.
+5. Existing implementation and tests after checking whether they are preview, CI-only or connected to a real environment.
+6. Official technical documentation and current jurisdiction-specific legal/regulatory sources.
+7. Agent assumptions, clearly labeled and never silently promoted to decisions.
 
-Detailed capability decisions in `docs/decisions/` remain the domain catalogue. The MVP plan determines delivery order, not the deletion of later capabilities.
+A route, migration file or isolated test is not proof that a workflow is live, integrated, deployed or accepted.
 
 ## 4. Product and domain invariants
 
-- One operating company, central Head Office, multiple properties, one pilot property first.
-- Each property has operational boundaries and separate books; consolidated access is explicitly permissioned.
-- Accommodation categories include hotels, serviced apartments, chalets/tourist units, and guesthouses.
+- Support multiple customer tenants. The tenant is the primary data-isolation boundary.
+- A company tenant may own/manage multiple properties; an independent hotel may be provisioned as its own tenant without a fictitious company parent.
+- Platform-owner access is separate from tenant access. Platform administration does not imply unrestricted access to guest, HR, finance or identity data.
+- Each tenant's properties, departments, staff, guests, reservations, operational records and books are separately scoped and authorized.
+- Company-wide reporting is limited to that company tenant and explicitly authorized roles. Cross-tenant reporting is limited to platform metadata unless narrow, audited support access is approved.
+- Accommodation categories include hotels, serviced apartments, chalets/tourist units and guesthouses.
 - A reservation may contain multiple rooms/units and multiple guests.
-- Guest profile, reservation holder, lead guest, occupant, payer, invoice recipient, and authorized representative are distinct roles.
+- Guest profile, reservation holder, lead guest, occupant, payer, invoice recipient and authorized representative are distinct roles.
 - Each reservation has an authoritative folio; no duplicate guest-facing financial ledger.
-- Support cash, physical bank card/POS, bank transfer, and configured offline methods as operationally enabled.
-- Partial payments and split tender are permitted only through authoritative payment/folio workflows. No online gateway in the initial release.
-- Split billing among multiple payers remains optional and requires explicit allocation/tax rules before implementation.
-- Money uses integer minor units and explicit ISO currency codes; never floating point.
+- Support cash, physical bank card/POS, bank transfer and configured offline methods as operationally enabled.
+- Partial payments/split tender use authoritative payment/folio workflows. No online gateway in the initial scope unless approved.
+- Money uses integer minor units and explicit ISO currency codes; never floating point. Do not aggregate unlike currencies without an approved conversion basis.
 - Posted financial history is corrected through reversals/adjustments, not silent edits/deletes.
-- No hardcoded country, city, currency, tax rate, or time zone in core business logic.
+- No hardcoded country, city, currency, tax rate or time zone in core business logic.
 - No unapproved collection of detailed medical data or identity documents in general guest profiles.
 
 ## 5. Architecture rules
 
-The architecture is governed by `docs/architecture/decisions/ADR-0001-application-and-backend-foundation.md`. Read it before selecting libraries, providers, or creating application infrastructure.
+The existing implementation and owner-managed account configuration are the baseline. Preserve the deployed application and integration while extending it safely.
 
-Confirmed direction:
-- PostgreSQL is the source of truth.
-- Modular monolith initially.
-- Backend owns business rules, validation, authentication integration, authorization, and privileged data access.
-- API contract first; frontend uses the same agreed contract and mock adapters until backend integration.
-- Versioned SQL migrations, transactions, constraints, idempotency, and automated security/integration tests.
-- Server-side authorization is mandatory. RLS is defense in depth only after context propagation and policies are designed and tested.
-- Lovable is responsible for UI/design system and mock adapters; Codex/backend engineering is responsible for backend, data, security, migrations, CI, and tests. Avoid concurrent edits to shared files.
-
-Technical providers and frameworks marked TBD in the ADR must remain unselected until the decision is accepted. Do not resurrect old Supabase Auth/Storage/Realtime or Vercel recommendations as approved architecture merely because they appear in imported documents.
+- Retain the current TanStack Start + React + TypeScript application and trusted server routes.
+- Retain the existing Supabase Auth/PostgreSQL integration and current Supabase project configured by the owner. Its credentials and dashboard are managed in a separate account from the tools connected to this session.
+- Retain the existing Vercel deployment/project. Do not create duplicate projects, swap project references, rotate credentials or replace providers because connected tools cannot see the owner's account.
+- Use existing server-only environment variables and API contracts. Never expose keys, service credentials or database URLs in browser code or commits.
+- The trusted server owns identity verification, tenant resolution, authorization, validation, business rules and privileged data access.
+- Fixtures remain clearly identified as preview/test data and never represent production success.
+- Versioned SQL migrations, transactions, constraints, idempotency and automated security/integration tests remain required.
+- Preserve records and applied migration history. Never edit an applied migration; verify the target database migration ledger before proposing a forward migration.
 
 ## 6. Security, privacy, and authorization
 

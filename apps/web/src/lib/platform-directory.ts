@@ -71,7 +71,7 @@ const hotel = base.extend({
   pending: z.number().default(0),
 });
 export const platformList = z.strictObject({
-  companies: z.array(base.extend({ hotels: z.array(hotel) })),
+  companies: z.array(base.extend({ hotels: z.array(hotel), independent: z.boolean().optional() })),
 });
 export const platformSaved = z.strictObject({ ok: z.literal(true) });
 export type Portfolio = z.infer<typeof platformList>;

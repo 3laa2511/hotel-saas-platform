@@ -1,9 +1,6 @@
+import { portalExchange } from "@/server/portal-session.server";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  methodNotAllowed,
-  handleTokenExchange,
-  handleInvitedSignup,
-} from "@/server/identity.server";
+import { methodNotAllowed, handleInvitedSignup } from "@/server/identity.server";
 
 export const Route = createFileRoute("/api/auth/login")({
   server: {
@@ -12,7 +9,7 @@ export const Route = createFileRoute("/api/auth/login")({
       POST: ({ request }) =>
         new URL(request.url).searchParams.get("mode") === "staff-signup"
           ? handleInvitedSignup(request)
-          : handleTokenExchange(request, "password"),
+          : portalExchange(request, "password"),
     },
   },
 });

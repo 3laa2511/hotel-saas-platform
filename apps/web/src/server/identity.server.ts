@@ -1,3 +1,7 @@
+import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
+import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
+import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
 import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
 import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
@@ -33,12 +37,8 @@ const limitedRoles = { self: ["maintenance","employee"], guest: ["guest"], owner
 const roleRow = z.object({ role: z.string(), scope_kind: z.string(), scope_id: uuid });
 type RoleRow = z.infer<typeof roleRow>;
 
-class BoundaryError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
-}
-
-function configFromEnv(): Config {
-  return { url: process.env["HOTEL_SUPABASE_URL"] ?? "", publishableKey: process.env["HOTEL_SUPABASE_PUBLISHABLE_KEY"] ?? "" };
+function configFromEnv():Config {
+  return {url:"postgresql:",publishableKey:""};
 }
 function validConfig(config: Config) {
   let url: URL;
@@ -56,6 +56,7 @@ function readBearer(request: Request) {
   return match[1];
 }
 async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
+  if(config.url==="postgresql:")return nativeRpc(token,path,body);
   const origin = validConfig(config);
   let result: Response;
   try {
@@ -124,6 +125,7 @@ export async function handleLogoutRequest(request: Request, config: Config = con
   try {
     if (request.method !== "POST") return jsonResponse({error:"method_not_allowed"},405);
     const token = readBearer(request);
+    if(config.url==="postgresql:"){await nativeLogout(token);return new Response(null,{status:204,headers:{"Cache-Control":"no-store"}})}
     const origin = validConfig(config);
     const result = await fetcher(origin + "/auth/v1/logout?scope=local", {
       method:"POST",
@@ -212,6 +214,7 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
     if(!enabled)throw new BoundaryError(503,"identity_unavailable");
     const input=await boundedJson(request);
+    if(config.url==="postgresql:")return jsonResponse(await nativeExchange(input,grant==="refresh_token"));
     let body:Record<string,string>;
     let branch:string|null=null;
     if(grant==="password"){
@@ -307,9 +310,21 @@ const financeMethod=z.enum(["cash","bankTransfer","externalCard"]);
 const financeReference=z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/);
 const operationalFinanceCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("read"),day:z.iso.date().optional()}),
+ z.strictObject({op:z.literal("report"),fromDate:z.iso.date(),toDate:z.iso.date()}),
+ z.strictObject({op:z.literal("accountsRead")}),
+ z.strictObject({op:z.literal("createAccount"),...financeRequestId,code:z.string().regex(/^[A-Z0-9_-]{1,32}$/),name:z.string().trim().min(1).max(120),accountType:z.enum(["cash_drawer","cash_safe","petty_cash","bank","card_clearing","wallet_clearing"]),openingMinor:financeAmount,custodianId:uuid.optional()}),
+ z.strictObject({op:z.literal("setRoute"),...financeRequestId,method:z.enum(["cash","bankTransfer","externalCard"]),accountId:uuid,actorId:uuid.optional()}),
+ z.strictObject({op:z.literal("transfer"),...financeRequestId,fromAccountId:uuid,toAccountId:uuid,amountMinor:financeAmount.min(1),feeMinor:financeAmount.optional(),reference:financeReference}),
+ z.strictObject({op:z.literal("fundExpense"),...financeRequestId,accountId:uuid,category:z.enum(["cafe_supplier","electricity","water","operating_service","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),reference:financeReference}),
+ z.strictObject({op:z.literal("voidFundExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("payrollRead"),runId:uuid.optional()}),
+ z.strictObject({op:z.literal("createPayrollRun"),...financeRequestId,periodStart:z.iso.date(),periodEnd:z.iso.date()}),
+ z.strictObject({op:z.literal("setPayrollLine"),...financeRequestId,runId:uuid,employeeId:uuid,baseMinor:financeAmount,allowancesMinor:financeAmount,overtimeMinor:financeAmount,incentivesMinor:financeAmount,deductionsMinor:financeAmount,advanceRecoveryMinor:financeAmount,employerContributionsMinor:financeAmount}),
+ z.strictObject({op:z.literal("approvePayrollRun"),...financeRequestId,runId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.strictObject({op:z.literal("payrollPayment"),...financeRequestId,runId:uuid,accountId:uuid,amountMinor:financeAmount.min(1),reference:financeReference}),
  z.strictObject({op:z.literal("openShift"),...financeRequestId,amountMinor:financeAmount}),
  z.strictObject({op:z.literal("closeShift"),...financeRequestId,shiftId:uuid,amountMinor:financeAmount,reason:z.string().max(500)}),
- z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","salary","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}),
+ z.strictObject({op:z.literal("expense"),...financeRequestId,category:z.enum(["cafe_supplier","electricity","water","operating_service","worker_wages","room_supplies","maintenance","other"]),description:z.string().trim().min(1).max(500),payee:z.string().trim().min(1).max(120),amountMinor:financeAmount.min(1),method:financeMethod,reference:financeReference,drawer:z.boolean()}).refine(v=>!v.drawer||v.method==="cash"),
  z.strictObject({op:z.literal("voidExpense"),...financeRequestId,expenseId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({op:z.literal("addExtra"),...financeRequestId,reservationId:uuid,title:z.string().trim().min(1).max(120),quantity:z.number().int().min(1).max(999),unitMinor:financeAmount.min(1)}),
  z.strictObject({op:z.literal("creditExtra"),...financeRequestId,reservationId:uuid,extraId:uuid,reason:z.string().trim().min(1).max(500)}),
@@ -369,6 +384,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     }
     const info=z.strictObject({...offerScope,action:z.literal("portalInfo")}).safeParse(rawInput);
     if(info.success){
+      if(config.url==="postgresql:")return jsonResponse(await nativePortalInfo(info.data.companyId,info.data.propertyId));
       const r=await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_portal_info",{method:"POST",headers:{apikey:config.publishableKey,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({c:info.data.companyId,p:info.data.propertyId}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
       if(!r.ok)throw new BoundaryError(503,"identity_unavailable");
       const payload=z.object({name:z.string(),accent:z.string().regex(/^#[0-9a-fA-F]{6}$/),onlineBooking:z.boolean(),guestOrders:z.boolean(),policy:stayPolicy.optional()}).nullable().parse(await r.json());
@@ -386,9 +402,18 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(extendedFinance && (data.action==="financeReporting" || data.action==="treasury"))
+      throw new BoundaryError(403,"scope_forbidden");
     if(data.action==="financeReporting") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_finance_reporting",fetcher,{...scope,d:data.command},true));
     if(data.action==="treasury") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_treasury_operation",fetcher,{...scope,d:data.command},true));
-    if(data.action==="operationalFinance") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_operational_finance",fetcher,{...scope,d:data.command},true));
+    if(data.action==="operationalFinance") {
+      const controlOps=["accountsRead","createAccount","setRoute","transfer","fundExpense","voidFundExpense"];
+      const payrollOps=["payrollRead","createPayrollRun","setPayrollLine","approvePayrollRun","payrollPayment"];
+      if(!extendedFinance && (payrollOps.includes(data.command.op) || controlOps.includes(data.command.op) || data.command.op==="report"))
+        throw new BoundaryError(403,"scope_forbidden");
+      const rpc=payrollOps.includes(data.command.op)?"hotel_payroll_control":controlOps.includes(data.command.op)?"hotel_finance_control":data.command.op==="report"?"hotel_operational_finance_report":"hotel_operational_finance";
+      return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
+    }
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
@@ -1922,12 +1947,14 @@ export async function handleWorkspace(
     const token = readBearer(request);
     const raw = await boundedJson(request);
     const operations = operationsCommand.safeParse(raw);
+    const inbox=inboxQuery.safeParse(raw);
     const rules = requirementCommand.safeParse(raw);
     const platform = platformCommand.safeParse(raw);
+    const setup=setupCommand.safeParse(raw);
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !desk.success && !operations.success) throw new BoundaryError(400, "invalid_request");
+    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -1938,6 +1965,7 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if(inbox.success)return jsonResponse(inboxRows.parse(await call("/rest/v1/rpc/hotel_operations_inbox",{skip_rows:inbox.data.offset,include_closed:inbox.data.closed})));
     if (operations.success) {
       const { companyId: c, propertyId: p } = operations.data;
       const result = operationsCapabilities.parse(await call("/rest/v1/rpc/hotel_operations_capabilities", { c, p }, true));
@@ -1949,6 +1977,16 @@ export async function handleWorkspace(
       const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);
       const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:d.op==="quoteDates"?dateQuote:deskReceipt;
       return jsonResponse(schema.parse(reply));
+    }
+    if(setup.success){
+      const command=setup.data;
+      const result=await call("/rest/v1/rpc/hotel_platform_setup",{payload:command},true);
+      if(command.action==="setupOptions")return jsonResponse(setupOptions.parse(result));
+      const created=setupReceipt.parse(result);
+      if((command.action==="setupCompany")!==(created.propertyId===null) ||
+         (command.action==="setupHotel" && command.companyId!==created.companyId))
+        throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse(created);
     }
     if (platform.success) {
       const result = await call("/rest/v1/rpc/hotel_platform_directory", { payload: platform.data }, true);

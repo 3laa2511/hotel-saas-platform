@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { ClipboardCheck, Wrench, Clock3 } from "lucide-react";
+import { GroupBillingConsole } from "./group-billing-console";
+import { CorporateAgingConsole } from "./corporate-aging-console";
+import { CorporateAccountConsole } from "./corporate-account-console";
+import { GroupStayConsole } from "./group-stay-console";
+import { StaffGroupConsole } from "./staff-group-console";
+import { StaffOfferConsole } from "./staff-offer-console";
+import { ClipboardCheck, Wrench, Clock3, Users, Wallet, Tags } from "lucide-react";
 import { operationsCapabilities, type OperationsCapabilities } from "@/lib/operations-access";
 import { CleaningTasksConsole } from "./cleaning-tasks-console";
 import { CleaningDispatch } from "./cleaning-dispatch";
@@ -17,7 +23,7 @@ import { HrDocumentsConsole } from "./hr-documents-console";
 import { WorkforcePushSettings } from "./workforce-push-settings";
 
 type Scope = { companyId: string; propertyId: string };
-type Area = "cleaning" | "maintenance" | "workforce";
+type Area = "cleaning" | "maintenance" | "workforce" | "groups" | "receivables" | "offers";
 
 export function LiveOperations({scope, token, ar, onExpired}: {
   scope: Scope; token: string; ar: boolean; onExpired: () => void;
@@ -55,6 +61,9 @@ export function LiveOperations({scope, token, ar, onExpired}: {
 
   const common = {scope, token, ar};
   const options = permissions ? [
+    {id:"groups" as const,allowed:permissions.groups,icon:Users,label:ar?"الحجوزات الجماعية":"Group bookings"},
+    {id:"receivables" as const,allowed:permissions.receivables,icon:Wallet,label:ar?"حسابات الشركات والتحصيل":"Corporate accounts and collections"},
+    {id:"offers" as const,allowed:permissions.offers,icon:Tags,label:ar?"العروض الخاصة":"Special offers"},
     {id: "cleaning" as const, allowed: permissions.cleaning || permissions.frontDesk, icon: ClipboardCheck, label: ar ? "النظافة وجاهزية الغرف" : "Housekeeping & readiness"},
     {id: "maintenance" as const, allowed: permissions.maintenanceManager || permissions.technician || permissions.cleaning || permissions.frontDesk, icon: Wrench, label: ar ? "الصيانة وبلاغات الأعطال" : "Maintenance & defects"},
     {id: "workforce" as const, allowed: permissions.workforceManager || permissions.workforceSelf, icon: Clock3, label: ar ? "العمل والحضور والموارد البشرية" : "Work, attendance & HR"},
@@ -79,6 +88,9 @@ export function LiveOperations({scope, token, ar, onExpired}: {
         <Icon className="size-5 shrink-0 text-primary" />{label}
       </button>)}
     </div>
+    {area==="groups" && permissions.groups && <div className="space-y-3"><StaffGroupConsole {...common}/>{permissions.frontDesk && <GroupStayConsole {...common}/>}</div>}
+    {area==="receivables" && permissions.receivables && <div className="space-y-3"><CorporateAccountConsole {...common}/><GroupBillingConsole {...common}/><CorporateAgingConsole {...common}/></div>}
+    {area==="offers" && permissions.offers && <StaffOfferConsole {...common}/>}
     {area === "cleaning" && (permissions.cleaning || permissions.frontDesk) && <div className="space-y-3">
       {(permissions.cleaningManager || permissions.frontDesk) && <HousekeepingReadinessConsole {...common} />}
       {permissions.cleaning && <CleaningTasksConsole {...common} onExpired={onExpired}/>}

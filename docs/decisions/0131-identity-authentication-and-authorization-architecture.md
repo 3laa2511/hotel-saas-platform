@@ -1,10 +1,10 @@
 # 0131 — Identity, Authentication, Authorization & Access Architecture
 
-- **Status:** Architecture direction proposed; detailed security policy and provider selection remain open
+- **Status:** Portal and authorization principles retained; current Supabase Auth integration remains the implementation baseline; owner dashboard credentials are managed separately
 - **Decision area:** Platform identity, guest/staff/company access, authorization, account lifecycle, and tenant isolation
-- **Product surface:** One responsive web application with distinct public, guest, workforce, company, owner, and platform experiences
+- **Product surface:** One responsive web application with four entry portals: platform owner, management, staff and guest
 - **Related decisions:** 0005, 0045, 0053, 0079, 0080, 0081
-- **Scope:** One operating company manages multiple properties; the platform itself supports multiple independent SaaS customer companies
+- **Scope:** Multiple company and independent-hotel customer tenants; see ADR-0002
 
 ## 1. Purpose and non-negotiable boundaries
 
@@ -25,30 +25,16 @@ No person, employee, guest, company membership, job title, email address, phone 
 
 ## 2. Recommended application entry experience
 
-The root domain is the public-facing hotel/company web experience, not an employee dashboard or forced login screen.
+The product has four explicit portal entry points. Each selects an experience and permitted authentication audience; it never establishes authority by itself:
 
-Recommended public navigation:
-- Home / discover this operating company's properties.
-- Property details, accommodation categories, approved offers and facilities.
-- Availability search and direct booking.
-- Manage booking / guest account.
-- Guest help and contact.
+- **Platform owner:** /platform/login — platform-level provisioning and metadata administration.
+- **Company / hotel management:** /management/login — company-wide or single-property management, constrained by tenant membership and scoped assignments.
+- **Staff:** /staff/login — invitation/provisioning-only workforce login; no public employee self-registration.
+- **Guest:** /guest/login — verified guest identity and access to explicitly linked reservations/stays.
 
-Provide clear entry points:
-- **Book a stay** — public booking flow; no account required to begin or complete a reservation unless a later approved rule requires it.
-- **Guest account** — guest sign-in, registration, booking lookup and stay self-service.
-- **Staff & management** — staff/company sign-in; no public staff self-registration.
-- **Platform operations** — separately protected platform-operator entry, not advertised as a normal guest/staff option.
+All portals may share an identity/session implementation only after an approved provider is selected. The server validates audience, active identity, tenant membership, scoped assignments, role and operation on every protected request. A query parameter, form selection, local storage value, preview role or destination URL must never elevate a user.
 
-A single authentication service may serve these audiences, but their account types, onboarding policies, authorization scopes, and post-login destinations remain distinct. A sign-in screen may offer the appropriate audience route; it must not rely on a user-selected role as proof of authority.
-
-Suggested route family (exact URL names can be finalized during UI implementation):
-- Public: `/`, `/properties/:slug`, `/book`, `/booking/:reference`.
-- Guest: `/guest/sign-in`, `/guest/sign-up`, `/guest/recover`, `/guest/account`, `/guest/bookings`.
-- Workforce/company: `/staff/sign-in`, `/staff/invitation`, `/staff/recover`, `/workspace`.
-- Platform: `/platform/sign-in` or a protected platform route with a distinct privileged policy.
-
-These are frontend route proposals, not production endpoints or provider selections.
+Public browsing and booking remain separate from these four authenticated portals. Public tenant self-registration and subscription checkout are not enabled.
 
 ## 3. Public booking and guest account journey
 
@@ -126,14 +112,14 @@ Avoid granting broad company or property access just because a person is a manag
 
 ## 7. Authorization enforcement and tenant isolation
 
-- Deny by default. New routes, APIs, resources, exports, and file downloads are inaccessible until explicitly authorized.
-- Check authentication, account state, role assignment, scope, record relationship, and operation permission on every server request.
+- Deny access by default. New routes, APIs, resources, exports and file downloads are inaccessible until explicitly authorized.
+- Check authentication, account state, portal audience, tenant membership, scoped role assignment, record relationship and operation permission on every server request.
 - Client-side route guards and hidden navigation are UX only, never the security boundary.
-- Derive tenant/company/property context from verified server-side identity and active authorized membership. Client-supplied company/property IDs are selectors, not proof.
-- Enforce ownership/scope in data-access queries and PostgreSQL Row Level Security as defense in depth. Ordinary tenant request roles must not bypass RLS.
-- Set tenant context transaction-locally for pooled database connections and re-establish it for each transaction.
-- Test cross-company and cross-property denial for every tenant-owned data family, including reports, files, caches, exports, queues and background jobs.
-- Cross-company/platform support access must use a separate explicit privileged workflow, never an implicit bypass.
+- Derive tenant/company/property context from verified server-side identity and active authorized membership. Client-supplied IDs are selectors, not proof.
+- The tenant is the primary isolation boundary. A company tenant may contain multiple properties; an independent-hotel tenant does not require a company parent.
+- Enforce ownership/scope in data-access queries and database constraints. Use database row-level controls as defense in depth only after the selected database/identity architecture is approved and tested.
+- Test cross-tenant, cross-company and cross-property denial for every tenant-owned data family, including reports, files, caches, exports, queues and background jobs.
+- Platform operators do not inherit unrestricted guest, HR, finance or identity access. Cross-tenant support access requires a separate explicit, narrow, time-limited and audited workflow.
 
 ## 8. Sensitive and high-risk actions
 
@@ -160,29 +146,30 @@ Define explicit account states and transitions, including invited, pending verif
 
 ## 10. Required frontend experiences
 
-Public:
-- Public home and property discovery/detail pages.
-- Availability search and complete booking wizard.
-- Quote and booking review; confirmation / pending / failed / expired states.
-- Booking lookup with verification.
-- Clear guest and staff entry points.
+Platform owner:
+- Separate platform login, account/session recovery and logout.
+- Tenant registry with controlled company-tenant and independent-hotel provisioning.
+- Initial manager assignment, tenant/property activation and platform audit.
+- No implicit tenant-record access or self-granted privileges.
+
+Management:
+- Separate management login.
+- Company portfolio workspace for authorized company managers, or independent-hotel workspace for a single-hotel tenant.
+- Scoped property switcher, property setup and authorized operations/finance/people/reporting modules.
+
+Staff:
+- Separate staff login, invitation acceptance, verification, recovery and logout.
+- Workspace chooser when multiple valid memberships exist.
+- Active tenant/property/department context constrained to authorized assignments.
+- Role-specific dashboard, employee self-service and assigned-task views.
+- Permission-denied and request-access states.
 
 Guest:
-- Sign-in, sign-up, verification, recovery, logout and session/security states.
+- Separate guest login, sign-up only where approved guest policy permits, verification, recovery and logout.
 - Guest dashboard, authorized booking list/detail, stay details, guest services, messages, permitted folio view, profile/preferences/privacy.
 - Account-linking and reservation-access verification states.
-- Empty, loading, denied, expired-link, locked, and recovery states.
 
-Workforce/company:
-- Staff sign-in, invitation acceptance, verification, recovery and logout.
-- Workspace chooser when multiple valid memberships exist.
-- Active company/property context selector constrained to authorized memberships.
-- Role-specific dashboard and navigation.
-- Employee self-service.
-- People/access administration: employees, accounts, invitations, role templates, scoped assignments, effective dates, approvals, revocation, access review and audit trail.
-- Permission-denied and request-access states.
-- Assigned-task views for operational staff, including Housekeeping and Maintenance.
-- Company owner and management portfolio dashboards.
+All portals require loading, empty, denied, expired-session, recovery and failure states. No preview identity selector or fixture-backed operational record may appear as live data.
 
 ## 11. Required acceptance tests
 
@@ -201,16 +188,15 @@ Workforce/company:
 
 ## 12. Decisions still open before backend implementation
 
-- Authentication provider and deployment model; no vendor is selected by this record.
-- Email/SMS delivery providers, OTP/password/passkey mix, and costs.
-- MFA requirements by role and action.
-- Exact company-registration and verification workflow.
-- Final permission catalogue, role conflict matrix, separation-of-duties rules and field-level classifications.
-- Session duration, device/session policy, recovery escalation and lockout thresholds.
+- The application already integrates with the owner's Supabase Auth/PostgreSQL project and Vercel deployment. These resources are managed in a separate account from the tools connected to this session. Preserve existing project references, environment variables and session contracts; do not create a replacement project or provider solely because this session cannot inspect the dashboard.
+- Whether the owner needs to grant read-only dashboard access for direct inspection of deployed migration state, backups, environment configuration and deployment settings.
+- MFA requirements by role and action, final permission catalogue, role conflict matrix, separation-of-duties rules and field-level classifications.
+- Session duration, device/session policy, recovery escalation and lockout thresholds, after reviewing existing configured behavior.
 - Applicable legal requirements for guest registration, identity checks, privacy, retention and consent in each operating jurisdiction.
 - Whether a guest may create an account before any booking, and which non-booking services may be used anonymously.
-- Exact route names, copy and visual designs.
+- Exact route copy and visual designs.
 
 ## 13. Implementation guardrails
 
-This is an architecture/planning record, not approval to connect a live identity provider, deploy authentication, create production users, create database migrations, or alter production data. Frontend screens may use clearly labelled local preview data only until the user explicitly approves backend identity implementation and the remaining security decisions are resolved.
+This record does not authorize rotating credentials, creating a duplicate identity provider, replacing the existing Supabase project, altering production database data, applying production migrations, or changing the deployed Vercel project. Continue using the existing owner-managed Supabase Auth/PostgreSQL integration and server-only environment configuration. Dashboard access from this session is separate; do not infer that a resource is absent because the linked account cannot list it.
+

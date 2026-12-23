@@ -1,24 +1,24 @@
 # Decision Record 0001 — Product Scope, Deployment Model, and Commercial Controls
 
 **Project:** Hotel SaaS Platform  
-**Status:** Product operating model confirmed; commercial pricing and monetization remain undecided.  
+**Status:** Historical product/commercial controls retained; single-company model superseded for recovery scope by ADR-0002 (2026-12-22). Commercial pricing and monetization remain undecided.
+
+> Multiple company tenants and independent-hotel tenants are now in scope. The prohibition on public self-service signup, invented prices, automatic billing and lockout remains in force.  
 **Date recorded:** 2026-11-29
 
 ## 1. Product and customer operating model
 
-This platform is being built as a SaaS system for **one hotel-operating company** that owns, operates, or manages its own portfolio of hotels and accommodation properties. The company is the customer/operator using the platform to run its entire chain.
+The original single hotel-operating-company model recorded on 2026-11-29 is retained as project history, but it is superseded for current product scope by ADR-0002 dated 2026-12-22.
 
-The platform is not currently being designed as a public marketplace SaaS that onboards unrelated hotel companies as independent paying tenants. Do not assume that selling subscriptions to many unrelated companies is part of the initial business model.
+Current model:
+- The platform supports multiple independent customer tenants.
+- A company tenant may own or manage multiple properties.
+- An independent hotel/property may be provisioned as its own tenant without an artificial company parent.
+- The platform owner is a separate platform-level actor.
+- Management, staff and guest identities operate through distinct portals and tenant-scoped assignments.
+- Tenant isolation is mandatory. Platform status does not grant unrestricted access to tenant guest, HR, finance or identity records.
 
-The core hierarchy is:
-
-- Platform owner / internal Super Admin: the platform engineering/operator side, with authority over platform configuration, entitlements, and commercial controls.
-- Customer operating company: the single client company using the system to manage its chain.
-- Company groups / divisions (where needed): organizational grouping inside that company.
-- Properties: the hotels and other accommodation properties managed by the company.
-- Property departments, employees, and users: operational structures scoped to the company and its authorized properties.
-
-Keep strong data boundaries and a clean tenant/company abstraction in the data model where useful for security and future extensibility, but do not let multi-customer SaaS assumptions complicate the initial product, onboarding, UX, or commercial model. Any expansion to unrelated customer companies is a separate future product/business decision.
+Public tenant self-registration, public subscription checkout and commercial billing remain excluded until separately approved. Tenant creation is a controlled platform-owner action. Other commercial controls and supported accommodation categories in this historical decision remain in force unless superseded by a later approved decision.
 
 ## 2. Supported accommodation categories
 
@@ -33,9 +33,9 @@ These are supported property categories within the same operating platform, not 
 
 ## 3. Company-wide operations
 
-The company needs centralized management and visibility across all of its properties, with controlled property-level access for authorized employees. The platform must support company-wide reporting and administration while preserving property, department, and role scopes.
+A company tenant needs centralized administration and visibility across its own properties, with controlled property-level access for authorized employees. An independent-hotel tenant operates within its own tenant boundary and may have a single property. No company user may view another tenant by default.
 
-The first rollout may activate one property first and then onboard the rest of the company's portfolio. This is a rollout sequence, not a permanent one-property product limitation.
+Company-wide reporting is permitted only within that company tenant and explicit role scope. Platform reporting is limited to platform metadata unless a separate, narrow and audited support workflow is approved.
 
 ## 4. Commercial model is not yet decided
 

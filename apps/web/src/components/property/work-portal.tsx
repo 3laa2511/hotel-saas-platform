@@ -1,3 +1,6 @@
+import {OperationsInbox} from "./operations-inbox";
+import {PlatformSetup} from "./platform-setup";
+import {portalHeaders} from "@/services/portal-session";
 import { LivePurchaseStock, LiveCafeRecipes } from "./supply-chain-live";
 import { StockMovementWorkspace } from "./stock-movement-page";
 import { LiveOperations } from "./live-operations";
@@ -38,7 +41,7 @@ import { StockMaster } from "./stock-master";
 const card = "rounded-2xl border bg-card p-5 shadow-sm sm:p-7";
 const link =
   "flex min-h-16 min-w-0 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-start text-sm font-medium hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
-export function WorkPortal() {
+export function WorkPortal({portal="management"}:{portal?:"management"|"platform"}) {
   const {
     t: { workspacePortal: m, suppliers: s, topbar, purchasing },
     locale,
@@ -46,6 +49,7 @@ export function WorkPortal() {
   } = usePreferences();
   const {
     token,
+    setAudience,
     setToken,
     setChoices,
     selected,
@@ -60,7 +64,7 @@ export function WorkPortal() {
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
-  const [staffLogin, setStaffLogin] = useState(true);
+  const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -68,7 +72,18 @@ export function WorkPortal() {
 
   const [revision, reload] = useState(0);
   const justVerified = useRef(false);
-  const active = access?.items.find((h) => h.property_id === selected) ?? access?.items[0];
+  const active = access?.items.find((h) => h.property_id === selected);
+  useEffect(()=>{
+    if(!active || !(active.can_intake || active.can_master))return;
+    const jump=()=>{
+      if(window.location.hash!=="#inventory")return;
+      openStock(true);
+      document.getElementById("inventory")?.scrollIntoView({block:"start"});
+    };
+    jump();
+    window.addEventListener("hashchange",jump);
+    return ()=>window.removeEventListener("hashchange",jump);
+  },[active]);
   const clear = () => {
     setToken(null);
     setSession(null);
@@ -102,7 +117,7 @@ export function WorkPortal() {
         if (controller.signal.aborted) return;
         setAccess(d);
         setError("");
-        const eligible = d.items.filter((h) => h.can_manage || h.can_self);
+        const eligible = d.items;
         setChoices({ count: eligible.length, items: eligible });
         setSession((previous) =>
           previous &&
@@ -156,10 +171,10 @@ export function WorkPortal() {
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
-        staffLogin ? String(form.get("branch")).trim() : undefined,
+        staffLogin ? String(form.get("branch")).trim() : undefined,portal,
       );
-      const available = result.access.items.filter((h) => h.can_self || h.can_manage);
-      const initial = result.access.items[0];
+      const available = result.access.items;
+      const initial = result.access.items.length===1 ? result.access.items[0] : undefined;
       setChoices({ count: available.length, items: available });
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
@@ -167,7 +182,7 @@ export function WorkPortal() {
       setSession(null);
       setAccess(result.access);
       justVerified.current = true;
-      setToken(result.token);
+      setAudience(portal);setToken(result.token);
     } catch (e) {
       setError(
         e instanceof WorkspaceError && e.code === "rate"
@@ -182,12 +197,13 @@ export function WorkPortal() {
   }
   async function logout() {
     if (!token || busy) return;
+    const headers=portalHeaders();
     setBusy(true);
     clear();
     setError("");
     try {
       if (session) await disableWorkforceDevicePush(session.scope, token).catch(() => false);
-      await endSession(token);
+      await endSession(token,headers);
     } catch {
       setError(s.logoutFailed);
     } finally {
@@ -211,6 +227,7 @@ export function WorkPortal() {
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-5xl space-y-6 py-3 sm:py-8">
+      {!token&&<Link to="/access" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <ShieldCheck size={18} />
@@ -246,7 +263,7 @@ export function WorkPortal() {
               <span className="inline-flex rounded-xl border border-[#c9a874]/40 p-3 text-[#ead0a5]">
                 <Building2 size={27} />
               </span>
-              <h1 className="text-3xl font-semibold leading-snug">{m.title}</h1>
+              <h1 className="text-3xl font-semibold leading-snug">{portal==="platform"?(locale==="ar"?"إدارة المنصة":"Platform administration"):(locale==="ar"?"إدارة الشركة والفندق":"Company & hotel management")}</h1>
               <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
             </div>
             <Link
@@ -259,31 +276,30 @@ export function WorkPortal() {
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
-            <label className="grid gap-2 text-sm font-medium">
+            {portal==="management"&&<label className="grid gap-2 text-sm font-medium">
               {locale === "ar" ? "نوع الدخول" : "Sign in as"}
               <select className="rounded-lg border bg-background p-3" disabled={busy}
                 value={staffLogin ? "staff" : "admin"} onChange={e=>{
                   const mode=e.target.value; e.currentTarget.form?.reset();
                   setStaffLogin(mode==="staff"); setError(""); show(false);
                 }}>
-                <option value="staff">{locale==="ar"?"موظف أو مدير فندق":"Hotel staff or manager"}</option>
-                <option value="admin">{locale==="ar"?"إدارة الشركة أو المنصة":"Company or platform administrator"}</option>
+                <option value="staff">{locale==="ar"?"مدير فندق":"Hotel manager"}</option>
+                <option value="admin">{locale==="ar"?"إدارة الشركة":"Company administrator"}</option>
               </select>
-            </label>
+            </label>}
             {staffLogin && <label className="grid gap-2 text-sm font-medium">
               {locale==="ar"?"كود المنشأة":"Hotel code"}
               <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
               <span className="text-xs text-muted-foreground">{locale==="ar"?"لو الكود متكرر، اكتب كود الشركة/كود الفندق.":"For shared codes use company/hotel."}</span>
             </label>}
             <label className="grid gap-2 text-sm font-medium">
-              {staffLogin ? (locale==="ar"?"اسم المستخدم أو البريد الإلكتروني":"Username or email") : s.email}
-              {staffLogin && <span className="text-xs text-muted-foreground">{locale==="ar"?"استخدم الجزء قبل @ أو البريد الكامل لو الاسم متكرر.":"Use the part before @ or your full email if duplicated."}</span>}
+              {s.email}
               <Input
                 required
                 autoComplete="username"
                 name="email"
                 dir="ltr"
-                type={staffLogin ? "text" : "email"}
+                type="email"
                 maxLength={254}
               />
             </label>
@@ -324,13 +340,6 @@ export function WorkPortal() {
               <ArrowUpRight size={15} />
             </Link>
           </aside>
-          <Link
-            to="/access"
-            search={{ preview: "demo" }}
-            className="w-fit text-xs text-muted-foreground underline"
-          >
-            {m.preview}
-          </Link>
         </div>
       ) : (
         <>
@@ -351,42 +360,52 @@ export function WorkPortal() {
                 {s.refresh}
               </Button>
             </div>
-            {active && access ? (
+            {access && access.items.length>0 ? (
               <>
                 <label className="grid min-w-0 gap-2 text-sm font-medium">
                   {s.hotel}
                   <select
                     className="h-11 min-w-0 max-w-full rounded-lg border bg-background px-3"
-                    value={active.property_id}
+                    value={active?.property_id??""}
                     disabled={busy}
                     onChange={(e) => {
                       const h = access.items.find((row) => row.property_id === e.target.value);
                       if (h) select(h);
                     }}
                   >
-                    {access.items.map((h) => (
+                    {!active && <option disabled value="">{locale==="ar"?"اختر الفندق":"Select property"}</option>}{access.items.map((h) => (
                       <option key={h.property_id} value={h.property_id}>
                         {h.company_name} · {h.property_name} ({h.property_code})
                       </option>
                     ))}
                   </select>
                 </label>
-                <p className="break-words text-sm text-muted-foreground">
+                {active && <p className="break-words text-sm text-muted-foreground">
                   <bdi>{active.company_name}</bdi> · <bdi>{active.property_name}</bdi> ·{" "}
                   <bdi>{active.property_code}</bdi>
-                </p>
+                </p>}
+                {active&&<Link className="inline-block text-sm underline" to="/book" search={{companyId:active.company_id,propertyId:active.property_id}}>{locale==="ar"?"رابط حجز هذا الفندق":"Property booking link"}</Link>}
                 {access.count > access.items.length && <p>{m.limited}</p>}
               </>
             ) : access ? (
-              <p>{m.noAccess}</p>
+              <p>{locale==="ar"?"لا يوجد فندق مرتبط بحسابك حتى الآن.":"No property is linked to this account yet."}</p>
             ) : (
               !error && <p role="status">{s.working}</p>
             )}
           </div>
+          {access&&<OperationsInbox token={token} ar={locale==="ar"}/> }
+          {portal==="platform"&&access && <PlatformSetup token={token} ar={locale==="ar"} empty={!access.items.length} onCreated={id=>{
+             setSelected(id);
+             setSession(null);
+             setManager(true);
+             open(false);openStock(false);showAccounts(false);
+             reload(n=>n+1);
+             window.scrollTo({top:0,behavior:"smooth"});
+          }}/>}
           {active && (
             <>
-              <OperationalFinance key={"finance:"+active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"}/>
               {(active.can_manage || active.can_self) && <RoomDesk key={active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"} expire={()=>{clear();setError(s.expired)}}/>}
+              <OperationalFinance key={"finance:"+active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"}/>
               {(active.can_manage || active.can_self) && <LiveOperations
                 key={active.company_id + ":" + active.property_id}
                 token={token} scope={{companyId:active.company_id, propertyId:active.property_id}}
@@ -456,7 +475,7 @@ export function WorkPortal() {
                   }}
                 />
               )}
-              {(active.can_intake || active.can_master) && <Button variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
+              {(active.can_intake || active.can_master) && <Button id="inventory" variant="outline" aria-expanded={stock} onClick={() => openStock(!stock)}>{purchasing.inventory}</Button>}
               {stock && (active.can_intake || active.can_master) && <div className="space-y-4">
                 <LivePurchaseStock key={active.company_id+":"+active.property_id+":purchase"} scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>
                 {(active.can_manage || active.can_master) && <LiveCafeRecipes key={active.company_id+":"+active.property_id+":recipes"} scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>}
@@ -477,7 +496,7 @@ export function WorkPortal() {
               )}
             </>
           )}
-          <PlatformDirectory token={token} ar={locale==="ar"} expired={()=>{clear();setError(s.expired)}} />
+          {portal==="platform"&&<PlatformDirectory token={token} ar={locale==="ar"} expired={()=>{clear();setError(s.expired)}} />}
           <FundingLink token={token} className={link}/>
           <Link className={link} to="/procurement" search={{register:"requisitions"}}>{purchasing.title}</Link>
           <Link className="inline-block text-sm underline underline-offset-4" to="/people-access">

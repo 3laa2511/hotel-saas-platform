@@ -180,7 +180,7 @@ export function PlatformDirectory({
       >
         {data
           ? t("إغلاق الإدارة", "Close administration")
-          : t("إدارة الشركات والفنادق", "Manage companies and hotels")}
+          : t("سجل الشركات والفنادق وتفويض الإدارة", "Company directory and delegated management")}
       </Button>
       {notice && <p role="status">{notice}</p>}
       {data && (
@@ -198,7 +198,8 @@ export function PlatformDirectory({
               <option value="">{t("إنشاء شركة", "Create company")}</option>
               {data.companies.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.code})
+                  {c.name} ({c.code}){" "}
+                  {c.independent ? t("· فندق مستقل", "· Independent hotel") : ""}
                 </option>
               ))}
             </select>
@@ -294,7 +295,15 @@ export function PlatformDirectory({
               ))}
             </>
           )}
-          {(!company || company.active) && (
+          {company?.independent && (
+            <p>
+              {t(
+                "الفندق المستقل له مساحة خاصة. لإضافة فرع، اختر شركة متعددة الفنادق.",
+                "Independent hotels have their own workspace. Select a company to add a branch.",
+              )}
+            </p>
+          )}
+          {(!company || (company.active && !company.independent)) && (
             <form
               key={selected + String(data.companies.length) + String(company?.hotels.length)}
               onSubmit={create}
@@ -328,8 +337,8 @@ export function PlatformDirectory({
               )}
               <label>
                 {company
-                  ? t("بريد مدير الفندق المؤكد", "Confirmed hotel manager email")
-                  : t("بريد مالك الشركة المؤكد", "Confirmed company owner email")}
+                  ? t("بريد مدير الفندق (حساب مؤكد غير حسابك)", "Confirmed hotel manager email")
+                  : t("بريد مالك الشركة (حساب مؤكد غير حسابك)", "Confirmed company owner email")}
                 <Input dir="ltr" type="email" required name="email" maxLength={254} />
               </label>
               <label>
