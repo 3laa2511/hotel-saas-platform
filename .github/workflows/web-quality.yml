@@ -116,3 +116,28 @@ jobs:
           name: hotel-frontend-browser-smoke
           path: /tmp/hotel-*.png
           if-no-files-found: ignore
+
+  recovery:
+    name: Isolated PostgreSQL and portal acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+      - name: Build and install the matching browser
+        working-directory: apps/web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          node node_modules/playwright/cli.js install chromium --with-deps
+      - name: Exercise local database, API, concurrency and portal flows
+        run: |
+          if [ ! -x /usr/lib/postgresql/17/bin/initdb ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-17
+          fi
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          bash database/postgres/check.sh

@@ -225,7 +225,16 @@ export async function nativeRpc(token: string, path: string, body: Record<string
               ? v
               : String(v);
       });
-      const rows = await tx.unsafe('select * from public."' + name + '"(' + args + ")", values);
+      // Keep calendar dates and integer amounts in the same JSON format as HTTP validators.
+      const result = await tx.unsafe(
+        'select row_to_json(r) as payload from (select * from public."' +
+          name +
+          '"(' +
+          args +
+          ")) r",
+        values,
+      );
+      const rows = result.map((r) => r["payload"] as Record<string, unknown>);
       if (rows.length === 1 && Object.hasOwn(rows[0]!, name)) return rows[0]![name];
       return Array.from(rows);
     });

@@ -395,6 +395,102 @@ try {
   await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
   assert.equal((await rpc(inbox, staff)).status, 403);
   console.log("PASS employee self-service and guest services with management access denied");
+  const groupApi = (body) => api("reservation/groups", { ...scopeIds, ...body }, token);
+  const arrival = day(5),
+    departure = day(7);
+  const options = await ok(
+    groupApi({ action: "options", arrival, departure, adults: 1, children: 0 }),
+    "group options",
+  );
+  assert.ok(options.items.length >= 2);
+  const lines = options.items
+    .slice(0, 2)
+    .map((x, i) => ({
+      roomId: x.room_id,
+      planId: x.plan_id,
+      adults: 1,
+      children: 0,
+      guestName: "Isolated member " + i,
+      phone: "050000000" + i,
+      expectedTotal: x.total_minor,
+    }));
+  const expectedTotal = lines.reduce((s, l) => s + l.expectedTotal, 0);
+  const group = {
+    action: "create",
+    requestId: crypto.randomUUID(),
+    name: "Isolated group",
+    channel: "corporate",
+    arrival,
+    departure,
+    lines,
+    expectedTotal,
+  };
+  const { groupId } = await ok(groupApi(group), "group");
+  assert.equal(
+    (await ok(groupApi({ action: "read", groupId }), "read group")).group.activeTotalMinor,
+    expectedTotal,
+  );
+  const accountant = await makeUser("finance");
+  await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${accountant.id})`;
+  await sql`insert into public.hotel_company_grants(company_id,user_id,role) values(${scope.company_id},${accountant.id},'financeDirector')`;
+  const financeToken = (
+    await ok(
+      api("auth/login", { email: accountant.email, password, portal: "management" }),
+      "finance login",
+    )
+  ).accessToken;
+  const corp = (body) => api("reservation/corporate", { ...scopeIds, ...body }, financeToken);
+  const billing = (body) =>
+    api("reservation/group-billing", { ...scopeIds, groupId, ...body }, financeToken);
+  const accountId = crypto.randomUUID();
+  await ok(
+    corp({
+      action: "create",
+      accountId,
+      code: "AR01",
+      name: "Isolated payer",
+      creditLimitMinor: 100000,
+    }),
+    "account",
+  );
+  await ok(corp({ action: "assign", accountId, groupId }), "assign");
+  const due = async () =>
+    (await ok(billing({ action: "statement" }), "group statement")).statement.dueMinor;
+  assert.equal(await due(), expectedTotal);
+  const partial = {
+    action: "receipt",
+    amountMinor: 10000,
+    expectedDueMinor: expectedTotal,
+    currency: "SAR",
+    method: "bankTransfer",
+    requestId: crypto.randomUUID(),
+    reference: "PARTIAL-01",
+  };
+  const bank = (command) =>
+    api("customer/offers", { action: "operationalFinance", ...scopeIds, command }, financeToken);
+  await ok(
+    bank({ op: "openShift", requestId: crypto.randomUUID(), amountMinor: 0 }),
+    "finance shift",
+  );
+  const posted = await ok(billing(partial), "collection");
+  assert.equal((await ok(billing(partial), "collection retry")).receiptId, posted.receiptId);
+  assert.equal(await due(), expectedTotal - 10000);
+  const bankShift = (await ok(bank({ op: "read" }), "finance totals")).shifts.find(
+    (s) => s.actor === accountant.id,
+  );
+  assert.equal(bankShift.totals.bank, 10000);
+  assert.equal(bankShift.totals.cash, 0);
+  await ok(
+    bank({
+      op: "closeShift",
+      shiftId: bankShift.id,
+      amountMinor: 0,
+      reason: "No cash movement",
+      requestId: crypto.randomUUID(),
+    }),
+    "bank close",
+  );
+  console.log("PASS corporate group, independent finance login, payer and partial collection");
   for (const [role, address] of [
     ["management", manager],
     ["staff", employee.email],
