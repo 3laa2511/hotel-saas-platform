@@ -74,6 +74,35 @@ try {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
   });
+  const entryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  entryPage.setDefaultTimeout(9000);
+  for (const path of [
+    "/",
+    "/people-access?preview=demo",
+    "/my-work",
+    "/ui-states?module=approvals",
+  ]) {
+    await entryPage.goto(origin + path, { waitUntil: "networkidle" });
+    assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
+    assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
+    if (!path.startsWith("/people-access"))
+      assert.equal(new URL(entryPage.url()).pathname, "/access");
+  }
+  for (const locale of ["ar", "en"]) {
+    if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
+    await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
+    for (const portal of ["platform", "management", "staff", "guest"]) {
+      assert.equal(await entryPage.locator('a[href="/' + portal + '/login"]').count(), 1);
+    }
+    assert.ok(
+      await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "Portal chooser overflows " + locale,
+    );
+  }
+  await entryPage.close();
+  console.log(
+    "PASS operational build blocks demo entry points and renders four mobile links in RTL and LTR",
+  );
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("dialog", (d) => d.accept());
   page.on("pageerror", (err) => console.error("Browser error", err.message.slice(0, 180)));

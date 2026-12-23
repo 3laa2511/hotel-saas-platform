@@ -649,7 +649,7 @@ try {
       const off=page.getByTestId("live-time-off");
       const signIn=async email=>{
         await live.getByLabel("Hotel code",{exact:true}).fill("H1");
-        await live.getByLabel("Username or email",{exact:true}).fill(email);
+        await live.getByLabel("Email",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
         await visible(live.getByTestId("workforce-hotel-select")).catch(async error=>{console.log("HR fixture page:",await live.innerText());throw error;});
