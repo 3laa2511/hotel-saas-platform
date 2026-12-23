@@ -39,7 +39,7 @@ function useWorkforceSessionState() {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   const [languageOverride, setLanguageOverride] = useState<WorkforceLanguage | null>(null);
-  const [audience,setAudience]=useState("management");
+  const [audience,setAudience]=useState<"platform" | "management" | "staff">("management");
   const [restoring, setRestoring] = useState(false);
   const hadToken = useRef(false);
   useEffect(() => {
