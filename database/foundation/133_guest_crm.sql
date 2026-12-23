@@ -280,6 +280,8 @@ declare
  profile_row hotel_private.customer_profiles%rowtype;
  request_hash bytea;
  note_text text;
+ lock_keys text[];
+ lock_key text;
  begin
  if op not in ('search','create','read','update','linkReservation','addNote','setMarketingConsent','merge')
   or not hotel_private.customer_directory_allowed(c,p) then
@@ -319,6 +321,16 @@ declare
    or (ph is not null and length(hotel_private.customer_normalize_contact('phone',ph)) not between 7 and 18)
    or lang not in ('ar','en','fr') then raise invalid_parameter_value;end if;
   request_hash:=sha256(convert_to(jsonb_build_object('fullName',nm,'fullNameEn',nullif(btrim(d->>'fullNameEn'),''),'email',em,'phone',ph,'preferredLanguage',lang,'nationality',nullif(d->>'nationality',''),'countryCode',nullif(d->>'countryCode',''),'city',nullif(btrim(d->>'city'),''))::text,'UTF8'));
+  -- Serialize overlapping identity candidates, not only retries carrying the same request ID.
+  select array_agg(v order by v) into lock_keys
+   from unnest(array[
+    'name:'||hotel_private.customer_normalize_name(nm),
+    case when em is not null then 'email:'||hotel_private.customer_normalize_contact('email',em) end,
+    case when ph is not null then 'phone:'||hotel_private.customer_normalize_contact('phone',ph) end
+   ]) as keys(v) where v is not null;
+  foreach lock_key in array lock_keys loop
+   perform pg_advisory_xact_lock(hashtextextended('customer-identity:'||c::text||':'||lock_key,0));
+  end loop;
   perform pg_advisory_xact_lock(hashtextextended('customer-create:'||c::text||':'||p::text||':'||req::text,0));
   select request_hash,customer_id into prior_hash,prior_customer from hotel_private.customer_profile_requests
    where company_id=c and property_id=p and request_id=req;
