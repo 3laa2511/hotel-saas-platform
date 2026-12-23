@@ -305,7 +305,9 @@ declare
     and (q.customer_code ilike '%'||btrim(d->>'term')||'%'
       or q.full_name ilike '%'||btrim(d->>'term')||'%'
       or (q.full_name_en is not null and q.full_name_en ilike '%'||btrim(d->>'term')||'%')
-      or exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.revoked_at is null and k.normalized_value like '%'||hotel_private.customer_normalize_contact(k.contact_type,btrim(d->>'term'))||'%'))
+      or exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.revoked_at is null
+       and hotel_private.customer_normalize_contact(k.contact_type,btrim(d->>'term'))<>''
+       and k.normalized_value like '%'||hotel_private.customer_normalize_contact(k.contact_type,btrim(d->>'term'))||'%'))
    order by q.updated_at desc,q.id limit greatest(1,least(coalesce((d->>'limit')::integer,25),50))
   ) x;
   return jsonb_build_object('items',coalesce(matches,'[]'::jsonb));
