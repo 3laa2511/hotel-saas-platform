@@ -395,6 +395,47 @@ try {
   await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
   assert.equal((await rpc(inbox, staff)).status, 403);
   console.log("PASS employee self-service and guest services with management access denied");
+  for (const [role, address] of [
+    ["management", manager],
+    ["staff", employee.email],
+    ["guest", visitor.email],
+  ]) {
+    const portal = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    portal.setDefaultTimeout(7000);
+    const failed = [];
+    portal.on("pageerror", (e) => failed.push(e.message.slice(0, 100)));
+    portal.on("response", (r) => {
+      if (r.status() >= 400 && r.request().method() === "POST")
+        failed.push(
+          r.status() + " " + new URL(r.url()).pathname + " " + r.request().postDataJSON()?.action,
+        );
+    });
+    await portal.goto(
+      origin +
+        "/" +
+        role +
+        "/login" +
+        (role === "guest" ? "?" + new URLSearchParams(scopeIds) : ""),
+      { waitUntil: "networkidle" },
+    );
+    if (role === "management")
+      await portal.locator('select:has(option[value="staff"])').selectOption("staff");
+    if (role !== "guest") await portal.locator("input[name=branch]").fill("isolated-01");
+    const entry = portal.locator("form:has(input[name=email]):visible").first();
+    await entry.locator("[name=email]").fill(address);
+    await entry.locator("[name=password]").fill(password);
+    const logged = portal.waitForResponse((r) => r.url().endsWith("/api/auth/login"));
+    await entry.locator("button[type=submit]").click();
+    assert.equal((await logged).status(), 200, role);
+    if (role === "guest") await portal.locator("#guest-stay").waitFor();
+    if (role === "staff") await portal.getByText(/الفنادق المصرح بها · 1\/1/).waitFor();
+    if (role === "management")
+      await portal.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).waitFor();
+    await portal.waitForLoadState("networkidle");
+    assert.deepEqual(failed, []);
+    // Keep contexts alive until all concurrent dashboard requests complete.
+    console.log("PASS mobile browser", role);
+  }
   await ok(
     rpc({ action: "platformRevoke", ...scopeIds, userId: reviewer.id, reason: "End of review" }),
     "revoke",

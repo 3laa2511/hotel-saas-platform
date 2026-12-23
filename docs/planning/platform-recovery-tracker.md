@@ -1,11 +1,27 @@
 # Platform recovery tracker
 
-- **As of:** 2026-12-22
+- **As of:** 2026-12-23
 - **Repository:** 3laa2511/hotel-saas-platform
 - **Active recovery branch:** fix/platform-operational-recovery
 - **Base:** feat/mvp-foundation
 - **Status policy:** Evidence-backed states only. COMPLETE closes the task in that row, not the overall product. No estimated percentages.
 
+## 2026-12-23 execution evidence
+
+This update supersedes conflicting historical entries below. The owner authorized isolated PostgreSQL development, feature branch updates and multi-tenancy. Production access, deployment and migration remain outside this batch. No hosted identity project was used.
+
+| Register | Evidence on recovery | Remaining acceptance |
+|---|---|---|
+| REC-001, REC-011 | c213f50 reconciled main through 56a3c39. PI branch tips already present in history. | Verify live purchasing through receiving, stock, invoice and AP. |
+| REC-003, REC-006, REC-007 | 056d64e introduced transaction-scoped PostgreSQL sessions and four entrances. Local tests cover renewal replay, grant revocation and portal isolation. | Rehearse existing identity migration, onboarding and recovery. Exercise employee and guest workflows beyond login. |
+| REC-004, REC-005, REC-008 | a791d99 and cd0325e implement atomic room setup, separate pricing approval and independent hotel scope. | Confirm restored hotel IDs, room inventory and grants. Finish department, warehouse and fund setup. |
+| REC-009, REC-012 | cd0325e covers competing bookings, readiness, check-in, receipt replay, reconciled statement, checkout and cash count. | Verify refunds, treasury, payroll, ledger and multi-hotel reporting through the application. |
+| REC-010, REC-013 | 9bf9ac1 unifies maintenance, cleaning and guest queues. One urgent maintenance case was exercised through the API and mobile browser. | Verify all ticket sources, assignments, escalation, response history and notification delivery. |
+| REC-015 | Browser exercises desktop setup, mobile reopening, search and the management, staff and guest entry screens. | Complete bilingual layout, accessibility, loading and error coverage across modules. |
+
+The [isolated runner](../../database/postgres/README.md) uses a disposable PostgreSQL database and the production build. Its 15 logged checkpoints combine Chromium and direct HTTP checks. Local Vitest passed 1,134 tests in 136 files. A separate local run executed 229 workflow SQL files in sequence, including migrations. These overlapping checks do not establish an overall completion percentage. No production record, deployment or real hotel was tested.
+
+## Historical register from 2026-12-22
 ## Status definitions
 
 - **COMPLETE:** The stated task has evidence and is closed.
