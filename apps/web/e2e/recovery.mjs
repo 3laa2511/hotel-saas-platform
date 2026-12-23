@@ -498,6 +498,56 @@ try {
   await ok(workforce({ ...scopeIds, action: "grantRevoke", departmentId: department.id, workerId: invited.id, role: "frontDesk", requestId: crypto.randomUUID(), reason: "Isolated invitation revocation" }), "revoke invited staff grant");
   assert.equal((await workforce({ action: "scopes" }, pendingSession.accessToken)).status, 401);
   console.log("PASS verified invitation, scope restriction, wrong recipient, expiry, revocation, browser acceptance, replay and grant removal");
+  // Fresh-account signup stays closed until the configured email sender is
+  // enabled. Exercise the real pending store with a synthetic email transport.
+  const signupEmail = "new-invite-" + secret() + "@example.invalid";
+  const signupInvite = await issueInvite(signupEmail);
+  const signupBody = { email: signupEmail, password, invitationId: signupInvite.invitationId, code: signupInvite.token };
+  assert.equal((await api("auth/login?mode=staff-signup", signupBody)).status, 503);
+  const prepareSignup = async (address, invitation) => {
+    const confirmation = "staff.v1." + randomBytes(32).toString("base64url");
+    const fingerprint = createHash("sha256").update(confirmation).digest("hex");
+    const encrypted = await hash(password, 12);
+    const [result] = await sql.begin(async (tx) => {
+      await tx.unsafe("set local role hotel_runtime");
+      return tx`select auth.prepare_staff_signup(${invitation.invitationId},${invitation.token},${address},${encrypted},${fingerprint}) as prepared`;
+    });
+    return [confirmation, result.prepared];
+  };
+  const [signupCode, prepared] = await prepareSignup(signupEmail, signupInvite);
+  assert.equal(prepared, true);
+  assert.equal((await sql`select id from auth.users where email=${signupEmail}`).length, 0);
+  assert.equal((await api("auth/login", { ...invitedLogin, email: signupEmail })).status, 401);
+  const confirmAccount = (token, secretPassword = password) => api("auth/login?mode=staff-confirm", { token, password: secretPassword });
+  assert.equal((await confirmAccount(signupCode, "incorrect-password")).status, 401);
+  const confirmationPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  confirmationPage.setDefaultTimeout(12000);
+  await confirmationPage.goto(origin + "/staff/login#type=staff-confirmation&token=" + signupCode, { waitUntil: "networkidle" });
+  const confirmationForm = confirmationPage.locator("form").filter({ hasText: "تأكيد حساب العمل" });
+  await confirmationForm.locator("input[name=password]").fill(password);
+  await confirmationForm.getByRole("button", { name: "تأكيد الحساب" }).click();
+  await confirmationPage.getByText(/تم تأكيد الحساب. سجل الدخول برمز الفندق ثم اقبل الدعوة/).waitFor();
+  assert.equal(new URL(confirmationPage.url()).hash, "");
+  await confirmationPage.close();
+  assert.equal((await confirmAccount(signupCode)).status, 401);
+  const [newAccount] = await sql`select id,email_confirmed_at from auth.users where email=${signupEmail}`;
+  assert.ok(newAccount.email_confirmed_at);
+  assert.equal((await sql`select company_id from public.hotel_memberships where user_id=${newAccount.id}`).length, 0);
+  const signupSession = await ok(api("auth/login", { ...invitedLogin, email: signupEmail }), "confirmed account login");
+  assert.deepEqual(await ok(workforce({ action: "scopes" }, signupSession.accessToken), "confirmed account pending scopes"), { count: 0, items: [] });
+  await ok(accept(signupInvite, signupSession.accessToken), "accept newly verified account");
+  assert.equal((await ok(workforce({ action: "scopes" }, signupSession.accessToken), "new account scope")).count, 1);
+  const blockedEmail = "revoked-signup-" + secret() + "@example.invalid";
+  const blockedInvite = await issueInvite(blockedEmail);
+  const [blockedToken, blockedPrepared] = await prepareSignup(blockedEmail, blockedInvite);
+  assert.equal(blockedPrepared, true);
+  await ok(workforce({ ...scopeIds, action: "inviteRevoke", invitationId: blockedInvite.invitationId }), "revoke pending signup");
+  assert.equal((await confirmAccount(blockedToken)).status, 401);
+  assert.equal((await sql`select id from auth.users where email=${blockedEmail}`).length, 0);
+  const existingInvite = await issueInvite(employee.email);
+  assert.equal((await prepareSignup(employee.email, existingInvite))[1], false);
+  console.log("PASS native staff signup, explicit email-token and password confirmation, no premature grant, replay, revoked invite and existing-account protection");
+
 
   const groupApi = (body) => api("reservation/groups", { ...scopeIds, ...body }, token);
   const arrival = day(5),

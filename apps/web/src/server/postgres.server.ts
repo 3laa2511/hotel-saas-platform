@@ -162,6 +162,43 @@ export async function nativeCompleteRecovery(token: string, password: string) {
   if (!row?.["updated"]) throw deny();
   return { updated: true, revoked: true };
 }
+export async function nativePrepareStaffSignup(email: string, password: string, invitationId: string, code: string) {
+  const allowed = await db().begin(async (tx) => {
+    await tx.unsafe("set local role anon");
+    const [row] = await tx`select public.hotel_staff_signup_allowed(${invitationId},${code},${email}) as allowed`;
+    return row?.["allowed"] === true;
+  });
+  if (!allowed) throw new AccessError(409, "invitation_unavailable");
+  const token = "staff.v1." + random();
+  const encrypted = await hash(password, 12);
+  const [row] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.prepare_staff_signup(${invitationId},${code},${email},${encrypted},${digest(token)}) as prepared`;
+  });
+  if (!row?.["prepared"]) throw new AccessError(409, "signup_unavailable");
+  return token;
+}
+export async function nativeCancelStaffSignup(token: string) {
+  await db().begin(async (tx) => {
+    await runtime(tx);
+    await tx`select auth.cancel_staff_signup(${digest(token)})`;
+  });
+}
+export async function nativeFinishStaffSignup(token: string, password: string) {
+  if (!/^staff\.v1\.[A-Za-z0-9_-]{43}$/.test(token)) throw deny();
+  const [row] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.staff_signup_password(${digest(token)}) as stored`;
+  });
+  const stored = row?.["stored"];
+  if (typeof stored !== "string" || !(await compare(password, stored))) throw deny();
+  const [result] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.finish_staff_signup(${digest(token)},${stored}) as verified`;
+  });
+  if (!result?.["verified"]) throw deny();
+  return { confirmed: true };
+}
 export async function nativeLogout(token: string) {
   await db().begin(async (tx) => {
     await runtime(tx);
