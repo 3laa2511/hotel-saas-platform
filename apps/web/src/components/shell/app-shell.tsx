@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { BrandMark } from "@/components/common/brand-mark";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
 import {
-  Building2,
+  PanelLeft,
   ChartColumn,
   ClipboardList,
   Clock,
@@ -18,6 +19,7 @@ import {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { locale, t } = usePreferences();
+  const [collapsed, setCollapsed] = useState(false);
   const { audience, token, choices, selected } = useWorkforceSession();
   const { pathname, searchStr } = useRouterState({ select: (s) => s.location });
   const query = new URLSearchParams(searchStr);
@@ -25,8 +27,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ar = locale === "ar";
   const hotel = choices?.items.find((x) => x.property_id === selected);
   const guest =
-    pathname === "/guest/login" || pathname === "/book" || !!(pathname === "/access" && search.companyId && search.propertyId);
-  const signed = !!token && !guest && audience!=="staff";
+    pathname === "/guest/login" ||
+    pathname === "/book" ||
+    !!(pathname === "/access" && search.companyId && search.propertyId);
+  const signed = !!token && !guest && audience !== "staff";
   if (pathname === "/worker-cleaning") return <>{children}</>;
   const booking =
     guest && search.companyId && search.propertyId
@@ -50,25 +54,35 @@ export function AppShell({ children }: { children: ReactNode }) {
     "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted";
   return (
     <TooltipProvider delayDuration={200}>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+      >
+        {t.common.skipToContent}
+      </a>
       <div className="min-h-dvh bg-background">
-        <header className="border-b bg-card">
+        <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-screen-2xl items-center justify-between gap-2 px-4 sm:px-6">
             <Link
               to="/access"
               search={{}}
+              aria-label={t.app.name}
               className="flex items-center gap-2 font-semibold tracking-tight"
             >
-              <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-                <Building2 size={21} />
-              </span>
+              <BrandMark className="size-9" />
               <span className="hidden sm:inline">
                 Hospitality<span className="text-primary">OS</span>
               </span>
             </Link>
             {signed && hotel && (
-              <span className="truncate text-sm font-medium">
-                <bdi>{hotel.company_name}</bdi> · <bdi>{hotel.property_name}</bdi>
-              </span>
+              <div className="min-w-0 flex-1 border-s ps-3 text-sm">
+                <p className="truncate font-semibold">
+                  <bdi>{hotel.property_name}</bdi>
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  <bdi>{hotel.company_name}</bdi>
+                </p>
+              </div>
             )}
             {pathname === "/book" ? (
               <Link className={item} to="/access" search={{}}>
@@ -84,14 +98,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div
           className={
             "mx-auto max-w-screen-2xl " +
-            (signed ? "lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]" : "")
+            (signed
+              ? collapsed
+                ? "lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)]"
+                : "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]"
+              : "")
           }
         >
           {signed && (
-            <aside className="border-b bg-card lg:min-h-[calc(100dvh-4rem)] lg:border-e lg:border-b-0">
+            <aside className="border-b bg-sidebar text-sidebar-foreground lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-e lg:border-b-0">
               <nav
-                aria-label={ar ? "التنقل الرئيسي" : "Main navigation"}
-                className="flex gap-1 overflow-x-auto p-3 lg:sticky lg:top-0 lg:max-h-dvh lg:flex-col"
+                aria-label={t.nav.primaryLabel}
+                className="flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto"
               >
                 {links.map(([to, Icon, arabic, english]) => {
                   if (!hotel && to !== "/access") return null;
@@ -111,29 +129,69 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <Link
                       key={to}
                       to={to}
-                      className={item + (pathname === to ? " bg-primary/10 text-primary" : "")}
+                      title={ar ? arabic : english}
+                      aria-current={pathname === to && to !== "/procurement" ? "page" : undefined}
+                      className={
+                        item +
+                        (pathname === to
+                          ? " bg-sidebar-accent text-sidebar-accent-foreground"
+                          : "") +
+                        (collapsed ? " lg:justify-center" : "")
+                      }
                     >
-                      <Icon size={17} />
-                      {ar ? arabic : english}
+                      <Icon size={18} className="shrink-0" aria-hidden="true" />
+                      <span className={collapsed ? "lg:sr-only" : ""}>{ar ? arabic : english}</span>
                     </Link>
                   );
                 })}
                 {hotel && (
-                  <Link to="/procurement" search={{ register: "requisitions" }} className={item}>
-                    <ClipboardList size={17} />
-                    {ar ? "طلبات الشراء" : "Requisitions"}
+                  <Link
+                    to="/procurement"
+                    search={{ register: "requisitions" }}
+                    className={item + (collapsed ? " lg:justify-center" : "")}
+                    title={ar ? "طلبات الشراء" : "Requisitions"}
+                  >
+                    <ClipboardList size={18} className="shrink-0" aria-hidden="true" />
+                    <span className={collapsed ? "lg:sr-only" : ""}>
+                      {ar ? "طلبات الشراء" : "Requisitions"}
+                    </span>
                   </Link>
                 )}
                 {(hotel?.can_master || hotel?.can_intake) && (
-                  <Link to="/access" hash="inventory" className={item}>
-                    <Warehouse size={17} />
-                    {ar ? "المخازن" : "Inventory"}
+                  <Link
+                    to="/access"
+                    hash="inventory"
+                    className={item + (collapsed ? " lg:justify-center" : "")}
+                    title={ar ? "المخازن" : "Inventory"}
+                  >
+                    <Warehouse size={18} className="shrink-0" aria-hidden="true" />
+                    <span className={collapsed ? "lg:sr-only" : ""}>
+                      {ar ? "المخازن" : "Inventory"}
+                    </span>
                   </Link>
                 )}
               </nav>
+              <div className="hidden border-t border-sidebar-border p-3 lg:block">
+                <button
+                  type="button"
+                  onClick={() => setCollapsed((v) => !v)}
+                  aria-expanded={!collapsed}
+                  className={item + " w-full" + (collapsed ? " justify-center" : "")}
+                  title={collapsed ? t.nav.expand : t.nav.collapse}
+                >
+                  <PanelLeft size={18} className="shrink-0 rtl:-scale-x-100" aria-hidden="true" />
+                  <span className={collapsed ? "sr-only" : ""}>
+                    {collapsed ? t.nav.expand : t.nav.collapse}
+                  </span>
+                </button>
+              </div>
             </aside>
           )}
-          <main id="main-content" className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full min-w-0 max-w-[1440px] px-3 py-5 outline-hidden sm:px-6 lg:py-8"
+          >
             {children}
           </main>
         </div>

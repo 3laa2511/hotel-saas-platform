@@ -82,13 +82,29 @@ try {
     "/people-access?preview=demo",
     "/my-work",
     "/ui-states?module=approvals",
+    "/platform-control",
+    "/property-portfolio",
+    "/reservations",
+    "/rooms",
+    "/guest-services",
+    "/access?preview=demo",
+    "/book?preview=demo",
   ]) {
     await entryPage.goto(origin + path, { waitUntil: "networkidle" });
     assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
-    if (!path.startsWith("/people-access"))
-      assert.equal(new URL(entryPage.url()).pathname, "/access");
+    const expected = path.startsWith("/people-access")
+      ? "/people-access"
+      : path.startsWith("/book")
+        ? "/book"
+        : "/access";
+    assert.equal(new URL(entryPage.url()).pathname, expected);
+    assert.equal(
+      await entryPage.getByText(/demo-pilot-property|City Hotel Restaurant Demo/i).count(),
+      0,
+    );
   }
+  await entryPage.goto(origin + "/access", { waitUntil: "networkidle" });
   for (const locale of ["ar", "en"]) {
     if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
     await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
@@ -118,6 +134,11 @@ try {
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
   await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  const collapse = page.getByRole("button", { name: "طيّ القائمة", exact: true });
+  await collapse.click();
+  await page.getByRole("button", { name: "توسيع القائمة", exact: true }).click();
+  assert.equal(await collapse.count(), 1, "authenticated sidebar expands again");
+  assert.equal(await page.getByRole("button", { name: /Role preview/i }).count(), 0);
   await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
   await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
   await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();

@@ -26,9 +26,14 @@ export default defineConfig({
         for (const file of Object.values(bundle)) {
           if (file.type !== "chunk") continue;
           for (const id of Object.keys(file.modules)) {
+            const source = id.split("?")[0]!.replaceAll("\\", "/");
+            const provider = /\/src\/providers\/([^/]+)\.[cm]?[jt]sx?$/.exec(source)?.[1];
+            // Only the live session and appearance providers belong in the operational build.
+            // This also blocks older mock providers whose filenames omit "preview".
             if (
-              id.includes("/src/fixtures/") ||
-              /\/src\/providers\/[^/]*preview-provider\./.test(id)
+              source.includes("/src/fixtures/") ||
+              (provider &&
+                !["preferences-provider", "workforce-session-provider"].includes(provider))
             )
               this.error("Test-only module in application bundle: " + id);
           }
