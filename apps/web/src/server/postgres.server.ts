@@ -113,7 +113,12 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     const [binding] =
       await tx`select public.hotel_bind_login(${user?.branch ?? null},${refresh}) as bound`;
     const [scope] = await tx`select hotel_private.portal_allowed(${audience}) as allowed`;
-    if (!binding?.["bound"] || !scope?.["allowed"]) throw forbidden();
+    if (!binding?.["bound"]) throw forbidden();
+    if (!scope?.["allowed"]) {
+      if (audience !== "staff") throw forbidden();
+      const [pending] = await tx`select hotel_private.portal_pending_staff_invite() as allowed`;
+      if (!pending?.["allowed"]) throw forbidden();
+    }
     await runtime(tx);
     const expiresIn = 1800;
     const meta = Buffer.from(
@@ -181,6 +186,7 @@ const guestCalls = new Set([
 ]);
 const shared = new Set(["hotel_current_session_exists", "hotel_branch_session"]);
 const staffCalls = new Set([
+  "hotel_accept_staff_invite",
   "hotel_workspace_directory",
   "hotel_workforce_scopes",
   "hotel_workforce_register",
@@ -220,10 +226,21 @@ export async function nativeRpc(token: string, path: string, body: Record<string
       const audience = session["audience"];
       await identify(tx, session["user_id"], session["id"]);
       const [current] = await tx`select hotel_private.portal_allowed(${audience}) as allowed`;
-      if (!current?.["allowed"]) throw deny();
+      const invitationOnly = !current?.["allowed"];
+      if (invitationOnly) {
+        if (audience !== "staff") throw deny();
+        const [pending] = await tx`select hotel_private.portal_pending_staff_invite() as allowed`;
+        if (!pending?.["allowed"]) throw deny();
+      }
       if (path === "/auth/v1/user") return { id: session["user_id"], is_anonymous: false };
       const name = /^\/rest\/v1\/rpc\/(hotel_[a-z0-9_]+)$/.exec(path)?.[1];
       if (!name) throw forbidden();
+      if (invitationOnly) {
+        // No operational directory or scoped data before the invitation is accepted.
+        if (name === "hotel_workspace_directory" || name === "hotel_workforce_scopes")
+          return { count: 0, items: [] };
+        if (!shared.has(name) && name !== "hotel_accept_staff_invite") throw forbidden();
+      }
       if (!shared.has(name)) {
         if (name.startsWith("hotel_platform_") && audience !== "platform") throw forbidden();
         const guestRequest =
