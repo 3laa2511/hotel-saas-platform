@@ -24,8 +24,16 @@ const labels: Record<string, string> = {
   rejected: "مرفوض",
   returned: "مرتجع",
 };
-export function OperationsInbox({ token, ar }: { token: string; ar: boolean }) {
-  const [expanded, show] = useState(false);
+export function OperationsInbox({
+  token,
+  ar,
+  defaultExpanded = false,
+}: {
+  token: string;
+  ar: boolean;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, show] = useState(defaultExpanded);
   const t = (a: string, b: string) => (ar ? a : b);
   return (
     <section className="rounded-2xl border bg-card p-4">
