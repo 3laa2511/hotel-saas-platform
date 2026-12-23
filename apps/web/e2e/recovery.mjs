@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 import { setTimeout as pause } from "node:timers/promises";
@@ -602,6 +602,77 @@ try {
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);
   console.log("PASS concurrent retry, durable counts, logout revocation");
+  // No mail credentials are configured in this isolated server. The public
+  // request must fail closed, and only the dedicated recovery token can reset.
+  const resetRequest = { action: "passwordResetRequest", email };
+  const nextPassword = secret();
+  const reset = { action: "passwordResetComplete", password: nextPassword };
+  assert.equal((await api("customer/offers", resetRequest)).status, 503);
+  const beforeReset = await (await login("platform")).json();
+  assert.equal((await api("customer/offers", reset, beforeReset.accessToken)).status, 401);
+  const digest = (v) => createHash("sha256").update(v).digest("hex");
+  const issue = async () => {
+    const code = "reset.v1." + randomBytes(32).toString("base64url");
+    const [issued] = await sql.begin(async (tx) => {
+      await tx.unsafe("set local role hotel_runtime");
+      return tx`select auth.issue_password_recovery(${email},${digest(code)},${digest("recovery:" + email)}) as recipient`;
+    });
+    return [code, issued.recipient];
+  };
+  for (const role of ["anon", "authenticated"]) {
+    await assert.rejects(sql.begin(async (tx) => {
+      await tx.unsafe("set local role " + role);
+      await tx`select auth.issue_password_recovery(${email},${digest("forbidden")},${digest("forbidden")})`;
+    }), { code: "42501" });
+  }
+  const [expired, address] = await issue();
+  assert.equal(address, email);
+  await sql`update auth.password_recovery set expires_at=now()-interval '1 second' where user_id=${owner.id}`;
+  assert.equal((await api("customer/offers", reset, expired)).status, 401);
+  const [replaced] = await issue();
+  const [current, recipient] = await issue();
+  assert.equal(recipient, email);
+  assert.equal((await api("customer/offers", reset, replaced)).status, 401);
+  assert.equal((await issue())[1], null, "recovery requests are rate limited");
+  assert.equal((await rpc({ action: "directory" }, current)).status, 401);
+  const [attempts, competingLogin] = await Promise.all([
+    Promise.all([api("customer/offers", reset, current), api("customer/offers", reset, current)]),
+    login("platform"),
+  ]);
+  if (competingLogin.ok) {
+    const old = await competingLogin.json();
+    assert.equal((await rpc({ action: "directory" }, old.accessToken)).status, 401);
+  } else assert.equal(competingLogin.status, 401);
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 401]);
+  assert.deepEqual(await attempts.find(r => r.ok).json(), { updated: true, revoked: true });
+  assert.equal((await api("auth/refresh", { refreshToken: beforeReset.refreshToken })).status, 401);
+  assert.equal((await rpc({ action: "directory" }, beforeReset.accessToken)).status, 401);
+  assert.equal((await login("platform")).status, 401);
+  assert.equal((await api("auth/login", { email, password: nextPassword, portal: "platform" })).status, 200);
+  assert.equal((await api("customer/offers", reset, current)).status, 401);
+  console.log("PASS recovery expiry, replacement, throttle, concurrent consumption, password change and session revocation");
+  // Advance the isolated throttle window; a real browser consumes a fresh link
+  // through the approved recovery form (no external messages are sent).
+  await sql`update auth.attempts set since=now()-interval '16 minutes' where identifier=${digest("recovery:" + email)}`;
+  const [browserCode, browserRecipient] = await issue();
+  assert.equal(browserRecipient, email);
+  const recoveryPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await recoveryPage.goto(origin + "/access#type=recovery&access_token=" + browserCode, { waitUntil: "networkidle" });
+  const recoveryForm = recoveryPage.locator("details form:has(input[name=confirm])");
+  await recoveryForm.locator("input[name=password]").fill(password);
+  await recoveryForm.locator("input[name=confirm]").fill(password);
+  await recoveryForm.getByRole("button", { name: /حفظ وتسجيل الدخول|Save password/ }).click();
+  await recoveryPage.getByText(/تم تغيير كلمة المرور. سجّل الدخول من جديد.|Password changed. Sign in again./).waitFor();
+  assert.equal(new URL(recoveryPage.url()).hash, "");
+  assert.equal((await login("platform")).status, 200);
+  await recoveryPage.close();
+  console.log("PASS browser password recovery and fragment removal");
+  const [previousAddressCode] = await issue();
+  await sql`update auth.users set email=${"changed-" + email} where id=${owner.id}`;
+  assert.equal((await api("customer/offers", reset, previousAddressCode)).status, 401);
+  console.log("PASS recovery token cannot change a password after account email changes");
+
+
 } catch (err) {
   console.error(
     (await browser?.contexts()[0]?.pages()[0]?.locator("body").innerText({ timeout: 1500 }))?.slice(

@@ -68,7 +68,7 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
   if ((credentials && !credentials.success) || (rotation && !rotation.success))
     throw new AccessError(400, "invalid_request");
   const user = credentials?.data;
-  let verified: string | undefined;
+  let verified: string | undefined, verifiedHash: string | undefined;
   if (user) {
     const address = user.email.toLowerCase();
     const account = await db().begin(async (tx) => {
@@ -86,6 +86,7 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     padding ??= hash(random(), 12);
     if (!(await compare(user.password, stored || (await padding))) || !stored) throw deny();
     verified = account?.["id"];
+    verifiedHash = stored;
   }
   return db().begin(async (tx) => {
     await runtime(tx);
@@ -103,6 +104,8 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     }
     if (!id) throw deny();
     if (user) {
+      const [current] = await tx`select auth.lock_login_account(${id},${verifiedHash!}) as valid`;
+      if (!current?.["valid"]) throw deny();
       await tx`insert into auth.sessions(id,user_id) values(${sid},${id})`;
       await tx`delete from auth.attempts where identifier=${digest(user.email.toLowerCase())}`;
     }
@@ -124,6 +127,35 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
    on conflict(sid) do update set access_digest=excluded.access_digest,refresh_digest=excluded.refresh_digest,access_until=excluded.access_until`;
     return { accessToken, refreshToken, userId: id, expiresIn, tokenType: "bearer", audience };
   });
+}
+export async function nativeIssueRecovery(email: string) {
+  const token = "reset.v1." + random();
+  const [row] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.issue_password_recovery(${email},${digest(token)},${digest("recovery:" + email)}) as recipient`;
+  });
+  return row?.["recipient"] ? { token, recipient: String(row["recipient"]) } : null;
+}
+export async function nativeCancelRecovery(token: string) {
+  await db().begin(async (tx) => {
+    await runtime(tx);
+    await tx`select auth.cancel_password_recovery(${digest(token)})`;
+  });
+}
+export async function nativeCompleteRecovery(token: string, password: string) {
+  if (!/^reset\.v1\.[A-Za-z0-9_-]{43}$/.test(token)) throw deny();
+  const [valid] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.password_recovery_exists(${digest(token)}) as valid`;
+  });
+  if (!valid?.["valid"]) throw deny();
+  const encrypted = await hash(password, 12);
+  const [row] = await db().begin(async (tx) => {
+    await runtime(tx);
+    return tx`select auth.consume_password_recovery(${digest(token)},${encrypted}) as updated`;
+  });
+  if (!row?.["updated"]) throw deny();
+  return { updated: true, revoked: true };
 }
 export async function nativeLogout(token: string) {
   await db().begin(async (tx) => {

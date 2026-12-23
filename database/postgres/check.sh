@@ -16,7 +16,7 @@ import {readFileSync,readdirSync} from "node:fs";
 const root="../../database/";
 const sql=postgres(process.env.ISOLATED_POSTGRES,{max:1});
 try {
- const files=["postgres/bootstrap.sql",...readdirSync(root+"foundation").filter(f=>/^\d+.*\.sql$/.test(f)).sort().map(f=>"foundation/"+f),"postgres/portal.sql"];
+ const files=["postgres/bootstrap.sql",...readdirSync(root+"foundation").filter(f=>/^\d+.*\.sql$/.test(f)).sort().map(f=>"foundation/"+f),"postgres/portal.sql","postgres/password-recovery.sql"];
  for(const f of files)await sql.unsafe(readFileSync(root+f,"utf8")).simple();
  console.log("Initialized isolated PostgreSQL with",files.length,"SQL files");
 }finally{await sql.end()}

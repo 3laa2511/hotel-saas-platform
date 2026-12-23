@@ -50,7 +50,7 @@ export function PasswordRecovery({
     }
   }
   return (
-    <details className="rounded-xl border p-3 space-y-2" open={!!token || undefined}>
+    <details className="rounded-xl border p-3 space-y-2" open={!!token || !!notice || undefined}>
       <summary className="cursor-pointer font-medium">
         {token
           ? t("تعيين كلمة مرور جديدة", "Set a new password")

@@ -1,5 +1,6 @@
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
-import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,nativeCompleteRecovery} from "./postgres.server";
+import {requestNativeRecovery} from "./password-recovery.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
@@ -363,6 +364,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     const rawInput=await boundedJson(request);
     const recovery=z.strictObject({action:z.literal("passwordResetRequest"),email:z.string().trim().email().max(254)}).safeParse(rawInput);
     if(recovery.success){
+      if(config.url==="postgresql:")return jsonResponse(await requestNativeRecovery(recovery.data.email,fetcher),202);
       const origin=new URL(request.url).origin;
       const redirect=process.env["HOTEL_AUTH_RECOVERY_REDIRECT_URL"]??origin+"/access";
       const target=new URL(redirect);
@@ -375,6 +377,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     const reset=z.strictObject({action:z.literal("passwordResetComplete"),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72)}).safeParse(rawInput);
     if(reset.success){
       const token=readBearer(request);
+      if(config.url==="postgresql:")return jsonResponse(await nativeCompleteRecovery(token,reset.data.password));
       if(!userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher)).success)throw new BoundaryError(401,"authentication_required");
       if(await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{})!==true)throw new BoundaryError(401,"authentication_required");
       const r=await fetcher(validConfig(config)+"/auth/v1/user",{method:"PUT",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({password:reset.data.password}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
