@@ -17,7 +17,13 @@ Set CHROMIUM_PATH to a local Chromium executable if a Playwright-managed browser
 
 - The runtime login must be NOINHERIT with membership in hotel_runtime only. Do not supply a schema owner, superuser, or service credential. Off loopback the client verifies TLS. A production connection pool and its budget still need validation.
 - Access tokens expire after 30 minutes. The rotating refresh session has an absolute eight-hour deadline. Every protected RPC checks account status, membership and portal access. Portal choice never grants a role.
-- The bootstrap provides only the identity tables and metadata needed by the foundation. Sign-up confirmation, password recovery, object storage and delivery of external notifications require independent implementations before cutover.
+- The bootstrap provides only the identity tables and metadata needed by the foundation. Sign-up confirmation, object storage and delivery of external notifications require independent implementations before cutover. Native password recovery requires the forward installation and mail delivery verification below.
 - Preserve existing user, company and property UUIDs. No account export or import is included. Rehearse restoration, bcrypt compatibility, blocked accounts, grant expiry, balances and occupancy in an authorized isolated copy before any cutover. Never import live session tokens.
 - Migration 128 classifies only explicit standalone creations with a single matching hotel. Historical multi-property companies remain intact. Unclear ownership requires reconciliation.
 - Financial controls using extended accounts remain gated pending balance reconciliation. A passing cash collection does not certify payroll or the general ledger.
+
+## Native password recovery (reviewed forward installation required)
+
+`password-recovery.sql` is a **new independent-profile forward SQL script**, not a Supabase migration. It must be installed by an authorized operator before deploying the matching server commit; the isolated check installs it automatically. Do not run it on a hosted Supabase database. It creates runtime-only operations for one-use hashed recovery tokens, 15-minute expiry, per-address throttling, password replacement and atomic session revocation. Login serializes its final credential check with password replacement.
+
+Public recovery email requests remain disabled unless server-only `HOTEL_AUTH_PASSWORD_RECOVERY_ENABLED=true`, `HOTEL_RESEND_API_KEY`, `HOTEL_EMAIL_FROM` and an explicitly trusted HTTPS `HOTEL_AUTH_RECOVERY_REDIRECT_URL` ending in `/access` are configured. No new email account is created. A generic 202 means the request was processed, not that an address exists or an email was delivered. Unconfirmed provider sends invalidate their token and log only a generic diagnostic; no automatic retry. Configure edge abuse limits and actual verified sender delivery in authorized staging before enabling. The isolated tests do not send real email.
