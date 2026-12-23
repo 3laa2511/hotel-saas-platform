@@ -471,7 +471,7 @@ declare
  if op='setMarketingConsent' then
   if not hotel_private.customer_manager_allowed(c,p)
    or coalesce(d->>'source','') not in ('guest_portal','signed_form','booking_flow')
-   or jsonb_typeof(d->'granted')<>'boolean' then raise insufficient_privilege;end if;
+   or jsonb_typeof(d->'granted') is distinct from 'boolean' then raise insufficient_privilege;end if;
   insert into hotel_private.customer_preferences(company_id,customer_id,marketing_consent,marketing_consent_at,marketing_consent_source,updated_by)
   values(c,cid,(d->>'granted')::boolean,case when (d->>'granted')::boolean then clock_timestamp() end,
    btrim(d->>'source'),actor)
@@ -504,10 +504,17 @@ declare
    values(c,p,source_id,target_id,req,btrim(d->>'reason'),actor);
   update hotel_private.reservations set customer_profile_id=target_id
    where company_id=c and customer_profile_id=source_id;
+  update hotel_private.customer_contacts source_contact
+   set revoked_at=clock_timestamp(),is_primary=false
+   where source_contact.company_id=c and source_contact.customer_id=source_id and source_contact.revoked_at is null
+    and exists(select 1 from hotel_private.customer_contacts target_contact
+      where target_contact.company_id=c and target_contact.customer_id=target_id
+       and target_contact.contact_type=source_contact.contact_type
+       and target_contact.normalized_value=source_contact.normalized_value and target_contact.revoked_at is null);
   update hotel_private.customer_contacts set is_primary=false
    where company_id=c and customer_id=source_id and revoked_at is null;
   update hotel_private.customer_contacts set customer_id=target_id
-   where company_id=c and customer_id=source_id;
+   where company_id=c and customer_id=source_id and revoked_at is null;
   update hotel_private.customer_notes set customer_id=target_id
    where company_id=c and customer_id=source_id;
   insert into hotel_private.customer_preferences(company_id,customer_id,marketing_consent,marketing_consent_at,marketing_consent_source,updated_by)
