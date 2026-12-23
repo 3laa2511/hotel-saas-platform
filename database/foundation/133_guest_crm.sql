@@ -21,6 +21,7 @@ $$;
 create table hotel_private.customer_profiles(
  id uuid primary key default gen_random_uuid(),
  company_id uuid not null references public.hotel_companies(id) on delete restrict,
+ origin_property_id uuid not null,
  customer_no bigint generated always as identity,
  customer_code text generated always as ('CUS-'||lpad(customer_no::text,8,'0')) stored,
  full_name text not null check(length(btrim(full_name)) between 1 and 160),
@@ -43,6 +44,7 @@ create table hotel_private.customer_profiles(
  unique(company_id,id),
  unique(company_id,customer_no),
  unique(company_id,customer_code),
+ foreign key(company_id,origin_property_id) references public.hotel_properties(company_id,id) on delete restrict,
  foreign key(company_id,merged_into) references hotel_private.customer_profiles(company_id,id) on delete restrict,
  check((account_status='merged')=(merged_into is not null)),
  check((account_status='merged')=(merged_at is not null)),
@@ -54,6 +56,8 @@ create index customer_profiles_company_name_idx
  where account_status<>'merged';
 create index customer_profiles_company_created_idx
  on hotel_private.customer_profiles(company_id,created_at desc,id);
+
+create index customer_profiles_origin_idx on hotel_private.customer_profiles(company_id,origin_property_id,normalized_name) where account_status<>'merged';
 
 create table hotel_private.customer_contacts(
  id uuid primary key default gen_random_uuid(),
@@ -205,11 +209,22 @@ $$;
 revoke all on function hotel_private.customer_directory_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_manager_allowed(c uuid,p uuid)
-returns boolean language sql stable security definer set search_path='' as $$
+returns boolean language sql stable security definer set search_path='' as $
  select hotel_private.customer_directory_allowed(c,p)
     and hotel_private.can_manage_stays(c,p)
-$$;
+$;
 revoke all on function hotel_private.customer_manager_allowed(uuid,uuid) from public,anon,authenticated,service_role;
+
+-- Company-wide PII and duplicate merges are reserved for explicitly company-scoped administrators.
+create function hotel_private.customer_company_manager_allowed(c uuid,p uuid)
+returns boolean language sql stable security definer set search_path='' as $
+ select hotel_private.branch_session(c,p,null)
+   and exists(select 1 from public.hotel_memberships m where m.company_id=c and m.user_id=auth.uid() and m.active)
+   and exists(select 1 from public.hotel_company_grants g join public.hotel_companies co on co.id=g.company_id
+    where g.company_id=c and g.user_id=auth.uid() and g.role in ('companyOwner','headOfficeAdmin')
+     and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()) and co.active)
+$;
+revoke all on function hotel_private.customer_company_manager_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_potential_matches(c uuid,n text,e text,ph text,lim integer default 10)
 returns jsonb language sql stable security definer set search_path='' as $$
@@ -229,6 +244,8 @@ returns jsonb language sql stable security definer set search_path='' as $$
     +case when ph<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null) then 0 else 4 end) as match_rank
   from hotel_private.customer_profiles p
   where p.company_id=c and p.account_status<>'merged'
+   and (hotel_private.customer_company_manager_allowed(c,coalesce((select id from public.hotel_properties where company_id=c and id is not null order by id limit 1),null))
+     or p.origin_property_id in (select id from public.hotel_properties where company_id=c and id in (select property_id from hotel_private.reservations where company_id=c and customer_profile_id=p.id union select origin_property_id from hotel_private.customer_profiles where company_id=c and id=p.id)))
    and ((n<>'' and p.normalized_name=hotel_private.customer_normalize_name(n))
     or (e<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='email' and k.normalized_value=hotel_private.customer_normalize_contact('email',e) and k.revoked_at is null))
     or (ph<>'' and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=p.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null)))
@@ -243,6 +260,7 @@ declare
  actor uuid:=auth.uid();
  op text:=d->>'action';
  cid uuid:=nullif(d->>'customerId','')::uuid;
+ hidden_matches boolean:=false;
  rid uuid:=nullif(d->>'reservationId','')::uuid;
  req uuid:=nullif(d->>'requestId','')::uuid;
  source_id uuid:=nullif(d->>'sourceCustomerId','')::uuid;
@@ -284,10 +302,6 @@ declare
       or exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.revoked_at is null and k.normalized_value like '%'||hotel_private.customer_normalize_contact(k.contact_type,btrim(d->>'term'))||'%'))
    order by q.updated_at desc,q.id limit greatest(1,least(coalesce((d->>'limit')::integer,25),50))
   ) x;
-  insert into hotel_private.customer_activity(company_id,customer_id,property_id,actor_id,event_type,details)
-  select c,q.id,p,actor,'directory_search',jsonb_build_object('resultCount',jsonb_array_length(coalesce(matches,'[]'::jsonb)))
-   from hotel_private.customer_profiles q
-   where q.company_id=c and false;
   return jsonb_build_object('items',coalesce(matches,'[]'::jsonb));
  end if;
 
@@ -304,12 +318,18 @@ declare
    if prior_hash<>request_hash then raise exception 'idempotency_conflict' using errcode='22023';end if;
    return jsonb_build_object('created',true,'replayed',true,'customerId',prior_customer);
   end if;
+  select exists(select 1 from hotel_private.customer_profiles q where q.company_id=c and q.account_status<>'merged'
+    and (q.normalized_name=hotel_private.customer_normalize_name(nm)
+      or (em is not null and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.contact_type='email' and k.normalized_value=hotel_private.customer_normalize_contact('email',em) and k.revoked_at is null))
+      or (ph is not null and exists(select 1 from hotel_private.customer_contacts k where k.company_id=c and k.customer_id=q.id and k.contact_type='phone' and k.normalized_value=hotel_private.customer_normalize_contact('phone',ph) and k.revoked_at is null)))
+     and not (hotel_private.customer_company_manager_allowed(c,p) or q.origin_property_id=p or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=p and b.customer_profile_id=q.id))) into hidden_matches;
+  if hidden_matches then return jsonb_build_object('created',false,'requiresManagerReview',true,'matches','[]'::jsonb);end if;
   matches:=hotel_private.customer_potential_matches(c,nm,coalesce(em,''),coalesce(ph,''),10);
   if jsonb_array_length(matches)>0 and coalesce((d->>'forceNew')::boolean,false) is not true then
    return jsonb_build_object('created',false,'replayed',false,'matches',matches);
   end if;
-  insert into hotel_private.customer_profiles(company_id,full_name,full_name_en,nationality,country_code,city,preferred_language,created_by,updated_by)
-  values(c,nm,nullif(btrim(d->>'fullNameEn'),''),nullif(d->>'nationality',''),nullif(d->>'countryCode',''),nullif(btrim(d->>'city'),''),lang,actor,actor)
+  insert into hotel_private.customer_profiles(company_id,origin_property_id,full_name,full_name_en,nationality,country_code,city,preferred_language,created_by,updated_by)
+  values(c,p,nm,nullif(btrim(d->>'fullNameEn'),''),nullif(d->>'nationality',''),nullif(d->>'countryCode',''),nullif(btrim(d->>'city'),''),lang,actor,actor)
   returning id into result_id;
   if em is not null then
    insert into hotel_private.customer_contacts(company_id,customer_id,contact_type,contact_value,is_primary,created_by)
@@ -330,7 +350,8 @@ declare
 
  if op in ('read','update','addNote','setMarketingConsent') then
   select * into profile_row from hotel_private.customer_profiles
-   where company_id=c and id=cid and account_status<>'merged' for update;
+   where company_id=c and id=cid and account_status<>'merged'
+    and (hotel_private.customer_company_manager_allowed(c,p) or origin_property_id=p or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=p and b.customer_profile_id=id)) for update;
   if not found then raise exception 'customer_not_found' using errcode='22023';end if;
  end if;
 
@@ -417,7 +438,8 @@ declare
   if cid is null or rid is null then raise invalid_parameter_value;end if;
   perform 1 from hotel_private.reservations b
    where b.company_id=c and b.property_id=p and b.id=rid and b.status<>'expired' for update;
-  if not found or not exists(select 1 from hotel_private.customer_profiles q where q.company_id=c and q.id=cid and q.account_status='active') then
+  if not found or not exists(select 1 from hotel_private.customer_profiles q where q.company_id=c and q.id=cid and q.account_status='active'
+    and (hotel_private.customer_company_manager_allowed(c,p) or q.origin_property_id=p or exists(select 1 from hotel_private.reservations b where b.company_id=c and b.property_id=p and b.customer_profile_id=q.id))) then
    raise exception 'reservation_or_customer_unavailable' using errcode='22023';end if;
   update hotel_private.reservations set customer_profile_id=cid
    where company_id=c and property_id=p and id=rid and (customer_profile_id is null or customer_profile_id=cid);
@@ -439,7 +461,9 @@ declare
  end if;
 
  if op='setMarketingConsent' then
-  if d ? 'source' is false or length(btrim(coalesce(d->>'source',''))) not between 1 and 120 then raise invalid_parameter_value;end if;
+  if not hotel_private.customer_manager_allowed(c,p)
+   or coalesce(d->>'source','') not in ('guest_portal','signed_form','booking_flow')
+   or jsonb_typeof(d->'granted')<>'boolean' then raise insufficient_privilege;end if;
   insert into hotel_private.customer_preferences(company_id,customer_id,marketing_consent,marketing_consent_at,marketing_consent_source,updated_by)
   values(c,cid,(d->>'granted')::boolean,case when (d->>'granted')::boolean then clock_timestamp() end,
    btrim(d->>'source'),actor)
@@ -457,6 +481,7 @@ declare
   if not hotel_private.customer_manager_allowed(c,p) or source_id is null or target_id is null
     or source_id=target_id or req is null or length(btrim(coalesce(d->>'reason',''))) not between 8 and 500 then
    raise insufficient_privilege;end if;
+  if not hotel_private.customer_company_manager_allowed(c,p) then raise insufficient_privilege;end if;
   perform pg_advisory_xact_lock(hashtextextended('customer-merge:'||c::text||':'||least(source_id,target_id)::text||':'||greatest(source_id,target_id)::text,0));
   select * into strict profile_row from hotel_private.customer_profiles
    where company_id=c and id=source_id and account_status<>'merged' for update;
@@ -471,10 +496,21 @@ declare
    values(c,p,source_id,target_id,req,btrim(d->>'reason'),actor);
   update hotel_private.reservations set customer_profile_id=target_id
    where company_id=c and customer_profile_id=source_id;
+  update hotel_private.customer_contacts set is_primary=false
+   where company_id=c and customer_id=source_id and revoked_at is null;
   update hotel_private.customer_contacts set customer_id=target_id
    where company_id=c and customer_id=source_id;
   update hotel_private.customer_notes set customer_id=target_id
    where company_id=c and customer_id=source_id;
+  insert into hotel_private.customer_preferences(company_id,customer_id,marketing_consent,marketing_consent_at,marketing_consent_source,updated_by)
+   select company_id,target_id,marketing_consent,marketing_consent_at,marketing_consent_source,actor
+    from hotel_private.customer_preferences where company_id=c and customer_id=source_id
+   on conflict(company_id,customer_id) do update set
+    marketing_consent=hotel_private.customer_preferences.marketing_consent and excluded.marketing_consent,
+    marketing_consent_at=case when hotel_private.customer_preferences.marketing_consent and excluded.marketing_consent then least(hotel_private.customer_preferences.marketing_consent_at,excluded.marketing_consent_at) else null end,
+    marketing_consent_source=case when hotel_private.customer_preferences.marketing_consent and excluded.marketing_consent then hotel_private.customer_preferences.marketing_consent_source else null end,
+    updated_by=actor,updated_at=clock_timestamp();
+  delete from hotel_private.customer_preferences where company_id=c and customer_id=source_id;
   update hotel_private.customer_consent_events set customer_id=target_id
    where company_id=c and customer_id=source_id;
   update hotel_private.customer_profile_requests set customer_id=target_id
