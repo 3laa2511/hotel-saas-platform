@@ -401,8 +401,8 @@ export function WorkPortal() {
           }}/>}
           {active && (
             <>
-              <OperationalFinance key={"finance:"+active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"}/>
               {(active.can_manage || active.can_self) && <RoomDesk key={active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"} expire={()=>{clear();setError(s.expired)}}/>}
+              <OperationalFinance key={"finance:"+active.company_id+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={locale==="ar"}/>
               {(active.can_manage || active.can_self) && <LiveOperations
                 key={active.company_id + ":" + active.property_id}
                 token={token} scope={{companyId:active.company_id, propertyId:active.property_id}}

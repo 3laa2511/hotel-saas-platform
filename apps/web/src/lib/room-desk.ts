@@ -22,6 +22,23 @@ export const stayPolicy = z.object({
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
   z.strictObject({
+    op: z.literal("roomsBatch"),
+    requestId: id,
+    typeId: id,
+    buildingId: id,
+    floor: code,
+    capacity,
+    codes: z
+      .array(code)
+      .min(1)
+      .max(100)
+      .refine((a) => new Set(a.map((x) => x.toUpperCase())).size === a.length),
+    beds: capacity,
+    kind: z.enum(["room", "suite", "apartment", "chalet"]),
+    wing: str.trim().max(64),
+    amenities: str.trim().max(500),
+  }),
+  z.strictObject({
     op: z.enum(["approveCancel", "rejectCancel"]),
     id,
     reason: str.trim().min(1).max(500),
@@ -145,6 +162,10 @@ export const deskCatalog = z.object({
       id: id.optional(),
       typeId: id.optional(),
       buildingId: id.nullable().optional(),
+      beds: capacity.optional(),
+      kind: str.optional(),
+      amenities: str.optional(),
+      wing: str.optional(),
       nights: z.array(date).default([]),
       revision: money.optional(),
       paused: z.boolean().optional(),
@@ -201,6 +222,7 @@ export const dateQuote = z.object({
   quote: z.object({ totalMinor: money, currency: str, nights: capacity, taxMinor: money }),
 });
 export const deskReceipt = z.object({
+  created: z.number().int().min(1).max(100).optional(),
   id,
   status: z.enum(["confirmed", "cancelled", "pendingApproval"]).optional(),
 });

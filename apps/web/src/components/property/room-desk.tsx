@@ -1,3 +1,4 @@
+import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
 import { useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
@@ -28,6 +29,17 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
+  const [filter, setFilter] = useState("");
+  const [codes, setCodes] = useState("");
+  const [condition, setCondition] = useState("");
+  const visible = (data?.rooms ?? []).filter(
+    (x) =>
+      (!condition || x.state === condition) &&
+      [x.code, x.type, x.floor, x.building, x.wing, x.amenities]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState<{ query: Query; offers: DeskOffer[] }>();
@@ -65,11 +77,25 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
             ? t("تم إرسال طلب الإلغاء إلى مدير الفندق", "Cancellation sent for manager approval")
             : t("تم الحفظ", "Saved")) +
           (cmd.op === "book" || cmd.op === "acceptWeb" ? " · " + receipt.id : "");
+        if (cmd.op === "roomsBatch") {
+          if (
+            receipt.id !== cmd["requestId"] ||
+            receipt.created !== (cmd["codes"] as string[]).length
+          )
+            throw Error("receipt");
+          saved = t("تمت إضافة الوحدات • ", "Units created • ") + receipt.created;
+          setCodes("");
+          setFilter("");
+          setCondition("");
+          setTab("rooms");
+        }
         setRetry(undefined);
         resetSearch();
         form?.reset();
       }
-      setData(deskCatalog.parse(await call({ op: "catalog" })));
+      const next = deskCatalog.parse(await call({ op: "catalog" }));
+      setData(next);
+      if (!data) setTab(next.manage && !next.rooms.length ? "setup" : "rooms");
       setMessage(saved);
     } catch (e) {
       if (e instanceof WorkspaceError && e.code === "expired") {
@@ -88,7 +114,10 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
         setMessage(saved + t(" · أعد تحميل السجل", " · Reload the register"));
         return;
       }
-      if (cmd.op === "book" && (!(e instanceof WorkspaceError) || e.code === "failed")) {
+      if (
+        (cmd.op === "book" || cmd.op === "roomsBatch") &&
+        (!(e instanceof WorkspaceError) || e.code === "failed")
+      ) {
         setRetry(cmd);
         setMessage(
           t(
@@ -115,6 +144,29 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
     const v = Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
     const op = f.dataset["op"]!;
     const val = (k: string) => v[k]?.trim() ?? "";
+    if (op === "roomsBatch") {
+      const list = roomCodes(codes);
+      if (!list || list.some((code) => data?.rooms.some((r) => r.code.toUpperCase() === code))) {
+        setMessage(
+          t(
+            "أدخل من ١ إلى ١٠٠ رقم مختلف غير موجود بالفندق.",
+            "Enter 1–100 unique, unused room codes.",
+          ),
+        );
+        return;
+      }
+      return void run(
+        {
+          op,
+          ...v,
+          codes: list,
+          beds: Number(val("beds")),
+          capacity: Number(val("capacity")),
+          requestId: crypto.randomUUID(),
+        },
+        f,
+      );
+    }
     if (op === "search")
       return void run({ op, ...v, adults: Number(v["adults"]), children: Number(v["children"]) });
     if (op === "book" && pick && search) {
@@ -212,7 +264,9 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
             void run({ op: "catalog" });
           }}
         >
-          {data ? t("تحديث", "Refresh") : t("فتح سجل الفندق", "Open hotel register")}
+          {data
+            ? t("تحديث", "Refresh")
+            : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
         </Button>
       </div>
       {message && (
@@ -227,6 +281,52 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
       )}
       {data && (
         <fieldset disabled={busy || !!retry} className="min-w-0 space-y-4">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {(
+              [
+                ["setup", t("المباني والأدوار", "Buildings & floors"), data.buildings.length],
+                ["setup", t("أنواع الغرف", "Room types"), data.types.length],
+                ["rooms", t("الوحدات", "Units"), data.rooms.length],
+                ["rates", t("خطط الأسعار المعتمدة", "Approved rate plans"), data.plans.length],
+              ] as const
+            ).map(([key, title, count]) => (
+              <button
+                type="button"
+                key={title}
+                disabled={(key === "setup" && !data.manage) || (key === "rates" && !data.pricing)}
+                onClick={() => {
+                  setTab(key);
+                  resetSearch();
+                }}
+                className="rounded-xl border bg-muted/40 p-4 text-start enabled:hover:border-primary"
+              >
+                <span className="block text-xs text-muted-foreground">{title}</span>
+                <strong className="mt-2 block text-2xl tabular-nums">{count}</strong>
+              </button>
+            ))}
+          </div>
+          {data.manage && (
+            <p className="rounded-lg border-s-4 border-primary bg-muted/40 p-3">
+              {!data.buildings.length
+                ? t("ابدأ بإضافة مبنى وأدواره.", "Start by adding a building and its floors.")
+                : !data.types.length
+                  ? t("أضف نوع غرفة وحدد أقصى سعة.", "Add a room type and set maximum occupancy.")
+                  : !data.rooms.length
+                    ? t(
+                        "حدد المبنى والدور ثم أضف غرفة أو مجموعة غرف.",
+                        "Choose a building and floor to add one or more rooms.",
+                      )
+                    : !data.plans.length
+                      ? t(
+                          "افتح الأسعار لتقديم سعر. يلزم اعتماده من مسؤول آخر قبل الحجز.",
+                          "Submit a rate under Rates. Another authorized reviewer must approve it before booking.",
+                        )
+                      : t(
+                          "راجع تقويم الإشغال ثم استخدم حجز جديد للتحقق من الإتاحة والسعر للتواريخ المطلوبة.",
+                          "Check the calendar, then use New booking to confirm availability and price for your dates.",
+                        )}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {Object.entries({
               book: t("حجز جديد", "New booking"),
@@ -235,7 +335,7 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               payments: t("تسجيل التحصيل", "Record payment"),
               list: t("الحجوزات", "Reservations"),
               desk: t("الاستقبال", "Reception"),
-              rooms: t("الغرف والجاهزية", "Rooms & readiness"),
+              rooms: t("الغرف والإتاحة", "Rooms & availability"),
               ...(data.pricing ? { rates: t("الأسعار", "Rates") } : {}),
               ...(data.manage ? { setup: t("إعداد الفندق", "Hotel setup") } : {}),
             }).map(([k, label]) => (
@@ -256,6 +356,88 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           </div>
           {tab === "setup" && data.manage && (
             <>
+              <form className={grid} data-op="building" onSubmit={submit}>
+                {name}
+                <label>
+                  {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
+                  <Input name="floors" required placeholder="G, 1, 2" />
+                </label>
+                <Button>{t("إضافة مبنى", "Add building")}</Button>
+              </form>
+              <form className={grid} data-op="type" onSubmit={submit}>
+                {name}
+                {code}
+                {capacity}
+                <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
+              </form>
+              <form className={grid} data-op="roomsBatch" onSubmit={submit}>
+                <label>
+                  {t("المبنى", "Building")}
+                  <select
+                    required
+                    name="buildingId"
+                    className={select}
+                    value={building}
+                    onChange={(e) => setBuilding(e.target.value)}
+                  >
+                    <option value="">—</option>
+                    {data.buildings.map((x) => (
+                      <option value={x.id} key={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("الدور", "Floor")}
+                  <select key={building} name="floor" className={select} required>
+                    <option value="">—</option>
+                    {data.buildings
+                      .find((x) => x.id === building)
+                      ?.floors.map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                  </select>
+                </label>
+                {typeField}
+                <label>
+                  {t("أرقام الغرف مفصولة بفواصل", "Room numbers, comma separated")}
+                  <Input
+                    dir="ltr"
+                    required
+                    value={codes}
+                    onChange={(e) => setCodes(e.target.value)}
+                    placeholder="101, 102, 103"
+                  />
+                </label>
+                {capacity}
+                <label>
+                  {t("عدد الأسرّة لكل وحدة", "Beds per unit")}
+                  <Input type="number" min={1} max={30} name="beds" required />
+                </label>
+                <label>
+                  {t("فئة الوحدة", "Unit category")}
+                  <select name="kind" className={select}>
+                    <option value="room">{t("غرفة", "Room")}</option>
+                    <option value="suite">{t("جناح", "Suite")}</option>
+                    <option value="apartment">{t("شقة", "Apartment")}</option>
+                    <option value="chalet">{t("شاليه", "Chalet")}</option>
+                  </select>
+                </label>
+                <label>
+                  {t("الجناح بالمبنى", "Building wing")}
+                  <Input name="wing" maxLength={64} />
+                </label>
+                <label>
+                  {t("المرافق", "Amenities")}
+                  <Input name="amenities" maxLength={500} />
+                </label>
+                <Button
+                  disabled={!roomCodes(codes) || !data.buildings.length || !data.types.length}
+                >
+                  {t("إضافة الوحدات", "Add units")} ({roomCodes(codes)?.length ?? 0})
+                </Button>
+              </form>
               {data.policy && (
                 <form
                   className={grid}
@@ -326,55 +508,6 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                   <Button>{t("حفظ السياسة", "Save policy")}</Button>
                 </form>
               )}
-
-              <form className={grid} data-op="building" onSubmit={submit}>
-                {name}
-                <label>
-                  {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
-                  <Input name="floors" required placeholder="G, 1, 2" />
-                </label>
-                <Button>{t("إضافة مبنى", "Add building")}</Button>
-              </form>
-              <form className={grid} data-op="type" onSubmit={submit}>
-                {name}
-                {code}
-                {capacity}
-                <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
-              </form>
-              <form className={grid} data-op="room" onSubmit={submit}>
-                <label>
-                  {t("المبنى", "Building")}
-                  <select
-                    required
-                    name="buildingId"
-                    className={select}
-                    value={building}
-                    onChange={(e) => setBuilding(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {data.buildings.map((x) => (
-                      <option value={x.id} key={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t("الدور", "Floor")}
-                  <select key={building} name="floor" className={select} required>
-                    <option value="">—</option>
-                    {data.buildings
-                      .find((x) => x.id === building)
-                      ?.floors.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                  </select>
-                </label>
-                {typeField}
-                {code}
-                {capacity}
-                <Button>{t("إضافة غرفة", "Add room")}</Button>
-              </form>
             </>
           )}
           {tab === "rates" && data.pricing && (
@@ -488,7 +621,34 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           )}
           {tab === "rooms" && (
             <>
-              <details className="rounded-xl border p-3">
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  className="max-w-sm"
+                  type="search"
+                  aria-label={t("بحث الغرف", "Search rooms")}
+                  placeholder={t(
+                    "رقم الغرفة أو النوع أو الدور أو المرفق",
+                    "Room number, type, floor or amenity",
+                  )}
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+                <select
+                  className="rounded-lg border bg-background px-3"
+                  aria-label={t("حالة الغرفة", "Room status")}
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                >
+                  <option value="">{t("كل الحالات", "All states")}</option>
+                  {[...new Set(data.rooms.map((r) => r.state))].map((k) => (
+                    <option key={k} value={k}>
+                      {ar ? (states[k] ?? k) : k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {!visible.length && <p>{t("لا توجد غرف مطابقة.", "No matching rooms.")}</p>}
+              <details open className="rounded-xl border p-3">
                 <summary className="font-semibold">
                   {t("تقويم إشغال الغرف · ١٤ يومًا", "Room allocation calendar · 14 days")}
                 </summary>
@@ -515,7 +675,7 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rooms.map((x) => (
+                      {visible.map((x) => (
                         <tr key={x.id ?? x.code}>
                           <th className="p-2">{x.code}</th>
                           {Array.from({ length: 14 }, (_, i) => {
@@ -544,7 +704,7 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                 </div>
               </details>
 
-              {data.rooms.map((x) => (
+              {visible.map((x) => (
                 <div key={x.code} className={row}>
                   <strong>
                     {x.code} · {x.type}
@@ -555,6 +715,11 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                   <span>
                     {t("السعة", "Capacity")} {x.capacity}
                   </span>
+                  {x.beds && (
+                    <span>
+                      {t("الأسرّة", "Beds")} {x.beds} · {x.wing} {x.amenities}
+                    </span>
+                  )}
                   <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
                   {data.manage && x.id && (
                     <>
