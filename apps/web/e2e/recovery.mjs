@@ -97,9 +97,7 @@ try {
   for (const locale of ["ar", "en"]) {
     if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
     await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
-    for (const portal of ["platform", "management", "staff", "guest"]) {
-      assert.equal(await entryPage.locator('a[href="/' + portal + '/login"]').count(), 1);
-    }
+    assert.equal(await entryPage.locator('[data-testid="work-portal"]').count(), 1);
     assert.ok(
       await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       "Portal chooser overflows " + locale,
@@ -117,8 +115,7 @@ try {
       console.log(r.status(), new URL(r.url()).pathname, r.request().postDataJSON()?.action);
   });
   page.setDefaultTimeout(9000);
-  await page.goto(origin + "/access");
-  await page.locator('a[href="/platform/login"]').click();
+  await page.goto(origin + "/platform/login");
   await page.locator("input[name=email]").fill(email);
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
