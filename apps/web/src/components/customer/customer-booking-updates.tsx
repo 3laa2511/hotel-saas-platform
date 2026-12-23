@@ -1,3 +1,4 @@
+import {pasteInvitation} from "./claim-paste";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, Bell } from "lucide-react";
 import { z } from "zod";
@@ -121,9 +122,9 @@ export function CustomerBookingUpdates({scope,token,ar,onExpired}:{scope:Scope;t
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"تحديثات حجوزاتي":"My booking updates"}</h3><span aria-live="polite" className="text-xs text-primary">{unread} {ar?"غير مقروء":"unread"}</span></div>
   {message!=="idle"&&<p role="status" className="text-sm text-muted-foreground">{message==="saved"?(ar?"تم حفظ تفضيلات الإشعارات.":"Notification preferences saved."):message==="withdrawn"?(ar?"تم سحب طلب التعديل دون تغيير الحجز.":"Request withdrawn; booking unchanged."):message==="sent"?(ar?"تم إرسال الطلب للمراجعة. الحجز لم يتغير بعد.":"Request sent for review. Your booking has not changed yet."):message==="linked"?(ar?"تم ربط الحجز بحسابك.":"Booking linked."):message==="conflict"?(ar?"الطلب غير متاح أو السعر أو حالة الحجز تغيرت. حدّث البيانات وأعد التسعير.":"Unavailable, or the booking or quote changed. Refresh and requote."):(ar?"تعذّر تحميل البيانات أو تنفيذ الطلب.":"Unable to load or complete the request.")}</p>}
   <details><summary className="cursor-pointer text-sm font-medium">{ar?"ربط حجز بحسابي":"Link a reservation"}</summary>
-   <form onSubmit={claim} className="mt-3 grid gap-2">
-    <label className="grid gap-1 text-sm">{ar?"معرّف الحجز":"Reservation ID"}<input name="reservationId" required maxLength={36} className={field}/></label>
-    <label className="grid gap-1 text-sm">{ar?"رمز الربط من الفندق":"Claim code from hotel"}<input name="secret" type="password" autoComplete="off" required minLength={64} maxLength={64} className={field}/></label>
+   <form onSubmit={claim} className="mt-3 grid gap-2"><p>{ar?"يمكنك لصق الرقم والرمز معًا في معرّف الحجز.":"Paste both credentials into Reservation ID."}</p>
+    <label className="grid gap-1 text-sm">{ar?"معرّف الحجز":"Reservation ID"}<input name="reservationId" onPaste={pasteInvitation} required maxLength={36} className={field}/></label>
+    <label className="grid gap-1 text-sm">{ar?"رمز الربط من الفندق":"Claim code from hotel"}<input name="secret" onPaste={pasteInvitation} type="password" autoComplete="off" required minLength={64} maxLength={64} className={field}/></label>
     <button type="submit" disabled={busy} className={button}>{ar?"ربط الحجز":"Link booking"}</button>
    </form>
   </details>

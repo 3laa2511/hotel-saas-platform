@@ -136,6 +136,8 @@ try {
     await form(op).locator("button").last().click();
     assert.equal((await wait).status(), 200);
   };
+  await page.getByRole("progressbar").waitFor();
+  assert.equal(await page.getByRole("progressbar").getAttribute("value"), "0");
   await fill("building", { name: "Main", floors: "1،2" });
   await submit("building");
   await fill("type", { name: "Suite", code: "ST", capacity: "3" });
@@ -158,6 +160,15 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).click();
+  await page.getByRole("searchbox").waitFor();
+  assert.equal(await page.getByRole("progressbar").getAttribute("value"), "3");
+  await page.getByRole("button", { name: "التالي · أسعار معتمدة" }).click();
+  await form("rate").waitFor();
+  await page.getByRole("button", { name: "إدارة مديري الفندق" }).click();
+  await page.getByRole("button", { name: "سجل الشركات والفنادق وتفويض الإدارة" }).waitFor();
+  await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
+  await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
+  console.log("PASS guided setup, progress, reviewer navigation and mobile return");
   await page.getByRole("searchbox").fill("101");
   await page.getByText("101 · Suite", { exact: true }).waitFor();
   assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
@@ -304,6 +315,25 @@ try {
   assert.equal((await offers()).length, 3);
   console.log("PASS independent price approval, quote and competing reservations");
   const reservationId = (await results.find((r) => r.ok).json()).id;
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page
+    .getByRole("heading", { name: "الغرف والحجوزات والاستقبال", exact: true })
+    .locator("..")
+    .getByRole("button", { name: "تحديث", exact: true })
+    .click();
+  await page.getByRole("progressbar").locator("..").getByText("4 / 5", { exact: true }).waitFor();
+  await button("الحجوزات").click();
+  await page.getByRole("searchbox").fill("Isolated booking");
+  await button("استقبال النزيل").click();
+  await page.getByText(reservationId, { exact: true }).waitFor();
+  await button("تحميل قائمة الاستقبال").click();
+  await button("مراجعة تسجيل الوصول").waitFor();
+  await button("تحصيل هذا الحجز").click();
+  await button("تحميل الحجوزات والأرصدة").click();
+  await page.getByText(reservationId, { exact: true }).nth(1).waitFor();
+  await button("رجوع للحجوزات").click();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "Isolated booking");
+  console.log("PASS reservation search, scoped front desk and payments, preserved search");
   const reception = (body) => api("reservation/front-office", { ...scopeIds, ...body }, token);
   const finance = (body) =>
     api("reservation/settlements", { ...scopeIds, reservationId, ...body }, token);
@@ -394,6 +424,7 @@ try {
   assert.equal(queue[0].id, ticketId);
   assert.ok(queue[0].response);
   assert.equal((await ok(rpc(inbox, m), "manager inbox"))[0].status, "inProgress");
+  await page.getByRole("button", { name: "مركز المتابعة", exact: true }).click();
   await page.getByRole("button", { name: "مركز متابعة الفنادق" }).click();
   await page.getByText("Isolated service request", { exact: true }).first().waitFor();
   console.log("PASS maintenance dispatch, response clock, manager and mobile operations inbox");
@@ -518,6 +549,7 @@ try {
     }),
     "bank close",
   );
+  await page.getByRole("button", { name: "تشغيل الفندق", exact: true }).click();
   await page.getByRole("button", { name: "الحجوزات الجماعية", exact: true }).click();
   await page.getByRole("button", { name: "تحميل سجل المجموعات" }).click();
   await page.getByText("Isolated group", { exact: true }).first().waitFor();
@@ -542,11 +574,15 @@ try {
         "/" +
         role +
         "/login" +
-        (role === "guest" ? "?" + new URLSearchParams(scopeIds) : ""),
+        (role === "guest" ? "?" + new URLSearchParams(scopeIds) + "#signup" : ""),
       { waitUntil: "networkidle" },
     );
     if (role === "management")
       await portal.locator('select:has(option[value="staff"])').selectOption("staff");
+    if (role === "guest") {
+      await portal.locator("#signup input[name=reservationId]").waitFor();
+      await portal.locator("#signup summary").click();
+    }
     if (role !== "guest") await portal.locator("input[name=branch]").fill("isolated-01");
     const entry = portal.locator("form:has(input[name=email]):visible").first();
     await entry.locator("[name=email]").fill(address);

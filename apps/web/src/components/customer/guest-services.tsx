@@ -48,7 +48,18 @@ const folio = z.object({
     })
     .nullable(),
   services: z.array(z.object({ currency: str, charged: num, collected: num, due: num })),
-  extras: z.array(z.object({id:str,title:str,quantity:num,amountMinor:num,currency:str,credited:z.boolean()})).default([]),
+  extras: z
+    .array(
+      z.object({
+        id: str,
+        title: str,
+        quantity: num,
+        amountMinor: num,
+        currency: str,
+        credited: z.boolean(),
+      }),
+    )
+    .default([]),
   outstandingItems: num,
   pendingOrders: num,
   consumptionSources: num,
@@ -81,12 +92,14 @@ const line = "flex flex-wrap items-center gap-2";
 const styles = "rounded-md border bg-background px-2 py-2";
 export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
-  const { t: { supplyChain: stockWords } } = usePreferences();
+  const {
+    t: { supplyChain: stockWords },
+  } = usePreferences();
   const [data, setData] = useState<z.infer<typeof view>>(),
     [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [claim, setClaim] = useState(""),
+    [claim, setClaim] = useState<{ id: string; code: string } | null>(null),
     [filter, setFilter] = useState(""),
     [section, setSection] = useState("all"),
     [draft, setDraft] = useState<{ op: string; values: object; stay: string | undefined }>();
@@ -137,11 +150,12 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
     running.current = true;
     setBusy(true);
     setNotice("");
-    setClaim("");
+    setClaim(null);
     try {
       const response = await call({ op, stay: stay?.id, ...values });
       setDraft(undefined);
-      if (op === "claim") setClaim(z.object({ code: str }).parse(response).code);
+      if (op === "claim" && stay)
+        setClaim({ id: stay.id, code: z.object({ code: str }).parse(response).code });
       form?.reset();
       setNotice(t("تم الحفظ", "Saved"));
     } catch {
@@ -368,7 +382,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                     variant={s.id === stay.id ? "default" : "outline"}
                     onClick={() => {
                       select(s.id);
-                      setClaim("");
+                      setClaim(null);
                       setNotice("");
                       setSection("all");
                     }}
@@ -397,7 +411,9 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                     {stay.folio.room && (
                       <div className="grid gap-2 sm:grid-cols-3">
                         <div>
-                          <p className="text-sm">{t("الغرفة والخدمات الإضافية", "Room and extras total")}</p>
+                          <p className="text-sm">
+                            {t("الغرفة والخدمات الإضافية", "Room and extras total")}
+                          </p>
                           <strong>
                             {money(stay.folio.room.totalMinor, stay.folio.room.currency)}
                           </strong>
@@ -418,11 +434,34 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                         </div>
                       </div>
                     )}
-                    {stay.folio.room && <div className="grid gap-1 border-t pt-2 text-sm">
-                      <p>{t("إجمالي صافي المدفوع شامل الكوفي","Total net paid including café")}: <strong>{money(stay.folio.room.recordedNetMinor+stay.folio.services.filter(v=>v.currency===stay.folio?.room?.currency).reduce((sum,v)=>sum+v.collected,0),stay.folio.room.currency)}</strong></p>
-                      <p>{t("رصيد قابل للاسترداد بعد المراجعة","Credit available for review")}: {stay.folio.room.creditMinor===null?t("مراجعة مالية","Review required"):money(stay.folio.room.creditMinor,stay.folio.room.currency)}</p>
-                      {stay.folio.extras.map(e=><p key={e.id}>{e.title} × {e.quantity} — {money(e.amountMinor,e.currency)} {e.credited?t("(ملغاة)","(credited)"):""}</p>)}
-                    </div>}
+                    {stay.folio.room && (
+                      <div className="grid gap-1 border-t pt-2 text-sm">
+                        <p>
+                          {t("إجمالي صافي المدفوع شامل الكوفي", "Total net paid including café")}:{" "}
+                          <strong>
+                            {money(
+                              stay.folio.room.recordedNetMinor +
+                                stay.folio.services
+                                  .filter((v) => v.currency === stay.folio?.room?.currency)
+                                  .reduce((sum, v) => sum + v.collected, 0),
+                              stay.folio.room.currency,
+                            )}
+                          </strong>
+                        </p>
+                        <p>
+                          {t("رصيد قابل للاسترداد بعد المراجعة", "Credit available for review")}:{" "}
+                          {stay.folio.room.creditMinor === null
+                            ? t("مراجعة مالية", "Review required")
+                            : money(stay.folio.room.creditMinor, stay.folio.room.currency)}
+                        </p>
+                        {stay.folio.extras.map((e) => (
+                          <p key={e.id}>
+                            {e.title} × {e.quantity} — {money(e.amountMinor, e.currency)}{" "}
+                            {e.credited ? t("(ملغاة)", "(credited)") : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                     {stay.folio.services.map((v) => (
                       <div key={v.currency} className="border-t pt-2 grid gap-2 sm:grid-cols-3">
                         <div>
@@ -497,14 +536,15 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                       <Input type="email" name="email" required placeholder="Email" />
                       <Button>{t("إصدار رمز خاص", "Issue private code")}</Button>
                     </form>
-                    {claim && (
-                      <p className="break-all">
-                        {t(
-                          "سلّم رقم الحجز والرمز للنزيل فقط",
-                          "Share reservation ID and code only with the guest",
-                        )}{" "}
-                        · {claim}
-                      </p>
+                    {claim?.id === stay.id && (
+                      <GuestInvitation
+                        key={claim.code}
+                        ar={ar}
+                        scope={scope}
+                        id={stay.id}
+                        code={claim.code}
+                        hide={() => setClaim(null)}
+                      />
                     )}
                   </details>
                 )}
@@ -643,16 +683,26 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                                   {t("الحد", "Limit")} {m.cap} · {t("تم التسليم", "Issued")} {held}{" "}
                                   · {t("المتبقي", "Left")} {Math.max(0, m.cap - used)}
                                 </p>
-                                {kind === "cafe" && <p className="text-sm font-medium">{(m.stockAvailable??0)>0?stockWords.available+": "+m.stockAvailable:stockWords.unavailable}</p>}
-                                {kind === "cafe" && <p className="text-xs text-muted-foreground">{stockWords.cancelNote}</p>}
+                                {kind === "cafe" && (
+                                  <p className="text-sm font-medium">
+                                    {(m.stockAvailable ?? 0) > 0
+                                      ? stockWords.available + ": " + m.stockAvailable
+                                      : stockWords.unavailable}
+                                  </p>
+                                )}
+                                {kind === "cafe" && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {stockWords.cancelNote}
+                                  </p>
+                                )}
                                 <label>
                                   {t("الكمية", "Quantity")}
                                   <Input
                                     type="number"
                                     name="qty"
                                     min={1}
-                                    max={kind==="cafe"?Math.max(1,m.stockAvailable??0):999}
-                                    disabled={kind==="cafe"&&(m.stockAvailable??0)===0}
+                                    max={kind === "cafe" ? Math.max(1, m.stockAvailable ?? 0) : 999}
+                                    disabled={kind === "cafe" && (m.stockAvailable ?? 0) === 0}
                                     defaultValue={1}
                                     required
                                   />
@@ -663,7 +713,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                                     <option value="terminal">{labels["terminal"]}</option>
                                   </select>
                                 )}
-                                <Button disabled={kind==="cafe"&&(m.stockAvailable??0)===0}>
+                                <Button disabled={kind === "cafe" && (m.stockAvailable ?? 0) === 0}>
                                   {staff ? t("تسجيل عهدة", "Issue item") : t("طلب", "Order")}
                                 </Button>
                               </form>
@@ -909,5 +959,68 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
         </>
       )}
     </fieldset>
+  );
+}
+
+function GuestInvitation({
+  ar,
+  scope,
+  id,
+  code,
+  hide,
+}: {
+  ar: boolean;
+  scope: Props["scope"];
+  id: string;
+  code: string;
+  hide: () => void;
+}) {
+  const [feedback, setFeedback] = useState("");
+  const url =
+    window.location.origin +
+    "/guest/login?" +
+    new URLSearchParams({ companyId: scope.companyId, propertyId: scope.propertyId }).toString() +
+    "#signup";
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback(ar ? "تم النسخ" : "Copied");
+    } catch {
+      setFeedback(
+        ar ? "تعذر النسخ. حدد النص وانسخه يدويًا." : "Select the text to copy it manually.",
+      );
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
+      <p>
+        {ar
+          ? "أرسل رابط الفندق للنزيل، وسلّمه بيانات الربط على انفراد. الرمز صالح لمدة ٢٤ ساعة."
+          : "Share the hotel link. Deliver the credentials privately. The code expires in 24 hours."}
+      </p>
+      <input
+        className="w-full rounded-lg border bg-background p-2"
+        aria-label={ar ? "رابط التسجيل" : "Signup link"}
+        dir="ltr"
+        value={url}
+        readOnly
+        onFocus={(e) => e.target.select()}
+      />
+      <Button type="button" variant="outline" onClick={() => void copy(url)}>
+        {ar ? "نسخ رابط التسجيل" : "Copy signup link"}
+      </Button>
+      <p dir="ltr" className="break-all select-all font-mono">
+        {id} {code}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => void copy(id + " " + code)}>
+          {ar ? "نسخ رقم الحجز والرمز" : "Copy ID and code"}
+        </Button>
+        <Button type="button" variant="outline" onClick={hide}>
+          {ar ? "إخفاء الرمز" : "Hide code"}
+        </Button>
+      </div>
+      <p role="status">{feedback}</p>
+    </div>
   );
 }

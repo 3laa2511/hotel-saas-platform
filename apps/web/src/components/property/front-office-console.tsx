@@ -42,10 +42,12 @@ function amount(n: number, currency: string, ar: boolean) {
 }
 const button = "rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
 export function FrontOfficeConsole({
+  focusId,
   scope,
   token,
   ar,
 }: {
+  focusId?: string | undefined;
   scope: Scope;
   token: string;
   ar: boolean;
@@ -146,7 +148,11 @@ export function FrontOfficeConsole({
     checkedOut: ar ? "غادر" : "Checked out",
     noShowReview: ar ? "عدم حضور للمراجعة" : "No-show review",
   };
-  const items = data?.items.filter((x) => filter === "all" || x.status === filter) ?? [];
+  const items =
+    data?.items.filter(
+      (x) =>
+        (!focusId || x.reservation_id === focusId) && (filter === "all" || x.status === filter),
+    ) ?? [];
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h3 className="font-semibold">

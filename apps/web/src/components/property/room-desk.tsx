@@ -1,3 +1,4 @@
+import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
 import { useState, type FormEvent } from "react";
@@ -24,11 +25,31 @@ type Props = {
   scope: { companyId: string; propertyId: string };
   ar: boolean;
   expire: () => void;
+  navigate: (page: "operations" | "team" | "directory") => void;
+  owner: boolean;
 };
-export function RoomDesk({ token, scope, ar, expire }: Props) {
+export function RoomDesk({ token, scope, ar, expire, navigate, owner }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
+  const [focus, setFocus] = useState<DeskCatalog["reservations"][number]>();
+  const [guestSearch, setGuestSearch] = useState("");
+  const matches =
+    data?.reservations.filter((x) =>
+      [x.guest, x.code, x.id].some((value) =>
+        value.toLowerCase().includes(guestSearch.trim().toLowerCase()),
+      ),
+    ) ?? [];
+  const [stage, setStage] = useState(0);
+  function guide(step: number) {
+    setFocus(undefined);
+    if (step === 4) return navigate("operations");
+    if (step === 3 && !data?.pricing) return navigate("team");
+    resetSearch();
+    setMessage("");
+    setStage(Math.max(0, step));
+    setTab(step < 0 ? "book" : step === 3 ? "rates" : "setup");
+  }
   const [filter, setFilter] = useState("");
   const [codes, setCodes] = useState("");
   const [condition, setCondition] = useState("");
@@ -96,6 +117,19 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
       const next = deskCatalog.parse(await call({ op: "catalog" }));
       setData(next);
       if (!data) setTab(next.manage && !next.rooms.length ? "setup" : "rooms");
+      if (!data || cmd.op === "type" || cmd.op === "building")
+        setStage(!next.buildings.length ? 0 : !next.types.length ? 1 : 2);
+      if (cmd.op === "building")
+        setBuilding(next.buildings.find((b) => b.name === cmd["name"])?.id ?? "");
+      if (cmd.op === "rate")
+        saved = t(
+          "تم تقديم السعر. يلزم اعتماده بحساب مسؤول آخر.",
+          "Submitted. A separate reviewer must approve the rate.",
+        );
+      if (cmd.op === "book") {
+        setGuestSearch("");
+        setTab("list");
+      }
       setMessage(saved);
     } catch (e) {
       if (e instanceof WorkspaceError && e.code === "expired") {
@@ -269,6 +303,16 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
             : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
         </Button>
       </div>
+      {!data && !message && (
+        <p role="status" className="text-muted-foreground">
+          {busy
+            ? t("جارٍ تحميل بيانات الفندق…", "Loading hotel data…")
+            : t(
+                "افتح مساحة الغرف لاستكمال الإعداد أو مراجعة الإتاحة والحجوزات.",
+                "Open the room desk to continue setup or manage availability and bookings.",
+              )}
+        </p>
+      )}
       {message && (
         <p role="status" className="break-words rounded-lg bg-muted p-3">
           {message}
@@ -281,63 +325,18 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
       )}
       {data && (
         <fieldset disabled={busy || !!retry} className="min-w-0 space-y-4">
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-            {(
-              [
-                ["setup", t("المباني والأدوار", "Buildings & floors"), data.buildings.length],
-                ["setup", t("أنواع الغرف", "Room types"), data.types.length],
-                ["rooms", t("الوحدات", "Units"), data.rooms.length],
-                ["rates", t("خطط الأسعار المعتمدة", "Approved rate plans"), data.plans.length],
-              ] as const
-            ).map(([key, title, count]) => (
-              <button
-                type="button"
-                key={title}
-                disabled={(key === "setup" && !data.manage) || (key === "rates" && !data.pricing)}
-                onClick={() => {
-                  setTab(key);
-                  resetSearch();
-                }}
-                className="rounded-xl border bg-muted/40 p-4 text-start enabled:hover:border-primary"
-              >
-                <span className="block text-xs text-muted-foreground">{title}</span>
-                <strong className="mt-2 block text-2xl tabular-nums">{count}</strong>
-              </button>
-            ))}
-          </div>
-          {data.manage && (
-            <p className="rounded-lg border-s-4 border-primary bg-muted/40 p-3">
-              {!data.buildings.length
-                ? t("ابدأ بإضافة مبنى وأدواره.", "Start by adding a building and its floors.")
-                : !data.types.length
-                  ? t("أضف نوع غرفة وحدد أقصى سعة.", "Add a room type and set maximum occupancy.")
-                  : !data.rooms.length
-                    ? t(
-                        "حدد المبنى والدور ثم أضف غرفة أو مجموعة غرف.",
-                        "Choose a building and floor to add one or more rooms.",
-                      )
-                    : !data.plans.length
-                      ? t(
-                          "افتح الأسعار لتقديم سعر. يلزم اعتماده من مسؤول آخر قبل الحجز.",
-                          "Submit a rate under Rates. Another authorized reviewer must approve it before booking.",
-                        )
-                      : t(
-                          "راجع تقويم الإشغال ثم استخدم حجز جديد للتحقق من الإتاحة والسعر للتواريخ المطلوبة.",
-                          "Check the calendar, then use New booking to confirm availability and price for your dates.",
-                        )}
-            </p>
-          )}
+          {data.manage && <HotelGuide data={data} ar={ar} go={guide} />}
           <div className="flex flex-wrap gap-2">
             {Object.entries({
+              ...(data.manage ? { setup: t("إعداد الفندق", "Hotel setup") } : {}),
+              rooms: t("الغرف والإتاحة", "Rooms & availability"),
+              ...(data.pricing ? { rates: t("الأسعار", "Rates") } : {}),
               book: t("حجز جديد", "New booking"),
               online: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
               service: t("خدمة النزلاء والعهد", "Guest services"),
               payments: t("تسجيل التحصيل", "Record payment"),
               list: t("الحجوزات", "Reservations"),
               desk: t("الاستقبال", "Reception"),
-              rooms: t("الغرف والإتاحة", "Rooms & availability"),
-              ...(data.pricing ? { rates: t("الأسعار", "Rates") } : {}),
-              ...(data.manage ? { setup: t("إعداد الفندق", "Hotel setup") } : {}),
             }).map(([k, label]) => (
               <Button
                 type="button"
@@ -345,6 +344,7 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                 variant={tab === k ? "default" : "outline"}
                 aria-pressed={tab === k}
                 onClick={() => {
+                  setFocus(undefined);
                   setTab(k);
                   resetSearch();
                   setMessage("");
@@ -354,91 +354,193 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               </Button>
             ))}
           </div>
+          {focus && (tab === "payments" || tab === "desk") && (
+            <aside className="rounded-xl border bg-muted/40 p-4 space-y-2">
+              <h3 className="font-semibold">
+                {focus.guest} · {focus.code}
+              </h3>
+              <p dir="ltr" className="text-xs break-all">
+                {focus.id}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setTab(tab === "desk" ? "payments" : "desk")}
+                >
+                  {tab === "desk"
+                    ? t("تحصيل هذا الحجز", "Reservation payment")
+                    : t("استقبال هذا النزيل", "Guest reception")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setFocus(undefined);
+                    setTab("list");
+                  }}
+                >
+                  {t("رجوع للحجوزات", "Back to reservations")}
+                </Button>
+              </div>
+            </aside>
+          )}
           {tab === "setup" && data.manage && (
             <>
-              <form className={grid} data-op="building" onSubmit={submit}>
-                {name}
-                <label>
-                  {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
-                  <Input name="floors" required placeholder="G, 1, 2" />
-                </label>
-                <Button>{t("إضافة مبنى", "Add building")}</Button>
-              </form>
-              <form className={grid} data-op="type" onSubmit={submit}>
-                {name}
-                {code}
-                {capacity}
-                <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
-              </form>
-              <form className={grid} data-op="roomsBatch" onSubmit={submit}>
-                <label>
-                  {t("المبنى", "Building")}
-                  <select
-                    required
-                    name="buildingId"
-                    className={select}
-                    value={building}
-                    onChange={(e) => setBuilding(e.target.value)}
+              <nav
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                aria-label={t("خطوات إعداد الفندق", "Hotel setup steps")}
+              >
+                {[
+                  t("المبنى والأدوار", "Building & floors"),
+                  t("نوع الغرفة", "Room type"),
+                  t("الغرف والأسرّة", "Rooms & beds"),
+                  ...(data.policy ? [t("سياسة الإقامة", "Stay policy")] : []),
+                ].map((label, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-pressed={stage === i}
+                    className={
+                      "rounded-lg border-b-2 p-3 text-start " +
+                      (stage === i
+                        ? "border-primary bg-primary/10 font-semibold"
+                        : "hover:bg-muted")
+                    }
+                    onClick={() => {
+                      setStage(i);
+                      setMessage("");
+                    }}
                   >
-                    <option value="">—</option>
-                    {data.buildings.map((x) => (
-                      <option value={x.id} key={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t("الدور", "Floor")}
-                  <select key={building} name="floor" className={select} required>
-                    <option value="">—</option>
+                    {i + 1} · {label}
+                  </button>
+                ))}
+              </nav>
+              {stage === 0 && (
+                <>
+                  <p className="text-muted-foreground">
                     {data.buildings
-                      .find((x) => x.id === building)
-                      ?.floors.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                  </select>
-                </label>
-                {typeField}
-                <label>
-                  {t("أرقام الغرف مفصولة بفواصل", "Room numbers, comma separated")}
-                  <Input
-                    dir="ltr"
-                    required
-                    value={codes}
-                    onChange={(e) => setCodes(e.target.value)}
-                    placeholder="101, 102, 103"
-                  />
-                </label>
-                {capacity}
-                <label>
-                  {t("عدد الأسرّة لكل وحدة", "Beds per unit")}
-                  <Input type="number" min={1} max={30} name="beds" required />
-                </label>
-                <label>
-                  {t("فئة الوحدة", "Unit category")}
-                  <select name="kind" className={select}>
-                    <option value="room">{t("غرفة", "Room")}</option>
-                    <option value="suite">{t("جناح", "Suite")}</option>
-                    <option value="apartment">{t("شقة", "Apartment")}</option>
-                    <option value="chalet">{t("شاليه", "Chalet")}</option>
-                  </select>
-                </label>
-                <label>
-                  {t("الجناح بالمبنى", "Building wing")}
-                  <Input name="wing" maxLength={64} />
-                </label>
-                <label>
-                  {t("المرافق", "Amenities")}
-                  <Input name="amenities" maxLength={500} />
-                </label>
-                <Button
-                  disabled={!roomCodes(codes) || !data.buildings.length || !data.types.length}
-                >
-                  {t("إضافة الوحدات", "Add units")} ({roomCodes(codes)?.length ?? 0})
+                      .map((b) => b.name + " (" + b.floors.join(", ") + ")")
+                      .join(" · ")}
+                  </p>
+                  <form className={grid} data-op="building" onSubmit={submit}>
+                    {name}
+                    <label>
+                      {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
+                      <Input name="floors" required placeholder="G, 1, 2" />
+                    </label>
+                    <Button>{t("إضافة مبنى", "Add building")}</Button>
+                  </form>
+                </>
+              )}
+              {stage === 1 && (
+                <>
+                  <p className="text-muted-foreground">
+                    {data.types.map((r) => r.name + " (" + r.code + ")").join(" · ")}
+                  </p>
+                  <form className={grid} data-op="type" onSubmit={submit}>
+                    {name}
+                    {code}
+                    {capacity}
+                    <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
+                  </form>
+                </>
+              )}
+              {stage === 2 && (!data.buildings.length || !data.types.length) ? (
+                <Button type="button" onClick={() => setStage(!data.buildings.length ? 0 : 1)}>
+                  {t("استكمل المبنى ونوع الغرفة أولًا", "Complete building and room type first")}
                 </Button>
-              </form>
-              {data.policy && (
+              ) : (
+                stage === 2 && (
+                  <form className={grid} data-op="roomsBatch" onSubmit={submit}>
+                    <label>
+                      {t("المبنى", "Building")}
+                      <select
+                        required
+                        name="buildingId"
+                        className={select}
+                        value={building}
+                        onChange={(e) => setBuilding(e.target.value)}
+                      >
+                        <option value="">—</option>
+                        {data.buildings.map((x) => (
+                          <option value={x.id} key={x.id}>
+                            {x.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t("الدور", "Floor")}
+                      <select key={building} name="floor" className={select} required>
+                        <option value="">—</option>
+                        {data.buildings
+                          .find((x) => x.id === building)
+                          ?.floors.map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                      </select>
+                    </label>
+                    {typeField}
+                    <label>
+                      {t("أرقام الغرف مفصولة بفواصل", "Room numbers, comma separated")}
+                      <Input
+                        dir="ltr"
+                        required
+                        value={codes}
+                        onChange={(e) => setCodes(e.target.value)}
+                        placeholder="101, 102, 103"
+                      />
+                    </label>
+                    {codes.trim() && (
+                      <div className="sm:col-span-full rounded-lg bg-muted p-3" role="status">
+                        {!roomCodes(codes) ? (
+                          t("أدخل من ١ إلى ١٠٠ رقم مختلف.", "Enter 1–100 distinct numbers.")
+                        ) : roomCodes(codes)?.some((code) =>
+                            data.rooms.some((r) => r.code.toUpperCase() === code),
+                          ) ? (
+                          t(
+                            "يوجد رقم مسجّل بالفعل. راجع الأرقام.",
+                            "A room number is already registered. Check the list.",
+                          )
+                        ) : (
+                          <bdi dir="ltr" className="break-words">
+                            {roomCodes(codes)?.join(" · ")}
+                          </bdi>
+                        )}
+                      </div>
+                    )}
+                    {capacity}
+                    <label>
+                      {t("عدد الأسرّة لكل وحدة", "Beds per unit")}
+                      <Input type="number" min={1} max={30} name="beds" required />
+                    </label>
+                    <label>
+                      {t("فئة الوحدة", "Unit category")}
+                      <select name="kind" className={select}>
+                        <option value="room">{t("غرفة", "Room")}</option>
+                        <option value="suite">{t("جناح", "Suite")}</option>
+                        <option value="apartment">{t("شقة", "Apartment")}</option>
+                        <option value="chalet">{t("شاليه", "Chalet")}</option>
+                      </select>
+                    </label>
+                    <label>
+                      {t("الجناح بالمبنى", "Building wing")}
+                      <Input name="wing" maxLength={64} />
+                    </label>
+                    <label>
+                      {t("المرافق", "Amenities")}
+                      <Input name="amenities" maxLength={500} />
+                    </label>
+                    <Button
+                      disabled={!roomCodes(codes) || !data.buildings.length || !data.types.length}
+                    >
+                      {t("إضافة الوحدات", "Add units")} ({roomCodes(codes)?.length ?? 0})
+                    </Button>
+                  </form>
+                )
+              )}
+              {stage === 3 && data.policy && (
                 <form
                   className={grid}
                   key={JSON.stringify(data.policy)}
@@ -512,6 +614,25 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           )}
           {tab === "rates" && data.pricing && (
             <>
+              <div className="space-y-2 rounded-xl border bg-muted/40 p-4">
+                <p>
+                  {t(
+                    "يقدّم مسؤول السعر، ويعتمده مدير فندق أو مدير إيرادات آخر. بعد الاعتماد اضغط تحديث.",
+                    "A second hotel or revenue manager must approve each rate. Refresh after approval.",
+                  )}
+                </p>
+                {data.manage && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => navigate(owner ? "directory" : "team")}
+                  >
+                    {owner
+                      ? t("إدارة مديري الفندق", "Manage hotel managers")
+                      : t("دعوة مسؤول", "Invite a reviewer")}
+                  </Button>
+                )}
+              </div>
               <form className={grid} data-op="rate" onSubmit={submit}>
                 {typeField}
                 {name}
@@ -566,7 +687,14 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
           )}
           {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff />}
           {tab === "payments" && (
-            <StaffSettlementConsole receiptsOnly scope={scope} token={token} ar={ar} />
+            <StaffSettlementConsole
+              key={focus?.id ?? "all"}
+              focusId={focus?.id}
+              receiptsOnly
+              scope={scope}
+              token={token}
+              ar={ar}
+            />
           )}
           {tab === "online" && (
             <>
@@ -851,7 +979,15 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               ))}
             </>
           )}
-          {tab === "desk" && <FrontOfficeConsole token={token} scope={scope} ar={ar} />}
+          {tab === "desk" && (
+            <FrontOfficeConsole
+              key={focus?.id ?? "all"}
+              focusId={focus?.id}
+              token={token}
+              scope={scope}
+              ar={ar}
+            />
+          )}
           {tab === "list" && (
             <>
               {data.cancellations.length > 0 && (
@@ -910,7 +1046,20 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
               <p>
                 {t("أقرب ١٠٠ حجز فردي قبل الوصول", "Next 100 individual bookings before check-in")}
               </p>
-              {data.reservations.map((x) => (
+              <label className="grid gap-2">
+                {t("بحث بالاسم أو الغرفة أو معرّف الحجز", "Find by guest, room or reservation ID")}
+                <Input
+                  type="search"
+                  value={guestSearch}
+                  onChange={(e) => setGuestSearch(e.target.value)}
+                />
+              </label>
+              {!matches.length && (
+                <p>
+                  {t("لا توجد حجوزات مطابقة في القائمة.", "No matching bookings in this list.")}
+                </p>
+              )}
+              {matches.map((x) => (
                 <div key={x.id} className={row}>
                   <b>
                     {x.code} · {x.guest}
@@ -918,6 +1067,30 @@ export function RoomDesk({ token, scope, ar, expire }: Props) {
                   <bdi>
                     {x.arrival} — {x.departure}
                   </bdi>
+                  {x.status === "confirmed" && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setFocus(x);
+                          setTab("desk");
+                        }}
+                      >
+                        {t("استقبال النزيل", "Open reception")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setFocus(x);
+                          setTab("payments");
+                        }}
+                      >
+                        {t("عرض الرصيد والتحصيل", "Balance and payment")}
+                      </Button>
+                    </>
+                  )}
                   {x.roomId && x.typeId && (
                     <ReservationEditor
                       key={x.allocation}

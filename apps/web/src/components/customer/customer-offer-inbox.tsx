@@ -1,3 +1,4 @@
+import {pasteInvitation} from "./claim-paste";
 import {PasswordRecovery} from "./password-recovery";
 import { stayPolicy } from "@/lib/room-desk";
 import { GuestServices } from "./guest-services";
@@ -145,11 +146,11 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
     </form>
     <PasswordRecovery ar={ar}/>
-    <details className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{ar?"أول مرة؟ إنشاء حساب نزيل برمز الحجز":"First time? Create a guest account with your booking code"}</summary>
+    <details id="signup" open={typeof window!=="undefined"&&window.location.hash==="#signup"} className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{ar?"أول مرة؟ إنشاء حساب نزيل برمز الحجز":"First time? Create a guest account with your booking code"}</summary>
       <form onSubmit={signup} className="mt-3 grid gap-3">
-        <p className="text-sm">{ar?"اطلب رقم الحجز ورمز الربط الخاص من موظف الاستقبال. استخدم البريد المسجل لديك في الفندق.":"Ask reception for your reservation ID and private claim code. Use the email registered with the hotel."}</p>
-        <label>{ar?"رقم الحجز":"Reservation ID"}<input className="w-full rounded-md border bg-background p-2" name="reservationId" required minLength={36} maxLength={36}/></label>
-        <label>{ar?"رمز الربط":"Claim code"}<input className="w-full rounded-md border bg-background p-2" name="secret" type="password" autoComplete="off" required minLength={64} maxLength={64}/></label>
+        <p className="text-sm">{ar?"اطلب بيانات الربط من الاستقبال. الصق الرقم والرمز معًا في خانة رقم الحجز أو أدخلهما يدويًا. استخدم البريد المسجل لديك في الفندق.":"Paste both credentials from reception into Reservation ID or enter them separately. Use the email registered with the hotel."}</p>
+        <label>{ar?"رقم الحجز":"Reservation ID"}<input className="w-full rounded-md border bg-background p-2" name="reservationId" onPaste={pasteInvitation} required minLength={36} maxLength={36}/></label>
+        <label>{ar?"رمز الربط":"Claim code"}<input className="w-full rounded-md border bg-background p-2" name="secret" onPaste={pasteInvitation} type="password" autoComplete="off" required minLength={64} maxLength={64}/></label>
         <label>{ar?"البريد الإلكتروني":"Email"}<input className="w-full rounded-md border bg-background p-2" name="email" type="email" autoComplete="email" required maxLength={254}/></label>
         <label>{ar?"كلمة مرور جديدة (١٢ حرفًا على الأقل)":"New password (at least 12 characters)"}<input className="w-full rounded-md border bg-background p-2" type="password" name="password" autoComplete="new-password" minLength={12} maxLength={72} required/></label>
         <button className={buttonClass} disabled={busy} type="submit">{ar?"إنشاء حساب":"Create account"}</button>

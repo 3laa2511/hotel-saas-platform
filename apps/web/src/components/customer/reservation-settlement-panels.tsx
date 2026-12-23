@@ -49,7 +49,7 @@ export function CustomerSettlementSummary({scope,token,ar,reservationId}:{scope:
  }
  return <div className="space-y-2"><button className={button} disabled={busy} onClick={()=>void load()}>{summary?(ar?"تحديث الرصيد":"Refresh balance"):(ar?"عرض المدفوعات والرصيد":"View payments and balance")}</button>{error&&<p role="status" className="text-xs">{ar?"تعذر تحميل الرصيد.":"Unable to load balance."}</p>}{summary&&<Amounts summary={summary} ar={ar}/>}<StatementView scope={scope} token={token} reservationId={reservationId} ar={ar}/></div>;
 }
-export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{receiptsOnly?:boolean;scope:Scope;token:string;ar:boolean}){
+export function StaffSettlementConsole({scope,token,ar,focusId,receiptsOnly=false}:{focusId?:string|undefined;receiptsOnly?:boolean;scope:Scope;token:string;ar:boolean}){
  const [items,setItems]=useState<Row[]|null>(null);
  const [selected,setSelected]=useState<Row|null>(null);
  const [draft,setDraft]=useState<Draft|null>(null);
@@ -57,7 +57,7 @@ export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{rece
  const [message,setMessage]=useState<"idle"|"failed"|"denied"|"saved"|"invalid">("idle");
  async function load(){
   setItems(null);setSelected(null);
-  const result=z.object({items:z.array(row).max(100)}).parse(await call(scope,token,{action:"worklist"}));setItems(result.items);
+  const result=z.object({items:z.array(row).max(100)}).parse(await call(scope,token,{action:"worklist"}));setItems(result.items.filter(item=>!focusId||item.reservation_id===focusId));
  }
  async function refresh(){if(busy||draft)return;setBusy(true);setMessage("idle");try{await load();}catch(e){setMessage(e instanceof Error&&e.message==="forbidden"?"denied":"failed");}finally{setBusy(false);}}
  function prepare(event:FormEvent<HTMLFormElement>){
@@ -79,7 +79,7 @@ export function StaffSettlementConsole({scope,token,ar,receiptsOnly=false}:{rece
   <p className="text-xs text-muted-foreground">{ar?"تسجيل تحصيل أو استرداد تم بالفعل خارج النظام، وليس تنفيذ دفع جديد.":"Record a completed external receipt or refund; this does not move funds."}</p>
   {message!=="idle"&&<p role="status" className="text-sm">{messages[message]}</p>}
   <button className={button} disabled={busy||!!draft} onClick={()=>void refresh()}>{ar?"تحميل الحجوزات والأرصدة":"Load bookings and balances"}</button>
-  {items?.length===0&&<p className="text-sm">{ar?"لا توجد حجوزات.":"No reservations."}</p>}
+  {items?.length===0&&<p className="text-sm">{focusId?(ar?"الحجز غير ظاهر في قائمة الأرصدة الحالية.":"Not listed in the current balances."):(ar?"لا توجد حجوزات.":"No reservations.")}</p>}
   {items?.map(item=><article key={item.reservation_id} className="space-y-2 rounded-lg border p-3"><p className="text-xs break-all">{item.reservation_id}</p><p className="font-medium">{item.arrival} — {item.departure}</p><Amounts summary={item.summary} ar={ar}/><StatementView scope={scope} token={token} reservationId={item.reservation_id} ar={ar} staff/>
    {!item.summary.reviewRequired&&((item.summary.dueMinor??0)>0||!receiptsOnly&&(item.summary.creditMinor??0)>0)&&<button className={button} disabled={busy||!!draft} onClick={()=>{setSelected(item);setMessage("idle");}}>{ar?"مراجعة تسجيل عملية":"Review settlement entry"}</button>}
   </article>)}

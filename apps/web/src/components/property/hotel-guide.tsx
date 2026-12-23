@@ -1,0 +1,121 @@
+import { Check, Building2, BedDouble, DoorOpen, CalendarRange, ClipboardCheck } from "lucide-react";
+import type { DeskCatalog } from "@/lib/room-desk";
+
+import { setupProgress } from "@/lib/setup-progress";
+export function HotelGuide({
+  data,
+  ar,
+  go,
+}: {
+  data: DeskCatalog;
+  ar: boolean;
+  go: (step: number) => void;
+}) {
+  const t = (a: string, b: string) => (ar ? a : b);
+  const { counts, next, completed, pending } = setupProgress(data);
+  const icons = [Building2, BedDouble, DoorOpen, CalendarRange, ClipboardCheck];
+  const labels = [
+    t("المباني والأدوار", "Buildings & floors"),
+    t("أنواع الغرف", "Room types"),
+    t("الوحدات النشطة", "Active units"),
+    t("أسعار معتمدة", "Approved rates"),
+    t("غرف جاهزة بسعر", "Inspected & priced"),
+  ];
+  const hints = [
+    t("أضف المبنى والأدوار الموجودة فيه.", "Add a building and its floors."),
+    t("أنشئ نوع الغرفة وحدد السعة القصوى.", "Create a room type and set its capacity."),
+    t(
+      "أضف وحدات للدور المختار أو راجع الوحدات المتوقفة في الغرف والإتاحة.",
+      "Add units to a floor or check suspended rooms under Rooms & availability.",
+    ),
+    !data.pricing
+      ? t("اطلب من مدير الفندق مراجعة التسعير.", "Ask a hotel manager to review rates.")
+      : pending.some((x) => x.canApprove)
+        ? t(
+            "راجع السعر المقدّم واعتمده إذا كان صحيحًا.",
+            "Review the submitted price before approval.",
+          )
+        : pending.length
+          ? t(
+              "السعر بانتظار اعتماد مسؤول آخر. افتح الأسعار لمراجعة الطلب.",
+              "Another reviewer must approve the submitted rate. Open Rates to review.",
+            )
+          : t(
+              "قدّم سعرًا لنوع له غرف نشطة. يحتاج السعر لاعتماد شخص آخر.",
+              "Submit a rate for an active room type. A different person must approve it.",
+            ),
+    t(
+      "من تشغيل الفندق افتح النظافة وجاهزية الغرف. سجّل التنظيف والفحص قبل التسكين.",
+      "Under Hotel operations open Housekeeping. Record cleaning and inspection before check-in.",
+    ),
+  ];
+  return (
+    <section className="overflow-hidden rounded-2xl border bg-background">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#203e3a] p-5 text-white">
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <h3 className="font-semibold">{t("تجهيز أول غرفة", "First room setup")}</h3>
+            <span dir="ltr">{completed} / 5</span>
+          </div>
+          <progress
+            className="my-2 block h-2 w-full accent-[#dfbb83]"
+            aria-label={t("تقدم التجهيز", "Setup progress")}
+            value={completed}
+            max={5}
+          />
+          <p className="text-sm leading-6 text-white/90">
+            {next < 0
+              ? t(
+                  "ابحث بتواريخ الإقامة للتحقق من السعر والإتاحة الفعلية.",
+                  "Search the stay dates to check actual availability and pricing.",
+                )
+              : hints[next]}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => go(next)}
+          className="rounded-lg bg-[#f8e8ca] px-4 py-3 font-semibold text-[#213b37] hover:bg-white"
+        >
+          {next < 0
+            ? t("البحث عن غرفة", "Find a room")
+            : next === 4
+              ? t("فتح التشغيل", "Open operations")
+              : next === 3 && !data.pricing
+                ? t("الصلاحيات", "Access")
+                : t("التالي · ", "Next · ") + labels[next]}
+        </button>
+      </div>
+      <div className="grid grid-cols-2 divide-y sm:grid-cols-5 sm:divide-y-0">
+        {labels.map((label, i) => {
+          const Icon = icons[i]!;
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => go(i)}
+              className={
+                "flex min-w-0 flex-col gap-2 p-3 text-start hover:bg-muted " +
+                (next === i ? "bg-primary/10 ring-1 ring-primary ring-inset " : "") +
+                (i === 4 ? "col-span-2 sm:col-span-1" : "")
+              }
+            >
+              <span className="flex w-full items-center gap-2">
+                <Icon size={17} />
+                <strong className="tabular-nums">{counts[i]}</strong>
+                {!!counts[i] && (
+                  <Check
+                    aria-label={t("مكتمل", "Complete")}
+                    size={16}
+                    className="ms-auto text-emerald-700"
+                  />
+                )}
+              </span>
+              <span className="text-xs font-medium">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
