@@ -699,7 +699,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   ar={locale === "ar"}
                   empty={!access.items.length}
                   onCreated={(id) => {
-                    setSection("home");
+                    setSection("desk");
                     setSelected(id);
                     setSession(null);
                     setManager(true);
