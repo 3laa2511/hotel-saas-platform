@@ -15,6 +15,7 @@ import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
+  BarChart3,
   Building2,
   CalendarDays,
   CalendarRange,
@@ -26,6 +27,7 @@ import {
   LayoutDashboard,
   LogOut,
   ShieldCheck,
+  Receipt,
   Truck,
   Users,
   Warehouse,
@@ -302,6 +304,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     ["/attendance", m.time, Clock3],
     ["/shift-scheduling", m.shift, CalendarRange],
     ["/leave-management", m.leave, CalendarDays],
+  ] as const;
+  const directPageLinks = [
+    { to: "/finance", label: ar ? "المالية" : "Finance", icon: Wallet },
+    { to: "/reports", label: ar ? "التقارير" : "Reports", icon: BarChart3 },
+    { to: "/cashier-shift", label: ar ? "الورديات والتحصيل" : "Cashier shifts", icon: Clock3 },
+    { to: "/folios", label: ar ? "حسابات النزلاء" : "Guest folios", icon: Receipt },
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7">
@@ -645,6 +653,28 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   </div>
                 </div>
               </header>
+              {active && (
+                <section aria-label={ar ? "صفحات الإدارة المتخصصة" : "Specialized management pages"} className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm sm:p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-muted-foreground">{ar ? "مراكز الإدارة" : "Management centers"}</h3>
+                    <span className="text-[10px] text-muted-foreground">{ar ? "صفحات مستقلة للسجلات والتقارير" : "Dedicated registers and reporting pages"}</span>
+                  </div>
+                  <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
+                    {directPageLinks.map(({ to, label, icon: Icon }) => (
+                      <Link
+                        key={to}
+                        to={to}
+                        onClick={() => select(active)}
+                        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border bg-background px-3 text-xs font-semibold transition hover:border-primary/40 hover:bg-muted"
+                      >
+                        <Icon size={16} className="text-primary" />
+                        {label}
+                        <ArrowUpRight size={13} className="rtl:-scale-x-100 text-muted-foreground" />
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
               {page === "home" && (
                 <section className="space-y-4">
                   {active ? (
