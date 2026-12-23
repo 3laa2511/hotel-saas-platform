@@ -31,6 +31,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     pathname === "/book" ||
     !!(pathname === "/access" && search.companyId && search.propertyId);
   const signed = !!token && !guest && audience !== "staff";
+  // The authenticated management/platform portal provides its own task-oriented navigation.
+  // Avoid rendering a second, unrelated global menu around that workspace.
+  const dedicatedPortal = pathname === "/management/login" || pathname === "/platform/login";
+  const showOuterNavigation = signed && !dedicatedPortal;
   if (pathname === "/worker-cleaning") return <>{children}</>;
   const booking =
     guest && search.companyId && search.propertyId
@@ -98,14 +102,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div
           className={
             "mx-auto max-w-screen-2xl " +
-            (signed
+            (showOuterNavigation
               ? collapsed
                 ? "lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)]"
                 : "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]"
               : "")
           }
         >
-          {signed && (
+          {showOuterNavigation && (
             <aside className="border-b bg-sidebar text-sidebar-foreground lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-e lg:border-b-0">
               <nav
                 aria-label={t.nav.primaryLabel}
@@ -190,7 +194,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="mx-auto w-full min-w-0 max-w-[1440px] px-3 py-5 outline-hidden sm:px-6 lg:py-8"
+            className={
+              "mx-auto w-full min-w-0 outline-hidden " +
+              (dedicatedPortal
+                ? "max-w-none px-0 py-3 sm:px-2 lg:py-4"
+                : "max-w-[1440px] px-3 py-5 sm:px-6 lg:py-8")
+            }
           >
             {children}
           </main>
