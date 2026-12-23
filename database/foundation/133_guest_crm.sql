@@ -200,7 +200,7 @@ revoke all on hotel_private.customer_profiles,hotel_private.customer_contacts,
  from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_directory_allowed(c uuid,p uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select hotel_private.branch_session(c,p,null)
     and (hotel_private.can_allocate_room(auth.uid(),c,p) or exists(
       select 1 from public.hotel_memberships m join public.hotel_company_grants g on g.company_id=m.company_id and g.user_id=m.user_id
@@ -208,29 +208,29 @@ returns boolean language sql stable security definer set search_path='' as $
        and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())))
     and exists(select 1 from public.hotel_companies co join public.hotel_properties pr on pr.company_id=co.id
       where co.id=c and pr.id=p and co.active and pr.active)
-$;
+$$;
 revoke all on function hotel_private.customer_directory_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_manager_allowed(c uuid,p uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select hotel_private.customer_directory_allowed(c,p)
     and hotel_private.can_manage_stays(c,p)
-$;
+$$;
 revoke all on function hotel_private.customer_manager_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 -- Company-wide PII and duplicate merges are reserved for explicitly company-scoped administrators.
 create function hotel_private.customer_company_manager_allowed(c uuid,p uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
  select hotel_private.branch_session(c,p,null)
    and exists(select 1 from public.hotel_memberships m where m.company_id=c and m.user_id=auth.uid() and m.active)
    and exists(select 1 from public.hotel_company_grants g join public.hotel_companies co on co.id=g.company_id
     where g.company_id=c and g.user_id=auth.uid() and g.role in ('companyOwner','headOfficeAdmin')
      and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()) and co.active)
-$;
+$$;
 revoke all on function hotel_private.customer_company_manager_allowed(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function hotel_private.customer_potential_matches(c uuid,property_scope uuid,n text,e text,ph text,lim integer default 10)
-returns jsonb language sql stable security definer set search_path='' as $
+returns jsonb language sql stable security definer set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object(
    'id',x.id,'customerId',x.customer_code,'fullName',x.full_name,
    'matchedOn',x.matched_on
