@@ -491,15 +491,16 @@ declare
    raise insufficient_privilege;end if;
   if not hotel_private.customer_company_manager_allowed(c,p) then raise insufficient_privilege;end if;
   perform pg_advisory_xact_lock(hashtextextended('customer-merge:'||c::text||':'||least(source_id,target_id)::text||':'||greatest(source_id,target_id)::text,0));
+  if exists(select 1 from hotel_private.customer_merge_history where company_id=c and property_id=p and request_id=req) then
+   if not exists(select 1 from hotel_private.customer_merge_history where company_id=c and property_id=p and request_id=req
+     and source_customer_id=source_id and target_customer_id=target_id and reason=btrim(d->>'reason')) then
+    raise exception 'idempotency_conflict' using errcode='22023';end if;
+   return jsonb_build_object('merged',true,'replayed',true,'customerId',target_id);
+  end if;
   select * into strict profile_row from hotel_private.customer_profiles
    where company_id=c and id=source_id and account_status<>'merged' for update;
   perform 1 from hotel_private.customer_profiles where company_id=c and id=target_id and account_status='active' for update;
   if not found then raise exception 'merge_target_unavailable' using errcode='22023';end if;
-  if exists(select 1 from hotel_private.customer_merge_history where company_id=c and property_id=p and request_id=req) then
-   if not exists(select 1 from hotel_private.customer_merge_history where company_id=c and property_id=p and request_id=req and source_customer_id=source_id and target_customer_id=target_id) then
-    raise exception 'idempotency_conflict' using errcode='22023';end if;
-   return jsonb_build_object('merged',true,'replayed',true,'customerId',target_id);
-  end if;
   insert into hotel_private.customer_merge_history(company_id,property_id,source_customer_id,target_customer_id,request_id,reason,actor_id)
    values(c,p,source_id,target_id,req,btrim(d->>'reason'),actor);
   update hotel_private.reservations set customer_profile_id=target_id
