@@ -680,6 +680,9 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                           </button>
                         ))}
                       </div>
+                      <div className="mt-5">
+                        <OperationsInbox token={token} ar={ar} defaultExpanded />
+                      </div>
                     </>
                   ) : (
                     <section className="rounded-2xl border border-dashed bg-card px-5 py-12 text-center">
