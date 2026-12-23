@@ -1,4 +1,4 @@
-import { DoorOpen, Wallet, Inbox, Settings2, ClipboardList } from "lucide-react";
+import { DoorOpen, Wallet, Inbox, Settings2, ClipboardList, Search, PanelLeft } from "lucide-react";
 import { OperationsInbox } from "./operations-inbox";
 import { PlatformSetup } from "./platform-setup";
 import { portalHeaders } from "@/services/portal-session";
@@ -72,6 +72,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [accounts, showAccounts] = useState(false);
   const [section, setSection] = useState("home");
   const [navQuery, setNavQuery] = useState("");
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const ar = locale === "ar";
   function navigate(page: string) {
     setSection(page);
@@ -470,21 +471,23 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         </div>
       ) : (
         <>
-          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
-            <aside className="min-w-0 space-y-3 xl:sticky xl:top-5 xl:self-start">
+          <div className={"grid min-w-0 items-start gap-5 " + (navCollapsed ? "xl:grid-cols-[5rem_minmax(0,1fr)]" : "xl:grid-cols-[18rem_minmax(0,1fr)]")}>
+            <aside className={"min-w-0 space-y-3 xl:sticky xl:top-5 xl:self-start " + (navCollapsed ? "xl:w-20" : "")}>
               <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
-                <div className="bg-[#203e3a] px-4 py-4 text-white">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[11px] font-medium text-white/65">{ar ? "نطاق التشغيل" : "Operating scope"}</p>
-                      <h1 className="mt-1 text-base font-bold">{ar ? "مساحة العمل" : "Workspace"}</h1>
-                    </div>
-                    <span className="grid size-9 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#ead0a5]">
+                <div className="bg-[#203e3a] px-3 py-4 text-white">
+                  <div className={"flex items-center gap-2 " + (navCollapsed ? "justify-center" : "justify-between")}>
+                    {!navCollapsed && (
+                      <div>
+                        <p className="text-[11px] font-medium text-white/65">{ar ? "نطاق التشغيل" : "Operating scope"}</p>
+                        <h1 className="mt-1 text-base font-bold">{ar ? "مساحة العمل" : "Workspace"}</h1>
+                      </div>
+                    )}
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#ead0a5]">
                       <Building2 size={18} />
                     </span>
                   </div>
                 </div>
-                <div className="space-y-3 p-4">
+                {!navCollapsed && <div className="space-y-3 p-4">
                   {access && access.items.length > 0 ? (
                     <>
                       <label className="grid min-w-0 gap-2 text-xs font-semibold text-muted-foreground">
@@ -548,11 +551,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       {s.refresh}
                     </Button>
                   </div>
-                </div>
+                </div>}
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
-                <div className="border-b p-3">
+                {!navCollapsed && <div className="border-b p-3">
                   <label className="relative block">
                     <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
@@ -563,11 +566,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       className="h-10 w-full rounded-xl border bg-background ps-9 pe-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                     />
                   </label>
-                </div>
-                <nav aria-label={ar ? "أقسام الإدارة" : "Management sections"} className="max-h-[calc(100dvh-20rem)] space-y-4 overflow-y-auto p-3">
+                </div>}
+                <nav aria-label={ar ? "أقسام الإدارة" : "Management sections"} className="max-h-[calc(100dvh-20rem)] space-y-4 overflow-y-auto p-2.5">
                   {visibleMenuGroups.length ? visibleMenuGroups.map((group) => (
                     <section key={group.id}>
-                      <h2 className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h2>
+                      {!navCollapsed && <h2 className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h2>}
                       <div className="space-y-1">
                         {group.items.map(({ id, label, icon: Icon }) => (
                           <button
@@ -575,16 +578,18 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             type="button"
                             aria-current={page === id ? "page" : undefined}
                             onClick={() => { navigate(id); setNavQuery(""); }}
+                            title={label}
+                            aria-label={label}
                             className={
-                              "group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-medium transition duration-150 " +
+                              "group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-medium transition duration-150 " + (navCollapsed ? "justify-center px-1" : "") +
                               (page === id
                                 ? "bg-[#203e3a] text-white shadow-sm"
                                 : "text-muted-foreground hover:bg-muted hover:text-foreground")
                             }
                           >
                             <Icon size={18} className={page === id ? "shrink-0 text-[#ead0a5]" : "shrink-0"} />
-                            <span className="min-w-0 flex-1 truncate">{label}</span>
-                            {page === id && <span className="size-1.5 rounded-full bg-[#ead0a5]" />}
+                            {!navCollapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
+                            {!navCollapsed && page === id && <span className="size-1.5 rounded-full bg-[#ead0a5]" />}
                           </button>
                         ))}
                       </div>
@@ -595,12 +600,23 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     </p>
                   )}
                 </nav>
-                <div className="border-t bg-muted/20 p-3">
+                {!navCollapsed && <div className="border-t bg-muted/20 p-3">
                   <p className="text-[11px] leading-5 text-muted-foreground">
                     {ar ? "تظهر الأقسام وفق نطاق الوصول المرتبط بحسابك والفندق المحدد." : "Sections reflect the access scope linked to your account and selected hotel."}
                   </p>
-                </div>
+                </div>}
               </div>
+              <button
+                type="button"
+                onClick={() => setNavCollapsed((value) => !value)}
+                aria-expanded={!navCollapsed}
+                className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl border bg-card px-3 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-muted xl:flex"
+                title={navCollapsed ? (ar ? "توسيع القائمة" : "Expand navigation") : (ar ? "طيّ القائمة" : "Collapse navigation")}
+              >
+                <PanelLeft size={16} className="rtl:-scale-x-100" />
+                {!navCollapsed && (ar ? "طيّ القائمة" : "Collapse navigation")}
+                {navCollapsed && <span className="sr-only">{ar ? "توسيع القائمة" : "Expand navigation"}</span>}
+              </button>
             </aside>
             <div className="min-w-0 space-y-5">
               <header className="relative isolate overflow-hidden rounded-2xl bg-[#203e3a] p-5 text-white shadow-md sm:p-7">
