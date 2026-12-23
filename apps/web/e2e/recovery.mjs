@@ -102,6 +102,13 @@ try {
       await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       "Portal chooser overflows " + locale,
     );
+    // A guest entry without a hotel scope must render the existing public booking UI,
+    // rather than a route-splitting error page with HTTP 200.
+    await entryPage.goto(origin + "/guest/login", { waitUntil: "networkidle" });
+    await entryPage.getByRole("heading", {
+      name: locale === "ar" ? "إقامتك وتجربتك… في مكان واحد" : "Your stay and experiences, in one place",
+    }).waitFor();
+    await entryPage.goto(origin + "/access", { waitUntil: "networkidle" });
   }
   await entryPage.close();
   console.log(
