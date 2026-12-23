@@ -1,0 +1,60 @@
+# PI-01 foundation audit and procurement/inventory interface contract
+18 December 2026 · PI-01 · isolated review branch · not a release approval
+
+## Baseline and evidence
+- Audited base ref `feat/mvp-foundation`, resolved commit `0ebc18dc6faf010f6201034f69027c83bfd9b302`. Roadmap `docs/planning/master-completion-roadmap-2026-12-18.md` cites an older reviewed baseline and already marks PI-01 complete. The inspected tree also contains migrations 086 and 087 and their tests. Presence in Git is not proof of hosted application or acceptance.
+- Preserve `database/foundation/085_supplier_intake.sql` (already deployed per historical evidence), `086_workspace_supplier_master.sql`, `087_supplier_search.sql`, their RPCs and existing Arabic/English UI. No migration or hosted change in this package.
+- Historical evidence: [procurement acceptance](../audits/procurement-inventory-acceptance.md), [DB CI 50159629666](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50159629666), [web CI 50160944031](https://github.com/3laa2511/hotel-saas-platform/actions/runs/50160944031). These are prior evidence, not new test executions.
+- Decisions [0016](../decisions/0016-procurement-and-supplier-management.md) and [0017](../decisions/0017-inventory-and-warehouse-management.md) are authoritative.
+
+## Existing contracts — do not redefine
+| Layer | Existing identifier / contract | Authority |
+|---|---|---|
+| Identity | `hotel_companies.id`, `hotel_properties(company_id,id)`, `hotel_memberships(company_id,user_id)`, scoped grants, `hotel_current_session_exists()` | 001–004; real bearer/session, active membership/company/property, current grant; never a preview role |
+| Intake | `hotel_private.supplier_intake`; UUID id; composite company/property FK; submitted/reviewed membership FKs; request and review IDs unique separately per company/property; normalized active name unique per company/property | 085; propertyManager and inventoryManager can read/submit; only independent propertyManager can review |
+| Intake API | POST `/api/procurement/suppliers`; strict `supplierRequest`: `{companyId,propertyId,action:"list"}`, or submit with `requestId,name,category,contact`, or review with `requestId,itemId,decision,reason` | `apps/web/src/lib/supplier-intake.ts`, `services/supplier-intake.ts`, `server/identity.server.ts` |
+| Intake RPC | `hotel_supplier_intake(c,p,op,req,item,business,category_name,contact_info,why)` maps review to verified/returned; public invoker, narrow private definer with empty search_path and live-session/role checks | List returns `{companyId,propertyId,items,count}` (latest 100); write returns `{id}`; no public direct table CRUD |
+| Intake state | pending → verified or returned, one terminal decision; returned may be resubmitted as a new row; independent reviewer; original row kept | 085; verified is preliminary due diligence only, not purchasing/stock/payment authority |
+| Company master | `hotel_private.supplier_master(company_id,id)`, `supplier_properties(company_id,supplier_id,property_id)`, `supplier_master_events` | 086; canonical supplier ID is master.id, NOT intake.id. Composite FK to source intake and scoped hotel mappings; unique intake and normalized company name |
+| Master API | POST `/api/workspace`: directory, catalog, page, history, qualify, rescope, suspend, renew. Typed in `apps/web/src/lib/live-workspace.ts` | 086/087; directory and catalog/page/history RPCs; `hotel_supplier_decision(c,p,op,item,req,expected,why,targets,proof,expiry)` returns UUID. Qualify uses intake ID and expected=0; others master ID and current version. |
+| Qualification | Company owner/head-office admin governs; independent of intake submitter/reviewer for qualification; property operators see only active, qualified, unexpired, assigned suppliers | 086/087; evaluate again server/DB-side at commercial commitment, not only in UI; no automatic purchasing or payment right |
+| HTTP boundary | 200 scoped result; 400 invalid request shape; 401 missing/invalid session; 403 scope; 409 domain conflict (including DB validation conflict); 503 unavailable/untrusted result; 405 unsupported method | Existing handler; no-store/private and Vary Authorization. Do not expose provider details. Forward verified user bearer, never browser service role. |
+| Preview boundary | `procurement-preview.ts`, `inventory-preview.ts`, preview providers are non-authoritative | Demo state/IDs, quantities, approval and accounting results must not be imported as operational truth. 006 is room inventory, not warehouse stock. |
+
+### Concurrency and isolation semantics
+085 uses transaction advisory lock on company/property/request ID across submit and review, unique normalized active name, and a row lock before terminal review. Same actor + same canonical input + same key returns the original ID; changed actor/input/action under a key conflicts. Review of an already decided row under a different key conflicts. Authorization is checked before replay. Revocation must deny the next request, not guarantee interruption of a previously authorized in-flight transaction. 086 uses a separate company-scoped key and versioned events. Never collapse intake and master IDs or their replay domains. Preserve original request keys across unknown outcomes; a newly intended action receives a fresh key. UI must discard data when the bearer session changes.
+
+## Proposed cross-team handoff — coordinate before schema or API changes
+The following is an interface agreement proposal, not an assertion that the tables/RPCs already exist. Integration owner approves names, types and migration allocation; each task owns its implementation and regression coverage. Existing contracts above remain unchanged.
+
+| Owner | Produces / owns | Consumes / constraints |
+|---|---|---|
+| PI-02 | qualified company supplier master, assigned hotel scopes, eligibility, audit events | existing 085/086/087; maintain stable `supplierId` (master UUID), expose a narrow server-side eligibility check to PI-03/04; no duplicate master |
+| PI-03 | requisition header + lines, department, cost centre, required date, delivery location, justification, budget/authority evidence, versioned decision | tenant + stock item identity agreed with PI-05; supplier optional until sourcing; reject self approval and stale version; no order on draft |
+| PI-04 | quote, award, purchase order header + immutable versioned order lines; approved amount/currency, supplierId and delivery location | PI-03 authorized requisition, PI-02 qualified supplier at order issuance/amendment; stable orderLineId for PI-06/08; no receiving by UI status mutation |
+| PI-05 | shared item UUID, SKU, base UOM, exact conversion, warehouse/location UUID, scope, stock ledger/balance interfaces | 001 tenant keys; one item master; distinguish stock/service/asset; PI-06/07 consume same ledger, not parallel balance tables |
+| PI-06 | receipt/inspection/return header + lines, accepted/rejected quantities, orderLineId, receiptLineId, movementId | PI-04 order line, PI-05 item/location, conversion snapshot; one atomic accepted stock posting; lock remaining quantity; partial and return handling; no GL/AP posting |
+| PI-07 | issue, transfer, count, adjustment and reversal commands | PI-05 movement ledger, PI-06 accepted stock; stable source and destination, no negative stock or double availability; independent review, linked reversals |
+| PI-08 | invoice matching / payable handoff (order + receipt + invoice reference) | PI-04/06 IDs, exact amounts, independent match decision, duplicate supplier invoice protection; stage 4 owns GL/AP posting |
+| PI-09 | integrated acceptance, reconciliation, RTL/LTR and multi-tenant journeys | all previous contracts; no preview fallback; actual synthetic scoped journeys and rollback plan |
+
+### Required invariants for proposed contracts
+- Every persisted reference is tenant-scoped; use composite FKs where applicable, not globally unique IDs as authorization. Company central location must have an explicit scope model approved with PI-05; do not invent a fake property ID. Cross-company transfer is denied; same-company transfer requires authority on both ends.
+- Transport convention: strict discriminated command schemas, companyId/propertyId context, server-derived actor from verified bearer, UUID requestId for mutations and expected version where mutable. Responses echo requested scope/identity; no-store, typed conflict and redacted errors. Use only accepted authorized quantities; no UI-only checks.
+- Quantities use exact decimal/integer representations with a documented scale and UOM conversion snapshot; money uses integer minor units and explicit currency; agree safe JSON encoding for values beyond JS safe integer range. Do not aggregate currencies or rewrite historical conversions. No rounding policy or valuation method chosen here.
+- One authoritative stock movement ledger with a unique business-source identity (source type, source ID, source line, posting kind, tenant); retry returns existing movement, conflicting payload rejected. Stock, receipt and source status must commit atomically or all roll back; deterministic lock ordering, balance/remaining-quantity guards and reversals instead of deletions.
+- Persist decision actor, scope, timestamp, reason, request ID, version and source link. Do not trust caller actor/role, supplier active flags, balance, approval status or monetary totals. Independently recompute/verify them at the transaction boundary.
+- PI-04/05/06 must jointly agree order-line, item, warehouse/location and movement interfaces before merging. PI-06/07 share movement ownership under PI-05. PI-08/finance must agree invoice handoff and no automatic posting until stage 4.
+- Do not modify historical migrations, assign new migration numbers, edit another workstream's API or shared type, push the base, or apply hosted migrations without integration-owner coordination. CI workflow is the only intentional shared-file touch in PI-01; retain its PI-01 race step on merge and reconcile other additions, not replace the workflow.
+
+## Audit findings and verification
+| ID | Finding / test | State at authoring |
+|---|---|---|
+| A1 | 085 private table revoked, RLS enabled, narrow authenticated RPC, real-session/scoped grant check, independent review, constraints and lock protocol | Static review; historical acceptance exists |
+| A2 | Existing SQL covers changed replay, stale/self review, inventory role, foreign company and revocation; added sibling/foreign item scope, cross-operation key collision and simultaneous submit/review races in separate CI script | New tests authored; execution must be confirmed from exact commit CI |
+| A3 | Existing typed boundary checks shape, no client actor, receipt/scope, revocation, provider redaction; PI-02 uses distinct versioned API | Static review; existing tests retained |
+| A4 | UI register and directory were scoped to hotel but not cached bearer. Fixed rendering to require matching bearer; exact same unknown write retains its request ID within this mounted session until confirmed or definitive error. Added UI regressions for session switch, exact retry and changed command. | Fixed in branch; execution pending CI |
+| A5 | Fresh staging/signed-browser and real concurrent acceptance | Not run in this package; integration owner must coordinate; no hosted mutation |
+| A6 | No executable warehouse/procurement production schema in inspected foundation tree beyond supplier modules; preview service types cannot be promoted blindly | Open PI-03–09 per roadmap |
+
+Run on public GitHub-hosted standard runners (existing workflows, no paid services). Database workflow uses disposable Postgres 17; new script runs after 085 and before 086, creates synthetic fixtures only in the disposable database. Web workflow runs lint, typecheck, Vitest, build and preview smoke tests on PR. Do not treat test source, a queued check, or historic runs as a fresh pass. Integration owner reviews exact CI, merge conflicts and signed staging verification; never apply migrations from this branch.

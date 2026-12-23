@@ -180,7 +180,7 @@ export function PlatformDirectory({
       >
         {data
           ? t("إغلاق الإدارة", "Close administration")
-          : t("إدارة الشركات والفنادق", "Manage companies and hotels")}
+          : t("سجل الشركات والفنادق وتفويض الإدارة", "Company directory and delegated management")}
       </Button>
       {notice && <p role="status">{notice}</p>}
       {data && (
@@ -328,8 +328,8 @@ export function PlatformDirectory({
               )}
               <label>
                 {company
-                  ? t("بريد مدير الفندق المؤكد", "Confirmed hotel manager email")
-                  : t("بريد مالك الشركة المؤكد", "Confirmed company owner email")}
+                  ? t("بريد مدير الفندق (حساب مؤكد غير حسابك)", "Confirmed hotel manager email")
+                  : t("بريد مالك الشركة (حساب مؤكد غير حسابك)", "Confirmed company owner email")}
                 <Input dir="ltr" type="email" required name="email" maxLength={254} />
               </label>
               <label>

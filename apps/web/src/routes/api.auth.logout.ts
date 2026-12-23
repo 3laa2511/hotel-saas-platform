@@ -1,11 +1,12 @@
+import { portalLogout } from "@/server/portal-session.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { methodNotAllowed, handleLogoutRequest } from "@/server/identity.server";
+import { methodNotAllowed } from "@/server/identity.server";
 
 export const Route = createFileRoute("/api/auth/logout")({
   server: {
     handlers: {
       ANY: () => methodNotAllowed("POST"),
-      POST: ({ request }) => handleLogoutRequest(request),
+      POST: ({ request }) => portalLogout(request),
     },
   },
 });
