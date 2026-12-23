@@ -39,9 +39,9 @@ import { disableWorkforceDevicePush } from "./workforce-push-settings";
 import { SupplierMaster } from "./supplier-master";
 import { StockMaster } from "./stock-master";
 
-const card = "rounded-2xl border bg-card p-5 shadow-sm sm:p-7";
+const card = "rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-7";
 const link =
-  "flex min-h-16 min-w-0 items-center gap-3 rounded-xl border bg-card px-4 py-3 text-start text-sm font-medium hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
+  "flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border/80 bg-card px-4 py-3 text-start text-sm font-medium shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
 export function WorkPortal({ portal = "management" }: { portal?: "management" | "platform" }) {
   const {
     t: { workspacePortal: m, suppliers: s, topbar, purchasing },
@@ -70,6 +70,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
   const [section, setSection] = useState("desk");
+  const [navQuery, setNavQuery] = useState("");
   const ar = locale === "ar";
   function navigate(page: string) {
     setSection(page);
@@ -234,28 +235,46 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const menu = [
     ...(active && (active.can_manage || active.can_self)
       ? [
-          { id: "desk", label: ar ? "الغرف والحجوزات" : "Rooms & bookings", icon: DoorOpen },
-          { id: "operations", label: ar ? "تشغيل الفندق" : "Operations", icon: ClipboardList },
+          { id: "desk", label: ar ? "الغرف والحجوزات" : "Rooms & bookings", icon: DoorOpen, group: "operations" },
+          { id: "operations", label: ar ? "تشغيل الفندق" : "Operations", icon: ClipboardList, group: "operations" },
         ]
       : []),
     ...(active
       ? [
-          { id: "finance", label: ar ? "الحسابات والتحصيل" : "Finance", icon: Wallet },
-          { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & access", icon: Users },
+          { id: "finance", label: ar ? "الحسابات والتحصيل" : "Finance", icon: Wallet, group: "finance" },
+          { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & access", icon: Users, group: "people" },
         ]
       : []),
-    { id: "inbox", label: ar ? "مركز المتابعة" : "Inbox", icon: Inbox },
-    { id: "supply", label: ar ? "المشتريات والمخازن" : "Procurement & stock", icon: Warehouse },
+    { id: "inbox", label: ar ? "مركز المتابعة" : "Inbox", icon: Inbox, group: "followup" },
+    { id: "supply", label: ar ? "المشتريات والمخازن" : "Procurement & stock", icon: Warehouse, group: "supply" },
     ...(portal === "platform"
       ? [
           {
             id: "directory",
             label: ar ? "الشركات والفنادق" : "Hotels & companies",
             icon: Settings2,
+            group: "platform",
           },
         ]
       : []),
   ];
+  const groupMeta = [
+    { id: "operations", title: ar ? "التشغيل اليومي" : "Daily operations" },
+    { id: "followup", title: ar ? "المتابعة والمهام" : "Follow-up" },
+    { id: "finance", title: ar ? "المالية" : "Finance" },
+    { id: "people", title: ar ? "الفريق والإدارة" : "People & administration" },
+    { id: "supply", title: ar ? "الإمداد والمخزون" : "Supply & inventory" },
+    { id: "platform", title: ar ? "إدارة المنصة" : "Platform" },
+  ];
+  const visibleMenuGroups = groupMeta
+    .map((group) => ({
+      ...group,
+      items: menu.filter((item) =>
+        item.group === group.id &&
+        item.label.toLocaleLowerCase(ar ? "ar" : "en").includes(navQuery.trim().toLocaleLowerCase(ar ? "ar" : "en")),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
   const page =
     !active && portal === "platform" && section === "desk"
       ? "directory"
@@ -269,23 +288,37 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     ["/leave-management", m.leave, CalendarDays],
   ] as const;
   return (
-    <section data-testid="work-portal" className="mx-auto max-w-7xl space-y-6 py-3 sm:py-8">
+    <section data-testid="work-portal" className="mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7">
       {!token && (
         <Link to="/access" className="text-sm underline">
           {locale === "ar" ? "كل البوابات" : "All portals"}
         </Link>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <ShieldCheck size={18} />
-          {token ? m.verified : m.eyebrow}
-        </span>
-        <div className="flex gap-2">
-          <Button variant="outline" aria-label={topbar.switchLanguage} onClick={toggleLocale}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#203e3a] text-[#ead0a5]">
+            <HotelIcon size={21} strokeWidth={1.7} />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight">Hospitality<span className="text-primary">OS</span></p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {portal === "platform"
+                ? (ar ? "مركز التحكم بالمنصة" : "Platform control center")
+                : (ar ? "مركز إدارة الفندق" : "Hotel management workspace")}
+            </p>
+          </div>
+          <span className="mx-1 hidden h-8 w-px bg-border sm:block" />
+          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:inline-flex">
+            <span className="size-2 rounded-full bg-emerald-500" />
+            {token ? (ar ? "جلسة موثقة" : "Verified session") : (ar ? "بوابة آمنة" : "Secure portal")}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="outline" size="sm" aria-label={topbar.switchLanguage} onClick={toggleLocale}>
             {topbar.languageShort}
           </Button>
           {token && (
-            <Button variant="outline" disabled={busy} onClick={() => void logout()}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void logout()}>
               <LogOut />
               {s.signOut}
             </Button>
@@ -422,107 +455,165 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         </div>
       ) : (
         <>
-          <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-            <aside className="min-w-0 space-y-3 lg:sticky lg:top-5">
-              <div className={card + " space-y-3"}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h1 className="text-base font-semibold">{ar ? "مساحة العمل" : "Workspace"}</h1>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      open(false);
-                      openStock(false);
-                      showAccounts(false);
-                      setAccess(null);
-                      reload((n) => n + 1);
-                    }}
-                  >
-                    {s.refresh}
-                  </Button>
+          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
+            <aside className="min-w-0 space-y-3 xl:sticky xl:top-5 xl:self-start">
+              <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+                <div className="bg-[#203e3a] px-4 py-4 text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-medium text-white/65">{ar ? "نطاق التشغيل" : "Operating scope"}</p>
+                      <h1 className="mt-1 text-base font-bold">{ar ? "مساحة العمل" : "Workspace"}</h1>
+                    </div>
+                    <span className="grid size-9 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#ead0a5]">
+                      <Building2 size={18} />
+                    </span>
+                  </div>
                 </div>
-                {access && access.items.length > 0 ? (
-                  <>
-                    <label className="grid min-w-0 gap-2 text-sm font-medium">
-                      {s.hotel}
-                      <select
-                        className="h-11 min-w-0 max-w-full rounded-lg border bg-background px-3"
-                        value={active?.property_id ?? ""}
-                        disabled={busy}
-                        onChange={(e) => {
-                          const h = access.items.find((row) => row.property_id === e.target.value);
-                          if (h) select(h);
-                        }}
-                      >
-                        {!active && (
-                          <option disabled value="">
-                            {locale === "ar" ? "اختر الفندق" : "Select property"}
-                          </option>
-                        )}
-                        {access.items.map((h) => (
-                          <option key={h.property_id} value={h.property_id}>
-                            {h.company_name} · {h.property_name} ({h.property_code})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {active && (
-                      <p className="break-words text-sm text-muted-foreground">
-                        <bdi>{active.company_name}</bdi> · <bdi>{active.property_name}</bdi> ·{" "}
-                        <bdi>{active.property_code}</bdi>
-                      </p>
-                    )}
-                    {active && (
-                      <Link
-                        className="inline-block text-sm underline"
-                        to="/book"
-                        search={{ companyId: active.company_id, propertyId: active.property_id }}
-                      >
-                        {locale === "ar" ? "رابط حجز هذا الفندق" : "Property booking link"}
-                      </Link>
-                    )}
-                    {access.count > access.items.length && <p>{m.limited}</p>}
-                  </>
-                ) : access ? (
-                  <p>
-                    {locale === "ar"
-                      ? "لا يوجد فندق مرتبط بحسابك حتى الآن."
-                      : "No property is linked to this account yet."}
-                  </p>
-                ) : (
-                  !error && <p role="status">{s.working}</p>
-                )}
+                <div className="space-y-3 p-4">
+                  {access && access.items.length > 0 ? (
+                    <>
+                      <label className="grid min-w-0 gap-2 text-xs font-semibold text-muted-foreground">
+                        {s.hotel}
+                        <select
+                          className="h-11 min-w-0 max-w-full rounded-xl border bg-background px-3 text-sm font-medium text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                          value={active?.property_id ?? ""}
+                          disabled={busy}
+                          onChange={(e) => {
+                            const h = access.items.find((row) => row.property_id === e.target.value);
+                            if (h) select(h);
+                          }}
+                        >
+                          {!active && <option disabled value="">{locale === "ar" ? "اختر الفندق" : "Select property"}</option>}
+                          {access.items.map((h) => (
+                            <option key={h.property_id} value={h.property_id}>
+                              {h.company_name} · {h.property_name} ({h.property_code})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {active && (
+                        <div className="rounded-xl bg-muted/45 px-3 py-2.5">
+                          <p className="truncate text-xs font-semibold"><bdi>{active.property_name}</bdi></p>
+                          <p className="mt-1 truncate text-[11px] text-muted-foreground"><bdi>{active.company_name}</bdi> · <bdi>{active.property_code}</bdi></p>
+                        </div>
+                      )}
+                      {active && (
+                        <Link
+                          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                          to="/book"
+                          search={{ companyId: active.company_id, propertyId: active.property_id }}
+                        >
+                          <KeyRound size={15} />
+                          {locale === "ar" ? "رابط بوابة الحجز" : "Booking portal link"}
+                          <ArrowUpRight size={14} className="rtl:-scale-x-100" />
+                        </Link>
+                      )}
+                      {access.count > access.items.length && <p className="text-xs text-muted-foreground">{m.limited}</p>}
+                    </>
+                  ) : access ? (
+                    <p className="text-sm text-muted-foreground">{locale === "ar" ? "لا يوجد فندق مرتبط بحسابك حتى الآن." : "No property is linked to this account yet."}</p>
+                  ) : (
+                    !error && <p role="status" className="text-sm text-muted-foreground">{s.working}</p>
+                  )}
+                  <div className="flex gap-2 border-t pt-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => {
+                        open(false);
+                        openStock(false);
+                        showAccounts(false);
+                        setAccess(null);
+                        reload((n) => n + 1);
+                      }}
+                    >
+                      <ClipboardList size={15} />
+                      {s.refresh}
+                    </Button>
+                  </div>
+                </div>
               </div>
-              <nav
-                aria-label={ar ? "أقسام الإدارة" : "Management sections"}
-                className="grid grid-cols-2 gap-1 rounded-2xl border bg-card p-2 sm:grid-cols-3 lg:grid-cols-1"
-              >
-                {menu.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-current={page === id ? "page" : undefined}
-                    onClick={() => navigate(id)}
-                    className={
-                      "flex items-center gap-2 rounded-xl px-3 py-3 text-start text-sm font-medium " +
-                      (page === id ? "bg-[#203e3a] text-white" : "hover:bg-muted")
-                    }
-                  >
-                    <Icon size={17} className="shrink-0" />
-                    {label}
-                  </button>
-                ))}
-              </nav>
+
+              <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+                <div className="border-b p-3">
+                  <label className="relative block">
+                    <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      value={navQuery}
+                      onChange={(event) => setNavQuery(event.target.value)}
+                      placeholder={ar ? "ابحث في أقسام الإدارة..." : "Find a workspace..."}
+                      aria-label={ar ? "ابحث في أقسام الإدارة" : "Search workspace sections"}
+                      className="h-10 w-full rounded-xl border bg-background ps-9 pe-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                  </label>
+                </div>
+                <nav aria-label={ar ? "أقسام الإدارة" : "Management sections"} className="max-h-[calc(100dvh-20rem)] space-y-4 overflow-y-auto p-3">
+                  {visibleMenuGroups.length ? visibleMenuGroups.map((group) => (
+                    <section key={group.id}>
+                      <h2 className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h2>
+                      <div className="space-y-1">
+                        {group.items.map(({ id, label, icon: Icon }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-current={page === id ? "page" : undefined}
+                            onClick={() => { navigate(id); setNavQuery(""); }}
+                            className={
+                              "group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-medium transition duration-150 " +
+                              (page === id
+                                ? "bg-[#203e3a] text-white shadow-sm"
+                                : "text-muted-foreground hover:bg-muted hover:text-foreground")
+                            }
+                          >
+                            <Icon size={18} className={page === id ? "shrink-0 text-[#ead0a5]" : "shrink-0"} />
+                            <span className="min-w-0 flex-1 truncate">{label}</span>
+                            {page === id && <span className="size-1.5 rounded-full bg-[#ead0a5]" />}
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )) : (
+                    <p className="px-2 py-5 text-center text-xs text-muted-foreground">
+                      {ar ? "لا توجد أقسام مطابقة." : "No matching sections."}
+                    </p>
+                  )}
+                </nav>
+                <div className="border-t bg-muted/20 p-3">
+                  <p className="text-[11px] leading-5 text-muted-foreground">
+                    {ar ? "تظهر الأقسام وفق نطاق الوصول المرتبط بحسابك والفندق المحدد." : "Sections reflect the access scope linked to your account and selected hotel."}
+                  </p>
+                </div>
+              </div>
             </aside>
-            <div className="min-w-0 space-y-4">
-              {active && (
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-2xl font-semibold">{active.property_name}</h2>
-                  <span className="text-sm text-muted-foreground">
-                    {menu.find((i) => i.id === page)?.label}
-                  </span>
-                </header>
-              )}
+            <div className="min-w-0 space-y-5">
+              <header className="relative isolate overflow-hidden rounded-2xl bg-[#203e3a] p-5 text-white shadow-md sm:p-7">
+                <div aria-hidden="true" className="pointer-events-none absolute -end-5 -top-12 size-56 rounded-full border-[34px] border-white/[0.035]" />
+                <div aria-hidden="true" className="pointer-events-none absolute end-28 -bottom-24 size-44 rounded-full bg-[#c9a874]/[0.08] blur-2xl" />
+                <div className="relative flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#ead0a5]">{portal === "platform" ? (ar ? "إدارة المنصة" : "Platform administration") : (ar ? "العمليات الفندقية" : "Hotel operations")}</p>
+                    <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{active?.property_name ?? (portal === "platform" ? (ar ? "الشركات والفنادق" : "Hotels & companies") : (ar ? "اختر الفندق" : "Select a hotel"))}</h2>
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
+                      {active
+                        ? active.company_name + " · " + (menu.find((i) => i.id === page)?.label ?? "")
+                        : (ar ? "اختر النطاق الذي تريد إدارته لعرض مساحات العمل المصرح بها." : "Choose the scope you want to manage to open your authorized workspaces.")}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {active && (
+                      <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/85">
+                        <span className="num">{active.property_code}</span>
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-100">
+                      <span className="size-1.5 rounded-full bg-emerald-300" />
+                      {ar ? "نطاق موثّق" : "Verified scope"}
+                    </span>
+                  </div>
+                </div>
+              </header>
               {page === "inbox" && access && <OperationsInbox token={token} ar={ar} />}
               {page === "directory" && portal === "platform" && access && (
                 <PlatformSetup
