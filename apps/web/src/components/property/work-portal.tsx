@@ -312,15 +312,15 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#203e3a] text-[#ead0a5]">
-            <HotelIcon size={21} strokeWidth={1.7} />
+            <ShieldCheck size={21} strokeWidth={1.7} />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight">Hospitality<span className="text-primary">OS</span></p>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-sm font-bold tracking-tight">
               {portal === "platform"
-                ? (ar ? "مركز التحكم بالمنصة" : "Platform control center")
-                : (ar ? "مركز إدارة الفندق" : "Hotel management workspace")}
+                ? (ar ? "إدارة المنصة" : "Platform administration")
+                : (ar ? "بوابة إدارة الفندق" : "Hotel management portal")}
             </p>
+            <p className="truncate text-[11px] text-muted-foreground">{token ? m.verified : m.eyebrow}</p>
           </div>
           <span className="mx-1 hidden h-8 w-px bg-border sm:block" />
           <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:inline-flex">
