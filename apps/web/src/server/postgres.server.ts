@@ -55,11 +55,12 @@ async function identify(tx: Tx, id: string, sid: string) {
   await tx`select set_config('request.jwt.claim.sub',${id},true),set_config('request.jwt.claims',${claims},true)`;
 }
 const login = z.strictObject({
-  email: z.string().trim().email().max(254),
+  email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(1024),
   branch: z.string().trim().min(1).max(96).optional(),
   portal: z.enum(["platform", "management", "staff", "guest"]).optional(),
-});
+}).refine(x => z.string().email().safeParse(x.email).success ||
+  (!!x.branch && /^[^@\\s]{1,64}$/u.test(x.email)));
 const renew = z.strictObject({ refreshToken: z.string().regex(/^[a-zA-Z0-9_-]{43}$/) });
 let padding: Promise<string> | undefined;
 export async function nativeExchange(input: unknown, refresh: boolean) {
@@ -70,7 +71,7 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
   const user = credentials?.data;
   let verified: string | undefined;
   if (user) {
-    const address = user.email.toLowerCase();
+    const address = user.email.includes("@") ? user.email.toLowerCase() : user.email.toLowerCase() + "@staff.hotel-saas.invalid";
     const account = await db().begin(async (tx) => {
       await runtime(tx);
       const [throttle] =
@@ -104,7 +105,7 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     if (!id) throw deny();
     if (user) {
       await tx`insert into auth.sessions(id,user_id) values(${sid},${id})`;
-      await tx`delete from auth.attempts where identifier=${digest(user.email.toLowerCase())}`;
+      await tx`delete from auth.attempts where identifier=${digest(address)}`;
     }
     await identify(tx, id, sid);
     const [binding] =
