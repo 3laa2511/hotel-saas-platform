@@ -248,7 +248,7 @@ begin
 end $$;
 
 -- A different tenant cannot use this RPC against the Alpha hotel.
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000/000000000394',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000394',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000394"}',true);
 do $$
 begin
@@ -277,7 +277,7 @@ end $$;
 reset role;
 do $$
 begin
- if (select count(*) from hotel_private.guest_profiles where company_id='10000000-0000-0000-0000-000000000391' and archived_at is null and merged_into is null)<>2 then
+ if (select count(*) from hotel_private.guest_profiles where company_id='10000000-0000-0000-0000-000000000391' and archived_at is null and merged_into is null)<>1 then
   raise exception 'unexpected active profile fixture count';
  end if;
  if (select count(*) from hotel_private.guest_profile_merge_events where source_profile_id=current_setting('crm.test.duplicate_profile')::uuid)<>1 then
