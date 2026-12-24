@@ -77,7 +77,7 @@ export function LiveOperations({scope, token, ar, onExpired}: {
   if (!options.length) return <section className="rounded-2xl border border-dashed bg-card p-6 sm:p-8">
     <div className="mx-auto max-w-xl text-center">
       <h2 className="text-lg font-semibold">{ar ? "لا توجد أدوات تشغيل مفعّلة لهذا الحساب بعد" : "No operational tools are enabled for this account yet"}</h2>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{ar ? "يحتاج مدير الفندق إلى إسناد القسم والدور التشغيلي الصحيح لهذا الحساب من إدارة فريق العمل. إذا كان الحساب جديدًا، تأكد أيضًا من إعداد الغرف والوحدات أولًا." : "The hotel manager must assign the correct department and operational role in Team & Access. For a new hotel, configure rooms and units before expecting live work queues."}</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{ar ? "يحتاج مدير الفندق إلى إسناد القسم والدور التشغيلي الصحيح لهذا الحساب من إدارة فريق العمل. إذا كان الحساب جديدًا، تأكد أيضًا من إعداد الغرف والوحدات أولًا. موظفو الاستقبال يستخدمون تبويب الاستقبال والحجوزات." : "The hotel manager must assign the correct department and operational role in Team & Access. For a new hotel, configure rooms and units before expecting live work queues. Front-desk employees should use Reception & bookings."}</p>
       <button type="button" className="mt-4 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted" onClick={() => refresh((n) => n + 1)}>{ar ? "إعادة التحقق من الصلاحيات" : "Recheck access"}</button>
     </div>
   </section>;
