@@ -74,7 +74,13 @@ export function LiveOperations({scope, token, ar, onExpired}: {
     <button type="button" className="mt-2 rounded-md border px-3 py-2" onClick={() => refresh((n) => n + 1)}>{ar ? "إعادة المحاولة" : "Retry"}</button>
   </section>;
   if (!permissions) return <p role="status" className="text-sm text-muted-foreground">{ar ? "جارٍ التحقق من صلاحيات التشغيل..." : "Checking operating permissions..."}</p>;
-  if (!options.length) return null;
+  if (!options.length) return <section className="rounded-2xl border border-dashed bg-card p-6 sm:p-8">
+    <div className="mx-auto max-w-xl text-center">
+      <h2 className="text-lg font-semibold">{ar ? "لا توجد أدوات تشغيل مفعّلة لهذا الحساب بعد" : "No operational tools are enabled for this account yet"}</h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{ar ? "يحتاج مدير الفندق إلى إسناد القسم والدور التشغيلي الصحيح لهذا الحساب من إدارة فريق العمل. إذا كان الحساب جديدًا، تأكد أيضًا من إعداد الغرف والوحدات أولًا." : "The hotel manager must assign the correct department and operational role in Team & Access. For a new hotel, configure rooms and units before expecting live work queues."}</p>
+      <button type="button" className="mt-4 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted" onClick={() => refresh((n) => n + 1)}>{ar ? "إعادة التحقق من الصلاحيات" : "Recheck access"}</button>
+    </div>
+  </section>;
 
   return <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
