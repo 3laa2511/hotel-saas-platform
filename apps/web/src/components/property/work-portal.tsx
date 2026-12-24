@@ -381,7 +381,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </h1>
               <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
             </div>
-     </Link>
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
