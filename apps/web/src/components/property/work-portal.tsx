@@ -64,7 +64,7 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
-  const [staffLogin, setStaffLogin] = useState(true);
+  const [staffLogin, setStaffLogin] = useState(portal === "management");
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
