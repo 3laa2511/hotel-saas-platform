@@ -47,27 +47,41 @@ insert into hotel_private.room_types(id,company_id,property_id,code,name,max_occ
 insert into hotel_private.rooms(id,company_id,property_id,room_type_id,code,capacity,inventory_status) values
  ('60000000-0000-0000-0000-000000000391','10000000-0000-0000-0000-000000000391','20000000-0000-0000-0000-000000000391','50000000-0000-0000-0000-000000000391','101',2,'active');
 
--- Manager: bind a real scoped management session and create one synthetic reservation.
+-- Manager: bind a real scoped management session.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000391',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"30000000-0000-0000-0000-000000000391"}',true);
 do $$
-declare c uuid:='10000000-0000-0000-0000-000000000391'; p uuid:='20000000-0000-0000-0000-000000000391';
- a date:=(now() at time zone 'Asia/Riyadh')::date+1; rid uuid;
 begin
  if public.hotel_bind_login('A1',false) is distinct from true then raise exception 'manager branch bind failed';end if;
  if public.hotel_portal_session('management') is distinct from 'management' then raise exception 'manager portal bind failed';end if;
+end $$;
+
+-- The legacy reservation constructor is intentionally not executable by authenticated browser sessions.
+-- Seed the synthetic booking under the disposable database owner while retaining the test user's JWT/session claims.
+reset role;
+do $$
+declare c uuid:='10000000-0000-0000-0000-000000000391'; p uuid:='20000000-0000-0000-0000-000000000391';
+ a date:=(now() at time zone 'Asia/Riyadh')::date+1; rid uuid;
+begin
  rid:=public.hotel_create_reservation(c,p,'60000000-0000-0000-0000-000000000391',a,a+1,1,0,
    gen_random_uuid(),'Mona CRM Test','mona@example.test','+966501234567','direct','confirmed');
  perform set_config('crm.test.reservation',rid::text,true);
- if (public.hotel_workspace_directory()#>>'{items,0,can_guest_crm}') is distinct from 'true' then
-   raise exception 'manager guest CRM capability missing from workspace directory';
+end $$;
+
+set local role authenticated;
+do $$
+declare data jsonb;
+begin
+ data:=public.hotel_workspace_directory();
+ if (data#>>'{items,0,can_guest_crm}') is distinct from 'true' then
+  raise exception 'manager guest CRM capability missing from workspace directory: %',data;
  end if;
  if has_table_privilege('authenticated','hotel_private.guest_profiles','select')
   or has_table_privilege('authenticated','hotel_private.guest_profiles','insert')
   or has_table_privilege('anon','hotel_private.guest_profiles','select')
   or has_table_privilege('service_role','hotel_private.guest_profiles','select') then
-   raise exception 'direct guest profile table privileges leaked';
+  raise exception 'direct guest profile table privileges leaked';
  end if;
  begin perform * from hotel_private.guest_profiles; raise exception 'private guest profile table exposed';
  exception when insufficient_privilege then null;end;
