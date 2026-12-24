@@ -20,7 +20,7 @@ begin
        and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()))
      ))));
  end if;
- if audience='staff' then return br.sid is not null and hotel_private.workforce_eligible(br.company_id,br.property_id,u);end if;
+ if audience='staff' then return br.sid is not null and hotel_private.workforce_grant_eligible(br.company_id,br.property_id,u);end if;
  if audience='guest' then return br.sid is null and not public.hotel_has_platform_role() and not exists(select from public.hotel_memberships m where m.user_id=u and m.active);end if;
  return false;
 end $$;
