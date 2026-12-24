@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 import { setTimeout as pause } from "node:timers/promises";
@@ -48,30 +48,44 @@ try {
       break;
     await pause(150);
   }
-  const api = async (path, body, token) =>
-    fetch(origin + "/api/" + path, {
+  const newTab = () => ({ id: randomUUID(), cookie: "" });
+  const api = async (path, body, token, tab) => {
+    const headers = {
+      "Content-Type": "application/json",
+      Origin: origin,
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(tab ? { "X-Portal-Tab": tab.id, ...(tab.cookie ? { Cookie: tab.cookie } : {}) } : {}),
+    };
+    const response = await fetch(origin + "/api/" + path, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: origin,
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-      },
+      headers,
       body: JSON.stringify(body),
     });
-  const login = async (portal) => api("auth/login", { email, password, portal });
+    if (tab) {
+      const setCookie = response.headers.get("set-cookie");
+      if (setCookie) tab.cookie = setCookie.split(";")[0];
+    }
+    return response;
+  };
+  const login = async (portal, tab = newTab()) =>
+    api("auth/login", { email, password, portal }, undefined, tab);
   for (const audience of ["staff", "guest", "management"])
     assert.equal((await login(audience)).status, 403);
   console.log("PASS wrong portal denial");
-  const signed = await login("platform");
+  const tab = newTab();
+  const signed = await login("platform", tab);
   assert.equal(signed.status, 200);
-  const { accessToken, refreshToken } = await signed.json();
-  const rotated = await api("auth/refresh", { refreshToken });
+  const { accessToken } = await signed.json();
+  const staleCookie = tab.cookie;
+  assert.ok(staleCookie.startsWith("__Host-hotel-"), "refresh cookie must be HttpOnly and tab-scoped");
+  const rotated = await api("auth/refresh", {}, undefined, tab);
   assert.equal(rotated.status, 200);
   const token = (await rotated.json()).accessToken;
   const rpc = (data, tok = token) => api("workspace", data, tok);
   assert.equal((await rpc({ action: "directory" }, accessToken)).status, 401);
-  assert.equal((await api("auth/refresh", { refreshToken })).status, 401);
-  console.log("PASS refresh rotation and replay denial");
+  const replayTab = { id: tab.id, cookie: staleCookie };
+  assert.equal((await api("auth/refresh", {}, undefined, replayTab)).status, 401);
+  console.log("PASS HttpOnly refresh rotation and replay denial");
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
