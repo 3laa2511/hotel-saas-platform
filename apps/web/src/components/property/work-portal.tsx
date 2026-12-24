@@ -318,7 +318,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7">
-      {!token && (
+      {!token && !(portal === "management" && staffLogin) && (
         <Link to="/access" className="text-sm underline">
           {locale === "ar" ? "كل البوابات" : "All portals"}
         </Link>
@@ -377,11 +377,13 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   ? locale === "ar"
                     ? "إدارة المنصة"
                     : "Platform administration"
-                  : locale === "ar"
-                    ? "إدارة الشركة والفندق"
-                    : "Company & hotel management"}
+                  : portal === "management" && staffLogin
+                    ? (locale === "ar" ? "بوابة الموظف" : "Employee workspace")
+                    : locale === "ar"
+                      ? "إدارة الشركة والفندق"
+                      : "Company & hotel management"}
               </h1>
-              <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
+              <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{portal === "management" && staffLogin ? (ar ? "ادخل إلى مهام قسمك وعمليات الفندق باستخدام اسم المستخدم وكلمة المرور وكود الفندق." : "Access your department tasks and hotel operations using your username, password and hotel code.") : m.intro}</p>
             </div>
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
