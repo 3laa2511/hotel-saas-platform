@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { StayChangePanel } from "./stay-change-panel";
 import { InHouseMovePanel } from "./in-house-move-panel";
@@ -61,7 +61,7 @@ export function FrontOfficeConsole({
   const [filter, setFilter] = useState<
     "all" | "arrivalDue" | "inHouse" | "checkedOut" | "noShowReview"
   >("all");
-  async function call(body: object) {
+  const call = useCallback(async (body: object) => {
     const r = await fetch("/api/reservation/front-office", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -70,7 +70,7 @@ export function FrontOfficeConsole({
     });
     if (!r.ok) throw Error(r.status === 403 ? "denied" : "failed");
     return r.json() as Promise<unknown>;
-  }
+  }, [token, scope.companyId, scope.propertyId]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -111,7 +111,7 @@ export function FrontOfficeConsole({
     return () => {
       live = false;
     };
-  }, [token, scope.companyId, scope.propertyId, ar]);
+  }, [call, ar]);
   async function prepare(item: Item, operation: Draft["operation"]) {
     setDraft({ item, operation, requestId: crypto.randomUUID() });
     setConfirmed(false);
