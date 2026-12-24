@@ -795,7 +795,9 @@ try {
     await entry.locator("[name=password]").fill(password);
     const logged = portal.waitForResponse((r) => r.url().endsWith("/api/auth/login"));
     await entry.locator("button[type=submit]").click();
-    assert.equal((await logged).status(), 200, role);
+    const loginResponse = await logged;
+    const loginPayload = await loginResponse.clone().json().catch(() => null);
+    assert.equal(loginResponse.status(), 200, role + ": " + JSON.stringify(loginPayload));
     if (role === "guest") await portal.locator("#guest-stay").waitFor();
     if (role === "staff") await portal.getByText(/الفنادق المصرح بها · 1\/1/).waitFor();
     if (role === "staff") {
