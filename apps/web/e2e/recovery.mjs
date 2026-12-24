@@ -482,9 +482,10 @@ try {
   const accountant = await makeUser("finance");
   await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${accountant.id})`;
   await sql`insert into public.hotel_company_grants(company_id,user_id,role) values(${scope.company_id},${accountant.id},'financeDirector')`;
+  const financeTab = newTab();
   const financeToken = (
     await ok(
-      api("auth/login", { email: accountant.email, password, portal: "management" }),
+      api("auth/login", { email: accountant.email, password, portal: "management" }, undefined, financeTab),
       "finance login",
     )
   ).accessToken;
