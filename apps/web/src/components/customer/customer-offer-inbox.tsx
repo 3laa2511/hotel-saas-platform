@@ -48,17 +48,6 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     }).catch(()=>{if(active){forgetTab();setToken(null);setExpiresIn(0);}});
     return()=>{active=false;};
   },[]);
-  useEffect(()=>{
-    if(!token||!expiresIn)return;
-    const id=tabId();if(!id)return;
-    const timer=window.setTimeout(()=>{
-      void restoreTab(id).then(pair=>{
-        if(pair.audience!=="guest")throw new Error("wrong_portal");
-        setToken(pair.accessToken);setExpiresIn(pair.expiresIn);
-      }).catch(()=>{forgetTab();setToken(null);setExpiresIn(0);setNotice("expired");});
-    },Math.max(5000,(expiresIn-60)*1000));
-    return()=>window.clearTimeout(timer);
-  },[token,expiresIn]);
   const [signupStatus,setSignupStatus]=useState("");
   const [brand,setBrand]=useState<{name:string;accent:string;onlineBooking:boolean;guestOrders:boolean;policy?:z.infer<typeof stayPolicy>|undefined}|null>();
   useEffect(()=>{const controller=new AbortController();void (async()=>{
@@ -71,6 +60,17 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   const [offers,setOffers]=useState<Offer[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<"none"|"error"|"expired"|"logoutFailed"|"subscribed"|"unsubscribed">("none");
+  useEffect(()=>{
+    if(!token||!expiresIn)return;
+    const id=tabId();if(!id)return;
+    const timer=window.setTimeout(()=>{
+      void restoreTab(id).then(pair=>{
+        if(pair.audience!=="guest")throw new Error("wrong_portal");
+        setToken(pair.accessToken);setExpiresIn(pair.expiresIn);
+      }).catch(()=>{forgetTab();setToken(null);setExpiresIn(0);setNotice("expired");});
+    },Math.max(5000,(expiresIn-60)*1000));
+    return()=>window.clearTimeout(timer);
+  },[token,expiresIn]);
   const [revision,setRevision]=useState(0);
   const [loaded,setLoaded]=useState(false);
   useEffect(()=>{
