@@ -111,6 +111,10 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
       await tx`select public.hotel_bind_login(${user?.branch ?? null},${refresh}) as bound`;
     const [scope] = await tx`select hotel_private.portal_allowed(${audience}) as allowed`;
     if (!binding?.["bound"] || !scope?.["allowed"]) throw forbidden();
+    await tx`insert into hotel_private.login_portals(sid,actor,audience)
+      values(${sid},${id},${audience}) on conflict(sid) do nothing`;
+    const [portal] = await tx`select actor,audience from hotel_private.login_portals where sid=${sid}`;
+    if (portal?.["actor"] !== id || portal?.["audience"] !== audience) throw forbidden();
     await runtime(tx);
     const expiresIn = 1800;
     const meta = Buffer.from(
