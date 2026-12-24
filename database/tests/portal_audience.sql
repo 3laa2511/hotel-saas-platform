@@ -21,7 +21,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000130',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000130"}',true);
 do $$begin
- if not public.hotel_current_session_exists() then raise exception 'platform test session is not live'; end if;
+ if not hotel_private.auth_session_exists() then raise exception 'platform test Auth session is not live'; end if;
+ if public.hotel_current_session_exists() then raise exception 'unbound platform session was accepted'; end if;
  if not public.hotel_has_platform_role() then raise exception 'platform test grant is not recognized'; end if;
  if not hotel_private.portal_allowed('platform') then raise exception 'platform policy rejected the verified operator'; end if;
  if not public.hotel_bind_portal('platform') then raise exception 'platform audience binding failed'; end if;
@@ -30,6 +31,7 @@ do $$begin
  exception when insufficient_privilege then null; end;
 end$;
 do $begin
+ if not public.hotel_current_session_exists() then raise exception 'bound platform session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'platform' then raise exception 'platform portal was not persisted'; end if;
 end$;
 
@@ -44,6 +46,7 @@ do $begin
   then raise exception 'management account escalated portal'; end if;
 end$;
 do $begin
+ if not public.hotel_current_session_exists() then raise exception 'bound management session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'management' then raise exception 'management portal was not persisted'; end if;
 end$;
 
@@ -55,6 +58,7 @@ do $begin
   then raise exception 'guest account escalated portal'; end if;
 end$;
 do $begin
+ if not public.hotel_current_session_exists() then raise exception 'bound guest session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'guest' then raise exception 'guest portal was not persisted'; end if;
 end$;
 
@@ -65,6 +69,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
 do $$begin
+ if public.hotel_current_session_exists() then raise exception 'revoked portal session remained active'; end if;
  if public.hotel_current_portal() is not null then raise exception 'revoked portal grant remained active'; end if;
 end$$;
 reset role;
