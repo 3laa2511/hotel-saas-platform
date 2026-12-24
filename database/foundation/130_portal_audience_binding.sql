@@ -16,6 +16,11 @@ create function hotel_private.portal_allowed(audience text) returns boolean
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid(); br hotel_private.login_branches;
 begin
+ if u is null or not exists(
+  select from auth.users a where a.id=u and a.email_confirmed_at is not null
+   and a.deleted_at is null and not a.is_anonymous
+   and (a.banned_until is null or a.banned_until<=now())
+ ) then return false; end if;
  if not hotel_private.current_session_exists() then return false; end if;
  select * into br from hotel_private.login_branches
   where sid=(auth.jwt()->>'session_id')::uuid and actor=u;
@@ -104,4 +109,5 @@ revoke all on function public.hotel_bind_portal(text),public.hotel_current_porta
 grant execute on function public.hotel_bind_portal(text),public.hotel_current_portal()
  to authenticated;
 
+notify pgrst, 'reload schema';
 commit;
