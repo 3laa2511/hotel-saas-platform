@@ -43,7 +43,7 @@ function dateLabel(value: string, ar: boolean) {
   try { return new Intl.DateTimeFormat(ar ? "ar-EG" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
   catch { return value; }
 }
-function newnewRequestId() { return crypto.randomUUID(); }
+function newRequestId() { return crypto.randomUUID(); }
 function ActionNote({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
   return <p role="status" className={"rounded-xl border p-3 text-xs leading-5 " + (danger ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-muted-foreground")}>{children}</p>;
 }
@@ -76,7 +76,6 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
   const [relationshipRole, setRelationshipRole] = useState<GuestRelationshipRole>("leadGuest");
   const [consentContact, setConsentContact] = useState("");
   const [consentChannel, setConsentChannel] = useState<"email" | "sms" | "whatsapp">("email");
-  const [consentGranted, setConsentGranted] = useState(false);
   const [consentSource, setConsentSource] = useState("");
   const [consentReference, setConsentReference] = useState("");
   const [mergeTarget, setMergeTarget] = useState("");
