@@ -42,7 +42,7 @@ export function PortalHome({ entry }: { entry?: "platform" | "management" }) {
   const { locale, t, toggleLocale } = usePreferences();
   const { token, audience } = useWorkforceSession();
   const ar = locale === "ar";
-  if (token && audience === "staff") return <LiveWorkforcePage section="attendance" />;
+  if (token && audience === "staff") return <LiveWorkforcePage section="operations" />;
   if (token || entry)
     return (
       <WorkPortal
