@@ -1,6 +1,6 @@
 -- Install after the foundation migrations. Membership and branch are checked on every protected call.
 begin;
-create function hotel_private.portal_allowed(audience text) returns boolean
+create or replace function hotel_private.portal_allowed(audience text) returns boolean
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid(); br hotel_private.login_branches;
 begin
