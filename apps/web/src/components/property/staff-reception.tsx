@@ -48,7 +48,11 @@ export function StaffReception({
           : "Reception access unavailable. Retry"}
       </Button>
     );
-  if (!access) return null;
+  if (access === undefined) return <section className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{ar ? "جارٍ التحقق من صلاحية الاستقبال..." : "Checking reception access..."}</section>;
+  if (!access) return <section className="rounded-xl border border-dashed bg-card p-5 text-sm">
+    <h2 className="font-semibold">{ar ? "الاستقبال غير مفعّل لهذا الحساب" : "Reception is not enabled for this account"}</h2>
+    <p className="mt-1 text-muted-foreground">{ar ? "هذا القسم متاح لموظفي الاستقبال المخوّلين فقط. افتح تشغيل الفندق للوصول إلى أدوات قسمك، أو اطلب من المدير مراجعة صلاحيات حسابك." : "This area is available only to authorized front-desk staff. Open Hotel Operations for your department tools, or ask your manager to review your account permissions."}</p>
+  </section>;
   const scope = { companyId, propertyId };
   return (
     <section className="space-y-3">
