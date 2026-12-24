@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  AlertCircle, Archive, ArrowLeftRight, Building2, CheckCircle2, Clock3,
+  AlertCircle, Archive, ArrowLeftRight, Building2, CheckCircle2,
   History, Link2, Mail, Phone, Plus, RefreshCw, Search, ShieldCheck,
   UserRound, UserRoundPlus, Users, X,
 } from "lucide-react";
@@ -22,7 +22,7 @@ const field = "h-10 w-full min-w-0 rounded-lg border border-input bg-background 
 const label = "grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground";
 
 type Props = {
-  token: string;
+  token: string | null;
   scope: GuestCrmScope;
   ar: boolean;
   onExpired: () => void;
@@ -86,6 +86,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
 
   const run = useCallback(async (command: GuestCrmCommand) => {
     try {
+      if (!token) throw new GuestCrmError("expired");
       return await guestCrmRequest(token, scope, command);
     } catch (e) {
       const msg = messageFor(e, ar);
@@ -114,6 +115,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
   }, [run, query, selectedId]);
 
   useEffect(() => {
+    if (!token) { setLoading(false); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void (async () => {
@@ -141,7 +143,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
   }, [token, scope.companyId, scope.propertyId, query, ar, onExpired]);
 
   useEffect(() => {
-    if (!selectedId) { setDetail(null); return; }
+    if (!token || !selectedId) { setDetail(null); setDetailLoading(false); return; }
     const controller = new AbortController();
     setDetailLoading(true);
     void guestCrmRequest(token, scope, { action: "get", profileId: selectedId }, controller.signal)
