@@ -175,15 +175,7 @@ begin
  if not exists(select 1 from jsonb_array_elements(detail->'consents') x where x->>'id'=consent_id::text and x->>'granted'='false') then
   raise exception 'consent decision was not preserved on merge';
  end if;
- if (select count(*) from hotel_private.guest_profiles where company_id=c and id=duplicate_profile_id and merged_into=profile_id and archived_at is not null)<>1 then
-  raise exception 'source profile was not retained as a soft-merged record';
- end if;
- if (select count(*) from hotel_private.guest_profile_contacts where company_id=c and profile_id=duplicate_profile_id and retired_at is null)<>0 then
-  raise exception 'active contacts remained on merged profile';
- end if;
- if (select count(*) from hotel_private.guest_profile_consents co where co.company_id=c and co.id=consent_id and co.profile_id=profile_id and co.granted=false and source='Front desk opt-out' and source_reference='CRM-QA-01' and recorded_by=auth.uid())<>1 then
-  raise exception 'consent record fields did not survive profile reassociation';
- end if;
+ perform set_config('crm.test.target_profile',profile_id::text,true);
 
  begin
   perform public.hotel_guest_crm(c,p,jsonb_build_object('op','update','requestId',req,
@@ -201,9 +193,37 @@ end $$;
 
 -- The append-only consent trigger permits only the profile reassociation performed by an audited merge.
 reset role;
-do $$
-declare cid uuid:=current_setting('crm.test.consent_id')::uuid;
+do $
+declare
+ cid uuid:=current_setting('crm.test.consent_id')::uuid;
+ source_id uuid:=current_setting('crm.test.duplicate_profile')::uuid;
+ target_id uuid:=current_setting('crm.test.target_profile')::uuid;
+ c uuid:='10000000-0000-0000-0000-000000000391';
 begin
+ if (select count(*) from hotel_private.guest_profiles gp
+     where gp.company_id=c and gp.id=source_id and gp.merged_into=target_id and gp.archived_at is not null)<>1 then
+  raise exception 'source profile was not retained as a soft-merged record';
+ end if;
+ if (select count(*) from hotel_private.guest_profile_contacts ct
+     where ct.company_id=c and ct.profile_id=source_id and ct.retired_at is null)<>0 then
+  raise exception 'active contacts remained on merged profile';
+ end if;
+ if (select count(*) from hotel_private.guest_profile_consents co
+     where co.company_id=c and co.id=cid and co.profile_id=target_id and co.granted=false
+       and co.source='Front desk opt-out' and co.source_reference='CRM-QA-01'
+       and co.recorded_by='00000000-0000-0000-0000-000000000391'
+       and co.contact_id=current_setting('crm.test.consent_source_contact')::uuid)<>1 then
+  raise exception 'consent record fields did not survive profile reassociation';
+ end if;
+ if (select count(*) from hotel_private.guest_profile_merge_events me
+     where me.company_id=c and me.source_profile_id=source_id and me.target_profile_id=target_id)<>1 then
+  raise exception 'merge event was not persisted';
+ end if;
+ if not exists(select 1 from hotel_private.guest_profile_audit_events ae
+     where ae.company_id=c and ae.profile_id=target_id and ae.event_kind='profile_merged') then
+  raise exception 'profile merge audit event missing';
+ end if;
+
  begin update hotel_private.guest_profile_consents set granted=true where id=cid;
   raise exception 'consent decision mutation was allowed';
  exception when sqlstate '55000' then null;end;
