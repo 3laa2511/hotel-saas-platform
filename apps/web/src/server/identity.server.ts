@@ -1,3 +1,4 @@
+import { env as runtimeEnv } from "node:process";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
@@ -40,7 +41,7 @@ type RoleRow = z.infer<typeof roleRow>;
 function configFromEnv():Config {
   // The native PostgreSQL adapter is a disposable test harness only. Hosted
   // deployments must use the owner-managed Supabase Auth/PostgREST boundary.
-  if (process.env["NODE_ENV"] === "test" && process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true") {
+  if (runtimeEnv.NODE_ENV === "test" && runtimeEnv.HOTEL_TEST_POSTGRES_ADAPTER === "true") {
     return {url:"postgresql:",publishableKey:""};
   }
   return {
@@ -283,7 +284,7 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(!audience)throw new BoundaryError(401,"authentication_required");
     return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer",audience});
   }catch(error){
-    if(process.env["HOTEL_TEST_POSTGRES_ADAPTER"]==="true")console.error("native portal exchange failure",{url:config.url,nodeEnv:process.env["NODE_ENV"],error});
+    if(runtimeEnv.HOTEL_TEST_POSTGRES_ADAPTER==="true")console.error("native portal exchange failure",{url:config.url,nodeEnv:process.env["NODE_ENV"],error});
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);
   }
