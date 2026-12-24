@@ -16,7 +16,7 @@ cd "$sandbox/apps/web"
 git -C "$root" show "$base:apps/web/vite.config.ts" >vite.config.ts
 # Only supply the retired test host and view adapters. Business modules, guards,
 # services and API routes under test come from HEAD.
-for view in routes/__root routes/people-access routes/folios routes/reports routes/cashier-shift routes/procurement components/shell/app-shell; do
+for view in routes/__root routes/guest-directory routes/people-access routes/folios routes/reports routes/cashier-shift routes/procurement components/shell/app-shell; do
   git -C "$root" show "$base:apps/web/src/$view.tsx" >"src/$view.tsx"
 done
 unset HOTEL_DATABASE_URL DATABASE_URL
