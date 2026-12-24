@@ -183,11 +183,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     setError("");
     show(false);
     try {
+      const audience = portal === "management" && staffLogin ? "staff" : portal;
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
         portal === "management" ? String(form.get("branch")).trim() : undefined,
-        portal,
+        audience,
       );
       const available = result.access.items;
       const initial = result.access.items.length === 1 ? result.access.items[0] : undefined;
@@ -199,7 +200,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       setSession(null);
       setAccess(result.access);
       justVerified.current = true;
-      setAudience(portal);
+      setAudience(audience);
       setToken(result.token);
     } catch (e) {
       setError(
