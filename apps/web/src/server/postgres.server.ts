@@ -59,7 +59,7 @@ const login = z.strictObject({
   password: z.string().min(1).max(1024),
   branch: z.string().trim().min(1).max(96).optional(),
   portal: z.enum(["platform", "management", "staff", "guest"]).optional(),
-}).refine(x => z.string().email().safeParse(x.email).success ||
+}).refine(x => /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/u.test(x.email) ||
   (!!x.branch && /^[^@\\s]{1,64}$/u.test(x.email)));
 const renew = z.strictObject({ refreshToken: z.string().regex(/^[a-zA-Z0-9_-]{43}$/) });
 let padding: Promise<string> | undefined;
