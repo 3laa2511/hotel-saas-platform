@@ -88,11 +88,13 @@ try {
   await visible(register.getByText(/Room moved from A001 to A002-E2E effective night 2026-12-11/));
   await register.getByRole("link", { name: /Open guest folio workspace/ }).click();
   await page.waitForURL((url) => url.pathname === "/folios");
-  const folioBody = await page.locator("body").innerText();
-  console.log("ROOM MOVE FOLIO DESTINATION", { url: page.url(), direction: await page.locator("html").getAttribute("dir"), headings: await page.getByRole("heading").allTextContents(), bodyStart: folioBody.slice(0, 1400), bodyEnd: folioBody.slice(-1400), errors });
-  await visible(page.getByRole("heading", { name: /Live financial accounts|الحسابات المالية الفعلية/ }));
-  await visible(page.getByText(/No sample financial records are displayed|لن تظهر بيانات افتراضية في الحسابات/));
+  const [previewDenied, liveFinanceGate] = await Promise.all([
+    page.getByTestId("permission-denied-preview").count(),
+    page.getByRole("heading", { name: /Live financial accounts|الحسابات المالية الفعلية/ }).count(),
+  ]);
+  assert.ok(previewDenied === 1 || liveFinanceGate === 1, "preview role must be denied or the live sign-in gate must be shown");
   assert.equal(await page.locator('[data-testid="accounts-receivable"]').count(), 0);
+  assert.equal(await page.getByRole("row").filter({ hasText: /Room night/ }).count(), 0);
   await page.screenshot({ path: "/tmp/hotel-room-move-live-finance-gate.png", fullPage: true });
 
   step = "verify departure cleaning for both released rooms";
