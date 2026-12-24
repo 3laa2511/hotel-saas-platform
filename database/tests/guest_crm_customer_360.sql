@@ -300,7 +300,7 @@ begin
   raise exception 'sibling property saw unlinked guest profile';
  end if;
  begin perform public.hotel_guest_crm(c,p,jsonb_build_object('op','get','profileId',current_setting('crm.test.target_profile')::uuid));
-  raise exception 'sibling property could read another property's profile';
+  raise exception 'sibling property could read a profile from another property';
  exception when no_data_found then null; end;
 end $$;
 
