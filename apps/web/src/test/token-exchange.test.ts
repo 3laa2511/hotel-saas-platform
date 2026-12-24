@@ -6,7 +6,7 @@ const user={id:userId,is_anonymous:false};
 const issued={access_token:"aaa.bbb.ccc",refresh_token:"rotated_token",expires_in:3600,token_type:"bearer",user};
 const login={email:"user@example.test",password:" demo password "};
 const req=(body:unknown,headers:Record<string,string>={})=>new Request("https://hotel.example/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
-const provider=(bound=true,portalResult:unknown=true)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(bound)).mockResolvedValueOnce(Response.json(portalResult));
+const provider=(bound=true,portalResult:unknown=true)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(bound)).mockResolvedValueOnce(Response.json(portalResult)).mockResolvedValueOnce(Response.json(true));
 describe("guarded token exchange",()=>{
  it("is disabled by default in the absence of explicit enablement",async()=>{
   const f=vi.fn<typeof fetch>();
@@ -21,8 +21,9 @@ describe("guarded token exchange",()=>{
   expect(r.headers.get("cache-control")).toContain("no-store");
   expect(r.headers.has("set-cookie")).toBe(false);
   expect(f).toHaveBeenNthCalledWith(1,config.url+"/auth/v1/token?grant_type=password",expect.objectContaining({method:"POST",body:JSON.stringify(login),redirect:"error"}));
-  expect(f).toHaveBeenNthCalledWith(3,config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+issued.access_token})}));
-  expect(f).toHaveBeenNthCalledWith(5,config.url+"/rest/v1/rpc/hotel_bind_portal",expect.objectContaining({body:JSON.stringify({audience:"management"})}));
+  expect(f).toHaveBeenNthCalledWith(3,config.url+"/rest/v1/rpc/hotel_bind_login",expect.objectContaining({body:JSON.stringify({branch:null,renew:false})}));
+  expect(f).toHaveBeenNthCalledWith(4,config.url+"/rest/v1/rpc/hotel_bind_portal",expect.objectContaining({body:JSON.stringify({audience:"management"})}));
+  expect(f).toHaveBeenNthCalledWith(5,config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+issued.access_token})}));
  });
  it("binds the requested portal and rejects an audience the account does not hold",async()=>{
   const denied=provider(true,false).mockResolvedValueOnce(new Response(null,{status:204}));
@@ -30,7 +31,7 @@ describe("guarded token exchange",()=>{
   expect(response.status).toBe(403);
   expect(await response.json()).toEqual({error:"scope_forbidden"});
   expect(denied.mock.calls[4]?.[0]).toContain("/hotel_bind_portal");
-  expect(denied.mock.calls[5]?.[0]).toContain("/logout?scope=local");
+  expect(denied.mock.calls[4]?.[0]).toContain("/logout?scope=local");
  });
  it("rotates the refresh token using only the submitted refresh credential",async()=>{
   const f=provider(true,"management");
