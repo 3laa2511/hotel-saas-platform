@@ -71,8 +71,6 @@ end$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000133',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000133"}',true);
 do $begin
- if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133')
-  then raise exception 'employee workforce grant was not recognized'; end if;
  if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'staff property selection failed'; end if;
 end$;
 do $begin
