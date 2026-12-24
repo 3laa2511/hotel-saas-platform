@@ -11,6 +11,7 @@ import { PlatformDirectory } from "./platform-directory";
 import { StaffAccessConsole } from "./staff-access-console";
 import { SourcingInbox } from "./sourcing-inbox";
 import { FundingLink } from "./funding-page";
+import { GuestCrmWorkspace } from "./guest-crm-workspace";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -250,6 +251,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       ? [
           { id: "finance", label: ar ? "الحسابات والتحصيل" : "Finance", icon: Wallet, group: "finance" },
           { id: "team", label: ar ? "الفريق والصلاحيات" : "Team & access", icon: Users, group: "people" },
+          ...(active.can_guest_crm ? [{ id: "guests", label: ar ? "ملفات النزلاء الموحدة" : "Guest CRM · Customer 360", icon: Users, group: "people" }] : []),
         ]
       : []),
     { id: "inbox", label: ar ? "مركز المتابعة" : "Inbox", icon: Inbox, group: "followup" },
@@ -294,6 +296,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     operations: ar ? "متابعة تشغيل الفندق والمهام الميدانية." : "Follow daily hotel operations and on-the-floor tasks.",
     finance: ar ? "مراجعة الحسابات والتحصيل والتسويات." : "Review accounts, collections and settlements.",
     team: ar ? "إدارة فريق العمل والوصول والورديات." : "Manage staff, access and shift operations.",
+    guests: ar ? "ملف موحد لكل نزيل، مع الحجوزات والتواصل والموافقات وسجل الدمج." : "One guest profile with contacts, reservation links, consent and merge history.",
     inbox: ar ? "مراجعة التنبيهات والطلبات التي تحتاج متابعة." : "Review alerts and requests that need attention.",
     supply: ar ? "متابعة المشتريات والموردين وحركة المخزون." : "Track procurement, suppliers and inventory movement.",
     directory: ar ? "إدارة الشركات والفنادق وإعداداتها." : "Manage companies, hotels and their setup.",
