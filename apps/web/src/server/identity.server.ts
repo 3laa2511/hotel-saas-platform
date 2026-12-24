@@ -2275,3 +2275,117 @@ export async function handleSupplyChain(request: Request, config: Config = confi
     return jsonResponse({error:"inventory_unavailable"},503);
   }
 }
+
+
+// Guest CRM / Customer 360: all reads and writes use the caller's verified portal session.
+const guestCrmId = uuid;
+const guestCrmText = (max: number, min = 1) =>
+  z.string().trim().min(min).max(max).refine(value =>
+    !Array.from(value).some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127));
+const guestCrmRequestId = { requestId: uuid };
+const guestCrmScope = { companyId: uuid, propertyId: uuid };
+const guestCrmAction = z.discriminatedUnion("action", [
+  z.strictObject({ ...guestCrmScope, action: z.literal("search"), query: z.string().trim().max(120), limit: z.number().int().min(1).max(100).optional(), offset: z.number().int().min(0).max(1000000).optional() }),
+  z.strictObject({ ...guestCrmScope, action: z.literal("get"), profileId: uuid }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("create"), displayName: guestCrmText(200), preferredLanguage: z.enum(["ar","en","fr"]).optional(), email: z.string().trim().email().max(320).optional(), phone: guestCrmText(80).optional(), confirmDistinct: z.boolean().optional(), matchReviewReason: guestCrmText(500,8).optional() }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("update"), profileId: uuid, displayName: guestCrmText(200), preferredLanguage: z.enum(["ar","en","fr"]) }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("contact_add"), profileId: uuid, kind: z.enum(["email","phone"]), value: guestCrmText(320) }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("contact_retire"), profileId: uuid, contactId: uuid }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("link_reservation"), profileId: uuid, reservationId: uuid, relationshipRole: z.enum(["reservationHolder","leadGuest","occupant","payer","invoiceRecipient","authorizedRepresentative"]) }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("consent"), profileId: uuid, contactId: uuid, channel: z.enum(["email","sms","whatsapp"]), granted: z.boolean(), source: guestCrmText(200,3), sourceReference: guestCrmText(200).optional() }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("merge"), sourceProfileId: uuid, targetProfileId: uuid, reason: guestCrmText(500,8) }),
+  z.strictObject({ ...guestCrmScope, ...guestCrmRequestId, action: z.literal("archive"), profileId: uuid, reason: guestCrmText(300,8) }),
+]);
+const guestCrmContact = z.strictObject({
+  id: uuid, kind: z.enum(["email","phone"]), value: z.string().max(320),
+  isPrimary: z.boolean(), verifiedAt: z.string().datetime({offset:true}).nullable(),
+});
+const guestCrmSummary = z.strictObject({
+  id: uuid, displayName: z.string().min(1).max(200), preferredLanguage: z.enum(["ar","en","fr"]),
+  originPropertyId: uuid, createdAt: z.string().datetime({offset:true}), updatedAt: z.string().datetime({offset:true}),
+  contacts: z.array(guestCrmContact).max(40), reservationCount: z.number().int().nonnegative().safe(),
+});
+const guestCrmSearchResult = z.strictObject({
+  items: z.array(guestCrmSummary).max(100), total: z.number().int().nonnegative().safe(),
+  limit: z.number().int().min(1).max(100), offset: z.number().int().nonnegative().safe(),
+});
+const guestCrmDetail = z.strictObject({
+  id: uuid, displayName: z.string().min(1).max(200), preferredLanguage: z.enum(["ar","en","fr"]),
+  originPropertyId: uuid, createdAt: z.string().datetime({offset:true}), updatedAt: z.string().datetime({offset:true}),
+  contacts: z.array(guestCrmContact.extend({createdAt:z.string().datetime({offset:true})})).max(40),
+  reservations: z.array(z.strictObject({
+    reservationId: uuid, role: z.enum(["reservationHolder","leadGuest","occupant","payer","invoiceRecipient","authorizedRepresentative"]),
+    propertyId: uuid, status: z.string().max(40), linkedAt: z.string().datetime({offset:true}),
+  })).max(200),
+  consents: z.array(z.strictObject({
+    id: uuid, channel: z.enum(["email","sms","whatsapp"]), granted: z.boolean(),
+    source: z.string().max(200), recordedAt: z.string().datetime({offset:true}), contactId: uuid,
+  })).max(200),
+  mergeHistory: z.array(z.strictObject({
+    sourceProfileId: uuid, targetProfileId: uuid, reason: z.string().max(500),
+    mergedAt: z.string().datetime({offset:true}), mergedBy: uuid,
+  })).max(100),
+});
+const guestCrmWriteResult = z.discriminatedUnion("status", [
+  z.strictObject({status:z.literal("review_required"),potentialMatches:z.array(z.strictObject({
+    profileId:uuid,displayName:z.string().min(1).max(200),matchedOn:z.array(z.enum(["name","email","phone"])).min(1).max(3),
+  })).max(50)}),
+  z.strictObject({status:z.literal("created"),profileId:uuid}),
+  z.strictObject({status:z.literal("updated"),profileId:uuid}),
+  z.strictObject({status:z.literal("saved"),contactId:uuid}),
+  z.strictObject({status:z.literal("retired"),contactId:uuid}),
+  z.strictObject({status:z.literal("linked"),linkId:uuid}),
+  z.strictObject({status:z.literal("recorded"),consentId:uuid,granted:z.boolean()}),
+  z.strictObject({status:z.literal("merged"),sourceProfileId:uuid,targetProfileId:uuid,movedContacts:z.number().int().nonnegative(),duplicateContactsRetired:z.number().int().nonnegative(),movedReservationLinks:z.number().int().nonnegative(),duplicateReservationLinksRevoked:z.number().int().nonnegative()}),
+  z.strictObject({status:z.literal("archived"),profileId:uuid}),
+]);
+export async function handleGuestCrmRequest(request:Request,config:Config=configFromEnv(),fetcher:Fetcher=fetch):Promise<Response>{
+ try{
+  if(request.method!=="POST")return methodNotAllowed("POST");
+  const token=readBearer(request);
+  const parsed=guestCrmAction.safeParse(await boundedJson(request));
+  if(!parsed.success)throw new BoundaryError(400,"invalid_request");
+  const d=parsed.data;
+  const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
+  if(!user.success)throw new BoundaryError(401,"authentication_required");
+  const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
+  if(live===false)throw new BoundaryError(401,"authentication_required");
+  if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  const {companyId,propertyId,action,...payload}=d;
+  const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_crm",fetcher,{
+    c:companyId,p:propertyId,d:{op:action,...payload},
+  },true);
+  if(action==="search"){
+    const result=guestCrmSearchResult.safeParse(raw);
+    if(!result.success||result.data.items.length>result.data.limit||result.data.offset!==d.offset&&d.offset!==undefined||
+      result.data.limit!==d.limit&&d.limit!==undefined||result.data.items.some(x=>x.contacts.length>40))
+      throw new BoundaryError(503,"identity_unavailable");
+    return jsonResponse(result.data);
+  }
+  if(action==="get"){
+    const result=guestCrmDetail.safeParse(raw);
+    if(!result.success||result.data.id!==d.profileId)
+      throw new BoundaryError(503,"identity_unavailable");
+    return jsonResponse(result.data);
+  }
+  const result=guestCrmWriteResult.safeParse(raw);
+  if(!result.success)throw new BoundaryError(503,"identity_unavailable");
+  if(result.data.status==="created"&&action!=="create"||
+     result.data.status==="updated"&&action!=="update"||
+     result.data.status==="saved"&&action!=="contact_add"||
+     result.data.status==="retired"&&action!=="contact_retire"||
+     result.data.status==="linked"&&action!=="link_reservation"||
+     result.data.status==="recorded"&&action!=="consent"||
+     result.data.status==="merged"&&action!=="merge"||
+     result.data.status==="archived"&&action!=="archive"||
+     result.data.status==="review_required"&&action!=="create")
+    throw new BoundaryError(503,"identity_unavailable");
+  if(result.data.status==="merged"&&action==="merge"&&
+     (result.data.sourceProfileId!==d.sourceProfileId||result.data.targetProfileId!==d.targetProfileId))
+    throw new BoundaryError(503,"identity_unavailable");
+  return jsonResponse(result.data);
+ }catch(error){
+  if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
+  return jsonResponse({error:"identity_unavailable"},503);
+ }
+}
