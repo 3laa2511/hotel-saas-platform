@@ -40,7 +40,7 @@ type RoleRow = z.infer<typeof roleRow>;
 function configFromEnv():Config {
   // The native PostgreSQL adapter is a disposable test harness only. Hosted
   // deployments must use the owner-managed Supabase Auth/PostgREST boundary.
-  if (process.env.NODE_ENV === "test" && process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true") {
+  if (process.env["NODE_ENV"] === "test" && process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true") {
     return {url:"postgresql:",publishableKey:""};
   }
   return {
