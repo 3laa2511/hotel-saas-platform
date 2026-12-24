@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowRightLeft, History, Mail, RefreshCw, Search, Users } from "lucide-react";
+import { ArrowRightLeft, History, RefreshCw, Search, Users } from "lucide-react";
 import { z } from "zod";
 import { MESSAGES } from "@/i18n/config";
 import { formattingConfig } from "@/config/formatting";
@@ -230,7 +230,6 @@ export function StaffAccessConsole({ scope, token, ar, onExpired }: Props) {
   );
   const panels = [
     ["grants", Users, grants.length],
-    ["invites", Mail, data?.invites.length ?? 0],
     ["history", History, data?.transfers?.length ?? 0],
   ] as const;
 
