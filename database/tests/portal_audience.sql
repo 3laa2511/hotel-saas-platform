@@ -77,24 +77,14 @@ reset role;
 do $$begin
  if not exists(select 1 from hotel_private.login_branches where sid='10000000-0000-4000-8000-000000000133' and actor='00000000-0000-4000-8000-000000000133') then raise exception 'staff branch binding row missing'; end if;
  if not hotel_private.auth_session_exists() then raise exception 'staff raw Auth session missing'; end if;
- if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then
-  raise exception 'staff eligibility false: membership %, company %, property %, limited grant %, grant active %, uid %, exact grant %, function %',
-   exists(select 1 from public.hotel_memberships where company_id='20000000-0000-4000-8000-000000000131' and user_id='00000000-0000-4000-8000-000000000133' and active),
-   exists(select 1 from public.hotel_companies where id='20000000-0000-4000-8000-000000000131' and active),
-   exists(select 1 from public.hotel_properties where id='30000000-0000-4000-8000-000000000131' and company_id='20000000-0000-4000-8000-000000000131' and active),
-   exists(select 1 from public.hotel_limited_grants where company_id='20000000-0000-4000-8000-000000000131' and property_id='30000000-0000-4000-8000-000000000131' and user_id='00000000-0000-4000-8000-000000000133' and subject_id='00000000-0000-4000-8000-000000000133' and role='employee'),
-   exists(select 1 from public.hotel_limited_grants where user_id='00000000-0000-4000-8000-000000000133' and revoked_at is null and starts_at<=now() and (ends_at is null or ends_at>now())),
-   auth.uid(),
-   exists(select 1 from public.hotel_limited_grants where company_id='20000000-0000-4000-8000-000000000131' and property_id='30000000-0000-4000-8000-000000000131' and user_id='00000000-0000-4000-8000-000000000133' and subject_id='00000000-0000-4000-8000-000000000133' and role in ('maintenance','employee') and revoked_at is null and starts_at<=now() and (ends_at is null or ends_at>now())),
-   pg_get_functiondef('hotel_private.workforce_eligible(uuid,uuid,uuid)'::regprocedure);
-  
- end if;
- if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected under owner role'; end if;
-end$$;
+ if not hotel_private.workforce_grant_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff effective grant missing before portal bind'; end if;
+ if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee before bind'; end if;
+end$$;;
 set local role authenticated;
-do $$begin
+do $begin
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
  if not public.hotel_bind_portal('staff') then raise exception 'staff audience binding failed'; end if;
+ if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff self-service scope missing after portal bind'; end if;
  if public.hotel_bind_portal('management') or public.hotel_bind_portal('platform')
   then raise exception 'staff account escalated portal'; end if;
 end$$;
