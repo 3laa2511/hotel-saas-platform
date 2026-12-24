@@ -29,38 +29,38 @@ do $$begin
  if public.hotel_bind_portal('management') then raise exception 'session audience switch allowed'; end if;
  begin perform * from hotel_private.login_portals; raise exception 'private portal table exposed';
  exception when insufficient_privilege then null; end;
-end$;
-do $begin
+end$$;
+do $$begin
  if not public.hotel_current_session_exists() then raise exception 'bound platform session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'platform' then raise exception 'platform portal was not persisted'; end if;
-end$;
+end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
-do $begin
+do $$begin
  if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'management property selection failed'; end if;
-end$;
-do $begin
+end$$;
+do $$begin
  if not public.hotel_bind_portal('management') then raise exception 'management audience binding failed'; end if;
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('guest')
   then raise exception 'management account escalated portal'; end if;
-end$;
-do $begin
+end$$;
+do $$begin
  if not public.hotel_current_session_exists() then raise exception 'bound management session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'management' then raise exception 'management portal was not persisted'; end if;
-end$;
+end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000132',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000132"}',true);
-do $begin
+do $$begin
  if not public.hotel_bind_portal('guest') then raise exception 'guest audience binding failed'; end if;
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('management')
   then raise exception 'guest account escalated portal'; end if;
-end$;
-do $begin
+end$$;
+do $$begin
  if not public.hotel_current_session_exists() then raise exception 'bound guest session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'guest' then raise exception 'guest portal was not persisted'; end if;
-end$;
+end$$;
 
 reset role;
 update public.hotel_company_grants set revoked_at=now()
