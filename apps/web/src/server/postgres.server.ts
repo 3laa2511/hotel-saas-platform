@@ -110,6 +110,11 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     const [binding] =
       await tx`select public.hotel_bind_login(${user?.branch ?? null},${refresh}) as bound`;
     const [portalBinding] = await tx`select public.hotel_bind_portal(${audience}) as bound`;
+    if (process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true" && audience === "staff") {
+      const [scope] = await tx`select company_id,property_id from hotel_private.login_branches where sid=${sid} and actor=${id}`;
+      const [checks] = scope ? await tx`select hotel_private.auth_session_exists() as auth_session,hotel_private.workforce_grant_eligible(${scope["company_id"]},${scope["property_id"]},${id}) as grant_eligible,hotel_private.portal_allowed('staff') as portal_allowed,hotel_private.workforce_eligible(${scope["company_id"]},${scope["property_id"]},${id}) as workforce_eligible` : [null];
+      console.error("staff login diagnostics", { binding: binding?.["bound"], portalBinding: portalBinding?.["bound"], scope: Boolean(scope), checks });
+    }
     if (!binding?.["bound"] || !portalBinding?.["bound"]) throw forbidden();
     const [portal] = await tx`select public.hotel_current_portal() as audience`;
     const [session] = await tx`select public.hotel_current_session_exists() as bound`;
