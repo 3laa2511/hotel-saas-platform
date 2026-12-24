@@ -63,7 +63,7 @@ function readBearer(request: Request) {
   if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
   return match[1];
 }
-async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false, portalChecked = false): Promise<unknown> {
   if(config.url==="postgresql:")return nativeRpc(token,path,body);
   const origin = validConfig(config);
   const controlRpcs = new Set([
@@ -72,7 +72,7 @@ async function providerRequest(config: Config, token: string, path: string, fetc
     "/rest/v1/rpc/hotel_bind_portal",
     "/rest/v1/rpc/hotel_current_portal",
   ]);
-  if (path.startsWith("/rest/v1/rpc/") && !controlRpcs.has(path)) {
+  if (path.startsWith("/rest/v1/rpc/") && !controlRpcs.has(path) && !portalChecked) {
     let gate: Response;
     try {
       gate = await fetcher(origin + "/rest/v1/rpc/hotel_current_portal", {
@@ -130,11 +130,13 @@ export async function handleIdentityRequest(request: Request, config: Config = c
     if (session === false) throw new BoundaryError(401,"authentication_required");
     if (session !== true) throw new BoundaryError(503,"identity_unavailable");
     if (company === null || property === null) return jsonResponse({userId:user.data.id});
+    const audience = await providerRequest(config,token,"/rest/v1/rpc/hotel_current_portal",fetcher,{});
+    if (!portalAudience.safeParse(audience).success) throw new BoundaryError(401,"authentication_required");
     // Forward the same verified user token: PostgREST enforces RLS. Never use a privileged client.
     const args = {requested_company:company,requested_property:property};
     const [generalRaw,limitedRaw] = await Promise.all([
-      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_property_roles",fetcher,args),
-      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_limited_roles",fetcher,args),
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_property_roles",fetcher,args,false,true),
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_limited_roles",fetcher,args,false,true),
     ]);
     const general = z.array(roleRow).safeParse(generalRaw);
     const limited = z.array(roleRow).safeParse(limitedRaw);
