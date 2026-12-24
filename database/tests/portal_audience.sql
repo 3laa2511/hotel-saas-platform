@@ -2,11 +2,13 @@ begin;
 insert into auth.users(id,email,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000000130','platform@example.invalid',now()),
  ('00000000-0000-4000-8000-000000000131','manager@example.invalid',now()),
- ('00000000-0000-4000-8000-000000000132','guest@example.invalid',now());
+ ('00000000-0000-4000-8000-000000000132','guest@example.invalid',now()),
+ ('00000000-0000-4000-8000-000000000133','staff@example.invalid',now());
 insert into auth.sessions(id,user_id) values
  ('10000000-0000-4000-8000-000000000130','00000000-0000-4000-8000-000000000130'),
  ('10000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131'),
- ('10000000-0000-4000-8000-000000000132','00000000-0000-4000-8000-000000000132');
+ ('10000000-0000-4000-8000-000000000132','00000000-0000-4000-8000-000000000132'),
+ ('10000000-0000-4000-8000-000000000133','00000000-0000-4000-8000-000000000133');
 insert into public.hotel_platform_grants(user_id) values('00000000-0000-4000-8000-000000000130');
 insert into public.hotel_companies(id,slug,name) values
  ('20000000-0000-4000-8000-000000000131','portal-company','Portal Company');
@@ -16,6 +18,10 @@ insert into public.hotel_memberships(company_id,user_id) values
  ('20000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131');
 insert into public.hotel_company_grants(company_id,user_id,role) values
  ('20000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131','companyOwner');
+insert into public.hotel_memberships(company_id,user_id) values
+ ('20000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133');
+insert into public.hotel_limited_grants(company_id,property_id,user_id,role,subject_id) values
+ ('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133','employee','00000000-0000-4000-8000-000000000133');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000130',true);
@@ -57,10 +63,28 @@ do $$begin
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('management')
   then raise exception 'guest account escalated portal'; end if;
 end$$;
-do $$begin
+do $begin
  if not public.hotel_current_session_exists() then raise exception 'bound guest session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'guest' then raise exception 'guest portal was not persisted'; end if;
-end$$;
+end$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000133',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000133"}',true);
+do $begin
+ if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133')
+  then raise exception 'employee workforce grant was not recognized'; end if;
+ if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'staff property selection failed'; end if;
+end$;
+do $begin
+ if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
+ if not public.hotel_bind_portal('staff') then raise exception 'staff audience binding failed'; end if;
+ if public.hotel_bind_portal('management') or public.hotel_bind_portal('platform')
+  then raise exception 'staff account escalated portal'; end if;
+end$;
+do $begin
+ if not public.hotel_current_session_exists() then raise exception 'bound staff session is not live'; end if;
+ if public.hotel_current_portal() is distinct from 'staff' then raise exception 'staff portal was not persisted'; end if;
+end$;
 
 reset role;
 update public.hotel_company_grants set revoked_at=now()
