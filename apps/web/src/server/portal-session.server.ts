@@ -21,8 +21,8 @@ function setRefresh(response: Response, name: string, value: string) {
 }
 export async function portalExchange(request: Request, grant: "password" | "refresh_token") {
   const name = cookieName(request);
-  if (!request.headers.has("X-Portal-Tab")) return handleTokenExchange(request, grant);
-  if (!name) return new Response(null, { status: 403 });
+  // Never fall back to returning a long-lived refresh token in browser-readable JSON.
+  if (!name) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (grant === "refresh_token") {
     const value = request.headers
       .get("cookie")
