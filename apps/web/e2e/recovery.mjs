@@ -142,7 +142,7 @@ try {
   await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
   await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
   await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();
-  await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
+  await page.getByRole("button", { name: "إعداد الفندق", exact: true }).click();
   const form = (op) => page.locator('form[data-op="' + op + '"]');
   const fill = async (op, values) => {
     for (const [key, value] of Object.entries(values))
