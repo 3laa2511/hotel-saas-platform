@@ -1,5 +1,13 @@
 # Platform recovery tracker
 
+## 2026-12-24 integration correction
+
+- The hosted runtime remains on the existing Supabase Auth and PostgREST boundary. The native PostgreSQL adapter is permitted only for disposable integration tests when both `NODE_ENV=test` and `HOTEL_TEST_POSTGRES_ADAPTER=true` are explicitly set.
+- Portal login now has a forward migration, `130_portal_audience_binding.sql`, to bind one of platform, management, staff, or guest to the verified Auth session. Protected RPC calls verify that the bound audience remains valid; refresh restores the bound audience rather than trusting browser input.
+- The guest portal now uses the same HttpOnly refresh-cookie flow as the workforce portals. A missing tab binding fails closed rather than returning a refresh credential in browser-readable JSON.
+- Operational browser journeys removed from the recovery PR's primary workflow have been restored. Database and web CI are pending for the current PR head; no production migration, data change, or Vercel production deployment has been performed.
+
+
 - **As of:** 2026-12-23
 - **Repository:** 3laa2511/hotel-saas-platform
 - **Active recovery branch:** fix/platform-operational-recovery
