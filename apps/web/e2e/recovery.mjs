@@ -123,6 +123,12 @@ try {
   console.log(
     "PASS operational build blocks demo entry points and renders four mobile links in RTL and LTR",
   );
+  const chooser = await browser.newPage();
+  await chooser.goto(origin + "/portal");
+  for (const route of ["/platform/login", "/management/login", "/staff/login", "/guest/login"])
+    assert.equal(await chooser.locator('a[href="' + route + '"]').count(), 1, "portal chooser link " + route);
+  await chooser.close();
+  console.log("PASS portal chooser exposes platform, management, staff and guest workspaces");
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("dialog", (d) => d.accept());
   page.on("pageerror", (err) => console.error("Browser error", err.message.slice(0, 180)));
