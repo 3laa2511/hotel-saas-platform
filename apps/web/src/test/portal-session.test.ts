@@ -44,6 +44,15 @@ it("renews only the requested tab and rotates the cookie", async () => {
   expect(await upstream.json()).toEqual({ refreshToken: "prior" });
   expect(r.headers.get("set-cookie")).toContain("=rotated;");
 });
+it("rejects missing tab binding instead of exposing a refresh token", async () => {
+  const noTab = new Request(origin + "/api/auth/login", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "user@example.test", password: "password" }),
+  });
+  expect((await portalExchange(noTab, "password")).status).toBe(403);
+  expect(handleTokenExchange).not.toHaveBeenCalled();
+});
 it("rejects wrong origin or tab without invoking the provider", async () => {
   expect(
     (await portalExchange(request({ Origin: "https://other.example" }), "refresh_token")).status,
