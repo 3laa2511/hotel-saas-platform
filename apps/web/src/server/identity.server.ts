@@ -171,10 +171,12 @@ export async function handleLogoutRequest(request: Request, config: Config = con
 const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const refreshToken = z.string().min(1).max(4096).regex(/^[A-Za-z0-9_-]+$/);
 const emailAddress = z.string().trim().email().max(254);
+const portalAudience = z.enum(["platform", "management", "staff", "guest"]);
 const passwordInput = z.strictObject({
   email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(1024),
   branch: z.string().trim().min(1).max(96).optional(),
+  portal: portalAudience.optional(),
 }).refine(x => emailAddress.safeParse(x.email).success ||
   (!!x.branch && /^[^@\s]{1,64}$/u.test(x.email)));
 
@@ -244,10 +246,12 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(config.url==="postgresql:")return jsonResponse(await nativeExchange(input,grant==="refresh_token"));
     let body:Record<string,string>;
     let branch:string|null=null;
+    let audience:z.infer<typeof portalAudience>|null=null;
     if(grant==="password"){
       const result=passwordInput.safeParse(input);
       if(!result.success)throw new BoundaryError(400,"invalid_request");
       branch=result.data.branch??null;
+      audience=result.data.portal??(branch?"staff":"management");
       const identifier=result.data.email;
       const email=branch && !identifier.includes("@") ? await resolveStaffEmail(config,fetcher,identifier,branch) : identifier;
       body={email,password:result.data.password};
@@ -277,6 +281,15 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     try {
       const bound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_login",fetcher,{branch,renew:grant==="refresh_token"});
       if(bound!==true)throw new BoundaryError(401,"authentication_required");
+      if(grant==="password"){
+        const portalBound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_portal",fetcher,{audience});
+        if(portalBound!==true)throw new BoundaryError(403,"scope_forbidden");
+      }else{
+        const savedPortal=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_portal",fetcher,{});
+        const parsedPortal=portalAudience.safeParse(savedPortal);
+        if(!parsedPortal.success)throw new BoundaryError(401,"authentication_required");
+        audience=parsedPortal.data;
+      }
     } catch(error) {
       await handleLogoutRequest(new Request("https://localhost/api/auth/logout",{
         method:"POST",headers:{Authorization:"Bearer "+pair.access_token}
@@ -284,7 +297,8 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
       throw error;
     }
     // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
-    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
+    if(!audience)throw new BoundaryError(401,"authentication_required");
+    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer",audience});
   }catch(error){
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);
