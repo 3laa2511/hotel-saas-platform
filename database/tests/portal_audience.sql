@@ -30,7 +30,8 @@ end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
-do $$begin
+do $begin
+ if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'management property selection failed'; end if;
  if not public.hotel_bind_portal('management') or public.hotel_current_portal() is distinct from 'management'
   then raise exception 'management audience binding failed'; end if;
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('guest')
