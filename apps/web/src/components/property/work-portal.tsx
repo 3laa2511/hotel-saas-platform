@@ -915,14 +915,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   {purchasing.title}
                 </Link>
               )}
-              {page === "team" && (
-                <Link
-                  className="inline-block text-sm underline underline-offset-4"
-                  to="/people-access"
-                >
-                  {m.invite}
-                </Link>
-              )}
             </div>
           </div>
         </>
