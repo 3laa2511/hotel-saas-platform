@@ -284,7 +284,6 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(!audience)throw new BoundaryError(401,"authentication_required");
     return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer",audience});
   }catch(error){
-    if(runtimeEnv["HOTEL_TEST_POSTGRES_ADAPTER"]==="true")console.error("native portal exchange failure",{url:config.url,nodeEnv:process.env["NODE_ENV"],error});
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);
   }
