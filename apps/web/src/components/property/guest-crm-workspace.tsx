@@ -216,6 +216,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
         ...(createPhone.trim() ? { phone: createPhone.trim() } : {}),
         ...(confirmDistinct ? { confirmDistinct: true, matchReviewReason: matchReviewReason.trim() } : {}),
       });
+      if (!("status" in result)) throw new Error("invalid_create_receipt");
       if (result.status === "review_required") {
         setPotentialMatches(result.potentialMatches);
         setNotice(ar ? "وجدنا ملفات قد تتطابق. راجعها قبل إنشاء ملف مستقل." : "Potential matches found. Review them before creating a separate profile.");
