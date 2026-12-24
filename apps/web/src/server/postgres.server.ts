@@ -110,6 +110,9 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     const [binding] =
       await tx`select public.hotel_bind_login(${user?.branch ?? null},${refresh}) as bound`;
     const [portalBinding] = await tx`select public.hotel_bind_portal(${audience}) as bound`;
+    if (process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true" && audience === "staff") {
+      console.error("staff login bootstrap", { branchBound: binding?.["bound"], portalBound: portalBinding?.["bound"] });
+    }
     if (!binding?.["bound"] || !portalBinding?.["bound"]) throw forbidden();
     const [portal] = await tx`select public.hotel_current_portal() as audience`;
     const [session] = await tx`select public.hotel_current_session_exists() as bound`;
