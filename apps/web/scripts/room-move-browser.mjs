@@ -88,6 +88,7 @@ try {
   await visible(register.getByText(/Room moved from A001 to A002-E2E effective night 2026-12-11/));
   await register.getByRole("link", { name: /Open guest folio workspace/ }).click();
   await page.waitForURL((url) => url.pathname === "/folios");
+  console.log("ROOM MOVE PORTAL STORAGE", await page.evaluate(() => ({ session: Object.fromEntries(Object.entries(sessionStorage)), local: Object.fromEntries(Object.entries(localStorage)), cookies: document.cookie })));
   const [previewDenied, liveFinanceGate] = await Promise.all([
     page.getByTestId("permission-denied-preview").count(),
     page.getByRole("heading", { name: /Live financial accounts|الحسابات المالية الفعلية/ }).count(),
