@@ -70,7 +70,7 @@ describe("guarded token exchange",()=>{
   expect((await handleTokenExchange(req(login),"password",config,invalid,true)).status).toBe(503);
   const mismatch=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json({...user,id:"00000000-0000-4000-8000-000000000002"}));
   expect((await handleTokenExchange(req(login),"password",config,mismatch,true)).status).toBe(401);
-  const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json("management")).mockResolvedValueOnce(Response.json(false)).mockResolvedValueOnce(new Response(null,{status:204}));
+  const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(false)).mockResolvedValueOnce(new Response(null,{status:204}));
   expect((await handleTokenExchange(req(login),"password",config,revoked,true)).status).toBe(401);
  });
  it("bounds slow provider calls and fails closed on an ambiguous Auth timeout",async()=>{
