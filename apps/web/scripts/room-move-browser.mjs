@@ -88,8 +88,8 @@ try {
   await visible(register.getByText(/Room moved from A001 to A002-E2E effective night 2026-12-11/));
   await register.getByRole("link", { name: /Open guest folio workspace/ }).click();
   await page.waitForURL((url) => url.pathname === "/folios");
-  await visible(page.getByRole("heading", { name: "Live financial accounts", exact: true }));
-  await visible(page.getByText(/No sample financial records are displayed\./));
+  await visible(page.getByRole("heading", { name: /Live financial accounts|الحسابات المالية الفعلية/ }));
+  await visible(page.getByText(/No sample financial records are displayed|لن تظهر بيانات افتراضية في الحسابات/));
   assert.equal(await page.locator('[data-testid="accounts-receivable"]').count(), 0);
   await page.screenshot({ path: "/tmp/hotel-room-move-live-finance-gate.png", fullPage: true });
 
