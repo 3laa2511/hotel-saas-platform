@@ -38,7 +38,15 @@ const roleRow = z.object({ role: z.string(), scope_kind: z.string(), scope_id: u
 type RoleRow = z.infer<typeof roleRow>;
 
 function configFromEnv():Config {
-  return {url:"postgresql:",publishableKey:""};
+  // The native PostgreSQL adapter is a disposable test harness only. Hosted
+  // deployments must use the owner-managed Supabase Auth/PostgREST boundary.
+  if (process.env.NODE_ENV === "test" && process.env["HOTEL_TEST_POSTGRES_ADAPTER"] === "true") {
+    return {url:"postgresql:",publishableKey:""};
+  }
+  return {
+    url: process.env["HOTEL_SUPABASE_URL"] ?? "",
+    publishableKey: process.env["HOTEL_SUPABASE_PUBLISHABLE_KEY"] ?? "",
+  };
 }
 function validConfig(config: Config) {
   let url: URL;
