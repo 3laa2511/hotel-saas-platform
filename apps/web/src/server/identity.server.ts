@@ -63,28 +63,9 @@ function readBearer(request: Request) {
   if (!match?.[1] || raw.length > 8192) throw new BoundaryError(401,"authentication_required");
   return match[1];
 }
-async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false, portalChecked = false): Promise<unknown> {
+async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
   if(config.url==="postgresql:")return nativeRpc(token,path,body);
   const origin = validConfig(config);
-  const controlRpcs = new Set([
-    "/rest/v1/rpc/hotel_current_session_exists",
-    "/rest/v1/rpc/hotel_bind_login",
-    "/rest/v1/rpc/hotel_bind_portal",
-    "/rest/v1/rpc/hotel_current_portal",
-  ]);
-  if (path.startsWith("/rest/v1/rpc/") && !controlRpcs.has(path) && !portalChecked) {
-    let gate: Response;
-    try {
-      gate = await fetcher(origin + "/rest/v1/rpc/hotel_current_portal", {
-        method: "POST",
-        headers: { apikey: config.publishableKey, Authorization: "Bearer " + token, Accept: "application/json", "Content-Type": "application/json" },
-        body: "{}", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(providerTimeoutMs),
-      });
-    } catch { throw new BoundaryError(503, "identity_unavailable"); }
-    if (gate.status === 401 || gate.status === 403 || (gate.ok && !(await gate.json().then(v => ["platform","management","staff","guest"].includes(v)).catch(() => false))))
-      throw new BoundaryError(401, "authentication_required");
-    if (!gate.ok) throw new BoundaryError(503, "identity_unavailable");
-  }
   let result: Response;
   try {
     result = await fetcher(origin + path, {
@@ -135,8 +116,8 @@ export async function handleIdentityRequest(request: Request, config: Config = c
     // Forward the same verified user token: PostgREST enforces RLS. Never use a privileged client.
     const args = {requested_company:company,requested_property:property};
     const [generalRaw,limitedRaw] = await Promise.all([
-      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_property_roles",fetcher,args,false,true),
-      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_limited_roles",fetcher,args,false,true),
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_property_roles",fetcher,args),
+      providerRequest(config,token,"/rest/v1/rpc/hotel_effective_limited_roles",fetcher,args),
     ]);
     const general = z.array(roleRow).safeParse(generalRaw);
     const limited = z.array(roleRow).safeParse(limitedRaw);
@@ -277,9 +258,6 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     const pair=issued.data;
     const verified=userSchema.safeParse(await providerRequest(config,pair.access_token,"/auth/v1/user",fetcher));
     if(!verified.success || verified.data.id!==pair.user.id)throw new BoundaryError(401,"authentication_required");
-    const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
-    if(session===false)throw new BoundaryError(401,"authentication_required");
-    if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     try {
       const bound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_login",fetcher,{branch,renew:grant==="refresh_token"});
       if(bound!==true)throw new BoundaryError(401,"authentication_required");
@@ -292,6 +270,9 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
         if(!parsedPortal.success)throw new BoundaryError(401,"authentication_required");
         audience=parsedPortal.data;
       }
+      const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+      if(session===false)throw new BoundaryError(401,"authentication_required");
+      if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     } catch(error) {
       await handleLogoutRequest(new Request("https://localhost/api/auth/logout",{
         method:"POST",headers:{Authorization:"Bearer "+pair.access_token}
