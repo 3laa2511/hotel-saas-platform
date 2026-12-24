@@ -77,9 +77,9 @@ begin
  insert into hotel_private.login_portals(sid,actor,audience)
   values(s,u,audience) on conflict(sid) do nothing;
  select * into saved from hotel_private.login_portals where sid=s for update;
+ if saved.sid is null then raise exception 'portal_session_binding_missing'; end if;
  return saved.actor=u and saved.audience=audience and hotel_private.portal_allowed(audience);
-exception when foreign_key_violation or unique_violation then return false;
-end $$;
+end $;
 revoke all on function hotel_private.bind_portal(text) from public,anon,authenticated,service_role;
 grant execute on function hotel_private.bind_portal(text) to authenticated;
 
