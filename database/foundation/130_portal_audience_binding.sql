@@ -151,7 +151,7 @@ begin
  insert into hotel_private.login_branches values(s,u,target.c,target.p);
  return true;
 exception when no_data_found or too_many_rows or unique_violation then return false;
-end $;
+end $bind_login$;
 
 create function public.hotel_bind_portal(audience text) returns boolean
 language sql security invoker set search_path='' as $$
