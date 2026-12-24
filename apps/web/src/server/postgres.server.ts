@@ -70,9 +70,8 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
     throw new AccessError(400, "invalid_request");
   const user = credentials?.data;
   let verified: string | undefined;
-  let address: string | undefined;
   if (user) {
-    address = user.email.includes("@") ? user.email.toLowerCase() : user.email.toLowerCase() + "@staff.hotel-saas.invalid";
+    const address = user.email.includes("@") ? user.email.toLowerCase() : user.email.toLowerCase() + "@staff.hotel-saas.invalid";
     const account = await db().begin(async (tx) => {
       await runtime(tx);
       const [throttle] =
@@ -104,7 +103,8 @@ export async function nativeExchange(input: unknown, refresh: boolean) {
       audience = saved["audience"];
     }
     if (!id) throw deny();
-    if (user && address) {
+    if (user) {
+      const address = user.email.includes("@") ? user.email.toLowerCase() : user.email.toLowerCase() + "@staff.hotel-saas.invalid";
       await tx`insert into auth.sessions(id,user_id) values(${sid},${id})`;
       await tx`delete from auth.attempts where identifier=${digest(address)}`;
     }
