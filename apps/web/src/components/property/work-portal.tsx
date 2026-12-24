@@ -9,6 +9,7 @@ import { OperationalFinance } from "./operational-finance";
 import { RoomDesk } from "./room-desk";
 import { PlatformDirectory } from "./platform-directory";
 import { StaffAccessConsole } from "./staff-access-console";
+import { IdentityProvisioning } from "./identity-provisioning";
 import { SourcingInbox } from "./sourcing-inbox";
 import { FundingLink } from "./funding-page";
 import { GuestCrmWorkspace } from "./guest-crm-workspace";
@@ -69,7 +70,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
-  const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -185,7 +185,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
-        staffLogin ? String(form.get("branch")).trim() : undefined,
+        portal === "management" ? String(form.get("branch")).trim() : undefined,
         portal,
       );
       const available = result.access.items;
@@ -393,53 +393,22 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
             {portal === "management" && (
               <label className="grid gap-2 text-sm font-medium">
-                {locale === "ar" ? "نوع الدخول" : "Sign in as"}
-                <select
-                  className="rounded-lg border bg-background p-3"
-                  disabled={busy}
-                  value={staffLogin ? "staff" : "admin"}
-                  onChange={(e) => {
-                    const mode = e.target.value;
-                    e.currentTarget.form?.reset();
-                    setStaffLogin(mode === "staff");
-                    setError("");
-                    show(false);
-                  }}
-                >
-                  <option value="staff">{locale === "ar" ? "مدير فندق" : "Hotel manager"}</option>
-                  <option value="admin">
-                    {locale === "ar" ? "إدارة الشركة" : "Company administrator"}
-                  </option>
-                </select>
-              </label>
-            )}
-            {staffLogin && (
-              <label className="grid gap-2 text-sm font-medium">
-                {locale === "ar" ? "كود المنشأة" : "Hotel code"}
-                <Input
-                  required
-                  name="branch"
-                  dir="ltr"
-                  maxLength={96}
-                  autoComplete="off"
-                  placeholder="RUH-01"
-                />
+                {locale === "ar" ? "كود الفندق" : "Hotel code"}
+                <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
                 <span className="text-xs text-muted-foreground">
-                  {locale === "ar"
-                    ? "لو الكود متكرر، اكتب كود الشركة/كود الفندق."
-                    : "For shared codes use company/hotel."}
+                  {locale === "ar" ? "اكتب كود الفندق كما سلّمه لك مسؤول المنصة أو مدير الفندق." : "Enter the hotel code provided by the platform administrator or hotel manager."}
                 </span>
               </label>
             )}
             <label className="grid gap-2 text-sm font-medium">
-              {s.email}
+              {portal === "management" ? (locale === "ar" ? "اسم المستخدم" : "Username") : s.email}
               <Input
                 required
                 autoComplete="username"
                 name="email"
                 dir="ltr"
-                type="email"
-                maxLength={254}
+                type={portal === "management" ? "text" : "email"}
+                maxLength={portal === "management" ? 32 : 254}
               />
             </label>
             <div className="grid gap-2 text-sm font-medium">
@@ -837,6 +806,16 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       </>
                     )}
                   </div>
+                  {page === "team" && active.can_manage && (
+                    <IdentityProvisioning
+                      key={active.company_id + ":" + active.property_id + ":identity"}
+                      token={token}
+                      ar={locale === "ar"}
+                      mode="staff"
+                      companyId={active.company_id}
+                      propertyId={active.property_id}
+                    />
+                  )}
                   {page === "team" && active.can_manage && accounts && (
                     <section className="min-w-0 space-y-3">
                       <p className="text-sm text-muted-foreground">
@@ -925,14 +904,17 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 </>
               )}
               {page === "directory" && portal === "platform" && (
-                <PlatformDirectory
+                <>
+                  <IdentityProvisioning token={token} ar={locale === "ar"} mode="owner" />
+                  <PlatformDirectory
                   token={token}
                   ar={locale === "ar"}
                   expired={() => {
                     clear();
                     setError(s.expired);
                   }}
-                />
+                  />
+                </>
               )}
               {page === "finance" && <FundingLink token={token} className={link} />}
               {page === "supply" && (
