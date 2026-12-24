@@ -70,6 +70,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
+  const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -386,6 +387,23 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
             {portal === "management" && (
               <label className="grid gap-2 text-sm font-medium">
+                {locale === "ar" ? "نوع الدخول" : "Sign in as"}
+                <select
+                  className="rounded-lg border bg-background p-3"
+                  disabled={busy}
+                  value={staffLogin ? "staff" : "admin"}
+                  onChange={(e) => {
+                    setStaffLogin(e.target.value === "staff");
+                    setError("");
+                  }}
+                >
+                  <option value="staff">{locale === "ar" ? "مدير الفندق" : "Hotel manager"}</option>
+                  <option value="admin">{locale === "ar" ? "إدارة الشركة" : "Company administrator"}</option>
+                </select>
+              </label>
+            )}
+            {portal === "management" && (
+              <label className="grid gap-2 text-sm font-medium">
                 {locale === "ar" ? "كود الفندق" : "Hotel code"}
                 <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
                 <span className="text-xs text-muted-foreground">
@@ -394,7 +412,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </label>
             )}
             <label className="grid gap-2 text-sm font-medium">
-              {portal === "management" ? (locale === "ar" ? "اسم المستخدم" : "Username") : s.email}
+              {portal === "management" ? (staffLogin ? (locale === "ar" ? "اسم المستخدم" : "Username") : (locale === "ar" ? "اسم المستخدم أو البريد الإلكتروني" : "Username or email")) : s.email}
               <Input
                 required
                 autoComplete="username"
