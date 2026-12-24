@@ -449,7 +449,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {busy ? s.working : s.signIn}
             </Button>
           </form>
-          <aside className="space-y-2 rounded-xl border bg-card p-5 text-sm md:col-span-2">
+          {!(portal === "management" && staffLogin) && <aside className="space-y-2 rounded-xl border bg-card p-5 text-sm md:col-span-2">
             <h2 className="font-semibold">{m.guest}</h2>
             <p className="text-muted-foreground">{m.guestHelp}</p>
             <Link
@@ -459,7 +459,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {m.booking}
               <ArrowUpRight size={15} />
             </Link>
-          </aside>
+          </aside>}
         </div>
       ) : (
         <>
