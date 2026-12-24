@@ -557,4 +557,24 @@ jobs:
 
       # CRM RPC calls run with authenticated portal JWTs; private-table assertions run only after RESET ROLE.
       - name: Verify Guest CRM identity, consent, merge and tenant isolation
-        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/guest_crm_customer_360.sql
+        id: guest-crm-acceptance
+        continue-on-error: true
+        run: |
+          set +e
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/guest_crm_customer_360.sql 2>&1 | tee "${RUNNER_TEMP}/guest-crm-acceptance.log"
+          test_status=${PIPESTATUS[0]}
+          echo "exit_code=${test_status}" >> "$GITHUB_OUTPUT"
+          exit "$test_status"
+
+      - name: Upload Guest CRM acceptance diagnostics
+        if: steps.guest-crm-acceptance.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-crm-acceptance-diagnostics
+          path: ${{ runner.temp }}/guest-crm-acceptance.log
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Fail when Guest CRM acceptance fails
+        if: steps.guest-crm-acceptance.outcome == 'failure'
+        run: exit 1
