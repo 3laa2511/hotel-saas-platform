@@ -84,11 +84,15 @@ set local role authenticated;
 do $$begin
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
  if not public.hotel_bind_portal('staff') then raise exception 'staff audience binding failed'; end if;
- if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff self-service scope missing after portal bind'; end if;
  if public.hotel_bind_portal('management') or public.hotel_bind_portal('platform')
   then raise exception 'staff account escalated portal'; end if;
-end$$;
-do $$begin
+end$;
+reset role;
+do $begin
+ if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff self-service scope missing after portal bind'; end if;
+end$;
+set local role authenticated;
+do $begin
  if not public.hotel_current_session_exists() then raise exception 'bound staff session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'staff' then raise exception 'staff portal was not persisted'; end if;
 end$$;
