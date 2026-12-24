@@ -78,9 +78,9 @@ jobs:
           node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/ /tmp/hotel-mobile.png
           node "$RUNNER_TEMP/hotel-e2e/node_modules/playwright/cli.js" screenshot --browser chromium --viewport-size="390,844" --full-page --wait-for-timeout=1200 http://127.0.0.1:4173/reports /tmp/hotel-reports-mobile.png
 
-      - name: Exercise group reservation to receivables browser journey
-        timeout-minutes: 8
-        run: node scripts/group-journey-browser.mjs
+      - name: Verify live finance routes never expose preview receivables
+        timeout-minutes: 5
+        run: node scripts/live-finance-route-browser.mjs
 
       - name: Exercise room move against isolated approved inventory fixtures
         timeout-minutes: 8
