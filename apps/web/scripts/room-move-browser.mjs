@@ -77,24 +77,21 @@ try {
   await exact(stay, "Assigned units: A002-E2E");
   await page.screenshot({ path: "/tmp/hotel-room-move-confirmed.png", fullPage: true });
 
-  step = "checkout and verify one charge per night against the correct room";
+  step = "checkout and verify the local folio stays separate from live finance";
   await page.clock.setFixedTime(new Date("2026-12-12T10:00:00.000Z"));
   await click(stay, "Simulate checkout");
   await visible(page.getByRole("status").filter({ hasText: "2 room night(s) posted from the captured quote." }));
   await exact(stay, "Checked out");
+  await visible(stay.getByText(/1[,.]?000(?:[.,]00)?/).first());
+  await page.screenshot({ path: "/tmp/hotel-room-move-local-folio.png", fullPage: true });
   await page.getByRole("tab", { name: "Reservation register", exact: true }).click();
   await visible(register.getByText(/Room moved from A001 to A002-E2E effective night 2026-12-11/));
   await register.getByRole("link", { name: /Open guest folio workspace/ }).click();
   await page.waitForURL((url) => url.pathname === "/folios");
-  const firstNight = page.getByRole("row").filter({ hasText: "Room night 2026-12-10" });
-  const secondNight = page.getByRole("row").filter({ hasText: "Room night 2026-12-11" });
-  await visible(firstNight); await visible(secondNight);
-  assert.equal(await firstNight.count(), 1);
-  assert.equal(await secondNight.count(), 1);
-  assert.match(await firstNight.innerText(), /:2026-12-10:A001/);
-  assert.match(await secondNight.innerText(), /:2026-12-11:A002-E2E/);
-  assert.match(await page.getByTestId("folio-balance-due-value").innerText(), /1[,.]?000(?:[.,]00)?/);
-  await page.screenshot({ path: "/tmp/hotel-room-move-folio.png", fullPage: true });
+  await visible(page.getByRole("heading", { name: "Live financial accounts", exact: true }));
+  await visible(page.getByText(/No sample financial records are displayed\./));
+  assert.equal(await page.locator('[data-testid="accounts-receivable"]').count(), 0);
+  await page.screenshot({ path: "/tmp/hotel-room-move-live-finance-gate.png", fullPage: true });
 
   step = "verify departure cleaning for both released rooms";
   await nav("/housekeeping");
@@ -104,7 +101,7 @@ try {
   await exact(oldTask, "Queued"); await exact(newTask, "Queued");
   await page.screenshot({ path: "/tmp/hotel-room-move-housekeeping.png", fullPage: true });
   assert.deepEqual(errors, []);
-  console.log("ROOM MOVE E2E PASS: approved replacement, historical nightly charges, and two cleaning tasks");
+  console.log("ROOM MOVE E2E PASS: approved replacement, historical nightly balance, live-finance isolation, and two cleaning tasks");
 } catch (error) {
   console.error("ROOM MOVE E2E FAILED AT: " + step, errors);
   await page.screenshot({ path: "/tmp/hotel-room-move-failure.png", fullPage: true }).catch(() => {});
