@@ -85,6 +85,7 @@ do $$begin
    exists(select 1 from public.hotel_limited_grants where company_id='20000000-0000-4000-8000-000000000131' and property_id='30000000-0000-4000-8000-000000000131' and user_id='00000000-0000-4000-8000-000000000133' and subject_id='00000000-0000-4000-8000-000000000133' and role='employee'),
    exists(select 1 from public.hotel_limited_grants where user_id='00000000-0000-4000-8000-000000000133' and revoked_at is null and starts_at<=now() and (ends_at is null or ends_at>now())),
    auth.uid();
+  raise exception 'workforce_eligible definition: %',pg_get_functiondef('hotel_private.workforce_eligible(uuid,uuid,uuid)'::regprocedure);
  end if;
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected under owner role'; end if;
 end$$;
