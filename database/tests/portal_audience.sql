@@ -70,17 +70,17 @@ end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000133',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000133"}',true);
-do $begin
+do $$begin
  if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'staff property selection failed'; end if;
-end$;
+end$$;
 reset role;
-do $begin
+do $$begin
  if not exists(select 1 from hotel_private.login_branches where sid='10000000-0000-4000-8000-000000000133' and actor='00000000-0000-4000-8000-000000000133') then raise exception 'staff branch binding row missing'; end if;
  if not hotel_private.auth_session_exists() then raise exception 'staff raw Auth session missing'; end if;
  if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff workforce eligibility query false'; end if;
-end$;
+end$$;
 set local role authenticated;
-do $begin
+do $$begin
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
  if not public.hotel_bind_portal('staff') then raise exception 'staff audience binding failed'; end if;
  if public.hotel_bind_portal('management') or public.hotel_bind_portal('platform')
