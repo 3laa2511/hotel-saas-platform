@@ -227,7 +227,7 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-5xl space-y-6 py-3 sm:py-8">
-      {!token&&<Link to="/access" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
+      {!token&&<Link to="/portal" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <ShieldCheck size={18} />
