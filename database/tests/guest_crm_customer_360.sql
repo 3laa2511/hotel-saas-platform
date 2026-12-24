@@ -193,7 +193,7 @@ end $$;
 
 -- The append-only consent trigger permits only the profile reassociation performed by an audited merge.
 reset role;
-do $
+do $$
 declare
  cid uuid:=current_setting('crm.test.consent_id')::uuid;
  source_id uuid:=current_setting('crm.test.duplicate_profile')::uuid;
