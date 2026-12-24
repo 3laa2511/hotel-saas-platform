@@ -12,6 +12,19 @@ create table hotel_private.login_portals (
 alter table hotel_private.login_portals enable row level security;
 revoke all on hotel_private.login_portals from public,anon,authenticated,service_role;
 
+create function hotel_private.auth_session_exists() returns boolean
+language sql stable security definer set search_path='' as $
+ select auth.uid() is not null
+  and auth.jwt()->>'role'='authenticated'
+  and auth.jwt()->>'is_anonymous' is distinct from 'true'
+  and exists(
+   select from auth.sessions s
+   where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid()
+  )
+$;
+revoke all on function hotel_private.auth_session_exists() from public,anon,authenticated,service_role;
+grant execute on function hotel_private.auth_session_exists() to authenticated;
+
 create function hotel_private.portal_allowed(audience text) returns boolean
 language plpgsql stable security definer set search_path='' as $$
 declare u uuid:=auth.uid(); br hotel_private.login_branches;
@@ -21,7 +34,7 @@ begin
    and a.deleted_at is null and not a.is_anonymous
    and (a.banned_until is null or a.banned_until<=now())
  ) then return false; end if;
- if not hotel_private.current_session_exists() then return false; end if;
+ if not hotel_private.auth_session_exists() then return false; end if;
  select * into br from hotel_private.login_branches
   where sid=(auth.jwt()->>'session_id')::uuid and actor=u;
  if audience='platform' then
@@ -71,7 +84,7 @@ language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); s uuid; saved hotel_private.login_portals;
 begin
  if requested_audience not in ('platform','management','staff','guest')
-  or not hotel_private.current_session_exists()
+  or not hotel_private.auth_session_exists()
   or not hotel_private.portal_allowed(requested_audience) then return false; end if;
  s:=(auth.jwt()->>'session_id')::uuid;
  insert into hotel_private.login_portals(sid,actor,audience)
@@ -90,7 +103,7 @@ create function hotel_private.current_portal() returns text
 language plpgsql stable security definer set search_path='' as $$
 declare saved hotel_private.login_portals;
 begin
- if not hotel_private.current_session_exists() then return null; end if;
+ if not hotel_private.auth_session_exists() then return null; end if;
  select * into saved from hotel_private.login_portals
   where sid=(auth.jwt()->>'session_id')::uuid and actor=auth.uid();
  if not found or not hotel_private.portal_allowed(saved.audience) then return null; end if;
@@ -98,6 +111,48 @@ begin
 end $$;
 revoke all on function hotel_private.current_portal() from public,anon,authenticated,service_role;
 grant execute on function hotel_private.current_portal() to authenticated;
+
+-- Every normal authenticated request must use a session that has a valid,
+-- immutable portal binding. Login bootstrap uses auth_session_exists() instead.
+create or replace function hotel_private.current_session_exists() returns boolean
+language sql stable security definer set search_path='' as $
+ select hotel_private.auth_session_exists()
+  and exists(
+   select from hotel_private.login_portals p
+   where p.sid=(auth.jwt()->>'session_id')::uuid
+    and p.actor=auth.uid()
+    and hotel_private.portal_allowed(p.audience)
+  )
+$;
+
+
+-- Login branch selection runs before the portal binding exists, so it uses
+-- the raw verified Auth session. All later business RPCs use current_session_exists().
+create or replace function hotel_private.bind_login(branch text,renew boolean) returns boolean
+language plpgsql security definer set search_path='' as $
+declare u uuid:=auth.uid(); s uuid; target record; saved hotel_private.login_branches;
+begin
+ if not hotel_private.auth_session_exists() then return false; end if;
+ s:=(auth.jwt()->>'session_id')::uuid;
+ select * into saved from hotel_private.login_branches where sid=s;
+ if found then
+  return saved.actor=u and exists(select from hotel_private.login_targets(u,branch) where c=saved.company_id and p=saved.property_id)
+   and (renew or branch is not null);
+ end if;
+ if branch is null then
+  return public.hotel_has_platform_role() or exists(
+    select from public.hotel_company_grants g join public.hotel_memberships m using(company_id,user_id)
+    join public.hotel_companies co on co.id=g.company_id where g.user_id=u and m.active and co.active
+    and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()))
+   or (not exists(select from public.hotel_memberships where user_id=u)
+       and not exists(select from hotel_private.login_targets(u,null)));
+ end if;
+ if renew then return false; end if;
+ select * into strict target from hotel_private.login_targets(u,branch);
+ insert into hotel_private.login_branches values(s,u,target.c,target.p);
+ return true;
+exception when no_data_found or too_many_rows or unique_violation then return false;
+end $;
 
 create function public.hotel_bind_portal(audience text) returns boolean
 language sql security invoker set search_path='' as $$
