@@ -23,6 +23,7 @@ export const workforceChoicesSchema = z.object({
         can_self: z.boolean(),
         can_intake: z.boolean().optional(),
         can_master: z.boolean().optional(),
+        can_guest_crm: z.boolean().optional(),
       }),
     )
     .max(200),
