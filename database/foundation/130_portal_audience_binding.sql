@@ -21,7 +21,8 @@ language sql stable security definer set search_path='' as $auth_session$
    select from auth.sessions s
    where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid()
   )
-$auth_session$;revoke all on function hotel_private.auth_session_exists() from public,anon,authenticated,service_role;
+$auth_session$;
+revoke all on function hotel_private.auth_session_exists() from public,anon,authenticated,service_role;
 grant execute on function hotel_private.auth_session_exists() to authenticated;
 
 create function hotel_private.portal_allowed(audience text) returns boolean
@@ -122,7 +123,9 @@ language sql stable security definer set search_path='' as $current_session$
     and p.actor=auth.uid()
     and hotel_private.portal_allowed(p.audience)
   )
-$current_session$;-- Login branch selection runs before the portal binding exists, so it uses
+$current_session$;
+
+-- Login branch selection runs before the portal binding exists, so it uses
 -- the raw verified Auth session. All later business RPCs use current_session_exists().
 create or replace function hotel_private.bind_login(branch text,renew boolean) returns boolean
 language plpgsql security definer set search_path='' as $bind_login$
