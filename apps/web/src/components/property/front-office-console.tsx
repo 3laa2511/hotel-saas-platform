@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { StayChangePanel } from "./stay-change-panel";
 import { InHouseMovePanel } from "./in-house-move-panel";
@@ -95,6 +95,23 @@ export function FrontOfficeConsole({
     setData(null);
     setData(worklist.parse(await call({ action: "list" })));
   }
+  useEffect(() => {
+    let live = true;
+    setBusy(true);
+    void call({ action: "list" })
+      .then((raw) => {
+        if (live) setData(worklist.parse(raw));
+      })
+      .catch(() => {
+        if (live) setMessage(ar ? "تعذر تحميل قائمة الاستقبال." : "Could not load the front-office worklist.");
+      })
+      .finally(() => {
+        if (live) setBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [token, scope.companyId, scope.propertyId, ar]);
   async function prepare(item: Item, operation: Draft["operation"]) {
     setDraft({ item, operation, requestId: crypto.randomUUID() });
     setConfirmed(false);
