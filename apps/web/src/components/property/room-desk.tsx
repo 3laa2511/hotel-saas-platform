@@ -1,7 +1,7 @@
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
 import {
   deskCatalog,
@@ -80,6 +80,45 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     setPick(undefined);
     setSearch(undefined);
   }
+  useEffect(() => {
+    let live = true;
+    setBusy(true);
+    setMessage("");
+    void roomDesk(token, scope, { op: "catalog" })
+      .then((raw) => {
+        const next = deskCatalog.parse(raw);
+        if (staff) {
+          next.manage = false;
+          next.pricing = false;
+          next.cancellations = [];
+        }
+        if (!live) return;
+        setData(next);
+        setTab(staff ? "list" : next.manage && !next.rooms.length ? "setup" : "rooms");
+        setStage(!next.buildings.length ? 0 : !next.types.length ? 1 : 2);
+      })
+      .catch((error) => {
+        if (!live) return;
+        if (error instanceof WorkspaceError && error.code === "expired") {
+          expire();
+          return;
+        }
+        setMessage(
+          error instanceof WorkspaceError && error.code === "denied"
+            ? t("صلاحية غير متاحة لهذا الفندق.", "You do not have access to this hotel.")
+            : t(
+                "تعذر تحميل بيانات الفندق. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.",
+                "Could not load hotel data. Check connectivity and permissions, then retry.",
+              ),
+        );
+      })
+      .finally(() => {
+        if (live) setBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [token, scope.companyId, scope.propertyId, staff, expire, ar]);
   async function run(cmd: { op: string; [key: string]: unknown }, form?: HTMLFormElement) {
     if (busy) return;
     setBusy(true);
