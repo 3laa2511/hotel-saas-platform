@@ -78,7 +78,10 @@ begin
   values(s,u,audience) on conflict(sid) do nothing;
  select * into saved from hotel_private.login_portals where sid=s for update;
  if saved.sid is null then raise exception 'portal_session_binding_missing'; end if;
- return saved.actor=u and saved.audience=audience and hotel_private.portal_allowed(audience);
+ if saved.actor is distinct from u then raise exception 'portal_session_actor_mismatch'; end if;
+ if saved.audience is distinct from audience then raise exception 'portal_session_audience_mismatch'; end if;
+ if not hotel_private.portal_allowed(audience) then raise exception 'portal_session_policy_changed'; end if;
+ return true;
 end $;
 revoke all on function hotel_private.bind_portal(text) from public,anon,authenticated,service_role;
 grant execute on function hotel_private.bind_portal(text) to authenticated;
