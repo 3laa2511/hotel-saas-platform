@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ComponentProps, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,7 +20,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
   const t = (a: string, b: string) => ar ? a : b;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [created, setCreated] = useState<{ username: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ username: string } | null>(null);
   const [department, setDepartment] = useState<string>("frontOffice");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,7 +74,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
         };
         throw new Error(messages[String(result.error)] ?? t("تعذر إنشاء الحساب. حاول مرة أخرى.", "Could not create the account. Try again."));
       }
-      setCreated({ username, password });
+      setCreated({ username });
       setNotice(mode === "owner"
         ? t("تم إنشاء حساب المالك والشركة والفندق وربط الصلاحيات.", "Owner account, company and hotel were created and linked.")
         : t("تم إنشاء حساب الموظف وربطه بالفندق والقسم.", "Employee account was created and scoped to this hotel and department."));
@@ -85,7 +85,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
     }
   }
 
-  const field = (label: string, name: string, props: Record<string, unknown> = {}) => (
+  const field = (label: string, name: string, props: ComponentProps<typeof Input> = {}) => (
     <label className="grid gap-1.5 text-sm font-medium" key={name}>
       {label}
       <Input name={name} required {...props} />
@@ -136,7 +136,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
       {created && <div className="rounded-lg border border-emerald-600/30 p-3 text-sm">
         <p className="font-semibold">{t("بيانات الحساب", "Account credentials")}</p>
         <p className="mt-1">{t("اسم المستخدم:", "Username:")} <bdi dir="ltr">{created.username}</bdi></p>
-        <p>{t("كلمة المرور التي أدخلتها:", "Password entered:")} <bdi dir="ltr">••••••••••••</bdi></p>
+        <p>{t("كلمة المرور هي التي أدخلتها في النموذج.", "The password is the one entered in the form.")}</p>
         <p className="mt-2 text-xs text-muted-foreground">{t("سلّم بيانات الدخول للموظف أو المالك عبر قناة خاصة. لن نرسل بريدًا إلكترونيًا.", "Share the credentials privately. No email is sent.")}</p>
       </div>}
     </section>
