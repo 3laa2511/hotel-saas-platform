@@ -68,7 +68,8 @@ begin
   );
  end if;
  if audience='staff' then
-  return br.sid is not null and hotel_private.workforce_eligible(br.company_id,br.property_id,u);
+  -- Login is not portal-bound yet here; use the raw effective grant predicate to avoid a current-session recursion.
+  return br.sid is not null and hotel_private.workforce_grant_eligible(br.company_id,br.property_id,u);
  end if;
  if audience='guest' then
   return br.sid is null and not public.hotel_has_platform_role()
