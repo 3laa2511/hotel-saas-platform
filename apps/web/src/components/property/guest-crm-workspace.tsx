@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle, Archive, ArrowLeftRight, Building2, CheckCircle2, Clock3,
   History, Link2, Mail, Phone, Plus, RefreshCw, Search, ShieldCheck,
@@ -28,6 +28,7 @@ type Props = {
   onExpired: () => void;
 };
 type PotentialMatch = Extract<GuestCrmWriteResult, { status: "review_required" }>["potentialMatches"][number];
+type GuestRelationshipRole = "reservationHolder" | "leadGuest" | "occupant" | "payer" | "invoiceRecipient" | "authorizedRepresentative";
 
 function messageFor(error: unknown, ar: boolean) {
   if (error instanceof GuestCrmError) {
@@ -42,8 +43,8 @@ function dateLabel(value: string, ar: boolean) {
   try { return new Intl.DateTimeFormat(ar ? "ar-EG" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
   catch { return value; }
 }
-function RequestId() { return crypto.randomUUID(); }
-function ActionNote({ children, danger = false }: { children: React.ReactNode; danger?: boolean }) {
+function newnewRequestId() { return crypto.randomUUID(); }
+function ActionNote({ children, danger = false }: { children: ReactNode; danger?: boolean }) {
   return <p role="status" className={"rounded-xl border p-3 text-xs leading-5 " + (danger ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/20 bg-primary/5 text-muted-foreground")}>{children}</p>;
 }
 
@@ -72,7 +73,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
   const [contactKind, setContactKind] = useState<"email" | "phone">("phone");
   const [contactValue, setContactValue] = useState("");
   const [reservationId, setReservationId] = useState("");
-  const [relationshipRole, setRelationshipRole] = useState<GuestCrmCommand extends { action: "link_reservation" } ? never : "reservationHolder" | "leadGuest" | "occupant" | "payer" | "invoiceRecipient" | "authorizedRepresentative">("leadGuest");
+  const [relationshipRole, setRelationshipRole] = useState<GuestRelationshipRole>("leadGuest");
   const [consentContact, setConsentContact] = useState("");
   const [consentChannel, setConsentChannel] = useState<"email" | "sms" | "whatsapp">("email");
   const [consentGranted, setConsentGranted] = useState(false);
@@ -163,10 +164,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
     setConsentChannel(preferred?.kind === "email" ? "email" : "sms");
   }, [detail]);
 
-  const selected = useMemo(() => profiles.find(p => p.id === selectedId), [profiles, selectedId]);
   const reservationCount = useMemo(() => profiles.reduce((sum, row) => sum + row.reservationCount, 0), [profiles]);
-  const emailContact = detail?.contacts.some(c => c.kind === "email") ?? false;
-  const phoneContact = detail?.contacts.some(c => c.kind === "phone") ?? false;
   const contactForChannel = detail?.contacts.find(c => c.id === consentContact);
   const canSubmitConsent = !!contactForChannel &&
     ((consentChannel === "email" && contactForChannel.kind === "email") ||
@@ -176,15 +174,24 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
     await loadProfiles(offset, false);
   }
   async function mutate(command: GuestCrmCommand, success: string) {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true); setNotice(""); setError("");
     try {
       await run(command);
       setNotice(success);
       await loadProfiles(offset, false);
-      if (selectedId) {
-        const fresh = await run({ action: "get", profileId: selectedId });
-        if (!("items" in fresh) && !("status" in fresh)) setDetail(fresh);
+      if (command.action === "merge") {
+        setSelectedId(command.targetProfileId);
+      } else if (command.action === "archive") {
+        setSelectedId("");
+        setDetail(null);
+      } else if (selectedId) {
+        try {
+          const fresh = await run({ action: "get", profileId: selectedId });
+          if (!("items" in fresh) && !("status" in fresh)) setDetail(fresh);
+        } catch {
+          // A list refresh may have made the selected profile unavailable; keep the write receipt.
+        }
       }
       return true;
     } catch {
@@ -204,7 +211,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await run({
-        action: "create", requestId: RequestId(), displayName: createName.trim(), preferredLanguage: createLanguage,
+        action: "create", requestId: newRequestId(), displayName: createName.trim(), preferredLanguage: createLanguage,
         ...(createEmail.trim() ? { email: createEmail.trim() } : {}),
         ...(createPhone.trim() ? { phone: createPhone.trim() } : {}),
         ...(confirmDistinct ? { confirmDistinct: true, matchReviewReason: matchReviewReason.trim() } : {}),
@@ -347,7 +354,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                 <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
                   <label className={label}>{ar ? "اسم العرض" : "Display name"}<Input value={editName} onChange={e => setEditName(e.target.value)} maxLength={200}/></label>
                   <label className={label}>{ar ? "اللغة" : "Language"}<select className={field} value={editLanguage} onChange={e => setEditLanguage(e.target.value as "ar" | "en" | "fr")}><option value="ar">العربية</option><option value="en">English</option><option value="fr">Français</option></select></label>
-                  <div className="flex items-end"><Button size="sm" disabled={busy || editName.trim() === detail.displayName && editLanguage === detail.preferredLanguage} onClick={() => void mutate({action:"update",requestId:RequestId(),profileId:detail.id,displayName:editName.trim(),preferredLanguage:editLanguage},ar?"تم تحديث الملف.":"Profile updated.")}>{ar ? "حفظ التعديل" : "Save changes"}</Button></div>
+                  <div className="flex items-end"><Button size="sm" disabled={busy || editName.trim() === detail.displayName && editLanguage === detail.preferredLanguage} onClick={() => void mutate({action:"update",requestId:newRequestId(),profileId:detail.id,displayName:editName.trim(),preferredLanguage:editLanguage},ar?"تم تحديث الملف.":"Profile updated.")}>{ar ? "حفظ التعديل" : "Save changes"}</Button></div>
                 </div>
               </div>
 
@@ -357,12 +364,12 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                   {detail.contacts.length ? <div className="grid gap-2 sm:grid-cols-2">{detail.contacts.map(item => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-xl border p-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">{item.kind==="email"?<Mail size={16}/>:<Phone size={16}/>}</span>
                     <div className="min-w-0 flex-1"><p className="break-all text-xs font-semibold">{item.value}</p><p className="mt-1 text-[10px] text-muted-foreground">{item.isPrimary ? (ar?"أساسي":"Primary") : (ar?"إضافي":"Additional")} · {item.verifiedAt ? (ar?"موثّق":"Verified") : (ar?"غير موثّق":"Unverified")}</p></div>
-                    {retireContactId===item.id ? <div className="flex gap-1"><Button size="sm" variant="destructive" className="h-8 px-2" disabled={busy} onClick={() => { void mutate({action:"contact_retire",requestId:RequestId(),profileId:detail.id,contactId:item.id},ar?"تم إيقاف وسيلة التواصل.":"Contact retired."); setRetireContactId(""); }}>{ar?"تأكيد":"Confirm"}</Button><Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setRetireContactId("")}>{ar?"إلغاء":"Cancel"}</Button></div> : <button className="rounded-lg p-2 text-muted-foreground hover:bg-muted" title={ar?"إيقاف وسيلة التواصل":"Retire contact"} onClick={() => setRetireContactId(item.id)}><Archive size={14}/></button>}
+                    {retireContactId===item.id ? <div className="flex gap-1"><Button size="sm" variant="destructive" className="h-8 px-2" disabled={busy} onClick={() => { void mutate({action:"contact_retire",requestId:newRequestId(),profileId:detail.id,contactId:item.id},ar?"تم إيقاف وسيلة التواصل.":"Contact retired."); setRetireContactId(""); }}>{ar?"تأكيد":"Confirm"}</Button><Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => setRetireContactId("")}>{ar?"إلغاء":"Cancel"}</Button></div> : <button className="rounded-lg p-2 text-muted-foreground hover:bg-muted" title={ar?"إيقاف وسيلة التواصل":"Retire contact"} onClick={() => setRetireContactId(item.id)}><Archive size={14}/></button>}
                   </div>)}</div> : <p className="rounded-xl border border-dashed p-4 text-xs text-muted-foreground">{ar?"لا توجد وسائل تواصل مسجلة.":"No contact methods recorded."}</p>}
                   <div className="grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_auto]">
                     <select className={field} value={contactKind} onChange={e => setContactKind(e.target.value as "email"|"phone")}><option value="phone">{ar?"هاتف":"Phone"}</option><option value="email">Email</option></select>
                     <Input value={contactValue} onChange={e=>setContactValue(e.target.value)} placeholder={contactKind==="email"?"name@example.com":"+966…"} maxLength={320}/>
-                    <Button size="sm" disabled={busy||contactValue.trim().length<3} onClick={async()=>{const ok=await mutate({action:"contact_add",requestId:RequestId(),profileId:detail.id,kind:contactKind,value:contactValue.trim()},ar?"تم حفظ وسيلة التواصل.":"Contact saved.");if(ok)setContactValue("");}}><Plus size={14}/>{ar?"إضافة":"Add"}</Button>
+                    <Button size="sm" disabled={busy||contactValue.trim().length<3} onClick={async()=>{const ok=await mutate({action:"contact_add",requestId:newRequestId(),profileId:detail.id,kind:contactKind,value:contactValue.trim()},ar?"تم حفظ وسيلة التواصل.":"Contact saved.");if(ok)setContactValue("");}}><Plus size={14}/>{ar?"إضافة":"Add"}</Button>
                   </div>
                 </section>
 
@@ -374,7 +381,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                     <select className={field} value={relationshipRole} onChange={e=>setRelationshipRole(e.target.value as typeof relationshipRole)}>
                       <option value="leadGuest">{ar?"النزيل الرئيسي":"Lead guest"}</option><option value="reservationHolder">{ar?"صاحب الحجز":"Reservation holder"}</option><option value="occupant">{ar?"شاغل الوحدة":"Occupant"}</option><option value="payer">{ar?"الدافع":"Payer"}</option><option value="invoiceRecipient">{ar?"مستلم الفاتورة":"Invoice recipient"}</option><option value="authorizedRepresentative">{ar?"ممثل مفوض":"Authorized representative"}</option>
                     </select>
-                    <Button size="sm" disabled={busy||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(reservationId.trim())} onClick={async()=>{const ok=await mutate({action:"link_reservation",requestId:RequestId(),profileId:detail.id,reservationId:reservationId.trim(),relationshipRole},ar?"تم ربط الحجز بالملف.":"Reservation linked.");if(ok)setReservationId("");}}><Link2 size={14}/>{ar?"ربط":"Link"}</Button>
+                    <Button size="sm" disabled={busy||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(reservationId.trim())} onClick={async()=>{const ok=await mutate({action:"link_reservation",requestId:newRequestId(),profileId:detail.id,reservationId:reservationId.trim(),relationshipRole},ar?"تم ربط الحجز بالملف.":"Reservation linked.");if(ok)setReservationId("");}}><Link2 size={14}/>{ar?"ربط":"Link"}</Button>
                   </div>
                 </section>
 
@@ -387,7 +394,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                     <label className={label}>{ar?"مصدر الموافقة أو السحب":"Consent source"}<Input value={consentSource} onChange={e=>setConsentSource(e.target.value)} placeholder={ar?"نموذج موقع، توقيع، مكتب استقبال…":"Web form, signature, front desk…"} maxLength={200}/></label>
                     <label className={label}>{ar?"مرجع إثبات اختياري":"Optional evidence reference"}<Input value={consentReference} onChange={e=>setConsentReference(e.target.value)} maxLength={200}/></label>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-2"><Button size="sm" disabled={busy||!canSubmitConsent} onClick={async()=>{const ok=await mutate({action:"consent",requestId:RequestId(),profileId:detail.id,contactId:consentContact,channel:consentChannel,granted:true,source:consentSource.trim(),...(consentReference.trim()?{sourceReference:consentReference.trim()}:{})},ar?"تم تسجيل الموافقة.":"Consent recorded.");if(ok){setConsentSource("");setConsentReference("");}}}><ShieldCheck size={14}/>{ar?"تسجيل موافقة":"Record opt-in"}</Button><Button size="sm" variant="outline" disabled={busy||!canSubmitConsent} onClick={async()=>{const ok=await mutate({action:"consent",requestId:RequestId(),profileId:detail.id,contactId:consentContact,channel:consentChannel,granted:false,source:consentSource.trim(),...(consentReference.trim()?{sourceReference:consentReference.trim()}:{})},ar?"تم تسجيل سحب الموافقة.":"Opt-out recorded.");if(ok){setConsentSource("");setConsentReference("");}}}>{ar?"سحب الموافقة":"Record opt-out"}</Button></div></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-2"><Button size="sm" disabled={busy||!canSubmitConsent} onClick={async()=>{const ok=await mutate({action:"consent",requestId:newRequestId(),profileId:detail.id,contactId:consentContact,channel:consentChannel,granted:true,source:consentSource.trim(),...(consentReference.trim()?{sourceReference:consentReference.trim()}:{})},ar?"تم تسجيل الموافقة.":"Consent recorded.");if(ok){setConsentSource("");setConsentReference("");}}}><ShieldCheck size={14}/>{ar?"تسجيل موافقة":"Record opt-in"}</Button><Button size="sm" variant="outline" disabled={busy||!canSubmitConsent} onClick={async()=>{const ok=await mutate({action:"consent",requestId:newRequestId(),profileId:detail.id,contactId:consentContact,channel:consentChannel,granted:false,source:consentSource.trim(),...(consentReference.trim()?{sourceReference:consentReference.trim()}:{})},ar?"تم تسجيل سحب الموافقة.":"Opt-out recorded.");if(ok){setConsentSource("");setConsentReference("");}}}>{ar?"سحب الموافقة":"Record opt-out"}</Button></div></div>
                 </section>
 
                 <section className="space-y-3 border-t pt-4">
@@ -396,7 +403,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                     <select className={field} value={mergeTarget} onChange={e=>setMergeTarget(e.target.value)}><option value="">{ar?"الملف الرئيسي المستهدف":"Target profile"}</option>{profiles.filter(p=>p.id!==detail.id).map(p=><option key={p.id} value={p.id}>{p.displayName} · {p.id.slice(0,8)}</option>)}</select>
                     <Input value={mergeReason} onChange={e=>setMergeReason(e.target.value)} placeholder={ar?"سبب الدمج (8 أحرف على الأقل)":"Merge reason (8+ characters)"} maxLength={500}/>
-                    <Button size="sm" variant="outline" disabled={busy||!mergeTarget||mergeReason.trim().length<8} onClick={async()=>{const ok=await mutate({action:"merge",requestId:RequestId(),sourceProfileId:detail.id,targetProfileId:mergeTarget,reason:mergeReason.trim()},ar?"تم دمج الملفين مع حفظ سجل التدقيق.":"Profiles merged with audit history preserved.");if(ok){setMergeTarget("");setMergeReason("");setSelectedId(mergeTarget);}}}><ArrowLeftRight size={14}/>{ar?"دمج":"Merge"}</Button>
+                    <Button size="sm" variant="outline" disabled={busy||!mergeTarget||mergeReason.trim().length<8} onClick={async()=>{const ok=await mutate({action:"merge",requestId:newRequestId(),sourceProfileId:detail.id,targetProfileId:mergeTarget,reason:mergeReason.trim()},ar?"تم دمج الملفين مع حفظ سجل التدقيق.":"Profiles merged with audit history preserved.");if(ok){setMergeTarget("");setMergeReason("");setSelectedId(mergeTarget);}}}><ArrowLeftRight size={14}/>{ar?"دمج":"Merge"}</Button>
                   </div>
                 </section>
 
@@ -404,7 +411,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                   <p className="max-w-lg text-[11px] leading-5 text-muted-foreground">{ar ? "الأرشفة تخفي الملف من البحث ولا تحذف سجل الحجوزات أو الموافقات أو التدقيق." : "Archiving removes this profile from search without deleting reservation, consent or audit history."}</p>
                   <div className="flex flex-wrap gap-2">
                     <Input className="h-9 w-48" value={archiveReason} onChange={e=>setArchiveReason(e.target.value)} maxLength={300} placeholder={ar?"سبب الأرشفة":"Archive reason"}/>
-                    <Button size="sm" variant="destructive" disabled={busy||archiveReason.trim().length<8} onClick={async()=>{const ok=await mutate({action:"archive",requestId:RequestId(),profileId:detail.id,reason:archiveReason.trim()},ar?"تمت أرشفة ملف النزيل.":"Guest profile archived.");if(ok){setArchiveReason("");setSelectedId("");}}}><Archive size={14}/>{ar?"أرشفة الملف":"Archive profile"}</Button>
+                    <Button size="sm" variant="destructive" disabled={busy||archiveReason.trim().length<8} onClick={async()=>{const ok=await mutate({action:"archive",requestId:newRequestId(),profileId:detail.id,reason:archiveReason.trim()},ar?"تمت أرشفة ملف النزيل.":"Guest profile archived.");if(ok){setArchiveReason("");setSelectedId("");}}}><Archive size={14}/>{ar?"أرشفة الملف":"Archive profile"}</Button>
                   </div>
                 </section>
               </div>
