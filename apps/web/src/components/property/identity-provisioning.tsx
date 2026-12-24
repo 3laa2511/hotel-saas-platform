@@ -98,8 +98,8 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
         <h3 className="font-semibold">{mode === "owner" ? t("إنشاء حساب مالك فندق", "Create hotel owner account") : t("إنشاء حساب موظف", "Create employee account")}</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           {mode === "owner"
-            ? t("هذه العملية متاحة لمسؤول المنصة فقط، وتنشئ الشركة والفندق وحساب المالك دفعة واحدة.", "Platform administrators only. Creates the company, hotel and owner account together.")
-            : t("ينشئ مدير الفندق حسابًا لموظف تابع لهذا الفندق فقط. لا يحتاج الموظف إلى بريد إلكتروني.", "Hotel managers can create accounts only for employees of this hotel. No email is required.")}
+            ? t("مسؤول المنصة فقط ينشئ حساب المالك والشركة والفندق دفعة واحدة. اسم المستخدم فريد على مستوى المنصة.", "Platform administrators only. Creates the owner, company and hotel together. Usernames are unique platform-wide.")
+            : t("ينشئ مدير الفندق حسابات موظفي فندقه فقط دون بريد إلكتروني. يجب أن يكون اسم المستخدم فريدًا على مستوى المنصة.", "Hotel managers create accounts only for their hotel, without email. Usernames must be unique across the platform.")}
         </p>
       </div>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
