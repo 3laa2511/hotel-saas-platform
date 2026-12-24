@@ -1,6 +1,29 @@
 -- Isolated PostgreSQL only. All synthetic records are rolled back.
 begin;
 
+-- Schema and direct-access preflight, run as the disposable database owner.
+do $$
+declare secured_count integer;
+begin
+ select count(*) into secured_count
+ from pg_class c join pg_namespace n on n.oid=c.relnamespace
+ where n.nspname='hotel_private' and c.relname in (
+  'guest_profiles','guest_profile_contacts','guest_profile_reservation_links',
+  'guest_profile_consents','guest_profile_merge_events','guest_profile_audit_events','guest_crm_request_log'
+ ) and c.relrowsecurity;
+ if secured_count<>7 then raise exception 'guest CRM tables missing or RLS disabled: %',secured_count;end if;
+ if has_table_privilege('anon','hotel_private.guest_profiles','select')
+  or has_table_privilege('authenticated','hotel_private.guest_profiles','select')
+  or has_table_privilege('authenticated','hotel_private.guest_profiles','insert')
+  or has_table_privilege('service_role','hotel_private.guest_profiles','select') then
+  raise exception 'direct guest CRM table privileges are present';
+ end if;
+ if has_function_privilege('anon','public.hotel_guest_crm(uuid,uuid,jsonb)','execute')
+  or not has_function_privilege('authenticated','public.hotel_guest_crm(uuid,uuid,jsonb)','execute') then
+  raise exception 'Guest CRM RPC grants are incorrect';
+ end if;
+end $$;
+
 insert into auth.users(id,email,email_confirmed_at) values
  ('00000000-0000-0000-0000-000000000391','crm-manager@example.test',now()),
  ('00000000-0000-0000-0000-000000000392','crm-relations@example.test',now()),
