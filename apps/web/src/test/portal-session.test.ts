@@ -21,6 +21,7 @@ beforeEach(() => {
         accessToken: "token",
         refreshToken: "rotated",
         expiresIn: 3600,
+        audience: "management",
       },
       { headers: { "Cache-Control": "no-store, private" } },
     ),
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 it("keeps the refresh credential out of the portal response body", async () => {
   const r = await portalExchange(request(), "password");
-  expect(await r.json()).toEqual({ accessToken: "token", expiresIn: 3600 });
+  expect(await r.json()).toEqual({ accessToken: "token", expiresIn: 3600, audience: "management" });
   expect(r.headers.get("cache-control")).toContain("no-store");
   expect(r.headers.get("set-cookie")).toContain(
     "__Host-hotel-" + tab + "=rotated; Path=/; Secure; HttpOnly; SameSite=Strict",
