@@ -32,12 +32,19 @@ begin
       where g.company_id=m.company_id and g.user_id=u and g.revoked_at is null
        and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
     ))
-    or (br.company_id=m.company_id and exists(
-      select from public.hotel_property_grants g
-      join public.hotel_properties h on h.id=g.property_id and h.company_id=g.company_id
-      where g.company_id=m.company_id and g.property_id=br.property_id and h.active
-       and g.user_id=u and g.role='propertyManager' and g.revoked_at is null
-       and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+    or (br.company_id=m.company_id and (
+      exists(
+       select from public.hotel_property_grants g
+       join public.hotel_properties h on h.id=g.property_id and h.company_id=g.company_id
+       where g.company_id=m.company_id and g.property_id=br.property_id and h.active
+        and g.user_id=u and g.role in ('propertyManager','revenueManager','inventoryManager')
+        and g.revoked_at is null and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+      )
+      or exists(
+       select from public.hotel_company_grants g
+       where g.company_id=m.company_id and g.user_id=u and g.revoked_at is null
+        and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+      )
     ))
    )
   );
