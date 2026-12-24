@@ -110,7 +110,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
           <>
             {field(t("اسم الشركة", "Company name"), "companyName", { maxLength: 200 })}
             {field(t("معرّف الشركة", "Company slug"), "companySlug", { minLength: 2, maxLength: 63, pattern: "[a-z0-9][a-z0-9-]{1,62}", dir: "ltr" })}
-            {field(t("اسم الفندق", "Hotel name"), "propertyName", { maxLength: 200 })}
+            {field(t("اسم الفندق الجديد", "New hotel name"), "propertyName", { maxLength: 200 })}
             {field(t("كود الفندق", "Hotel code"), "propertyCode", { minLength: 2, maxLength: 32, dir: "ltr" })}
             <label className="grid gap-1.5 text-sm font-medium">
               {t("العملة", "Currency")}
