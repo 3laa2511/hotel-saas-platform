@@ -255,9 +255,10 @@ try {
     }),
     "hotel",
   );
+  const managerTab = newTab();
   const m = (
     await ok(
-      api("auth/login", { portal: "management", branch: "isolated-01", email: manager, password }),
+      api("auth/login", { portal: "management", branch: "isolated-01", email: manager, password }, undefined, managerTab),
       "manager",
     )
   ).accessToken;
@@ -422,8 +423,9 @@ try {
     return { email: address, id: u.id };
   };
   const visitor = await makeUser("guest");
+  const guestTab = newTab();
   const guest = (
-    await ok(api("auth/login", { email: visitor.email, password, portal: "guest" }), "guest login")
+    await ok(api("auth/login", { email: visitor.email, password, portal: "guest" }, undefined, guestTab), "guest login")
   ).accessToken;
   assert.equal((await rpc(inbox, guest)).status, 403);
   const services = (staff) => ({
@@ -438,8 +440,9 @@ try {
   await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${employee.id})`;
   await sql`insert into public.hotel_limited_grants(company_id,property_id,user_id,role,subject_id) values(${scope.company_id},${scope.property_id},${employee.id},'employee',${employee.id})`;
   const staffLogin = { email: employee.email, password, portal: "staff", branch: "isolated-01" };
-  assert.equal((await api("auth/login", { ...staffLogin, portal: "management" })).status, 403);
-  const staff = (await ok(api("auth/login", staffLogin), "staff login")).accessToken;
+  const staffTab = newTab();
+  assert.equal((await api("auth/login", { ...staffLogin, portal: "management" }, undefined, staffTab)).status, 403);
+  const staff = (await ok(api("auth/login", staffLogin, undefined, staffTab), "staff login")).accessToken;
   await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
   assert.equal((await rpc(inbox, staff)).status, 403);
   console.log("PASS employee self-service and guest services with management access denied");
