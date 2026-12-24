@@ -2278,7 +2278,6 @@ export async function handleSupplyChain(request: Request, config: Config = confi
 
 
 // Guest CRM / Customer 360: all reads and writes use the caller's verified portal session.
-const guestCrmId = uuid;
 const guestCrmText = (max: number, min = 1) =>
   z.string().trim().min(min).max(max).refine(value =>
     !Array.from(value).some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127));
@@ -2380,7 +2379,7 @@ export async function handleGuestCrmRequest(request:Request,config:Config=config
      result.data.status==="archived"&&action!=="archive"||
      result.data.status==="review_required"&&action!=="create")
     throw new BoundaryError(503,"identity_unavailable");
-  if(result.data.status==="merged"&&action==="merge"&&
+  if(result.data.status==="merged"&&d.action==="merge"&&
      (result.data.sourceProfileId!==d.sourceProfileId||result.data.targetProfileId!==d.targetProfileId))
     throw new BoundaryError(503,"identity_unavailable");
   return jsonResponse(result.data);
