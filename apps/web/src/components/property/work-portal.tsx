@@ -820,8 +820,8 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     <section className="min-w-0 space-y-3">
                       <p className="text-sm text-muted-foreground">
                         {locale === "ar"
-                          ? "حدّث السجل، ثم اختر القسم والدور لإصدار دعوة. سلّم بيانات الدعوة للموظف عبر قناة خاصة."
-                          : "Refresh the register, then choose a department and role to issue an invitation. Share the invitation details privately."}
+                          ? "أنشئ حساب الموظف من النموذج أعلاه، ثم استخدم السجل لإدارة صلاحياته وسجل التغييرات."
+                          : "Create the employee account using the form above, then use this register to manage access and review changes."}
                       </p>
                       <StaffAccessConsole
                         key={active.company_id + ":" + active.property_id}
