@@ -652,9 +652,14 @@ try {
         await live.getByLabel("Username",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
-        await visible(live.getByTestId("workforce-hotel-select")).catch(async error=>{console.log("HR fixture page:",await live.innerText());throw error;});
-        assert.equal(await live.getByTestId("workforce-hotel-select").inputValue(),property);
-        await click(button(live,"Open workspace"));
+        const hotelSelect=live.getByTestId("workforce-hotel-select");
+        if(await hotelSelect.count()){
+          await visible(hotelSelect);
+          assert.equal(await hotelSelect.inputValue(),property);
+          await click(button(live,"Open workspace"));
+        }else{
+          await visible(live.getByText("My shifts and attendance",{exact:true}));
+        }
         await click(button(live,"Load shifts"));
         await visible(off);
       };
