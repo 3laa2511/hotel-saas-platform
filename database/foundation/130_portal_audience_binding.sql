@@ -13,7 +13,7 @@ alter table hotel_private.login_portals enable row level security;
 revoke all on hotel_private.login_portals from public,anon,authenticated,service_role;
 
 create function hotel_private.auth_session_exists() returns boolean
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $auth_session$
  select auth.uid() is not null
   and auth.jwt()->>'role'='authenticated'
   and auth.jwt()->>'is_anonymous' is distinct from 'true'
@@ -21,8 +21,7 @@ language sql stable security definer set search_path='' as $
    select from auth.sessions s
    where s.id=(auth.jwt()->>'session_id')::uuid and s.user_id=auth.uid()
   )
-$;
-revoke all on function hotel_private.auth_session_exists() from public,anon,authenticated,service_role;
+$auth_session$;revoke all on function hotel_private.auth_session_exists() from public,anon,authenticated,service_role;
 grant execute on function hotel_private.auth_session_exists() to authenticated;
 
 create function hotel_private.portal_allowed(audience text) returns boolean
@@ -115,7 +114,7 @@ grant execute on function hotel_private.current_portal() to authenticated;
 -- Every normal authenticated request must use a session that has a valid,
 -- immutable portal binding. Login bootstrap uses auth_session_exists() instead.
 create or replace function hotel_private.current_session_exists() returns boolean
-language sql stable security definer set search_path='' as $
+language sql stable security definer set search_path='' as $current_session$
  select hotel_private.auth_session_exists()
   and exists(
    select from hotel_private.login_portals p
@@ -123,13 +122,10 @@ language sql stable security definer set search_path='' as $
     and p.actor=auth.uid()
     and hotel_private.portal_allowed(p.audience)
   )
-$;
-
-
--- Login branch selection runs before the portal binding exists, so it uses
+$current_session$;-- Login branch selection runs before the portal binding exists, so it uses
 -- the raw verified Auth session. All later business RPCs use current_session_exists().
 create or replace function hotel_private.bind_login(branch text,renew boolean) returns boolean
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $bind_login$
 declare u uuid:=auth.uid(); s uuid; target record; saved hotel_private.login_branches;
 begin
  if not hotel_private.auth_session_exists() then return false; end if;
