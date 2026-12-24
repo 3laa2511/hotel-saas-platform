@@ -97,8 +97,9 @@ export const directorySchema = z
             can_manage: z.boolean(),
             can_intake: z.boolean(),
             can_master: z.boolean(),
+            can_guest_crm: z.boolean().optional(),
           })
-          .refine((r) => r.can_self || r.can_manage || r.can_intake || r.can_master),
+          .refine((r) => r.can_self || r.can_manage || r.can_intake || r.can_master || r.can_guest_crm === true),
       )
       .max(200),
   })
