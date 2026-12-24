@@ -101,7 +101,7 @@ grant execute on function hotel_private.current_portal() to authenticated;
 
 create function public.hotel_bind_portal(audience text) returns boolean
 language sql security invoker set search_path='' as $$
- select hotel_private.bind_portal(audience)
+ select hotel_private.bind_portal($1)
 $$;
 create function public.hotel_current_portal() returns text
 language sql stable security invoker set search_path='' as $$
