@@ -131,7 +131,7 @@ export async function checkStaffAccess(browser) {
     });
     await page.goto("http://127.0.0.1:4173/people-access", { waitUntil: "domcontentloaded" });
     await live.getByLabel("Hotel code", { exact: true }).fill("A");
-    await live.getByLabel("Email", { exact: true }).fill("manager@example.test");
+    await live.getByLabel("Username", { exact: true }).fill("manager@example.test");
     await live.getByLabel("Password", { exact: true }).fill("synthetic-only");
     await button("Sign in").click();
     await button("Open workspace").click();
