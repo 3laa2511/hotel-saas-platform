@@ -88,7 +88,8 @@ try {
   await visible(register.getByText(/Room moved from A001 to A002-E2E effective night 2026-12-11/));
   await register.getByRole("link", { name: /Open guest folio workspace/ }).click();
   await page.waitForURL((url) => url.pathname === "/folios");
-  console.log("ROOM MOVE FOLIO DESTINATION", { url: page.url(), direction: await page.locator("html").getAttribute("dir"), body: (await page.locator("body").innerText()).slice(0, 1400), errors });
+  const folioBody = await page.locator("body").innerText();
+  console.log("ROOM MOVE FOLIO DESTINATION", { url: page.url(), direction: await page.locator("html").getAttribute("dir"), headings: await page.getByRole("heading").allTextContents(), bodyStart: folioBody.slice(0, 1400), bodyEnd: folioBody.slice(-1400), errors });
   await visible(page.getByRole("heading", { name: /Live financial accounts|الحسابات المالية الفعلية/ }));
   await visible(page.getByText(/No sample financial records are displayed|لن تظهر بيانات افتراضية في الحسابات/));
   assert.equal(await page.locator('[data-testid="accounts-receivable"]').count(), 0);
