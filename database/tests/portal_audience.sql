@@ -1,0 +1,59 @@
+begin;
+insert into auth.users(id,email,email_confirmed_at) values
+ ('00000000-0000-4000-8000-000000000130','platform@example.invalid',now()),
+ ('00000000-0000-4000-8000-000000000131','manager@example.invalid',now()),
+ ('00000000-0000-4000-8000-000000000132','guest@example.invalid',now());
+insert into auth.sessions(id,user_id) values
+ ('10000000-0000-4000-8000-000000000130','00000000-0000-4000-8000-000000000130'),
+ ('10000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131'),
+ ('10000000-0000-4000-8000-000000000132','00000000-0000-4000-8000-000000000132');
+insert into public.hotel_platform_grants(user_id) values('00000000-0000-4000-8000-000000000130');
+insert into public.hotel_companies(id,slug,name) values
+ ('20000000-0000-4000-8000-000000000131','portal-company','Portal Company');
+insert into public.hotel_properties(id,company_id,code,name,currency,time_zone) values
+ ('30000000-0000-4000-8000-000000000131','20000000-0000-4000-8000-000000000131','PORTAL-01','Portal Hotel','SAR','Asia/Riyadh');
+insert into public.hotel_memberships(company_id,user_id) values
+ ('20000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131');
+insert into public.hotel_company_grants(company_id,user_id,role) values
+ ('20000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000131','companyOwner');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000130',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000130"}',true);
+do $$begin
+ if not public.hotel_bind_portal('platform') or public.hotel_current_portal() is distinct from 'platform'
+  then raise exception 'platform audience binding failed'; end if;
+ if public.hotel_bind_portal('management') then raise exception 'session audience switch allowed'; end if;
+ begin perform * from hotel_private.login_portals; raise exception 'private portal table exposed';
+ exception when insufficient_privilege then null; end;
+end$$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
+do $$begin
+ if not public.hotel_bind_portal('management') or public.hotel_current_portal() is distinct from 'management'
+  then raise exception 'management audience binding failed'; end if;
+ if public.hotel_bind_portal('platform') or public.hotel_bind_portal('guest')
+  then raise exception 'management account escalated portal'; end if;
+end$$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000132',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000132"}',true);
+do $$begin
+ if not public.hotel_bind_portal('guest') or public.hotel_current_portal() is distinct from 'guest'
+  then raise exception 'guest audience binding failed'; end if;
+ if public.hotel_bind_portal('platform') or public.hotel_bind_portal('management')
+  then raise exception 'guest account escalated portal'; end if;
+end$$;
+
+reset role;
+update public.hotel_company_grants set revoked_at=now()
+ where user_id='00000000-0000-4000-8000-000000000131';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
+select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
+do $$begin
+ if public.hotel_current_portal() is not null then raise exception 'revoked portal grant remained active'; end if;
+end$$;
+reset role;
+rollback;
