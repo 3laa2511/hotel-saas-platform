@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 import { setTimeout as pause } from "node:timers/promises";
@@ -32,6 +32,8 @@ try {
       PATH: process.env.PATH,
       HOST: "127.0.0.1",
       PORT: "58206",
+      NODE_ENV: "test",
+      HOTEL_TEST_POSTGRES_ADAPTER: "true",
       HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED: "true",
       HOTEL_DATABASE_URL: uri.href,
     },
@@ -46,30 +48,44 @@ try {
       break;
     await pause(150);
   }
-  const api = async (path, body, token) =>
-    fetch(origin + "/api/" + path, {
+  const newTab = () => ({ id: randomUUID(), cookie: "" });
+  const api = async (path, body, token, tab) => {
+    const headers = {
+      "Content-Type": "application/json",
+      Origin: origin,
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(tab ? { "X-Portal-Tab": tab.id, ...(tab.cookie ? { Cookie: tab.cookie } : {}) } : {}),
+    };
+    const response = await fetch(origin + "/api/" + path, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Origin: origin,
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-      },
+      headers,
       body: JSON.stringify(body),
     });
-  const login = async (portal) => api("auth/login", { email, password, portal });
+    if (tab) {
+      const setCookie = response.headers.get("set-cookie");
+      if (setCookie) tab.cookie = setCookie.split(";")[0];
+    }
+    return response;
+  };
+  const login = async (portal, tab = newTab()) =>
+    api("auth/login", { email, password, portal }, undefined, tab);
   for (const audience of ["staff", "guest", "management"])
     assert.equal((await login(audience)).status, 403);
   console.log("PASS wrong portal denial");
-  const signed = await login("platform");
+  const tab = newTab();
+  const signed = await login("platform", tab);
   assert.equal(signed.status, 200);
-  const { accessToken, refreshToken } = await signed.json();
-  const rotated = await api("auth/refresh", { refreshToken });
+  const { accessToken } = await signed.json();
+  const staleCookie = tab.cookie;
+  assert.ok(staleCookie.startsWith("__Host-hotel-"), "refresh cookie must be HttpOnly and tab-scoped");
+  const rotated = await api("auth/refresh", {}, undefined, tab);
   assert.equal(rotated.status, 200);
   const token = (await rotated.json()).accessToken;
   const rpc = (data, tok = token) => api("workspace", data, tok);
   assert.equal((await rpc({ action: "directory" }, accessToken)).status, 401);
-  assert.equal((await api("auth/refresh", { refreshToken })).status, 401);
-  console.log("PASS refresh rotation and replay denial");
+  const replayTab = { id: tab.id, cookie: staleCookie };
+  assert.equal((await api("auth/refresh", {}, undefined, replayTab)).status, 401);
+  console.log("PASS HttpOnly refresh rotation and replay denial");
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
@@ -85,15 +101,19 @@ try {
     await entryPage.goto(origin + path, { waitUntil: "networkidle" });
     assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
-    if (!path.startsWith("/people-access"))
-      assert.equal(new URL(entryPage.url()).pathname, "/access");
-  }
-  for (const locale of ["ar", "en"]) {
-    if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
-    await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
-    for (const portal of ["platform", "management", "staff", "guest"]) {
-      assert.equal(await entryPage.locator('a[href="/' + portal + '/login"]').count(), 1);
+    if (path === "/") {
+      assert.equal(new URL(entryPage.url()).pathname, "/", "the approved workspace home must remain the default entry");
+    } else if (path.startsWith("/ui-states")) {
+      assert.equal(new URL(entryPage.url()).pathname, "/ui-states");
+    } else if (path.startsWith("/my-work")) {
+      assert.equal(new URL(entryPage.url()).pathname, "/my-work");
     }
+  }
+  await entryPage.goto(origin + "/access", { waitUntil: "networkidle" });
+  for (const locale of ["ar", "en"]) {
+    if (locale === "en") await entryPage.locator("button").filter({ hasText: /^EN$/ }).click();
+    await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
+    assert.equal(await entryPage.locator('[data-testid="work-portal"]').count(), 1);
     assert.ok(
       await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       "Portal chooser overflows " + locale,
@@ -103,6 +123,12 @@ try {
   console.log(
     "PASS operational build blocks demo entry points and renders four mobile links in RTL and LTR",
   );
+  const chooser = await browser.newPage();
+  await chooser.goto(origin + "/portal");
+  for (const route of ["/platform/login", "/management/login", "/staff/login", "/guest/login"])
+    assert.equal(await chooser.locator('a[href="' + route + '"]').count(), 1, "portal chooser link " + route);
+  await chooser.close();
+  console.log("PASS portal chooser exposes platform, management, staff and guest workspaces");
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("dialog", (d) => d.accept());
   page.on("pageerror", (err) => console.error("Browser error", err.message.slice(0, 180)));
@@ -111,8 +137,7 @@ try {
       console.log(r.status(), new URL(r.url()).pathname, r.request().postDataJSON()?.action);
   });
   page.setDefaultTimeout(9000);
-  await page.goto(origin + "/access");
-  await page.locator('a[href="/platform/login"]').click();
+  await page.goto(origin + "/platform/login");
   await page.locator("input[name=email]").fill(email);
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
@@ -236,9 +261,10 @@ try {
     }),
     "hotel",
   );
+  const managerTab = newTab();
   const m = (
     await ok(
-      api("auth/login", { portal: "management", branch: "isolated-01", email: manager, password }),
+      api("auth/login", { portal: "management", branch: "isolated-01", email: manager, password }, undefined, managerTab),
       "manager",
     )
   ).accessToken;
@@ -403,8 +429,9 @@ try {
     return { email: address, id: u.id };
   };
   const visitor = await makeUser("guest");
+  const guestTab = newTab();
   const guest = (
-    await ok(api("auth/login", { email: visitor.email, password, portal: "guest" }), "guest login")
+    await ok(api("auth/login", { email: visitor.email, password, portal: "guest" }, undefined, guestTab), "guest login")
   ).accessToken;
   assert.equal((await rpc(inbox, guest)).status, 403);
   const services = (staff) => ({
@@ -419,8 +446,9 @@ try {
   await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${employee.id})`;
   await sql`insert into public.hotel_limited_grants(company_id,property_id,user_id,role,subject_id) values(${scope.company_id},${scope.property_id},${employee.id},'employee',${employee.id})`;
   const staffLogin = { email: employee.email, password, portal: "staff", branch: "isolated-01" };
-  assert.equal((await api("auth/login", { ...staffLogin, portal: "management" })).status, 403);
-  const staff = (await ok(api("auth/login", staffLogin), "staff login")).accessToken;
+  const staffTab = newTab();
+  assert.equal((await api("auth/login", { ...staffLogin, portal: "management" }, undefined, staffTab)).status, 403);
+  const staff = (await ok(api("auth/login", staffLogin, undefined, staffTab), "staff login")).accessToken;
   await ok(api("reservation/workforce", { action: "scopes" }, staff), "staff scopes");
   assert.equal((await rpc(inbox, staff)).status, 403);
   console.log("PASS employee self-service and guest services with management access denied");
@@ -460,9 +488,10 @@ try {
   const accountant = await makeUser("finance");
   await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${accountant.id})`;
   await sql`insert into public.hotel_company_grants(company_id,user_id,role) values(${scope.company_id},${accountant.id},'financeDirector')`;
+  const financeTab = newTab();
   const financeToken = (
     await ok(
-      api("auth/login", { email: accountant.email, password, portal: "management" }),
+      api("auth/login", { email: accountant.email, password, portal: "management" }, undefined, financeTab),
       "finance login",
     )
   ).accessToken;

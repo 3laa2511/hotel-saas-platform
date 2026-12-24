@@ -60,6 +60,7 @@ function useWorkforceSessionState() {
       try {
         const pair = await restoreTab(tab);
         if (!active()) return;
+        if (pair.audience === "guest") throw new Error("wrong_portal");
         const list = await directory(pair.accessToken, abort.signal);
         if (!active()) return;
         const wanted = savedProperty();

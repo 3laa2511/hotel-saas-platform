@@ -1,3 +1,4 @@
+import { env as runtimeEnv } from "node:process";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
@@ -38,7 +39,15 @@ const roleRow = z.object({ role: z.string(), scope_kind: z.string(), scope_id: u
 type RoleRow = z.infer<typeof roleRow>;
 
 function configFromEnv():Config {
-  return {url:"postgresql:",publishableKey:""};
+  // The native PostgreSQL adapter is a disposable test harness only. Hosted
+  // deployments must use the owner-managed Supabase Auth/PostgREST boundary.
+  if (runtimeEnv["NODE_ENV"] === "test" && runtimeEnv["HOTEL_TEST_POSTGRES_ADAPTER"] === "true") {
+    return {url:"postgresql:",publishableKey:""};
+  }
+  return {
+    url: process.env["HOTEL_SUPABASE_URL"] ?? "",
+    publishableKey: process.env["HOTEL_SUPABASE_PUBLISHABLE_KEY"] ?? "",
+  };
 }
 function validConfig(config: Config) {
   let url: URL;
@@ -103,6 +112,8 @@ export async function handleIdentityRequest(request: Request, config: Config = c
     if (session === false) throw new BoundaryError(401,"authentication_required");
     if (session !== true) throw new BoundaryError(503,"identity_unavailable");
     if (company === null || property === null) return jsonResponse({userId:user.data.id});
+    const audience = await providerRequest(config,token,"/rest/v1/rpc/hotel_current_portal",fetcher,{});
+    if (!portalAudience.safeParse(audience).success) throw new BoundaryError(401,"authentication_required");
     // Forward the same verified user token: PostgREST enforces RLS. Never use a privileged client.
     const args = {requested_company:company,requested_property:property};
     const [generalRaw,limitedRaw] = await Promise.all([
@@ -144,10 +155,12 @@ export async function handleLogoutRequest(request: Request, config: Config = con
 const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const refreshToken = z.string().min(1).max(4096).regex(/^[A-Za-z0-9_-]+$/);
 const emailAddress = z.string().trim().email().max(254);
+const portalAudience = z.enum(["platform", "management", "staff", "guest"]);
 const passwordInput = z.strictObject({
   email: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(1024),
   branch: z.string().trim().min(1).max(96).optional(),
+  portal: portalAudience.optional(),
 }).refine(x => emailAddress.safeParse(x.email).success ||
   (!!x.branch && /^[^@\s]{1,64}$/u.test(x.email)));
 
@@ -217,10 +230,12 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     if(config.url==="postgresql:")return jsonResponse(await nativeExchange(input,grant==="refresh_token"));
     let body:Record<string,string>;
     let branch:string|null=null;
+    let audience:z.infer<typeof portalAudience>|null=null;
     if(grant==="password"){
       const result=passwordInput.safeParse(input);
       if(!result.success)throw new BoundaryError(400,"invalid_request");
       branch=result.data.branch??null;
+      audience=result.data.portal??(branch?"staff":"management");
       const identifier=result.data.email;
       const email=branch && !identifier.includes("@") ? await resolveStaffEmail(config,fetcher,identifier,branch) : identifier;
       body={email,password:result.data.password};
@@ -244,12 +259,21 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
     const pair=issued.data;
     const verified=userSchema.safeParse(await providerRequest(config,pair.access_token,"/auth/v1/user",fetcher));
     if(!verified.success || verified.data.id!==pair.user.id)throw new BoundaryError(401,"authentication_required");
-    const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
-    if(session===false)throw new BoundaryError(401,"authentication_required");
-    if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     try {
       const bound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_login",fetcher,{branch,renew:grant==="refresh_token"});
       if(bound!==true)throw new BoundaryError(401,"authentication_required");
+      if(grant==="password"){
+        const portalBound=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_bind_portal",fetcher,{audience});
+        if(portalBound!==true)throw new BoundaryError(403,"scope_forbidden");
+      }else{
+        const savedPortal=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_portal",fetcher,{});
+        const parsedPortal=portalAudience.safeParse(savedPortal);
+        if(!parsedPortal.success)throw new BoundaryError(401,"authentication_required");
+        audience=parsedPortal.data;
+      }
+      const session=await providerRequest(config,pair.access_token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});
+      if(session===false)throw new BoundaryError(401,"authentication_required");
+      if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     } catch(error) {
       await handleLogoutRequest(new Request("https://localhost/api/auth/logout",{
         method:"POST",headers:{Authorization:"Bearer "+pair.access_token}
@@ -257,7 +281,8 @@ export async function handleTokenExchange(request: Request, grant: GrantKind, co
       throw error;
     }
     // Tokens are returned only to the requesting client, not to logs, URLs or a shared cache.
-    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer"});
+    if(!audience)throw new BoundaryError(401,"authentication_required");
+    return jsonResponse({userId:verified.data.id,accessToken:pair.access_token,refreshToken:pair.refresh_token,expiresIn:pair.expires_in,tokenType:"bearer",audience});
   }catch(error){
     if(error instanceof BoundaryError)return jsonResponse({error:error.code},error.status);
     return jsonResponse({error:"identity_unavailable"},503);

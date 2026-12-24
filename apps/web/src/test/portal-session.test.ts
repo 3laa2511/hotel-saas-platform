@@ -21,6 +21,7 @@ beforeEach(() => {
         accessToken: "token",
         refreshToken: "rotated",
         expiresIn: 3600,
+        audience: "management",
       },
       { headers: { "Cache-Control": "no-store, private" } },
     ),
@@ -28,7 +29,7 @@ beforeEach(() => {
 });
 it("keeps the refresh credential out of the portal response body", async () => {
   const r = await portalExchange(request(), "password");
-  expect(await r.json()).toEqual({ accessToken: "token", expiresIn: 3600 });
+  expect(await r.json()).toEqual({ accessToken: "token", expiresIn: 3600, audience: "management" });
   expect(r.headers.get("cache-control")).toContain("no-store");
   expect(r.headers.get("set-cookie")).toContain(
     "__Host-hotel-" + tab + "=rotated; Path=/; Secure; HttpOnly; SameSite=Strict",
@@ -42,6 +43,15 @@ it("renews only the requested tab and rotates the cookie", async () => {
   const upstream = vi.mocked(handleTokenExchange).mock.calls[0]![0];
   expect(await upstream.json()).toEqual({ refreshToken: "prior" });
   expect(r.headers.get("set-cookie")).toContain("=rotated;");
+});
+it("rejects missing tab binding instead of exposing a refresh token", async () => {
+  const noTab = new Request(origin + "/api/auth/login", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "user@example.test", password: "password" }),
+  });
+  expect((await portalExchange(noTab, "password")).status).toBe(403);
+  expect(handleTokenExchange).not.toHaveBeenCalled();
 });
 it("rejects wrong origin or tab without invoking the provider", async () => {
   expect(

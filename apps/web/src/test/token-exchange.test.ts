@@ -6,7 +6,7 @@ const user={id:userId,is_anonymous:false};
 const issued={access_token:"aaa.bbb.ccc",refresh_token:"rotated_token",expires_in:3600,token_type:"bearer",user};
 const login={email:"user@example.test",password:" demo password "};
 const req=(body:unknown,headers:Record<string,string>={})=>new Request("https://hotel.example/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
-const provider=(bound=true)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(bound));
+const provider=(bound=true,portalResult:unknown=true)=>vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(bound)).mockResolvedValueOnce(Response.json(portalResult)).mockResolvedValueOnce(Response.json(true));
 describe("guarded token exchange",()=>{
  it("is disabled by default in the absence of explicit enablement",async()=>{
   const f=vi.fn<typeof fetch>();
@@ -17,14 +17,24 @@ describe("guarded token exchange",()=>{
   const f=provider();
   const r=await handleTokenExchange(req(login),"password",config,f,true);
   expect(r.status).toBe(200);
-  expect(await r.json()).toEqual({userId,accessToken:issued.access_token,refreshToken:issued.refresh_token,expiresIn:3600,tokenType:"bearer"});
+  expect(await r.json()).toEqual({userId,accessToken:issued.access_token,refreshToken:issued.refresh_token,expiresIn:3600,tokenType:"bearer",audience:"management"});
   expect(r.headers.get("cache-control")).toContain("no-store");
   expect(r.headers.has("set-cookie")).toBe(false);
   expect(f).toHaveBeenNthCalledWith(1,config.url+"/auth/v1/token?grant_type=password",expect.objectContaining({method:"POST",body:JSON.stringify(login),redirect:"error"}));
-  expect(f).toHaveBeenNthCalledWith(3,config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+issued.access_token})}));
+  expect(f).toHaveBeenNthCalledWith(3,config.url+"/rest/v1/rpc/hotel_bind_login",expect.objectContaining({body:JSON.stringify({branch:null,renew:false})}));
+  expect(f).toHaveBeenNthCalledWith(4,config.url+"/rest/v1/rpc/hotel_bind_portal",expect.objectContaining({body:JSON.stringify({audience:"management"})}));
+  expect(f).toHaveBeenNthCalledWith(5,config.url+"/rest/v1/rpc/hotel_current_session_exists",expect.objectContaining({headers:expect.objectContaining({Authorization:"Bearer "+issued.access_token})}));
+ });
+ it("binds the requested portal and rejects an audience the account does not hold",async()=>{
+  const denied=provider(true,false).mockResolvedValueOnce(new Response(null,{status:204}));
+  const response=await handleTokenExchange(req({...login,portal:"platform"}),"password",config,denied,true);
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({error:"scope_forbidden"});
+  expect(denied.mock.calls[3]?.[0]).toContain("/hotel_bind_portal");
+  expect(denied.mock.calls[4]?.[0]).toContain("/logout?scope=local");
  });
  it("rotates the refresh token using only the submitted refresh credential",async()=>{
-  const f=provider();
+  const f=provider(true,"management");
   const r=await handleTokenExchange(req({refreshToken:"old_token"}),"refresh_token",config,f,true);
   expect(r.status).toBe(200);
   expect((await r.json()).refreshToken).toBe("rotated_token");
@@ -32,7 +42,7 @@ describe("guarded token exchange",()=>{
  });
  it("rejects role injection and malformed credential bodies",async()=>{
   const f=vi.fn<typeof fetch>();
-  for(const value of [{...login,role:"platformSuperAdmin"},{email:"not-email",password:"x"},{email:login.email,password:""},null]){
+  for(const value of [{...login,role:"platformSuperAdmin"},{...login,portal:"platformSuperAdmin"},{email:"not-email",password:"x"},{email:login.email,password:""},null]){
    expect((await handleTokenExchange(req(value),"password",config,f,true)).status).toBe(400);
   }
   expect((await handleTokenExchange(req({refreshToken:"old token"}),"refresh_token",config,f,true)).status).toBe(400);
@@ -60,7 +70,7 @@ describe("guarded token exchange",()=>{
   expect((await handleTokenExchange(req(login),"password",config,invalid,true)).status).toBe(503);
   const mismatch=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json({...user,id:"00000000-0000-4000-8000-000000000002"}));
   expect((await handleTokenExchange(req(login),"password",config,mismatch,true)).status).toBe(401);
-  const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(false));
+  const revoked=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(false)).mockResolvedValueOnce(new Response(null,{status:204}));
   expect((await handleTokenExchange(req(login),"password",config,revoked,true)).status).toBe(401);
  });
  it("bounds slow provider calls and fails closed on an ambiguous Auth timeout",async()=>{
@@ -113,21 +123,22 @@ describe("hotel sign in",()=>{
  it("binds the trimmed hotel code before returning a session",async()=>{
   const f=provider();
   expect((await handleTokenExchange(req({...login,branch:" east "}),"password",config,f,true)).status).toBe(200);
-  expect(f.mock.calls[3]?.[1]?.body).toEqual(JSON.stringify({branch:"east",renew:false}));
+  expect(f.mock.calls[2]?.[1]?.body).toEqual(JSON.stringify({branch:"east",renew:false}));
+  expect(f.mock.calls[3]?.[1]?.body).toEqual(JSON.stringify({audience:"staff"}));
  });
  it("ends the new session on branch denial and never returns tokens",async()=>{
   const f=provider(false).mockResolvedValueOnce(new Response(null,{status:204}));
   const r=await handleTokenExchange(req({...login,branch:"west"}),"password",config,f,true);
   expect(r.status).toBe(401);
   expect(await r.json()).toEqual({error:"authentication_required"});
-  expect(f.mock.calls[4]?.[0]).toContain("/logout?scope=local");
+  expect(f.mock.calls[3]?.[0]).toContain("/logout?scope=local");
  });
  it("resolves aliases privately without giving the resolver a password",async()=>{
   vi.stubEnv("HOTEL_LOGIN_LOOKUP_KEY","x".repeat(64));
   try{
    const f=vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(login.email))
     .mockResolvedValueOnce(Response.json(issued)).mockResolvedValueOnce(Response.json(user))
-    .mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true));
+    .mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(true));
    const r=await handleTokenExchange(req({...login,email:"user",branch:"east"}),"password",config,f,true);
    expect(r.status).toBe(200);
    expect(f.mock.calls[0]?.[1]?.body).not.toContain("password");

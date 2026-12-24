@@ -1,4 +1,5 @@
 import {PasswordRecovery} from "./password-recovery";
+import {forgetTab,portalHeaders,restoreTab,startTab,tabId} from "@/services/portal-session";
 import { stayPolicy } from "@/lib/room-desk";
 import { GuestServices } from "./guest-services";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,7 +12,7 @@ import { CustomerBookingUpdates } from "./customer-booking-updates";
 const uuid=z.string().uuid();
 const scopeSchema=z.object({companyId:uuid,propertyId:uuid});
 type Scope=z.infer<typeof scopeSchema>;
-const tokenSchema=z.object({accessToken:z.string().min(1).max(8192)});
+const tokenSchema=z.object({accessToken:z.string().min(1).max(8192),expiresIn:z.number().positive(),audience:z.literal("guest")});
 const feedSchema=z.object({offers:z.array(z.object({offer_id:uuid,title:z.string(),description:z.string(),discount_bps:z.number().int(),published_at:z.string(),ends_at:z.string(),is_read:z.boolean()})).max(100)});
 type Offer=z.infer<typeof feedSchema>["offers"][number];
 
@@ -36,6 +37,17 @@ export function CustomerOfferInbox({ar}:{ar:boolean}){
 function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   // Access token stays in this component only. No persistent storage or URL token.
   const [token,setToken]=useState<string|null>(null);
+  const [expiresIn,setExpiresIn]=useState(0);
+  useEffect(()=>{
+    const id=tabId();if(!id)return;
+    let active=true;
+    void restoreTab(id).then(pair=>{
+      if(!active)return;
+      if(pair.audience!=="guest")throw new Error("wrong_portal");
+      setToken(pair.accessToken);setExpiresIn(pair.expiresIn);
+    }).catch(()=>{if(active){forgetTab();setToken(null);setExpiresIn(0);}});
+    return()=>{active=false;};
+  },[]);
   const [signupStatus,setSignupStatus]=useState("");
   const [brand,setBrand]=useState<{name:string;accent:string;onlineBooking:boolean;guestOrders:boolean;policy?:z.infer<typeof stayPolicy>|undefined}|null>();
   useEffect(()=>{const controller=new AbortController();void (async()=>{
@@ -48,6 +60,17 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   const [offers,setOffers]=useState<Offer[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState<"none"|"error"|"expired"|"logoutFailed"|"subscribed"|"unsubscribed">("none");
+  useEffect(()=>{
+    if(!token||!expiresIn)return;
+    const id=tabId();if(!id)return;
+    const timer=window.setTimeout(()=>{
+      void restoreTab(id).then(pair=>{
+        if(pair.audience!=="guest")throw new Error("wrong_portal");
+        setToken(pair.accessToken);setExpiresIn(pair.expiresIn);
+      }).catch(()=>{forgetTab();setToken(null);setExpiresIn(0);setNotice("expired");});
+    },Math.max(5000,(expiresIn-60)*1000));
+    return()=>window.clearTimeout(timer);
+  },[token,expiresIn]);
   const [revision,setRevision]=useState(0);
   const [loaded,setLoaded]=useState(false);
   useEffect(()=>{
@@ -60,7 +83,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
       try{
         const result=await offerAction(scope,token,{action:"feed"},controller.signal);
         if(controller.signal.aborted)return;
-        if(result.status===401){setToken(null);setOffers([]);setLoaded(false);setNotice("expired");return;}
+        if(result.status===401){forgetTab();setToken(null);setExpiresIn(0);setOffers([]);setLoaded(false);setNotice("expired");return;}
         if(!result.ok)throw new Error("feed");
         const parsed=feedSchema.parse(await result.json());
         if(!controller.signal.aborted){setOffers(parsed.offers);setLoaded(true);}
@@ -83,9 +106,10 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     const email=String(fields.get("email")??""),password=String(fields.get("password")??"");
     form.reset();setBusy(true);setNotice("none");
     try{
-      const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,portal:"guest"}),cache:"no-store"});
+      const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json",...startTab()},body:JSON.stringify({email,password,portal:"guest"}),cache:"no-store"});
       if(!result.ok)throw new Error("login");
-      setToken(tokenSchema.parse(await result.json()).accessToken);
+      const pair=tokenSchema.parse(await result.json());
+      setToken(pair.accessToken);setExpiresIn(pair.expiresIn);
       setOffers([]);setLoaded(false);
     }catch{setNotice("error");}finally{setBusy(false);}
   }
@@ -106,7 +130,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     setBusy(true);setNotice("none");
     try{
       const result=await offerAction(scope,token,action);
-      if(result.status===401){setToken(null);setOffers([]);setLoaded(false);setNotice("expired");return;}
+      if(result.status===401){forgetTab();setToken(null);setExpiresIn(0);setOffers([]);setLoaded(false);setNotice("expired");return;}
       if(!result.ok)throw new Error("offer");
       if(action.action==="subscribe"){setNotice(action.enabled?"subscribed":"unsubscribed");if(!action.enabled)setOffers([]);}
       setRevision(v=>v+1);
@@ -117,7 +141,9 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     setBusy(true);setOffers([]);setLoaded(false);setToken(null);setNotice("none");
     try{
       const pushDisabled=await disableLocalPush(scope,token).catch(()=>false);
-      const result=await fetch("/api/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      const headers={...portalHeaders(),Authorization:"Bearer "+token};
+      forgetTab();setExpiresIn(0);
+      const result=await fetch("/api/auth/logout",{method:"POST",headers,cache:"no-store"});
       if(!pushDisabled||(!result.ok&&result.status!==401))setNotice("logoutFailed");
     }catch{setNotice("logoutFailed");}finally{setBusy(false);}
   }
@@ -166,7 +192,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         {[["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
       </nav>
       <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false} cafeDisabled={brand?.guestOrders===false}/></div>
-      <div id="guest-reservations"><CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
+      <div id="guest-reservations"><CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{forgetTab();setToken(null);setExpiresIn(0);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
       <div id="guest-new-booking">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
       <h3 id="guest-offers" className="font-semibold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">

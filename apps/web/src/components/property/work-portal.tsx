@@ -64,7 +64,7 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
   } = useWorkforceSession();
   const [access, setAccess] = useState<Directory | null>(null);
   const [error, setError] = useState<string>("");
-  const [staffLogin, setStaffLogin] = useState(false);
+  const [staffLogin, setStaffLogin] = useState(portal === "management");
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
   const [accounts, showAccounts] = useState(false);
@@ -227,7 +227,7 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
   ] as const;
   return (
     <section data-testid="work-portal" className="mx-auto max-w-5xl space-y-6 py-3 sm:py-8">
-      {!token&&<Link to="/access" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
+      {!token&&<Link to="/portal" className="text-sm underline">{locale==="ar"?"كل البوابات":"All portals"}</Link>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
           <ShieldCheck size={18} />
@@ -340,6 +340,13 @@ export function WorkPortal({portal="management"}:{portal?:"management"|"platform
               <ArrowUpRight size={15} />
             </Link>
           </aside>
+          <Link
+            to="/access"
+            search={{ preview: "demo" }}
+            className="w-fit text-xs text-muted-foreground underline"
+          >
+            {m.preview}
+          </Link>
         </div>
       ) : (
         <>

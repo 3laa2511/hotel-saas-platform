@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
-  redirect,
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -18,7 +17,38 @@ import { AppShell } from "@/components/shell/app-shell";
 import { StateFrame } from "@/components/states";
 import { bootScript } from "@/i18n/boot-script";
 import { PreferencesProvider, usePreferences } from "@/providers/preferences-provider";
+import { WorkspaceProvider } from "@/providers/workspace-provider";
 import { WorkforceSessionProvider } from "@/providers/workforce-session-provider";
+import { RatePlanPreviewProvider } from "@/providers/rate-plan-preview-provider";
+import { PropertyChargePolicyProvider } from "@/providers/property-charge-policy-provider";
+import { PropertyAccommodationPreviewProvider } from "@/providers/property-accommodation-preview-provider";
+import { FolioPreviewProvider } from "@/providers/folio-preview-provider";
+import { InventoryPortfolioPreviewProvider } from "@/providers/inventory-portfolio-preview-provider";
+import { ProcurementPreviewProvider } from "@/providers/procurement-preview-provider";
+import { LocalFinanceLedgerProvider } from "@/providers/local-finance-ledger-provider";
+import { CashierShiftPreviewProvider } from "@/providers/cashier-shift-preview-provider";
+import { AccountsReceivablePreviewProvider } from "@/providers/accounts-receivable-preview-provider";
+import { RoomOperationsPreviewProvider } from "@/providers/room-operations-preview-provider";
+import { StaffWorkPreviewProvider } from "@/providers/staff-work-preview-provider";
+import { ShiftSchedulingPreviewProvider } from "@/providers/shift-scheduling-preview-provider";
+import { LeaveManagementPreviewProvider } from "@/providers/leave-management-preview-provider";
+import { PeopleAccessPreviewProvider } from "@/providers/people-access-preview-provider";
+import { GuestOperationsPreviewProvider } from "@/providers/guest-operations-preview-provider";
+import { GuestDirectoryPreviewProvider } from "@/providers/guest-directory-preview-provider";
+import { BookingRequestPreviewProvider } from "@/providers/booking-request-preview-provider";
+import { StayOperationsPreviewProvider } from "@/providers/stay-operations-preview-provider";
+import { GroupSalesPreviewProvider } from "@/providers/group-sales-preview-provider";
+import { GroupDraftPreviewProvider } from "@/providers/group-draft-preview-provider";
+import { HrDevelopmentPreviewProvider } from "@/providers/hr-development-preview-provider";
+import { GovernancePreviewProvider } from "@/providers/governance-preview-provider";
+import { VendorSustainabilityProvider } from "@/providers/vendor-sustainability-provider";
+import { ContactPreviewProvider } from "@/providers/contact-preview-provider";
+import { GuestRelationshipPreviewProvider } from "@/providers/guest-relationship-preview-provider";
+import { PropertyRiskPreviewProvider } from "@/providers/property-risk-preview-provider";
+import { IntegrationPreviewProvider } from "@/providers/integration-preview-provider";
+import { FoodBeveragePreviewProvider } from "@/providers/food-beverage-preview-provider";
+import { GroupExperiencePreviewProvider } from "@/providers/group-experience-preview-provider";
+import { listProperties } from "@/services/properties";
 import { Compass } from "lucide-react";
 
 // Rendered inside the shell (in place of <Outlet />), so it can use the shared providers.
@@ -84,14 +114,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-// Fail closed before child loaders can read a local preview catalogue.
-const livePages = new Set([
-  "/platform/login","/management/login","/staff/login","/guest/login",
-  "/access", "/book", "/worker-cleaning", "/people-access", "/shift-scheduling",
-  "/attendance", "/leave-management", "/procurement", "/finance", "/reports",
-  "/cashier-shift", "/folios",
-]);
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     // Each content route sets its own head(). Never add og:image or twitter:image here:
@@ -126,11 +148,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
   }),
-  beforeLoad: ({location}) => {
-    const path = location.pathname.replace(/\/+$/, "") || "/";
-    if (path.startsWith("/api/")) return;
-    if (!livePages.has(path)) throw redirect({to:"/access", replace:true});
-  },
+  // Shell-wide data. TODO(backend): becomes the signed-in user's properties.
+  loader: () => listProperties(),
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -155,11 +174,78 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const properties = Route.useLoaderData();
+  const workerPortal = useRouterState({ select: state => state.location.pathname === "/worker-cleaning" });
+  if (workerPortal) return <QueryClientProvider client={queryClient}><Outlet /></QueryClientProvider>;
+
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
         <WorkforceSessionProvider>
-          <AppShell><Outlet /></AppShell>
+        <RatePlanPreviewProvider>
+          <PropertyChargePolicyProvider>
+          <PropertyAccommodationPreviewProvider>
+          <BookingRequestPreviewProvider>
+            <WorkspaceProvider properties={properties}>
+              <LeaveManagementPreviewProvider>
+              <PeopleAccessPreviewProvider>
+              <HrDevelopmentPreviewProvider>
+              <GovernancePreviewProvider>
+              <StayOperationsPreviewProvider>
+              <GroupDraftPreviewProvider>
+              <GroupSalesPreviewProvider>
+              <GroupExperiencePreviewProvider>
+              <FoodBeveragePreviewProvider>
+              <FolioPreviewProvider>
+              <CashierShiftPreviewProvider>
+              <LocalFinanceLedgerProvider>
+              <ProcurementPreviewProvider>
+              <VendorSustainabilityProvider>
+              <InventoryPortfolioPreviewProvider>
+              <AccountsReceivablePreviewProvider>
+              <PropertyRiskPreviewProvider>
+              <IntegrationPreviewProvider>
+              <RoomOperationsPreviewProvider>
+                <GuestOperationsPreviewProvider>
+                <ContactPreviewProvider>
+                  <GuestDirectoryPreviewProvider>
+                  <GuestRelationshipPreviewProvider>
+                  <StaffWorkPreviewProvider>
+                    <ShiftSchedulingPreviewProvider>
+                    <AppShell>
+                      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                      <Outlet />
+                    </AppShell>
+                    </ShiftSchedulingPreviewProvider>
+                  </StaffWorkPreviewProvider>
+                  </GuestRelationshipPreviewProvider>
+                  </GuestDirectoryPreviewProvider>
+                </ContactPreviewProvider>
+                </GuestOperationsPreviewProvider>
+              </RoomOperationsPreviewProvider>
+              </IntegrationPreviewProvider>
+              </PropertyRiskPreviewProvider>
+              </AccountsReceivablePreviewProvider>
+              </InventoryPortfolioPreviewProvider>
+              </VendorSustainabilityProvider>
+              </ProcurementPreviewProvider>
+              </LocalFinanceLedgerProvider>
+              </CashierShiftPreviewProvider>
+              </FolioPreviewProvider>
+              </FoodBeveragePreviewProvider>
+              </GroupExperiencePreviewProvider>
+              </GroupSalesPreviewProvider>
+              </GroupDraftPreviewProvider>
+              </StayOperationsPreviewProvider>
+              </GovernancePreviewProvider>
+              </HrDevelopmentPreviewProvider>
+              </PeopleAccessPreviewProvider>
+              </LeaveManagementPreviewProvider>
+            </WorkspaceProvider>
+          </BookingRequestPreviewProvider>
+          </PropertyAccommodationPreviewProvider>
+          </PropertyChargePolicyProvider>
+          </RatePlanPreviewProvider>
         </WorkforceSessionProvider>
       </PreferencesProvider>
     </QueryClientProvider>

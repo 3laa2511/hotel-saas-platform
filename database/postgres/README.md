@@ -1,6 +1,6 @@
 # Independent PostgreSQL recovery profile
 
-This profile targets a fresh PostgreSQL 17 cluster. The 2026-12-23 recovery decision supersedes the original hosted identity requirement for this branch. The web server uses a PostgreSQL URL supplied through the server-only HOTEL_DATABASE_URL variable. The previous REST adapter is retained for injected test configurations only.
+This profile targets a fresh, disposable PostgreSQL 17 cluster for automated integration tests only. It does not replace the existing hosted Supabase Auth/PostgREST integration. Hosted deployments must continue to use HOTEL_SUPABASE_URL and HOTEL_SUPABASE_PUBLISHABLE_KEY. The native PostgreSQL adapter is enabled only when NODE_ENV=test and HOTEL_TEST_POSTGRES_ADAPTER=true are both explicitly set by the isolated test runner; never set this flag in Vercel or another hosted environment. HOTEL_DATABASE_URL is server-only and must point exclusively to the disposable cluster during this test.
 
 ## Run the isolated journey
 
