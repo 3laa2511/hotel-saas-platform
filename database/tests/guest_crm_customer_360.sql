@@ -14,7 +14,7 @@ insert into auth.sessions(id,user_id) values
  ('30000000-0000-0000-0000-000000000393','00000000-0000-0000-0000-000000000393'),
  ('30000000-0000-0000-0000-000000000394','00000000-0000-0000-0000-000000000394'),
  ('30000000-0000-0000-0000-000000000395','00000000-0000-0000-0000-000000000395'),
- ('30000000-0000-0000-0000-000000000396','00000000-0000-0000-0000/000000000396');
+ ('30000000-0000-0000-0000-000000000396','00000000-0000-0000-0000-000000000396');
 
 insert into public.hotel_companies(id,slug,name) values
  ('10000000-0000-0000-0000-000000000391','crm-alpha','CRM Alpha'),
@@ -167,7 +167,7 @@ begin
  if (select count(*) from hotel_private.guest_profile_contacts where company_id=c and profile_id=duplicate_profile_id and retired_at is null)<>0 then
   raise exception 'active contacts remained on merged profile';
  end if;
- if (select count(*) from hotel_private.guest_profile_consents where company_id=c and id=consent_id and profile_id=profile_id and granted=false and source='Front desk opt-out' and source_reference='CRM-QA-01' and recorded_by=auth.uid())<>1 then
+ if (select count(*) from hotel_private.guest_profile_consents co where co.company_id=c and co.id=consent_id and co.profile_id=profile_id and co.granted=false and source='Front desk opt-out' and source_reference='CRM-QA-01' and recorded_by=auth.uid())<>1 then
   raise exception 'consent record fields did not survive profile reassociation';
  end if;
 
