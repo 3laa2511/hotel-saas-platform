@@ -32,6 +32,8 @@ try {
       PATH: process.env.PATH,
       HOST: "127.0.0.1",
       PORT: "58206",
+      NODE_ENV: "test",
+      HOTEL_TEST_POSTGRES_ADAPTER: "true",
       HOTEL_AUTH_TOKEN_EXCHANGE_ENABLED: "true",
       HOTEL_DATABASE_URL: uri.href,
     },
