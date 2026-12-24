@@ -381,13 +381,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </h1>
               <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{m.intro}</p>
             </div>
-            <Link
-              to="/people-access"
-              className="relative flex w-fit items-center gap-2 text-sm text-[#ead0a5] hover:underline"
-            >
-              <KeyRound size={16} />
-              {m.invite}
-            </Link>
+     </Link>
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
             <h2 className="text-xl font-semibold">{s.signIn}</h2>
