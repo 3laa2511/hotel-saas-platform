@@ -24,31 +24,39 @@ do $$begin
  if not public.hotel_current_session_exists() then raise exception 'platform test session is not live'; end if;
  if not public.hotel_has_platform_role() then raise exception 'platform test grant is not recognized'; end if;
  if not hotel_private.portal_allowed('platform') then raise exception 'platform policy rejected the verified operator'; end if;
- if not public.hotel_bind_portal('platform') or public.hotel_current_portal() is distinct from 'platform'
-  then raise exception 'platform audience binding failed'; end if;
+ if not public.hotel_bind_portal('platform') then raise exception 'platform audience binding failed'; end if;
  if public.hotel_bind_portal('management') then raise exception 'session audience switch allowed'; end if;
  begin perform * from hotel_private.login_portals; raise exception 'private portal table exposed';
  exception when insufficient_privilege then null; end;
-end$$;
+end$;
+do $begin
+ if public.hotel_current_portal() is distinct from 'platform' then raise exception 'platform portal was not persisted'; end if;
+end$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000131"}',true);
-do $$begin
+do $begin
  if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'management property selection failed'; end if;
- if not public.hotel_bind_portal('management') or public.hotel_current_portal() is distinct from 'management'
-  then raise exception 'management audience binding failed'; end if;
+end$;
+do $begin
+ if not public.hotel_bind_portal('management') then raise exception 'management audience binding failed'; end if;
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('guest')
   then raise exception 'management account escalated portal'; end if;
-end$$;
+end$;
+do $begin
+ if public.hotel_current_portal() is distinct from 'management' then raise exception 'management portal was not persisted'; end if;
+end$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000132',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000132"}',true);
-do $$begin
- if not public.hotel_bind_portal('guest') or public.hotel_current_portal() is distinct from 'guest'
-  then raise exception 'guest audience binding failed'; end if;
+do $begin
+ if not public.hotel_bind_portal('guest') then raise exception 'guest audience binding failed'; end if;
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('management')
   then raise exception 'guest account escalated portal'; end if;
-end$$;
+end$;
+do $begin
+ if public.hotel_current_portal() is distinct from 'guest' then raise exception 'guest portal was not persisted'; end if;
+end$;
 
 reset role;
 update public.hotel_company_grants set revoked_at=now()
