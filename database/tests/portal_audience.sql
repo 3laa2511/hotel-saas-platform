@@ -20,7 +20,10 @@ insert into public.hotel_company_grants(company_id,user_id,role) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000130',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000130"}',true);
-do $$begin
+do $begin
+ if not public.hotel_current_session_exists() then raise exception 'platform test session is not live'; end if;
+ if not public.hotel_has_platform_role() then raise exception 'platform test grant is not recognized'; end if;
+ if not hotel_private.portal_allowed('platform') then raise exception 'platform policy rejected the verified operator'; end if;
  if not public.hotel_bind_portal('platform') or public.hotel_current_portal() is distinct from 'platform'
   then raise exception 'platform audience binding failed'; end if;
  if public.hotel_bind_portal('management') then raise exception 'session audience switch allowed'; end if;
