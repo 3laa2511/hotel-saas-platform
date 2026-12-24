@@ -11,7 +11,7 @@ function request(query="",authorization="Bearer "+token) {
   return new Request("https://hotel.example/api/auth/session"+query,{headers:{authorization}});
 }
 function provider(general:unknown=[],limited:unknown=[]) {
-  return vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false,user_metadata:{role:"platformSuperAdmin"}})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json("management")).mockResolvedValueOnce(Response.json(general)).mockResolvedValueOnce(Response.json("management")).mockResolvedValueOnce(Response.json(limited));
+  return vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({id:userId,is_anonymous:false,user_metadata:{role:"platformSuperAdmin"}})).mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json("management")).mockResolvedValueOnce(Response.json(general)).mockResolvedValueOnce(Response.json(limited));
 }
 describe("server identity boundary",()=>{
   it("rejects missing or malformed credentials before contacting provider",async()=>{
