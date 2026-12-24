@@ -24,6 +24,6 @@ begin
  if audience='guest' then return br.sid is null and not public.hotel_has_platform_role() and not exists(select from public.hotel_memberships m where m.user_id=u and m.active);end if;
  return false;
 end $$;
-revoke all on function hotel_private.portal_allowed(text) from public,anon;
+revoke all on function hotel_private.portal_allowed(text) from public,anon,authenticated,service_role;
 grant execute on function hotel_private.portal_allowed(text) to authenticated;
 commit;
