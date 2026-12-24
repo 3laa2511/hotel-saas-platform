@@ -79,7 +79,7 @@ do $$begin
  if not hotel_private.auth_session_exists() then raise exception 'staff raw Auth session missing'; end if;
  if not hotel_private.workforce_eligible('20000000-0000-4000-8000-000000000131','30000000-0000-4000-8000-000000000131','00000000-0000-4000-8000-000000000133') then raise exception 'staff workforce eligibility query false'; end if;
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected under owner role'; end if;
-end$;
+end$$;
 set local role authenticated;
 do $$begin
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
