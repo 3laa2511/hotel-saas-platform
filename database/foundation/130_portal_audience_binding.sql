@@ -82,7 +82,7 @@ begin
  if saved.audience is distinct from requested_audience then raise exception 'portal_session_audience_mismatch'; end if;
  if not hotel_private.portal_allowed(requested_audience) then raise exception 'portal_session_policy_changed'; end if;
  return true;
-end $;
+end $$;
 revoke all on function hotel_private.bind_portal(text) from public,anon,authenticated,service_role;
 grant execute on function hotel_private.bind_portal(text) to authenticated;
 
