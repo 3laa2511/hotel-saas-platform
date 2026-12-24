@@ -63,26 +63,26 @@ do $$begin
  if public.hotel_bind_portal('platform') or public.hotel_bind_portal('management')
   then raise exception 'guest account escalated portal'; end if;
 end$$;
-do $begin
+do $$begin
  if not public.hotel_current_session_exists() then raise exception 'bound guest session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'guest' then raise exception 'guest portal was not persisted'; end if;
-end$;
+end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000133',true);
 select set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false,"session_id":"10000000-0000-4000-8000-000000000133"}',true);
-do $begin
+do $$begin
  if not public.hotel_bind_login('PORTAL-01',false) then raise exception 'staff property selection failed'; end if;
-end$;
-do $begin
+end$$;
+do $$begin
  if not hotel_private.portal_allowed('staff') then raise exception 'staff portal policy rejected eligible employee'; end if;
  if not public.hotel_bind_portal('staff') then raise exception 'staff audience binding failed'; end if;
  if public.hotel_bind_portal('management') or public.hotel_bind_portal('platform')
   then raise exception 'staff account escalated portal'; end if;
-end$;
-do $begin
+end$$;
+do $$begin
  if not public.hotel_current_session_exists() then raise exception 'bound staff session is not live'; end if;
  if public.hotel_current_portal() is distinct from 'staff' then raise exception 'staff portal was not persisted'; end if;
-end$;
+end$$;
 
 reset role;
 update public.hotel_company_grants set revoked_at=now()
