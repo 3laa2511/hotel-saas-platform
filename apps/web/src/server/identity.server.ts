@@ -66,6 +66,25 @@ function readBearer(request: Request) {
 async function providerRequest(config: Config, token: string, path: string, fetcher: Fetcher, body?: Record<string, unknown>, domain = false): Promise<unknown> {
   if(config.url==="postgresql:")return nativeRpc(token,path,body);
   const origin = validConfig(config);
+  const controlRpcs = new Set([
+    "/rest/v1/rpc/hotel_current_session_exists",
+    "/rest/v1/rpc/hotel_bind_login",
+    "/rest/v1/rpc/hotel_bind_portal",
+    "/rest/v1/rpc/hotel_current_portal",
+  ]);
+  if (path.startsWith("/rest/v1/rpc/") && !controlRpcs.has(path)) {
+    let gate: Response;
+    try {
+      gate = await fetcher(origin + "/rest/v1/rpc/hotel_current_portal", {
+        method: "POST",
+        headers: { apikey: config.publishableKey, Authorization: "Bearer " + token, Accept: "application/json", "Content-Type": "application/json" },
+        body: "{}", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(providerTimeoutMs),
+      });
+    } catch { throw new BoundaryError(503, "identity_unavailable"); }
+    if (gate.status === 401 || gate.status === 403 || (gate.ok && !(await gate.json().then(v => ["platform","management","staff","guest"].includes(v)).catch(() => false))))
+      throw new BoundaryError(401, "authentication_required");
+    if (!gate.ok) throw new BoundaryError(503, "identity_unavailable");
+  }
   let result: Response;
   try {
     result = await fetcher(origin + path, {
