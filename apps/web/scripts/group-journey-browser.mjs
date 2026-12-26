@@ -652,14 +652,10 @@ try {
         await live.getByLabel("Username",{exact:true}).fill(email);
         await live.getByLabel("Password",{exact:true}).fill("browser-fixture-password");
         await click(button(live,"Sign in"));
-        const hotelSelect=live.getByTestId("workforce-hotel-select");
-        if(await hotelSelect.count()){
-          await visible(hotelSelect);
-          assert.equal(await hotelSelect.inputValue(),property);
-          await click(button(live,"Open workspace"));
-        }else{
-          await visible(live.getByText("My shifts and attendance",{exact:true}));
-        }
+        // A single authorized hotel opens directly in the account's mode.
+        await visible(live.getByText("Test Hotel",{exact:true}).first());
+        const heading=email==="manager@example.test"?"Live shifts and attendance":"My shifts and attendance";
+        await visible(live.getByRole("heading",{name:heading,exact:true}));
         await click(button(live,"Load shifts"));
         await visible(off);
       };
