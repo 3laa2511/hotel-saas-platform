@@ -48,7 +48,8 @@ const extras = [
   { id: "late", icon: Clock3, ar: "مغادرة متأخرة", en: "Late checkout", subAr: "تأكيد الوقت والرسوم قبل الاعتماد", subEn: "Time and fee confirmed before approval" },
 ];
 
-function BookingPage() {
+// GuestEntry also renders this component outside the /book route split.
+export function BookingPage() {
   const query = useLocation({ select: location => location.searchStr });
   const scope = new URLSearchParams(query);
   const { locale } = usePreferences();
