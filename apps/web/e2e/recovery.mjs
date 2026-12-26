@@ -180,7 +180,6 @@ try {
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await page.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).click();
   await page.getByRole("searchbox").waitFor();
   assert.equal(await page.getByRole("progressbar").getAttribute("value"), "3");
   await page.getByRole("button", { name: "التالي · أسعار معتمدة" }).click();
@@ -402,6 +401,44 @@ try {
     ),
     "link reservation",
   );
+  const guestProfile = (command, who = travelerToken) =>
+    api("customer/offers", { ...scopeIds, action: "myProfile", command }, who);
+  const lookup = (who) =>
+    api("customer/offers", { ...scopeIds, action: "returningGuests", phone: "٠٥٠ ١٢٣ ٤٥٦٧" }, who);
+  const firstProfile = await ok(guestProfile({ op: "read" }), "initial profile");
+  assert.equal(firstProfile.name, "Isolated booking");
+  assert.equal(firstProfile.revision, 0);
+  const saveProfile = {
+    op: "save",
+    name: "Returning traveler",
+    phone: "0501234567",
+    language: "en",
+    share: false,
+    revision: 0,
+  };
+  const attempts = await Promise.all([guestProfile(saveProfile), guestProfile(saveProfile)]);
+  assert.equal(attempts.filter((x) => x.status === 200).length, 1);
+  assert.deepEqual(await ok(lookup(token), "private by default"), []);
+  assert.equal((await guestProfile({ op: "read" }, m)).status, 403);
+  assert.equal((await lookup(travelerToken)).status, 403);
+  await ok(guestProfile({ ...saveProfile, share: true, revision: 1 }), "share at reception");
+  assert.equal((await ok(lookup(m), "manager profile lookup"))[0].name, saveProfile.name);
+  assert.equal((await ok(guestProfile({ op: "read" }), "saved profile")).bookings, 1);
+  console.log("PASS personal guest profile, opt-in, concurrent updates and portal isolation");
+  const otherProfile = await ok(
+    api(
+      "customer/offers",
+      {
+        companyId: other.companyId,
+        propertyId: hotel.propertyId,
+        action: "myProfile",
+        command: { op: "read" },
+      },
+      travelerToken,
+    ),
+    "isolated guest profile",
+  );
+  assert.deepEqual(otherProfile, { linked: false });
   const linked = await ok(cashier({ op: "balance", reservationId }), "linked");
   assert.equal(linked.linked, true);
   assert.equal((await cashier({ op: "balance", reservationId }, travelerToken)).status, 403);
@@ -549,8 +586,14 @@ try {
   assert.equal((await rpc(inbox, staff)).status, 403);
   assert.equal((await ok(cashier({ op: "access" }, staff), "not reception")).reception, false);
   assert.equal((await cashier({ op: "balance", reservationId }, staff)).status, 403);
+  assert.equal((await lookup(staff)).status, 403);
+  assert.deepEqual(await ok(guestProfile({ op: "read" }, guest), "unlinked guest"), {
+    linked: false,
+  });
+  assert.equal((await guestProfile(saveProfile, guest)).status, 403);
   await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) select company_id,property_id,id,${employee.id},'frontDesk' from public.hotel_departments where property_id=${scope.property_id} and code='frontOffice'`;
   assert.equal((await ok(cashier({ op: "access" }, staff), "reception")).reception, true);
+  assert.equal((await ok(lookup(staff), "reception profile lookup"))[0].name, saveProfile.name);
   const staffDesk = (command) => rpc({ action: "roomDesk", ...scopeIds, command }, staff);
   assert.equal((await staffDesk({ ...terms, op: "publishRate" })).status, 403);
   const bookingDates = { ...stay, arrival: day(8), departure: day(10) };
@@ -763,8 +806,9 @@ try {
   for (const [role, address] of [
     ["management", manager],
     ["staff", employee.email],
-    ["guest", visitor.email],
+    ["guest", firstProfile.email],
   ]) {
+    console.log("Checking mobile", role);
     const portal = await browser.newPage({ viewport: { width: 390, height: 844 } });
     portal.setDefaultTimeout(7000);
     const failed = [];
@@ -798,15 +842,38 @@ try {
     const loginResponse = await logged;
     const loginPayload = await loginResponse.json().catch(() => null);
     assert.equal(loginResponse.status(), 200, role + ": " + JSON.stringify(loginPayload));
-    if (role === "guest") await portal.locator("#guest-stay").waitFor();
-    if (role === "staff") await portal.getByText(/الفنادق المصرح بها · 1\/1/).waitFor();
+    if (role === "guest") {
+      await portal.locator("#guest-stay").waitFor();
+      const saved = portal.locator("#guest-profile");
+      await saved.locator("[name=name]").waitFor();
+      assert.equal(await saved.locator("[name=name]").inputValue(), saveProfile.name);
+      await saved.locator("[name=share]").uncheck();
+      await saved.getByRole("button", { name: "حفظ بياناتي" }).click();
+      await saved.getByText("تم حفظ بياناتك للحجوزات القادمة.").waitFor();
+      assert.deepEqual(await ok(lookup(staff), "share withdrawn"), []);
+    }
+    if (role === "staff") await portal.getByRole("button", { name: "تغيير الفندق أو وضع العمل" }).waitFor();
     if (role === "staff") {
-      await portal.getByRole("button", { name: "فتح الاستقبال والحجوزات" }).click();
       await portal.getByRole("button", { name: "الحجوزات", exact: true }).waitFor();
       assert.equal(await portal.getByRole("button", { name: "الأسعار", exact: true }).count(), 0);
+      await portal.getByRole("button", { name: "حجز جديد", exact: true }).click();
+      const searchForm = portal.locator('form[data-op="search"]');
+      await searchForm.locator("[name=typeId]").selectOption(typeId);
+      await searchForm.locator("[name=arrival]").fill(day(8));
+      await searchForm.locator("[name=departure]").fill(day(10));
+      await searchForm.locator("button").click();
+      await portal.getByRole("button", { name: "اختيار", exact: true }).first().click();
+      const book = portal.locator('form[data-op="book"]');
+      await book.locator("[name=phone]").fill(saveProfile.phone);
+      await book.getByRole("button", { name: "بحث عن نزيل سابق" }).click();
+      await book.getByRole("button", { name: /Returning traveler/ }).click();
+      assert.equal(await book.locator("[name=guest]").inputValue(), saveProfile.name);
+      console.log("PASS mobile returning guest selection");
     }
-    if (role === "management")
-      await portal.getByRole("button", { name: "إضافة الغرف وإدارة الإتاحة" }).waitFor();
+    if (role === "management") {
+      await portal.getByRole("button", { name: "الغرف والحجوزات", exact: true }).first().click();
+      await portal.getByRole("button", { name: "حجز جديد", exact: true }).first().waitFor();
+    }
     await portal.waitForLoadState("networkidle");
     assert.deepEqual(failed, []);
     // Keep contexts alive until all concurrent dashboard requests complete.
@@ -822,6 +889,7 @@ try {
   assert.equal((await desk({ op: "catalog" })).status, 401);
   console.log("PASS concurrent retry, durable counts, logout revocation");
 } catch (err) {
+  console.error(err.message?.slice(0,320));
   console.error(
     (await browser?.contexts()[0]?.pages()[0]?.locator("body").innerText({ timeout: 1500 }))?.slice(
       480,

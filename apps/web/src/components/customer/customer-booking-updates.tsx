@@ -28,7 +28,7 @@ function money(value:number,currency:string,ar:boolean){
  const format=new Intl.NumberFormat(ar?"ar":"en",{style:"currency",currency});
  return format.format(value/10**(format.resolvedOptions().maximumFractionDigits??2));
 }
-export function CustomerBookingUpdates({scope,token,ar,onExpired}:{scope:Scope;token:string;ar:boolean;onExpired:()=>void}){
+export function CustomerBookingUpdates({scope,token,ar,onExpired,onLinked}:{onLinked?:()=>void;scope:Scope;token:string;ar:boolean;onExpired:()=>void}){
  const [bookings,setBookings]=useState<Booking[]>([]);
  const [events,setEvents]=useState<Notice[]>([]);
  const [history,setHistory]=useState<HistoryRow[]>([]);
@@ -92,7 +92,7 @@ export function CustomerBookingUpdates({scope,token,ar,onExpired}:{scope:Scope;t
   const data=new FormData(form);
   const reservationId=String(data.get("reservationId")??"").trim(),secret=String(data.get("secret")??"").trim();
   form.reset();
-  await perform(async()=>{await call({action:"claim",reservationId,secret});setRevision(v=>v+1);setMessage("linked");});
+  await perform(async()=>{await call({action:"claim",reservationId,secret});setRevision(v=>v+1);setMessage("linked");onLinked?.();});
  }
  async function getQuote(event:FormEvent<HTMLFormElement>){
   event.preventDefault();

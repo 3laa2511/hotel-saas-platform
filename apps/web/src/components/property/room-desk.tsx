@@ -1,3 +1,4 @@
+import {ReturningGuest} from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
@@ -1268,14 +1269,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   <strong>
                     {pick.offer.code} · {pick.offer.plan} · {price(pick.offer.quote.totalMinor)}
                   </strong>
-                  <label>
-                    {t("اسم النزيل", "Guest name")}
-                    <Input required name="guest" maxLength={100} />
-                  </label>
-                  <label>
-                    {t("الهاتف", "Phone")}
-                    <Input required name="phone" type="tel" minLength={3} maxLength={64} />
-                  </label>
+                  <ReturningGuest key={pick.requestId} token={token} scope={scope} ar={ar} />
                   <label>
                     {t("المصدر", "Source")}
                     <select name="source" className={select}>

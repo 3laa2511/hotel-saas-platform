@@ -183,11 +183,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     setError("");
     show(false);
     try {
-      const audience = portal === "management" && staffLogin ? "staff" : portal;
+      const audience = portal;
       const result = await authenticate(
         String(form.get("email")).trim(),
         String(form.get("password")),
-        portal === "management" ? String(form.get("branch")).trim() : undefined,
+        portal === "management" && staffLogin ? String(form.get("branch")).trim() : undefined,
         audience,
       );
       const available = result.access.items;
@@ -405,7 +405,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 </select>
               </label>
             )}
-            {portal === "management" && (
+            {portal === "management" && staffLogin && (
               <label className="grid gap-2 text-sm font-medium">
                 {locale === "ar" ? "كود الفندق" : "Hotel code"}
                 <Input required name="branch" dir="ltr" maxLength={96} autoComplete="off" placeholder="RUH-01" />
@@ -415,14 +415,14 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </label>
             )}
             <label className="grid gap-2 text-sm font-medium">
-              {portal === "management" ? (staffLogin ? (locale === "ar" ? "اسم المستخدم" : "Username") : (locale === "ar" ? "اسم المستخدم أو البريد الإلكتروني" : "Username or email")) : s.email}
+              {portal === "management" ? (staffLogin ? (locale === "ar" ? "اسم المستخدم أو البريد الإلكتروني" : "Username or email") : (locale === "ar" ? "البريد الإلكتروني" : "Email")) : s.email}
               <Input
                 required
                 autoComplete="username"
                 name="email"
                 dir="ltr"
                 type={portal === "management" ? "text" : "email"}
-                maxLength={portal === "management" ? 32 : 254}
+                maxLength={254}
               />
             </label>
             <div className="grid gap-2 text-sm font-medium">

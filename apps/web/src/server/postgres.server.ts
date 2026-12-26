@@ -134,6 +134,7 @@ export async function nativeLogout(token: string) {
   });
 }
 const guestCalls = new Set([
+  "hotel_my_guest_profile",
   "hotel_web_booking",
   "hotel_offer_feed",
   "hotel_set_offer_subscription",
@@ -151,6 +152,7 @@ const guestCalls = new Set([
 ]);
 const shared = new Set(["hotel_current_session_exists", "hotel_branch_session"]);
 const staffCalls = new Set([
+  "hotel_returning_guests",
   "hotel_booking_cashier","hotel_room_desk","hotel_operational_finance",
   "hotel_front_office_worklist","hotel_record_stay_action","hotel_guest_folio","hotel_guest_services",
   "hotel_workspace_directory",

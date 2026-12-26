@@ -554,6 +554,7 @@ jobs:
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/135_guest_crm_consent_immutability.sql
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/136_guest_crm_access_directory.sql
           docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/137_guest_crm_postgrest_refresh.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/140_guest_personal_profile.sql
 
       # CRM RPC calls run with authenticated portal JWTs; private-table assertions run only after RESET ROLE.
       - name: Verify Guest CRM identity, consent, merge and tenant isolation

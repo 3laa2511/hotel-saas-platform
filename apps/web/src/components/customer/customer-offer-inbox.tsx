@@ -1,3 +1,4 @@
+import {GuestPersonal} from "./guest-personal";
 import {pasteInvitation} from "./claim-paste";
 import {PasswordRecovery} from "./password-recovery";
 import { stayPolicy } from "@/lib/room-desk";
@@ -37,6 +38,8 @@ export function CustomerOfferInbox({ar}:{ar:boolean}){
 function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   // Access token stays in this component only. No persistent storage or URL token.
   const [token,setToken]=useState<string|null>(null);
+  const [savedName,setSavedName]=useState("");
+  const [profileKey,refreshProfile]=useState(0);
   const [signupStatus,setSignupStatus]=useState("");
   const [brand,setBrand]=useState<{name:string;accent:string;onlineBooking:boolean;guestOrders:boolean;policy?:z.infer<typeof stayPolicy>|undefined}|null>();
   useEffect(()=>{const controller=new AbortController();void (async()=>{
@@ -86,7 +89,7 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
     try{
       const result=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,portal:"guest"}),cache:"no-store"});
       if(!result.ok)throw new Error("login");
-      setToken(tokenSchema.parse(await result.json()).accessToken);
+      setSavedName("");setToken(tokenSchema.parse(await result.json()).accessToken);
       setOffers([]);setLoaded(false);
     }catch{setNotice("error");}finally{setBusy(false);}
   }
@@ -164,11 +167,12 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
       </div>
       <nav aria-label={ar?"أقسام بوابة النزيل":"Guest portal sections"} className="flex flex-wrap gap-2">
-        {[["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
+        {[["profile",ar?"ملفي الشخصي":"My profile"],["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
       </nav>
+      <GuestPersonal key={profileKey} token={token} ar={ar} scope={scope} onName={setSavedName}/>
       <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false} cafeDisabled={brand?.guestOrders===false}/></div>
-      <div id="guest-reservations"><CustomerBookingUpdates scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
-      <div id="guest-new-booking">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
+      <div id="guest-reservations"><CustomerBookingUpdates onLinked={()=>refreshProfile(n=>n+1)} scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
+      <div id="guest-new-booking">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking savedName={savedName} scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
       <h3 id="guest-offers" className="font-semibold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">

@@ -1,3 +1,4 @@
+import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
 import {cashierCommand,cashierBalance,invitation,receptionAccess} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,authorizePortalCall} from "./postgres.server";
@@ -362,6 +363,8 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("myProfile"),command:profileCommand}),
+  z.strictObject({...offerScope,action:z.literal("returningGuests"),phone:phoneNumber}),
   z.strictObject({...offerScope,action:z.literal("financeReporting"),command:financeReportCommand}),
   z.strictObject({...offerScope,action:z.literal("treasury"),command:treasuryCommand}),
   z.strictObject({...offerScope,action:z.literal("operationalFinance"),command:operationalFinanceCommand}),
@@ -424,6 +427,8 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="myProfile")return jsonResponse(myProfile.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_my_guest_profile",fetcher,{...scope,d:data.command},true)));
+    if(data.action==="returningGuests")return jsonResponse(returningMatches.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_returning_guests",fetcher,{...scope,d:{phone:data.phone}},true)));
     if(extendedFinance && (data.action==="financeReporting" || data.action==="treasury"))
       throw new BoundaryError(403,"scope_forbidden");
     if(data.action==="financeReporting") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_finance_reporting",fetcher,{...scope,d:data.command},true));

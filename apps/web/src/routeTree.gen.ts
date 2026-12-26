@@ -44,11 +44,13 @@ import { Route as ShiftSchedulingRouteImport } from './routes/shift-scheduling'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 import { Route as WorkerCleaningRouteImport } from './routes/worker-cleaning'
+import { Route as ApiGuestCrmRouteImport } from './routes/api.guest-crm'
 import { Route as ApiWorkspaceRouteImport } from './routes/api.workspace'
 import { Route as GuestLoginRouteImport } from './routes/guest.login'
 import { Route as ManagementLoginRouteImport } from './routes/management.login'
 import { Route as PlatformLoginRouteImport } from './routes/platform.login'
 import { Route as StaffLoginRouteImport } from './routes/staff.login'
+import { Route as ApiAccessProvisionRouteImport } from './routes/api.access.provision'
 import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
 import { Route as ApiAuthRefreshRouteImport } from './routes/api.auth.refresh'
@@ -265,6 +267,11 @@ const WorkerCleaningRoute = WorkerCleaningRouteImport.update({
   path: '/worker-cleaning',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGuestCrmRoute = ApiGuestCrmRouteImport.update({
+  id: '/api/guest-crm',
+  path: '/api/guest-crm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWorkspaceRoute = ApiWorkspaceRouteImport.update({
   id: '/api/workspace',
   path: '/api/workspace',
@@ -288,6 +295,11 @@ const PlatformLoginRoute = PlatformLoginRouteImport.update({
 const StaffLoginRoute = StaffLoginRouteImport.update({
   id: '/staff/login',
   path: '/staff/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccessProvisionRoute = ApiAccessProvisionRouteImport.update({
+  id: '/api/access/provision',
+  path: '/api/access/provision',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
@@ -550,11 +562,13 @@ export interface FileRoutesByFullPath {
   '/stay-operations': typeof StayOperationsRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/guest-crm': typeof ApiGuestCrmRoute
   '/api/workspace': typeof ApiWorkspaceRoute
   '/guest/login': typeof GuestLoginRoute
   '/management/login': typeof ManagementLoginRoute
   '/platform/login': typeof PlatformLoginRoute
   '/staff/login': typeof StaffLoginRoute
+  '/api/access/provision': typeof ApiAccessProvisionRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -632,11 +646,13 @@ export interface FileRoutesByTo {
   '/stay-operations': typeof StayOperationsRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/guest-crm': typeof ApiGuestCrmRoute
   '/api/workspace': typeof ApiWorkspaceRoute
   '/guest/login': typeof GuestLoginRoute
   '/management/login': typeof ManagementLoginRoute
   '/platform/login': typeof PlatformLoginRoute
   '/staff/login': typeof StaffLoginRoute
+  '/api/access/provision': typeof ApiAccessProvisionRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -715,11 +731,13 @@ export interface FileRoutesById {
   '/stay-operations': typeof StayOperationsRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
+  '/api/guest-crm': typeof ApiGuestCrmRoute
   '/api/workspace': typeof ApiWorkspaceRoute
   '/guest/login': typeof GuestLoginRoute
   '/management/login': typeof ManagementLoginRoute
   '/platform/login': typeof PlatformLoginRoute
   '/staff/login': typeof StaffLoginRoute
+  '/api/access/provision': typeof ApiAccessProvisionRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/refresh': typeof ApiAuthRefreshRoute
@@ -799,11 +817,13 @@ export interface FileRouteTypes {
     | '/stay-operations'
     | '/ui-states'
     | '/worker-cleaning'
+    | '/api/guest-crm'
     | '/api/workspace'
     | '/guest/login'
     | '/management/login'
     | '/platform/login'
     | '/staff/login'
+    | '/api/access/provision'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -881,11 +901,13 @@ export interface FileRouteTypes {
     | '/stay-operations'
     | '/ui-states'
     | '/worker-cleaning'
+    | '/api/guest-crm'
     | '/api/workspace'
     | '/guest/login'
     | '/management/login'
     | '/platform/login'
     | '/staff/login'
+    | '/api/access/provision'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -963,11 +985,13 @@ export interface FileRouteTypes {
     | '/stay-operations'
     | '/ui-states'
     | '/worker-cleaning'
+    | '/api/guest-crm'
     | '/api/workspace'
     | '/guest/login'
     | '/management/login'
     | '/platform/login'
     | '/staff/login'
+    | '/api/access/provision'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/refresh'
@@ -1046,11 +1070,13 @@ export interface RootRouteChildren {
   StayOperationsRoute: typeof StayOperationsRoute
   UiStatesRoute: typeof UiStatesRoute
   WorkerCleaningRoute: typeof WorkerCleaningRoute
+  ApiGuestCrmRoute: typeof ApiGuestCrmRoute
   ApiWorkspaceRoute: typeof ApiWorkspaceRoute
   GuestLoginRoute: typeof GuestLoginRoute
   ManagementLoginRoute: typeof ManagementLoginRoute
   PlatformLoginRoute: typeof PlatformLoginRoute
   StaffLoginRoute: typeof StaffLoginRoute
+  ApiAccessProvisionRoute: typeof ApiAccessProvisionRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAuthRefreshRoute: typeof ApiAuthRefreshRoute
@@ -1340,6 +1366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkerCleaningRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/guest-crm': {
+      id: '/api/guest-crm'
+      path: '/api/guest-crm'
+      fullPath: '/api/guest-crm'
+      preLoaderRoute: typeof ApiGuestCrmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/workspace': {
       id: '/api/workspace'
       path: '/api/workspace'
@@ -1373,6 +1406,13 @@ declare module '@tanstack/react-router' {
       path: '/staff/login'
       fullPath: '/staff/login'
       preLoaderRoute: typeof StaffLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/access/provision': {
+      id: '/api/access/provision'
+      path: '/api/access/provision'
+      fullPath: '/api/access/provision'
+      preLoaderRoute: typeof ApiAccessProvisionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/login': {
@@ -1694,11 +1734,13 @@ const rootRouteChildren: RootRouteChildren = {
   StayOperationsRoute: StayOperationsRoute,
   UiStatesRoute: UiStatesRoute,
   WorkerCleaningRoute: WorkerCleaningRoute,
+  ApiGuestCrmRoute: ApiGuestCrmRoute,
   ApiWorkspaceRoute: ApiWorkspaceRoute,
   GuestLoginRoute: GuestLoginRoute,
   ManagementLoginRoute: ManagementLoginRoute,
   PlatformLoginRoute: PlatformLoginRoute,
   StaffLoginRoute: StaffLoginRoute,
+  ApiAccessProvisionRoute: ApiAccessProvisionRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAuthRefreshRoute: ApiAuthRefreshRoute,

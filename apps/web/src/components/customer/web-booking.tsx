@@ -25,12 +25,13 @@ type Props = {
   token: string;
   ar: boolean;
   disabled?: boolean;
+  savedName?: string;
 };
 function format(n: number, currency: string, ar: boolean) {
   const m = new Intl.NumberFormat(ar ? "ar-SA" : "en", { style: "currency", currency });
   return m.format(n / 10 ** (m.resolvedOptions().maximumFractionDigits ?? 2));
 }
-export function WebBooking({ scope, token, ar, disabled = false }: Props) {
+export function WebBooking({ scope, token, ar, savedName = "", disabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [history, setHistory] = useState<Feed["requests"]>([]);
   const [quote, setQuote] = useState<{ stay: object; feed: Feed }>();
@@ -164,7 +165,7 @@ export function WebBooking({ scope, token, ar, disabled = false }: Props) {
           </strong>
           <label>
             {t("اسم النزيل", "Guest name")}
-            <Input name="guest" required maxLength={100} />
+            <Input name="guest" defaultValue={savedName} required maxLength={100} />
           </label>
           <Button>{t("إرسال الطلب", "Submit request")}</Button>
         </form>

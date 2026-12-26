@@ -54,7 +54,7 @@ export function LiveWorkforcePage({section}:{section:"operations"|"reception"|"a
   <form className="grid gap-3 rounded-xl border bg-card p-4" onSubmit={login}>
     <p className="text-sm">{tr("استخدم اسم المستخدم وكلمة المرور وكود الفندق الذي سلّمه لك المدير.","Use the username, password and hotel code provided by your manager.","अधिकृत होटल कोड और कार्य खाते का उपयोग करें।","ম্যানেজারের দেওয়া ইউজারনেম, পাসওয়ার্ড ও হোটেল কোড ব্যবহার করুন।")}</p>
     <label>{tr("كود الفندق","Hotel code","होटल कोड","হোটেল কোড")}<input className={field} name="branch" required maxLength={96} disabled={busy} autoComplete="off"/></label>
-    <label className="grid gap-1 text-sm">{tr("اسم المستخدم","Username","उपयोगकर्ता नाम","ব্যবহারকারীর নাম")}<input className={field} type="text" name="email" autoComplete="username" maxLength={32} required disabled={busy}/></label>
+    <label className="grid gap-1 text-sm">{tr("اسم المستخدم","Username","उपयोगकर्ता नाम","ব্যবহারকারীর নাম")}<input className={field} type="text" name="email" autoComplete="username" maxLength={254} required disabled={busy}/></label>
     <label>{tr("كلمة المرور","Password","पासवर्ड","পাসওয়ার্ড")}<input className={field} type="password" name="password" autoComplete="current-password" maxLength={1024} required disabled={busy}/></label>
     <button className={button} type="submit" disabled={busy}>{tr("تسجيل الدخول","Sign in","लॉग इन","লগ ইন")}</button>
   </form>
