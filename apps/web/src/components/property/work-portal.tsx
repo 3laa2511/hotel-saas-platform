@@ -1,3 +1,6 @@
+import { OverviewSnapshot } from "./overview-snapshot";
+import { WorkspaceTabs } from "@/components/common/workspace-tabs";
+import { MESSAGES } from "@/i18n/config";
 import { DoorOpen, Wallet, Inbox, Settings2, ClipboardList, Search, PanelLeft } from "lucide-react";
 import { OperationsInbox } from "./operations-inbox";
 import { PlatformSetup } from "./platform-setup";
@@ -78,6 +81,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [navQuery, setNavQuery] = useState("");
   const [navCollapsed, setNavCollapsed] = useState(false);
   const ar = locale === "ar";
+  const messages = MESSAGES[ar?"ar":"en"].meridian;
   function navigate(page: string) {
     setSection(page);
     if (page === "team") showAccounts(true);
@@ -613,35 +617,18 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </button>
             </aside>
             <div className="min-w-0 space-y-5">
-              <header className="meridian-hero relative isolate overflow-hidden rounded-2xl p-5 text-white shadow-md sm:p-7">
-                <div aria-hidden="true" className="pointer-events-none absolute -end-5 -top-12 size-56 rounded-full border-[34px] border-white/[0.035]" />
-                <div aria-hidden="true" className="pointer-events-none absolute end-28 -bottom-24 size-44 rounded-full bg-sky-300/10 blur-2xl" />
-                <div className="relative flex flex-wrap items-center justify-between gap-4">
+              <header className="rounded-xl border bg-card px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#a6e8f5]">{portal === "platform" ? (ar ? "إدارة المنصة" : "Platform administration") : (ar ? "العمليات الفندقية" : "Hotel operations")}</p>
-                    <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{active?.property_name ?? (portal === "platform" ? (ar ? "الشركات والفنادق" : "Hotels & companies") : (ar ? "اختر الفندق" : "Select a hotel"))}</h2>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
-                      {active
-                        ? active.company_name + " · " + (menu.find((i) => i.id === page)?.label ?? "")
-                        : (ar ? "اختر النطاق الذي تريد إدارته لعرض مساحات العمل المصرح بها." : "Choose the scope you want to manage to open your authorized workspaces.")}
-                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{active?.company_name ?? (portal==="platform"?(ar?"إدارة المنصة":"Platform administration"):(ar?"إدارة الفندق":"Hotel management"))} {active&&<span> / <bdi>{active.property_name}</bdi></span>}</p>
+                    <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{menu.find(i=>i.id===page)?.label ?? (ar?"مساحة العمل":"Workspace")}</h2>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {active && (
-                      <span className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/85">
-                        <span className="num">{active.property_code}</span>
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-100">
-                      <span className="size-1.5 rounded-full bg-emerald-300" />
-                      {ar ? "نطاق موثّق" : "Verified scope"}
-                    </span>
-                  </div>
+                  {active&&<span className="rounded-md border bg-muted/40 px-3 py-1.5 text-xs font-semibold"><bdi>{active.property_code}</bdi></span>}
                 </div>
               </header>
               {active && (
-                <section aria-label={ar ? "صفحات الإدارة المتخصصة" : "Specialized management pages"} className="rounded-2xl border border-border/80 bg-card p-3 shadow-sm sm:p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <section aria-label={ar ? "صفحات الإدارة المتخصصة" : "Specialized management pages"} className="rounded-xl border border-border/80 bg-card p-2 shadow-sm">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-bold text-muted-foreground">{ar ? "مراكز الإدارة" : "Management centers"}</h3>
                     <span className="text-[10px] text-muted-foreground">{ar ? "صفحات مستقلة للسجلات والتقارير" : "Dedicated registers and reporting pages"}</span>
                   </div>
@@ -665,6 +652,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 <section className="space-y-4">
                   {active ? (
                     <>
+                      {(active.can_manage||active.can_self)&&<OverviewSnapshot key={active.company_id+":"+active.property_id} token={token} companyId={active.company_id} propertyId={active.property_id} ar={ar}/>}
                       <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
                           <h3 className="text-lg font-bold">{ar ? "ابدأ من المكان المناسب" : "Start from the right place"}</h3>
@@ -682,14 +670,14 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             key={id}
                             type="button"
                             onClick={() => navigate(id)}
-                            className="group flex min-h-44 flex-col rounded-2xl border border-border/80 bg-card p-4 text-start shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                            className="group flex min-h-32 flex-col rounded-xl border border-border/80 bg-card p-3 text-start shadow-sm transition hover:border-primary/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span className="flex size-11 items-center justify-center rounded-xl bg-[#172f66]/10 text-primary transition group-hover:bg-[#172f66] group-hover:text-[#a6e8f5] dark:text-[#a6e8f5]">
                               <Icon size={21} />
                             </span>
-                            <span className="mt-4 text-sm font-bold">{label}</span>
+                            <span className="mt-2 text-sm font-bold">{label}</span>
                             <span className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{homeDescriptions[id] ?? (ar ? "افتح مساحة العمل المصرح بها." : "Open the authorized workspace.")}</span>
-                            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                            <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                               {ar ? "فتح مساحة العمل" : "Open workspace"}
                               <ArrowUpRight size={14} className="rtl:-scale-x-100" />
                             </span>
@@ -748,6 +736,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       />
                     )}
                   </div>
+                  {page==="guests" && active.can_guest_crm && <GuestCrmWorkspace key={active.company_id+":"+active.property_id} token={token} scope={{companyId:active.company_id,propertyId:active.property_id}} ar={ar} onExpired={()=>{clear();setError(s.expired);}}/>}
                   {page === "finance" && (
                     <OperationalFinance
                       key={"finance:" + active.company_id + active.property_id}
@@ -873,34 +862,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                         </Button>
                       )}
                       {stock && (active.can_intake || active.can_master) && (
-                        <div className="space-y-4">
-                          <LivePurchaseStock
-                            key={active.company_id + ":" + active.property_id + ":purchase"}
-                            scope={{ companyId: active.company_id, propertyId: active.property_id }}
-                            token={token}
-                          />
-                          {(active.can_manage || active.can_master) && (
-                            <LiveCafeRecipes
-                              key={active.company_id + ":" + active.property_id + ":recipes"}
-                              scope={{
-                                companyId: active.company_id,
-                                propertyId: active.property_id,
-                              }}
-                              token={token}
-                            />
-                          )}
-                          <StockMaster
-                            key={active.company_id + active.property_id + String(active.can_master)}
-                            hotel={active}
-                            token={token}
-                          />
-                          <StockMovementWorkspace
-                            key={active.company_id + ":" + active.property_id}
-                            scope={{ companyId: active.company_id, propertyId: active.property_id }}
-                            token={token}
-                            ar={locale === "ar"}
-                          />
-                        </div>
+                        <WorkspaceTabs key={active.company_id+":"+active.property_id+":stock"} ar={ar} label={messages.chooseInventory} panels={[
+                          {id:"purchase",label:messages.purchaseStock,content:<LivePurchaseStock scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>},
+                          {id:"recipes",label:messages.cafeRecipes,allowed:active.can_manage||active.can_master,content:<LiveCafeRecipes scope={{companyId:active.company_id,propertyId:active.property_id}} token={token}/>},
+                          {id:"stock",label:messages.stockMaster,content:<StockMaster hotel={active} token={token}/>},
+                          {id:"movements",label:messages.stockMovements,content:<StockMovementWorkspace scope={{companyId:active.company_id,propertyId:active.property_id}} token={token} ar={ar}/>},
+                        ]}/>
                       )}
                       {catalog && (active.can_intake || active.can_master) && (
                         <SupplierMaster

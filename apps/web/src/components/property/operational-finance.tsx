@@ -1,3 +1,4 @@
+import { MESSAGES } from "@/i18n/config";
 import { BookingCashier } from "./booking-cashier";
 import { extendedFinance } from "@/lib/finance-mode";
 import { FinanceAccounts } from "./finance-accounts";
@@ -196,6 +197,8 @@ export function OperationalFinance({
   token: string;
   ar: boolean;
 }) {
+  const messages=MESSAGES[ar?"ar":"en"].meridian;
+  const [financePanel,setFinancePanel]=useState<"overview"|"accounts"|"expenses"|"ledger">("overview");
   const [data, setData] = useState<Data | null>(null),
     [day, setDay] = useState(""),
     [busy, setBusy] = useState(false),
@@ -488,7 +491,10 @@ export function OperationalFinance({
       )}
       {data && (
         <>
-          {view === "finance" && data.manager && !extendedFinance && (
+          {view==="finance"&&data.manager&&<div role="group" aria-label={messages.dailyOverview} className="meridian-tabs flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1">
+            {([{id:"overview",label:messages.dailyOverview},{id:"accounts",label:messages.funds},{id:"expenses",label:messages.expenses},{id:"ledger",label:messages.ledgerMovements}] as const).map(option=><button key={option.id} type="button" className={"min-h-10 rounded-lg px-3 py-2 text-sm font-medium "+(financePanel===option.id?"bg-card text-primary shadow-sm":"text-muted-foreground hover:bg-card/60")} aria-pressed={financePanel===option.id} disabled={busy||!!pending} onClick={()=>setFinancePanel(option.id)}>{option.label}</button>)}
+          </div>}
+          {view === "finance" && financePanel==="accounts" && data.manager && !extendedFinance && (
             <FinanceAccounts
               key={scope.companyId + ":" + scope.propertyId}
               scope={scope}
@@ -660,7 +666,7 @@ export function OperationalFinance({
                   )}
                 </div>
               )}
-              {view === "finance" && data.manager && (
+              {view === "finance" && financePanel==="accounts" && data.manager && (
                 <div className={panel}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-semibold">{t("الحسابات والصناديق", "Funds & accounts")}</h4>
@@ -1021,7 +1027,7 @@ export function OperationalFinance({
               )}
             </p>
           )}
-          {view !== "folios" && (
+          {view !== "folios" && (view!=="finance"||!data.manager||financePanel==="overview") && (
             <>
               <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {[
@@ -1276,7 +1282,7 @@ export function OperationalFinance({
               </div>
             </>
           )}
-          {view === "finance" && data.manager && (
+          {view === "finance" && financePanel==="expenses" && data.manager && (
             <div className={panel}>
               <h4 className="font-medium">{t("المصروفات المدفوعة", "Paid operating expenses")}</h4>
               <form
@@ -1357,8 +1363,8 @@ export function OperationalFinance({
                 ))}
             </div>
           )}
-          {view !== "folios" && (
-            <details className={panel}>
+          {view !== "folios" && (view!=="finance"||!data.manager||financePanel==="ledger") && (
+            <details open={view==="finance"&&financePanel==="ledger"?true:undefined} className={panel}>
               <summary className="cursor-pointer font-medium">
                 {t(
                   "حركات اليوم (حتى 200 حركة؛ الإجماليات كاملة)",

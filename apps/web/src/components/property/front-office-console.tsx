@@ -1,3 +1,6 @@
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
+import { MESSAGES } from "@/i18n/config";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { StayChangePanel } from "./stay-change-panel";
@@ -52,6 +55,8 @@ export function FrontOfficeConsole({
   token: string;
   ar: boolean;
 }) {
+  const messages = MESSAGES[ar ? "ar" : "en"].meridian;
+  const [query, setQuery] = useState("");
   const [data, setData] = useState<Worklist | null>(null),
     [draft, setDraft] = useState<Draft | null>(null),
     [confirmed, setConfirmed] = useState(false),
@@ -168,7 +173,7 @@ export function FrontOfficeConsole({
   const items =
     data?.items.filter(
       (x) =>
-        (!focusId || x.reservation_id === focusId) && (filter === "all" || x.status === filter),
+        (!focusId || x.reservation_id === focusId) && (filter === "all" || x.status === filter) && [x.guest_name, x.room_code, x.reservation_id].some(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
     ) ?? [];
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -193,41 +198,30 @@ export function FrontOfficeConsole({
           <p className="text-sm">
             {ar ? "تاريخ الفندق" : "Hotel business date"}: {data.businessDate}
           </p>
-          <label className="grid gap-1 text-sm">
-            {ar ? "الحالة" : "Status"}
-            <select
-              className="rounded-md border bg-background p-2"
-              value={filter}
-              disabled={busy || !!draft}
-              onChange={(e) => {
-                const result = z
-                  .enum(["all", "arrivalDue", "inHouse", "checkedOut", "noShowReview"])
-                  .safeParse(e.target.value);
-                if (result.success) setFilter(result.data);
-              }}
-            >
-              <option value="all">{ar ? "الكل" : "All"}</option>
-              {Object.entries(labels).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div role="group" aria-label={messages.frontOfficeWorklist} className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            {(Object.keys(labels) as (keyof typeof labels)[]).map(status => <button key={status} type="button" disabled={busy || !!draft} aria-pressed={filter===status} onClick={()=>setFilter(filter===status?"all":status)} className={"rounded-xl border bg-card p-3 text-start hover:bg-muted/40 "+(filter===status?"border-primary ring-1 ring-primary":"")}>
+              <span className="block text-xs text-muted-foreground">{labels[status]}</span>
+              <strong className="mt-1 block text-2xl tabular-nums">{data.items.filter(x=>(!focusId||x.reservation_id===focusId)&&x.status===status).length}</strong>
+            </button>)}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Input className="max-w-sm" type="search" aria-label={messages.searchGuestRoom} placeholder={messages.searchGuestRoom} value={query} onChange={e=>setQuery(e.target.value)} disabled={busy||!!draft}/>
+            <button type="button" className={button} aria-pressed={filter==="all"} disabled={busy||!!draft} onClick={()=>setFilter("all")}>{ar?"الكل":"All"}</button>
+          </div>
           {items.length === 0 && (
             <p className="text-sm">
               {ar ? "لا توجد سجلات في القائمة الحالية." : "No records in this worklist."}
             </p>
           )}
-          {items.map((x) => (
-            <article key={x.reservation_id} className="space-y-2 rounded-md border p-3 text-sm">
+          <div className="grid gap-3 lg:grid-cols-2">{items.map((x) => (
+            <article key={x.reservation_id} className="space-y-2 rounded-xl border bg-card p-4 text-sm">
               <p className="font-medium">
                 {x.guest_name} · {ar ? "غرفة" : "Room"} {x.room_code}
               </p>
               <p>
                 {x.arrival} — {x.departure}
               </p>
-              <p>
+              <p className={"inline-flex rounded-md px-2 py-1 text-xs font-medium "+(x.status==="inHouse"?"bg-success-soft text-success":x.status==="noShowReview"?"bg-warning-soft text-warning":"bg-muted text-foreground")}>
                 {labels[x.status]}
                 {x.status === "inHouse" && x.departure <= data.businessDate
                   ? " · " + (ar ? "مغادرة مستحقة" : "Departure due")
@@ -315,7 +309,7 @@ export function FrontOfficeConsole({
                 <p>{ar ? "تم تحرير الليالي المتبقية" : "Remaining nights released"}</p>
               )}
             </article>
-          ))}
+          ))}</div>
           <p className="text-xs text-muted-foreground">
             {ar
               ? "القائمة تعرض حتى 100 سجل حسب الأولوية، وتشمل المغادرات الفعلية خلال آخر سبعة أيام."
@@ -324,8 +318,9 @@ export function FrontOfficeConsole({
         </>
       )}
       {draft && (
-        <div className="space-y-2 rounded-lg border p-3 text-sm">
-          <p className="font-semibold">
+        <Sheet open onOpenChange={open=>{if(!open&&!busy){setDraft(null);setConfirmed(false);}}}>
+          <SheetContent side={ar?"left":"right"} className="w-full max-w-full overflow-y-auto sm:max-w-lg space-y-4 text-sm">
+          <SheetTitle>
             {draft.operation === "checkIn"
               ? ar
                 ? "تأكيد الوصول"
@@ -333,10 +328,9 @@ export function FrontOfficeConsole({
               : ar
                 ? "تأكيد المغادرة"
                 : "Confirm check-out"}
-          </p>
-          <p>
-            {draft.item.guest_name} · {draft.item.room_code}
-          </p>
+          </SheetTitle>
+          <SheetDescription>{draft.item.guest_name} · {draft.item.room_code}</SheetDescription>
+          {message && <p role="status" className="rounded-md border p-3">{message}</p>}
           {draft.operation === "checkOut" && (
             <section className="rounded-lg bg-muted p-3 space-y-2">
               <h4 className="font-semibold">
@@ -421,7 +415,8 @@ export function FrontOfficeConsole({
           >
             {ar ? "إغلاق ومراجعة القائمة" : "Close and review worklist"}
           </button>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
     </section>
   );

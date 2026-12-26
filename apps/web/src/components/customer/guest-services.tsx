@@ -490,8 +490,8 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                   </section>
                 )}
 
-                {!staff && !stay.departed && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {!stay.departed && (
+                  <div className="meridian-tabs flex gap-2 overflow-x-auto rounded-xl border bg-muted/30 p-1">
                     {Object.entries({
                       all: t("نظرة عامة", "Overview"),
                       supply: t("المستلزمات", "Amenities"),
@@ -502,6 +502,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                       <Button
                         key={key}
                         variant={section === key ? "default" : "outline"}
+                        aria-pressed={section===key}
                         onClick={() => setSection(key)}
                       >
                         {label}
@@ -592,7 +593,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                 )}
                 {!stay.departed &&
                   (staff
-                    ? ["supply"]
+                    ? ["supply"].filter(k=>section==="all"||section===k)
                     : ["supply", "cafe"].filter(
                         (k) =>
                           (section === "all" || section === k) && (!cafeDisabled || k !== "cafe"),

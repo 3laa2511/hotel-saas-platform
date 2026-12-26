@@ -1,4 +1,6 @@
+import { WorkspaceTabs } from "@/components/common/workspace-tabs";
 import { MESSAGES } from "@/i18n/config";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import { useEffect, useState } from "react";
 import { GroupBillingConsole } from "./group-billing-console";
@@ -93,33 +95,69 @@ export function LiveOperations({scope, token, ar, onExpired}: {
     <WorkspaceChoices label={messages.operationsWorkspaces} choices={options}
       selected={area} onSelect={id => setArea(current => current === id ? null : id)} />
     {!area && <p className="rounded-xl border border-dashed bg-muted/30 p-5 text-sm text-muted-foreground">{messages.chooseDepartment}</p>}
-    {area==="groups" && permissions.groups && <div className="space-y-3"><StaffGroupConsole {...common}/>{permissions.frontDesk && <GroupStayConsole {...common}/>}</div>}
-    {area==="receivables" && permissions.receivables && <div className="space-y-3"><CorporateAccountConsole {...common}/><GroupBillingConsole {...common}/><CorporateAgingConsole {...common}/></div>}
+    {area==="groups" && permissions.groups && <WorkspaceTabs ar={ar} label={messages.groupBookings} panels={[
+      {id:"bookings",label:messages.groupBookings,content:<StaffGroupConsole {...common}/>},
+      {id:"stays",label:messages.groupStays,allowed:permissions.frontDesk,content:<GroupStayConsole {...common}/>},
+    ]}/>}
+    {area==="receivables" && permissions.receivables && <WorkspaceTabs ar={ar} label={messages.corporateAccounts} panels={[
+      {id:"accounts",label:messages.corporateAccounts,content:<CorporateAccountConsole {...common}/>},
+      {id:"billing",label:messages.groupBilling,content:<GroupBillingConsole {...common}/>},
+      {id:"aging",label:messages.aging,content:<CorporateAgingConsole {...common}/>},
+    ]}/> }
     {area==="offers" && permissions.offers && <StaffOfferConsole {...common}/>}
-    {area === "cleaning" && (permissions.cleaning || permissions.frontDesk) && <div className="space-y-3">
-      {(permissions.cleaningManager || permissions.frontDesk) && <HousekeepingReadinessConsole {...common} />}
-      {permissions.cleaning && <CleaningTasksConsole {...common} onExpired={onExpired}/>}
-      {permissions.cleaningManager && <>
-        <CleaningDispatch {...common}/>
-        <HousekeepingPerformance {...common}/>
-        <OperationalTeamsConsole {...common} showMaintenance={false}/>
-      </>}
-    </div>}
-    {area === "maintenance" && <div className="space-y-3">
-      {(permissions.maintenanceManager || permissions.cleaning || permissions.frontDesk) && <MaintenanceConsole {...common}/>}
-      {(permissions.maintenanceManager || permissions.technician) && <MaintenanceAssignments {...common}/>}
-      {permissions.maintenanceManager && <>
-        <PreventiveMaintenance {...common}/>
-        <MaintenanceAnalytics {...common}/>
-        <RoomHistoryReport {...common}/>
-        <OperationalTeamsConsole {...common} showCleaning={false}/>
-      </>}
-    </div>}
-    {area === "workforce" && (permissions.workforceSelf || permissions.workforceManager) && <div className="space-y-3">
-      <WorkforceConsole scope={scope} token={token} language={ar ? "ar" : "en"} manager={permissions.workforceManager} onExpired={onExpired}/>
-      {permissions.workforceSelf && <WorkforcePushSettings {...common}/>}
-      <DevelopmentConsole {...common} manager={permissions.workforceManager} onExpired={onExpired}/>
-      <HrDocumentsConsole {...common} manager={permissions.workforceManager} onExpired={onExpired}/>
-    </div>}
+    {area === "cleaning" && (permissions.cleaning || permissions.frontDesk) && (
+      <Tabs
+        key={companyId + ":" + propertyId + ":cleaning"}
+        defaultValue={permissions.cleaningManager || permissions.frontDesk ? "readiness" : "tasks"}
+        dir={ar ? "rtl" : "ltr"}
+        className="min-w-0"
+      >
+        <TabsList aria-label={messages.cleaningWorkspace} className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-muted/40 p-1">
+          {(permissions.cleaningManager || permissions.frontDesk) && <TabsTrigger value="readiness" className="min-h-10">{messages.roomReadiness}</TabsTrigger>}
+          {permissions.cleaning && <TabsTrigger value="tasks" className="min-h-10">{messages.cleaningTasks}</TabsTrigger>}
+          {permissions.cleaningManager && <TabsTrigger value="dispatch" className="min-h-10">{messages.staffDistribution}</TabsTrigger>}
+          {permissions.cleaningManager && <TabsTrigger value="quality" className="min-h-10">{messages.qualityReports}</TabsTrigger>}
+        </TabsList>
+        {(permissions.cleaningManager || permissions.frontDesk) && <TabsContent value="readiness"><HousekeepingReadinessConsole {...common} /></TabsContent>}
+        {permissions.cleaning && <TabsContent value="tasks"><CleaningTasksConsole {...common} onExpired={onExpired}/></TabsContent>}
+        {permissions.cleaningManager && <TabsContent value="dispatch"><CleaningDispatch {...common}/></TabsContent>}
+        {permissions.cleaningManager && <TabsContent value="quality"><WorkspaceTabs ar={ar} label={messages.qualityReports} panels={[
+          {id:"performance",label:messages.performance,content:<HousekeepingPerformance {...common}/>},
+          {id:"history",label:messages.cleaningHistory,content:<OperationalTeamsConsole {...common} showMaintenance={false}/>},
+        ]}/></TabsContent>}
+      </Tabs>
+    )}
+    {area === "maintenance" && (
+      <Tabs
+        key={companyId + ":" + propertyId + ":maintenance"}
+        defaultValue={permissions.maintenanceManager || permissions.cleaning || permissions.frontDesk ? "requests" : "assignments"}
+        dir={ar ? "rtl" : "ltr"}
+      >
+        <TabsList aria-label={messages.maintenanceWorkspace} className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border bg-muted/40 p-1">
+          {(permissions.maintenanceManager || permissions.cleaning || permissions.frontDesk) && <TabsTrigger className="min-h-10" value="requests">{messages.maintenanceRequests}</TabsTrigger>}
+          {(permissions.maintenanceManager || permissions.technician) && <TabsTrigger className="min-h-10" value="assignments">{messages.maintenanceAssignments}</TabsTrigger>}
+          {permissions.maintenanceManager && <>
+            <TabsTrigger className="min-h-10" value="preventive">{messages.preventiveMaintenance}</TabsTrigger>
+            <TabsTrigger className="min-h-10" value="reports">{messages.qualityReports}</TabsTrigger>
+          </>}
+        </TabsList>
+        {(permissions.maintenanceManager || permissions.cleaning || permissions.frontDesk) && <TabsContent value="requests"><MaintenanceConsole {...common}/></TabsContent>}
+        {(permissions.maintenanceManager || permissions.technician) && <TabsContent value="assignments"><MaintenanceAssignments {...common}/></TabsContent>}
+        {permissions.maintenanceManager && <>
+          <TabsContent value="preventive"><PreventiveMaintenance {...common}/></TabsContent>
+          <TabsContent value="reports"><WorkspaceTabs ar={ar} label={messages.qualityReports} panels={[
+            {id:"analytics",label:messages.performance,content:<MaintenanceAnalytics {...common}/>},
+            {id:"history",label:messages.maintenanceHistory,content:<RoomHistoryReport {...common}/>},
+            {id:"teams",label:messages.teams,content:<OperationalTeamsConsole {...common} showCleaning={false}/>},
+          ]}/></TabsContent>
+        </>}
+      </Tabs>
+    )}
+    {area === "workforce" && (permissions.workforceSelf || permissions.workforceManager) && <WorkspaceTabs ar={ar} label={messages.employeeWorkspace} panels={[
+      {id:"attendance",label:messages.workAndAttendance,content:<WorkforceConsole scope={scope} token={token} language={ar ? "ar" : "en"} manager={permissions.workforceManager} onExpired={onExpired}/>},
+      {id:"notifications",label:messages.notifications,allowed:permissions.workforceSelf,content:<WorkforcePushSettings {...common}/>},
+      {id:"development",label:messages.development,content:<DevelopmentConsole {...common} manager={permissions.workforceManager} onExpired={onExpired}/>},
+      {id:"documents",label:messages.documents,content:<HrDocumentsConsole {...common} manager={permissions.workforceManager} onExpired={onExpired}/>},
+    ]}/> }
   </section>;
 }

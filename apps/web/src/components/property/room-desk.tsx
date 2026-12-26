@@ -1,5 +1,6 @@
 import { MESSAGES } from "@/i18n/config";
 import { BedDouble, CalendarDays, CalendarPlus, Building2, Tags, Globe2, ConciergeBell, Wallet, DoorOpen } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import {ReturningGuest} from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
@@ -41,9 +42,10 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [tab, setTab] = useState("book");
   const [focus, setFocus] = useState<DeskCatalog["reservations"][number]>();
   const [guestSearch, setGuestSearch] = useState("");
+  const [bookingState,setBookingState] = useState<"all"|"hold"|"confirmed">("all");
   const matches =
     data?.reservations.filter((x) =>
-      [x.guest, x.code, x.id].some((value) =>
+      (bookingState==="all"||x.status===bookingState) && [x.guest, x.code, x.id].some((value) =>
         value.toLowerCase().includes(guestSearch.trim().toLowerCase()),
       ),
     ) ?? [];
@@ -60,6 +62,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [filter, setFilter] = useState("");
   const [codes, setCodes] = useState("");
   const [condition, setCondition] = useState("");
+  const [roomView, setRoomView] = useState<"grid" | "list" | "calendar">("grid");
+  const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const visible = (data?.rooms ?? []).filter(
     (x) =>
       (!condition || x.state === condition) &&
@@ -87,6 +91,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   }
   useEffect(() => {
     let live = true;
+    setSelectedRoom(null);
     setBusy(true);
     setMessage("");
     void roomDesk(token, scope, { op: "catalog" })
@@ -124,6 +129,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       live = false;
     };
   }, [token, scope.companyId, scope.propertyId, staff, expire, ar]);
+  useEffect(() => {
+    if (tab !== "rooms") setSelectedRoom(null);
+  }, [tab]);
   async function run(cmd: { op: string; [key: string]: unknown }, form?: HTMLFormElement) {
     if (busy) return;
     setBusy(true);
@@ -852,11 +860,18 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   ))}
                 </select>
               </div>
-              {!visible.length && <p>{t("لا توجد غرف مطابقة.", "No matching rooms.")}</p>}
-              <details open className="rounded-xl border p-3">
-                <summary className="font-semibold">
+              <div role="group" aria-label={messages.roomBoardView} className="flex flex-wrap gap-2 rounded-xl border bg-card p-2">
+                {(["grid", "list", "calendar"] as const).map((mode) => (
+                  <Button key={mode} type="button" variant={roomView === mode ? "default" : "outline"} aria-pressed={roomView === mode} onClick={() => setRoomView(mode)}>
+                    {mode === "grid" ? messages.gridView : mode === "list" ? messages.listView : t("تقويم إشغال الغرف", "Room allocation calendar")}
+                  </Button>
+                ))}
+              </div>
+              {!visible.length && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">{messages.noMatchingRooms}</p>}
+              {roomView === "calendar" && <section className="rounded-xl border bg-card p-3">
+                <h3 className="font-semibold">
                   {t("تقويم إشغال الغرف · ١٤ يومًا", "Room allocation calendar · 14 days")}
-                </summary>
+                </h3>
                 <p className="text-xs text-muted-foreground">
                   {t(
                     "محجوز = ليلة مخصصة لحجز. حالة الصيانة تظهر في سجل الغرف.",
@@ -864,7 +879,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   )}
                 </p>
                 <div className="overflow-x-auto">
-                  <table className="text-xs border-collapse min-w-full">
+                  <table className="mt-3 min-w-[900px] w-full border-separate border-spacing-1 text-xs">
                     <thead>
                       <tr>
                         <th className="p-2">{t("الغرفة", "Room")}</th>
@@ -882,7 +897,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     <tbody>
                       {visible.map((x) => (
                         <tr key={x.id ?? x.code}>
-                          <th className="p-2">{x.code}</th>
+                          <th className="sticky start-0 z-10 rounded-md bg-card p-2 text-start font-semibold">{x.code}</th>
                           {Array.from({ length: 14 }, (_, i) => {
                             const d = new Date(data.today + "T00:00:00Z");
                             d.setUTCDate(d.getUTCDate() + i);
@@ -891,8 +906,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                             <td
                               key={d}
                               className={
-                                "border p-1 text-center " +
-                                (x.nights.includes(d) ? "bg-primary/20" : "bg-muted/20")
+                                "rounded-md border p-2 text-center " +
+                                (x.nights.includes(d) ? "border-primary/40 bg-brand-soft font-medium text-brand-ink" : "bg-muted/20")
                               }
                             >
                               {x.nights.includes(d)
@@ -907,10 +922,24 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     </tbody>
                   </table>
                 </div>
-              </details>
-
-              {visible.map((x) => (
-                <div key={x.code} className={row}>
+              </section>}
+              {roomView !== "calendar" && <div className={roomView === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid gap-2"}>
+                {visible.map((x) => (
+                  <button key={x.id ?? x.code} type="button" onClick={() => { setMessage(""); setSelectedRoom(x.id ?? x.code); }} className={"min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " + (x.paused || ["outOfService","outOfOrder"].includes(x.state) ? "border-s-danger" : x.state==="ready" ? "border-s-success" : ["dirty","cleaned","unknown"].includes(x.state) ? "border-s-warning" : x.state==="occupied"||x.nights.includes(data.today) ? "border-s-brand" : "border-s-neutral-status")}>
+                    <div className="flex items-center justify-between gap-2"><strong className="min-w-0 break-words text-base font-bold tabular-nums">{x.code} · {x.type}</strong><BedDouble className="size-5 text-muted-foreground" aria-hidden="true" /></div>
+                    <p className="mt-1 text-xs text-muted-foreground">{x.building} · {x.floor} · {t("السعة", "Capacity")} {x.capacity}</p>
+                    <span className="mt-3 inline-block rounded-md bg-muted px-2 py-1 text-xs font-medium">{ar ? (states[x.state] ?? x.state) : x.state}</span>
+                    <p className="mt-3 border-t pt-2 text-xs font-medium text-primary">{messages.roomDetails}</p>
+                  </button>
+                ))}
+              </div>}
+              {data.rooms.filter((x) => (x.id ?? x.code) === selectedRoom).map((x) => (
+                <Sheet key={x.id ?? x.code} open onOpenChange={(open) => { if (!open && !busy) setSelectedRoom(null); }}>
+                  <SheetContent side={ar ? "left" : "right"} className="w-full max-w-full overflow-y-auto sm:max-w-lg">
+                    <SheetTitle>{messages.roomDetails} · <bdi>{x.code}</bdi></SheetTitle>
+                    <SheetDescription>{x.type}</SheetDescription>
+                    {message && <p role="status" className="mt-3 rounded-lg border p-3 text-sm">{message}</p>}
+                <fieldset disabled={busy || !!retry} className="mt-5 min-w-0 grid gap-3 text-sm">
                   <strong>
                     {x.code} · {x.type}
                   </strong>
@@ -1052,7 +1081,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       </Button>
                     </>
                   )}
-                </div>
+                </fieldset>
+                  </SheetContent>
+                </Sheet>
               ))}
             </>
           )}
@@ -1131,19 +1162,22 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   onChange={(e) => setGuestSearch(e.target.value)}
                 />
               </label>
+              <div role="group" aria-label={messages.bookingStatus} className="flex flex-wrap gap-2">
+                {(["all","confirmed","hold"] as const).map(status=><Button key={status} type="button" variant={bookingState===status?"default":"outline"} aria-pressed={bookingState===status} onClick={()=>setBookingState(status)}>{status==="all"?t("الكل","All"):status==="confirmed"?t("مؤكد","Confirmed"):t("مؤقت","Hold")} · {data.reservations.filter(x=>status==="all"||x.status===status).length}</Button>)}
+              </div>
               {!matches.length && (
                 <p>
                   {t("لا توجد حجوزات مطابقة في القائمة.", "No matching bookings in this list.")}
                 </p>
               )}
-              {matches.map((x) => (
-                <div key={x.id} className={row}>
-                  <b>
-                    {x.code} · {x.guest}
-                  </b>
-                  <bdi>
-                    {x.arrival} — {x.departure}
-                  </bdi>
+              <div className="grid min-w-0 gap-3 lg:grid-cols-2">{matches.map((x) => (
+                <article key={x.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="min-w-0 break-words">{x.code} · {x.guest}</strong>
+                    <span className={"rounded-md px-2 py-1 text-xs font-medium "+(x.status==="confirmed"?"bg-success-soft text-success":"bg-warning-soft text-warning")}>{x.status==="confirmed"?t("مؤكد","Confirmed"):t("مؤقت","Hold")}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground"><bdi>{x.arrival} — {x.departure}</bdi></p>
+                  <div className="flex flex-wrap gap-2">
                   {x.status === "confirmed" && (
                     <>
                       <Button
@@ -1168,6 +1202,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       </Button>
                     </>
                   )}
+                  </div>
                   {!staff && x.roomId && x.typeId && (
                     <ReservationEditor
                       key={x.allocation}
@@ -1186,9 +1221,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     >
                       {t("تأكيد الحجز المؤقت", "Confirm hold")}
                     </Button>
-                  ) : (
-                    t("مؤكد", "Confirmed")
-                  )}
+                  ) : null}
                   {!staff && (
                     <Button
                       variant="outline"
@@ -1203,8 +1236,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       {t("إلغاء الحجز", "Cancel booking")}
                     </Button>
                   )}
-                </div>
-              ))}
+                </article>
+              ))}</div>
             </>
           )}
           {tab === "book" && (

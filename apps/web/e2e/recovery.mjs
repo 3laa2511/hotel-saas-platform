@@ -188,6 +188,14 @@ try {
   await rooms.locator('input[placeholder="101, 102, 103"]').fill("101،102");
   await fill("roomsBatch", { capacity: "3", beds: "2" });
   await submit("roomsBatch");
+  const newRoom = page.getByRole("button", { name: /101 · Suite.*تفاصيل الغرفة/ });
+  await newRoom.waitFor();
+  await capture(page, "owner-room-board.png");
+  await newRoom.click();
+  await page.getByRole("dialog").getByRole("heading", { name: /تفاصيل الغرفة.*101/ }).waitFor();
+  await capture(page, "owner-room-drawer.png");
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "تقويم إشغال الغرف", exact: true }).click();
   await page
     .locator("tbody th")
     .getByText("101", { exact: true })
