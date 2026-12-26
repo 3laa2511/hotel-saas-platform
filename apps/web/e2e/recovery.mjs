@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -16,6 +18,11 @@ const password = secret(),
   origin = "http://127.0.0.1:58206";
 const email = "owner-" + secret() + "@example.invalid";
 let server, browser;
+async function capture(page, filename) {
+  if (!process.env.HOTEL_UI_SCREENSHOTS) return;
+  await mkdir(process.env.HOTEL_UI_SCREENSHOTS, { recursive: true });
+  await page.screenshot({ path: join(process.env.HOTEL_UI_SCREENSHOTS, filename), animations: "disabled" });
+}
 try {
   const [env] = await sql`select current_setting('hotel.disposable',true) as isolated`;
   assert.equal(env.isolated, "yes", "Requires a disposable PostgreSQL cluster");
@@ -119,10 +126,12 @@ try {
   // The redesigned public entrances must remain usable at both desktop and phone widths.
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await entryPage.setViewportSize(viewport);
-    for (const path of ["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login", "/finance", "/reports", "/cashier-shift", "/folios", "/worker-cleaning"]) {
+    for (const path of ["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login", "/book", "/people-access", "/shift-scheduling", "/attendance", "/leave-management", "/procurement", "/procurement?register=requisitions", "/procurement?register=budgets", "/finance", "/reports", "/cashier-shift", "/folios", "/worker-cleaning"]) {
       await entryPage.goto(origin + path, { waitUntil: "networkidle" });
       assert.ok(await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Public route overflows: " + path + " at " + viewport.width);
       assert.equal(await entryPage.getByText("This page didn't load", { exact: true }).count(), 0);
+      if (["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login"].includes(path))
+        await capture(entryPage, path.slice(1).replaceAll("/", "-") + "-" + viewport.width + ".png");
     }
   }
   console.log("PASS redesigned public entrances and finance guards at desktop and mobile widths");
@@ -185,6 +194,7 @@ try {
     .or(page.locator("tbody th").filter({ hasText: /^101$/ }))
     .first()
     .waitFor();
+  await capture(page, "owner-room-desk.png");
   console.log(
     "PASS browser platform login, new property, building, room type, two rooms and calendar",
   );
@@ -203,6 +213,8 @@ try {
   await page.getByRole("searchbox").fill("101");
   await page.getByText("101 · Suite", { exact: true }).waitFor();
   assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", {name:"الغرف والإتاحة", exact:true}).getAttribute("aria-pressed"), "true");
+  await capture(page, "owner-mobile.png");
   console.log("PASS mobile session restoration, hotel reopen and room search");
   const scope = (await (await rpc({ action: "directory" })).json()).items[0];
   const desk = (command) =>
@@ -886,6 +898,8 @@ try {
     }
     await portal.waitForLoadState("networkidle");
     assert.deepEqual(failed, []);
+    assert.ok(await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Authenticated portal horizontal overflow: " + role);
+    await capture(portal, role + "-mobile-workspace.png");
     // Keep contexts alive until all concurrent dashboard requests complete.
     console.log("PASS mobile browser", role);
   }

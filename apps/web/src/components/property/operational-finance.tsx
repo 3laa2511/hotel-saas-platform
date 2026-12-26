@@ -420,8 +420,8 @@ export function OperationalFinance({
               ? t("أرصدة الحجوزات والتحصيل", "Reservation balances and payments")
               : t("الحسابات والتشغيل المالي", "Daily hotel finance")}
       </h3>
-      <div className="flex flex-wrap gap-2 items-center">
-        <label className="text-sm">
+      <div className="flex flex-wrap gap-3 items-end rounded-xl border bg-muted/30 p-3 sm:p-4">
+        <label className="grid gap-1 text-sm font-medium">
           {t("اليوم", "Date")}{" "}
           <input
             className={input}

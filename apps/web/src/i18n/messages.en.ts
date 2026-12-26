@@ -1,6 +1,12 @@
 import type { Messages } from "./messages.ar";
 
 export const en: Messages = {
+  meridian: {
+    receptionWorkspaces: "Reception workspaces",
+    operationsWorkspaces: "Operations workspaces",
+    chooseDepartment: "Choose a department to open your available work queues.",
+    workspaceType: "Workspace type",
+  },
   app: {
     name: "Hotel Operations",
     description: "Hotel operations platform for head office and property-level teams.",

@@ -1,3 +1,4 @@
+import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import { useState, useEffect, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -368,19 +369,9 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
         <h2 className="text-xl font-semibold">{m.inventoryMasterData}</h2>
         <p className="text-sm text-muted-foreground">{m.onePersistedCatalogueStockBalances}</p>
       </header>
-      <nav className="flex flex-wrap gap-2" aria-label={m.inventorySections}>
-        {(Object.keys(columns) as StockKind[]).map((k) => (
-          <Button
-            key={k}
-            size="sm"
-            variant={kind === k ? "default" : "outline"}
-            disabled={busy}
-            onClick={() => switchKind(k)}
-          >
-            {label(k)}
-          </Button>
-        ))}
-      </nav>
+      <WorkspaceChoices label={m.inventorySections} selected={kind} disabled={busy}
+        choices={(Object.keys(columns) as StockKind[]).map(id => ({id, label:label(id)}))}
+        onSelect={switchKind} />
       <div className="flex flex-wrap gap-2">
         <Input
           className="max-w-sm"

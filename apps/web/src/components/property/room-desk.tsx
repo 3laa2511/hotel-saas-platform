@@ -1,3 +1,6 @@
+import { MESSAGES } from "@/i18n/config";
+import { BedDouble, CalendarDays, CalendarPlus, Building2, Tags, Globe2, ConciergeBell, Wallet, DoorOpen } from "lucide-react";
+import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import {ReturningGuest} from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
@@ -32,6 +35,7 @@ type Props = {
   staff?: boolean;
 };
 export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = false }: Props) {
+  const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
@@ -402,34 +406,26 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       {data && (
         <fieldset disabled={busy || !!retry} className="min-w-0 space-y-4">
           {data.manage && <HotelGuide data={data} ar={ar} go={guide} />}
-          <div className="flex flex-wrap gap-2">
-            {Object.entries({
-              ...(data.manage ? { setup: t("إعداد الفندق", "Hotel setup") } : {}),
-              rooms: t("الغرف والإتاحة", "Rooms & availability"),
-              ...(data.pricing ? { rates: t("الأسعار", "Rates") } : {}),
-              book: t("حجز جديد", "New booking"),
-              online: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
-              service: t("خدمة النزلاء والعهد", "Guest services"),
-              payments: t("تسجيل التحصيل", "Record payment"),
-              list: t("الحجوزات", "Reservations"),
-              desk: t("الاستقبال", "Reception"),
-            }).map(([k, label]) => (
-              <Button
-                type="button"
-                key={k}
-                variant={tab === k ? "default" : "outline"}
-                aria-pressed={tab === k}
-                onClick={() => {
-                  setFocus(undefined);
-                  setTab(k);
-                  resetSearch();
-                  setMessage("");
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+          <WorkspaceChoices label={messages.receptionWorkspaces}
+            selected={tab} disabled={busy || !!retry}
+            choices={[
+              ...(data.manage ? [{id:"setup", label:t("إعداد الفندق", "Hotel setup"), icon:Building2}] : []),
+              {id:"rooms", label:t("الغرف والإتاحة", "Rooms & availability"), icon:BedDouble},
+              ...(data.pricing ? [{id:"rates", label:t("الأسعار", "Rates"), icon:Tags}] : []),
+              {id:"book", label:t("حجز جديد", "New booking"), icon:CalendarPlus},
+              {id:"online", label:t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")", icon:Globe2},
+              {id:"service", label:t("خدمة النزلاء والعهد", "Guest services"), icon:ConciergeBell},
+              {id:"payments", label:t("تسجيل التحصيل", "Record payment"), icon:Wallet},
+              {id:"list", label:t("الحجوزات", "Reservations"), icon:CalendarDays},
+              {id:"desk", label:t("الاستقبال", "Reception"), icon:DoorOpen},
+            ]}
+            onSelect={(k) => {
+              setFocus(undefined);
+              setTab(k);
+              resetSearch();
+              setMessage("");
+            }}
+          />
           {focus && (tab === "payments" || tab === "desk") && (
             <aside className="rounded-xl border bg-muted/40 p-4 space-y-2">
               <h3 className="font-semibold">

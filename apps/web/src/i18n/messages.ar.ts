@@ -1,5 +1,11 @@
 /** Arabic is the source language: its shape defines the `Messages` type every other language must match. */
 export const ar = {
+  meridian: {
+    receptionWorkspaces: "مساحات عمل الاستقبال",
+    operationsWorkspaces: "أقسام التشغيل",
+    chooseDepartment: "اختر قسمًا لفتح مهام العمل المتاحة لحسابك.",
+    workspaceType: "نوع مساحة العمل",
+  },
   app: {
     name: "عمليات الفنادق",
     description: "منصّة تشغيل الفنادق للإدارة المركزية وعمليات كل فندق.",

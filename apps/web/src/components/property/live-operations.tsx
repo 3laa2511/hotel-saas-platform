@@ -1,3 +1,5 @@
+import { MESSAGES } from "@/i18n/config";
+import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import { useEffect, useState } from "react";
 import { GroupBillingConsole } from "./group-billing-console";
 import { CorporateAgingConsole } from "./corporate-aging-console";
@@ -28,6 +30,7 @@ type Area = "cleaning" | "maintenance" | "workforce" | "groups" | "receivables" 
 export function LiveOperations({scope, token, ar, onExpired}: {
   scope: Scope; token: string; ar: boolean; onExpired: () => void;
 }) {
+  const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   const [permissions, setPermissions] = useState<OperationsCapabilities | null>(null);
   const [area, setArea] = useState<Area | null>(null);
   const [failed, setFailed] = useState(false);
@@ -87,13 +90,9 @@ export function LiveOperations({scope, token, ar, onExpired}: {
       <h2 className="text-lg font-semibold">{ar ? "تشغيل الفندق" : "Hotel operations"}</h2>
       <button type="button" className="rounded-md border px-3 py-2 text-xs" onClick={() => refresh((n) => n + 1)}>{ar ? "تحديث الصلاحيات" : "Refresh permissions"}</button>
     </div>
-    <div className="grid gap-2 sm:grid-cols-3">
-      {options.map(({id, label, icon: Icon}) => <button key={id} type="button" aria-pressed={area === id}
-        className={"flex items-center gap-2 rounded-lg border p-3 text-start text-sm font-medium " + (area === id ? "border-primary bg-accent" : "hover:bg-muted")}
-        onClick={() => setArea((current) => current === id ? null : id)}>
-        <Icon className="size-5 shrink-0 text-primary" />{label}
-      </button>)}
-    </div>
+    <WorkspaceChoices label={messages.operationsWorkspaces} choices={options}
+      selected={area} onSelect={id => setArea(current => current === id ? null : id)} />
+    {!area && <p className="rounded-xl border border-dashed bg-muted/30 p-5 text-sm text-muted-foreground">{messages.chooseDepartment}</p>}
     {area==="groups" && permissions.groups && <div className="space-y-3"><StaffGroupConsole {...common}/>{permissions.frontDesk && <GroupStayConsole {...common}/>}</div>}
     {area==="receivables" && permissions.receivables && <div className="space-y-3"><CorporateAccountConsole {...common}/><GroupBillingConsole {...common}/><CorporateAgingConsole {...common}/></div>}
     {area==="offers" && permissions.offers && <StaffOfferConsole {...common}/>}

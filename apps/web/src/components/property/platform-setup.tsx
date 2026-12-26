@@ -1,3 +1,5 @@
+import { MESSAGES } from "@/i18n/config";
+import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Hotel, Plus } from "lucide-react";
 import { createWorkspace, ownCompanies, WorkspaceError } from "@/services/live-workspace";
@@ -16,6 +18,7 @@ export function PlatformSetup({
   empty: boolean;
   onCreated: (id: string) => void;
 }) {
+  const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   const t = (a: string, e: string) => (ar ? a : e);
   const [companies, setCompanies] = useState<Awaited<ReturnType<typeof ownCompanies>>>();
   const [companyId, setCompanyId] = useState("");
@@ -138,24 +141,11 @@ export function PlatformSetup({
       )}
       {expanded && (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {options.map(([id, Icon, title]) =>
-              id === "setupHotel" && !companies.length ? null : (
-                <Button
-                  key={id}
-                  variant={mode === id ? "default" : "outline"}
-                  aria-pressed={mode === id}
-                  onClick={() => {
-                    setMode(id);
-                    setNotice("");
-                  }}
-                >
-                  <Icon size={16} />
-                  {title}
-                </Button>
-              ),
-            )}
-          </div>
+          <WorkspaceChoices label={messages.workspaceType}
+            selected={mode} disabled={busy}
+            choices={options.filter(([id]) => id !== "setupHotel" || companies.length > 0).map(([id, icon, label]) => ({id, icon, label}))}
+            onSelect={id => { setMode(id); setNotice(""); }}
+          />
           <p className="text-sm text-muted-foreground">
             {companyOnly
               ? t(

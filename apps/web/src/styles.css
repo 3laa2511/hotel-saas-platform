@@ -324,3 +324,43 @@ html[lang="en"] {
 @media (prefers-reduced-motion: reduce) {
   .meridian-entry, .meridian-entry:hover { transition: none; transform: none; }
 }
+
+@layer components {
+  .meridian-choice {
+    display: flex;
+    min-width: 0;
+    min-height: 4rem;
+    align-items: center;
+    gap: .65rem;
+    padding: .75rem;
+    border: 1px solid var(--border);
+    border-radius: .85rem;
+    background: var(--card);
+    text-align: start;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .meridian-choice:hover:not(:disabled) { background: var(--muted); }
+  .meridian-choice[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--primary);
+  }
+  .meridian-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .meridian-choice:disabled { opacity: .55; cursor: not-allowed; }
+  .meridian-choice-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .6rem;
+    background: var(--info-soft);
+    color: var(--info);
+  }
+}
+@media (max-width: 420px) {
+  .meridian-choice { flex-wrap: wrap; gap: .4rem; padding: .6rem; }
+  .meridian-choice-icon { width: 1.8rem; height: 1.8rem; }
+}

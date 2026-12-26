@@ -320,7 +320,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
           <div className="max-h-[680px] space-y-1 overflow-y-auto p-2">
             {loading && !profiles.length ? <p className="p-8 text-center text-sm text-muted-foreground">{ar ? "جارٍ تحميل الملفات…" : "Loading profiles…"}</p> :
               profiles.length ? profiles.map(profile => (
-                <button type="button" key={profile.id} onClick={() => { setSelectedId(profile.id); setError(""); }}
+                <button type="button" key={profile.id} aria-pressed={selectedId === profile.id} onClick={() => { setSelectedId(profile.id); setError(""); if (window.matchMedia("(max-width: 1279px)").matches) document.getElementById("guest-crm-detail")?.scrollIntoView({block:"start"}); }}
                   className={"w-full rounded-xl border p-3 text-start transition " + (selectedId === profile.id ? "border-primary/40 bg-primary/5 shadow-sm" : "border-transparent hover:border-border hover:bg-muted/50")}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
@@ -339,7 +339,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
           {profiles.length < total && <div className="border-t p-3"><Button variant="outline" className="w-full" disabled={loading} onClick={() => void loadProfiles(offset + pageSize, true)}>{ar ? "تحميل المزيد" : "Load more"}</Button></div>}
         </section>
 
-        <section className={panel + " min-w-0 overflow-hidden"}>
+        <section id="guest-crm-detail" className={panel + " min-w-0 overflow-hidden scroll-mt-6"}>
           {!selectedId ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center p-6 text-center"><Users className="size-10 text-muted-foreground"/><h3 className="mt-3 font-semibold">{ar ? "اختر ملف نزيل" : "Select a guest profile"}</h3><p className="mt-1 max-w-sm text-sm text-muted-foreground">{ar ? "ستظهر هنا بيانات التواصل والحجوزات وسجل الموافقات والتغييرات." : "Contacts, reservations, consent history and profile activity appear here."}</p></div>
           ) : detailLoading && !detail ? <p className="p-10 text-center text-sm text-muted-foreground">{ar ? "جارٍ تحميل الملف…" : "Loading profile…"}</p> :
