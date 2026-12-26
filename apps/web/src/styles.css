@@ -88,119 +88,110 @@
 }
 
 /*
- * Hotel Operations design tokens.
- * Neutral ivory surfaces, high-contrast charcoal typography and a restrained bronze accent.
- * Brand chroma is intentionally reduced so the interface does not read overly yellow.
+ * HospitalityOS — Meridian. Cool ink, cobalt and teal, neutral work surfaces.
+ * Semantic status colours remain distinct from the brand for operational clarity.
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   --font-body: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
-
-  --background: oklch(0.965 0.004 85);
-  --foreground: oklch(0.205 0.008 60);
-  --card: oklch(0.995 0.002 85);
-  --card-foreground: oklch(0.205 0.008 60);
-  --popover: oklch(0.995 0.002 85);
-  --popover-foreground: oklch(0.205 0.008 60);
-  --primary: oklch(0.27 0.012 60);
-  --primary-foreground: oklch(0.975 0.008 85);
-  --secondary: oklch(0.935 0.006 82);
-  --secondary-foreground: oklch(0.22 0.008 60);
-  --muted: oklch(0.935 0.006 82);
-  --muted-foreground: oklch(0.405 0.009 65);
-  --accent: oklch(0.925 0.008 82);
-  --accent-foreground: oklch(0.205 0.008 60);
-  --destructive: oklch(0.5 0.17 28);
-  --destructive-foreground: oklch(0.985 0.004 85);
-  --border: oklch(0.855 0.007 80);
-  --input: oklch(0.82 0.007 80);
-  --ring: oklch(0.53 0.06 72);
-
-  --brand: oklch(0.57 0.06 72);
-  --brand-foreground: oklch(0.99 0.004 85);
-  --brand-soft: oklch(0.93 0.018 82);
-  --brand-ink: oklch(0.405 0.055 68);
-
-  --success: oklch(0.5 0.095 158);
-  --success-soft: oklch(0.945 0.03 158);
-  --warning: oklch(0.56 0.12 62);
-  --warning-soft: oklch(0.95 0.045 80);
-  --danger: oklch(0.5 0.16 28);
-  --danger-soft: oklch(0.95 0.028 28);
-  --info: oklch(0.48 0.07 238);
-  --info-soft: oklch(0.948 0.02 238);
-  --neutral-status: oklch(0.62 0.014 70);
-
+  --background: oklch(0.965 0.009 257);
+  --foreground: oklch(0.23 0.038 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.038 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.038 260);
+  --primary: oklch(0.51 0.196 260);
+  --primary-foreground: oklch(0.99 0.004 250);
+  --secondary: oklch(0.934 0.016 257);
+  --secondary-foreground: oklch(0.27 0.045 260);
+  --muted: oklch(0.943 0.011 257);
+  --muted-foreground: oklch(0.47 0.035 258);
+  --accent: oklch(0.925 0.036 258);
+  --accent-foreground: oklch(0.36 0.13 260);
+  --destructive: oklch(0.51 0.195 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.895 0.018 258);
+  --input: oklch(0.83 0.025 258);
+  --ring: oklch(0.56 0.19 260);
+  --brand: oklch(0.51 0.196 260);
+  --brand-foreground: oklch(0.99 0 0);
+  --brand-soft: oklch(0.92 0.037 258);
+  --brand-ink: oklch(0.39 0.14 260);
+  --success: oklch(0.47 0.105 163);
+  --success-soft: oklch(0.94 0.04 163);
+  --warning: oklch(0.52 0.11 69);
+  --warning-soft: oklch(0.95 0.055 84);
+  --danger: oklch(0.51 0.18 25);
+  --danger-soft: oklch(0.95 0.032 25);
+  --info: oklch(0.46 0.13 252);
+  --info-soft: oklch(0.94 0.03 250);
+  --neutral-status: oklch(0.55 0.035 257);
   --chart-1: var(--brand);
   --chart-2: var(--success);
-  --chart-3: var(--info);
+  --chart-3: oklch(0.61 0.135 204);
   --chart-4: var(--warning);
   --chart-5: var(--danger);
-
-  --sidebar: oklch(0.95 0.005 83);
-  --sidebar-foreground: oklch(0.22 0.008 60);
-  --sidebar-primary: oklch(0.22 0.008 60);
-  --sidebar-primary-foreground: oklch(0.975 0.008 85);
-  --sidebar-accent: oklch(0.92 0.008 82);
-  --sidebar-accent-foreground: oklch(0.205 0.008 60);
-  --sidebar-border: oklch(0.855 0.007 80);
-  --sidebar-ring: oklch(0.53 0.06 72);
-
-  --shadow-panel-value:
-    0 1px 0 0 oklch(0.23 0.012 60 / 3%), 0 1px 2px 0 oklch(0.23 0.012 60 / 5%);
+  --sidebar: oklch(0.245 0.052 260);
+  --sidebar-foreground: oklch(0.90 0.022 255);
+  --sidebar-primary: oklch(0.57 0.19 260);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.38 0.09 260);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.36 0.045 260);
+  --sidebar-ring: oklch(0.69 0.13 255);
+  --shadow-panel-value: 0 3px 8px oklch(0.26 0.06 260 / 5%), 0 12px 32px oklch(0.26 0.06 260 / 4%);
+  --hero-start: oklch(0.235 0.065 264);
+  --hero-end: oklch(0.365 0.135 260);
+  --hero-detail: oklch(0.82 0.105 210);
 }
 
 html[lang="en"] {
-  --font-body: "Inter", "Alexandria", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.185 0.007 60);
-  --foreground: oklch(0.94 0.01 85);
-  --card: oklch(0.22 0.008 60);
-  --card-foreground: oklch(0.94 0.01 85);
-  --popover: oklch(0.235 0.008 60);
-  --popover-foreground: oklch(0.94 0.01 85);
-  --primary: oklch(0.93 0.012 85);
-  --primary-foreground: oklch(0.2 0.008 60);
-  --secondary: oklch(0.265 0.009 60);
-  --secondary-foreground: oklch(0.94 0.01 85);
-  --muted: oklch(0.265 0.009 60);
-  --muted-foreground: oklch(0.74 0.016 80);
-  --accent: oklch(0.29 0.011 62);
-  --accent-foreground: oklch(0.96 0.008 85);
-  --destructive: oklch(0.68 0.16 26);
-  --destructive-foreground: oklch(0.17 0.01 30);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 17%);
-  --ring: oklch(0.76 0.08 78);
-
-  --brand: oklch(0.77 0.08 78);
-  --brand-foreground: oklch(0.2 0.012 60);
-  --brand-soft: oklch(0.31 0.03 75);
-  --brand-ink: oklch(0.82 0.075 80);
-
-  --success: oklch(0.76 0.1 158);
-  --success-soft: oklch(0.29 0.035 158);
-  --warning: oklch(0.8 0.11 75);
-  --warning-soft: oklch(0.31 0.04 75);
-  --danger: oklch(0.74 0.13 26);
-  --danger-soft: oklch(0.3 0.045 26);
-  --info: oklch(0.76 0.07 238);
-  --info-soft: oklch(0.29 0.03 238);
-  --neutral-status: oklch(0.62 0.012 70);
-
-  --sidebar: oklch(0.165 0.007 60);
-  --sidebar-foreground: oklch(0.9 0.01 85);
-  --sidebar-primary: oklch(0.93 0.012 85);
-  --sidebar-primary-foreground: oklch(0.2 0.008 60);
-  --sidebar-accent: oklch(0.255 0.01 62);
-  --sidebar-accent-foreground: oklch(0.96 0.008 85);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.76 0.08 78);
-
-  --shadow-panel-value: 0 1px 0 0 oklch(0 0 0 / 20%), 0 1px 2px 0 oklch(0 0 0 / 30%);
+  --background: oklch(0.195 0.028 260);
+  --foreground: oklch(0.95 0.012 255);
+  --card: oklch(0.245 0.033 260);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.27 0.032 260);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.72 0.15 258);
+  --primary-foreground: oklch(0.19 0.045 260);
+  --secondary: oklch(0.30 0.037 260);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.29 0.033 260);
+  --muted-foreground: oklch(0.74 0.03 255);
+  --accent: oklch(0.34 0.063 260);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.73 0.16 25);
+  --destructive-foreground: oklch(0.18 0.02 25);
+  --border: oklch(0.37 0.038 260);
+  --input: oklch(0.43 0.048 260);
+  --ring: oklch(0.72 0.15 258);
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
+  --brand-soft: oklch(0.32 0.07 260);
+  --brand-ink: oklch(0.80 0.11 258);
+  --success: oklch(0.79 0.12 163);
+  --success-soft: oklch(0.31 0.055 163);
+  --warning: oklch(0.83 0.13 80);
+  --warning-soft: oklch(0.32 0.06 80);
+  --danger: oklch(0.75 0.14 25);
+  --danger-soft: oklch(0.33 0.06 25);
+  --info: oklch(0.78 0.12 252);
+  --info-soft: oklch(0.32 0.06 252);
+  --neutral-status: oklch(0.70 0.04 255);
+  --sidebar: oklch(0.20 0.037 260);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.35 0.085 260);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --shadow-panel-value: 0 5px 22px oklch(0 0 0 / 20%);
 }
 
 @layer base {
@@ -244,4 +235,92 @@ html[lang="en"] {
   background-color: var(--color-card);
   color: var(--color-card-foreground);
   box-shadow: var(--shadow-panel);
+}
+
+/* Shared visual language for every live route, including independently rendered workers. */
+@layer base {
+  body { -webkit-font-smoothing: antialiased; line-height: 1.6; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+    border-color: var(--input);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  :where(input, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  :where(table) { font-variant-numeric: tabular-nums; }
+  :where(th) { background: var(--muted); text-align: start; }
+}
+
+@layer components {
+  .meridian-hero {
+    background: radial-gradient(ellipse at 85% 0%, oklch(0.58 0.15 250 / 35%), transparent 65%),
+      linear-gradient(125deg, var(--hero-start), var(--hero-end));
+    color: oklch(0.98 0.005 255);
+  }
+  .meridian-hero-detail { color: var(--hero-detail); }
+  .meridian-hero-icon {
+    color: var(--hero-detail);
+    border: 1px solid oklch(1 0 0 / 20%);
+    background: oklch(1 0 0 / 9%);
+  }
+  .meridian-surface {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    box-shadow: var(--shadow-panel-value);
+  }
+  .meridian-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    text-align: start;
+    min-height: 12rem;
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    background: var(--card);
+    box-shadow: var(--shadow-panel-value);
+    transition: background-color 180ms, border-color 180ms, transform 180ms, box-shadow 180ms;
+  }
+  .meridian-entry:hover {
+    border-color: var(--brand);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px oklch(0.3 0.09 260 / 10%);
+  }
+  .meridian-entry-icon {
+    width: 3.5rem; height: 3.5rem;
+    display: grid; place-items: center;
+    border-radius: 1rem;
+    color: var(--brand-ink);
+    background: var(--brand-soft);
+  }
+  .meridian-entry[data-portal="management"] .meridian-entry-icon { background: var(--info-soft); color: var(--info); }
+  .meridian-entry[data-portal="staff"] .meridian-entry-icon { background: var(--success-soft); color: var(--success); }
+  .meridian-entry[data-portal="guest"] .meridian-entry-icon { background: var(--warning-soft); color: var(--warning); }
+  .meridian-nav [aria-current="page"] {
+    box-shadow: inset 3px 0 0 var(--hero-detail);
+  }
+  [dir="rtl"] .meridian-nav [aria-current="page"] { box-shadow: inset -3px 0 0 var(--hero-detail); }
+  .meridian-login { max-width: 68rem; margin-inline: auto; }
+  .meridian-login form { padding: clamp(1.25rem, 4vw, 2.5rem); }
+  .meridian-login input:not([type="checkbox"]), .meridian-login select {
+    min-height: 2.875rem;
+    border-radius: .75rem;
+  }
+  .meridian-login button[type="submit"] { min-height: 3rem; border-radius: .75rem; font-weight: 600; }
+  #guest-profile { scroll-margin-top: 9rem; }
+  .meridian-tabs { scrollbar-width: thin; scroll-snap-type: inline proximity; }
+  .meridian-tabs > * { scroll-snap-align: start; flex-shrink: 0; }
+  .meridian-workspace :where(table tr:hover td) { background-color: var(--muted); }
+  .meridian-workspace :where(section.rounded-xl, section.rounded-2xl, article.panel) {
+    box-shadow: var(--shadow-panel-value);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meridian-entry, .meridian-entry:hover { transition: none; transform: none; }
 }

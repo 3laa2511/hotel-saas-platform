@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePreferences } from "@/providers/preferences-provider";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
 import {
+  Languages,
   PanelLeft,
   ChartColumn,
   ClipboardList,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { locale, t } = usePreferences();
+  const { locale, t, toggleLocale } = usePreferences();
   const [collapsed, setCollapsed] = useState(false);
   const { audience, token, choices, selected } = useWorkforceSession();
   const { pathname, searchStr } = useRouterState({ select: (s) => s.location });
@@ -35,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Avoid rendering a second, unrelated global menu around that workspace.
   const dedicatedPortal = pathname === "/management/login" || pathname === "/platform/login";
   const showOuterNavigation = signed && !dedicatedPortal;
-  if (pathname === "/worker-cleaning") return <>{children}</>;
+  if (pathname === "/worker-cleaning") return <div className="meridian-workspace">{children}</div>;
   const booking =
     guest && search.companyId && search.propertyId
       ? { companyId: String(search.companyId), propertyId: String(search.propertyId) }
@@ -55,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ["/leave-management", CalendarDays, "الإجازات", "Leave"],
   ] as const;
   const item =
-    "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted";
+    "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
   return (
     <TooltipProvider delayDuration={200}>
       <a
@@ -64,8 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {t.common.skipToContent}
       </a>
-      <div className="min-h-dvh bg-background">
-        <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
+      <div className="meridian-workspace min-h-dvh bg-background">
+        <header className="sticky top-0 z-30 border-b bg-card/95 shadow-xs backdrop-blur">
           <div className="mx-auto flex h-16 max-w-screen-2xl items-center justify-between gap-2 px-4 sm:px-6">
             <Link
               to="/access"
@@ -74,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="flex items-center gap-2 font-semibold tracking-tight"
             >
               <BrandMark className="size-9" />
-              <span className="hidden sm:inline">
+              <span className="text-sm sm:text-base">
                 Hospitality<span className="text-primary">OS</span>
               </span>
             </Link>
@@ -88,17 +89,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </p>
               </div>
             )}
+            <div className="flex shrink-0 items-center gap-2">
+              {!dedicatedPortal && pathname !== "/access" && pathname !== "/staff/login" && <button type="button" onClick={toggleLocale} aria-label={t.topbar.switchLanguage} className="inline-flex min-h-10 items-center gap-2 rounded-xl border bg-card px-3 text-xs font-semibold hover:bg-muted"><Languages size={16} /><span className="hidden sm:inline">{t.topbar.languageShort}</span></button>}
             {pathname === "/book" ? (
-              <Link className={item} to="/access" search={{}}>
+              <Link className="rounded-xl border bg-card px-3 py-2.5 text-sm font-medium hover:bg-muted" to="/access" search={{}}>
                 {t.workspacePortal.portal}
               </Link>
             ) : (
-              <Link to="/book" search={booking} className={item}>
+              <Link to="/book" search={booking} className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 sm:text-sm">
                 {dedicatedPortal
                   ? (ar ? "بوابة الحجز" : "Booking portal")
                   : (ar ? "احجز إقامتك" : "Book a stay")}
               </Link>
             )}
+            </div>
           </div>
         </header>
         <div
@@ -107,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             (showOuterNavigation
               ? collapsed
                 ? "lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)]"
-                : "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]"
+                : "lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]"
               : "")
           }
         >
@@ -115,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <aside className="border-b bg-sidebar text-sidebar-foreground lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-e lg:border-b-0">
               <nav
                 aria-label={t.nav.primaryLabel}
-                className="flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto"
+                className="meridian-nav meridian-tabs flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto"
               >
                 {links.map(([to, Icon, arabic, english]) => {
                   if (!hotel && to !== "/access") return null;

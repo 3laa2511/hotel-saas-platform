@@ -1,3 +1,4 @@
+import { Wallet, ChartColumn, Receipt, Clock3 } from "lucide-react";
 import { extendedFinance } from "@/lib/finance-mode";
 import { PayrollPanel } from "./payroll-panel";
 import { Link } from "@tanstack/react-router";
@@ -40,7 +41,7 @@ export function LiveFinanceRoute({
           : "Finance";
   if (!token || !scope) {
     return (
-      <section className="rounded-xl border bg-card p-6 space-y-3" dir={ar ? "rtl" : "ltr"}>
+      <section className="meridian-surface space-y-3 p-6" dir={ar ? "rtl" : "ltr"}>
         <h2 className="font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">
           {ar
@@ -67,9 +68,10 @@ export function LiveFinanceRoute({
     />
   ) : (
     <>
-      <h1 className="text-2xl font-semibold">
-        {title} · {active?.property_name}
-      </h1>
+      <header className="meridian-hero mb-5 flex flex-wrap items-center gap-4 rounded-2xl p-6">
+        <span className="meridian-hero-icon grid size-12 place-items-center rounded-xl">{reports ? <ChartColumn /> : view === "shift" ? <Clock3 /> : view === "folios" ? <Receipt /> : <Wallet />}</span>
+        <div><h1 className="text-2xl font-bold">{title}</h1><p className="mt-1 text-sm text-white/80">{active?.property_name}</p></div>
+      </header>
       <OperationalFinance
         view={reports ? "reports" : view}
         folioId={folioId}

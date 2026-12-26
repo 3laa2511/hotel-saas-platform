@@ -56,7 +56,7 @@ export function HotelGuide({
   ];
   return (
     <section className="overflow-hidden rounded-2xl border bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#203e3a] p-5 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#172f66] p-5 text-white">
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex items-center justify-between gap-2 text-sm">
             <h3 className="font-semibold">{t("تجهيز أول غرفة", "First room setup")}</h3>

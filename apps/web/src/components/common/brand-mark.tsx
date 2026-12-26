@@ -10,7 +10,7 @@ export function BrandMark({ className }: { className?: string | undefined }) {
         fill="none"
         strokeWidth="2.4"
         strokeLinecap="round"
-        className="stroke-brand"
+        className="stroke-primary-foreground"
       />
       <circle cx="16" cy="16" r="1.9" className="fill-primary-foreground" />
     </svg>

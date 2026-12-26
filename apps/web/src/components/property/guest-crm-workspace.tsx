@@ -241,7 +241,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
 
   return (
     <div className="min-w-0 space-y-5" data-testid="guest-crm-workspace">
-      <section className="relative overflow-hidden rounded-3xl border border-[#203e3a]/15 bg-gradient-to-br from-[#203e3a] via-[#244740] to-[#31574f] p-5 text-white shadow-sm sm:p-7">
+      <section className="relative overflow-hidden rounded-3xl border border-[#172f66]/15 bg-gradient-to-br from-[#172f66] via-[#244740] to-[#31574f] p-5 text-white shadow-sm sm:p-7">
         <div className="pointer-events-none absolute -end-12 -top-20 size-64 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -end-2 -top-10 size-40 rounded-full border border-white/10" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
@@ -255,7 +255,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
             </p>
           </div>
           <div className="relative flex flex-wrap gap-2">
-            <Button onClick={() => { setCreateOpen(value => !value); setPotentialMatches([]); setError(""); }} className="bg-[#ead0a5] text-[#203e3a] hover:bg-[#f3dfbf]">
+            <Button onClick={() => { setCreateOpen(value => !value); setPotentialMatches([]); setError(""); }} className="bg-[#a6e8f5] text-[#172f66] hover:bg-[#f3dfbf]">
               <UserRoundPlus size={16} /> {ar ? "إضافة نزيل" : "Add guest"}
             </Button>
             <Button variant="outline" onClick={() => void refreshSelected()} disabled={loading || busy} className="border-white/30 bg-white/10 text-white hover:bg-white/15">
@@ -324,7 +324,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
                   className={"w-full rounded-xl border p-3 text-start transition " + (selectedId === profile.id ? "border-primary/40 bg-primary/5 shadow-sm" : "border-transparent hover:border-border hover:bg-muted/50")}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#203e3a]/10 text-[#203e3a] dark:text-[#ead0a5]"><UserRound size={18}/></span>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#172f66]/10 text-[#172f66] dark:text-[#a6e8f5]"><UserRound size={18}/></span>
                       <span className="min-w-0"><span className="block truncate text-sm font-semibold">{profile.displayName}</span><span className="mt-1 block text-[11px] text-muted-foreground">{profile.reservationCount} {ar ? "حجوزات مرتبطة" : "linked reservations"}</span></span>
                     </div>
                     <Badge variant="outline" className="shrink-0 text-[10px]">{profile.preferredLanguage.toUpperCase()}</Badge>
@@ -348,7 +348,7 @@ export function GuestCrmWorkspace({ token, scope, ar, onExpired }: Props) {
               <div className="border-b p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#203e3a] text-[#ead0a5]"><UserRound size={23}/></span>
+                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#172f66] text-[#a6e8f5]"><UserRound size={23}/></span>
                     <div className="min-w-0"><h3 className="break-words text-lg font-bold">{detail.displayName}</h3><p className="mt-1 break-all text-[11px] text-muted-foreground">{detail.id}</p><p className="mt-1 text-[11px] text-muted-foreground">{ar ? "آخر تحديث" : "Updated"} · {dateLabel(detail.updatedAt, ar)}</p></div>
                   </div>
                   <Badge className="bg-emerald-600/10 text-emerald-700 hover:bg-emerald-600/10 dark:text-emerald-300"><CheckCircle2 size={12} className="me-1"/>{ar ? "ملف محفوظ" : "Persisted profile"}</Badge>

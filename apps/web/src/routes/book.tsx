@@ -1,3 +1,4 @@
+import { KeyRound } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -18,11 +19,14 @@ export function GuestEntry({companyId,propertyId}:Partial<z.infer<typeof hotelSc
 
   if (companyId && propertyId) return <CustomerOfferInbox key={companyId + propertyId} ar={ar} />;
   return (
-    <section className="mx-auto max-w-xl space-y-4 rounded-xl border bg-card p-6">
-      <h1 className="text-xl font-semibold">{t.workspacePortal.booking}</h1>
-      <p>{t.workspacePortal.guestHelp}</p>
+    <section className="meridian-login meridian-surface mx-auto max-w-xl overflow-hidden">
+      <div className="meridian-hero space-y-3 px-6 py-8 sm:px-9">
+        <span className="meridian-hero-icon grid size-12 place-items-center rounded-xl"><KeyRound size={25} /></span>
+      <h1 className="text-3xl font-bold tracking-tight">{t.workspacePortal.booking}</h1>
+      <p className="text-sm leading-6 text-white/80">{t.workspacePortal.guestHelp}</p>
+      </div>
       <form
-        className="grid gap-3"
+        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -71,7 +75,7 @@ export function GuestEntry({companyId,propertyId}:Partial<z.infer<typeof hotelSc
           {ar ? "فتح صفحة الفندق" : "Open hotel page"}
         </button>
       </form>
-      <Link className="underline" to="/access" search={{}}>
+      <Link className="mx-6 mb-6 inline-block text-sm font-semibold text-primary underline sm:mx-9" to="/access" search={{}}>
         {t.workspacePortal.portal}
       </Link>
     </section>

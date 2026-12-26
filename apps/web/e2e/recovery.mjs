@@ -116,6 +116,16 @@ try {
       "Portal chooser overflows " + locale,
     );
   }
+  // The redesigned public entrances must remain usable at both desktop and phone widths.
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await entryPage.setViewportSize(viewport);
+    for (const path of ["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login", "/finance", "/reports", "/cashier-shift", "/folios", "/worker-cleaning"]) {
+      await entryPage.goto(origin + path, { waitUntil: "networkidle" });
+      assert.ok(await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Public route overflows: " + path + " at " + viewport.width);
+      assert.equal(await entryPage.getByText("This page didn't load", { exact: true }).count(), 0);
+    }
+  }
+  console.log("PASS redesigned public entrances and finance guards at desktop and mobile widths");
   await entryPage.close();
   console.log(
     "PASS operational build blocks demo entry points and renders four mobile links in RTL and LTR",

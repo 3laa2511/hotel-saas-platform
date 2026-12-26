@@ -21,7 +21,7 @@ export function PageHeader({
   const { property } = useWorkspace();
 
   return (
-    <div className="mb-5 flex min-w-0 w-full flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="meridian-surface mb-6 p-5 sm:p-7 flex min-w-0 w-full flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 max-w-full">
         <nav aria-label="breadcrumb">
           <ol className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -34,7 +34,7 @@ export function PageHeader({
             </li>
           </ol>
         </nav>
-        <h1 className="mt-1.5 max-w-full break-words text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] md:text-[28px]">
+        <h1 className="mt-1.5 max-w-full break-words text-2xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] md:text-[28px]">
           {title}
         </h1>
         {subtitle ? <p className="mt-1 max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</p> : null}

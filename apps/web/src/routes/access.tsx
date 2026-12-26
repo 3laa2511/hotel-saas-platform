@@ -24,7 +24,7 @@ function AccessPage() {
   const query = Route.useSearch();
   if (query.companyId && query.propertyId)
     return (
-      <div className="mx-auto max-w-xl space-y-4">
+      <div className="mx-auto max-w-6xl space-y-4">
         <Link className="underline" to="/access" search={{}}>
           {t.workspacePortal.portal}
         </Link>
@@ -34,10 +34,10 @@ function AccessPage() {
     );
   return (
     <>
+      <PortalHome />
       <div className="mx-auto max-w-xl">
         <PasswordRecovery ar={locale === "ar"} allowCompletion />
       </div>
-      <PortalHome />
     </>
   );
 }

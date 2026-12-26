@@ -5,7 +5,7 @@ import { stayPolicy } from "@/lib/room-desk";
 import { GuestServices } from "./guest-services";
 import { useEffect, useState, type FormEvent } from "react";
 import { WebBooking } from "./web-booking";
-import { Bell, Gift } from "lucide-react";
+import { Bell, Gift, Hotel, UserRound, BedDouble, CalendarDays, CalendarPlus } from "lucide-react";
 import { z } from "zod";
 import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
 import { CustomerBookingUpdates } from "./customer-booking-updates";
@@ -134,19 +134,19 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
   };
   const unread=offers.filter(x=>!x.is_read).length;
   const buttonClass="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
-  return <section aria-label={ar?"بوابة النزيل":"Guest portal"} className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 font-semibold"><Bell className="size-5 text-primary"/>{ar?"بوابة النزيل":"Guest portal"}</h2>
-      {token&&<span aria-live="polite" className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{unread} {ar?"غير مقروء":"unread"}</span>}
+  return <section aria-label={ar?"بوابة النزيل":"Guest portal"} className="meridian-workspace mx-auto max-w-6xl space-y-5">
+    <div className="meridian-hero relative flex flex-wrap items-center justify-between gap-3 rounded-2xl p-6 sm:p-8">
+      <div className="space-y-3"><span className="meridian-hero-icon grid size-12 place-items-center rounded-xl"><Hotel size={25}/></span><h2 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">{ar?"بوابة النزيل":"Guest portal"}</h2>{brand&&<p className="text-lg font-semibold text-white/85">{brand.name}</p>}</div>
+      {token&&<span aria-live="polite" className="rounded-full border border-white/25 bg-white/10 px-3 py-2 text-sm font-medium text-white">{unread} {ar?"غير مقروء":"unread"}</span>}
     </div>
-    {brand&&<div className="rounded-xl border p-3" style={{borderInlineStart:"5px solid "+brand.accent}}><h2 className="text-xl font-semibold">{brand.name}</h2><p className="text-sm">{ar?"خدمات النزيل والحجوزات":"Guest services and bookings"}</p></div>}
+    {brand&&<div className="meridian-surface p-4" style={{borderInlineStart:"5px solid "+brand.accent}}><p className="font-semibold">{ar?"خدمات النزيل والحجوزات":"Guest services and bookings"}</p></div>}
     {brand===null&&<p role="status">{ar?"الفندق متوقف أو الرابط غير صالح.":"Hotel inactive or invalid link."}</p>}
     {notice!=="none"&&<p role="status" className="text-sm text-muted-foreground">{messages[notice]}</p>}
-    {!token?<><form onSubmit={signIn} className="grid gap-3 sm:grid-cols-2">
+    {!token?<><form onSubmit={signIn} className="meridian-surface grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
       <p className="text-sm text-muted-foreground sm:col-span-2">{ar?"سجّل الدخول بحساب مؤكد للحجز ومتابعة عروض هذا الفندق.":"Sign in with a verified account to book and follow this hotel's offers."}</p>
       <label className="grid gap-1 text-sm">{ar?"البريد الإلكتروني":"Email"}<input name="email" type="email" autoComplete="email" required maxLength={254} className="min-w-0 rounded-md border bg-background p-2"/></label>
       <label className="grid gap-1 text-sm">{ar?"كلمة المرور":"Password"}<input name="password" type="password" autoComplete="current-password" required maxLength={1024} className="min-w-0 rounded-md border bg-background p-2"/></label>
-      <button className={buttonClass+" sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
+      <button className={"min-h-12 rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2"} disabled={busy} type="submit">{ar?"تسجيل الدخول للحجز والعروض":"Sign in for bookings and offers"}</button>
     </form>
     <PasswordRecovery ar={ar}/>
     <details id="signup" open={typeof window!=="undefined"&&window.location.hash==="#signup"} className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{ar?"أول مرة؟ إنشاء حساب نزيل برمز الحجز":"First time? Create a guest account with your booking code"}</summary>
@@ -166,14 +166,14 @@ function ScopedInbox({scope,ar}:{scope:Scope;ar:boolean}){
         <button className={buttonClass} disabled={busy} onClick={()=>setRevision(v=>v+1)}>{ar?"تحديث":"Refresh"}</button>
         <button className={buttonClass} disabled={busy} onClick={()=>void signOut()}>{ar?"خروج":"Sign out"}</button>
       </div>
-      <nav aria-label={ar?"أقسام بوابة النزيل":"Guest portal sections"} className="flex flex-wrap gap-2">
-        {[["profile",ar?"ملفي الشخصي":"My profile"],["stay",ar?"إقامتي":"My stay"],["reservations",ar?"حجوزاتي":"My bookings"],["new-booking",ar?"حجز جديد":"New booking"],["offers",ar?"العروض":"Offers"]].map(([id,label])=><a key={id} className={buttonClass} href={"#guest-"+id}>{label}</a>)}
+      <nav aria-label={ar?"أقسام بوابة النزيل":"Guest portal sections"} className="meridian-tabs sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-2xl border bg-card p-2 shadow-panel">
+        {([["profile",ar?"ملفي الشخصي":"My profile",UserRound],["stay",ar?"إقامتي":"My stay",BedDouble],["reservations",ar?"حجوزاتي":"My bookings",CalendarDays],["new-booking",ar?"حجز جديد":"New booking",CalendarPlus],["offers",ar?"العروض":"Offers",Bell]] as const).map(([id,label,Icon])=><a key={id} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold hover:bg-brand-soft hover:text-brand-ink" href={"#guest-"+id}><Icon size={17}/>{label}</a>)}
       </nav>
       <GuestPersonal key={profileKey} token={token} ar={ar} scope={scope} onName={setSavedName}/>
-      <div id="guest-stay"><GuestServices scope={scope} ar={ar} token={token} staff={false} cafeDisabled={brand?.guestOrders===false}/></div>
-      <div id="guest-reservations"><CustomerBookingUpdates onLinked={()=>refreshProfile(n=>n+1)} scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
-      <div id="guest-new-booking">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking savedName={savedName} scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
-      <h3 id="guest-offers" className="font-semibold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
+      <div id="guest-stay" className="scroll-mt-36"><GuestServices scope={scope} ar={ar} token={token} staff={false} cafeDisabled={brand?.guestOrders===false}/></div>
+      <div id="guest-reservations" className="scroll-mt-36"><CustomerBookingUpdates onLinked={()=>refreshProfile(n=>n+1)} scope={scope} token={token} ar={ar} onExpired={()=>{setToken(null);setOffers([]);setLoaded(false);setNotice("expired");}} /></div>
+      <div id="guest-new-booking" className="scroll-mt-36">{brand&&!brand.onlineBooking&&<p className="p-2 text-sm">{ar?"الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق.":"New web bookings are temporarily closed. Contact the hotel."}</p>}<WebBooking savedName={savedName} scope={scope} token={token} ar={ar} disabled={brand?.onlineBooking===false}/>{brand?.policy&&<div className="rounded-lg border p-3"><strong>{ar?"سياسة الإقامة":"Stay policy"}</strong><p>{ar?"الوصول":"Check-in"} {brand.policy.checkIn} · {ar?"المغادرة":"Check-out"} {brand.policy.checkOut}</p><p>{ar?"عدد الليالي المسموح":"Permitted nights"} {brand.policy.min}–{brand.policy.max}</p><p className="whitespace-pre-wrap break-words">{brand.policy.text}</p></div>}</div>
+      <h3 id="guest-offers" className="scroll-mt-36 text-xl font-bold">{ar?"العروض والإشعارات":"Offers and notifications"}</h3>
       {!loaded?<p className="text-sm text-muted-foreground">{ar?"لم يتم تحميل الإشعارات بعد.":"Notifications not loaded yet."}</p>:offers.length===0?<p className="text-sm text-muted-foreground">{ar?"لا توجد عروض نشطة في اشتراكك حاليًا.":"No active offers in your subscription."}</p>:<div className="space-y-2">
         {offers.map(offer=><article key={offer.offer_id} className="flex items-start gap-3 rounded-lg border p-3">
           <Gift className="mt-1 size-5 shrink-0 text-primary"/>

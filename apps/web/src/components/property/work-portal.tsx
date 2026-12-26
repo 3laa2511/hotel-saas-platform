@@ -44,7 +44,7 @@ import { disableWorkforceDevicePush } from "./workforce-push-settings";
 import { SupplierMaster } from "./supplier-master";
 import { StockMaster } from "./stock-master";
 
-const card = "rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-7";
+const card = "meridian-surface p-5 sm:p-7";
 const link =
   "flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-border/80 bg-card px-4 py-3 text-start text-sm font-medium shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-primary disabled:opacity-50";
 export function WorkPortal({ portal = "management" }: { portal?: "management" | "platform" }) {
@@ -317,7 +317,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     { to: "/folios", label: ar ? "حسابات النزلاء" : "Guest folios", icon: Receipt },
   ] as const;
   return (
-    <section data-testid="work-portal" className="mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7">
+    <section data-testid="work-portal" className="meridian-workspace mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7">
       {!token && !(portal === "management" && staffLogin) && (
         <Link to="/access" className="text-sm underline">
           {locale === "ar" ? "كل البوابات" : "All portals"}
@@ -325,7 +325,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#203e3a] text-[#ead0a5]">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#172f66] text-[#a6e8f5]">
             <ShieldCheck size={21} strokeWidth={1.7} />
           </div>
           <div className="min-w-0">
@@ -360,19 +360,19 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         </p>
       )}
       {!token ? (
-        <div className="grid min-w-0 gap-5 md:grid-cols-2">
-          <div className="relative flex min-h-52 flex-col justify-between gap-7 overflow-hidden rounded-2xl bg-[#322920] p-6 text-[#fffaf1] sm:p-9">
+        <div className="meridian-login grid min-w-0 gap-5 md:grid-cols-[1fr_1fr]">
+          <div className="relative flex min-h-40 flex-col justify-between gap-5 md:min-h-64 overflow-hidden rounded-2xl meridian-hero p-5 text-white sm:p-9">
             <HotelIcon
               size={196}
               strokeWidth={0.65}
               aria-hidden="true"
-              className="pointer-events-none absolute -end-9 -top-6 text-[#c9a874]/15"
+              className="pointer-events-none absolute -end-9 -top-6 text-white/10"
             />
             <div className="relative space-y-4">
-              <span className="inline-flex rounded-xl border border-[#c9a874]/40 p-3 text-[#ead0a5]">
+              <span className="inline-flex rounded-xl border border-white/25 p-3 text-[#a6e8f5]">
                 <Building2 size={27} />
               </span>
-              <h1 className="text-3xl font-semibold leading-snug">
+              <h1 className="text-2xl font-bold leading-snug sm:text-3xl">
                 {portal === "platform"
                   ? locale === "ar"
                     ? "إدارة المنصة"
@@ -383,7 +383,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       ? "إدارة الشركة والفندق"
                       : "Company & hotel management"}
               </h1>
-              <p className="max-w-sm text-sm leading-7 text-[#eee2d2]">{portal === "management" && staffLogin ? (ar ? "ادخل إلى مهام قسمك وعمليات الفندق باستخدام اسم المستخدم وكلمة المرور وكود الفندق." : "Access your department tasks and hotel operations using your username, password and hotel code.") : m.intro}</p>
+              <p className="max-w-sm text-sm leading-6 text-white/80">{portal === "management" && staffLogin ? (ar ? "ادخل إلى مهام قسمك وعمليات الفندق باستخدام اسم المستخدم وكلمة المرور وكود الفندق." : "Access your department tasks and hotel operations using your username, password and hotel code.") : m.intro}</p>
             </div>
           </div>
           <form onSubmit={login} className={card + " grid min-w-0 content-center gap-5"}>
@@ -465,10 +465,10 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         </div>
       ) : (
         <>
-          <div className={"grid min-w-0 items-start gap-5 " + (navCollapsed ? "xl:grid-cols-[5rem_minmax(0,1fr)]" : "xl:grid-cols-[18rem_minmax(0,1fr)]")}>
-            <aside className={"min-w-0 space-y-3 xl:sticky xl:top-5 xl:self-start " + (navCollapsed ? "xl:w-20" : "")}>
+          <div className={"grid min-w-0 items-start gap-5 " + (navCollapsed ? "xl:grid-cols-[5rem_minmax(0,1fr)]" : "xl:grid-cols-[17rem_minmax(0,1fr)]")}>
+            <aside className={"min-w-0 space-y-3 xl:sticky xl:top-20 xl:self-start " + (navCollapsed ? "xl:w-20" : "")}>
               <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
-                <div className="bg-[#203e3a] px-3 py-4 text-white">
+                <div className="bg-[#172f66] px-3 py-4 text-white">
                   <div className={"flex items-center gap-2 " + (navCollapsed ? "justify-center" : "justify-between")}>
                     {!navCollapsed && (
                       <div>
@@ -476,7 +476,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                         <h1 className="mt-1 text-base font-bold">{ar ? "مساحة العمل" : "Workspace"}</h1>
                       </div>
                     )}
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#ead0a5]">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#a6e8f5]">
                       <Building2 size={18} />
                     </span>
                   </div>
@@ -561,7 +561,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     />
                   </label>
                 </div>}
-                <nav aria-label={ar ? "أقسام الإدارة" : "Management sections"} className="max-h-[calc(100dvh-20rem)] space-y-4 overflow-y-auto p-2.5">
+                <nav aria-label={ar ? "أقسام الإدارة" : "Management sections"} className="meridian-nav max-h-64 space-y-4 overflow-y-auto p-2.5 xl:max-h-[calc(100dvh-20rem)]">
                   {visibleMenuGroups.length ? visibleMenuGroups.map((group) => (
                     <section key={group.id}>
                       {!navCollapsed && <h2 className="mb-2 px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{group.title}</h2>}
@@ -577,13 +577,13 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             className={
                               "group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-medium transition duration-150 " + (navCollapsed ? "justify-center px-1" : "") +
                               (page === id
-                                ? "bg-[#203e3a] text-white shadow-sm"
+                                ? "bg-[#172f66] text-white shadow-sm"
                                 : "text-muted-foreground hover:bg-muted hover:text-foreground")
                             }
                           >
-                            <Icon size={18} className={page === id ? "shrink-0 text-[#ead0a5]" : "shrink-0"} />
+                            <Icon size={18} className={page === id ? "shrink-0 text-[#a6e8f5]" : "shrink-0"} />
                             {!navCollapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-                            {!navCollapsed && page === id && <span className="size-1.5 rounded-full bg-[#ead0a5]" />}
+                            {!navCollapsed && page === id && <span className="size-1.5 rounded-full bg-[#a6e8f5]" />}
                           </button>
                         ))}
                       </div>
@@ -613,12 +613,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </button>
             </aside>
             <div className="min-w-0 space-y-5">
-              <header className="relative isolate overflow-hidden rounded-2xl bg-[#203e3a] p-5 text-white shadow-md sm:p-7">
+              <header className="meridian-hero relative isolate overflow-hidden rounded-2xl p-5 text-white shadow-md sm:p-7">
                 <div aria-hidden="true" className="pointer-events-none absolute -end-5 -top-12 size-56 rounded-full border-[34px] border-white/[0.035]" />
-                <div aria-hidden="true" className="pointer-events-none absolute end-28 -bottom-24 size-44 rounded-full bg-[#c9a874]/[0.08] blur-2xl" />
+                <div aria-hidden="true" className="pointer-events-none absolute end-28 -bottom-24 size-44 rounded-full bg-sky-300/10 blur-2xl" />
                 <div className="relative flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#ead0a5]">{portal === "platform" ? (ar ? "إدارة المنصة" : "Platform administration") : (ar ? "العمليات الفندقية" : "Hotel operations")}</p>
+                    <p className="text-xs font-semibold text-[#a6e8f5]">{portal === "platform" ? (ar ? "إدارة المنصة" : "Platform administration") : (ar ? "العمليات الفندقية" : "Hotel operations")}</p>
                     <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{active?.property_name ?? (portal === "platform" ? (ar ? "الشركات والفنادق" : "Hotels & companies") : (ar ? "اختر الفندق" : "Select a hotel"))}</h2>
                     <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
                       {active
@@ -684,7 +684,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             onClick={() => navigate(id)}
                             className="group flex min-h-44 flex-col rounded-2xl border border-border/80 bg-card p-4 text-start shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/45 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
                           >
-                            <span className="flex size-11 items-center justify-center rounded-xl bg-[#203e3a]/10 text-[#203e3a] transition group-hover:bg-[#203e3a] group-hover:text-[#ead0a5] dark:text-[#ead0a5]">
+                            <span className="flex size-11 items-center justify-center rounded-xl bg-[#172f66]/10 text-primary transition group-hover:bg-[#172f66] group-hover:text-[#a6e8f5] dark:text-[#a6e8f5]">
                               <Icon size={21} />
                             </span>
                             <span className="mt-4 text-sm font-bold">{label}</span>
