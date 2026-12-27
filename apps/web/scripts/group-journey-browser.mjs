@@ -686,6 +686,7 @@ try {
       await click(live.getByRole("link",{name:"Staff profile",exact:true}));
       await page.waitForURL(url=>url.pathname==="/people-access"&&!url.searchParams.has("preview")&&!url.searchParams.has("section"));
       await visible(live.getByRole("heading",{name:"Live staff directory",exact:true}));
+      await click(live.getByRole("tab",{name:"HR documents",exact:true}));
       await click(button(live,"Load documents"));
       assert.equal(logins,2,"Authenticated HR session must survive navigation independently of preview roles");
       const attachments=page.getByTestId("live-hr-attachments");
