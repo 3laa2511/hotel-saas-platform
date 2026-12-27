@@ -1,0 +1,639 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  BadgeCheck,
+  Bell,
+  ClipboardList,
+  DoorOpen,
+  Wallet,
+  ConciergeBell,
+  ChevronLeft,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  roomContext,
+  roomTasks,
+  roomWork,
+  roomWorkReceipt,
+  jobKind,
+  type RoomContext,
+  type Job,
+} from "@/lib/room-work";
+import { BookingCashier } from "./booking-cashier";
+import { FrontOfficeConsole } from "./front-office-console";
+import { GuestServices } from "../customer/guest-services";
+import type { z } from "zod";
+type Scope = { companyId: string; propertyId: string };
+type Common = { scope: Scope; token: string; ar: boolean };
+const t = (ar: boolean, a: string, b: string) => (ar ? a : b);
+const kinds = (ar: boolean) => ({
+  cleaning: t(ar, "زيارة نظافة", "Cleaning visit"),
+  repair: t(ar, "زيارة فني", "Technician visit"),
+  delivery: t(ar, "توصيل طلب", "Delivery"),
+  other: t(ar, "خدمة أخرى", "Other service"),
+});
+function JobCard({
+  job,
+  ar,
+  language,
+  children,
+}: {
+  job: Job;
+  ar: boolean;
+  language?: string;
+  children?: React.ReactNode;
+}) {
+  const words = (a: string, b: string, h: string, bn: string) =>
+    language === "hi" ? h : language === "bn" ? bn : t(ar, a, b);
+  const kindLabel = {
+    cleaning: words("زيارة نظافة", "Cleaning visit", "सफाई", "পরিষ্কার"),
+    repair: words("زيارة فني", "Technician visit", "मरम्मत", "মেরামত"),
+    delivery: words("توصيل طلب", "Delivery", "सामान पहुँचाना", "সামগ্রী পৌঁছানো"),
+    other: words("خدمة أخرى", "Other service", "अन्य सेवा", "অন্যান্য সেবা"),
+  }[job.kind];
+  const stateLabel = {
+    assigned: words("تم الإسناد", "Assigned", "सौंपा गया", "অর্পিত"),
+    inProgress: words("جارٍ التنفيذ", "In progress", "कार्य जारी है", "কাজ চলছে"),
+    completed: words("اكتملت", "Completed", "पूरा हुआ", "সম্পন্ন"),
+    cancelled: words("ملغاة", "Cancelled", "रद्द", "বাতিল"),
+  }[job.status];
+  return (
+    <article className="space-y-2 rounded-xl border bg-card p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>
+          {words("غرفة", "Room", "कमरा", "কক্ষ")} <bdi>{job.room}</bdi> · {kindLabel}
+        </strong>
+        <span
+          className={
+            "rounded-full px-3 py-1 text-xs font-semibold " +
+            (job.status === "completed"
+              ? "bg-emerald-100 text-emerald-800"
+              : job.status === "assigned"
+                ? "bg-amber-100 text-amber-800"
+                : job.status === "inProgress"
+                  ? "bg-sky-100 text-sky-800"
+                  : "bg-muted text-muted-foreground")
+          }
+        >
+          {stateLabel}
+        </span>
+      </div>
+      <p className="break-words">{job.instruction}</p>
+      <p>
+        {words("بواسطة", "Assigned by", "सौंपा गया द्वारा", "দায়িত্ব দিয়েছেন")} {job.sender} ·{" "}
+        {words("الموظف", "Employee", "कर्मचारी", "কর্মী")} {job.worker}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {new Date(job.assignedAt).toLocaleString(ar ? "ar" : "en")}
+        {job.completedAt &&
+          " · " +
+            t(ar, "اكتملت", "Completed") +
+            " " +
+            new Date(job.completedAt).toLocaleString(ar ? "ar" : "en")}
+      </p>
+      {children}
+    </article>
+  );
+}
+
+export function RoomWorkspace({
+  scope,
+  token,
+  ar,
+  roomId,
+  onBook,
+  bookAllowed,
+}: Common & { roomId: string; onBook: () => void; bookAllowed: boolean }) {
+  const [data, setData] = useState<RoomContext>(),
+    [error, notify] = useState(""),
+    [busy, lock] = useState(false),
+    [panel, setPanel] = useState<"summary" | "cash" | "arrival" | "service" | "jobs">("summary"),
+    [selected, select] = useState("");
+  const [kind, setKind] = useState<z.infer<typeof jobKind>>("cleaning");
+  const [guestVisible, setGuestVisible] = useState(true);
+  const pending = useRef(false),
+    request = useRef<string | undefined>(undefined);
+  const read = useCallback(
+    async (signal?: AbortSignal) => {
+      const value = roomContext.parse(
+        await roomWork(
+          token,
+          { companyId: scope.companyId, propertyId: scope.propertyId },
+          { action: "roomWork", command: { op: "room", roomId } },
+          signal,
+        ),
+      );
+      if (value.roomId !== roomId) throw Error();
+      if (!signal?.aborted) {
+        setData(value);
+        select((current) =>
+          value.bookings.some((x) => x.id === current) ? current : (value.bookings[0]?.id ?? ""),
+        );
+      }
+    },
+    [roomId, scope.companyId, scope.propertyId, token],
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(undefined);
+    notify("");
+    void read(controller.signal).catch(() => {
+      if (!controller.signal.aborted)
+        notify(ar ? "تعذر تحميل عمليات الغرفة" : "Unable to load room operations");
+    });
+    return () => controller.abort();
+  }, [read, ar]);
+  const booking = data?.bookings.find((x) => x.id === selected);
+  async function send(command: object, form?: HTMLFormElement) {
+    if (pending.current) return;
+    pending.current = true;
+    lock(true);
+    notify("");
+    try {
+      roomWorkReceipt.parse(await roomWork(token, scope, { action: "roomWork", command }));
+      request.current = undefined;
+      form?.reset();
+      await read();
+      notify(t(ar, "تم تسجيل العملية", "Action recorded"));
+    } catch {
+      notify(
+        t(
+          ar,
+          "تعذر تأكيد العملية. حدّث البيانات قبل إجراء جديد.",
+          "Action not confirmed. Refresh before a new action.",
+        ),
+      );
+    } finally {
+      pending.current = false;
+      lock(false);
+    }
+  }
+  function assign(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const workerId = String(f.get("worker") ?? ""),
+      instruction = String(f.get("instruction") ?? "").trim();
+    if (!workerId || !instruction || busy) return;
+    request.current ??= crypto.randomUUID();
+    void send(
+      {
+        op: "assign",
+        roomId,
+        reservationId: guestVisible ? (booking?.inHouse ? booking.id : null) : null,
+        workerId,
+        kind,
+        instruction,
+        requestId: request.current,
+      },
+      e.currentTarget,
+    );
+  }
+  if (!data)
+    return (
+      <div className="space-y-2">
+        <p role="status">{error || t(ar, "جارٍ تحميل الغرفة…", "Loading room…")}</p>
+        {error && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void read().catch(() => notify(t(ar, "تعذر التحميل", "Unable to load")))}
+          >
+            {t(ar, "إعادة المحاولة", "Retry")}
+          </Button>
+        )}
+      </div>
+    );
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{t(ar, "عمليات الغرفة", "Room operations")}</strong>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void read().catch(() => notify(t(ar, "تعذر التحديث", "Unable to refresh")))
+          }
+        >
+          {t(ar, "تحديث الحالة", "Refresh")}
+        </Button>
+      </div>
+      {data.bookings.length > 0 ? (
+        <label className="grid gap-1 text-sm">
+          {t(ar, "الحجز", "Booking")}
+          <select
+            className="rounded-lg border bg-background p-2"
+            value={selected}
+            onChange={(e) => {
+              select(e.target.value);
+              setPanel("summary");
+            }}
+          >
+            {data.bookings.map((b) => (
+              <option value={b.id} key={b.id}>
+                {b.guest} ·{" "}
+                {b.inHouse ? t(ar, "مقيم الآن", "In house") : b.arrival + " – " + b.departure}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="rounded-lg bg-muted/50 p-3 text-sm">
+          {t(ar, "لا يوجد حجز قائم لهذه الغرفة", "No current booking for this room")}
+        </p>
+      )}
+      {panel !== "summary" && (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setPanel("summary");
+            void read().catch(() => notify(t(ar, "تعذر التحديث", "Unable to refresh")));
+          }}
+        >
+          <ChevronLeft className="size-4" />
+          {t(ar, "عمليات الغرفة", "Back to room actions")}
+        </Button>
+      )}
+      {panel === "summary" && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            className="h-auto min-h-14 whitespace-normal bg-emerald-700 text-white hover:bg-emerald-800"
+            disabled={!bookAllowed}
+            onClick={onBook}
+          >
+            <DoorOpen className="size-4" />
+            {t(ar, "تسكين / حجز جديد", "New booking")}
+          </Button>
+          {booking?.status === "confirmed" && !booking.grouped && (
+            <>
+              <Button
+                type="button"
+                className="h-auto min-h-14 whitespace-normal bg-blue-700 text-white hover:bg-blue-800"
+                onClick={() => setPanel("cash")}
+              >
+                <Wallet className="size-4" />
+                {t(ar, "سند قبض ورابط النزيل", "Receipt & guest link")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-14 whitespace-normal"
+                onClick={() => setPanel("arrival")}
+              >
+                <BadgeCheck className="size-4" />
+                {booking.inHouse
+                  ? t(ar, "تسجيل المغادرة", "Check out")
+                  : t(ar, "تسجيل الوصول", "Check in")}
+              </Button>
+            </>
+          )}
+          {booking?.inHouse && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-14 whitespace-normal"
+              onClick={() => setPanel("service")}
+            >
+              <ConciergeBell className="size-4" />
+              {t(ar, "طلبات النزيل والعهد", "Guest requests & supplies")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            className="h-auto min-h-14 whitespace-normal bg-violet-700 text-white hover:bg-violet-800"
+            onClick={() => setPanel("jobs")}
+          >
+            <ClipboardList className="size-4" />
+            {t(ar, "إسناد مهمة", "Assign task")}
+          </Button>
+        </div>
+      )}
+      {panel === "cash" && booking && (
+        <BookingCashier key={booking.id} id={booking.id} scope={scope} token={token} ar={ar} />
+      )}
+      {panel === "arrival" && booking && (
+        <FrontOfficeConsole
+          key={booking.id}
+          focusId={booking.id}
+          scope={scope}
+          token={token}
+          ar={ar}
+        />
+      )}
+      {panel === "service" && booking?.inHouse && (
+        <GuestServices
+          key={booking.id}
+          focusId={booking.id}
+          scope={scope}
+          token={token}
+          ar={ar}
+          staff
+        />
+      )}
+      {panel === "jobs" && (
+        <>
+          <form onSubmit={assign} className="grid gap-3 rounded-xl border p-3">
+            <label>
+              {t(ar, "نوع المهمة", "Task type")}
+              <select
+                className="block w-full rounded-lg border bg-background p-2"
+                value={kind}
+                onChange={(e) => {
+                  setKind(jobKind.parse(e.target.value));
+                  request.current = undefined;
+                }}
+              >
+                {Object.entries(kinds(ar)).map(([key, value]) => (
+                  <option key={key} value={key}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(ar, "الموظف المسؤول", "Assigned employee")}
+              <select
+                key={kind}
+                name="worker"
+                required
+                className="block w-full rounded-lg border bg-background p-2"
+                onChange={() => {
+                  request.current = undefined;
+                }}
+              >
+                <option value="">{t(ar, "اختر الموظف", "Select employee")}</option>
+                {data.workers
+                  .filter((x) => x.kinds.includes(kind))
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  [
+                    "cleaning",
+                    "تنظيف الغرفة",
+                    "Clean room",
+                    "تنظيف الغرفة / Clean room / कमरा साफ करें / কক্ষ পরিষ্কার করুন",
+                  ],
+                  [
+                    "delivery",
+                    "بطانية",
+                    "Blanket",
+                    "توصيل بطانية / Deliver blanket / कंबल पहुँचाएँ / কম্বল পৌঁছে দিন",
+                  ],
+                  [
+                    "delivery",
+                    "منشفة",
+                    "Towel",
+                    "توصيل منشفة / Deliver towel / तौलिया पहुँचाएँ / তোয়ালে পৌঁছে দিন",
+                  ],
+                  [
+                    "repair",
+                    "فحص الكهرباء",
+                    "Check electricity",
+                    "فحص الكهرباء / Check electricity / बिजली जाँचें / বিদ্যুৎ পরীক্ষা করুন",
+                  ],
+                  [
+                    "repair",
+                    "فحص التكييف",
+                    "Check AC",
+                    "فحص التكييف / Check AC / एसी जाँचें / এসি পরীক্ষা করুন",
+                  ],
+                ] as const
+              )
+                .filter((x) => x[0] === kind)
+                .map((x) => (
+                  <Button
+                    key={x[1]}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={(e) => {
+                      const input = e.currentTarget.form?.elements.namedItem("instruction");
+                      if (input instanceof HTMLInputElement) {
+                        input.value = x[3];
+                        request.current = undefined;
+                      }
+                    }}
+                  >
+                    {t(ar, x[1], x[2])}
+                  </Button>
+                ))}
+            </div>
+            <label>
+              {t(ar, "المطلوب بالتحديد", "Instructions")}
+              <Input
+                name="instruction"
+                required
+                maxLength={500}
+                onChange={() => {
+                  request.current = undefined;
+                }}
+                placeholder={t(
+                  ar,
+                  "مثلاً توصيل بطانية أو فحص التكييف",
+                  "For example deliver blanket or inspect AC",
+                )}
+              />
+            </label>
+            {booking?.inHouse && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={guestVisible}
+                  onChange={(e) => {
+                    setGuestVisible(e.target.checked);
+                    request.current = undefined;
+                  }}
+                />
+                {t(
+                  ar,
+                  "عرض المهمة وتفاصيلها في حساب النزيل",
+                  "Show task and instructions in guest account",
+                )}
+              </label>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t(
+                ar,
+                "إتمام الزيارة لا يعتمد جاهزية الغرفة أو يخصم المخزون تلقائيًا. سجل العهد من طلبات النزيل.",
+                "Completing a visit does not approve readiness or deduct inventory. Issue accountable supplies through guest requests.",
+              )}
+            </p>
+            <Button disabled={busy || !data.workers.some((x) => x.kinds.includes(kind))}>
+              {t(ar, "إرسال المهمة للموظف", "Send task to employee")}
+            </Button>
+          </form>
+          <h4 className="font-semibold">{t(ar, "سجل المهام", "Task history")}</h4>
+          {!data.tasks.length && <p>{t(ar, "لا توجد مهام", "No tasks")}</p>}
+          {data.tasks.map((job) => (
+            <JobCard key={job.id} job={job} ar={ar}>
+              {["assigned", "inProgress"].includes(job.status) && (
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm(t(ar, "إلغاء المهمة؟", "Cancel task?")))
+                      void send({ op: "cancel", id: job.id, version: job.version });
+                  }}
+                >
+                  {t(ar, "إلغاء المهمة", "Cancel task")}
+                </Button>
+              )}
+            </JobCard>
+          ))}
+        </>
+      )}
+      {error && (
+        <p role="status" className="text-sm">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** An authenticated in-app inbox. Poll only while visible, never expose other workers' assignments. */
+export function RoomTaskInbox({
+  scope,
+  token,
+  ar,
+  guest = false,
+  language,
+}: Common & { guest?: boolean; language?: string }) {
+  const [tasks, setTasks] = useState<Job[]>(),
+    [error, notify] = useState(""),
+    [busy, lock] = useState(false),
+    [expanded, open] = useState(true);
+  const pending = useRef(false);
+  const tr = (a: string, b: string, h: string, ben: string) =>
+    language === "hi" ? h : language === "bn" ? ben : ar ? a : b;
+  const read = useCallback(
+    async (signal?: AbortSignal) => {
+      const d = roomTasks.parse(
+        await roomWork(
+          token,
+          { companyId: scope.companyId, propertyId: scope.propertyId },
+          guest ? { action: "guestRoomActivity" } : { action: "roomWork", command: { op: "mine" } },
+          signal,
+        ),
+      );
+      if (!signal?.aborted) {
+        setTasks(d.tasks);
+        notify("");
+      }
+    },
+    [token, scope.companyId, scope.propertyId, guest],
+  );
+  useEffect(() => {
+    const c = new AbortController();
+    setTasks(undefined);
+    const pull = () => {
+      if (!pending.current && document.visibilityState === "visible")
+        void read(c.signal).catch(() => {
+          if (!c.signal.aborted) {
+            setTasks(undefined);
+            notify(ar ? "تعذر تحديث المهام" : "Could not refresh tasks");
+          }
+        });
+    };
+    pull();
+    const timer = setInterval(pull, 5000);
+    return () => {
+      c.abort();
+      clearInterval(timer);
+    };
+  }, [read, ar]);
+  async function change(job: Job) {
+    if (pending.current) return;
+    pending.current = true;
+    lock(true);
+    try {
+      roomWorkReceipt.parse(
+        await roomWork(token, scope, {
+          action: "roomWork",
+          command: {
+            op: job.status === "assigned" ? "start" : "complete",
+            id: job.id,
+            version: job.version,
+          },
+        }),
+      );
+      await read();
+    } catch {
+      notify(
+        tr(
+          "تعذر تنفيذ المهمة، حدّث القائمة",
+          "Task update failed",
+          "कार्य अपडेट विफल",
+          "কাজ আপডেট ব্যর্থ",
+        ),
+      );
+    } finally {
+      pending.current = false;
+      lock(false);
+    }
+  }
+  const count = tasks?.filter((x) => x.status === "assigned").length;
+  return (
+    <section className="rounded-2xl border bg-card p-3 space-y-3">
+      <button
+        className="flex w-full items-center gap-2 text-start font-semibold"
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => open(!expanded)}
+      >
+        <Bell className="size-5 text-violet-600" />
+        <span className="flex-1">
+          {guest
+            ? tr("الخدمات المرسلة إليك", "Services sent to you", "आपकी सेवाएँ", "আপনার সেবা")
+            : tr(
+                "مهامي وإشعاراتي",
+                "My tasks & notifications",
+                "मेरे कार्य और सूचनाएं",
+                "আমার কাজ ও বিজ্ঞপ্তি",
+              )}
+        </span>
+        {count !== undefined && (
+          <span className="rounded-full bg-violet-100 px-3 py-1 text-violet-800" role="status">
+            {count}
+          </span>
+        )}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {expanded &&
+        (!tasks ? (
+          <p>{tr("جارٍ تحديث القائمة…", "Refreshing…", "अपडेट हो रहा है…", "আপডেট হচ্ছে…")}</p>
+        ) : !tasks.length ? (
+          <p className="text-sm text-muted-foreground">
+            {tr("لا توجد مهام مرسلة", "No assigned tasks", "कोई कार्य नहीं", "কোনো কাজ নেই")}
+          </p>
+        ) : (
+          tasks.map((job) => (
+            <JobCard key={job.id} job={job} ar={ar} language={language??(ar?"ar":"en")}>
+              {!guest && ["assigned", "inProgress"].includes(job.status) && (
+                <Button type="button" disabled={busy} onClick={() => void change(job)}>
+                  {job.status === "assigned"
+                    ? tr(
+                        "وصلت / بدء المهمة",
+                        "Arrived / start",
+                        "पहुँचा / शुरू करें",
+                        "পৌঁছেছি / শুরু",
+                      )
+                    : tr("تم التنفيذ", "Complete", "पूरा हुआ", "সম্পন্ন")}
+                </Button>
+              )}
+            </JobCard>
+          ))
+        ))}
+    </section>
+  );
+}

@@ -1,8 +1,18 @@
 import { MESSAGES } from "@/i18n/config";
-import { BedDouble, CalendarDays, CalendarPlus, Building2, Tags, Globe2, ConciergeBell, Wallet, DoorOpen } from "lucide-react";
+import {
+  BedDouble,
+  CalendarDays,
+  CalendarPlus,
+  Building2,
+  Tags,
+  Globe2,
+  ConciergeBell,
+  Wallet,
+  DoorOpen,
+} from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { WorkspaceChoices } from "@/components/common/workspace-choices";
-import {ReturningGuest} from "../customer/guest-personal";
+import { ReturningGuest } from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
@@ -16,6 +26,7 @@ import {
   type DeskCatalog,
   type DeskOffer,
 } from "@/lib/room-desk";
+import { RoomWorkspace } from "./room-workspace";
 import { BookingCashier } from "./booking-cashier";
 import { OperationalFinance } from "./operational-finance";
 import { FrontOfficeConsole } from "./front-office-console";
@@ -42,16 +53,19 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [tab, setTab] = useState("book");
   const [focus, setFocus] = useState<DeskCatalog["reservations"][number]>();
   const [guestSearch, setGuestSearch] = useState("");
-  const [bookingState,setBookingState] = useState<"all"|"hold"|"confirmed">("all");
+  const [bookingState, setBookingState] = useState<"all" | "hold" | "confirmed">("all");
   const matches =
-    data?.reservations.filter((x) =>
-      (bookingState==="all"||x.status===bookingState) && [x.guest, x.code, x.id].some((value) =>
-        value.toLowerCase().includes(guestSearch.trim().toLowerCase()),
-      ),
+    data?.reservations.filter(
+      (x) =>
+        (bookingState === "all" || x.status === bookingState) &&
+        [x.guest, x.code, x.id].some((value) =>
+          value.toLowerCase().includes(guestSearch.trim().toLowerCase()),
+        ),
     ) ?? [];
   const [stage, setStage] = useState(0);
   function guide(step: number) {
     setFocus(undefined);
+    setRoomTarget(undefined);
     if (step === 4) return navigate("operations");
     if (step === 3 && !data?.pricing) return navigate("team");
     resetSearch();
@@ -63,10 +77,13 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [codes, setCodes] = useState("");
   const [condition, setCondition] = useState("");
   const [roomView, setRoomView] = useState<"grid" | "list" | "calendar">("grid");
+  const [roomTarget, setRoomTarget] = useState<{ id: string; typeId: string; code: string }>();
+  const [floorFilter, setFloorFilter] = useState("");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const visible = (data?.rooms ?? []).filter(
     (x) =>
       (!condition || x.state === condition) &&
+      (!floorFilter || x.building + " · " + x.floor === floorFilter) &&
       [x.code, x.type, x.floor, x.building, x.wing, x.amenities]
         .join(" ")
         .toLowerCase()
@@ -104,7 +121,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         }
         if (!live) return;
         setData(next);
-        setTab(staff ? "list" : next.manage && !next.rooms.length ? "setup" : "rooms");
+        setTab(next.manage && !next.rooms.length ? "setup" : "rooms");
+        setRoomTarget(undefined);
         setStage(!next.buildings.length ? 0 : !next.types.length ? 1 : 2);
       })
       .catch((error) => {
@@ -142,7 +160,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       if (cmd.op === "search") {
         resetSearch();
         const { arrival, departure, adults, children } = cmd as Query & { op: string };
-        const { offers } = deskOffers.parse(await call(cmd));
+        const result = deskOffers.parse(await call(cmd));
+        const offers = roomTarget
+          ? result.offers.filter((x) => x.roomId === roomTarget.id)
+          : result.offers;
+        if (roomTarget && offers.length === 1)
+          setPick({ offer: offers[0]!, requestId: crypto.randomUUID() });
         setSearch({ query: { arrival, departure, adults, children }, offers });
         return;
       }
@@ -302,7 +325,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       );
     if (op === "rate") {
       const amount = Number(val("amount")) * 10 ** digits,
-        tax = Number(val("tax")) * 100;
+        tax = 0;
       if (
         Math.abs(amount - Math.round(amount)) > 0.00001 ||
         Math.abs(tax - Math.round(tax)) > 0.00001
@@ -334,13 +357,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const typeField = (
     <label>
       {t("نوع الغرفة", "Room type")}
-      <select className={select} required name="typeId" defaultValue="">
+      <select
+        className={select}
+        required
+        name="typeId"
+        defaultValue={tab === "book" ? (roomTarget?.typeId ?? "") : ""}
+      >
         <option value="">—</option>
-        {data?.types.map((x) => (
-          <option value={x.id} key={x.id}>
-            {x.name} · {x.code} ({x.capacity})
-          </option>
-        ))}
+        {data?.types
+          .filter((x) => tab !== "book" || !roomTarget || x.id === roomTarget.typeId)
+          .map((x) => (
+            <option value={x.id} key={x.id}>
+              {x.name} · {x.code} ({x.capacity})
+            </option>
+          ))}
       </select>
     </label>
   );
@@ -414,21 +444,34 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       {data && (
         <fieldset disabled={busy || !!retry} className="min-w-0 space-y-4">
           {data.manage && <HotelGuide data={data} ar={ar} go={guide} />}
-          <WorkspaceChoices label={messages.receptionWorkspaces}
-            selected={tab} disabled={busy || !!retry}
+          <WorkspaceChoices
+            label={messages.receptionWorkspaces}
+            selected={tab}
+            disabled={busy || !!retry}
             choices={[
-              ...(data.manage ? [{id:"setup", label:t("إعداد الفندق", "Hotel setup"), icon:Building2}] : []),
-              {id:"rooms", label:t("الغرف والإتاحة", "Rooms & availability"), icon:BedDouble},
-              ...(data.pricing ? [{id:"rates", label:t("الأسعار", "Rates"), icon:Tags}] : []),
-              {id:"book", label:t("حجز جديد", "New booking"), icon:CalendarPlus},
-              {id:"online", label:t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")", icon:Globe2},
-              {id:"service", label:t("خدمة النزلاء والعهد", "Guest services"), icon:ConciergeBell},
-              {id:"payments", label:t("تسجيل التحصيل", "Record payment"), icon:Wallet},
-              {id:"list", label:t("الحجوزات", "Reservations"), icon:CalendarDays},
-              {id:"desk", label:t("الاستقبال", "Reception"), icon:DoorOpen},
+              ...(data.manage
+                ? [{ id: "setup", label: t("إعداد الفندق", "Hotel setup"), icon: Building2 }]
+                : []),
+              { id: "rooms", label: t("الغرف والإتاحة", "Rooms & availability"), icon: BedDouble },
+              ...(data.pricing ? [{ id: "rates", label: t("الأسعار", "Rates"), icon: Tags }] : []),
+              { id: "book", label: t("حجز جديد", "New booking"), icon: CalendarPlus },
+              {
+                id: "online",
+                label: t("طلبات الموقع", "Web requests") + " (" + data.requests.length + ")",
+                icon: Globe2,
+              },
+              {
+                id: "service",
+                label: t("خدمة النزلاء والعهد", "Guest services"),
+                icon: ConciergeBell,
+              },
+              { id: "payments", label: t("تسجيل التحصيل", "Record payment"), icon: Wallet },
+              { id: "list", label: t("الحجوزات", "Reservations"), icon: CalendarDays },
+              { id: "desk", label: t("الاستقبال", "Reception"), icon: DoorOpen },
             ]}
             onSelect={(k) => {
               setFocus(undefined);
+              setRoomTarget(undefined);
               setTab(k);
               resetSearch();
               setMessage("");
@@ -722,7 +765,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                 {typeField}
                 {name}
                 <label>
-                  {t("سعر الليلة قبل الضريبة", "Nightly before tax")} ({data.currency})
+                  {t("سعر الليلة النهائي شامل كل شيء", "Final nightly price (all-inclusive)")} (
+                  {data.currency})
                   <Input
                     type="number"
                     name="amount"
@@ -732,10 +776,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     max={1e9 / 10 ** digits}
                   />
                 </label>
-                <label>
-                  {t("الضريبة", "Tax")} %
-                  <Input type="number" name="tax" required min={0} max={100} step="0.01" />
-                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "لن يضاف مبلغ آخر على السعر الذي تدخله هنا.",
+                    "No extra amount will be added to this price.",
+                  )}
+                </p>
                 <label>
                   {t("أول ليلة", "First night")}
                   <Input type="date" name="start" required />
@@ -755,9 +801,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   <b>
                     {data.types.find((y) => y.id === x.typeId)?.name} · {x.name}
                   </b>
-                  <span>
-                    {price(x.amount)} + {x.tax / 100}%
-                  </span>
+                  <span>{price(x.amount + Math.round((x.amount * x.tax) / 10000))}</span>
                   <bdi>
                     {x.start} — {x.end}
                   </bdi>
@@ -859,232 +903,391 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     </option>
                   ))}
                 </select>
+                <select
+                  aria-label={t("المبنى والدور", "Building and floor")}
+                  className="rounded-lg border bg-background px-3"
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                >
+                  <option value="">{t("كل الأدوار", "All floors")}</option>
+                  {[...new Set(data.rooms.map((r) => r.building + " · " + r.floor))].map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
               </div>
-              <div role="group" aria-label={messages.roomBoardView} className="flex flex-wrap gap-2 rounded-xl border bg-card p-2">
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-900">
+                  {t("جاهزة", "Ready")}
+                </span>
+                <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-900">
+                  {t("مشغولة / محجوزة", "Occupied / reserved")}
+                </span>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">
+                  {t("تحتاج تجهيز", "Needs preparation")}
+                </span>
+                <span className="rounded-full bg-red-100 px-3 py-1 text-red-900">
+                  {t("خارج الخدمة", "Out of service")}
+                </span>
+              </div>
+              <div
+                role="group"
+                aria-label={messages.roomBoardView}
+                className="flex flex-wrap gap-2 rounded-xl border bg-card p-2"
+              >
                 {(["grid", "list", "calendar"] as const).map((mode) => (
-                  <Button key={mode} type="button" variant={roomView === mode ? "default" : "outline"} aria-pressed={roomView === mode} onClick={() => setRoomView(mode)}>
-                    {mode === "grid" ? messages.gridView : mode === "list" ? messages.listView : t("تقويم إشغال الغرف", "Room allocation calendar")}
+                  <Button
+                    key={mode}
+                    type="button"
+                    variant={roomView === mode ? "default" : "outline"}
+                    aria-pressed={roomView === mode}
+                    onClick={() => setRoomView(mode)}
+                  >
+                    {mode === "grid"
+                      ? messages.gridView
+                      : mode === "list"
+                        ? messages.listView
+                        : t("تقويم إشغال الغرف", "Room allocation calendar")}
                   </Button>
                 ))}
               </div>
-              {!visible.length && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">{messages.noMatchingRooms}</p>}
-              {roomView === "calendar" && <section className="rounded-xl border bg-card p-3">
-                <h3 className="font-semibold">
-                  {t("تقويم إشغال الغرف · ١٤ يومًا", "Room allocation calendar · 14 days")}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  {t(
-                    "محجوز = ليلة مخصصة لحجز. حالة الصيانة تظهر في سجل الغرف.",
-                    "Reserved = allocated night. Maintenance status is in the room register.",
-                  )}
+              {!visible.length && (
+                <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">
+                  {messages.noMatchingRooms}
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="mt-3 min-w-[900px] w-full border-separate border-spacing-1 text-xs">
-                    <thead>
-                      <tr>
-                        <th className="p-2">{t("الغرفة", "Room")}</th>
-                        {Array.from({ length: 14 }, (_, i) => {
-                          const d = new Date(data.today + "T00:00:00Z");
-                          d.setUTCDate(d.getUTCDate() + i);
-                          return d.toISOString().slice(0, 10);
-                        }).map((d) => (
-                          <th key={d} className="p-1 whitespace-nowrap">
-                            {d.slice(5)}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible.map((x) => (
-                        <tr key={x.id ?? x.code}>
-                          <th className="sticky start-0 z-10 rounded-md bg-card p-2 text-start font-semibold">{x.code}</th>
+              )}
+              {roomView === "calendar" && (
+                <section className="rounded-xl border bg-card p-3">
+                  <h3 className="font-semibold">
+                    {t("تقويم إشغال الغرف · ١٤ يومًا", "Room allocation calendar · 14 days")}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      "محجوز = ليلة مخصصة لحجز. حالة الصيانة تظهر في سجل الغرف.",
+                      "Reserved = allocated night. Maintenance status is in the room register.",
+                    )}
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="mt-3 min-w-[900px] w-full border-separate border-spacing-1 text-xs">
+                      <thead>
+                        <tr>
+                          <th className="p-2">{t("الغرفة", "Room")}</th>
                           {Array.from({ length: 14 }, (_, i) => {
                             const d = new Date(data.today + "T00:00:00Z");
                             d.setUTCDate(d.getUTCDate() + i);
                             return d.toISOString().slice(0, 10);
                           }).map((d) => (
-                            <td
-                              key={d}
-                              className={
-                                "rounded-md border p-2 text-center " +
-                                (x.nights.includes(d) ? "border-primary/40 bg-brand-soft font-medium text-brand-ink" : "bg-muted/20")
-                              }
-                            >
-                              {x.nights.includes(d)
-                                ? t("محجوز", "Reserved")
-                                : x.paused
-                                  ? t("موقوف", "Off")
-                                  : "—"}
-                            </td>
+                            <th key={d} className="p-1 whitespace-nowrap">
+                              {d.slice(5)}
+                            </th>
                           ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>}
-              {roomView !== "calendar" && <div className={roomView === "grid" ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid gap-2"}>
-                {visible.map((x) => (
-                  <button key={x.id ?? x.code} type="button" onClick={() => { setMessage(""); setSelectedRoom(x.id ?? x.code); }} className={"min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " + (x.paused || ["outOfService","outOfOrder"].includes(x.state) ? "border-s-danger" : x.state==="ready" ? "border-s-success" : ["dirty","cleaned","unknown"].includes(x.state) ? "border-s-warning" : x.state==="occupied"||x.nights.includes(data.today) ? "border-s-brand" : "border-s-neutral-status")}>
-                    <div className="flex items-center justify-between gap-2"><strong className="min-w-0 break-words text-base font-bold tabular-nums">{x.code} · {x.type}</strong><BedDouble className="size-5 text-muted-foreground" aria-hidden="true" /></div>
-                    <p className="mt-1 text-xs text-muted-foreground">{x.building} · {x.floor} · {t("السعة", "Capacity")} {x.capacity}</p>
-                    <span className="mt-3 inline-block rounded-md bg-muted px-2 py-1 text-xs font-medium">{ar ? (states[x.state] ?? x.state) : x.state}</span>
-                    <p className="mt-3 border-t pt-2 text-xs font-medium text-primary">{messages.roomDetails}</p>
-                  </button>
-                ))}
-              </div>}
-              {data.rooms.filter((x) => (x.id ?? x.code) === selectedRoom).map((x) => (
-                <Sheet key={x.id ?? x.code} open onOpenChange={(open) => { if (!open && !busy) setSelectedRoom(null); }}>
-                  <SheetContent side={ar ? "left" : "right"} className="w-full max-w-full overflow-y-auto sm:max-w-lg">
-                    <SheetTitle>{messages.roomDetails} · <bdi>{x.code}</bdi></SheetTitle>
-                    <SheetDescription>{x.type}</SheetDescription>
-                    {message && <p role="status" className="mt-3 rounded-lg border p-3 text-sm">{message}</p>}
-                <fieldset disabled={busy || !!retry} className="mt-5 min-w-0 grid gap-3 text-sm">
-                  <strong>
-                    {x.code} · {x.type}
-                  </strong>
-                  <span>
-                    {x.building} {x.floor}
-                  </span>
-                  <span>
-                    {t("السعة", "Capacity")} {x.capacity}
-                  </span>
-                  {x.beds && (
-                    <span>
-                      {t("الأسرّة", "Beds")} {x.beds} · {x.wing} {x.amenities}
-                    </span>
-                  )}
-                  <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
-                  {data.manage && x.id && (
-                    <>
-                      {!x.paused && (
-                        <details key={x.revision}>
-                          <summary className="cursor-pointer">{t("تعديل", "Edit")}</summary>
-                          <form
-                            className={row}
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const f = new FormData(e.currentTarget);
-                              void run({
-                                op: "editRoom",
-                                id: x.id,
-                                revision: x.revision,
-                                code: f.get("code"),
-                                capacity: Number(f.get("capacity")),
-                              });
-                            }}
-                          >
-                            <label>
-                              {t("الرقم", "Code")}
-                              <Input required name="code" maxLength={32} defaultValue={x.code} />
-                            </label>
-                            <label>
-                              {t("السعة", "Capacity")}
-                              <Input
-                                required
-                                name="capacity"
-                                type="number"
-                                min={1}
-                                max={30}
-                                defaultValue={x.capacity}
-                              />
-                            </label>
-                            <Button>{t("حفظ", "Save")}</Button>
-                          </form>
-                        </details>
-                      )}
-                      {!x.paused && x.typeId && (
-                        <details className="basis-full">
-                          <summary>
-                            {t("تعديل نوع أو موقع الغرفة", "Change room category or location")}
-                          </summary>
-                          <form
-                            className={row}
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const f = new FormData(e.currentTarget);
-                              const location = JSON.parse(String(f.get("location"))) as {
-                                buildingId: string;
-                                floor: string;
-                              };
-                              void run({
-                                op: "editLocation",
-                                id: x.id,
-                                revision: x.revision,
-                                typeId: f.get("typeId"),
-                                ...location,
-                              });
-                            }}
-                          >
-                            <label>
-                              {t("النوع", "Category")}
-                              <select
-                                className={select}
-                                name="typeId"
-                                required
-                                defaultValue={x.typeId}
-                              >
-                                {data.types
-                                  .filter((y) => y.capacity >= x.capacity)
-                                  .map((y) => (
-                                    <option key={y.id} value={y.id}>
-                                      {y.name}
-                                    </option>
-                                  ))}
-                              </select>
-                            </label>
-                            <label>
-                              {t("المبنى والدور", "Building and floor")}
-                              <select
-                                className={select}
-                                required
-                                name="location"
-                                defaultValue={
-                                  x.buildingId && x.floor
-                                    ? JSON.stringify({ buildingId: x.buildingId, floor: x.floor })
-                                    : ""
+                      </thead>
+                      <tbody>
+                        {visible.map((x) => (
+                          <tr key={x.id ?? x.code}>
+                            <th className="sticky start-0 z-10 rounded-md bg-card p-2 text-start font-semibold">
+                              {x.code}
+                            </th>
+                            {Array.from({ length: 14 }, (_, i) => {
+                              const d = new Date(data.today + "T00:00:00Z");
+                              d.setUTCDate(d.getUTCDate() + i);
+                              return d.toISOString().slice(0, 10);
+                            }).map((d) => (
+                              <td
+                                key={d}
+                                className={
+                                  "rounded-md border p-2 text-center " +
+                                  (x.nights.includes(d)
+                                    ? "border-primary/40 bg-brand-soft font-medium text-brand-ink"
+                                    : "bg-muted/20")
                                 }
                               >
-                                <option value="">{t("اختر", "Select")}</option>
-                                {data.buildings.flatMap((h) =>
-                                  h.floors.map((f) => (
-                                    <option
-                                      key={h.id + f}
-                                      value={JSON.stringify({ buildingId: h.id, floor: f })}
-                                    >
-                                      {h.name} · {f}
-                                    </option>
-                                  )),
-                                )}
-                              </select>
-                            </label>
-                            <Button>{t("حفظ", "Save")}</Button>
-                          </form>
-                        </details>
-                      )}
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t("تغيير حالة الغرفة", "Change room status") + " " + x.code + "?",
-                            )
-                          )
-                            void run({
-                              op: x.paused ? "resumeRoom" : "pauseRoom",
-                              id: x.id,
-                              revision: x.revision,
-                            });
-                        }}
+                                {x.nights.includes(d)
+                                  ? t("محجوز", "Reserved")
+                                  : x.paused
+                                    ? t("موقوف", "Off")
+                                    : "—"}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+              {roomView !== "calendar" && (
+                <div
+                  className={
+                    roomView === "grid"
+                      ? "grid grid-cols-2 gap-2 xl:grid-cols-3 2xl:grid-cols-4"
+                      : "grid gap-2"
+                  }
+                >
+                  {visible.map((x) => (
+                    <button
+                      key={x.id ?? x.code}
+                      type="button"
+                      onClick={() => {
+                        setMessage("");
+                        setSelectedRoom(x.id ?? x.code);
+                      }}
+                      className={
+                        "min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " +
+                        (x.paused || ["outOfService", "outOfOrder"].includes(x.state)
+                          ? "border-s-danger"
+                          : x.state === "occupied" || x.nights.includes(data.today)
+                            ? "border-s-brand"
+                            : x.state === "ready"
+                              ? "border-s-success"
+                              : ["dirty", "cleaned", "unknown"].includes(x.state)
+                                ? "border-s-warning"
+                                : "border-s-neutral-status")
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="min-w-0 break-words text-base font-bold tabular-nums">
+                          {x.code} · {x.type}
+                        </strong>
+                        <BedDouble className="size-5 text-muted-foreground" aria-hidden="true" />
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {x.building} · {x.floor} · {t("السعة", "Capacity")} {x.capacity}
+                      </p>
+                      <span
+                        className={
+                          "mt-3 inline-block rounded-md px-2 py-1 text-xs font-medium " +
+                          (x.paused || ["outOfService", "outOfOrder"].includes(x.state)
+                            ? "bg-red-100 text-red-900"
+                            : x.state === "occupied" || x.nights.includes(data.today)
+                              ? "bg-blue-100 text-blue-900"
+                              : x.state === "ready"
+                                ? "bg-emerald-100 text-emerald-900"
+                                : "bg-amber-100 text-amber-900")
+                        }
                       >
-                        {x.paused ? t("إعادة تشغيل", "Resume") : t("إيقاف", "Suspend")}
-                      </Button>
-                    </>
-                  )}
-                </fieldset>
-                  </SheetContent>
-                </Sheet>
-              ))}
+                        {x.paused
+                          ? t("متوقفة", "Paused")
+                          : x.state !== "occupied" && x.nights.includes(data.today)
+                            ? t("محجوزة", "Reserved")
+                            : ar
+                              ? (states[x.state] ?? x.state)
+                              : x.state}
+                      </span>
+                      <p className="mt-3 border-t pt-2 text-xs font-medium text-primary">
+                        {messages.roomDetails}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {data.rooms
+                .filter((x) => (x.id ?? x.code) === selectedRoom)
+                .map((x) => (
+                  <Sheet
+                    key={x.id ?? x.code}
+                    open
+                    onOpenChange={(open) => {
+                      if (!open && !busy) setSelectedRoom(null);
+                    }}
+                  >
+                    <SheetContent
+                      side={ar ? "left" : "right"}
+                      className="w-full max-w-full overflow-y-auto sm:max-w-lg"
+                    >
+                      <SheetTitle>
+                        {messages.roomDetails} · <bdi>{x.code}</bdi>
+                      </SheetTitle>
+                      <SheetDescription>{x.type}</SheetDescription>
+                      {message && (
+                        <p role="status" className="mt-3 rounded-lg border p-3 text-sm">
+                          {message}
+                        </p>
+                      )}
+                      {x.id && (
+                        <RoomWorkspace
+                          scope={scope}
+                          token={token}
+                          ar={ar}
+                          roomId={x.id}
+                          bookAllowed={
+                            !!x.typeId &&
+                            !x.paused &&
+                            !["outOfOrder", "outOfService"].includes(x.state)
+                          }
+                          onBook={() => {
+                            if (x.id && x.typeId) {
+                              setRoomTarget({ id: x.id, typeId: x.typeId, code: x.code });
+                              resetSearch();
+                              setSelectedRoom(null);
+                              setTab("book");
+                            }
+                          }}
+                        />
+                      )}
+                      <fieldset
+                        disabled={busy || !!retry}
+                        className="mt-5 min-w-0 grid gap-3 text-sm"
+                      >
+                        <strong>
+                          {x.code} · {x.type}
+                        </strong>
+                        <span>
+                          {x.building} {x.floor}
+                        </span>
+                        <span>
+                          {t("السعة", "Capacity")} {x.capacity}
+                        </span>
+                        {x.beds && (
+                          <span>
+                            {t("الأسرّة", "Beds")} {x.beds} · {x.wing} {x.amenities}
+                          </span>
+                        )}
+                        <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
+                        {data.manage && x.id && (
+                          <>
+                            {!x.paused && (
+                              <details key={x.revision}>
+                                <summary className="cursor-pointer">{t("تعديل", "Edit")}</summary>
+                                <form
+                                  className={row}
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const f = new FormData(e.currentTarget);
+                                    void run({
+                                      op: "editRoom",
+                                      id: x.id,
+                                      revision: x.revision,
+                                      code: f.get("code"),
+                                      capacity: Number(f.get("capacity")),
+                                    });
+                                  }}
+                                >
+                                  <label>
+                                    {t("الرقم", "Code")}
+                                    <Input
+                                      required
+                                      name="code"
+                                      maxLength={32}
+                                      defaultValue={x.code}
+                                    />
+                                  </label>
+                                  <label>
+                                    {t("السعة", "Capacity")}
+                                    <Input
+                                      required
+                                      name="capacity"
+                                      type="number"
+                                      min={1}
+                                      max={30}
+                                      defaultValue={x.capacity}
+                                    />
+                                  </label>
+                                  <Button>{t("حفظ", "Save")}</Button>
+                                </form>
+                              </details>
+                            )}
+                            {!x.paused && x.typeId && (
+                              <details className="basis-full">
+                                <summary>
+                                  {t(
+                                    "تعديل نوع أو موقع الغرفة",
+                                    "Change room category or location",
+                                  )}
+                                </summary>
+                                <form
+                                  className={row}
+                                  onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const f = new FormData(e.currentTarget);
+                                    const location = JSON.parse(String(f.get("location"))) as {
+                                      buildingId: string;
+                                      floor: string;
+                                    };
+                                    void run({
+                                      op: "editLocation",
+                                      id: x.id,
+                                      revision: x.revision,
+                                      typeId: f.get("typeId"),
+                                      ...location,
+                                    });
+                                  }}
+                                >
+                                  <label>
+                                    {t("النوع", "Category")}
+                                    <select
+                                      className={select}
+                                      name="typeId"
+                                      required
+                                      defaultValue={x.typeId}
+                                    >
+                                      {data.types
+                                        .filter((y) => y.capacity >= x.capacity)
+                                        .map((y) => (
+                                          <option key={y.id} value={y.id}>
+                                            {y.name}
+                                          </option>
+                                        ))}
+                                    </select>
+                                  </label>
+                                  <label>
+                                    {t("المبنى والدور", "Building and floor")}
+                                    <select
+                                      className={select}
+                                      required
+                                      name="location"
+                                      defaultValue={
+                                        x.buildingId && x.floor
+                                          ? JSON.stringify({
+                                              buildingId: x.buildingId,
+                                              floor: x.floor,
+                                            })
+                                          : ""
+                                      }
+                                    >
+                                      <option value="">{t("اختر", "Select")}</option>
+                                      {data.buildings.flatMap((h) =>
+                                        h.floors.map((f) => (
+                                          <option
+                                            key={h.id + f}
+                                            value={JSON.stringify({ buildingId: h.id, floor: f })}
+                                          >
+                                            {h.name} · {f}
+                                          </option>
+                                        )),
+                                      )}
+                                    </select>
+                                  </label>
+                                  <Button>{t("حفظ", "Save")}</Button>
+                                </form>
+                              </details>
+                            )}
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    t("تغيير حالة الغرفة", "Change room status") +
+                                      " " +
+                                      x.code +
+                                      "?",
+                                  )
+                                )
+                                  void run({
+                                    op: x.paused ? "resumeRoom" : "pauseRoom",
+                                    id: x.id,
+                                    revision: x.revision,
+                                  });
+                              }}
+                            >
+                              {x.paused ? t("إعادة تشغيل", "Resume") : t("إيقاف", "Suspend")}
+                            </Button>
+                          </>
+                        )}
+                      </fieldset>
+                    </SheetContent>
+                  </Sheet>
+                ))}
             </>
           )}
           {tab === "desk" && (
@@ -1162,87 +1365,151 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   onChange={(e) => setGuestSearch(e.target.value)}
                 />
               </label>
-              <div role="group" aria-label={messages.bookingStatus} className="flex flex-wrap gap-2">
-                {(["all","confirmed","hold"] as const).map(status=><Button key={status} type="button" variant={bookingState===status?"default":"outline"} aria-pressed={bookingState===status} onClick={()=>setBookingState(status)}>{status==="all"?t("الكل","All"):status==="confirmed"?t("مؤكد","Confirmed"):t("مؤقت","Hold")} · {data.reservations.filter(x=>status==="all"||x.status===status).length}</Button>)}
+              <div
+                role="group"
+                aria-label={messages.bookingStatus}
+                className="flex flex-wrap gap-2"
+              >
+                {(["all", "confirmed", "hold"] as const).map((status) => (
+                  <Button
+                    key={status}
+                    type="button"
+                    variant={bookingState === status ? "default" : "outline"}
+                    aria-pressed={bookingState === status}
+                    onClick={() => setBookingState(status)}
+                  >
+                    {status === "all"
+                      ? t("الكل", "All")
+                      : status === "confirmed"
+                        ? t("مؤكد", "Confirmed")
+                        : t("مؤقت", "Hold")}{" "}
+                    ·{" "}
+                    {
+                      data.reservations.filter((x) => status === "all" || x.status === status)
+                        .length
+                    }
+                  </Button>
+                ))}
               </div>
               {!matches.length && (
                 <p>
                   {t("لا توجد حجوزات مطابقة في القائمة.", "No matching bookings in this list.")}
                 </p>
               )}
-              <div className="grid min-w-0 gap-3 lg:grid-cols-2">{matches.map((x) => (
-                <article key={x.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <strong className="min-w-0 break-words">{x.code} · {x.guest}</strong>
-                    <span className={"rounded-md px-2 py-1 text-xs font-medium "+(x.status==="confirmed"?"bg-success-soft text-success":"bg-warning-soft text-warning")}>{x.status==="confirmed"?t("مؤكد","Confirmed"):t("مؤقت","Hold")}</span>
-                  </div>
-                  <p className="text-sm text-muted-foreground"><bdi>{x.arrival} — {x.departure}</bdi></p>
-                  <div className="flex flex-wrap gap-2">
-                  {x.status === "confirmed" && (
-                    <>
+              <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+                {matches.map((x) => (
+                  <article key={x.id} className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="min-w-0 break-words">
+                        {x.code} · {x.guest}
+                      </strong>
+                      <span
+                        className={
+                          "rounded-md px-2 py-1 text-xs font-medium " +
+                          (x.status === "confirmed"
+                            ? "bg-success-soft text-success"
+                            : "bg-warning-soft text-warning")
+                        }
+                      >
+                        {x.status === "confirmed" ? t("مؤكد", "Confirmed") : t("مؤقت", "Hold")}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      <bdi>
+                        {x.arrival} — {x.departure}
+                      </bdi>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {x.status === "confirmed" && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setFocus(x);
+                              setTab("desk");
+                            }}
+                          >
+                            {t("استقبال النزيل", "Open reception")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setFocus(x);
+                              setTab("payments");
+                            }}
+                          >
+                            {t("التحصيل ورابط العميل", "Collect & invite")}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                    {!staff && x.roomId && x.typeId && (
+                      <ReservationEditor
+                        key={x.allocation}
+                        data={data}
+                        item={x}
+                        ar={ar}
+                        call={call}
+                        save={(cmd) => void run(cmd)}
+                      />
+                    )}
+                    {x.status === "hold" ? (
                       <Button
-                        type="button"
+                        onClick={() =>
+                          void run({ op: "confirm", id: x.id, allocation: x.allocation })
+                        }
+                      >
+                        {t("تأكيد الحجز المؤقت", "Confirm hold")}
+                      </Button>
+                    ) : null}
+                    {!staff && (
+                      <Button
                         variant="outline"
                         onClick={() => {
-                          setFocus(x);
-                          setTab("desk");
+                          const reason = window.prompt(
+                            t("سبب إلغاء الحجز", "Reason for cancellation"),
+                          );
+                          if (reason?.trim())
+                            void run({ op: "cancel", id: x.id, allocation: x.allocation, reason });
                         }}
                       >
-                        {t("استقبال النزيل", "Open reception")}
+                        {t("إلغاء الحجز", "Cancel booking")}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setFocus(x);
-                          setTab("payments");
-                        }}
-                      >
-                        {t("التحصيل ورابط العميل", "Collect & invite")}
-                      </Button>
-                    </>
-                  )}
-                  </div>
-                  {!staff && x.roomId && x.typeId && (
-                    <ReservationEditor
-                      key={x.allocation}
-                      data={data}
-                      item={x}
-                      ar={ar}
-                      call={call}
-                      save={(cmd) => void run(cmd)}
-                    />
-                  )}
-                  {x.status === "hold" ? (
-                    <Button
-                      onClick={() =>
-                        void run({ op: "confirm", id: x.id, allocation: x.allocation })
-                      }
-                    >
-                      {t("تأكيد الحجز المؤقت", "Confirm hold")}
-                    </Button>
-                  ) : null}
-                  {!staff && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        const reason = window.prompt(
-                          t("سبب إلغاء الحجز", "Reason for cancellation"),
-                        );
-                        if (reason?.trim())
-                          void run({ op: "cancel", id: x.id, allocation: x.allocation, reason });
-                      }}
-                    >
-                      {t("إلغاء الحجز", "Cancel booking")}
-                    </Button>
-                  )}
-                </article>
-              ))}</div>
+                    )}
+                  </article>
+                ))}
+              </div>
             </>
           )}
           {tab === "book" && (
             <>
-              <form data-op="search" onSubmit={submit} onChange={resetSearch} className={grid}>
+              {roomTarget && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-brand-soft p-3">
+                  <strong>
+                    {t("حجز الغرفة", "Booking room")} {roomTarget.code}
+                  </strong>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setRoomTarget(undefined);
+                      resetSearch();
+                      setTab("rooms");
+                    }}
+                  >
+                    {t("لوحة الغرف", "Room board")}
+                  </Button>
+                </div>
+              )}
+              <form
+                key={roomTarget?.id ?? "all"}
+                data-op="search"
+                onSubmit={submit}
+                onChange={resetSearch}
+                className={grid}
+              >
                 {typeField}
                 <label>
                   {t("الوصول", "Arrival")}
@@ -1256,7 +1523,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                 </label>
                 <label>
                   {t("المغادرة", "Departure")}
-                  <Input required type="date" min={data.today} name="departure" />
+                  <Input
+                    required
+                    type="date"
+                    min={data.today}
+                    name="departure"
+                    defaultValue={new Date(Date.parse(data.today + "T00:00:00Z") + 86400000)
+                      .toISOString()
+                      .slice(0, 10)}
+                  />
                 </label>
                 <label>
                   {t("البالغون", "Adults")}
@@ -1282,8 +1557,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     {o.code} · {o.plan}
                   </b>
                   <span>
-                    {price(o.quote.totalMinor)} · {t("شامل ضريبة", "includes tax of")}{" "}
-                    {price(o.quote.taxMinor)}
+                    {price(o.quote.totalMinor)} · {t("الإجمالي شامل كل شيء", "All-inclusive total")}
                   </span>
                   <Button
                     variant="outline"

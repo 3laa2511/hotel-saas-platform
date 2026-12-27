@@ -86,11 +86,12 @@ type Props = {
   ar: boolean;
   token: string;
   cafeDisabled?: boolean;
+  focusId?: string;
 };
 const panel = "rounded-xl border bg-card p-4 space-y-3";
 const line = "flex flex-wrap items-center gap-2";
 const styles = "rounded-md border bg-background px-2 py-2";
-export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }: Props) {
+export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled = false }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const {
     t: { supplyChain: stockWords },
@@ -143,7 +144,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
       seq.current++;
     };
   }, [refresh]);
-  const stays = data?.stays ?? [];
+  const stays = (data?.stays ?? []).filter((x) => !focusId || x.id === focusId);
   const stay = stays.find((x) => x.id === selected) ?? stays.find((x) => !x.departed) ?? stays[0];
   async function act(op: string, values: object = {}, form?: HTMLFormElement) {
     if (running.current) return;
@@ -502,7 +503,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                       <Button
                         key={key}
                         variant={section === key ? "default" : "outline"}
-                        aria-pressed={section===key}
+                        aria-pressed={section === key}
                         onClick={() => setSection(key)}
                       >
                         {label}
@@ -593,7 +594,7 @@ export function GuestServices({ scope, token, staff, ar, cafeDisabled = false }:
                 )}
                 {!stay.departed &&
                   (staff
-                    ? ["supply"].filter(k=>section==="all"||section===k)
+                    ? ["supply"].filter((k) => section === "all" || section === k)
                     : ["supply", "cafe"].filter(
                         (k) =>
                           (section === "all" || section === k) && (!cafeDisabled || k !== "cafe"),

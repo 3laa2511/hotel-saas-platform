@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { z } from "zod";
+import { employeeRecords,roomWork } from "@/lib/room-work";
 
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 
@@ -57,6 +58,18 @@ export function PayrollPanel({scope,token,ar}:{scope:{companyId:string;propertyI
   });
   if(!result.ok)throw new Error(result.status===403?"denied":"request_failed");
   return result.json() as Promise<unknown>;
+ }
+ async function loadContractSalary(){
+  if(!employeeId||busy||!data)return;
+  const target=employeeId;setBusy(true);setNotice("");
+  try{
+   const result=employeeRecords.parse(await roomWork(token,scope,{action:"employeeRecords",command:{op:"read"}}));
+   const employee=result.items.find(x=>x.id===target&&x.active);
+   if(employee?.monthlyMinor==null||result.currency!==data.currency){setNotice(t("لا يوجد راتب أساسي مسجل بهذه العملة","No recorded base salary in this currency"));return;}
+   const digits=new Intl.NumberFormat("en",{style:"currency",currency:data.currency}).resolvedOptions().maximumFractionDigits??2;
+   setAmounts(a=>({...a,base:(employee.monthlyMinor!/10**digits).toFixed(digits)}));
+  }catch{setNotice(t("تعذر تحميل الراتب أو لا توجد صلاحية","Unable to load salary or access denied"));}
+  finally{setBusy(false);}
  }
  async function read(runId=selectedRun){
   const next=response.parse(await call({op:"payrollRead",...(runId?{runId}:{})}));
@@ -168,7 +181,8 @@ export function PayrollPanel({scope,token,ar}:{scope:{companyId:string;propertyI
      </div>
      {selected.status==="draft"&&<form className="space-y-3 rounded-lg border p-3" onSubmit={addLine}>
       <h4 className="font-medium">{t("إضافة أو تحديث موظف في المسير","Add or update an employee")}</h4>
-      <label className="grid gap-1 text-sm">{t("الموظف","Employee")}<select className={input} value={employeeId} onChange={e=>setEmployeeId(e.target.value)} required><option value="">{t("اختر الموظف","Select employee")}</option>{data?.employees.map(emp=><option key={emp.userId} value={emp.userId}>{emp.displayName}</option>)}</select></label>
+      <label className="grid gap-1 text-sm">{t("الموظف","Employee")}<select className={input} value={employeeId} disabled={busy} onChange={e=>{setEmployeeId(e.target.value);setAmounts(a=>({...a,base:""}))}} required><option value="">{t("اختر الموظف","Select employee")}</option>{data?.employees.map(emp=><option key={emp.userId} value={emp.userId}>{emp.displayName}</option>)}</select></label>
+      <button className={btn} type="button" disabled={busy||!employeeId} onClick={()=>void loadContractSalary()}>{t("استخدم الراتب من ملف الموظف","Use salary from employee profile")}</button>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
        {field("base",t("الراتب الأساسي","Base salary"),true)}
        {field("allowances",t("البدلات","Allowances"))}

@@ -21,7 +21,10 @@ let server, browser;
 async function capture(page, filename) {
   if (!process.env.HOTEL_UI_SCREENSHOTS) return;
   await mkdir(process.env.HOTEL_UI_SCREENSHOTS, { recursive: true });
-  await page.screenshot({ path: join(process.env.HOTEL_UI_SCREENSHOTS, filename), animations: "disabled" });
+  await page.screenshot({
+    path: join(process.env.HOTEL_UI_SCREENSHOTS, filename),
+    animations: "disabled",
+  });
 }
 try {
   const [env] = await sql`select current_setting('hotel.disposable',true) as isolated`;
@@ -124,14 +127,50 @@ try {
     );
   }
   // The redesigned public entrances must remain usable at both desktop and phone widths.
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
     await entryPage.setViewportSize(viewport);
-    for (const path of ["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login", "/book", "/people-access", "/shift-scheduling", "/attendance", "/leave-management", "/procurement", "/procurement?register=requisitions", "/procurement?register=budgets", "/finance", "/reports", "/cashier-shift", "/folios", "/worker-cleaning"]) {
+    for (const path of [
+      "/access",
+      "/platform/login",
+      "/management/login",
+      "/staff/login",
+      "/guest/login",
+      "/book",
+      "/people-access",
+      "/shift-scheduling",
+      "/attendance",
+      "/leave-management",
+      "/procurement",
+      "/procurement?register=requisitions",
+      "/procurement?register=budgets",
+      "/finance",
+      "/reports",
+      "/cashier-shift",
+      "/folios",
+      "/worker-cleaning",
+    ]) {
       await entryPage.goto(origin + path, { waitUntil: "networkidle" });
-      assert.ok(await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Public route overflows: " + path + " at " + viewport.width);
+      assert.ok(
+        await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        "Public route overflows: " + path + " at " + viewport.width,
+      );
       assert.equal(await entryPage.getByText("This page didn't load", { exact: true }).count(), 0);
-      if (["/access", "/platform/login", "/management/login", "/staff/login", "/guest/login"].includes(path))
-        await capture(entryPage, path.slice(1).replaceAll("/", "-") + "-" + viewport.width + ".png");
+      if (
+        [
+          "/access",
+          "/platform/login",
+          "/management/login",
+          "/staff/login",
+          "/guest/login",
+        ].includes(path)
+      )
+        await capture(
+          entryPage,
+          path.slice(1).replaceAll("/", "-") + "-" + viewport.width + ".png",
+        );
     }
   }
   console.log("PASS redesigned public entrances and finance guards at desktop and mobile widths");
@@ -192,9 +231,16 @@ try {
   await newRoom.waitFor();
   await capture(page, "owner-room-board.png");
   await newRoom.click();
-  await page.getByRole("dialog").getByRole("heading", { name: /تفاصيل الغرفة.*101/ }).waitFor();
+  await page
+    .getByRole("dialog")
+    .getByRole("heading", { name: /تفاصيل الغرفة.*101/ })
+    .waitFor();
+  await page.getByRole("dialog").getByRole("button", { name: "تسكين / حجز جديد" }).waitFor();
   await capture(page, "owner-room-drawer.png");
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "تسكين / حجز جديد" }).click();
+  await page.getByText("حجز الغرفة 101", { exact: true }).waitFor();
+  assert.equal(await page.locator("form[data-op=search] select[name=typeId] option").count(), 2);
+  await page.getByRole("button", { name: "لوحة الغرف", exact: true }).click();
   await page.getByRole("button", { name: "تقويم إشغال الغرف", exact: true }).click();
   await page
     .locator("tbody th")
@@ -221,7 +267,12 @@ try {
   await page.getByRole("searchbox").fill("101");
   await page.getByText("101 · Suite", { exact: true }).waitFor();
   assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
-  assert.equal(await page.getByRole("button", {name:"الغرف والإتاحة", exact:true}).getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await page
+      .getByRole("button", { name: "الغرف والإتاحة", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   await capture(page, "owner-mobile.png");
   console.log("PASS mobile session restoration, hotel reopen and room search");
   const scope = (await (await rpc({ action: "directory" })).json()).items[0];
@@ -354,7 +405,6 @@ try {
   await fill("rate", {
     name: terms.name,
     amount: "100",
-    tax: "0",
     start: terms.start,
     end: terms.end,
   });
@@ -512,6 +562,129 @@ try {
       target,
     );
   assert.equal((await ok(record("checkIn"), "check-in")).stay.status, "inHouse");
+  // Isolated worker with only housekeeping privileges; never touch production auth.
+  const cleaningEmail = "cleaner" + secret() + "@example.invalid";
+  const [cleaner] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${cleaningEmail},${await hash(password, 10)},now()) returning id`;
+  await sql`insert into public.hotel_memberships(company_id,user_id) values(${scope.company_id},${cleaner.id})`;
+  await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) select company_id,property_id,id,${cleaner.id},'housekeeping' from public.hotel_departments where property_id=${scope.property_id} and code='housekeeping'`;
+  const techUsername = "tech" + secret().slice(0, 12);
+  const techEmail = techUsername + "@staff.hotel-saas.invalid";
+  const [tech] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${techEmail},${await hash(password, 10)},now()) returning id`;
+  const [actorForProvision] =
+    await sql`select user_id from public.hotel_property_grants where company_id=${scope.company_id} and property_id=${scope.property_id} and role='propertyManager' and revoked_at is null order by starts_at limit 1`;
+  await sql`select hotel_private.provision_staff_account(${actorForProvision.user_id}::uuid,${tech.id}::uuid,${techUsername},${scope.company_id}::uuid,${scope.property_id}::uuid,'maintenance','maintenance','Isolated technician')`;
+  const techToken = (
+    await ok(
+      api("auth/login", { email: techEmail, password, portal: "staff", branch: "isolated-01" }),
+      "limited technician login",
+    )
+  ).accessToken;
+  assert.equal(
+    (
+      await api(
+        "customer/offers",
+        { ...scopeIds, action: "roomWork", command: { op: "room", roomId } },
+        techToken,
+      )
+    ).status,
+    403,
+  );
+  const cleanerToken = (
+    await ok(
+      api("auth/login", { email: cleaningEmail, password, portal: "staff", branch: "isolated-01" }),
+      "cleaner login",
+    )
+  ).accessToken;
+  const roomWork = (command, who = token) =>
+    api("customer/offers", { ...scopeIds, action: "roomWork", command }, who);
+  const employeeRecords = (command, who = token) =>
+    api("customer/offers", { ...scopeIds, action: "employeeRecords", command }, who);
+  const employeeProfile = (
+    await ok(employeeRecords({ op: "read" }), "owner employee directory")
+  ).items.find((x) => x.id === cleaner.id);
+  assert.equal(employeeProfile.monthlyMinor, null);
+  const salaryCommand = {
+    op: "save",
+    workerId: cleaner.id,
+    name: "Isolated cleaner",
+    monthlyMinor: 220000,
+    version: 0,
+  };
+  const updated = await ok(employeeRecords(salaryCommand), "save employee name and salary");
+  assert.equal(updated.items.find((x) => x.id === cleaner.id).monthlyMinor, 220000);
+  assert.equal((await employeeRecords(salaryCommand)).status, 409);
+  assert.equal((await employeeRecords({ op: "read" }, cleanerToken)).status, 403);
+  assert.equal((await employeeRecords({ op: "read" }, travelerToken)).status, 403);
+  const roomContext = await ok(roomWork({ op: "room", roomId }), "room context");
+  assert.ok(roomContext.bookings.some((b) => b.id === reservationId && b.inHouse));
+  assert.ok(roomContext.workers.some((w) => w.id === cleaner.id && w.kinds.includes("cleaning")));
+  assert.ok(
+    roomContext.workers.some(
+      (w) => w.id === tech.id && w.kinds.includes("repair") && !w.kinds.includes("cleaning"),
+    ),
+  );
+  assert.equal((await roomWork({ op: "room", roomId }, cleanerToken)).status, 403);
+  const taskCommand = {
+    op: "assign",
+    roomId,
+    reservationId,
+    workerId: cleaner.id,
+    kind: "cleaning",
+    instruction: "Deliver clean blanket",
+    requestId: crypto.randomUUID(),
+  };
+  const dispatchResponses = await Promise.all([roomWork(taskCommand), roomWork(taskCommand)]);
+  assert.equal(dispatchResponses[0].status, 200);
+  assert.equal(dispatchResponses[1].status, 200);
+  const assignment = await dispatchResponses[0].json();
+  assert.deepEqual(await dispatchResponses[1].json(), assignment);
+  const mine = (await ok(roomWork({ op: "mine" }, cleanerToken), "my assigned task")).tasks[0];
+  assert.equal(mine.id, assignment.id);
+  assert.equal(mine.worker, "Isolated cleaner");
+  assert.equal((await roomWork({ op: "start", id: mine.id, version: mine.version })).status, 403);
+  await ok(
+    roomWork({ op: "start", id: mine.id, version: mine.version }, cleanerToken),
+    "start assignment",
+  );
+  assert.equal(
+    (await roomWork({ op: "complete", id: mine.id, version: mine.version }, cleanerToken)).status,
+    409,
+  );
+  await ok(
+    roomWork({ op: "complete", id: mine.id, version: mine.version + 1 }, cleanerToken),
+    "complete assignment",
+  );
+  const guestActivity = (
+    await ok(
+      api("customer/offers", { ...scopeIds, action: "guestRoomActivity" }, travelerToken),
+      "guest room activity",
+    )
+  ).tasks;
+  assert.equal(guestActivity[0].status, "completed");
+  assert.equal(guestActivity[0].instruction, taskCommand.instruction);
+  assert.equal(
+    (await api("customer/offers", { ...scopeIds, action: "guestRoomActivity" }, cleanerToken))
+      .status,
+    403,
+  );
+  assert.equal(
+    (
+      await ok(
+        api(
+          "customer/offers",
+          { companyId: other.companyId, propertyId: hotel.propertyId, action: "guestRoomActivity" },
+          travelerToken,
+        ),
+        "cross-tenant activity",
+      )
+    ).tasks.length,
+    0,
+  );
+  console.log(
+    "PASS room workflow, employee salary, concurrent dispatch, worker-only updates and isolated guest history",
+  );
   const receipt = {
     action: "record",
     requestId: crypto.randomUUID(),
@@ -874,6 +1047,8 @@ try {
     assert.equal(loginResponse.status(), 200, role + ": " + JSON.stringify(loginPayload));
     if (role === "guest") {
       await portal.locator("#guest-stay").waitFor();
+      await portal.getByText("Deliver clean blanket", { exact: true }).waitFor();
+      await portal.getByRole("link", { name: "ملفي الشخصي" }).click();
       const saved = portal.locator("#guest-profile");
       await saved.locator("[name=name]").waitFor();
       assert.equal(await saved.locator("[name=name]").inputValue(), saveProfile.name);
@@ -882,7 +1057,8 @@ try {
       await saved.getByText("تم حفظ بياناتك للحجوزات القادمة.").waitFor();
       assert.deepEqual(await ok(lookup(staff), "share withdrawn"), []);
     }
-    if (role === "staff") await portal.getByRole("button", { name: "تغيير الفندق أو وضع العمل" }).waitFor();
+    if (role === "staff")
+      await portal.getByRole("button", { name: "تغيير الفندق أو وضع العمل" }).waitFor();
     if (role === "staff") {
       await portal.getByRole("button", { name: "الحجوزات", exact: true }).waitFor();
       assert.equal(await portal.getByRole("button", { name: "الأسعار", exact: true }).count(), 0);
@@ -906,7 +1082,10 @@ try {
     }
     await portal.waitForLoadState("networkidle");
     assert.deepEqual(failed, []);
-    assert.ok(await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Authenticated portal horizontal overflow: " + role);
+    assert.ok(
+      await portal.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      "Authenticated portal horizontal overflow: " + role,
+    );
     await capture(portal, role + "-mobile-workspace.png");
     // Keep contexts alive until all concurrent dashboard requests complete.
     console.log("PASS mobile browser", role);
@@ -921,7 +1100,7 @@ try {
   assert.equal((await desk({ op: "catalog" })).status, 401);
   console.log("PASS concurrent retry, durable counts, logout revocation");
 } catch (err) {
-  console.error(err.message?.slice(0,320));
+  console.error(err.message?.slice(0, 320));
   console.error(
     (await browser?.contexts()[0]?.pages()[0]?.locator("body").innerText({ timeout: 1500 }))?.slice(
       480,

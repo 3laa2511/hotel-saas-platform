@@ -1,3 +1,4 @@
+import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordCommand,employeeRecords} from "@/lib/room-work";
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
 import {cashierCommand,cashierBalance,invitation,receptionAccess} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
@@ -363,6 +364,9 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
+  z.strictObject({...offerScope,action:z.literal("employeeRecords"),command:employeeRecordCommand}),
+  z.strictObject({...offerScope,action:z.literal("roomWork"),command:roomWorkCommand}),
+  z.strictObject({...offerScope,action:z.literal("guestRoomActivity")}),
   z.strictObject({...offerScope,action:z.literal("myProfile"),command:profileCommand}),
   z.strictObject({...offerScope,action:z.literal("returningGuests"),phone:phoneNumber}),
   z.strictObject({...offerScope,action:z.literal("financeReporting"),command:financeReportCommand}),
@@ -427,6 +431,14 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
     const scope={c:data.companyId,p:data.propertyId};
+    if(data.action==="employeeRecords")return jsonResponse(employeeRecords.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_employee_records",fetcher,{...scope,d:data.command},true)));
+    if(data.action==="guestRoomActivity")return jsonResponse(roomTasks.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_room_activity",fetcher,scope,true)));
+    if(data.action==="roomWork"){
+      const d=data.command;
+      const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_room_work",fetcher,{...scope,d},true);
+      if(d.op==="room"){const result=roomContext.parse(raw);if(result.roomId!==d.roomId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(result);}
+      return jsonResponse(d.op==="mine"?roomTasks.parse(raw):roomWorkReceipt.parse(raw));
+    }
     if(data.action==="myProfile")return jsonResponse(myProfile.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_my_guest_profile",fetcher,{...scope,d:data.command},true)));
     if(data.action==="returningGuests")return jsonResponse(returningMatches.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_returning_guests",fetcher,{...scope,d:{phone:data.phone}},true)));
     if(extendedFinance && (data.action==="financeReporting" || data.action==="treasury"))
