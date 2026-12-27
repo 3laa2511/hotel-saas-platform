@@ -135,6 +135,7 @@ export async function checkStaffAccess(browser) {
     await live.getByLabel("Password", { exact: true }).fill("synthetic-only");
     await button("Sign in").click();
     await live.getByText("Demo hotel", { exact: true }).first().waitFor();
+    await live.getByRole("tab", { name: "Staff accounts & access", exact: true }).click();
     await button("Load access and invitations").click();
     await button("Transfer employee").click();
     await live.getByLabel("Destination department").selectOption(id(7));
