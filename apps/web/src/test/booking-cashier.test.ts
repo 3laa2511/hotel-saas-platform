@@ -42,3 +42,15 @@ describe("booking payment boundary", () => {
     expect(validate(fields)).toBe(false);
   });
 });
+
+it("accepts only the reservation and verified email for returning guest links", () => {
+  const command = { op: "linkExisting", reservationId: id, email: "guest@example.invalid" };
+  const input = { action: "bookingCashier", companyId: id, propertyId: id, command };
+  expect(cashierCommand.safeParse(input).success).toBe(true);
+  expect(cashierCommand.safeParse({ ...input, command: { ...command, userId: id } }).success).toBe(
+    false,
+  );
+  expect(
+    cashierCommand.safeParse({ ...input, command: { ...command, email: "0501234567" } }).success,
+  ).toBe(false);
+});

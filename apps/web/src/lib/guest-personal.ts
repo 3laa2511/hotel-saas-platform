@@ -17,6 +17,7 @@ export const profileCommand = z.discriminatedUnion("op", [
     phone: phoneNumber,
     language,
     share: z.boolean(),
+    autoLink: z.boolean().optional(),
     revision: z.number().int().nonnegative(),
   }),
 ]);
@@ -29,6 +30,7 @@ export const myProfile = z.discriminatedUnion("linked", [
     phone: z.string().max(64),
     language,
     share: z.boolean(),
+    autoLink: z.boolean().optional(),
     revision: z.number().int().nonnegative(),
     bookings: z.number().int().positive(),
   }),

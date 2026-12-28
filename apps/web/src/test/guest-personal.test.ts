@@ -28,6 +28,8 @@ it("does not accept a client-supplied owner or account email", () => {
     { email: "guest@example.invalid" },
     { revision: -1 },
     { share: "false" },
+    { autoLink: "true" },
+    { autolinkEmail: "guest@example.invalid" },
   ]) {
     expect(profileCommand.safeParse({ ...base, ...extra }).success).toBe(false);
   }

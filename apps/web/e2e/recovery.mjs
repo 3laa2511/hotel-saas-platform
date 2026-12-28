@@ -626,6 +626,12 @@ try {
     ),
   );
   assert.equal((await roomWork({ op: "room", roomId }, cleanerToken)).status, 403);
+  // Isolated endpoints only: exercise worker selection, never send a push.
+  const cleanerEndpoint = "https://fcm.googleapis.com/fcm/send/isolated-cleaner-142";
+  const technicianEndpoint = "https://fcm.googleapis.com/fcm/send/isolated-technician-142";
+  await sql`insert into hotel_private.push_devices(company_id,property_id,user_id,endpoint,booking_enabled,offer_enabled,hr_enabled,expires_at) values
+    (${scopeIds.companyId},${scopeIds.propertyId},${cleaner.id},${cleanerEndpoint},false,false,true,now()+interval '1 day'),
+    (${scopeIds.companyId},${scopeIds.propertyId},${tech.id},${technicianEndpoint},false,false,true,now()+interval '1 day')`;
   const taskCommand = {
     op: "assign",
     roomId,
@@ -640,6 +646,12 @@ try {
   assert.equal(dispatchResponses[1].status, 200);
   const assignment = await dispatchResponses[0].json();
   assert.deepEqual(await dispatchResponses[1].json(), assignment);
+  const alert = await sql`select * from hotel_push_delivery.take_one()`;
+  assert.equal(alert.length, 1);
+  assert.equal(alert[0].endpoint, cleanerEndpoint);
+  assert.equal((await sql`select * from hotel_push_delivery.take_one()`).length, 0);
+  await sql`update hotel_private.push_devices set active=false where endpoint in (${cleanerEndpoint},${technicianEndpoint})`;
+  console.log("PASS scoped room assignment push selection; no duplicate delivery");
   const mine = (await ok(roomWork({ op: "mine" }, cleanerToken), "my assigned task")).tasks[0];
   assert.equal(mine.id, assignment.id);
   assert.equal(mine.worker, "Isolated cleaner");
@@ -1096,6 +1108,81 @@ try {
   );
   assert.equal((await review({ op: "catalog" })).status, 401);
   console.log("PASS grant revocation on active session");
+  const profileNow = await ok(guestProfile({ op: "read" }), "current profile before new booking");
+  assert.equal(profileNow.autoLink, false);
+  const guestBooking = async (start, end) => {
+    const dates = { ...stay, arrival: day(start), departure: day(end) };
+    const item = (
+      await ok(staffDesk({ ...dates, op: "search", typeId }), "returning stay availability")
+    ).offers[0];
+    assert.ok(item);
+    return (
+      await ok(
+        staffDesk({
+          ...dates,
+          op: "book",
+          roomId: item.roomId,
+          planId: item.planId,
+          requestId: crypto.randomUUID(),
+          guest: saveProfile.name,
+          phone: saveProfile.phone,
+          source: "phone",
+          initial: "confirmed",
+          total: item.quote.totalMinor,
+        }),
+        "book returning guest",
+      )
+    ).id;
+  };
+  const beforeConsent = await guestBooking(20, 21);
+  const linkCommand = (id, email = address) => ({ op: "linkExisting", reservationId: id, email });
+  assert.deepEqual(await ok(cashier(linkCommand(beforeConsent), staff), "no consent"), {
+    linked: false,
+  });
+  const optedIn = await ok(
+    guestProfile({ ...saveProfile, share: false, autoLink: true, revision: profileNow.revision }),
+    "opt in",
+  );
+  assert.equal(optedIn.autoLink, true);
+  assert.deepEqual(await ok(cashier(linkCommand(beforeConsent), staff), "no historical backfill"), {
+    linked: false,
+  });
+  const futureBooking = await guestBooking(22, 23);
+  assert.deepEqual(
+    await ok(
+      cashier(linkCommand(futureBooking, "wrong@example.invalid"), staff),
+      "wrong verified email",
+    ),
+    { linked: false },
+  );
+  assert.equal((await cashier(linkCommand(futureBooking), cleanerToken)).status, 403);
+  assert.equal((await cashier(linkCommand(futureBooking), travelerToken)).status, 403);
+  const returningLinked = await Promise.all(
+    [1, 2].map(() => ok(cashier(linkCommand(futureBooking), staff), "returning link")),
+  );
+  assert.deepEqual(returningLinked, [{ linked: true }, { linked: true }]);
+  assert.equal(
+    (
+      await sql`select count(*)::int as n from hotel_private.guest_returning_link_events where reservation_id=${futureBooking}`
+    )[0].n,
+    1,
+  );
+  assert.equal(
+    (await ok(guestProfile({ op: "read" }), "linked guest profile")).bookings,
+    profileNow.bookings + 1,
+  );
+  const withdrew = await ok(
+    guestProfile({ ...saveProfile, share: false, autoLink: false, revision: optedIn.revision }),
+    "withdraw consent",
+  );
+  assert.equal(withdrew.autoLink, false);
+  const afterWithdrawal = await guestBooking(24, 25);
+  assert.deepEqual(await ok(cashier(linkCommand(afterWithdrawal), staff), "withdrawn consent"), {
+    linked: false,
+  });
+  console.log(
+    "PASS returning guest consent, email and portal checks, historical exclusion, concurrent retry and withdrawal",
+  );
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);
   console.log("PASS concurrent retry, durable counts, logout revocation");

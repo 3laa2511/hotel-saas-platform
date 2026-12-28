@@ -55,6 +55,7 @@ export function GuestPersonal({
       phone: f.get("phone"),
       language: f.get("language"),
       share: f.has("share"),
+      autoLink: f.has("autoLink"),
       revision: profile.revision,
     });
     if (!command.success) {
@@ -158,6 +159,18 @@ export function GuestPersonal({
                 {t(
                   "أسمح لاستقبال هذا الفندق باسترجاع اسمي ولغتي برقم الهاتف عند الحجز.",
                   "Let this hotel's reception find my name and language by phone when booking.",
+                )}
+              </label>
+              <label className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  name="autoLink"
+                  defaultChecked={profile.autoLink ?? false}
+                  className="mt-1"
+                />
+                {t(
+                  "أوافق على ربط حجوزاتي المؤكدة القادمة في هذا الفندق بحسابي عند تطابق هاتفي وبريدي المؤكد. يمكنني إلغاء الموافقة في أي وقت.",
+                  "Allow this hotel to link future confirmed bookings to my account when my phone and verified email match. I can withdraw consent at any time.",
                 )}
               </label>
               <Button>

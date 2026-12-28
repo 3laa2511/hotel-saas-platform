@@ -16,6 +16,11 @@ export const cashierCommand = z.strictObject({
       reservationId: id,
       email: z.string().trim().email().max(254),
     }),
+    z.strictObject({
+      op: z.literal("linkExisting"),
+      reservationId: id,
+      email: z.string().trim().email().max(254),
+    }),
     z
       .strictObject({
         op: z.literal("collect"),
@@ -65,3 +70,5 @@ export const cashierBalance = z.object({
 });
 export const invitation = z.object({ code: z.string().regex(/^[a-f0-9]{64}$/) });
 export const receptionAccess = z.object({ reception: z.boolean() });
+
+export const returningLink = z.strictObject({ linked: z.boolean() });

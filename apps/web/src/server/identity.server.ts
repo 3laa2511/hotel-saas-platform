@@ -1,6 +1,6 @@
 import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordCommand,employeeRecords} from "@/lib/room-work";
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
-import {cashierCommand,cashierBalance,invitation,receptionAccess} from "@/lib/booking-cashier";
+import {cashierCommand,cashierBalance,invitation,receptionAccess,returningLink} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
 import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,authorizePortalCall} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
@@ -2017,6 +2017,7 @@ export async function handleWorkspace(
       const reply=await call("/rest/v1/rpc/hotel_booking_cashier",{c,p,d},true);
       if(d.op==="access")return jsonResponse(receptionAccess.parse(reply));
       if(d.op==="invite")return jsonResponse(invitation.parse(reply));
+      if(d.op==="linkExisting")return jsonResponse(returningLink.parse(reply));
       const balance=cashierBalance.parse(reply);
       if(balance.id!==d.reservationId||(d.op==="collect"&&!balance.entryId))throw new BoundaryError(503,"identity_unavailable");
       return jsonResponse(balance);

@@ -1,0 +1,9 @@
+# Returning guest and room alerts (142)
+
+- A guest with a verified booking can separately consent to linking future confirmed reservations at that property. Consent records the verified mailbox and start time; changing phone or mailbox requires fresh consent. Older clients that omit the opt-in do not enable it. A matching phone alone never grants access.
+- Reception enters the confirmed email and selects **Link returning guest** in the booking cashier after confirmation. The server verifies current account status, the exact normalized booking phone, the consent, previous ownership, permissions, and tenant scope. No match returns a generic false response, with no account identity disclosed. Existing invitations or ownership links are not replaced. Retries leave one link/audit row. Withdrawal prevents future links without deleting the guest's prior linked stays.
+- Device push selection now includes still-assigned room visits for opted-in employees with an active, valid role at that property. The worker uses its existing generic notification, without personal details; it does not disclose room numbers or guest names on the lock screen. The attendance route already displays the room-task inbox.
+- Actual closed-browser delivery remains dependent on the existing restricted push worker, VAPID keys, and a scheduler. The database acceptance suite uses isolated endpoints only and does not send external notifications. In-browser polling remains available.
+- No historical data backfill, account creation, production fixture insertion, or automatic changes to room readiness/inventory/payroll.
+
+Verification: `database/postgres/check.sh` builds a disposable database and exercises the real API/browser contract; `apps/web/e2e/recovery.mjs` covers consent, pre-consent bookings, email mismatch, portal denial, concurrent link retry, withdrawal and worker-only push selection.

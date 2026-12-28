@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import type { z } from "zod";
 import { bookingCashier, WorkspaceError } from "@/services/live-workspace";
-import { cashierBalance, invitation, networks } from "@/lib/booking-cashier";
+import { cashierBalance, invitation, networks, returningLink } from "@/lib/booking-cashier";
 import { formatMinorUnits, parseMoneyToMinorUnits, getCurrencyMetadata } from "@/services/money";
 import { GuestInvitation } from "../customer/guest-services";
 import { Button } from "@/components/ui/button";
@@ -394,8 +394,34 @@ export function BookingCashier({ token, scope, ar, id, onChange, allowInvite = t
               onSubmit={(e) => {
                 e.preventDefault();
                 const email = String(new FormData(e.currentTarget).get("email"));
+                const submitter = (e.nativeEvent as SubmitEvent).submitter;
+                const linkExisting =
+                  submitter instanceof HTMLButtonElement && submitter.value === "linkExisting";
                 void perform(async () => {
                   try {
+                    if (linkExisting) {
+                      const result = returningLink.parse(
+                        await bookingCashier(token, scope, {
+                          op: "linkExisting",
+                          reservationId: id,
+                          email,
+                        }),
+                      );
+                      if (result.linked) {
+                        set({ ...data, linked: true });
+                        notify(
+                          t("تم ربط الحجز بحساب النزيل.", "Booking linked to the guest account."),
+                        );
+                      } else {
+                        notify(
+                          t(
+                            "لم يتم الربط الآمن. استخدم رمز ربط الحجز.",
+                            "No safe match. Use the booking code instead.",
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     issue(
                       invitation.parse(
                         await bookingCashier(token, scope, {
@@ -426,9 +452,20 @@ export function BookingCashier({ token, scope, ar, id, onChange, allowInvite = t
                 {t("بريد النزيل المؤكد معك", "Verified guest email")}
                 <Input type="email" required name="email" maxLength={254} />
               </label>
-              <Button disabled={busy} type="submit">
-                {t("إصدار رمز ربط الحجز", "Issue booking code")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy} type="submit">
+                  {t("إصدار رمز ربط الحجز", "Issue booking code")}
+                </Button>
+                <Button disabled={busy} value="linkExisting" type="submit" variant="outline">
+                  {t("ربط بحساب نزيل سابق", "Link returning guest")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "الربط المباشر متاح فقط بموافقة النزيل وتطابق رقم الهاتف والبريد المؤكد.",
+                  "Direct linking requires guest consent and a matching phone and verified email.",
+                )}
+              </p>
             </form>
           )}
         </div>
