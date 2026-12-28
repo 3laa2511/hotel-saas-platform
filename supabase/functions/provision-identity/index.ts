@@ -9,6 +9,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const departmentRoles: Record<string, string> = {
   frontOffice: "frontDesk", housekeeping: "housekeeping",
   foodBeverage: "foodBeverageStaff", guestRelations: "guestRelations",
+  maintenance: "maintenance", general: "employee",
 };
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

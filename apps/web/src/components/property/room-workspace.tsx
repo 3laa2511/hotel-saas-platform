@@ -78,6 +78,14 @@ function JobCard({
           {stateLabel}
         </span>
       </div>
+      {job.supply && (
+        <p className="rounded-lg bg-sky-50 p-2 font-medium text-sky-950 dark:bg-sky-950 dark:text-sky-100">
+          {job.supply.title} × {job.supply.qty} ·{" "}
+          {job.supply.returnable
+            ? words("عهدة تُرد", "Returnable", "वापसी योग्य", "ফেরতযোগ্য")
+            : words("مستهلكات", "Consumable", "उपभोग्य", "ব্যবহারযোগ্য")}
+        </p>
+      )}
       <p className="break-words">{job.instruction}</p>
       <p>
         {words("بواسطة", "Assigned by", "सौंपा गया द्वारा", "দায়িত্ব দিয়েছেন")} {job.sender} ·{" "}
@@ -111,6 +119,7 @@ export function RoomWorkspace({
     [selected, select] = useState("");
   const [kind, setKind] = useState<z.infer<typeof jobKind>>("cleaning");
   const [guestVisible, setGuestVisible] = useState(true);
+  const [ticketId, setTicketId] = useState("");
   const pending = useRef(false),
     request = useRef<string | undefined>(undefined);
   const read = useCallback(
@@ -152,6 +161,7 @@ export function RoomWorkspace({
     try {
       roomWorkReceipt.parse(await roomWork(token, scope, { action: "roomWork", command }));
       request.current = undefined;
+      setTicketId("");
       form?.reset();
       await read();
       notify(t(ar, "تم تسجيل العملية", "Action recorded"));
@@ -173,13 +183,19 @@ export function RoomWorkspace({
     const f = new FormData(e.currentTarget);
     const workerId = String(f.get("worker") ?? ""),
       instruction = String(f.get("instruction") ?? "").trim();
-    if (!workerId || !instruction || busy) return;
+    const supply =
+      kind === "delivery" &&
+      booking?.inHouse &&
+      guestVisible &&
+      data?.supplyRequests?.find((x) => x.id === ticketId && x.reservationId === booking.id);
+    if (!workerId || !instruction || busy || (ticketId && !supply)) return;
     request.current ??= crypto.randomUUID();
     void send(
       {
         op: "assign",
         roomId,
         reservationId: guestVisible ? (booking?.inHouse ? booking.id : null) : null,
+        ...(supply ? { ticketId: supply.id } : {}),
         workerId,
         kind,
         instruction,
@@ -226,6 +242,7 @@ export function RoomWorkspace({
             value={selected}
             onChange={(e) => {
               select(e.target.value);
+              setTicketId("");
               setPanel("summary");
             }}
           >
@@ -342,6 +359,7 @@ export function RoomWorkspace({
                 value={kind}
                 onChange={(e) => {
                   setKind(jobKind.parse(e.target.value));
+                  setTicketId("");
                   request.current = undefined;
                 }}
               >
@@ -373,6 +391,48 @@ export function RoomWorkspace({
                   ))}
               </select>
             </label>
+            {kind === "delivery" &&
+              booking?.inHouse &&
+              guestVisible &&
+              !!data.supplyRequests?.some((x) => x.reservationId === booking.id) && (
+                <label className="grid gap-1 rounded-xl bg-sky-50 p-3 text-sm text-sky-950 dark:bg-sky-950 dark:text-sky-100">
+                  {t(ar, "ربط بطلب عهدة أو مستهلكات", "Link an accountable supply request")}
+                  <select
+                    className="rounded-lg border bg-background p-2 text-foreground"
+                    value={ticketId}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setTicketId(value);
+                      request.current = undefined;
+                      const item = data.supplyRequests?.find((x) => x.id === value);
+                      const input = e.currentTarget.form?.elements.namedItem("instruction");
+                      if (item && input instanceof HTMLInputElement)
+                        input.value = item.title + " × " + item.qty;
+                    }}
+                  >
+                    <option value="">
+                      {t(ar, "زيارة بدون طلب مخزني", "Visit without stock source")}
+                    </option>
+                    {data.supplyRequests
+                      ?.filter((x) => x.reservationId === booking.id)
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.title} × {x.qty} ·{" "}
+                          {x.returnable
+                            ? t(ar, "عهدة", "Returnable")
+                            : t(ar, "مستهلك", "Consumable")}
+                        </option>
+                      ))}
+                  </select>
+                  <span className="text-xs">
+                    {t(
+                      ar,
+                      "عند تأكيد العامل التسليم، يتحدث طلب النزيل ويسجل مصدر الاستهلاك للمخزن تلقائيًا للمستهلكات.",
+                      "Worker completion updates the guest ticket and records consumable stock source for reconciliation.",
+                    )}
+                  </span>
+                </label>
+              )}
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -450,6 +510,7 @@ export function RoomWorkspace({
                   checked={guestVisible}
                   onChange={(e) => {
                     setGuestVisible(e.target.checked);
+                    setTicketId("");
                     request.current = undefined;
                   }}
                 />
@@ -463,8 +524,8 @@ export function RoomWorkspace({
             <p className="text-xs text-muted-foreground">
               {t(
                 ar,
-                "إتمام الزيارة لا يعتمد جاهزية الغرفة أو يخصم المخزون تلقائيًا. سجل العهد من طلبات النزيل.",
-                "Completing a visit does not approve readiness or deduct inventory. Issue accountable supplies through guest requests.",
+                "المهام المرتبطة بطلب مستهلكات تُنشئ مصدر صرف للمخزن بعد التسليم؛ الصرف الفعلي يحتاج المراجعة. الزيارة العادية لا تغير المخزون.",
+                "Linked consumable deliveries create a stock source for review, not an automatic debit. Ordinary visits do not alter stock.",
               )}
             </p>
             <Button disabled={busy || !data.workers.some((x) => x.kinds.includes(kind))}>
@@ -618,7 +679,7 @@ export function RoomTaskInbox({
           </p>
         ) : (
           tasks.map((job) => (
-            <JobCard key={job.id} job={job} ar={ar} language={language??(ar?"ar":"en")}>
+            <JobCard key={job.id} job={job} ar={ar} language={language ?? (ar ? "ar" : "en")}>
               {!guest && ["assigned", "inProgress"].includes(job.status) && (
                 <Button type="button" disabled={busy} onClick={() => void change(job)}>
                   {job.status === "assigned"

@@ -1,0 +1,13 @@
+# Employee lifecycle and accountable room deliveries (143–145)
+
+## 143 — Scoped offboarding
+The employee profile offers active/inactive filters, salary details, and a confirmation with a required reason. Ordinary departmental grants and limited maintenance/employee grants can be revoked for the selected hotel. No global Auth deletion, membership deletion, payroll rewriting, or change to another tenant. Elevated/group/company/property grants, self-offboarding, pending cleaning/maintenance/room tasks, open cashier drawers and unresolved shifts block the operation. Existing departure history, limited-grant audit and push device revocation are transactional. Room assignment, maintenance assignment, cashier opening and employee compensation share the existing per-worker lock with departure. Ordinary staff reinstatement remains an independent authorized invitation flow; limited worker reinstatement still needs an explicit reviewed access workflow.
+
+## 144 — General services and maintenance provisioning
+The checked-in and deployed Edge Function previously allowed only four department/role combinations, despite the web UI and SQL supporting maintenance. Both boundaries now accept maintenance and an explicit general/employee pair. The general worker gets only the existing limited self grant and can accept delivery/other room tasks; no stay management, guest data or finance authority. A non-matching pair is denied before Auth creation. The established service-role boundary, actor verification and property authorization remain.
+
+## 145 — Accountable supply handoff
+From a selected occupied room, reception can select an open supply request and assign a delivery to an eligible employee. The server snapshots title, quantity and returnability, transitions the ticket to sent atomically and prevents duplicate assignments or manual issuance while dispatched. Cancel returns it to open; completion by the assigned worker updates the ticket to done and creates the existing guest consumption source for non-returnable items. Returnable items remain accountable custody and use the existing return operation. Actual stock debit/approval uses the existing PI-07 reconciliation; no guessed quantity, direct stock change, or automatic readiness approval. Historic tasks and tickets are not backfilled.
+
+## Verification
+The isolated E2E suite exercises authorization, active sessions, cross-tenant scope, cashier and task blockers, replay, retained compensation, general role provisioning, delivery/cancellation/reassignment, and consumable/returnable distinction. Edge tests run the actual checked-in handler using isolated provider stubs. No synthetic production data or external notifications are created by these tests.

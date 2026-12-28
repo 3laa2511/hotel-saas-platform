@@ -20,7 +20,22 @@ export function EmployeeRecords({
     [selected, select] = useState(""),
     [query, setQuery] = useState(""),
     [error, notice] = useState(""),
-    [busy, lock] = useState(false);
+    [busy, lock] = useState(false),
+    [filter, setFilter] = useState<"all" | "active" | "inactive">("all"),
+    [departure, setDeparture] = useState<{ id: string; reason: string; requestId: string }>();
+  const blockerLabels: Record<string, [string, string]> = {
+    self: ["لا يمكنك إيقاف حسابك بنفسك.", "You cannot disable your own account."],
+    elevated: [
+      "صلاحيات إدارية أو خاصة: راجع إدارة الصلاحيات.",
+      "Elevated access: review permissions separately.",
+    ],
+    inactive: ["الحساب غير نشط في هذا الفندق.", "Account is inactive at this hotel."],
+    drawer: ["أغلق وردية الصندوق أولًا.", "Close the cashier shift first."],
+    shift: ["أنهِ أو أعد جدولة الورديات المفتوحة أولًا.", "Resolve active shifts first."],
+    cleaning: ["أنه أو أعد إسناد مهام النظافة أولًا.", "Resolve housekeeping tasks first."],
+    maintenance: ["أنه أو أعد إسناد بلاغات الصيانة أولًا.", "Resolve maintenance tickets first."],
+    roomTasks: ["أنه أو ألغِ تكليفات الغرف المفتوحة أولًا.", "Resolve open room tasks first."],
+  };
   const read = useCallback(
     async (signal?: AbortSignal) => {
       const d = employeeRecords.parse(
@@ -86,6 +101,44 @@ export function EmployeeRecords({
       lock(false);
     }
   }
+  async function deactivate() {
+    if (!emp || !departure || departure.id !== emp.id || !departure.reason.trim() || busy) return;
+    lock(true);
+    notice("");
+    try {
+      const updated = employeeRecords.parse(
+        await roomWork(token, scope, {
+          action: "employeeRecords",
+          command: {
+            op: "deactivate",
+            workerId: emp.id,
+            requestId: departure.requestId,
+            reason: departure.reason.trim(),
+          },
+        }),
+      );
+      if (updated.items.find((x) => x.id === emp.id)?.active !== false)
+        throw Error("not confirmed");
+      setData(updated);
+      setDeparture(undefined);
+      notice(
+        t(
+          "تم إيقاف صلاحيات الموظف في هذا الفندق وحفظ سجلاته.",
+          "Employee access in this hotel disabled; records retained.",
+        ),
+      );
+    } catch {
+      notice(
+        t(
+          "لم يتم تأكيد الإيقاف. حدّث القائمة وتحقق من المهام والصلاحيات.",
+          "Deactivation not confirmed. Refresh and check open work and permissions.",
+        ),
+      );
+      await read().catch(() => undefined);
+    } finally {
+      lock(false);
+    }
+  }
   const digits = data
     ? (new Intl.NumberFormat("en", { style: "currency", currency: data.currency }).resolvedOptions()
         .maximumFractionDigits ?? 2)
@@ -115,6 +168,29 @@ export function EmployeeRecords({
       )}
       {data && (
         <>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {(
+              [
+                ["all", t("الكل", "All"), data.items.length],
+                ["active", t("نشط", "Active"), data.items.filter((x) => x.active).length],
+                ["inactive", t("موقوف", "Inactive"), data.items.filter((x) => !x.active).length],
+              ] as const
+            ).map(([key, label, total]) => (
+              <button
+                type="button"
+                key={key}
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className={
+                  "rounded-xl border p-3 " +
+                  (filter === key ? "border-primary bg-brand-soft" : "bg-muted/30")
+                }
+              >
+                <span className="block text-xl font-bold tabular-nums">{total}</span>
+                <span className="text-xs">{label}</span>
+              </button>
+            ))}
+          </div>
           <Input
             type="search"
             placeholder={t("بحث باسم الموظف", "Search employee name")}
@@ -131,12 +207,19 @@ export function EmployeeRecords({
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             {data.items
-              .filter((x) => x.name.toLowerCase().includes(query.toLowerCase()))
+              .filter(
+                (x) =>
+                  (filter === "all" || (filter === "active") === x.active) &&
+                  x.name.toLowerCase().includes(query.toLowerCase()),
+              )
               .map((x) => (
                 <button
                   type="button"
                   key={x.id}
-                  onClick={() => select(x.id)}
+                  onClick={() => {
+                    select(x.id);
+                    setDeparture(undefined);
+                  }}
                   className={
                     "rounded-xl border p-3 text-start " +
                     (selected === x.id ? "border-primary bg-brand-soft" : "hover:bg-muted/50")
@@ -153,45 +236,112 @@ export function EmployeeRecords({
               ))}
           </div>
           {emp && (
-            <form
-              key={emp.id + ":" + emp.version}
-              className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2"
-              onSubmit={save}
-            >
-              <label>
-                {t("الاسم الكامل", "Full name")}
-                <Input
-                  name="name"
-                  defaultValue={emp.name}
-                  maxLength={120}
-                  required
-                  disabled={!emp.active || busy}
-                />
-              </label>
-              <label>
-                {t("الراتب الشهري الأساسي", "Monthly base salary")} ({data.currency})
-                <Input
-                  name="salary"
-                  type="number"
-                  min="0"
-                  step={10 ** -digits}
-                  defaultValue={
-                    emp.monthlyMinor === null
-                      ? ""
-                      : (emp.monthlyMinor / 10 ** digits).toFixed(digits)
-                  }
-                  required
-                  disabled={!emp.active || busy}
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "تعديل الملف لا يغير المسيرات السابقة. إيقاف الحساب من سجل صلاحيات الموظفين.",
-                  "Profile edits do not change prior payroll runs. Disable accounts in the staff access register.",
-                )}
-              </p>
-              <Button disabled={!emp.active || busy}>{t("حفظ الملف", "Save profile")}</Button>
-            </form>
+            <>
+              <form
+                key={emp.id + ":" + emp.version}
+                className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2"
+                onSubmit={save}
+              >
+                <label>
+                  {t("الاسم الكامل", "Full name")}
+                  <Input
+                    name="name"
+                    defaultValue={emp.name}
+                    maxLength={120}
+                    required
+                    disabled={!emp.active || busy}
+                  />
+                </label>
+                <label>
+                  {t("الراتب الشهري الأساسي", "Monthly base salary")} ({data.currency})
+                  <Input
+                    name="salary"
+                    type="number"
+                    min="0"
+                    step={10 ** -digits}
+                    defaultValue={
+                      emp.monthlyMinor === null
+                        ? ""
+                        : (emp.monthlyMinor / 10 ** digits).toFixed(digits)
+                    }
+                    required
+                    disabled={!emp.active || busy}
+                  />
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "تعديل الملف لا يغير المسيرات السابقة.",
+                    "Profile edits do not change prior payroll runs.",
+                  )}
+                </p>
+                <Button disabled={!emp.active || busy}>{t("حفظ الملف", "Save profile")}</Button>
+              </form>
+              {emp.active && (
+                <div className="rounded-xl border p-3 space-y-2">
+                  {emp.departureBlocker ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t(...blockerLabels[emp.departureBlocker]!)}
+                    </p>
+                  ) : (
+                    emp.departureBlocker === null &&
+                    (departure?.id === emp.id ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">
+                          {t(
+                            "إيقاف الدخول لهذا الفندق فقط؟ ستظل الرواتب والسجلات السابقة محفوظة.",
+                            "Disable access to this hotel only? Payroll and history are retained.",
+                          )}
+                        </p>
+                        <label className="block text-sm">
+                          {t("سبب الإيقاف", "Reason")}
+                          <Input
+                            value={departure.reason}
+                            maxLength={500}
+                            onChange={(e) =>
+                              setDeparture({
+                                ...departure,
+                                reason: e.target.value,
+                                requestId: crypto.randomUUID(),
+                              })
+                            }
+                            disabled={busy}
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={busy || !departure.reason.trim()}
+                            onClick={() => void deactivate()}
+                          >
+                            {t("تأكيد الإيقاف", "Confirm deactivation")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => setDeparture(undefined)}
+                          >
+                            {t("إلغاء", "Cancel")}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          setDeparture({ id: emp.id, reason: "", requestId: crypto.randomUUID() })
+                        }
+                      >
+                        {t("إيقاف صلاحيات الموظف", "Disable hotel access")}
+                      </Button>
+                    ))
+                  )}
+                </div>
+              )}
+            </>
           )}
         </>
       )}

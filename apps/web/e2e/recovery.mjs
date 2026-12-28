@@ -697,6 +697,138 @@ try {
   console.log(
     "PASS room workflow, employee salary, concurrent dispatch, worker-only updates and isolated guest history",
   );
+  const serviceApi = (command, who = token) =>
+    api("customer/offers", { ...scopeIds, action: "guestService", command }, who);
+  const supplyMenu = async (title, returnable) =>
+    (
+      await ok(
+        serviceApi(
+          { op: "menu", staff: true, title, kind: "supply", price: 0, cap: 5, returnable },
+          m,
+        ),
+        "supply catalog",
+      )
+    ).id;
+  const supplyTicket = async (item, qty) =>
+    (
+      await ok(
+        serviceApi(
+          {
+            op: "request",
+            staff: false,
+            stay: reservationId,
+            kind: "supply",
+            item,
+            qty,
+            price: 0,
+            currency: quote.currency,
+            requestId: crypto.randomUUID(),
+          },
+          travelerToken,
+        ),
+        "guest supply request",
+      )
+    ).id;
+  const consumableItem = await supplyMenu("Isolated tissues", false);
+  const tissueTicket = await supplyTicket(consumableItem, 2);
+  assert.ok(
+    (await ok(roomWork({ op: "room", roomId }), "room supply choices")).supplyRequests.some(
+      (x) => x.id === tissueTicket && x.qty === 2,
+    ),
+  );
+  const deliveryCommand = {
+    op: "assign",
+    roomId,
+    reservationId,
+    workerId: cleaner.id,
+    kind: "delivery",
+    instruction: "Deliver tissues",
+    ticketId: tissueTicket,
+    requestId: crypto.randomUUID(),
+  };
+  const deliveryPair = await Promise.all(
+    [1, 2].map(() => ok(roomWork(deliveryCommand), "linked supply dispatch")),
+  );
+  assert.deepEqual(deliveryPair[0], deliveryPair[1]);
+  assert.equal(
+    (await serviceApi({ op: "issue", staff: true, stay: reservationId, ticket: tissueTicket }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await roomWork({ ...deliveryCommand, requestId: crypto.randomUUID() })).status,
+    409,
+  );
+  await ok(roomWork({ op: "cancel", id: deliveryPair[0].id, version: 1 }), "cancel linked supply");
+  assert.equal(
+    (await sql`select state from hotel_private.guest_tickets where id=${tissueTicket}`)[0].state,
+    "open",
+  );
+  const deliveredJob = await ok(
+    roomWork({ ...deliveryCommand, requestId: crypto.randomUUID() }),
+    "reassign supply",
+  );
+  await ok(
+    roomWork({ op: "start", id: deliveredJob.id, version: 1 }, cleanerToken),
+    "start supply delivery",
+  );
+  await ok(
+    roomWork({ op: "complete", id: deliveredJob.id, version: 2 }, cleanerToken),
+    "confirm supply delivery",
+  );
+  assert.equal(
+    (await roomWork({ op: "complete", id: deliveredJob.id, version: 2 }, cleanerToken)).status,
+    409,
+  );
+  assert.equal(
+    (await sql`select state from hotel_private.guest_tickets where id=${tissueTicket}`)[0].state,
+    "done",
+  );
+  const source =
+    await sql`select qty from hotel_private.guest_consumption_events where ticket=${tissueTicket}`;
+  assert.deepEqual(
+    source.map((x) => x.qty),
+    [2],
+  );
+  assert.equal(
+    (
+      await sql`select count(*)::int as n from hotel_private.pi07_requests where guest_ticket=${tissueTicket}`
+    )[0].n,
+    0,
+  );
+  const blanketItem = await supplyMenu("Isolated accountable blanket", true);
+  const blanketTicket = await supplyTicket(blanketItem, 1);
+  const blanketJob = await ok(
+    roomWork({
+      ...deliveryCommand,
+      ticketId: blanketTicket,
+      instruction: "Deliver accountable blanket",
+      requestId: crypto.randomUUID(),
+    }),
+    "returnable delivery",
+  );
+  await ok(
+    roomWork({ op: "start", id: blanketJob.id, version: 1 }, cleanerToken),
+    "start returnable",
+  );
+  await ok(
+    roomWork({ op: "complete", id: blanketJob.id, version: 2 }, cleanerToken),
+    "finish returnable",
+  );
+  assert.equal(
+    (
+      await sql`select count(*)::int as n from hotel_private.guest_consumption_events where ticket=${blanketTicket}`
+    )[0].n,
+    0,
+  );
+  await ok(
+    serviceApi({ op: "return", staff: true, stay: reservationId, ticket: blanketTicket, qty: 1 }),
+    "return accountable blanket",
+  );
+  console.log(
+    "PASS linked room supplies, duplicate rejection, cancellation/reassignment, consumable ledger source and returnable custody",
+  );
+
   const receipt = {
     action: "record",
     requestId: crypto.randomUUID(),
@@ -1182,6 +1314,135 @@ try {
   });
   console.log(
     "PASS returning guest consent, email and portal checks, historical exclusion, concurrent retry and withdrawal",
+  );
+  // Offboard a scoped ordinary + limited employee, keeping another tenant's access intact.
+  const departureUsername = "worker" + secret().slice(0, 12);
+  const departureEmail = departureUsername + "@staff.hotel-saas.invalid";
+  const [departing] =
+    await sql`insert into auth.users(email,encrypted_password,email_confirmed_at) values(${departureEmail},${await hash(password, 10)},now()) returning id,email`;
+  const [provisioned] =
+    await sql`select hotel_private.provision_staff_account(${actorForProvision.user_id}::uuid,${departing.id}::uuid,${departureUsername},${scopeIds.companyId}::uuid,${scopeIds.propertyId}::uuid,'general','employee','Isolated service worker') as result`;
+  assert.equal(provisioned.result.role, "employee");
+  const generalKinds = (
+    await ok(roomWork({ op: "room", roomId }), "general worker task types")
+  ).workers.find((x) => x.id === departing.id).kinds;
+  assert.deepEqual(generalKinds, ["delivery", "other"]);
+  await sql`insert into public.hotel_memberships(company_id,user_id) values(${other.companyId},${departing.id})`;
+  await sql`insert into public.hotel_limited_grants(company_id,property_id,user_id,role,subject_id) values(${other.companyId},${hotel.propertyId},${departing.id},'employee',${departing.id})`;
+  await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role)
+    select company_id,property_id,id,${departing.id},'frontDesk' from public.hotel_departments where property_id=${scopeIds.propertyId} and code='frontOffice'`;
+  const departingLogin = {
+    email: departing.email,
+    password,
+    portal: "staff",
+    branch: "isolated-01",
+  };
+  const departingToken = (await ok(api("auth/login", departingLogin), "worker before departure"))
+    .accessToken;
+  const elsewhere = (
+    await ok(
+      api("auth/login", { ...departingLogin, branch: "other" }),
+      "other hotel before departure",
+    )
+  ).accessToken;
+  await ok(
+    employeeRecords({
+      op: "save",
+      workerId: departing.id,
+      name: "Isolated departing employee",
+      monthlyMinor: 310000,
+      version: 0,
+    }),
+    "employee salary before departure",
+  );
+  const command = {
+    op: "deactivate",
+    workerId: departing.id,
+    reason: "Isolated departure",
+    requestId: crypto.randomUUID(),
+  };
+  assert.equal((await employeeRecords(command, departingToken)).status, 403);
+  const drawer = (c) =>
+    api(
+      "customer/offers",
+      { ...scopeIds, action: "operationalFinance", command: c },
+      departingToken,
+    );
+  const drawerId = crypto.randomUUID();
+  await ok(drawer({ op: "openShift", requestId: drawerId, amountMinor: 0 }), "departure drawer");
+  assert.equal(
+    (await ok(employeeRecords({ op: "read" }), "blocked drawer")).items.find(
+      (x) => x.id === departing.id,
+    ).departureBlocker,
+    "drawer",
+  );
+  assert.equal((await employeeRecords(command)).status, 409);
+  await ok(
+    drawer({
+      op: "closeShift",
+      requestId: crypto.randomUUID(),
+      shiftId: drawerId,
+      amountMinor: 0,
+      reason: "Closed",
+    }),
+    "close departure drawer",
+  );
+  const handoff = await ok(
+    roomWork({
+      op: "assign",
+      roomId,
+      reservationId: null,
+      workerId: departing.id,
+      kind: "other",
+      instruction: "Isolated handoff",
+      requestId: crypto.randomUUID(),
+    }),
+    "pending room task",
+  );
+  assert.equal(
+    (await ok(employeeRecords({ op: "read" }), "blocked task")).items.find(
+      (x) => x.id === departing.id,
+    ).departureBlocker,
+    "roomTasks",
+  );
+  assert.equal((await employeeRecords(command)).status, 409);
+  await ok(roomWork({ op: "cancel", id: handoff.id, version: 1 }), "cancel pending task");
+  const departureResults = await Promise.all(
+    [1, 2].map(() => ok(employeeRecords(command), "same scoped departure")),
+  );
+  for (const result of departureResults) {
+    const item = result.items.find((x) => x.id === departing.id);
+    assert.equal(item.active, false);
+    assert.equal(item.monthlyMinor, 310000);
+  }
+  assert.equal(
+    (
+      await sql`select count(*)::int as n from hotel_private.staff_departure_limited_grants where request_id=${command.requestId}`
+    )[0].n,
+    1,
+  );
+  assert.ok([401, 403].includes((await roomWork({ op: "mine" }, departingToken)).status));
+  assert.equal((await api("auth/login", departingLogin)).status, 403);
+  await ok(
+    api(
+      "customer/offers",
+      {
+        companyId: other.companyId,
+        propertyId: hotel.propertyId,
+        action: "roomWork",
+        command: { op: "mine" },
+      },
+      elsewhere,
+    ),
+    "unaffected other tenant",
+  );
+  assert.ok(
+    !(await ok(roomWork({ op: "room", roomId }), "workers after departure")).workers.some(
+      (x) => x.id === departing.id,
+    ),
+  );
+  console.log(
+    "PASS scoped employee offboarding, drawer/task blockers, concurrent replay, salary retention and other-hotel access",
   );
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);

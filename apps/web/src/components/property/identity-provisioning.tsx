@@ -25,6 +25,7 @@ const departments = [
     ar: "فني صيانة / كهربائي",
     en: "Maintenance technician",
   },
+  { code: "general", role: "employee", ar: "عامل خدمات عامة", en: "General service worker" },
 ] as const;
 
 export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }: Props) {

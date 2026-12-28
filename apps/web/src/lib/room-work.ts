@@ -9,6 +9,7 @@ export const roomWorkCommand = z.discriminatedUnion("op", [
     op: z.literal("assign"),
     roomId: id,
     reservationId: id.nullable(),
+    ticketId: id.optional(),
     workerId: id,
     kind: jobKind,
     instruction: z.string().trim().min(1).max(500),
@@ -29,6 +30,10 @@ const job = z.object({
   startedAt: z.string().nullable(),
   completedAt: z.string().nullable(),
   cancelledAt: z.string().nullable(),
+  supply: z
+    .object({ title: z.string(), qty: z.number().int().positive(), returnable: z.boolean() })
+    .nullable()
+    .optional(),
 });
 export const roomTasks = z.object({ tasks: z.array(job) });
 export const roomContext = roomTasks.extend({
@@ -44,6 +49,17 @@ export const roomContext = roomTasks.extend({
       grouped: z.boolean(),
     }),
   ),
+  supplyRequests: z
+    .array(
+      z.object({
+        id,
+        reservationId: id,
+        title: z.string(),
+        qty: z.number().int().positive(),
+        returnable: z.boolean(),
+      }),
+    )
+    .optional(),
   workers: z.array(z.object({ id, name: z.string(), kinds: z.array(jobKind) })),
 });
 export const roomWorkReceipt = z.object({ id });
@@ -70,6 +86,12 @@ export async function roomWork(
 export const employeeRecordCommand = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("read") }),
   z.strictObject({
+    op: z.literal("deactivate"),
+    workerId: id,
+    requestId: id,
+    reason: z.string().trim().min(1).max(500),
+  }),
+  z.strictObject({
     op: z.literal("save"),
     workerId: id,
     name: z.string().trim().min(1).max(120),
@@ -86,6 +108,19 @@ export const employeeRecords = z.object({
       monthlyMinor: z.number().int().nonnegative().nullable(),
       version: z.number().int().nonnegative(),
       active: z.boolean(),
+      departureBlocker: z
+        .enum([
+          "self",
+          "elevated",
+          "inactive",
+          "drawer",
+          "shift",
+          "cleaning",
+          "maintenance",
+          "roomTasks",
+        ])
+        .nullable()
+        .optional(),
     }),
   ),
 });
