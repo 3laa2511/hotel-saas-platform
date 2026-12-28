@@ -437,7 +437,13 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       const d=data.command;
       const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_room_work",fetcher,{...scope,d},true);
       if(d.op==="room"){const result=roomContext.parse(raw);if(result.roomId!==d.roomId)throw new BoundaryError(503,"identity_unavailable");return jsonResponse(result);}
-      return jsonResponse(d.op==="mine"?roomTasks.parse(raw):roomWorkReceipt.parse(raw));
+      if(d.op==="mine")return jsonResponse(roomTasks.parse(raw));
+      const receipt=roomWorkReceipt.parse(raw);
+      // Persist the assignment first. Push is best effort and cannot cause duplicate work.
+      if(d.op==="assign"&&config.url!=="postgresql:"){
+        await fetcher(validConfig(config)+"/functions/v1/deliver-room-push",{method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({...scope,jid:receipt.id}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6500)}).catch(()=>undefined);
+      }
+      return jsonResponse(receipt);
     }
     if(data.action==="myProfile")return jsonResponse(myProfile.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_my_guest_profile",fetcher,{...scope,d:data.command},true)));
     if(data.action==="returningGuests")return jsonResponse(returningMatches.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_returning_guests",fetcher,{...scope,d:{phone:data.phone}},true)));
@@ -631,7 +637,11 @@ export async function handlePushRequest(request:Request,config:Config=configFrom
   if(session===false)throw new BoundaryError(401,"authentication_required");
   if(session!==true)throw new BoundaryError(503,"identity_unavailable");
   const d=parsed.data;
-  if(d.action!=="disable"&&d.action!=="hrDisable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
+  if(d.action==="hrConfig"||d.action==="hrRegister"){
+   const key=await providerRequest(config,token,"/rest/v1/rpc/hotel_room_push_config",fetcher,{c:d.companyId,p:d.propertyId},true);
+   if(typeof key!=="string"||!/^B[A-Za-z0-9_-]{86}$/.test(key))throw new BoundaryError(503,"push_unavailable");
+   publicKey=key;
+  }else if(d.action!=="disable"&&d.action!=="hrDisable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
   if(d.action==="config"||d.action==="hrConfig")return jsonResponse({publicKey});
   const scope={c:d.companyId,p:d.propertyId,ep:d.endpoint};
   const raw=await providerRequest(config,token,"/rest/v1/rpc/"+(d.action==="hrRegister"?"hotel_register_workforce_push_device":d.action==="hrDisable"?"hotel_disable_workforce_push_device":d.action==="register"?"hotel_register_push_device":"hotel_disable_push_device"),fetcher,d.action==="register"?{...scope,booking:d.booking,offers:d.offers}:scope,true);

@@ -573,7 +573,8 @@ export function RoomTaskInbox({
   const [tasks, setTasks] = useState<Job[]>(),
     [error, notify] = useState(""),
     [busy, lock] = useState(false),
-    [expanded, open] = useState(true);
+    [expanded, open] = useState(true),
+    [showHistory, setShowHistory] = useState(false);
   const pending = useRef(false);
   const tr = (a: string, b: string, h: string, ben: string) =>
     language === "hi" ? h : language === "bn" ? ben : ar ? a : b;
@@ -643,7 +644,11 @@ export function RoomTaskInbox({
       lock(false);
     }
   }
-  const count = tasks?.filter((x) => x.status === "assigned").length;
+  const count = tasks?.filter((x) => x.status === "assigned" || x.status === "inProgress").length;
+  const visible =
+    guest || showHistory
+      ? tasks
+      : tasks?.filter((x) => x.status === "assigned" || x.status === "inProgress");
   return (
     <section className="rounded-2xl border bg-card p-3 space-y-3">
       <button
@@ -670,15 +675,41 @@ export function RoomTaskInbox({
         )}
       </button>
       {error && <p role="alert">{error}</p>}
+      {expanded && !guest && tasks && (
+        <div className="flex rounded-xl bg-muted/60 p-1 gap-1">
+          <button
+            type="button"
+            aria-pressed={!showHistory}
+            className={
+              "flex-1 rounded-lg p-2 text-sm " +
+              (!showHistory ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")
+            }
+            onClick={() => setShowHistory(false)}
+          >
+            {tr("المهام الحالية", "Current tasks", "वर्तमान कार्य", "বর্তমান কাজ")} ({count})
+          </button>
+          <button
+            type="button"
+            aria-pressed={showHistory}
+            className={
+              "flex-1 rounded-lg p-2 text-sm " +
+              (showHistory ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")
+            }
+            onClick={() => setShowHistory(true)}
+          >
+            {tr("السجل الكامل", "All history", "सभी कार्य", "সম্পূর্ণ ইতিহাস")}
+          </button>
+        </div>
+      )}
       {expanded &&
-        (!tasks ? (
+        (!visible ? (
           <p>{tr("جارٍ تحديث القائمة…", "Refreshing…", "अपडेट हो रहा है…", "আপডেট হচ্ছে…")}</p>
-        ) : !tasks.length ? (
+        ) : !visible.length ? (
           <p className="text-sm text-muted-foreground">
             {tr("لا توجد مهام مرسلة", "No assigned tasks", "कोई कार्य नहीं", "কোনো কাজ নেই")}
           </p>
         ) : (
-          tasks.map((job) => (
+          visible.map((job) => (
             <JobCard key={job.id} job={job} ar={ar} language={language ?? (ar ? "ar" : "en")}>
               {!guest && ["assigned", "inProgress"].includes(job.status) && (
                 <Button type="button" disabled={busy} onClick={() => void change(job)}>

@@ -1387,6 +1387,24 @@ try {
     }),
     "close departure drawer",
   );
+  // Isolated Vault stub and fake provider endpoint; never present in production.
+  await sql`create schema vault`;
+  await sql`create table vault.decrypted_secrets(id uuid primary key,decrypted_secret text not null)`;
+  const isolatedVault = crypto.randomUUID(),
+    publicKey = "B" + "A".repeat(86);
+  await sql`insert into vault.decrypted_secrets values(${isolatedVault},'{}')`;
+  await sql`insert into hotel_private.room_push_settings(public_key,vault_secret_id,contact,enabled) values(${publicKey},${isolatedVault},'https://example.invalid',true)`;
+  const pushApi = (action, extra = {}, who = departingToken) =>
+    api("customer/push", { ...scopeIds, action, ...extra }, who);
+  assert.equal((await ok(pushApi("hrConfig"), "worker push config")).publicKey, publicKey);
+  const endpoint = "https://fcm.googleapis.com/fcm/send/isolated-test-only";
+  await ok(pushApi("hrRegister", { endpoint }), "worker device registration");
+  assert.equal(
+    (
+      await sql`select has_function_privilege('authenticated','public.hotel_claim_room_push(uuid,uuid,uuid,uuid)','execute') as allowed`
+    )[0].allowed,
+    false,
+  );
   const handoff = await ok(
     roomWork({
       op: "assign",
@@ -1406,6 +1424,25 @@ try {
     "roomTasks",
   );
   assert.equal((await employeeRecords(command)).status, 409);
+  const [sender] =
+    await sql`select assigned_by from hotel_private.room_service_jobs where id=${handoff.id}`;
+  const claim = (actor) =>
+    sql`select public.hotel_claim_room_push(${scopeIds.companyId},${scopeIds.propertyId},${handoff.id},${actor}) as payload`;
+  assert.equal((await claim(departing.id))[0].payload.attempts.length, 0);
+  const claims = await Promise.all([claim(sender.assigned_by), claim(sender.assigned_by)]);
+  const pushAttempts = claims.flatMap((x) => x[0].payload.attempts);
+  assert.equal(pushAttempts.length, 1);
+  assert.equal(pushAttempts[0].endpoint, endpoint);
+  assert.equal(
+    (
+      await sql`select public.hotel_finish_room_push(${scopeIds.companyId},${scopeIds.propertyId},${handoff.id},${sender.assigned_by},${pushAttempts[0].id},'accepted') as ok`
+    )[0].ok,
+    true,
+  );
+  assert.equal((await claim(sender.assigned_by))[0].payload.attempts.length, 0);
+  console.log(
+    "PASS scoped push registration, service-only claim, wrong sender denial, concurrent deduplication and recorded outcome",
+  );
   await ok(roomWork({ op: "cancel", id: handoff.id, version: 1 }), "cancel pending task");
   const departureResults = await Promise.all(
     [1, 2].map(() => ok(employeeRecords(command), "same scoped departure")),
@@ -1443,6 +1480,55 @@ try {
   );
   console.log(
     "PASS scoped employee offboarding, drawer/task blockers, concurrent replay, salary retention and other-hotel access",
+  );
+  const restore = {
+    op: "reactivate",
+    workerId: departing.id,
+    requestId: crypto.randomUUID(),
+    role: "employee",
+    reason: "Isolated return",
+  };
+  assert.ok(
+    departureResults[0].items
+      .find((x) => x.id === departing.id)
+      .reactivationRoles.includes("employee"),
+  );
+  assert.equal((await employeeRecords({ ...restore, role: "maintenance" })).ok, false);
+  assert.equal(
+    (
+      await api(
+        "customer/offers",
+        { ...scopeIds, action: "employeeRecords", command: restore },
+        departingToken,
+      )
+    ).ok,
+    false,
+  );
+  const restored = await Promise.all(
+    [1, 2].map(() => ok(employeeRecords(restore), "restore worker")),
+  );
+  for (const result of restored) {
+    const item = result.items.find((x) => x.id === departing.id);
+    assert.equal(item.active, true);
+    assert.equal(item.monthlyMinor, 310000);
+  }
+  assert.equal(
+    (
+      await sql`select count(*)::int n from hotel_private.staff_reactivations where request_id=${restore.requestId}`
+    )[0].n,
+    1,
+  );
+  const returnedToken = (await ok(api("auth/login", departingLogin), "reactivated login"))
+    .accessToken;
+  await ok(roomWork({ op: "mine" }, returnedToken), "reactivated tasks");
+  assert.equal(
+    (
+      await sql`select count(*)::int n from hotel_private.push_devices where user_id=${departing.id} and company_id=${scopeIds.companyId} and property_id=${scopeIds.propertyId} and active`
+    )[0].n,
+    0,
+  );
+  console.log(
+    "PASS reactivation uses same account, salary, exact prior role, no old subscriptions, concurrent retry",
   );
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { employeeRecords, roomWork } from "@/lib/room-work";
+import { employeeRecords, reactivationRole, roomWork } from "@/lib/room-work";
 import { formatMinorUnits, parseMoneyToMinorUnits } from "@/services/money";
 import type { z } from "zod";
 type Scope = { companyId: string; propertyId: string };
@@ -22,7 +22,13 @@ export function EmployeeRecords({
     [error, notice] = useState(""),
     [busy, lock] = useState(false),
     [filter, setFilter] = useState<"all" | "active" | "inactive">("all"),
-    [departure, setDeparture] = useState<{ id: string; reason: string; requestId: string }>();
+    [departure, setDeparture] = useState<{ id: string; reason: string; requestId: string }>(),
+    [restore, setRestore] = useState<{
+      id: string;
+      role: z.infer<typeof reactivationRole>;
+      reason: string;
+      requestId: string;
+    }>();
   const blockerLabels: Record<string, [string, string]> = {
     self: ["لا يمكنك إيقاف حسابك بنفسك.", "You cannot disable your own account."],
     elevated: [
@@ -139,6 +145,52 @@ export function EmployeeRecords({
       lock(false);
     }
   }
+  async function reactivate() {
+    if (!emp || !restore || restore.id !== emp.id || !restore.reason.trim() || busy) return;
+    lock(true);
+    notice("");
+    try {
+      const updated = employeeRecords.parse(
+        await roomWork(token, scope, {
+          action: "employeeRecords",
+          command: {
+            op: "reactivate",
+            workerId: emp.id,
+            role: restore.role,
+            reason: restore.reason.trim(),
+            requestId: restore.requestId,
+          },
+        }),
+      );
+      if (updated.items.find((x) => x.id === emp.id)?.active !== true) throw Error("not confirmed");
+      setData(updated);
+      setRestore(undefined);
+      notice(
+        t(
+          "تم تفعيل الحساب في هذا الفندق. يمكن للموظف الدخول بحسابه الحالي.",
+          "Hotel access restored. The employee can sign in with the existing account.",
+        ),
+      );
+    } catch {
+      notice(
+        t(
+          "لم يتم تأكيد التفعيل. حدّث القائمة وراجع الصلاحيات.",
+          "Reactivation not confirmed. Refresh and review access.",
+        ),
+      );
+      await read().catch(() => undefined);
+    } finally {
+      lock(false);
+    }
+  }
+  const roleLabel: Record<z.infer<typeof reactivationRole>, [string, string]> = {
+    employee: ["عامل خدمات", "Service worker"],
+    maintenance: ["فني صيانة", "Technician"],
+    frontDesk: ["استقبال", "Reception"],
+    housekeeping: ["نظافة", "Housekeeping"],
+    foodBeverageStaff: ["أطعمة ومشروبات", "Food & beverage"],
+    guestRelations: ["علاقات النزلاء", "Guest relations"],
+  };
   const digits = data
     ? (new Intl.NumberFormat("en", { style: "currency", currency: data.currency }).resolvedOptions()
         .maximumFractionDigits ?? 2)
@@ -219,6 +271,7 @@ export function EmployeeRecords({
                   onClick={() => {
                     select(x.id);
                     setDeparture(undefined);
+                    setRestore(undefined);
                   }}
                   className={
                     "rounded-xl border p-3 text-start " +
@@ -276,6 +329,91 @@ export function EmployeeRecords({
                 </p>
                 <Button disabled={!emp.active || busy}>{t("حفظ الملف", "Save profile")}</Button>
               </form>
+              {!emp.active && !!emp.reactivationRoles?.length && (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 space-y-3">
+                  <h4 className="font-semibold">
+                    {t("استعادة دخول الموظف", "Restore employee access")}
+                  </h4>
+                  {restore?.id === emp.id ? (
+                    <>
+                      <label className="block text-sm">
+                        {t("الصلاحية المسموح باستعادتها", "Role to restore")}
+                        <select
+                          className="w-full rounded-md border bg-background p-2"
+                          value={restore.role}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setRestore({
+                              ...restore,
+                              role: reactivationRole.parse(e.target.value),
+                              requestId: crypto.randomUUID(),
+                            })
+                          }
+                        >
+                          {emp.reactivationRoles.map((role) => (
+                            <option key={role} value={role}>
+                              {t(...roleLabel[role])}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block text-sm">
+                        {t("سبب إعادة التفعيل", "Reason for reactivation")}
+                        <Input
+                          value={restore.reason}
+                          maxLength={500}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setRestore({
+                              ...restore,
+                              reason: e.target.value,
+                              requestId: crypto.randomUUID(),
+                            })
+                          }
+                        />
+                      </label>
+                      <div className="flex gap-2 flex-wrap">
+                        <Button
+                          type="button"
+                          disabled={busy || !restore.reason.trim()}
+                          onClick={() => void reactivate()}
+                        >
+                          {t("تأكيد التفعيل", "Confirm reactivation")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setRestore(undefined)}
+                        >
+                          {t("إلغاء", "Cancel")}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setRestore({
+                          id: emp.id,
+                          role: emp.reactivationRoles![0]!,
+                          reason: "",
+                          requestId: crypto.randomUUID(),
+                        })
+                      }
+                    >
+                      {t("إعادة التفعيل", "Reactivate")}
+                    </Button>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      "تستعيد صلاحية واحدة بهذا الفندق فقط؛ الراتب والسجلات لا تتغير. على الموظف تفعيل إشعارات جهازه مرة أخرى.",
+                      "Restore one role in this hotel only; salary and history remain unchanged. The worker must enable device alerts again.",
+                    )}
+                  </p>
+                </div>
+              )}
               {emp.active && (
                 <div className="rounded-xl border p-3 space-y-2">
                   {emp.departureBlocker ? (

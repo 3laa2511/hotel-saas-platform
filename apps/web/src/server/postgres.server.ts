@@ -155,6 +155,7 @@ const shared = new Set(["hotel_current_session_exists", "hotel_branch_session"])
 const staffCalls = new Set([
   "hotel_room_work",
   "hotel_employee_records",
+  "hotel_room_push_config",
   "hotel_returning_guests",
   "hotel_booking_cashier","hotel_room_desk","hotel_operational_finance",
   "hotel_front_office_worklist","hotel_record_stay_action","hotel_guest_folio","hotel_guest_services",

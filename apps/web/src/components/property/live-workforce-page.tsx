@@ -598,9 +598,6 @@ export function LiveWorkforcePage({
                   ]}
                 />
               )}{" "}
-              {!session.manager && (
-                <WorkforcePushSettings scope={session.scope} token={token} ar={language === "ar"} />
-              )}
               {["attendance", "scheduling", "leave"].includes(activeSection) && (
                 <WorkforceConsole
                   key={
@@ -618,13 +615,18 @@ export function LiveWorkforcePage({
         </>
       )}
       {token && choice && session && (
-        <RoomTaskInbox
-          key={session.scope.propertyId + ":" + session.manager}
-          scope={session.scope}
-          token={token}
-          ar={language === "ar"}
-          language={language}
-        />
+        <div className="space-y-3">
+          {!session.manager && (
+            <WorkforcePushSettings scope={session.scope} token={token} ar={language === "ar"} />
+          )}
+          <RoomTaskInbox
+            key={session.scope.propertyId + ":" + session.manager}
+            scope={session.scope}
+            token={token}
+            ar={language === "ar"}
+            language={language}
+          />
+        </div>
       )}
       {token && choice && session && activeSection === "operations" && (
         <LiveOperations

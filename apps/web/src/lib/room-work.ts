@@ -83,8 +83,23 @@ export async function roomWork(
   return r.json() as Promise<unknown>;
 }
 
+export const reactivationRole = z.enum([
+  "employee",
+  "maintenance",
+  "frontDesk",
+  "housekeeping",
+  "foodBeverageStaff",
+  "guestRelations",
+]);
 export const employeeRecordCommand = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("read") }),
+  z.strictObject({
+    op: z.literal("reactivate"),
+    workerId: id,
+    requestId: id,
+    role: reactivationRole,
+    reason: z.string().trim().min(1).max(500),
+  }),
   z.strictObject({
     op: z.literal("deactivate"),
     workerId: id,
@@ -108,6 +123,7 @@ export const employeeRecords = z.object({
       monthlyMinor: z.number().int().nonnegative().nullable(),
       version: z.number().int().nonnegative(),
       active: z.boolean(),
+      reactivationRoles: z.array(reactivationRole).optional(),
       departureBlocker: z
         .enum([
           "self",
