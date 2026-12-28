@@ -846,7 +846,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               {data.requests.map((q) => (
                 <article className={row} key={q.id}>
                   <strong>
-                    {q.guest} · {q.category} · {q.plan}
+                    {q.guest} · {q.category} · {q.plan} · {q.tender==="transfer"?t("تحويل بنكي","Bank transfer"):t("الدفع في الاستقبال","Pay at reception")}
                   </strong>
                   <span dir="ltr">
                     {q.arrival} → {q.departure}

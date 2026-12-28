@@ -1,3 +1,4 @@
+import { Market } from "./market";
 import { RoomTaskInbox } from "../property/room-workspace";
 import { GuestPersonal } from "./guest-personal";
 import { pasteInvitation } from "./claim-paste";
@@ -63,11 +64,13 @@ export function CustomerOfferInbox({ ar }: { ar: boolean }) {
 function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
   // Access token stays in this component only. No persistent storage or URL token.
   const [token, setToken] = useState<string | null>(null);
-  const [section, setSection] = useState("stay");
+  const [section, setSection] = useState("market");
+  const [inviteMode, invite] = useState(false);
   useEffect(() => {
     const sync = () => {
       const id = window.location.hash.slice(7);
-      if (["profile", "stay", "reservations", "new-booking", "offers"].includes(id)) setSection(id);
+      if (["market", "profile", "stay", "reservations", "new-booking", "offers"].includes(id))
+        setSection(id);
     };
     sync();
     window.addEventListener("hashchange", sync);
@@ -209,10 +212,14 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...scope,
-          action: "guestSignup",
-          reservationId: fields.get("reservationId"),
-          secret: fields.get("secret"),
+          ...(inviteMode
+            ? {
+                ...scope,
+                action: "guestSignup",
+                reservationId: fields.get("reservationId"),
+                secret: fields.get("secret"),
+              }
+            : { action: "marketSignup" }),
           email: fields.get("email"),
           password: fields.get("password"),
         }),
@@ -221,9 +228,13 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
       if (!result.ok) throw Error();
       form.reset();
       setSignupStatus(
-        ar
-          ? "راجع بريدك لتأكيد الحساب، ثم سجّل الدخول واربط الحجز بنفس الرمز من حجوزاتي."
-          : "Confirm your email, sign in, then link your booking using the same code in My bookings.",
+        !inviteMode
+          ? ar
+            ? "راجع بريدك لتأكيد الحساب ثم سجّل الدخول."
+            : "Check your email to confirm, then sign in."
+          : ar
+            ? "راجع بريدك لتأكيد الحساب، ثم سجّل الدخول واربط الحجز بنفس الرمز من حجوزاتي."
+            : "Confirm your email, sign in, then link your booking using the same code in My bookings.",
       );
     } catch {
       setSignupStatus(
@@ -387,40 +398,50 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
             className="rounded-xl border p-4"
           >
             <summary className="cursor-pointer font-medium">
-              {ar
-                ? "أول مرة؟ إنشاء حساب نزيل برمز الحجز"
-                : "First time? Create a guest account with your booking code"}
+              {ar ? "أول مرة؟ إنشاء حساب نزيل" : "First time? Create a guest account"}
             </summary>
             <form onSubmit={signup} className="mt-3 grid gap-3">
-              <p className="text-sm">
-                {ar
-                  ? "اطلب بيانات الربط من الاستقبال. الصق الرقم والرمز معًا في خانة رقم الحجز أو أدخلهما يدويًا. استخدم البريد المسجل لديك في الفندق."
-                  : "Paste both credentials from reception into Reservation ID or enter them separately. Use the email registered with the hotel."}
-              </p>
               <label>
-                {ar ? "رقم الحجز" : "Reservation ID"}
                 <input
-                  className="w-full rounded-md border bg-background p-2"
-                  name="reservationId"
-                  onPaste={pasteInvitation}
-                  required
-                  minLength={36}
-                  maxLength={36}
-                />
+                  type="checkbox"
+                  checked={inviteMode}
+                  onChange={(e) => invite(e.target.checked)}
+                />{" "}
+                {ar ? "معي رمز حجز من الاستقبال" : "I have a booking code"}
               </label>
-              <label>
-                {ar ? "رمز الربط" : "Claim code"}
-                <input
-                  className="w-full rounded-md border bg-background p-2"
-                  name="secret"
-                  onPaste={pasteInvitation}
-                  type="password"
-                  autoComplete="off"
-                  required
-                  minLength={64}
-                  maxLength={64}
-                />
-              </label>
+              {inviteMode && (
+                <>
+                  <p className="text-sm">
+                    {ar
+                      ? "اطلب بيانات الربط من الاستقبال. الصق الرقم والرمز معًا في خانة رقم الحجز أو أدخلهما يدويًا. استخدم البريد المسجل لديك في الفندق."
+                      : "Paste both credentials from reception into Reservation ID or enter them separately. Use the email registered with the hotel."}
+                  </p>
+                  <label>
+                    {ar ? "رقم الحجز" : "Reservation ID"}
+                    <input
+                      className="w-full rounded-md border bg-background p-2"
+                      name="reservationId"
+                      onPaste={pasteInvitation}
+                      required
+                      minLength={36}
+                      maxLength={36}
+                    />
+                  </label>
+                  <label>
+                    {ar ? "رمز الربط" : "Claim code"}
+                    <input
+                      className="w-full rounded-md border bg-background p-2"
+                      name="secret"
+                      onPaste={pasteInvitation}
+                      type="password"
+                      autoComplete="off"
+                      required
+                      minLength={64}
+                      maxLength={64}
+                    />
+                  </label>
+                </>
+              )}
               <label>
                 {ar ? "البريد الإلكتروني" : "Email"}
                 <input
@@ -487,6 +508,7 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
           >
             {(
               [
+                ["market", ar ? "الفنادق والعروض" : "Hotels & deals", BedDouble],
                 ["profile", ar ? "ملفي الشخصي" : "My profile", UserRound],
                 ["stay", ar ? "إقامتي" : "My stay", BedDouble],
                 ["reservations", ar ? "حجوزاتي" : "My bookings", CalendarDays],
@@ -511,6 +533,9 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
               </a>
             ))}
           </nav>
+          <div hidden={section !== "market"}>
+            <Market ar={ar} token={token} scope={scope} />
+          </div>
           <div hidden={section !== "profile"}>
             <GuestPersonal
               key={profileKey}

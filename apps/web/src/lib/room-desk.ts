@@ -155,7 +155,7 @@ export const deskCatalog = z.object({
   types: z.array(z.object({ id, name: str, code: str, capacity })),
   requests: z
     .array(
-      z.object({ id, ...stay, guest: str, category: str, plan: str, total: money, currency: str }),
+      z.object({ id, ...stay, tender:z.enum(["desk","transfer"]).optional(),guest: str, category: str, plan: str, total: money, currency: str }),
     )
     .default([]),
   rooms: z.array(

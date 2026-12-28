@@ -6,7 +6,16 @@ const str = z.string(),
   amount = z.number().int();
 const feed = z.object({
   currency: str,
-  offers: z.array(z.object({ id: str, name: str, total: amount })),
+  transfer: z.boolean().optional(),
+  offers: z.array(
+    z.object({
+      id: str,
+      name: str,
+      total: amount,
+      promotion: str.nullable().optional(),
+      title: str.nullable().optional(),
+    }),
+  ),
   requests: z.array(
     z.object({
       id: str,
@@ -16,6 +25,8 @@ const feed = z.object({
       currency: str,
       status: str,
       reservation: str.nullable(),
+      tender: str.optional(),
+      destination: z.object({ iban: str, beneficiary: str }).nullable().optional(),
     }),
   ),
 });
@@ -155,17 +166,31 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
               ...quote.stay,
               guest: new FormData(e.currentTarget).get("guest"),
               planId: o.id,
+              promotion: o.promotion,
+              tender: new FormData(e.currentTarget).get("tender"),
               total: o.total,
               currency: quote.feed.currency,
             });
           }}
         >
           <strong>
+            {o.title && <span className="block text-teal-700">{o.title}</span>}
             {o.name} · {format(o.total, quote.feed.currency, ar)}
           </strong>
           <label>
             {t("اسم النزيل", "Guest name")}
             <Input name="guest" defaultValue={savedName} required maxLength={100} />
+          </label>
+          <label>
+            {t("طريقة الدفع", "Payment method")}
+            <select name="tender" className="block w-full rounded-xl border bg-background p-3">
+              <option value="desk">{t("عند الاستقبال", "Pay at reception")}</option>
+              {quote.feed.transfer && (
+                <option value="transfer">
+                  {t("تحويل بنكي بعد التأكيد", "Bank transfer after confirmation")}
+                </option>
+              )}
+            </select>
           </label>
           <Button>{t("إرسال الطلب", "Submit request")}</Button>
         </form>
@@ -179,6 +204,24 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
             </span>{" "}
             · {format(x.total, x.currency, ar)} ·{" "}
             <strong>{ar ? (labels[x.status] ?? x.status) : x.status}</strong> {x.reservation}
+            {x.tender === "transfer" && (
+              <span className="block rounded-xl bg-muted p-3">
+                {x.destination ? (
+                  <>
+                    {x.destination.beneficiary} · <bdi>{x.destination.iban}</bdi> ·{" "}
+                    {t(
+                      "تأكد من المبلغ المتبقي مع الاستقبال قبل التحويل. لا يعتبر التحويل مسدّدًا حتى يُسجل.",
+                      "Verify the outstanding amount with reception. Payment requires confirmation.",
+                    )}
+                  </>
+                ) : (
+                  t(
+                    "لا تحول قبل التأكيد وظهور بيانات الحساب.",
+                    "Wait for confirmation and account details before transferring.",
+                  )
+                )}
+              </span>
+            )}
           </p>
         ))}
       </div>

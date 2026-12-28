@@ -248,6 +248,9 @@ export async function nativeRpc(token: string, path: string, body: Record<string
     throw new AccessError(503, "identity_unavailable");
   }
 }
+export async function nativeMarket(){
+ return db().begin(async tx=>{await tx.unsafe("set local role anon");const [row]=await tx`select public.hotel_market() as hotels`;return row?.["hotels"];});
+}
 export async function nativePortalInfo(c: string, p: string) {
   return db().begin(async (tx) => {
     await tx.unsafe("set local role anon");

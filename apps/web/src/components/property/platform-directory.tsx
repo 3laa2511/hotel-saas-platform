@@ -1,3 +1,4 @@
+import {Destination} from "../customer/market";
 import { useState, type FormEvent } from "react";
 import { readPortfolio, savePortfolio, WorkspaceError } from "@/services/live-workspace";
 import type { Portfolio } from "@/lib/platform-directory";
@@ -234,6 +235,7 @@ export function PlatformDirectory({
                     ))}
                   </div>
                   {leadership(company.id, h.managers, h.id)}
+                  <Destination token={token} scope={{companyId:company.id,propertyId:h.id}} ar={ar}/>
                   <details className="rounded-lg border p-3">
                     <summary>{t("هوية الفرع والمميزات", "Hotel branding and features")}</summary>
                     <form

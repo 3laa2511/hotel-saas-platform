@@ -2,7 +2,7 @@ import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordComm
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
 import {cashierCommand,cashierBalance,invitation,receptionAccess,returningLink} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
-import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePortalInfo,authorizePortalCall} from "./postgres.server";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativeMarket,nativePortalInfo,authorizePortalCall} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
@@ -364,6 +364,9 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
+ z.strictObject({companyId:uuid.optional(),propertyId:uuid.optional(),action:z.literal("marketRead")}),
+ z.strictObject({companyId:uuid.optional(),propertyId:uuid.optional(),action:z.literal("marketConsent"),enabled:z.boolean()}),
+ z.strictObject({...offerScope,action:z.literal("destination"),command:z.union([z.strictObject({op:z.enum(["read","disable"])}),z.strictObject({op:z.literal("save"),iban:z.string().max(45),beneficiary:z.string().trim().min(2).max(100)})])}),
   z.strictObject({...offerScope,action:z.literal("employeeRecords"),command:employeeRecordCommand}),
   z.strictObject({...offerScope,action:z.literal("roomWork"),command:roomWorkCommand}),
   z.strictObject({...offerScope,action:z.literal("guestRoomActivity")}),
@@ -376,7 +379,7 @@ const offerRequest = z.discriminatedUnion("action",[
   z.strictObject({...offerScope,action:z.literal("feed")}),
   z.strictObject({...offerScope,action:z.literal("webHistory")}),
   z.strictObject({...offerScope,action:z.literal("webSearch"),...webStay}),
-  z.strictObject({...offerScope,action:z.literal("webSubmit"),...webStay,planId:uuid,total:z.number().int().positive(),currency:z.string().length(3),guest:z.string().trim().min(1).max(100)}),
+  z.strictObject({...offerScope,action:z.literal("webSubmit"),...webStay,planId:uuid,promotion:uuid.nullable().optional(),tender:z.enum(["desk","transfer"]).optional(),total:z.number().int().positive(),currency:z.string().length(3),guest:z.string().trim().min(1).max(100)}),
   z.strictObject({...offerScope,action:z.literal("subscribe"),enabled:z.boolean()}),
   z.strictObject({...offerScope,action:z.literal("read"),offerId:uuid}),
 ]);
@@ -411,6 +414,18 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       const revoked=await fetcher(validConfig(config)+"/auth/v1/logout?scope=global",{method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)}).then(v=>v.ok).catch(()=>false);
       return jsonResponse({updated:true,revoked});
     }
+    if(z.strictObject({action:z.literal("market")}).safeParse(rawInput).success){
+      if(config.url==="postgresql:")return jsonResponse(await nativeMarket());
+      const result=await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_market",{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},body:"{}",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(!result.ok)throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse(await result.json());
+    }
+    const registration=z.strictObject({action:z.literal("marketSignup"),email:z.string().trim().email().max(254),password:z.string().min(12).max(72).refine(v=>new TextEncoder().encode(v).length<=72)}).safeParse(rawInput);
+    if(registration.success){
+      const result=await fetcher(validConfig(config)+"/auth/v1/signup",{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},body:JSON.stringify({email:registration.data.email.toLowerCase(),password:registration.data.password}),redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(!result.ok)throw new BoundaryError(result.status===429?429:409,"signup_unavailable");
+      return jsonResponse({confirmationRequired:true},202);
+    }
     const info=z.strictObject({...offerScope,action:z.literal("portalInfo")}).safeParse(rawInput);
     if(info.success){
       if(config.url==="postgresql:")return jsonResponse(await nativePortalInfo(info.data.companyId,info.data.propertyId));
@@ -430,7 +445,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session===false)throw new BoundaryError(401,"authentication_required");
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
-    const scope={c:data.companyId,p:data.propertyId};
+    const scope={c:data.companyId??null,p:data.propertyId??null};
     if(data.action==="employeeRecords")return jsonResponse(employeeRecords.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_employee_records",fetcher,{...scope,d:data.command},true)));
     if(data.action==="guestRoomActivity")return jsonResponse(roomTasks.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_room_activity",fetcher,scope,true)));
     if(data.action==="roomWork"){
@@ -460,7 +475,8 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
     }
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
-    if(data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
+    if(data.action==="destination")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_platform_destination",fetcher,{...scope,d:data.command},true));
+    if(data.action==="marketRead"||data.action==="marketConsent"||data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_web_booking",fetcher,{...scope,d:data},true));
     }
     const name=data.action==="feed"?"hotel_offer_feed":data.action==="subscribe"?"hotel_set_offer_subscription":"hotel_mark_offer_read";

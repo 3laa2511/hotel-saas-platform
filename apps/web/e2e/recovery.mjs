@@ -1177,6 +1177,7 @@ try {
     if (role === "management")
       await portal.locator('select:has(option[value="staff"])').selectOption("staff");
     if (role === "guest") {
+      await portal.locator("#signup input[type=checkbox]").check();
       await portal.locator("#signup input[name=reservationId]").waitFor();
       await portal.locator("#signup summary").click();
     }
@@ -1190,6 +1191,7 @@ try {
     const loginPayload = await loginResponse.json().catch(() => null);
     assert.equal(loginResponse.status(), 200, role + ": " + JSON.stringify(loginPayload));
     if (role === "guest") {
+      await portal.getByRole("link",{name:"إقامتي",exact:true}).click();
       await portal.locator("#guest-stay").waitFor();
       await portal.getByText("Deliver clean blanket", { exact: true }).waitFor();
       await portal.getByRole("link", { name: "ملفي الشخصي" }).click();
@@ -1529,6 +1531,83 @@ try {
   );
   console.log(
     "PASS reactivation uses same account, salary, exact prior role, no old subscriptions, concurrent retry",
+  );
+  const marketApi = (body, who = travelerToken) =>
+    api("customer/offers", { ...scopeIds, ...body }, who);
+  const destination = (command, who = token) => marketApi({ action: "destination", command }, who);
+  const validBank = {
+    op: "save",
+    beneficiary: "Isolated test",
+    iban: "GB82 WEST 1234 5698 7654 32",
+  };
+  assert.equal((await destination(validBank, travelerToken)).status, 403);
+  assert.ok(!(await destination({ ...validBank, iban: "GB00WEST12345698765432" })).ok);
+  await ok(destination(validBank), "save destination");
+  assert.equal(
+    (
+      await ok(
+        api("customer/offers", { action: "marketConsent", enabled: true }, travelerToken),
+        "follow market",
+      )
+    ).enabled,
+    true,
+  );
+  assert.equal(
+    (await ok(marketApi({ action: "marketConsent", enabled: false }), "leave market")).enabled,
+    false,
+  );
+  const promo = crypto.randomUUID();
+  await ok(
+    api(
+      "staff/offers",
+      {
+        ...scopeIds,
+        action: "publish",
+        planId,
+        offerId: promo,
+        title: "Isolated deal",
+        description: "Room",
+        discountBps: 2500,
+        endsAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+      token,
+    ),
+    "publish market deal",
+  );
+  const hotels = await ok(api("customer/offers", { action: "market" }), "public directory");
+  assert.ok(!JSON.stringify(hotels).includes("GB82"));
+  assert.equal(
+    hotels.find((h) => h.propertyId === scopeIds.propertyId).deals.find((d) => d.id === promo)
+      .price,
+    7500,
+  );
+  const dates = { arrival: day(5), departure: day(6), adults: 1, children: 0 };
+  const rates = await ok(marketApi({ ...dates, action: "webSearch" }), "market quote");
+  const rate = rates.offers.find((r) => r.promotion === promo);
+  assert.equal(rate.total, 7500);
+  const submitDeal = {
+    action: "webSubmit",
+    ...dates,
+    guest: "Isolated guest",
+    currency: rates.currency,
+    planId: rate.id,
+    total: rate.total,
+    promotion: promo,
+    tender: "transfer",
+  };
+  assert.ok(!(await marketApi({ ...submitDeal, total: 1 })).ok);
+  const pending = (await ok(marketApi(submitDeal), "market submitDeal")).requests[0];
+  assert.equal(pending.destination, null);
+  await ok(desk({ op: "acceptWeb", id: pending.id }), "reception confirms deal");
+  const confirmed = (
+    await ok(marketApi({ action: "webHistory" }), "guest transfer instructions")
+  ).requests.find((r) => r.id === pending.id);
+  assert.equal(confirmed.destination.iban, "GB82WEST12345698765432");
+  assert.equal(confirmed.total, 7500);
+  await ok(destination({ op: "disable" }), "disable destination");
+  assert.equal((await ok(marketApi({ action: "webHistory" }), "no transfer")).transfer, false);
+  console.log(
+    "PASS guest market, consent, offer snapshot, reception confirmation, owner IBAN and transfer isolation",
   );
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);
