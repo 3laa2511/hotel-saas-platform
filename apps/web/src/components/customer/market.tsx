@@ -11,7 +11,19 @@ import { Heart } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
 import { Toaster, toast } from "sonner";
-import { Hotel, Tag, Bell } from "lucide-react";
+import {
+  Hotel,
+  Tag,
+  Bell,
+  Search,
+  UserRound,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  CalendarCheck,
+  ArrowUpDown,
+  CircleAlert,
+} from "lucide-react";
 import { formatMinorUnits } from "@/services/money";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -349,11 +361,14 @@ export function Market({
       </section>
     );
   return (
-    <section className="min-w-0 space-y-4 rounded-3xl border bg-card p-3 sm:p-5">
+    <section className="stay-discovery min-w-0 space-y-5">
       <Toaster position="top-center" />
-      <div className="rounded-2xl bg-linear-to-bl from-teal-700 via-teal-900 to-slate-950 p-6 sm:p-8 text-white">
-        <Hotel className="mb-3" />
-        <h2 className="text-2xl font-bold">
+      <div className="stay-panorama">
+        <span className="stay-kicker">
+          <Hotel size={18} />
+          {t("دليل الإقامة", "Stay guide")}
+        </span>
+        <h2 className="text-3xl font-bold sm:text-4xl">
           {section === "alerts"
             ? t("تفضيلات الإشعارات", "Notification preferences")
             : (current?.name ??
@@ -370,8 +385,8 @@ export function Market({
                 "Follow offers, then enable alerts on your device.",
               )
             : t(
-                "اختر الفندق وشاهد السعر الإجمالي قبل إرسال الطلب.",
-                "Choose a hotel and check your stay total before requesting a room.",
+                "قارن العروض وراجع السعر شامل الضريبة قبل الحجز.",
+                "Compare offers and see your tax-inclusive total before booking.",
               )}
         </p>
       </div>
@@ -410,8 +425,15 @@ export function Market({
         </p>
       )}
       {failed && (
-        <p role="alert">
-          {t("تعذر التحديث", "Refresh failed")}{" "}
+        <p
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+        >
+          <CircleAlert size={20} />
+          {t(
+            "تعذر تحديث بيانات الفنادق. تحقق من الاتصال.",
+            "Hotels could not be refreshed. Check your connection.",
+          )}{" "}
           <Button variant="outline" onClick={() => retry((v) => v + 1)}>
             {t("إعادة المحاولة", "Retry")}
           </Button>
@@ -440,53 +462,84 @@ export function Market({
         ) : null
       ) : current && selected ? (
         <>
-          <Button variant="outline" onClick={() => openHotel()}>
-            {t("كل الفنادق", "All hotels")}
-          </Button>
-
-          {favorite(current.propertyId)}
-          <Gallery images={current.images} ar={ar} />
-          {current.description && (
-            <p className="whitespace-pre-line break-words leading-8">{current.description}</p>
-          )}
-          {current.facilities && (
-            <div className="rounded-xl bg-teal-50 p-4 text-teal-950">
-              <h4 className="font-bold">{t("المرافق والخدمات", "Facilities")}</h4>
-              <p className="break-words">{current.facilities}</p>
-            </div>
-          )}
-          {current.deals.map((d) => (
-            <div className="rounded-xl bg-amber-50 p-4 text-amber-950" key={d.id}>
-              <strong>
-                {d.title} · {d.room}
-              </strong>
-              <p>{d.description}</p>
-              <p>
-                {formatMinorUnits(d.price, current.currency, ar ? "ar" : "en")} ·{" "}
-                {t("تقديري لليلة", "Estimated per night")}
-              </p>
-              <p dir="ltr">
-                {d.start} – {d.end}
-              </p>
-            </div>
-          ))}
-          {token ? (
-            <HotelBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
-          ) : (
-            <Button
-              onClick={() =>
-                location.assign(
-                  "/book?" + new URLSearchParams(selected).toString() + "#guest-new-booking",
-                )
-              }
-            >
-              {t("دخول أو إنشاء حساب للحجز", "Sign in or register")}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => openHotel()}>
+              {t("كل الفنادق", "All hotels")}
             </Button>
-          )}
+
+            {favorite(current.propertyId)}
+            {token && (
+              <Button
+                onClick={() => {
+                  document.getElementById("stay-enquiry")?.scrollIntoView({ block: "start" });
+                  document
+                    .querySelector<HTMLInputElement>("#stay-enquiry input[name=arrival]")
+                    ?.focus({ preventScroll: true });
+                }}
+              >
+                <CalendarCheck size={18} />
+                {t("اختيار التواريخ", "Select dates")}
+              </Button>
+            )}
+          </div>
+          <div className="stay-detail">
+            <div className="min-w-0 space-y-4">
+              <Gallery images={current.images} ar={ar} />
+              {current.description && (
+                <p className="whitespace-pre-line break-words leading-8">{current.description}</p>
+              )}
+              {current.facilities && (
+                <div className="rounded-xl bg-teal-50 p-4 text-teal-950">
+                  <h4 className="font-bold">{t("المرافق والخدمات", "Facilities")}</h4>
+                  <p className="break-words">{current.facilities}</p>
+                </div>
+              )}
+              {current.deals.map((d) => (
+                <div className="rounded-xl bg-amber-50 p-4 text-amber-950" key={d.id}>
+                  <strong>
+                    {d.title} · {d.room}
+                  </strong>
+                  <p>{d.description}</p>
+                  <p>
+                    {formatMinorUnits(d.price, current.currency, ar ? "ar" : "en")} ·{" "}
+                    {t("تقديري لليلة", "Estimated per night")}
+                  </p>
+                  <p dir="ltr">
+                    {d.start} – {d.end}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div
+              id="stay-enquiry"
+              className="min-w-0 scroll-mt-24 rounded-2xl border bg-card p-4 shadow-sm"
+            >
+              {token ? (
+                <HotelBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
+              ) : (
+                <Button
+                  className="w-full"
+                  onClick={() =>
+                    location.assign(
+                      "/book?" + new URLSearchParams(selected).toString() + "#guest-new-booking",
+                    )
+                  }
+                >
+                  {t("دخول أو إنشاء حساب للحجز", "Sign in or register")}
+                </Button>
+              )}
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                {t(
+                  "يؤكّد الاستقبال طلبك أولًا. لا تحوّل أي مبلغ قبل ظهور تفاصيل الحساب في حجزك.",
+                  "Wait for reception to confirm. Only transfer after account details appear in your booking.",
+                )}
+              </p>
+            </div>
+          </div>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="stay-tools">
             {token && section !== "saved" && (
               <Button
                 className="h-12"
@@ -497,24 +550,30 @@ export function Market({
                 {t("المفضلة", "Favorites")} ({saved.length})
               </Button>
             )}
-            <Input
-              className="h-12 min-w-0 flex-1 basis-48"
-              type="search"
-              aria-label={t("بحث الفنادق", "Hotel search")}
-              placeholder={t("اسم الفندق أو العرض أو الغرفة", "Hotel, offer or room")}
-              value={term}
-              onChange={(e) => search(e.target.value)}
-            />
-            <select
-              className="h-12 max-w-full rounded-xl border bg-background px-3"
-              aria-label={t("ترتيب الفنادق", "Sort hotels")}
-              value={sort}
-              onChange={(e) => order(e.target.value)}
-            >
-              <option value="recommended">{t("المفضلة أولاً", "Favorites first")}</option>
-              <option value="offers">{t("الأكثر عروضًا", "Most deals")}</option>
-              <option value="name">{t("اسم الفندق", "Hotel name")}</option>
-            </select>
+            <label className="stay-search">
+              <Search size={20} />
+              <Input
+                className="h-12 min-w-0 flex-1 border-0 bg-transparent shadow-none"
+                type="search"
+                aria-label={t("بحث الفنادق", "Hotel search")}
+                placeholder={t("اسم الفندق أو العرض أو الغرفة", "Hotel, offer or room")}
+                value={term}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <label className="stay-sort">
+              <ArrowUpDown size={16} />
+              <select
+                className="h-12 max-w-full rounded-xl border bg-background px-3"
+                aria-label={t("ترتيب الفنادق", "Sort hotels")}
+                value={sort}
+                onChange={(e) => order(e.target.value)}
+              >
+                <option value="recommended">{t("المفضلة أولاً", "Favorites first")}</option>
+                <option value="offers">{t("الأكثر عروضًا", "Most deals")}</option>
+                <option value="name">{t("اسم الفندق", "Hotel name")}</option>
+              </select>
+            </label>
             {section !== "deals" && (
               <Button
                 className="h-12"
@@ -527,29 +586,49 @@ export function Market({
               </Button>
             )}
           </div>
-          {!rows && !failed && <p>{t("جارٍ تحميل الفنادق…", "Loading hotels…")}</p>}
+          {!rows && !failed && (
+            <div role="status" className="space-y-3">
+              <p>{t("جارٍ تحميل الفنادق…", "Loading hotels…")}</p>
+              <div className="h-32 rounded-2xl bg-muted motion-safe:animate-pulse" />
+            </div>
+          )}
           {list && list.length > 0 && (
             <p className="text-sm font-semibold text-muted-foreground">
               {t("عدد الفنادق", "Hotels found")} · {list.length}
             </p>
           )}
-          {list?.length === 0 && (
-            <p>
-              {rows?.length
-                ? section === "saved" && !saved.length
-                  ? t("احفظ فندقًا من قائمة الفنادق ليظهر هنا.", "Save a hotel to see it here.")
-                  : t("لا توجد نتائج لهذا البحث.", "No matches.")
-                : t(
-                    "لا توجد فنادق متاحة للحجز الإلكتروني حاليًا.",
-                    "No hotels are currently open for online requests.",
-                  )}
-            </p>
+          {list?.length === 0 && !failed && (
+            <div className="stay-empty">
+              <CalendarCheck size={29} aria-hidden="true" />
+              <p>
+                {rows?.length
+                  ? section === "saved" && !saved.length
+                    ? t("احفظ فندقًا من قائمة الفنادق ليظهر هنا.", "Save a hotel to see it here.")
+                    : t("لا توجد نتائج لهذا البحث.", "No matches.")
+                  : t(
+                      "لا توجد فنادق متاحة للحجز الإلكتروني حاليًا.",
+                      "No hotels are currently open for online requests.",
+                    )}
+              </p>
+              {(term || only || favoritesOnly) && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    search("");
+                    filter(false);
+                    showSaved(false);
+                  }}
+                >
+                  {t("مسح عوامل التصفية", "Clear filters")}
+                </Button>
+              )}
+            </div>
           )}
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid gap-5 xl:grid-cols-2">
             {list?.map((h) => (
               <article
                 key={h.propertyId}
-                className="flex min-w-0 flex-col gap-3 rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md"
+                className="stay-card flex min-w-0 flex-col gap-3 rounded-3xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-lg"
               >
                 {h.images[0] && <Picture item={h.images[0]} />}
                 <h3 className="text-xl font-bold">{h.name}</h3>
@@ -570,8 +649,10 @@ export function Market({
                   onClick={() => openHotel({ propertyId: h.propertyId, companyId: h.companyId })}
                 >
                   {t("صور الفندق والمرافق", "Hotel photos and facilities")}
+                  {h.deals.length > 2 &&
+                    " · " + t("كل العروض", "All deals") + " (" + h.deals.length + ")"}
                 </Button>
-                {h.deals.map((d) => (
+                {h.deals.slice(0, 2).map((d) => (
                   <div key={d.id} className="space-y-1 rounded-xl bg-amber-50 p-4 text-amber-950">
                     <strong>{d.title}</strong>
                     <p>{d.room}</p>
@@ -591,8 +672,12 @@ export function Market({
                   className="mt-auto min-h-12"
                   onClick={() => {
                     const target = { companyId: h.companyId, propertyId: h.propertyId };
-                    if (token) openHotel(target);
-                    else
+                    if (token) {
+                      openHotel(target);
+                      requestAnimationFrame(() =>
+                        document.getElementById("stay-enquiry")?.scrollIntoView({ block: "start" }),
+                      );
+                    } else
                       location.assign(
                         "/book?" + new URLSearchParams(target).toString() + "#guest-new-booking",
                       );
@@ -703,6 +788,7 @@ export function Explorer({ ar }: { ar: boolean }) {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const [token, login] = useState(""),
+    [reveal, showPassword] = useState(false),
     [create, mode] = useState(false),
     [message, notice] = useState(""),
     [busy, lock] = useState(false);
@@ -732,12 +818,16 @@ export function Explorer({ ar }: { ar: boolean }) {
           </Button>
         </div>
       ) : (
-        <details className="rounded-2xl border bg-card p-5">
-          <summary className="cursor-pointer text-lg font-bold">
-            {t(
-              "دخول النزيل أو إنشاء حساب بدون حجز",
-              "Guest login or registration without a booking",
-            )}
+        <details className="stay-access">
+          <summary>
+            <UserRound size={19} />
+            <span>
+              {t(
+                "دخول النزيل أو إنشاء حساب بدون حجز",
+                "Guest login or registration without a booking",
+              )}
+            </span>
+            <ChevronDown size={18} />
           </summary>
           <form
             className="mt-4 grid gap-3 sm:grid-cols-2"
@@ -792,13 +882,28 @@ export function Explorer({ ar }: { ar: boolean }) {
               {create
                 ? t("كلمة المرور · ١٢ حرفًا على الأقل", "Password · 12 characters minimum")
                 : t("كلمة المرور", "Password")}
-              <Input
-                required
-                type="password"
-                name="password"
-                minLength={create ? 12 : 1}
-                autoComplete={create ? "new-password" : "current-password"}
-              />
+              <span className="relative block">
+                <Input
+                  className="pe-12"
+                  required
+                  type={reveal ? "text" : "password"}
+                  name="password"
+                  minLength={create ? 12 : 1}
+                  autoComplete={create ? "new-password" : "current-password"}
+                />
+                <button
+                  type="button"
+                  className="absolute inset-y-0 end-0 grid w-11 place-items-center"
+                  aria-label={
+                    reveal
+                      ? t("إخفاء كلمة المرور", "Hide password")
+                      : t("إظهار كلمة المرور", "Show password")
+                  }
+                  onClick={() => showPassword(!reveal)}
+                >
+                  {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </span>
             </label>
             <Button disabled={busy}>
               {create ? t("إنشاء حساب", "Create account") : t("دخول", "Sign in")}

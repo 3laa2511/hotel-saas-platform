@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { RoomTaskInbox } from "./room-workspace";
 import { WorkspaceTabs } from "@/components/common/workspace-tabs";
 import { MESSAGES } from "@/i18n/config";
@@ -59,6 +60,7 @@ export function LiveWorkforcePage({
   } = useWorkforceSession();
   // Derive the default from hydrated preferences; preserve explicit HR language across routes.
   const language = languageOverride ?? locale;
+  const [reveal, showPassword] = useState(false);
   const messages = MESSAGES[language === "ar" ? "ar" : "en"].meridian;
   const [preferred, setPreferred] = useState<Scope | null>(null);
   const tr = (a: string, e: string, h: string, b: string) =>
@@ -224,11 +226,15 @@ export function LiveWorkforcePage({
       data-testid="live-workforce-page"
       lang={language}
       dir={language === "ar" ? "rtl" : "ltr"}
-      className="meridian-workspace mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8"
+      className={
+        token
+          ? "meridian-workspace mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8"
+          : "meridian-workspace staff-signin"
+      }
     >
       <header
         className={
-          (token ? "meridian-surface" : "meridian-hero mx-auto max-w-xl") +
+          (token ? "meridian-surface" : "login-cover") +
           " flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 sm:p-7"
         }
       >
@@ -306,7 +312,7 @@ export function LiveWorkforcePage({
           "कर्मचारी कार्यक्षेत्र",
           "কর্মক্ষেত্র",
         )}
-        className="meridian-tabs flex gap-2 overflow-x-auto rounded-2xl border bg-card p-2 text-sm"
+        className="meridian-tabs staff-shortcuts flex flex-wrap gap-2 rounded-2xl border bg-card p-2 text-sm"
       >
         <button
           type="button"
@@ -383,15 +389,29 @@ export function LiveWorkforcePage({
           </label>
           <label>
             {tr("كلمة المرور", "Password", "पासवर्ड", "পাসওয়ার্ড")}
-            <input
-              className={field}
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              maxLength={1024}
-              required
-              disabled={busy}
-            />
+            <span className="relative block">
+              <input
+                className={field + " pe-12"}
+                type={reveal ? "text" : "password"}
+                name="password"
+                autoComplete="current-password"
+                maxLength={1024}
+                required
+                disabled={busy}
+              />
+              <button
+                className="absolute inset-y-0 end-0 grid w-11 place-items-center"
+                type="button"
+                aria-label={
+                  reveal
+                    ? tr("إخفاء كلمة المرور", "Hide password", "पासवर्ड छिपाएँ", "পাসওয়ার্ড লুকান")
+                    : tr("إظهار كلمة المرور", "Show password", "पासवर्ड दिखाएँ", "পাসওয়ার্ড দেখান")
+                }
+                onClick={() => showPassword(!reveal)}
+              >
+                {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </span>
           </label>
           <button className={button} type="submit" disabled={busy}>
             {tr("تسجيل الدخول", "Sign in", "लॉग इन", "লগ ইন")}

@@ -273,6 +273,13 @@ try {
       .getAttribute("aria-pressed"),
     "true",
   );
+  const offFilter = page.getByRole("button", { name: /خارج الخدمة\s*0/ }).first();
+  await offFilter.click();
+  assert.equal(await offFilter.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.getByText("101 · Suite", { exact: true }).count(), 0);
+  await offFilter.click();
+  await page.getByText("101 · Suite", { exact: true }).waitFor();
+  console.log("PASS room counts, status filter and restoration of room search");
   await capture(page, "owner-mobile.png");
   console.log("PASS mobile session restoration, hotel reopen and room search");
   const scope = (await (await rpc({ action: "directory" })).json()).items[0];
@@ -1685,6 +1692,12 @@ try {
   );
   assert.ok(await mobileHotel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobileHotel.getByText("دخول النزيل أو إنشاء حساب بدون حجز").click();
+  await mobileHotel.getByRole("button", { name: "إظهار كلمة المرور", exact: true }).click();
+  assert.equal(
+    await mobileHotel.locator("details input[name=password]").first().getAttribute("type"),
+    "text",
+  );
+  await mobileHotel.getByRole("button", { name: "إخفاء كلمة المرور", exact: true }).click();
   await mobileHotel.locator("details input[name=email]").first().fill(address);
   await mobileHotel.locator("details input[name=password]").first().fill(password);
   await mobileHotel.getByRole("button", { name: "دخول", exact: true }).click();
@@ -1701,7 +1714,10 @@ try {
     .first()
     .waitFor({ timeout: 8000 });
   await travelMenu.getByRole("link", { name: "ملفي الشخصي" }).click();
-  await mobileHotel.locator("#guest-profile").getByText(address, { exact: true }).waitFor({ timeout: 8000 });
+  await mobileHotel
+    .locator("#guest-profile")
+    .getByText(address, { exact: true })
+    .waitFor({ timeout: 8000 });
   assert.ok(
     await mobileHotel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
   );

@@ -1,5 +1,5 @@
 import { Explorer } from "@/components/customer/market";
-import { KeyRound } from "lucide-react";
+import { KeyRound, ChevronDown } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -22,16 +22,16 @@ export function GuestEntry({ companyId, propertyId }: Partial<z.infer<typeof hot
 
   if (companyId && propertyId) return <CustomerOfferInbox key={companyId + propertyId} ar={ar} />;
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <Explorer ar={ar} />
-      <section className="meridian-login meridian-surface mx-auto max-w-xl overflow-hidden">
-        <div className="meridian-hero space-y-3 px-6 py-8 sm:px-9">
-          <span className="meridian-hero-icon grid size-12 place-items-center rounded-xl">
-            <KeyRound size={25} />
+      <details className="stay-access">
+        <summary>
+          <KeyRound size={19} />
+          <span>
+            {ar ? "معك رابط من الفندق؟ افتح حجزك" : "Have a hotel link? Open your booking"}
           </span>
-          <h1 className="text-3xl font-bold tracking-tight">{t.workspacePortal.booking}</h1>
-          <p className="text-sm leading-6 text-white/80">{t.workspacePortal.guestHelp}</p>
-        </div>
+          <ChevronDown size={18} />
+        </summary>
         <form
           className="grid gap-4"
           onSubmit={(e) => {
@@ -89,7 +89,7 @@ export function GuestEntry({ companyId, propertyId }: Partial<z.infer<typeof hot
         >
           {t.workspacePortal.portal}
         </Link>
-      </section>
+      </details>
     </div>
   );
 }

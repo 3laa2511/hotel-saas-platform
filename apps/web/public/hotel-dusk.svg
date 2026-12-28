@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 380" fill="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#175568"/><stop offset=".49" stop-color="#e59c76"/><stop offset=".75" stop-color="#ffc885"/><stop offset="1" stop-color="#fde9ab"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#52b4ae"/><stop offset="1" stop-color="#075165"/></linearGradient>
+ <linearGradient id="sand" x2="0.8" y2="1"><stop stop-color="#ffe1a7"/><stop offset="1" stop-color="#c7825b"/></linearGradient>
+ <linearGradient id="glow" x2="0" y2="1"><stop stop-color="#75423e"/><stop offset="1" stop-color="#ffd27e"/></linearGradient>
+ <pattern id="rooms" width="52" height="56" patternUnits="userSpaceOnUse">
+  <path fill="#91564a" d="M4 0h44v50H4z"/><path fill="url(#glow)" d="M10 46V20a15 15 0 0 1 30 0v26Z"/>
+  <path stroke="#7c4942" stroke-width="2" d="M25 6v38M10 21h30"/>
+  <path fill="#f4c48c" d="M0 42h52v14H0z"/><path stroke="#714844" d="M0 33h52m-46 0v10m7-10v10m7-10v10m7-10v10m7-10v10m7-10v10m7-10v10"/>
+ </pattern>
+ <path id="leaf" d="M0 0Q38-49 100-8L78-13l8 6-22-7 5 5-24-5 4 5-21 1 4 3Z"/>
+ <g id="palm" fill="#0a3440">
+ <path d="M-10 180Q17 72 0 0Q28 77 2 180Z"/>
+ <use href="#leaf"/><use href="#leaf" transform="rotate(31)"/><use href="#leaf" transform="rotate(65) scale(.8)"/><use href="#leaf" transform="rotate(-40) scale(.76)"/>
+ <use href="#leaf" transform="scale(-1 1) rotate(5)"/><use href="#leaf" transform="scale(-1 1) rotate(42)"/><use href="#leaf" transform="scale(-1 1) rotate(-43) scale(.86)"/>
+ </g>
+</defs>
+<path fill="url(#sky)" d="M0 0h780v380H0z"/>
+<circle cx="437" cy="153" r="83" fill="#ffe79e" opacity=".12"/><circle cx="437" cy="153" r="55" fill="#ffefb3"/>
+<path fill="#b37969" d="m313 237 83-45 33 10 79-32 20 8 94-40 158 65v73H312Z"/>
+<path fill="#406778" d="m180 259 201-46 71 12 118-34 96 14 114-34v106H180Z"/>
+<path fill="#1a5360" d="m229 269 158-35 70 8 110-17 73 5 140-34v70Z"/>
+<path fill="url(#sea)" d="M0 258h780v122H0z"/>
+<path stroke="#fac78c" stroke-width="3" d="M391 263h85m-53 5h72m-112 6h70m-46 9h62m-93 10h55m-17 11h35m-61 9h62m-26 11h38m-104 6h57" opacity=".8"/>
+<path stroke="#96ded1" opacity=".65" stroke-width="2" d="M489 282h124m-70 27h177m-455 42h109m83-12h108m-43 23h98m-468-18h68m125 22h95"/>
+<path fill="#78444a" d="M0 33h177l54 31v55h56l45 23v47h28l41 19v72H0z"/>
+<path fill="url(#sand)" d="M0 33h177v245H0zm177 86h110v159H177zm110 70h73v89h-73z"/>
+<path fill="url(#rooms)" d="M0 56h156v168H0zm156 74h104v94H156zm104 68h91v26h-91z"/>
+<path stroke="#ffde9f" stroke-width="8" d="M0 31h181m-6 86h116m-6 70h79"/>
+<path fill="#593944" d="M0 233h360v45H0z"/>
+<path fill="url(#glow)" d="M0 239h354v39H0z"/>
+<path stroke="#563744" stroke-width="6" d="M30 236v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42m31-42v42"/>
+<path fill="#123a44" d="M0 273h399l-23 14H0zm0 21h340l-38 13H0z"/><path fill="#f5bf85" d="M0 285h376v4H0zm0 19h309v4H0z"/>
+<use href="#palm" transform="translate(305 150) scale(.7)"/><use href="#palm" transform="translate(219 186) scale(.5)"/>
+<use href="#palm" transform="translate(80 95) scale(1.52)"/><use href="#palm" transform="translate(15 181) scale(.94)"/>
+<path fill="#082e39" d="M0 324q64-52 120 2 52-36 80 4 40-20 103 50H0Z"/>
+<path stroke="#113b44" stroke-width="3" stroke-linecap="round" d="M287 68q11 0 17 8 3-10 15-12m9 35q8 0 12 5 4-7 11-8m-1-48q8 0 12 6 4-8 12-9"/>
+</svg>

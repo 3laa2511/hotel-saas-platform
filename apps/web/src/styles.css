@@ -364,3 +364,104 @@ html[lang="en"] {
   .meridian-choice { flex-wrap: wrap; gap: .4rem; padding: .6rem; }
   .meridian-choice-icon { width: 1.8rem; height: 1.8rem; }
 }
+
+/* Shared guest, hotel and workforce entrances */
+.stay-panorama,.login-cover{
+
+  isolation:isolate; position:relative; overflow:hidden; color:white;
+  background:#092f3d; border-radius:1.5rem;
+}
+.stay-panorama{padding:clamp(1.5rem,4vw,3.5rem);min-height:16rem;display:grid;align-content:center;gap:.8rem}
+.stay-panorama::before,.login-cover::before{
+  position:absolute;content:"";inset:0;z-index:-1;
+  background:linear-gradient(to right,transparent 25%,#092f3d 45%),url("/hotel-dusk.svg") left center / auto 100% no-repeat;
+}
+[dir=ltr] :is(.stay-panorama,.login-cover)::before {transform:scaleX(-1)}
+.stay-panorama:not(.portal-cover)>*{max-width:48%;line-height:1.5;overflow-wrap:anywhere}
+.stay-panorama p{color:#e0f2f1;line-height:1.8!important;font-size:1rem;margin:0}
+.stay-kicker{display:inline-flex;align-items:center;gap:.5rem;color:#ffdb9c;font-weight:600;font-size:.94rem}
+.stay-tools,.stay-access,.stay-empty{border:1px solid var(--border);background:var(--card);border-radius:1.1rem;box-shadow:0 5px 22px #0a324508}
+.stay-access summary{display:flex;align-items:center;gap:.75rem;cursor:pointer;padding:1rem 1.25rem;font-weight:600;list-style:none}
+.stay-access summary svg{color:var(--primary);flex-shrink:0}
+.stay-access summary svg:last-child{margin-inline-start:auto}
+.stay-access[open] summary svg:last-child{transform:rotate(180deg)}
+.stay-access form{padding:1.25rem;border-top:1px solid var(--border);margin:0}
+.stay-access form :is(button,input){min-height:3rem}
+.stay-tools{position:relative;display:flex;gap:.6rem;padding:.75rem;align-items:center;flex-wrap:wrap;box-shadow:0 8px 28px #13335010}
+.stay-panorama+.stay-tools{margin:-2rem 1.6rem 1.7rem}
+.stay-search,.stay-sort{display:flex;gap:.35rem;align-items:center;min-width:0;border:1px solid var(--border);border-radius:.8rem;padding-inline:.85rem;color:var(--muted-foreground)}
+.stay-search{order:-1;flex:1 1 17rem}
+.stay-tools label:focus-within{outline:2px solid var(--ring)}
+.stay-tools :is(input,select){padding-inline:.25rem;box-shadow:none;outline:none;border:none;background:transparent;color:var(--foreground);min-width:0}
+.stay-tools select{padding-inline-end:.5rem}
+.stay-tools svg{flex-shrink:0}
+.stay-tools button{border-radius:.8rem}
+.stay-empty{padding:2.4rem 1rem;display:grid;justify-items:center;gap:1rem;text-align:center;font-weight:500}
+.stay-empty svg{color:var(--primary)}
+.stay-card{overflow-wrap:anywhere}
+.stay-card img{object-fit:cover}
+.stay-discovery button{max-width:100%;white-space:normal;height:auto;min-height:3rem}
+.portal-cover>div:last-child>div{max-width:50%}
+.portal-cover button{background:#082733cd}
+.portal-grid .meridian-entry{min-height:0;gap:1.2rem;padding:1.5rem}
+.portal-grid .meridian-entry p{margin-top:.25rem}
+.login-cover{background:linear-gradient(145deg,#0a3544,#124e5c)}
+.login-cover::before{background:linear-gradient(#092f3d 6%,transparent 58%),url("/hotel-dusk.svg") left bottom/cover;inset:42% 0 0}
+.meridian-login .login-cover{padding-bottom:13rem}
+.staff-signin{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;margin:auto;max-width:68rem}
+.staff-signin>form{width:100%;max-width:none;align-content:center}
+.staff-signin input,.stay-access input{margin-top:.45rem;min-height:3rem}
+.staff-signin .login-cover{align-content:start;padding-bottom:12rem}
+.staff-signin .login-cover p{margin-top:.6rem;line-height:1.8}
+.staff-shortcuts>*{display:flex;align-items:center;justify-content:center;min-height:2.85rem;flex:1 1 auto;white-space:normal;text-align:center}
+.staff-shortcuts [aria-pressed=true]{box-shadow:0 3px 9px #143a6d20}
+.meridian-workspace :where(input,button,select,a):focus-visible,.stay-access summary:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+@media(min-width:850px){
+  .staff-signin{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .staff-signin>header{grid-row:1/3}
+  .staff-signin>form{grid-column:2;grid-row:1/3}
+  .staff-signin>nav,.staff-signin>p{grid-column:1/-1}
+  .staff-signin .login-cover{padding:2.25rem 2.25rem 13rem}
+  .staff-signin .login-cover label{margin-block-start:1rem}
+}
+@media(max-width:849px){
+  .staff-signin .login-cover,.meridian-login .login-cover{padding-bottom:1.4rem}
+  .login-cover::before{inset:0;opacity:.17}
+  .staff-signin>nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .staff-signin>nav>*{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:740px){
+  .stay-panorama{min-height:14rem;padding:1.25rem;gap:.55rem}
+  .stay-panorama::before{background:linear-gradient(to right,#092f3d70,#092f3df7 76%),url("/hotel-dusk.svg") left bottom/cover}
+  .stay-panorama:not(.portal-cover)>*,.portal-cover>div:last-child>div{max-width:100%}
+  .stay-panorama p{font-size:.92rem;text-shadow:0 1px 4px #092f3d}
+  .stay-panorama+.stay-tools{margin:-1.4rem .55rem 1rem}
+  .stay-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;padding:.55rem}
+  .stay-search,.stay-tools button:nth-child(1){grid-column:1/-1}
+  .stay-sort{padding-inline:.4rem}
+  .stay-sort select{width:100%;font-size:.875rem}
+  .stay-sort svg{display:none}
+  .stay-tools button{padding-inline:.4rem}
+  .portal-cover>div:last-child{gap:.5rem}
+  .portal-grid .meridian-entry{display:grid;gap:.8rem;grid-template-columns:auto minmax(0,1fr);align-items:center;padding:1rem}
+  .portal-grid .meridian-entry>div:first-child>span:last-child{display:none}
+  .portal-grid .meridian-entry h2{font-size:1.1rem}
+}
+
+.stay-discovery{container-type:inline-size}
+.stay-detail{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:1.25rem}
+@container (min-width: 57rem){
+  .stay-detail{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+}
+.stay-detail>div:empty{display:none}
+.stay-detail>div:only-child,.stay-detail>div:empty+div{grid-column:1/-1}
+.stay-detail fieldset{min-inline-size:0;padding:.5rem;border:0}
+.stay-detail form label{min-width:0}
+.stay-discovery input[type=date]{max-width:100%;appearance:none}
+.stay-detail #stay-enquiry input,.stay-detail #stay-enquiry select{min-height:3rem}
+.stay-discovery button:not([aria-pressed]){line-height:1.5}
+@container (max-width: 38rem){
+  .stay-discovery .stay-panorama>*,.stay-panorama:not(.portal-cover)>*{max-width:100%}
+  .stay-panorama::before{background:linear-gradient(to right,#092f3d80,#092f3df7 78%),url("/hotel-dusk.svg") left bottom/cover}
+  .stay-detail form{grid-template-columns:minmax(0,1fr)}
+}

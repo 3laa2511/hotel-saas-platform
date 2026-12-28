@@ -92,14 +92,26 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [roomTarget, setRoomTarget] = useState<{ id: string; typeId: string; code: string }>();
   const [floorFilter, setFloorFilter] = useState("");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
-  const visible = (data?.rooms ?? []).filter(
+  const [group, selectGroup] = useState("");
+  function classify(x: DeskCatalog["rooms"][number]) {
+    return x.paused || ["outOfService", "outOfOrder"].includes(x.state)
+      ? "off"
+      : x.state === "occupied" || x.nights.includes(data?.today ?? "")
+        ? "occupied"
+        : x.state === "ready"
+          ? "ready"
+          : "prep";
+  }
+  const matching = (data?.rooms ?? []).filter(
     (x) =>
-      (!condition || x.state === condition) &&
       (!floorFilter || x.building + " · " + x.floor === floorFilter) &&
       [x.code, x.type, x.floor, x.building, x.wing, x.amenities]
         .join(" ")
         .toLowerCase()
         .includes(filter.trim().toLowerCase()),
+  );
+  const visible = matching.filter(
+    (x) => (!condition || x.state === condition) && (!group || classify(x) === group),
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -200,6 +212,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           setCodes("");
           setFilter("");
           setCondition("");
+          selectGroup("");
           setTab("rooms");
         }
         setRetry(undefined);
@@ -983,7 +996,10 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   className="rounded-lg border bg-background px-3"
                   aria-label={t("حالة الغرفة", "Room status")}
                   value={condition}
-                  onChange={(e) => setCondition(e.target.value)}
+                  onChange={(e) => {
+                    selectGroup("");
+                    setCondition(e.target.value);
+                  }}
                 >
                   <option value="">{t("كل الحالات", "All states")}</option>
                   {[...new Set(data.rooms.map((r) => r.state))].map((k) => (
@@ -1004,19 +1020,69 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   ))}
                 </select>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-900">
-                  {t("جاهزة", "Ready")}
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                {(
+                  [
+                    [
+                      "ready",
+                      t("جاهزة", "Ready"),
+                      "bg-emerald-50 text-emerald-950 border-emerald-200",
+                    ],
+                    [
+                      "occupied",
+                      t("مشغولة / محجوزة", "Occupied / reserved"),
+                      "bg-blue-50 text-blue-950 border-blue-200",
+                    ],
+                    [
+                      "prep",
+                      t("تحتاج تجهيز", "Needs preparation"),
+                      "bg-amber-50 text-amber-950 border-amber-200",
+                    ],
+                    [
+                      "off",
+                      t("خارج الخدمة", "Out of service"),
+                      "bg-rose-50 text-rose-950 border-rose-200",
+                    ],
+                  ] as const
+                ).map(([id, label, tone]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={group === id}
+                    onClick={() => {
+                      setCondition("");
+                      selectGroup(group === id ? "" : id);
+                    }}
+                    className={
+                      "grid min-w-0 gap-1 rounded-2xl border p-3 text-start text-sm font-semibold transition-shadow hover:shadow-md aria-pressed:ring-2 aria-pressed:ring-current " +
+                      tone
+                    }
+                  >
+                    <span>{label}</span>
+                    <strong className="text-2xl tabular-nums">
+                      {matching.filter((x) => classify(x) === id).length}
+                    </strong>
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span role="status" className="text-sm font-semibold">
+                  {t("الغرف المعروضة", "Rooms shown")} · {visible.length} / {data.rooms.length}
                 </span>
-                <span className="rounded-full bg-blue-100 px-3 py-1 text-blue-900">
-                  {t("مشغولة / محجوزة", "Occupied / reserved")}
-                </span>
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">
-                  {t("تحتاج تجهيز", "Needs preparation")}
-                </span>
-                <span className="rounded-full bg-red-100 px-3 py-1 text-red-900">
-                  {t("خارج الخدمة", "Out of service")}
-                </span>
+                {(condition || group || filter || floorFilter) && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => {
+                      setCondition("");
+                      selectGroup("");
+                      setFilter("");
+                      setFloorFilter("");
+                    }}
+                  >
+                    {t("مسح عوامل التصفية", "Clear filters")}
+                  </Button>
+                )}
               </div>
               <div
                 role="group"
@@ -1157,7 +1223,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       >
                         {x.paused
                           ? t("متوقفة", "Paused")
-                          : x.state !== "occupied" && x.nights.includes(data.today)
+                          : classify(x) === "occupied" && x.state !== "occupied"
                             ? t("محجوزة", "Reserved")
                             : ar
                               ? (states[x.state] ?? x.state)

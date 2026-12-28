@@ -28,7 +28,6 @@ import {
   Clock3,
   Eye,
   EyeOff,
-  Hotel as HotelIcon,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -438,13 +437,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       )}
       {!token ? (
         <div className="meridian-login grid min-w-0 gap-5 md:grid-cols-[1fr_1fr]">
-          <div className="relative flex min-h-40 flex-col justify-between gap-5 md:min-h-64 overflow-hidden rounded-2xl meridian-hero p-5 text-white sm:p-9">
-            <HotelIcon
-              size={196}
-              strokeWidth={0.65}
-              aria-hidden="true"
-              className="pointer-events-none absolute -end-9 -top-6 text-white/10"
-            />
+          <div className="relative flex min-h-40 flex-col justify-between gap-5 md:min-h-64 overflow-hidden rounded-2xl login-cover p-5 text-white sm:p-9">
             <div className="relative space-y-4">
               <span className="inline-flex rounded-xl border border-white/25 p-3 text-[#a6e8f5]">
                 <Building2 size={27} />
