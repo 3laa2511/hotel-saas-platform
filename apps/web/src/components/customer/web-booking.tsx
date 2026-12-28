@@ -35,6 +35,7 @@ type Props = {
   scope: { companyId: string; propertyId: string };
   token: string;
   ar: boolean;
+  historyOnly?: boolean;
   disabled?: boolean;
   savedName?: string;
 };
@@ -42,8 +43,20 @@ function format(n: number, currency: string, ar: boolean) {
   const m = new Intl.NumberFormat(ar ? "ar-SA" : "en", { style: "currency", currency });
   return m.format(n / 10 ** (m.resolvedOptions().maximumFractionDigits ?? 2));
 }
-export function WebBooking({ scope, token, ar, savedName = "", disabled = false }: Props) {
+export function WebBooking({
+  scope,
+  token,
+  ar,
+  historyOnly = false,
+  savedName = "",
+  disabled = false,
+}: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
+  const [arrival, arrive] = useState("");
+  const [departure, depart] = useState("");
+  const nights = (Date.parse(departure) - Date.parse(arrival)) / 86400000;
+  const [loaded, ready] = useState(false);
+  const [choice, choose] = useState("");
   const [history, setHistory] = useState<Feed["requests"]>([]);
   const [quote, setQuote] = useState<{ stay: object; feed: Feed }>();
   const [busy, setBusy] = useState(false),
@@ -59,7 +72,12 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
     const r = await fetch("/api/customer/offers", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...scope, action, ...values }),
+      body: JSON.stringify({
+        companyId: scope.companyId,
+        propertyId: scope.propertyId,
+        action,
+        ...values,
+      }),
       cache: "no-store",
     });
     if (!r.ok) throw Error();
@@ -70,7 +88,10 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
     async function refresh() {
       try {
         const result = await send("webHistory");
-        if (active) setHistory(result.requests);
+        if (active) {
+          setHistory(result.requests);
+          ready(true);
+        }
       } catch {
         if (active) setNotice(t("تعذر تحديث الطلبات", "Could not refresh requests"));
       }
@@ -81,9 +102,10 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
       active = false;
       clearInterval(timer);
     };
-  }, [token, scope, ar]);
+  }, [token, scope.propertyId, scope.companyId, ar]);
   async function run(action: string, values: object) {
     if (busy) return;
+    choose("");
     setBusy(true);
     setNotice("");
     setQuote(undefined);
@@ -113,98 +135,216 @@ export function WebBooking({ scope, token, ar, savedName = "", disabled = false 
     }
   }
   return (
-    <fieldset disabled={busy || disabled} className="space-y-3 rounded-xl border p-4">
-      <legend className="font-semibold">{t("طلب حجز غرفة", "Request a room")}</legend>
-      <p>
-        {t(
-          "من ليلة إلى ١٤ ليلة. السعر يشمل الضريبة. لا تُحجز الغرفة إلا بعد تأكيد الاستقبال.",
-          "1–14 nights, tax included. A room is reserved only after reception confirms.",
-        )}
+    <fieldset disabled={busy || disabled} className="min-w-0 space-y-3 rounded-xl border p-4">
+      <legend className="px-2 text-lg font-bold">
+        {historyOnly ? t("طلباتك", "Your requests") : t("طلب حجز غرفة", "Request a room")}
+      </legend>
+      {!historyOnly && (
+        <>
+          <ol className="grid grid-cols-3 gap-1 text-center text-sm font-semibold">
+            {[
+              t("١ · الإقامة", "1 · Stay"),
+              t("٢ · الغرفة", "2 · Room"),
+              t("٣ · المراجعة", "3 · Review"),
+            ].map((label, i) => (
+              <li
+                key={i}
+                aria-current={(choice ? 2 : quote ? 1 : 0) === i ? "step" : undefined}
+                className="rounded-xl bg-muted px-1 py-3 aria-[current=step]:bg-teal-800 aria-[current=step]:text-white"
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
+          <p>
+            {t(
+              "من ليلة إلى ١٤ ليلة. السعر يشمل الضريبة. لا تُحجز الغرفة إلا بعد تأكيد الاستقبال.",
+              "1–14 nights, tax included. A room is reserved only after reception confirms.",
+            )}
+          </p>
+          <form
+            className="grid gap-3 sm:grid-cols-2"
+            onChange={() => {
+              choose("");
+              setQuote(undefined);
+              setNotice("");
+            }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              if (
+                !(nights >= 1 && nights <= 14) ||
+                Number(f.get("adults")) + Number(f.get("children")) > 30
+              ) {
+                setNotice(
+                  t(
+                    "اختر من ليلة إلى ١٤ ليلة وبحد أقصى ٣٠ نزيلاً.",
+                    "Choose 1–14 nights and up to 30 guests.",
+                  ),
+                );
+                return;
+              }
+              void run("webSearch", {
+                arrival: f.get("arrival"),
+                departure: f.get("departure"),
+                adults: Number(f.get("adults")),
+                children: Number(f.get("children")),
+              });
+            }}
+          >
+            <label>
+              {t("الوصول", "Arrival")}
+              <Input
+                name="arrival"
+                className="min-h-12 min-w-0"
+                value={arrival}
+                onChange={(e) => {
+                  const a = e.target.value;
+                  arrive(a);
+                  if (a && (!departure || a >= departure))
+                    depart(new Date(Date.parse(a) + 86400000).toISOString().slice(0, 10));
+                }}
+                type="date"
+                required
+              />
+            </label>
+            <label>
+              {t("المغادرة", "Departure")}
+              <Input
+                name="departure"
+                className="min-h-12 min-w-0"
+                value={departure}
+                onChange={(e) => depart(e.target.value)}
+                type="date"
+                required
+              />
+            </label>
+            <label>
+              {t("البالغون", "Adults")}
+              <Input name="adults" type="number" min={1} max={30} defaultValue={1} required />
+            </label>
+            <label>
+              {t("الأطفال", "Children")}
+              <Input name="children" type="number" min={0} max={29} defaultValue={0} required />
+            </label>
+            <Button className="min-h-12">{t("بحث", "Search")}</Button>
+            {nights > 0 && (
+              <p className="self-center font-semibold">
+                {t("عدد الليالي", "Nights")} · {nights}
+              </p>
+            )}
+          </form>
+          {quote?.feed.offers
+            .slice()
+            .sort((a, b) => a.total - b.total)
+            .filter((o) => !choice || choice === o.id)
+            .map((o) => (
+              <form
+                key={o.id}
+                className="grid gap-3 rounded-2xl border bg-card p-4 shadow-sm"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (choice !== o.id) return;
+                  void run("webSubmit", {
+                    ...quote.stay,
+                    guest: new FormData(e.currentTarget).get("guest"),
+                    planId: o.id,
+                    promotion: o.promotion,
+                    tender: new FormData(e.currentTarget).get("tender"),
+                    total: o.total,
+                    currency: quote.feed.currency,
+                  });
+                }}
+              >
+                <strong>
+                  {o.title && <span className="block text-teal-700">{o.title}</span>}
+                  {o.name} · {format(o.total, quote.feed.currency, ar)}
+                </strong>
+                <p className="text-sm text-muted-foreground">
+                  {t("إجمالي الإقامة شامل الضريبة", "Stay total including tax")} · {nights}{" "}
+                  {t("ليالٍ", "nights")}
+                </p>
+                {choice !== o.id ? (
+                  <Button type="button" className="min-h-12" onClick={() => choose(o.id)}>
+                    {t("اختيار الغرفة", "Choose room")}
+                  </Button>
+                ) : (
+                  <>
+                    <div className="rounded-xl bg-teal-50 p-3 leading-7 text-teal-950">
+                      <bdi dir="ltr">
+                        {arrival} → {departure}
+                      </bdi>
+                      <p>
+                        {t("البالغون", "Adults")} · {String(Reflect.get(quote.stay, "adults"))} —{" "}
+                        {t("الأطفال", "Children")} · {String(Reflect.get(quote.stay, "children"))}
+                      </p>
+                    </div>
+                    <label>
+                      {t("اسم النزيل", "Guest name")}
+                      <Input name="guest" defaultValue={savedName} required maxLength={100} />
+                    </label>
+                    <label>
+                      {t("طريقة الدفع", "Payment method")}
+                      <select
+                        name="tender"
+                        className="block w-full rounded-xl border bg-background p-3"
+                      >
+                        <option value="desk">{t("عند الاستقبال", "Pay at reception")}</option>
+                        {quote.feed.transfer && (
+                          <option value="transfer">
+                            {t("تحويل بنكي بعد التأكيد", "Bank transfer after confirmation")}
+                          </option>
+                        )}
+                      </select>
+                    </label>
+                    <Button className="min-h-12" type="submit">
+                      {t("إرسال الطلب", "Submit request")}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => choose("")}>
+                      {t("تغيير الغرفة", "Change room")}
+                    </Button>
+                  </>
+                )}
+              </form>
+            ))}
+        </>
+      )}
+      <p role="status" className="font-semibold">
+        {notice}
       </p>
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onChange={() => {
-          setQuote(undefined);
-          setNotice("");
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          void run("webSearch", {
-            arrival: f.get("arrival"),
-            departure: f.get("departure"),
-            adults: Number(f.get("adults")),
-            children: Number(f.get("children")),
-          });
-        }}
-      >
-        <label>
-          {t("الوصول", "Arrival")}
-          <Input name="arrival" type="date" required />
-        </label>
-        <label>
-          {t("المغادرة", "Departure")}
-          <Input name="departure" type="date" required />
-        </label>
-        <label>
-          {t("البالغون", "Adults")}
-          <Input name="adults" type="number" min={1} max={30} defaultValue={1} required />
-        </label>
-        <label>
-          {t("الأطفال", "Children")}
-          <Input name="children" type="number" min={0} max={29} defaultValue={0} required />
-        </label>
-        <Button>{t("بحث", "Search")}</Button>
-      </form>
-      {quote?.feed.offers.map((o) => (
-        <form
-          key={o.id}
-          className="grid gap-2 border-t pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run("webSubmit", {
-              ...quote.stay,
-              guest: new FormData(e.currentTarget).get("guest"),
-              planId: o.id,
-              promotion: o.promotion,
-              tender: new FormData(e.currentTarget).get("tender"),
-              total: o.total,
-              currency: quote.feed.currency,
-            });
-          }}
-        >
-          <strong>
-            {o.title && <span className="block text-teal-700">{o.title}</span>}
-            {o.name} · {format(o.total, quote.feed.currency, ar)}
-          </strong>
-          <label>
-            {t("اسم النزيل", "Guest name")}
-            <Input name="guest" defaultValue={savedName} required maxLength={100} />
-          </label>
-          <label>
-            {t("طريقة الدفع", "Payment method")}
-            <select name="tender" className="block w-full rounded-xl border bg-background p-3">
-              <option value="desk">{t("عند الاستقبال", "Pay at reception")}</option>
-              {quote.feed.transfer && (
-                <option value="transfer">
-                  {t("تحويل بنكي بعد التأكيد", "Bank transfer after confirmation")}
-                </option>
-              )}
-            </select>
-          </label>
-          <Button>{t("إرسال الطلب", "Submit request")}</Button>
-        </form>
-      ))}
-      <p role="status">{notice}</p>
+      {historyOnly && !loaded && !notice && <p>{t("جارٍ تحميل الطلبات…", "Loading requests…")}</p>}
+      {historyOnly && loaded && !history.length && (
+        <p>{t("لا توجد طلبات لهذا الفندق.", "No requests at this hotel.")}</p>
+      )}
+      {history.length > 0 && (
+        <h3 className="text-lg font-bold">{t("متابعة الطلبات", "Request history")}</h3>
+      )}
       <div aria-live="polite">
         {history.map((x) => (
-          <p key={x.id} className="break-words border-t py-2">
+          <p key={x.id} className="mb-3 space-y-2 rounded-xl border p-4 wrap-anywhere">
             <span dir="ltr">
               {x.arrival} → {x.departure}
             </span>{" "}
             · {format(x.total, x.currency, ar)} ·{" "}
-            <strong>{ar ? (labels[x.status] ?? x.status) : x.status}</strong> {x.reservation}
-            {x.tender === "transfer" && (
+            <strong
+              className={
+                x.status === "confirmed"
+                  ? "text-teal-700"
+                  : x.status === "pending"
+                    ? "text-amber-700"
+                    : "text-muted-foreground"
+              }
+            >
+              {ar ? (labels[x.status] ?? x.status) : x.status}
+            </strong>{" "}
+            {x.reservation}
+            <span className="block text-sm">
+              {t("مرجع الطلب", "Request reference")} · <bdi>{x.id.slice(0, 8).toUpperCase()}</bdi>
+            </span>
+            {x.tender === "desk" && (
+              <span className="block">{t("الدفع عند الاستقبال", "Pay at reception")}</span>
+            )}
+            {x.tender === "transfer" && ["pending", "confirmed"].includes(x.status) && (
               <span className="block rounded-xl bg-muted p-3">
                 {x.destination ? (
                   <>

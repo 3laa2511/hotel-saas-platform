@@ -1598,6 +1598,32 @@ try {
   assert.ok(!(await marketApi({ ...submitDeal, total: 1 })).ok);
   const pending = (await ok(marketApi(submitDeal), "market submitDeal")).requests[0];
   assert.equal(pending.destination, null);
+  const receptionPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  receptionPage.setDefaultTimeout(12000);
+  await receptionPage.goto(origin + "/staff/login", { waitUntil: "networkidle" });
+  await receptionPage.locator("input[name=branch]").fill("isolated-01");
+  const signInDesk = receptionPage.locator("form:has(input[name=email]):visible").first();
+  await signInDesk.locator("[name=email]").fill(employee.email);
+  await signInDesk.locator("[name=password]").fill(password);
+  await signInDesk.locator("button[type=submit]").click();
+  await receptionPage
+    .getByRole("button", { name: /طلبات الموقع/ })
+    .first()
+    .click();
+  await receptionPage.getByLabel("بحث طلبات الموقع").fill(pending.id.slice(0, 8).toUpperCase());
+  const requestCard = receptionPage
+    .locator("article")
+    .filter({ hasText: pending.id.slice(0, 8).toUpperCase() });
+  await requestCard.first().waitFor();
+  await receptionPage.getByLabel("تصفية الدفع").selectOption("desk");
+  assert.equal(await requestCard.count(), 0);
+  await receptionPage.getByLabel("تصفية الدفع").selectOption("transfer");
+  await requestCard.first().waitFor();
+  assert.ok(
+    await receptionPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+  );
+  await receptionPage.close();
+  console.log("PASS mobile reception lookup by guest reference and bank transfer filter");
   await ok(desk({ op: "acceptWeb", id: pending.id }), "reception confirms deal");
   const confirmed = (
     await ok(marketApi({ action: "webHistory" }), "guest transfer instructions")
@@ -1658,6 +1684,32 @@ try {
     { timeout: 8000 },
   );
   assert.ok(await mobileHotel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobileHotel.getByText("دخول النزيل أو إنشاء حساب بدون حجز").click();
+  await mobileHotel.locator("details input[name=email]").first().fill(address);
+  await mobileHotel.locator("details input[name=password]").first().fill(password);
+  await mobileHotel.getByRole("button", { name: "دخول", exact: true }).click();
+  const travelMenu = mobileHotel.getByRole("navigation", { name: "أقسام بوابة النزيل" });
+  await travelMenu.getByRole("link", { name: "طلبات الحجز" }).click();
+  await mobileHotel.getByRole("combobox").first().selectOption(hotelId);
+  await mobileHotel
+    .getByText(new RegExp(pending.id.slice(0, 8).toUpperCase()))
+    .first()
+    .waitFor({ timeout: 9000 });
+  await travelMenu.getByRole("link", { name: "المفضلة" }).click();
+  await mobileHotel
+    .getByRole("button", { name: /إزالة من المفضلة/ })
+    .first()
+    .waitFor({ timeout: 8000 });
+  await travelMenu.getByRole("link", { name: "ملفي الشخصي" }).click();
+  await mobileHotel.locator("#guest-profile").getByText(address, { exact: true }).waitFor({ timeout: 8000 });
+  assert.ok(
+    await mobileHotel.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+  );
+  await mobileHotel.setViewportSize({ width: 1440, height: 900 });
+  assert.ok(await travelMenu.evaluate((el) => getComputedStyle(el).position === "sticky"));
+  console.log(
+    "PASS standalone guest login, confirmed request reference, saved hotel, profile and RTL desktop sidebar",
+  );
   await mobileHotel.close();
   const guestDevice = "https://fcm.googleapis.com/fcm/send/market149test";
   assert.equal((await ok(pushApi("config", {}, travelerToken), "guest key")).publicKey, publicKey);

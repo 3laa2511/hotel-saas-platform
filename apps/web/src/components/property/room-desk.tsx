@@ -52,6 +52,18 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
   const [focus, setFocus] = useState<DeskCatalog["reservations"][number]>();
+  const [onlineQuery, queryOnline] = useState("");
+  const [tenderFilter, selectTender] = useState("all");
+  const queue = (data?.requests ?? [])
+    .filter(
+      (q) =>
+        (tenderFilter === "all" || (q.tender ?? "desk") === tenderFilter) &&
+        [q.guest, q.category, q.plan, q.id, q.arrival]
+          .join(" ")
+          .toLowerCase()
+          .includes(onlineQuery.trim().toLowerCase()),
+    )
+    .sort((a, b) => a.arrival.localeCompare(b.arrival));
   const [guestSearch, setGuestSearch] = useState("");
   const [bookingState, setBookingState] = useState<"all" | "hold" | "confirmed">("all");
   const matches =
@@ -842,11 +854,73 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   }
                 />
               </label>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      window.location.origin +
+                        "/book?" +
+                        new URLSearchParams({
+                          companyId: scope.companyId,
+                          propertyId: scope.propertyId,
+                        }).toString(),
+                    );
+                    setMessage(t("تم نسخ رابط الحجز", "Booking link copied"));
+                  } catch {
+                    setMessage(
+                      t("حدد الرابط أعلاه وانسخه يدويًا", "Select and copy the link above"),
+                    );
+                  }
+                }}
+              >
+                {t("نسخ رابط الحجز", "Copy booking link")}
+              </Button>
               {!data.requests.length && <p>{t("لا توجد طلبات معلقة", "No pending requests")}</p>}
-              {data.requests.map((q) => (
-                <article className={row} key={q.id}>
+              {data.requests.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted p-4">
+                  <Input
+                    className="min-h-12 min-w-0 flex-1 basis-60"
+                    type="search"
+                    aria-label={t("بحث طلبات الموقع", "Search web requests")}
+                    placeholder={t(
+                      "الاسم أو مرجع الطلب أو تاريخ الوصول",
+                      "Name, reference or arrival date",
+                    )}
+                    value={onlineQuery}
+                    onChange={(e) => queryOnline(e.target.value)}
+                  />
+                  <select
+                    className="min-h-12 rounded-xl border bg-background px-3"
+                    aria-label={t("تصفية الدفع", "Filter payment")}
+                    value={tenderFilter}
+                    onChange={(e) => selectTender(e.target.value)}
+                  >
+                    <option value="all">{t("كل طرق الدفع", "All payments")}</option>
+                    <option value="desk">{t("عند الاستقبال", "At reception")}</option>
+                    <option value="transfer">{t("تحويل بنكي", "Bank transfer")}</option>
+                  </select>
+                  <p role="status">
+                    {queue.length} / {data.requests.length} ·{" "}
+                    {t("الأقرب وصولاً أولاً", "Earliest arrival first")}
+                  </p>
+                </div>
+              )}
+              {queue.map((q) => (
+                <article
+                  className="my-3 grid gap-3 rounded-2xl border p-4 shadow-sm md:grid-cols-2"
+                  key={q.id}
+                >
+                  <span className="font-semibold text-teal-700 md:col-span-2">
+                    {t("مرجع الطلب", "Request reference")} ·{" "}
+                    <bdi>{q.id.slice(0, 8).toUpperCase()}</bdi>
+                  </span>
                   <strong>
-                    {q.guest} · {q.category} · {q.plan} · {q.tender==="transfer"?t("تحويل بنكي","Bank transfer"):t("الدفع في الاستقبال","Pay at reception")}
+                    {q.guest} · {q.category} · {q.plan} ·{" "}
+                    {q.tender === "transfer"
+                      ? t("تحويل بنكي", "Bank transfer")
+                      : t("الدفع في الاستقبال", "Pay at reception")}
                   </strong>
                   <span dir="ltr">
                     {q.arrival} → {q.departure}
@@ -863,8 +937,23 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     return (
                       <Button
                         key={op}
+                        variant={op === "acceptWeb" ? "default" : "outline"}
+                        className="min-h-12"
                         onClick={() => {
-                          if (window.confirm(label + " · " + q.guest + "?"))
+                          if (
+                            window.confirm(
+                              label +
+                                " · " +
+                                q.guest +
+                                " · " +
+                                q.arrival +
+                                " → " +
+                                q.departure +
+                                " · " +
+                                price(q.total) +
+                                "?",
+                            )
+                          )
                             void run({ op, id: q.id });
                         }}
                       >

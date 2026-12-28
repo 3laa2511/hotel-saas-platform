@@ -1,3 +1,4 @@
+import { GuestNavigation } from "./guest-navigation";
 import { Market } from "./market";
 import { RoomTaskInbox } from "../property/room-workspace";
 import { GuestPersonal } from "./guest-personal";
@@ -7,7 +8,7 @@ import { stayPolicy } from "@/lib/room-desk";
 import { GuestServices } from "./guest-services";
 import { useEffect, useState, type FormEvent } from "react";
 import { WebBooking } from "./web-booking";
-import { Bell, Gift, Hotel, UserRound, BedDouble, CalendarDays, CalendarPlus } from "lucide-react";
+import { Gift, Hotel } from "lucide-react";
 import { z } from "zod";
 import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
 import { CustomerBookingUpdates } from "./customer-booking-updates";
@@ -69,7 +70,9 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
   useEffect(() => {
     const sync = () => {
       const id = window.location.hash.slice(7);
-      if (["market", "profile", "stay", "reservations", "new-booking", "offers"].includes(id))
+      if (
+        ["market", "saved", "profile", "stay", "reservations", "new-booking", "offers"].includes(id)
+      )
         setSection(id);
     };
     sync();
@@ -480,20 +483,6 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
             <button
               className={buttonClass}
               disabled={busy}
-              onClick={() => void mutate({ action: "subscribe", enabled: true })}
-            >
-              {ar ? "اشترك في العروض" : "Follow offers"}
-            </button>
-            <button
-              className={buttonClass}
-              disabled={busy}
-              onClick={() => void mutate({ action: "subscribe", enabled: false })}
-            >
-              {ar ? "إلغاء الاشتراك" : "Unsubscribe"}
-            </button>
-            <button
-              className={buttonClass}
-              disabled={busy}
               onClick={() => setRevision((v) => v + 1)}
             >
               {ar ? "تحديث" : "Refresh"}
@@ -502,160 +491,165 @@ function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
               {ar ? "خروج" : "Sign out"}
             </button>
           </div>
-          <nav
-            aria-label={ar ? "أقسام بوابة النزيل" : "Guest portal sections"}
-            className="meridian-tabs sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-2xl border bg-card p-2 shadow-panel"
-          >
-            {(
-              [
-                ["market", ar ? "الفنادق والعروض" : "Hotels & deals", BedDouble],
-                ["profile", ar ? "ملفي الشخصي" : "My profile", UserRound],
-                ["stay", ar ? "إقامتي" : "My stay", BedDouble],
-                ["reservations", ar ? "حجوزاتي" : "My bookings", CalendarDays],
-                ["new-booking", ar ? "حجز جديد" : "New booking", CalendarPlus],
-                ["offers", ar ? "العروض" : "Offers", Bell],
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <a
-                key={id}
-                aria-current={section === id ? "page" : undefined}
-                className={
-                  "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold " +
-                  (section === id
-                    ? "bg-primary text-primary-foreground"
-                    : "hover:bg-brand-soft hover:text-brand-ink")
-                }
-                href={"#guest-" + id}
-                onClick={() => setSection(id)}
+          <div className="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
+            <GuestNavigation ar={ar} section={section} onSelect={setSection} hotel />
+            <div className="min-w-0">
+              <div hidden={section !== "market" && section !== "saved"}>
+                <Market
+                  ar={ar}
+                  token={token}
+                  scope={scope}
+                  section={section === "saved" ? "saved" : "market"}
+                />
+              </div>
+              <div hidden={section !== "profile"}>
+                <GuestPersonal
+                  key={profileKey}
+                  token={token}
+                  ar={ar}
+                  scope={scope}
+                  onName={setSavedName}
+                />
+              </div>
+              <div id="guest-stay" hidden={section !== "stay"} className="scroll-mt-36 space-y-3">
+                <RoomTaskInbox scope={scope} ar={ar} token={token} guest />
+                <GuestServices
+                  scope={scope}
+                  ar={ar}
+                  token={token}
+                  staff={false}
+                  cafeDisabled={brand?.guestOrders === false}
+                />
+              </div>
+              <div
+                hidden={section !== "reservations"}
+                id="guest-reservations"
+                className="scroll-mt-36"
               >
-                <Icon size={17} />
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div hidden={section !== "market"}>
-            <Market ar={ar} token={token} scope={scope} />
-          </div>
-          <div hidden={section !== "profile"}>
-            <GuestPersonal
-              key={profileKey}
-              token={token}
-              ar={ar}
-              scope={scope}
-              onName={setSavedName}
-            />
-          </div>
-          <div id="guest-stay" hidden={section !== "stay"} className="scroll-mt-36 space-y-3">
-            <RoomTaskInbox scope={scope} ar={ar} token={token} guest />
-            <GuestServices
-              scope={scope}
-              ar={ar}
-              token={token}
-              staff={false}
-              cafeDisabled={brand?.guestOrders === false}
-            />
-          </div>
-          <div hidden={section !== "reservations"} id="guest-reservations" className="scroll-mt-36">
-            <CustomerBookingUpdates
-              onLinked={() => refreshProfile((n) => n + 1)}
-              scope={scope}
-              token={token}
-              ar={ar}
-              onExpired={() => {
-                setToken(null);
-                setOffers([]);
-                setLoaded(false);
-                setNotice("expired");
-              }}
-            />
-          </div>
-          <div hidden={section !== "new-booking"} id="guest-new-booking" className="scroll-mt-36">
-            {brand && !brand.onlineBooking && (
-              <p className="p-2 text-sm">
-                {ar
-                  ? "الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق."
-                  : "New web bookings are temporarily closed. Contact the hotel."}
-              </p>
-            )}
-            <WebBooking
-              savedName={savedName}
-              scope={scope}
-              token={token}
-              ar={ar}
-              disabled={brand?.onlineBooking === false}
-            />
-            {brand?.policy && (
-              <div className="rounded-lg border p-3">
-                <strong>{ar ? "سياسة الإقامة" : "Stay policy"}</strong>
-                <p>
-                  {ar ? "الوصول" : "Check-in"} {brand.policy.checkIn} ·{" "}
-                  {ar ? "المغادرة" : "Check-out"} {brand.policy.checkOut}
-                </p>
-                <p>
-                  {ar ? "عدد الليالي المسموح" : "Permitted nights"} {brand.policy.min}–
-                  {brand.policy.max}
-                </p>
-                <p className="whitespace-pre-wrap break-words">{brand.policy.text}</p>
+                <CustomerBookingUpdates
+                  onLinked={() => refreshProfile((n) => n + 1)}
+                  scope={scope}
+                  token={token}
+                  ar={ar}
+                  onExpired={() => {
+                    setToken(null);
+                    setOffers([]);
+                    setLoaded(false);
+                    setNotice("expired");
+                  }}
+                />
               </div>
-            )}
-          </div>
-          <div hidden={section !== "offers"} className="space-y-3">
-            <h3 id="guest-offers" className="scroll-mt-36 text-xl font-bold">
-              {ar ? "العروض والإشعارات" : "Offers and notifications"}
-            </h3>
-            {!loaded ? (
-              <p className="text-sm text-muted-foreground">
-                {ar ? "لم يتم تحميل الإشعارات بعد." : "Notifications not loaded yet."}
-              </p>
-            ) : offers.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {ar
-                  ? "لا توجد عروض نشطة في اشتراكك حاليًا."
-                  : "No active offers in your subscription."}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {offers.map((offer) => (
-                  <article
-                    key={offer.offer_id}
-                    className="flex items-start gap-3 rounded-lg border p-3"
+              <div
+                hidden={section !== "new-booking"}
+                id="guest-new-booking"
+                className="scroll-mt-36"
+              >
+                {brand && !brand.onlineBooking && (
+                  <p className="p-2 text-sm">
+                    {ar
+                      ? "الحجوزات الجديدة من الموقع متوقفة مؤقتًا. تواصل مع الفندق."
+                      : "New web bookings are temporarily closed. Contact the hotel."}
+                  </p>
+                )}
+                <WebBooking
+                  savedName={savedName}
+                  scope={scope}
+                  token={token}
+                  ar={ar}
+                  disabled={brand?.onlineBooking === false}
+                />
+                {brand?.policy && (
+                  <div className="rounded-lg border p-3">
+                    <strong>{ar ? "سياسة الإقامة" : "Stay policy"}</strong>
+                    <p>
+                      {ar ? "الوصول" : "Check-in"} {brand.policy.checkIn} ·{" "}
+                      {ar ? "المغادرة" : "Check-out"} {brand.policy.checkOut}
+                    </p>
+                    <p>
+                      {ar ? "عدد الليالي المسموح" : "Permitted nights"} {brand.policy.min}–
+                      {brand.policy.max}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words">{brand.policy.text}</p>
+                  </div>
+                )}
+              </div>
+              <div hidden={section !== "offers"} className="space-y-3">
+                <h3 id="guest-offers" className="scroll-mt-36 text-xl font-bold">
+                  {ar ? "العروض والإشعارات" : "Offers and notifications"}
+                </h3>
+                {!loaded ? (
+                  <p className="text-sm text-muted-foreground">
+                    {ar ? "لم يتم تحميل الإشعارات بعد." : "Notifications not loaded yet."}
+                  </p>
+                ) : offers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {ar
+                      ? "لا توجد عروض نشطة في اشتراكك حاليًا."
+                      : "No active offers in your subscription."}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {offers.map((offer) => (
+                      <article
+                        key={offer.offer_id}
+                        className="flex items-start gap-3 rounded-lg border p-3"
+                      >
+                        <Gift className="mt-1 size-5 shrink-0 text-primary" />
+                        <div className="min-w-0 flex-1 space-y-1 break-words">
+                          <h3 className="font-medium">{offer.title}</h3>
+                          <p className="text-sm text-muted-foreground">{offer.description}</p>
+                          <p className="text-sm font-medium text-primary">
+                            {new Intl.NumberFormat(ar ? "ar" : "en", {
+                              style: "percent",
+                              maximumFractionDigits: 2,
+                            }).format(offer.discount_bps / 10000)}{" "}
+                            {ar ? "خصم" : "off"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ar ? "ينتهي" : "Ends"}{" "}
+                            {new Date(offer.ends_at).toLocaleString(ar ? "ar" : "en")}
+                          </p>
+                          {!offer.is_read && (
+                            <button
+                              className={buttonClass}
+                              disabled={busy}
+                              onClick={() =>
+                                void mutate({ action: "read", offerId: offer.offer_id })
+                              }
+                            >
+                              {ar ? "تحديد كمقروء" : "Mark as read"}
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className={buttonClass}
+                    disabled={busy}
+                    onClick={() => void mutate({ action: "subscribe", enabled: true })}
                   >
-                    <Gift className="mt-1 size-5 shrink-0 text-primary" />
-                    <div className="min-w-0 flex-1 space-y-1 break-words">
-                      <h3 className="font-medium">{offer.title}</h3>
-                      <p className="text-sm text-muted-foreground">{offer.description}</p>
-                      <p className="text-sm font-medium text-primary">
-                        {new Intl.NumberFormat(ar ? "ar" : "en", {
-                          style: "percent",
-                          maximumFractionDigits: 2,
-                        }).format(offer.discount_bps / 10000)}{" "}
-                        {ar ? "خصم" : "off"}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {ar ? "ينتهي" : "Ends"}{" "}
-                        {new Date(offer.ends_at).toLocaleString(ar ? "ar" : "en")}
-                      </p>
-                      {!offer.is_read && (
-                        <button
-                          className={buttonClass}
-                          disabled={busy}
-                          onClick={() => void mutate({ action: "read", offerId: offer.offer_id })}
-                        >
-                          {ar ? "تحديد كمقروء" : "Mark as read"}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
+                    {ar ? "اشترك في العروض" : "Follow offers"}
+                  </button>
+                  <button
+                    className={buttonClass}
+                    disabled={busy}
+                    onClick={() => void mutate({ action: "subscribe", enabled: false })}
+                  >
+                    {ar ? "إلغاء الاشتراك" : "Unsubscribe"}
+                  </button>
+                </div>
+                <CustomerPushSettings scope={scope} token={token} ar={ar} />
+                <p className="text-xs text-muted-foreground">
+                  {ar
+                    ? "تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم."
+                    : "Offers refresh while the page is open. Redemption requires a server-confirmed quote."}
+                </p>
               </div>
-            )}
-            <CustomerPushSettings scope={scope} token={token} ar={ar} />
-            <p className="text-xs text-muted-foreground">
-              {ar
-                ? "تُحدَّث العروض أثناء فتح الصفحة. تطبيق الخصم على الحجز يتطلب تأكيد السعر من الخادم."
-                : "Offers refresh while the page is open. Redemption requires a server-confirmed quote."}
-            </p>
-          </div>
+            </div>
+          </div>{" "}
         </>
       )}
     </section>

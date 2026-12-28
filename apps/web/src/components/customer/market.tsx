@@ -1,3 +1,10 @@
+import { myProfile, profileRequest } from "@/lib/guest-personal";
+import { GuestPersonal } from "./guest-personal";
+import { CustomerBookingUpdates } from "./customer-booking-updates";
+import { RoomTaskInbox } from "../property/room-workspace";
+import { GuestServices } from "./guest-services";
+import { useMemo } from "react";
+import { GuestNavigation } from "./guest-navigation";
 import { Gallery, Picture, photo } from "./showcase";
 import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
 import { Heart } from "lucide-react";
@@ -47,7 +54,80 @@ async function post(body: object, token?: string) {
   if (!r.ok) throw Error();
   return r.json() as Promise<unknown>;
 }
-export function Market({ ar, token, scope }: { ar: boolean; token?: string; scope?: Scope }) {
+function ignoreName() {}
+function HotelBooking({ ar, token, scope }: { ar: boolean; token: string; scope: Scope }) {
+  const [name, setName] = useState("");
+  useEffect(() => {
+    const c = new AbortController();
+    void profileRequest(token, scope, { action: "myProfile", command: { op: "read" } }, c.signal)
+      .then((raw) => {
+        const profile = myProfile.parse(raw);
+        if (!c.signal.aborted && profile.linked) setName(profile.name);
+      })
+      .catch(() => {
+        /* Manual name entry remains available. */
+      });
+    return () => c.abort();
+  }, [scope, token]);
+  return <WebBooking ar={ar} token={token} scope={scope} savedName={name} />;
+}
+function TripPanel({
+  companyId,
+  propertyId,
+  token,
+  ar,
+  section,
+  onExpired,
+}: {
+  companyId: string;
+  propertyId: string;
+  token: string;
+  ar: boolean;
+  section: string;
+  onExpired: () => void;
+}) {
+  const scope = useMemo(() => ({ companyId, propertyId }), [companyId, propertyId]);
+  const [orders, enable] = useState(false);
+  useEffect(() => {
+    if (section !== "stay") return;
+    let live = true;
+    void post({ ...scope, action: "portalInfo" })
+      .then((v) => {
+        if (live) enable(z.object({ guestOrders: z.boolean() }).parse(v).guestOrders);
+      })
+      .catch(() => {
+        if (live) enable(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [scope, section]);
+  const common = { scope, token, ar };
+  if (section === "profile") return <GuestPersonal {...common} onName={ignoreName} />;
+  if (section === "reservations")
+    return <CustomerBookingUpdates {...common} onExpired={onExpired} />;
+  if (section === "stay")
+    return (
+      <>
+        <RoomTaskInbox {...common} guest />
+        <GuestServices {...common} staff={false} cafeDisabled={!orders} />
+      </>
+    );
+  return <WebBooking {...common} historyOnly />;
+}
+export function Market({
+  ar,
+  token,
+  scope,
+  section = "market",
+  onExpired,
+}: {
+  section?: string;
+  onExpired?: () => void;
+  ar: boolean;
+  token?: string;
+  scope?: Scope;
+}) {
   const t = (a: string, b: string) => (ar ? a : b);
   const known = useRef<Set<string> | null>(null);
   const [rows, set] = useState<z.infer<typeof schema>>(),
@@ -105,6 +185,9 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
       live = false;
     };
   }, [token, scope, revision]);
+  const [sort, order] = useState("recommended");
+  const [tripHotel, chooseTrip] = useState("");
+  const trip = rows?.find((h) => h.propertyId === tripHotel);
   const [saved, save] = useState<string[]>([]),
     [favoritesOnly, showSaved] = useState(false);
   useEffect(() => {
@@ -118,15 +201,34 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
+  useEffect(() => {
+    const reset = () => {
+      if (!location.hash.startsWith("#guest-")) return;
+      const u = new URL(location.href);
+      if (u.searchParams.has("hotel")) {
+        u.searchParams.delete("hotel");
+        u.searchParams.delete("group");
+        history.replaceState(history.state, "", u);
+        pick(undefined);
+      }
+      search("");
+      filter(false);
+      showSaved(false);
+    };
+    window.addEventListener("hashchange", reset);
+    return () => window.removeEventListener("hashchange", reset);
+  }, []);
   function openHotel(target?: Scope) {
     const u = new URL(location.href);
     if (target) {
+      chooseTrip(target.propertyId);
       u.searchParams.set("hotel", target.propertyId);
       u.searchParams.set("group", target.companyId);
     } else {
       u.searchParams.delete("hotel");
       u.searchParams.delete("group");
     }
+    if (target) u.hash = "";
     history.pushState(history.state, "", u);
     pick(target);
     window.scrollTo({ top: 0 });
@@ -180,12 +282,18 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
   }
   const list = rows
     ?.slice()
-    .sort((a, b) => Number(saved.includes(b.propertyId)) - Number(saved.includes(a.propertyId)))
+    .sort((a, b) =>
+      sort === "name"
+        ? a.name.localeCompare(b.name, ar ? "ar" : "en")
+        : sort === "offers"
+          ? b.deals.length - a.deals.length
+          : Number(saved.includes(b.propertyId)) - Number(saved.includes(a.propertyId)),
+    )
     .filter(
       (h) =>
-        (!favoritesOnly || saved.includes(h.propertyId)) &&
-        (!only || h.deals.length) &&
-        [h.name, ...h.deals.flatMap((d) => [d.title, d.room])]
+        ((section !== "saved" && !favoritesOnly) || saved.includes(h.propertyId)) &&
+        ((section !== "deals" && !only) || h.deals.length) &&
+        [h.name, h.facilities ?? "", ...h.deals.flatMap((d) => [d.title, d.room])]
           .join(" ")
           .toLowerCase()
           .includes(term.trim().toLowerCase()),
@@ -193,22 +301,81 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
   const current = rows?.find(
     (h) => h.propertyId === selected?.propertyId && h.companyId === selected?.companyId,
   );
+  if (["trips", "profile", "reservations", "stay"].includes(section) && token && onExpired)
+    return (
+      <section className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border bg-card p-5">
+        <h2 className="text-2xl font-bold">
+          {section === "stay"
+            ? t("خدمات الإقامة", "Stay services")
+            : section === "profile"
+              ? t("ملفي الشخصي", "My profile")
+              : section === "reservations"
+                ? t("حجوزاتي", "My bookings")
+                : t("متابعة طلبات الحجز", "Track your bookings")}
+        </h2>
+        <label>
+          {t("اختر الفندق", "Select hotel")}
+          <select
+            className="mt-2 block min-h-12 w-full rounded-xl border bg-background px-3"
+            value={tripHotel}
+            onChange={(e) => chooseTrip(e.target.value)}
+          >
+            <option value="">{t("اختر الفندق", "Choose hotel")}</option>
+            {rows?.map((h) => (
+              <option key={h.propertyId} value={h.propertyId}>
+                {h.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {failed ? (
+          <p role="alert">{t("تعذر تحميل الفنادق", "Could not load hotels")}</p>
+        ) : !rows ? (
+          <p>…</p>
+        ) : !rows.length ? (
+          <p>{t("لا توجد فنادق متاحة حاليًا", "No hotels available")}</p>
+        ) : null}
+        {trip && (
+          <TripPanel
+            key={trip.propertyId}
+            companyId={trip.companyId}
+            propertyId={trip.propertyId}
+            section={section}
+            token={token}
+            ar={ar}
+            onExpired={onExpired}
+          />
+        )}
+      </section>
+    );
   return (
-    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
+    <section className="min-w-0 space-y-4 rounded-3xl border bg-card p-3 sm:p-5">
       <Toaster position="top-center" />
-      <div className="rounded-2xl bg-gradient-to-bl from-teal-800 to-slate-900 p-5 text-white">
+      <div className="rounded-2xl bg-linear-to-bl from-teal-700 via-teal-900 to-slate-950 p-6 sm:p-8 text-white">
         <Hotel className="mb-3" />
         <h2 className="text-2xl font-bold">
-          {t("فين تحب تقيم؟", "Where would you like to stay?")}
+          {section === "alerts"
+            ? t("تفضيلات الإشعارات", "Notification preferences")
+            : (current?.name ??
+              (section === "saved"
+                ? t("فنادقك المفضلة", "Your favorite hotels")
+                : section === "deals"
+                  ? t("عروض الإقامة", "Stay deals")
+                  : t("أين تحب أن تقيم؟", "Where would you like to stay?")))}
         </h2>
         <p className="mt-2 text-sm">
-          {t(
-            "اختر الفندق وشاهد السعر الإجمالي قبل إرسال الطلب.",
-            "Choose a hotel and check your stay total before requesting a room.",
-          )}
+          {section === "alerts"
+            ? t(
+                "اختر متابعة العروض ثم فعّل التنبيهات على جهازك.",
+                "Follow offers, then enable alerts on your device.",
+              )
+            : t(
+                "اختر الفندق وشاهد السعر الإجمالي قبل إرسال الطلب.",
+                "Choose a hotel and check your stay total before requesting a room.",
+              )}
         </p>
       </div>
-      {token && enabled !== undefined && (
+      {token && enabled !== undefined && (scope || section === "alerts") && (
         <Button
           variant="outline"
           disabled={busy}
@@ -236,7 +403,7 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
             : t("تابع عروض كل الفنادق داخل البوابة", "Follow all hotels in this portal")}
         </Button>
       )}
-      {enabled && (
+      {enabled && (scope || section === "alerts") && (
         <p role="status" className="rounded-xl bg-teal-50 p-3 text-teal-900">
           {t("عروض سارية على المنصة", "Active platform offers")} ·{" "}
           {rows?.reduce((n, h) => n + h.deals.length, 0) ?? "…"}
@@ -250,7 +417,7 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
           </Button>
         </p>
       )}
-      {enabled && token && rows?.[0] && (
+      {enabled && token && (scope || section === "alerts") && rows?.[0] && (
         <details className="rounded-xl border p-3">
           <summary className="cursor-pointer">
             {t("إشعارات العروض على الجهاز", "Device alerts for offers")}
@@ -262,12 +429,21 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
           />
         </details>
       )}
-      {current && selected ? (
+      {section === "alerts" ? (
+        enabled && rows?.length === 0 ? (
+          <p>
+            {t(
+              "يتاح تسجيل الجهاز عند فتح أول فندق للحجز.",
+              "Device registration opens when a hotel is available.",
+            )}
+          </p>
+        ) : null
+      ) : current && selected ? (
         <>
           <Button variant="outline" onClick={() => openHotel()}>
             {t("كل الفنادق", "All hotels")}
           </Button>
-          <h3 className="text-xl font-bold">{current.name}</h3>
+
           {favorite(current.propertyId)}
           <Gallery images={current.images} ar={ar} />
           {current.description && (
@@ -295,7 +471,7 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
             </div>
           ))}
           {token ? (
-            <WebBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
+            <HotelBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
           ) : (
             <Button
               onClick={() =>
@@ -311,7 +487,7 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            {token && (
+            {token && section !== "saved" && (
               <Button
                 className="h-12"
                 variant={favoritesOnly ? "default" : "outline"}
@@ -329,35 +505,59 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
               value={term}
               onChange={(e) => search(e.target.value)}
             />
-            <Button
-              className="h-12"
-              aria-pressed={only}
-              variant={only ? "default" : "outline"}
-              onClick={() => filter(!only)}
+            <select
+              className="h-12 max-w-full rounded-xl border bg-background px-3"
+              aria-label={t("ترتيب الفنادق", "Sort hotels")}
+              value={sort}
+              onChange={(e) => order(e.target.value)}
             >
-              <Tag />
-              {t("العروض فقط", "Deals only")}
-            </Button>
+              <option value="recommended">{t("المفضلة أولاً", "Favorites first")}</option>
+              <option value="offers">{t("الأكثر عروضًا", "Most deals")}</option>
+              <option value="name">{t("اسم الفندق", "Hotel name")}</option>
+            </select>
+            {section !== "deals" && (
+              <Button
+                className="h-12"
+                aria-pressed={only}
+                variant={only ? "default" : "outline"}
+                onClick={() => filter(!only)}
+              >
+                <Tag />
+                {t("العروض فقط", "Deals only")}
+              </Button>
+            )}
           </div>
           {!rows && !failed && <p>{t("جارٍ تحميل الفنادق…", "Loading hotels…")}</p>}
+          {list && list.length > 0 && (
+            <p className="text-sm font-semibold text-muted-foreground">
+              {t("عدد الفنادق", "Hotels found")} · {list.length}
+            </p>
+          )}
           {list?.length === 0 && (
             <p>
               {rows?.length
-                ? t("لا توجد نتائج لهذا البحث.", "No matches.")
+                ? section === "saved" && !saved.length
+                  ? t("احفظ فندقًا من قائمة الفنادق ليظهر هنا.", "Save a hotel to see it here.")
+                  : t("لا توجد نتائج لهذا البحث.", "No matches.")
                 : t(
                     "لا توجد فنادق متاحة للحجز الإلكتروني حاليًا.",
                     "No hotels are currently open for online requests.",
                   )}
             </p>
           )}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2">
             {list?.map((h) => (
               <article
                 key={h.propertyId}
-                className="flex min-w-0 flex-col gap-3 rounded-2xl border p-4"
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md"
               >
                 {h.images[0] && <Picture item={h.images[0]} />}
                 <h3 className="text-xl font-bold">{h.name}</h3>
+                {h.facilities && (
+                  <p className="line-clamp-2 break-words text-sm leading-6 text-muted-foreground">
+                    {h.facilities}
+                  </p>
+                )}
                 {favorite(h.propertyId)}
                 {saved.includes(h.propertyId) && h.deals.length > 0 && (
                   <p className="font-semibold text-teal-700">
@@ -488,6 +688,20 @@ export function Destination({ ar, token, scope }: { ar: boolean; token: string; 
 
 export function Explorer({ ar }: { ar: boolean }) {
   const t = (a: string, b: string) => (ar ? a : b);
+  const [section, navigate] = useState("market");
+  useEffect(() => {
+    const sync = () => {
+      const id = location.hash.slice(7);
+      navigate(
+        ["saved", "deals", "trips", "alerts", "stay", "profile", "reservations"].includes(id)
+          ? id
+          : "market",
+      );
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const [token, login] = useState(""),
     [create, mode] = useState(false),
     [message, notice] = useState(""),
@@ -604,7 +818,22 @@ export function Explorer({ ar }: { ar: boolean }) {
         </details>
       )}
       {message && <p role="status">{message}</p>}
-      <Market key={token ? "private" : "public"} ar={ar} {...(token ? { token } : {})} />
+      {token ? (
+        <div className="grid items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <GuestNavigation ar={ar} section={section} onSelect={navigate} />
+          <Market
+            ar={ar}
+            token={token}
+            section={section}
+            onExpired={() => {
+              login("");
+              notice(t("انتهت الجلسة. سجّل الدخول مجددًا.", "Session expired. Sign in again."));
+            }}
+          />
+        </div>
+      ) : (
+        <Market ar={ar} />
+      )}
     </div>
   );
 }

@@ -91,7 +91,7 @@ export function GuestPersonal({
     }
   }
   return (
-    <section id="guest-profile" className="rounded-2xl border bg-card p-4 space-y-4">
+    <section id="guest-profile" className="min-w-0 [overflow-wrap:anywhere] rounded-2xl border bg-card p-4 space-y-4">
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <h2 className="text-lg font-semibold">{t("ملفي الشخصي", "My profile")}</h2>
         <Button
@@ -114,12 +114,12 @@ export function GuestPersonal({
       )}
       {profile?.linked && (
         <>
-          <p className="break-words text-sm text-muted-foreground">
+          <p className="[overflow-wrap:anywhere] text-sm text-muted-foreground">
             <bdi>{profile.email}</bdi> · {t("الحجوزات المرتبطة", "Linked bookings")} (
             {profile.bookings})
           </p>
           <form key={profile.revision} onSubmit={save}>
-            <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+            <fieldset disabled={busy} className="grid min-w-0 gap-4 sm:grid-cols-2">
               <label>
                 {t("الاسم الكامل", "Full name")}
                 <Input
