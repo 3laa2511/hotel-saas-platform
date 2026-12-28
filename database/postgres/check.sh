@@ -22,3 +22,4 @@ try {
 }finally{await sql.end()}
 JS
 node e2e/recovery.mjs
+node ../../database/postgres/check-campaign.mjs

@@ -196,12 +196,12 @@ function branchCheck(value: unknown) {
     invite:scope.action==="inviteAccept"?scope.invitationId??null:null};
 }
 
-async function boundedJson(request: Request): Promise<unknown> {
+async function boundedJson(request: Request,limit=16384): Promise<unknown> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") throw new BoundaryError(415,"json_required");
   const origin=request.headers.get("origin");
   if (origin!==null && origin!==new URL(request.url).origin) throw new BoundaryError(403,"origin_forbidden");
   const length=request.headers.get("content-length");
-  if (length!==null && (!/^\d+$/.test(length) || Number(length)>16384)) throw new BoundaryError(413,"request_too_large");
+  if (length!==null && (!/^\d+$/.test(length) || Number(length)>limit)) throw new BoundaryError(413,"request_too_large");
   if (!request.body) throw new BoundaryError(400,"invalid_request");
   const reader=request.body.getReader();
   const decoder=new TextDecoder("utf-8",{fatal:true});
@@ -211,7 +211,7 @@ async function boundedJson(request: Request): Promise<unknown> {
       const {done,value}=await reader.read();
       if(done)break;
       size+=value.byteLength;
-      if(size>16384){await reader.cancel();throw new BoundaryError(413,"request_too_large");}
+      if(size>limit){await reader.cancel();throw new BoundaryError(413,"request_too_large");}
       raw+=decoder.decode(value,{stream:true});
     }
     raw+=decoder.decode();
@@ -364,6 +364,10 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
+ z.strictObject({action:z.literal("discover"),command:z.union([z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("favorite"),propertyId:uuid,enabled:z.boolean()}),z.strictObject({op:z.literal("visit"),propertyId:uuid})])}),
+ z.strictObject({...offerScope,action:z.literal("showcase"),command:z.discriminatedUnion("op",[
+ z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("save"),description:z.string().max(800),facilities:z.string().max(400)}),z.strictObject({op:z.literal("photo"),caption:z.string().trim().min(1).max(100),picture:z.string().max(240000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/=]+$/)}),
+ z.strictObject({op:z.literal("remove"),photo:uuid}),z.strictObject({op:z.literal("schedule"),offerId:uuid,sendAt:z.iso.datetime(),favoritesOnly:z.boolean()}),z.strictObject({op:z.literal("cancel"),offerId:uuid})])}),
  z.strictObject({companyId:uuid.optional(),propertyId:uuid.optional(),action:z.literal("marketRead")}),
  z.strictObject({companyId:uuid.optional(),propertyId:uuid.optional(),action:z.literal("marketConsent"),enabled:z.boolean()}),
  z.strictObject({...offerScope,action:z.literal("destination"),command:z.union([z.strictObject({op:z.enum(["read","disable"])}),z.strictObject({op:z.literal("save"),iban:z.string().max(45),beneficiary:z.string().trim().min(2).max(100)})])}),
@@ -392,7 +396,7 @@ const offerFeedRow = z.object({
 export async function handleOfferRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
   try {
     if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
-    const rawInput=await boundedJson(request);
+    const rawInput=await boundedJson(request,request.headers.get("x-hotel-photo")==="1"?245000:16384);
     const recovery=z.strictObject({action:z.literal("passwordResetRequest"),email:z.string().trim().email().max(254)}).safeParse(rawInput);
     if(recovery.success){
       const origin=new URL(request.url).origin;
@@ -413,6 +417,13 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       if(!r.ok)throw new BoundaryError(r.status>=500?503:400,"password_reset_unavailable");
       const revoked=await fetcher(validConfig(config)+"/auth/v1/logout?scope=global",{method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)}).then(v=>v.ok).catch(()=>false);
       return jsonResponse({updated:true,revoked});
+    }
+    const image=z.strictObject({action:z.literal("marketImage"),photo:uuid}).safeParse(rawInput);
+    if(image.success){
+      if(config.url==="postgresql:")return jsonResponse({image:await nativeMarket(image.data.photo)});
+      const r=await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_market_image",{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},body:JSON.stringify({photo:image.data.photo}),redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+      if(!r.ok)throw new BoundaryError(503,"identity_unavailable");
+      return jsonResponse({image:await r.json()});
     }
     if(z.strictObject({action:z.literal("market")}).safeParse(rawInput).success){
       if(config.url==="postgresql:")return jsonResponse(await nativeMarket());
@@ -445,6 +456,8 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session===false)throw new BoundaryError(401,"authentication_required");
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
+    if(data.action==="discover")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_market_guest",fetcher,{d:data.command},true));
+    if(data.action==="showcase")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_market_manage",fetcher,{c:data.companyId,p:data.propertyId,d:data.command},true));
     const scope={c:data.companyId??null,p:data.propertyId??null};
     if(data.action==="employeeRecords")return jsonResponse(employeeRecords.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_employee_records",fetcher,{...scope,d:data.command},true)));
     if(data.action==="guestRoomActivity")return jsonResponse(roomTasks.parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_room_activity",fetcher,scope,true)));
@@ -657,6 +670,9 @@ export async function handlePushRequest(request:Request,config:Config=configFrom
    const key=await providerRequest(config,token,"/rest/v1/rpc/hotel_room_push_config",fetcher,{c:d.companyId,p:d.propertyId},true);
    if(typeof key!=="string"||!/^B[A-Za-z0-9_-]{86}$/.test(key))throw new BoundaryError(503,"push_unavailable");
    publicKey=key;
+  }else if((d.action==="config"||d.action==="register")&&!enabled){
+   const result=z.object({key:z.string().regex(/^B[A-Za-z0-9_-]{86}$/)}).parse(await providerRequest(config,token,"/rest/v1/rpc/hotel_market_guest",fetcher,{d:{op:"key"}},true));
+   publicKey=result.key;
   }else if(d.action!=="disable"&&d.action!=="hrDisable"&&(!enabled||!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)))throw new BoundaryError(503,"push_unavailable");
   if(d.action==="config"||d.action==="hrConfig")return jsonResponse({publicKey});
   const scope={c:d.companyId,p:d.propertyId,ep:d.endpoint};

@@ -1,3 +1,4 @@
+import { Showcase } from "../customer/showcase";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { formatMinorUnits } from "@/services/money";
@@ -322,6 +323,7 @@ export function StaffOfferConsole({
           ))}
         </>
       )}
+      <Showcase key={scope.propertyId + revision} ar={ar} scope={scope} token={token} />
     </section>
   );
 }

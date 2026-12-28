@@ -1191,7 +1191,7 @@ try {
     const loginPayload = await loginResponse.json().catch(() => null);
     assert.equal(loginResponse.status(), 200, role + ": " + JSON.stringify(loginPayload));
     if (role === "guest") {
-      await portal.getByRole("link",{name:"إقامتي",exact:true}).click();
+      await portal.getByRole("link", { name: "إقامتي", exact: true }).click();
       await portal.locator("#guest-stay").waitFor();
       await portal.getByText("Deliver clean blanket", { exact: true }).waitFor();
       await portal.getByRole("link", { name: "ملفي الشخصي" }).click();
@@ -1609,6 +1609,74 @@ try {
   console.log(
     "PASS guest market, consent, offer snapshot, reception confirmation, owner IBAN and transfer isolation",
   );
+  const manage = (command, who = token) => marketApi({ action: "showcase", command }, who);
+  const discover = (command) =>
+    api("customer/offers", { action: "discover", command }, travelerToken);
+  const { propertyId: hotelId } = scopeIds;
+  assert.equal((await manage({ op: "read" }, travelerToken)).status, 403);
+  await ok(manage({ op: "save", description: "Quiet", facilities: "Pool" }), "facilities");
+  const picture = await page.evaluate(() =>
+    document.createElement("canvas").toDataURL("image/webp"),
+  );
+  const photoId = (await ok(manage({ op: "photo", caption: "Room", picture }), "gallery")).photos[0]
+    .id;
+  assert.equal(
+    (await ok(api("customer/offers", { action: "marketImage", photo: photoId }), "photo")).image,
+    picture,
+  );
+  assert.ok(
+    (
+      await ok(discover({ op: "favorite", propertyId: hotelId, enabled: true }), "favorite")
+    ).favorites.includes(hotelId),
+  );
+  for (let i = 0; i < 2; i++) await ok(discover({ op: "visit", propertyId: hotelId }), "visit");
+  const report = (
+    await ok(
+      manage({
+        op: "schedule",
+        offerId: promo,
+        sendAt: new Date(Date.now() + 1800000).toISOString(),
+        favoritesOnly: true,
+      }),
+      "campaign",
+    )
+  ).stats.find((s) => s.id === promo);
+  assert.deepEqual([report.visitors, report.bookings, report.net], [1, 1, 0]);
+  const claimCampaign = async () => {
+    const ticket = crypto.randomUUID();
+    await sql`insert into hotel_private.campaign_ticks values(sha256(convert_to(${ticket}::text,'UTF8')),now()+interval '2 minutes')`;
+    const batch = (await sql`select public.hotel_campaign_claim(${ticket}) payload`)[0].payload;
+    await assert.rejects(sql`select public.hotel_campaign_claim(${ticket})`);
+    return batch.attempts.length;
+  };
+  const mobileHotel = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await mobileHotel.goto(origin + "/book?hotel=" + hotelId + "&group=" + scopeIds.companyId);
+  await mobileHotel.getByText("Pool", { exact: true }).waitFor({ timeout: 12000 });
+  await mobileHotel.waitForFunction(
+    () => document.querySelector('img[alt="Room"]')?.naturalWidth > 0,
+    null,
+    { timeout: 8000 },
+  );
+  assert.ok(await mobileHotel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await mobileHotel.close();
+  const guestDevice = "https://fcm.googleapis.com/fcm/send/market149test";
+  assert.equal((await ok(pushApi("config", {}, travelerToken), "guest key")).publicKey, publicKey);
+  await ok(
+    pushApi("register", { endpoint: guestDevice, booking: false, offers: true }, travelerToken),
+    "guest device",
+  );
+  await sql`update hotel_private.push_devices set registered_at=now()-interval '5 minutes' where endpoint=${guestDevice}`;
+
+  assert.equal(await claimCampaign(), 0);
+  await sql`update hotel_private.offer_campaigns set send_at=now()-interval '1 minute' where offer_id=${promo}`;
+  assert.equal(await claimCampaign(), 0);
+  await ok(marketApi({ action: "marketConsent", enabled: true }), "consent");
+  await sql`update hotel_private.market_consent set changed_at=now()-interval '3 minutes'`;
+  assert.equal(await claimCampaign(), 1);
+  assert.equal(await claimCampaign(), 0);
+  await ok(manage({ op: "cancel", offerId: promo }), "cancel campaign");
+  await ok(manage({ op: "remove", photo: photoId }), "remove");
+  console.log("PASS gallery, favorites, campaign consent, one-use dispatch, attribution");
   assert.equal((await api("auth/logout", {}, token)).status, 204);
   assert.equal((await desk({ op: "catalog" })).status, 401);
   console.log("PASS concurrent retry, durable counts, logout revocation");

@@ -136,6 +136,9 @@ export async function nativeLogout(token: string) {
 const guestCalls = new Set([
   "hotel_guest_room_activity",
   "hotel_my_guest_profile",
+  "hotel_market_guest",
+  "hotel_register_push_device",
+  "hotel_disable_push_device",
   "hotel_web_booking",
   "hotel_offer_feed",
   "hotel_set_offer_subscription",
@@ -248,7 +251,8 @@ export async function nativeRpc(token: string, path: string, body: Record<string
     throw new AccessError(503, "identity_unavailable");
   }
 }
-export async function nativeMarket(){
+export async function nativeMarket(photo?:string){
+ if(photo)return db().begin(async tx=>{await tx.unsafe("set local role anon");const [r]=await tx`select public.hotel_market_image(${photo}) as image`;return r?.["image"];});
  return db().begin(async tx=>{await tx.unsafe("set local role anon");const [row]=await tx`select public.hotel_market() as hotels`;return row?.["hotels"];});
 }
 export async function nativePortalInfo(c: string, p: string) {

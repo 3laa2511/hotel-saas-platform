@@ -1,3 +1,6 @@
+import { Gallery, Picture, photo } from "./showcase";
+import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
+import { Heart } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
 import { Toaster, toast } from "sonner";
@@ -12,6 +15,9 @@ const schema = z.array(
     propertyId: z.string().uuid(),
     name: z.string(),
     currency: z.string(),
+    description: z.string().nullable().optional(),
+    facilities: z.string().nullable().optional(),
+    images: z.array(photo).default([]),
     deals: z.array(
       z.object({
         id: z.string(),
@@ -99,15 +105,94 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
       live = false;
     };
   }, [token, scope, revision]);
-  const list = rows?.filter(
-    (h) =>
-      (!only || h.deals.length) &&
-      [h.name, ...h.deals.flatMap((d) => [d.title, d.room])]
-        .join(" ")
-        .toLowerCase()
-        .includes(term.trim().toLowerCase()),
+  const [saved, save] = useState<string[]>([]),
+    [favoritesOnly, showSaved] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      const q = new URLSearchParams(location.search);
+      const propertyId = q.get("hotel");
+      const companyId = q.get("group");
+      pick(propertyId && companyId ? { propertyId, companyId } : undefined);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  function openHotel(target?: Scope) {
+    const u = new URL(location.href);
+    if (target) {
+      u.searchParams.set("hotel", target.propertyId);
+      u.searchParams.set("group", target.companyId);
+    } else {
+      u.searchParams.delete("hotel");
+      u.searchParams.delete("group");
+    }
+    history.pushState(history.state, "", u);
+    pick(target);
+    window.scrollTo({ top: 0 });
+  }
+  useEffect(() => {
+    let live = true;
+    if (token)
+      void post(
+        {
+          action: "discover",
+          command: selected ? { op: "visit", propertyId: selected.propertyId } : { op: "read" },
+        },
+        token,
+      )
+        .then((v) => {
+          if (live) save(z.object({ favorites: z.array(z.string()) }).parse(v).favorites);
+        })
+        .catch(() => {
+          if (live) fail(true);
+        });
+    return () => {
+      live = false;
+    };
+  }, [token, selected, revision]);
+  function favorite(propertyId: string) {
+    const on = saved.includes(propertyId);
+    return token ? (
+      <Button
+        variant="outline"
+        aria-pressed={on}
+        disabled={busy}
+        onClick={async () => {
+          lock(true);
+          try {
+            const v = await post(
+              { action: "discover", command: { op: "favorite", propertyId, enabled: !on } },
+              token,
+            );
+            save(z.object({ favorites: z.array(z.string()) }).parse(v).favorites);
+          } catch {
+            fail(true);
+          } finally {
+            lock(false);
+          }
+        }}
+      >
+        <Heart className={on ? "fill-rose-500 text-rose-500" : ""} />
+        {on ? t("إزالة من المفضلة", "Remove favorite") : t("حفظ في المفضلة", "Save favorite")}
+      </Button>
+    ) : null;
+  }
+  const list = rows
+    ?.slice()
+    .sort((a, b) => Number(saved.includes(b.propertyId)) - Number(saved.includes(a.propertyId)))
+    .filter(
+      (h) =>
+        (!favoritesOnly || saved.includes(h.propertyId)) &&
+        (!only || h.deals.length) &&
+        [h.name, ...h.deals.flatMap((d) => [d.title, d.room])]
+          .join(" ")
+          .toLowerCase()
+          .includes(term.trim().toLowerCase()),
+    );
+  const current = rows?.find(
+    (h) => h.propertyId === selected?.propertyId && h.companyId === selected?.companyId,
   );
-  const current = rows?.find((h) => h.propertyId === selected?.propertyId);
   return (
     <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
       <Toaster position="top-center" />
@@ -165,17 +250,77 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
           </Button>
         </p>
       )}
-      {current && token && selected ? (
+      {enabled && token && rows?.[0] && (
+        <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer">
+            {t("إشعارات العروض على الجهاز", "Device alerts for offers")}
+          </summary>
+          <CustomerPushSettings
+            ar={ar}
+            scope={{ companyId: rows[0].companyId, propertyId: rows[0].propertyId }}
+            token={token}
+          />
+        </details>
+      )}
+      {current && selected ? (
         <>
-          <Button variant="outline" onClick={() => pick(undefined)}>
+          <Button variant="outline" onClick={() => openHotel()}>
             {t("كل الفنادق", "All hotels")}
           </Button>
           <h3 className="text-xl font-bold">{current.name}</h3>
-          <WebBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
+          {favorite(current.propertyId)}
+          <Gallery images={current.images} ar={ar} />
+          {current.description && (
+            <p className="whitespace-pre-line break-words leading-8">{current.description}</p>
+          )}
+          {current.facilities && (
+            <div className="rounded-xl bg-teal-50 p-4 text-teal-950">
+              <h4 className="font-bold">{t("المرافق والخدمات", "Facilities")}</h4>
+              <p className="break-words">{current.facilities}</p>
+            </div>
+          )}
+          {current.deals.map((d) => (
+            <div className="rounded-xl bg-amber-50 p-4 text-amber-950" key={d.id}>
+              <strong>
+                {d.title} · {d.room}
+              </strong>
+              <p>{d.description}</p>
+              <p>
+                {formatMinorUnits(d.price, current.currency, ar ? "ar" : "en")} ·{" "}
+                {t("تقديري لليلة", "Estimated per night")}
+              </p>
+              <p dir="ltr">
+                {d.start} – {d.end}
+              </p>
+            </div>
+          ))}
+          {token ? (
+            <WebBooking key={selected.propertyId} ar={ar} token={token} scope={selected} />
+          ) : (
+            <Button
+              onClick={() =>
+                location.assign(
+                  "/book?" + new URLSearchParams(selected).toString() + "#guest-new-booking",
+                )
+              }
+            >
+              {t("دخول أو إنشاء حساب للحجز", "Sign in or register")}
+            </Button>
+          )}
         </>
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
+            {token && (
+              <Button
+                className="h-12"
+                variant={favoritesOnly ? "default" : "outline"}
+                aria-pressed={favoritesOnly}
+                onClick={() => showSaved(!favoritesOnly)}
+              >
+                {t("المفضلة", "Favorites")} ({saved.length})
+              </Button>
+            )}
             <Input
               className="h-12 min-w-0 flex-1 basis-48"
               type="search"
@@ -211,7 +356,21 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
                 key={h.propertyId}
                 className="flex min-w-0 flex-col gap-3 rounded-2xl border p-4"
               >
+                {h.images[0] && <Picture item={h.images[0]} />}
                 <h3 className="text-xl font-bold">{h.name}</h3>
+                {favorite(h.propertyId)}
+                {saved.includes(h.propertyId) && h.deals.length > 0 && (
+                  <p className="font-semibold text-teal-700">
+                    {t("عروض من فنادقك المفضلة", "Deals from your favorites")}
+                  </p>
+                )}
+                <Button
+                  className="min-h-12"
+                  variant="outline"
+                  onClick={() => openHotel({ propertyId: h.propertyId, companyId: h.companyId })}
+                >
+                  {t("صور الفندق والمرافق", "Hotel photos and facilities")}
+                </Button>
                 {h.deals.map((d) => (
                   <div key={d.id} className="space-y-1 rounded-xl bg-amber-50 p-4 text-amber-950">
                     <strong>{d.title}</strong>
@@ -232,7 +391,7 @@ export function Market({ ar, token, scope }: { ar: boolean; token?: string; scop
                   className="mt-auto min-h-12"
                   onClick={() => {
                     const target = { companyId: h.companyId, propertyId: h.propertyId };
-                    if (token) pick(target);
+                    if (token) openHotel(target);
                     else
                       location.assign(
                         "/book?" + new URLSearchParams(target).toString() + "#guest-new-booking",
@@ -343,6 +502,7 @@ export function Explorer({ ar }: { ar: boolean }) {
               const key = token;
               login("");
               try {
+                await disableLocalPush(undefined, key).catch(() => false);
                 const r = await fetch("/api/auth/logout", {
                   method: "POST",
                   headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
