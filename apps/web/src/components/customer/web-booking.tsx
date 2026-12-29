@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { validWebStay } from "@/lib/daily-work";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,43 +69,61 @@ export function WebBooking({
     expired: "انتهت المهلة",
     cancelled: "ملغي",
   };
-  async function send(action: string, values: object = {}) {
-    const r = await fetch("/api/customer/offers", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        companyId: scope.companyId,
-        propertyId: scope.propertyId,
-        action,
-        ...values,
-      }),
-      cache: "no-store",
-    });
-    if (!r.ok) throw Error();
-    return feed.parse(await r.json());
-  }
+  const [failed, fail] = useState(false);
+  const [revision, reload] = useState(0);
+  const serial = useRef(0),
+    submitting = useRef(false);
+  const send = useCallback(
+    async (action: string, values: object = {}) => {
+      const r = await fetch("/api/customer/offers", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: scope.companyId,
+          propertyId: scope.propertyId,
+          action,
+          ...values,
+        }),
+        cache: "no-store",
+      });
+      if (!r.ok) throw Error();
+      return feed.parse(await r.json());
+    },
+    [token, scope.companyId, scope.propertyId],
+  );
   useEffect(() => {
-    let active = true;
+    let active = true,
+      reading = false;
     async function refresh() {
+      if (document.hidden || reading || submitting.current) return;
+      const seq = ++serial.current;
+      reading = true;
       try {
         const result = await send("webHistory");
-        if (active) {
+        if (active && seq === serial.current) {
           setHistory(result.requests);
           ready(true);
+          fail(false);
         }
       } catch {
-        if (active) setNotice(t("تعذر تحديث الطلبات", "Could not refresh requests"));
+        if (active && seq === serial.current) fail(true);
+      } finally {
+        reading = false;
       }
     }
     void refresh();
     const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [token, scope.propertyId, scope.companyId, ar]);
+  }, [send, revision]);
   async function run(action: string, values: object) {
-    if (busy) return;
+    if (submitting.current) return;
+    submitting.current = true;
+    serial.current++;
     choose("");
     setBusy(true);
     setNotice("");
@@ -112,6 +131,8 @@ export function WebBooking({
     try {
       const result = await send(action, values);
       setHistory(result.requests);
+      ready(true);
+      fail(false);
       if (action === "webSearch") {
         setQuote({ stay: values, feed: result });
         if (!result.offers.length)
@@ -131,6 +152,7 @@ export function WebBooking({
         ),
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -173,8 +195,12 @@ export function WebBooking({
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               if (
-                !(nights >= 1 && nights <= 14) ||
-                Number(f.get("adults")) + Number(f.get("children")) > 30
+                !validWebStay({
+                  arrival,
+                  departure,
+                  adults: Number(f.get("adults")),
+                  children: Number(f.get("children")),
+                })
               ) {
                 setNotice(
                   t(
@@ -312,8 +338,24 @@ export function WebBooking({
       <p role="status" className="font-semibold">
         {notice}
       </p>
-      {historyOnly && !loaded && !notice && <p>{t("جارٍ تحميل الطلبات…", "Loading requests…")}</p>}
-      {historyOnly && loaded && !history.length && (
+      {failed && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-amber-950"
+        >
+          {t(
+            "تعذر تحديث طلباتك. قد تكون البيانات المعروضة قديمة.",
+            "Refresh failed. These requests may be out of date.",
+          )}
+          <Button type="button" variant="outline" onClick={() => reload((v) => v + 1)}>
+            {t("إعادة المحاولة", "Retry")}
+          </Button>
+        </div>
+      )}
+      {historyOnly && !failed && !loaded && !notice && (
+        <p>{t("جارٍ تحميل الطلبات…", "Loading requests…")}</p>
+      )}
+      {historyOnly && !failed && loaded && !history.length && (
         <p>{t("لا توجد طلبات لهذا الفندق.", "No requests at this hotel.")}</p>
       )}
       {history.length > 0 && (

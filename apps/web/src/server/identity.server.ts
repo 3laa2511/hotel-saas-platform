@@ -1,3 +1,4 @@
+import {validWebStay} from "@/lib/daily-work";
 import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordCommand,employeeRecords} from "@/lib/room-work";
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
 import {cashierCommand,cashierBalance,invitation,receptionAccess,returningLink} from "@/lib/booking-cashier";
@@ -450,6 +451,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     const token=readBearer(request);
     const input=offerRequest.safeParse(rawInput);
     if(!input.success)throw new BoundaryError(400,"invalid_request");
+    if ((input.data.action==="webSearch"||input.data.action==="webSubmit")&&!validWebStay(input.data)) return jsonResponse({error:"invalid_stay"},400);
     const user=userSchema.safeParse(await providerRequest(config,token,"/auth/v1/user",fetcher));
     if(!user.success)throw new BoundaryError(401,"authentication_required");
     const session=await providerRequest(config,token,"/rest/v1/rpc/hotel_current_session_exists",fetcher,{});

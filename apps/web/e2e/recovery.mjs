@@ -259,12 +259,17 @@ try {
   await page.getByRole("button", { name: "التالي · أسعار معتمدة" }).click();
   await form("rate").waitFor();
   await form("rate").getByRole("button", { name: "حفظ ونشر السعر" }).waitFor();
+  const workspaceQuery = page.getByLabel("ابحث في أقسام الإدارة");
+  await workspaceQuery.fill("تسكين");
+  await page.getByText("اضغط Enter للفتح", { exact: true }).waitFor();
+  await workspaceQuery.press("Escape");
+  assert.equal(await workspaceQuery.inputValue(), "");
   await page.getByRole("button", { name: "إدارة مديري الفندق" }).click();
   await page.getByRole("button", { name: "سجل الشركات والفنادق وتفويض الإدارة" }).waitFor();
   await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
   await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
   console.log("PASS guided setup, progress, reviewer navigation and mobile return");
-  await page.getByRole("searchbox").fill("101");
+  await page.getByRole("searchbox").fill("١٠١");
   await page.getByText("101 · Suite", { exact: true }).waitFor();
   assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
   assert.equal(
@@ -455,6 +460,9 @@ try {
   await page.getByRole("progressbar").locator("..").getByText("4 / 5", { exact: true }).waitFor();
   await button("الحجوزات").click();
   await page.getByRole("searchbox").fill("Isolated booking");
+  const arrivalsToday = page.getByRole("button", { name: /وصول اليوم/ }).first();
+  await arrivalsToday.click();
+  assert.equal(await arrivalsToday.getAttribute("aria-pressed"), "true");
   await button("استقبال النزيل").click();
   await page.getByText(reservationId, { exact: true }).waitFor();
   await button("تحميل قائمة الاستقبال").click();
@@ -662,6 +670,22 @@ try {
   const mine = (await ok(roomWork({ op: "mine" }, cleanerToken), "my assigned task")).tasks[0];
   assert.equal(mine.id, assignment.id);
   assert.equal(mine.worker, "Isolated cleaner");
+  const workerPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  workerPage.setDefaultTimeout(12000);
+  await workerPage.goto(origin + "/staff/login", { waitUntil: "networkidle" });
+  await workerPage.locator("input[name=branch]").fill("isolated-01");
+  await workerPage.locator("input[name=email]").fill(cleaningEmail);
+  await workerPage.locator("input[name=password]").fill(password);
+  await workerPage.locator("form button[type=submit]").first().click();
+  const taskFilter = workerPage.getByLabel("بحث في المهام").first();
+  await taskFilter.fill("blanket");
+  await workerPage.getByText("Deliver clean blanket", { exact: true }).first().waitFor();
+  await workerPage.getByLabel("حالة المهمة").first().selectOption("inProgress");
+  await workerPage.getByText("لا توجد نتائج مطابقة", { exact: true }).first().waitFor();
+  await workerPage.getByLabel("حالة المهمة").first().selectOption("assigned");
+  await workerPage.getByRole("button", { name: "وصلت / بدء المهمة" }).first().waitFor();
+  await workerPage.close();
+  console.log("PASS mobile worker login and assignment lookup by instruction and state");
   assert.equal((await roomWork({ op: "start", id: mine.id, version: mine.version })).status, 403);
   await ok(
     roomWork({ op: "start", id: mine.id, version: mine.version }, cleanerToken),
@@ -1589,6 +1613,16 @@ try {
     7500,
   );
   const dates = { arrival: day(5), departure: day(6), adults: 1, children: 0 };
+  for (const bad of [
+    { departure: dates.arrival },
+    { departure: day(20) },
+    { adults: 30, children: 1 },
+  ]) {
+    const invalid = await marketApi({ ...dates, ...bad, action: "webSearch" });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).error, "invalid_stay");
+  }
+  console.log("PASS API denies invalid durations and impossible guest totals before quoting");
   const rates = await ok(marketApi({ ...dates, action: "webSearch" }), "market quote");
   const rate = rates.offers.find((r) => r.promotion === promo);
   assert.equal(rate.total, 7500);
@@ -1602,6 +1636,7 @@ try {
     promotion: promo,
     tender: "transfer",
   };
+  assert.equal((await marketApi({ ...submitDeal, adults: 30, children: 2 })).status, 400);
   assert.ok(!(await marketApi({ ...submitDeal, total: 1 })).ok);
   const pending = (await ok(marketApi(submitDeal), "market submitDeal")).requests[0];
   assert.equal(pending.destination, null);

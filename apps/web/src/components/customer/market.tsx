@@ -1,3 +1,4 @@
+import { searchKey } from "@/lib/daily-work";
 import { myProfile, profileRequest } from "@/lib/guest-personal";
 import { GuestPersonal } from "./guest-personal";
 import { CustomerBookingUpdates } from "./customer-booking-updates";
@@ -305,10 +306,9 @@ export function Market({
       (h) =>
         ((section !== "saved" && !favoritesOnly) || saved.includes(h.propertyId)) &&
         ((section !== "deals" && !only) || h.deals.length) &&
-        [h.name, h.facilities ?? "", ...h.deals.flatMap((d) => [d.title, d.room])]
-          .join(" ")
-          .toLowerCase()
-          .includes(term.trim().toLowerCase()),
+        searchKey(
+          [h.name, h.facilities ?? "", ...h.deals.flatMap((d) => [d.title, d.room])].join(" "),
+        ).includes(searchKey(term)),
     );
   const current = rows?.find(
     (h) => h.propertyId === selected?.propertyId && h.companyId === selected?.companyId,

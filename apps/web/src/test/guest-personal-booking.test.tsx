@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { WebBooking } from "@/components/customer/web-booking";
 
 afterEach(() => {
@@ -57,4 +57,62 @@ it("suggests checkout, rejects excessive stays, and invalidates the previous quo
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   expect(screen.getByRole("status")).toHaveTextContent("1–14");
   expect(calls).toHaveBeenCalledTimes(2);
+});
+
+it("recovers from a failed history request without showing a false empty state", async () => {
+  const calls = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ currency: "SAR", offers: [], requests: [] }));
+  vi.stubGlobal("fetch", calls);
+  render(
+    <WebBooking
+      ar={false}
+      historyOnly
+      scope={{ companyId: "company", propertyId: "hotel" }}
+      token="test"
+    />,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Refresh failed");
+  expect(screen.queryByText("No requests at this hotel.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("No requests at this hotel.")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("does not let a late history response replace a newer confirmation", async () => {
+  let finish!: (r: Response) => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const feed = (status: string) =>
+    Response.json({
+      currency: "SAR",
+      offers: [],
+      requests: [
+        {
+          id: "10559933",
+          arrival: "2030-05-02",
+          departure: "2030-05-03",
+          total: 5000,
+          currency: "SAR",
+          status,
+          reservation: null,
+        },
+      ],
+    });
+  const calls = vi.fn().mockReturnValueOnce(delayed).mockResolvedValueOnce(feed("confirmed"));
+  vi.stubGlobal("fetch", calls);
+  render(
+    <WebBooking ar={false} scope={{ companyId: "company", propertyId: "hotel" }} token="test" />,
+  );
+  fireEvent.change(screen.getByLabelText("Arrival"), { target: { value: "2030-05-02" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(await screen.findByText("confirmed")).toBeVisible();
+  await act(async () => {
+    finish(feed("pending"));
+    await delayed;
+  });
+  expect(screen.queryByText("pending")).toBeNull();
+  expect(screen.getByText("confirmed")).toBeVisible();
 });

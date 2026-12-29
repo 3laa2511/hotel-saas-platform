@@ -1,3 +1,4 @@
+import { workspaceMatches } from "@/lib/daily-work";
 import { OverviewSnapshot } from "./overview-snapshot";
 import { WorkspaceTabs } from "@/components/common/workspace-tabs";
 import { MESSAGES } from "@/i18n/config";
@@ -327,11 +328,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     .map((group) => ({
       ...group,
       items: menu.filter(
-        (item) =>
-          item.group === group.id &&
-          item.label
-            .toLocaleLowerCase(ar ? "ar" : "en")
-            .includes(navQuery.trim().toLocaleLowerCase(ar ? "ar" : "en")),
+        (item) => item.group === group.id && workspaceMatches(item.id, item.label, navQuery),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -700,12 +697,50 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <input
                         value={navQuery}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") {
+                            setNavQuery("");
+                            return;
+                          }
+                          if (
+                            event.key !== "Enter" ||
+                            event.nativeEvent.isComposing ||
+                            !navQuery.trim()
+                          )
+                            return;
+                          const options = visibleMenuGroups.flatMap((g) => g.items);
+                          if (options.length === 1 && options[0]) {
+                            event.preventDefault();
+                            navigate(options[0].id);
+                            setNavQuery("");
+                          }
+                        }}
                         onChange={(event) => setNavQuery(event.target.value)}
-                        placeholder={ar ? "ابحث في أقسام الإدارة..." : "Find a workspace..."}
+                        placeholder={ar ? "ابحث عن قسم أو مهمة" : "Find a section or task"}
                         aria-label={ar ? "ابحث في أقسام الإدارة" : "Search workspace sections"}
                         className="h-10 w-full rounded-xl border bg-background ps-9 pe-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                       />
                     </label>
+                    {navQuery.trim() && (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span role="status">
+                          {visibleMenuGroups.flatMap((g) => g.items).length === 1
+                            ? ar
+                              ? "اضغط Enter للفتح"
+                              : "Enter to open"
+                            : (ar ? "نتائج البحث" : "Results") +
+                              " · " +
+                              visibleMenuGroups.flatMap((g) => g.items).length}
+                        </span>
+                        <button
+                          type="button"
+                          className="min-h-10 px-2 text-primary underline"
+                          onClick={() => setNavQuery("")}
+                        >
+                          {ar ? "مسح البحث" : "Clear search"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
                 <nav
@@ -773,7 +808,10 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </div>
               <button
                 type="button"
-                onClick={() => setNavCollapsed((value) => !value)}
+                onClick={() => {
+                  setNavQuery("");
+                  setNavCollapsed((value) => !value);
+                }}
                 aria-expanded={!navCollapsed}
                 className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-xl border bg-card px-3 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-muted xl:flex"
                 title={

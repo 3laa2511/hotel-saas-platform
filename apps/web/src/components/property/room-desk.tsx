@@ -1,3 +1,4 @@
+import { searchKey } from "@/lib/daily-work";
 import { MESSAGES } from "@/i18n/config";
 import {
   BedDouble,
@@ -16,7 +17,7 @@ import { ReturningGuest } from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
 import {
   deskCatalog,
@@ -58,21 +59,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     .filter(
       (q) =>
         (tenderFilter === "all" || (q.tender ?? "desk") === tenderFilter) &&
-        [q.guest, q.category, q.plan, q.id, q.arrival]
-          .join(" ")
-          .toLowerCase()
-          .includes(onlineQuery.trim().toLowerCase()),
+        searchKey([q.guest, q.category, q.plan, q.id, q.arrival].join(" ")).includes(
+          searchKey(onlineQuery),
+        ),
     )
     .sort((a, b) => a.arrival.localeCompare(b.arrival));
   const [guestSearch, setGuestSearch] = useState("");
   const [bookingState, setBookingState] = useState<"all" | "hold" | "confirmed">("all");
+  const [arrivalsOnly, showArrivals] = useState(false);
   const matches =
     data?.reservations.filter(
       (x) =>
+        (!arrivalsOnly || x.arrival === data.today) &&
         (bookingState === "all" || x.status === bookingState) &&
-        [x.guest, x.code, x.id].some((value) =>
-          value.toLowerCase().includes(guestSearch.trim().toLowerCase()),
-        ),
+        [x.guest, x.code, x.id].some((value) => searchKey(value).includes(searchKey(guestSearch))),
     ) ?? [];
   const [stage, setStage] = useState(0);
   function guide(step: number) {
@@ -105,10 +105,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const matching = (data?.rooms ?? []).filter(
     (x) =>
       (!floorFilter || x.building + " · " + x.floor === floorFilter) &&
-      [x.code, x.type, x.floor, x.building, x.wing, x.amenities]
-        .join(" ")
-        .toLowerCase()
-        .includes(filter.trim().toLowerCase()),
+      searchKey([x.code, x.type, x.floor, x.building, x.wing, x.amenities].join(" ")).includes(
+        searchKey(filter),
+      ),
   );
   const visible = matching.filter(
     (x) => (!condition || x.state === condition) && (!group || classify(x) === group),
@@ -130,12 +129,19 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     setPick(undefined);
     setSearch(undefined);
   }
+  // Parent navigation changes must not reset the desk or discard an active form.
+  const expireSession = useEffectEvent(expire);
   useEffect(() => {
+    const t = (a: string, b: string) => (ar ? a : b);
     let live = true;
     setSelectedRoom(null);
     setBusy(true);
     setMessage("");
-    void roomDesk(token, scope, { op: "catalog" })
+    void roomDesk(
+      token,
+      { companyId: scope.companyId, propertyId: scope.propertyId },
+      { op: "catalog" },
+    )
       .then((raw) => {
         const next = deskCatalog.parse(raw);
         if (staff) {
@@ -152,7 +158,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       .catch((error) => {
         if (!live) return;
         if (error instanceof WorkspaceError && error.code === "expired") {
-          expire();
+          expireSession();
           return;
         }
         setMessage(
@@ -170,7 +176,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     return () => {
       live = false;
     };
-  }, [token, scope.companyId, scope.propertyId, staff, expire, ar]);
+  }, [token, scope.companyId, scope.propertyId, staff, ar]);
   useEffect(() => {
     if (tab !== "rooms") setSelectedRoom(null);
   }, [tab]);
@@ -920,6 +926,18 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   </p>
                 </div>
               )}
+              {(onlineQuery || tenderFilter !== "all") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    queryOnline("");
+                    selectTender("all");
+                  }}
+                >
+                  {t("عرض كل الطلبات", "Show all requests")}
+                </Button>
+              )}
               {queue.map((q) => (
                 <article
                   className="my-3 grid gap-3 rounded-2xl border p-4 shadow-sm md:grid-cols-2"
@@ -1545,6 +1563,32 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     }
                   </Button>
                 ))}
+              </div>
+              <div className="flex flex-wrap gap-2 items-center">
+                <Button
+                  type="button"
+                  variant={arrivalsOnly ? "default" : "outline"}
+                  aria-pressed={arrivalsOnly}
+                  onClick={() => showArrivals(!arrivalsOnly)}
+                >
+                  {t("وصول اليوم", "Arriving today")} · <bdi>{data.today}</bdi>
+                </Button>
+                <span role="status">
+                  {t("نتائج القائمة", "List matches")} · {matches.length}
+                </span>
+                {(guestSearch || arrivalsOnly || bookingState !== "all") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setGuestSearch("");
+                      showArrivals(false);
+                      setBookingState("all");
+                    }}
+                  >
+                    {t("مسح التصفية", "Reset filters")}
+                  </Button>
+                )}
               </div>
               {!matches.length && (
                 <p>

@@ -1,3 +1,4 @@
+import { searchKey } from "@/lib/daily-work";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   BadgeCheck,
@@ -575,11 +576,15 @@ export function RoomTaskInbox({
     [busy, lock] = useState(false),
     [expanded, open] = useState(true),
     [showHistory, setShowHistory] = useState(false);
+  const [query, search] = useState("");
+  const [state, select] = useState("");
+  const sequence = useRef(0);
   const pending = useRef(false);
   const tr = (a: string, b: string, h: string, ben: string) =>
     language === "hi" ? h : language === "bn" ? ben : ar ? a : b;
   const read = useCallback(
     async (signal?: AbortSignal) => {
+      const current = ++sequence.current;
       const d = roomTasks.parse(
         await roomWork(
           token,
@@ -588,7 +593,7 @@ export function RoomTaskInbox({
           signal,
         ),
       );
-      if (!signal?.aborted) {
+      if (!signal?.aborted && current === sequence.current) {
         setTasks(d.tasks);
         notify("");
       }
@@ -598,23 +603,45 @@ export function RoomTaskInbox({
   useEffect(() => {
     const c = new AbortController();
     setTasks(undefined);
+    search("");
+    select("");
+    setShowHistory(false);
+    let loading = false;
     const pull = () => {
-      if (!pending.current && document.visibilityState === "visible")
-        void read(c.signal).catch(() => {
-          if (!c.signal.aborted) {
+      if (loading || pending.current || document.visibilityState !== "visible") return;
+      loading = true;
+      const current = sequence.current + 1;
+      void read(c.signal)
+        .catch(() => {
+          if (!c.signal.aborted && sequence.current === current) {
             setTasks(undefined);
-            notify(ar ? "تعذر تحديث المهام" : "Could not refresh tasks");
+            notify(
+              ar
+                ? "تعذر تحديث المهام"
+                : language === "hi"
+                  ? "अपडेट विफल"
+                  : language === "bn"
+                    ? "আপডেট ব্যর্থ"
+                    : "Could not refresh tasks",
+            );
           }
+        })
+        .finally(() => {
+          loading = false;
         });
     };
     pull();
+    document.addEventListener("visibilitychange", pull);
     const timer = setInterval(pull, 5000);
     return () => {
+      sequence.current++;
       c.abort();
+      document.removeEventListener("visibilitychange", pull);
       clearInterval(timer);
     };
-  }, [read, ar]);
+  }, [read, ar, language]);
   async function change(job: Job) {
+    if (!pending.current) sequence.current++;
     if (pending.current) return;
     pending.current = true;
     lock(true);
@@ -645,10 +672,17 @@ export function RoomTaskInbox({
     }
   }
   const count = tasks?.filter((x) => x.status === "assigned" || x.status === "inProgress").length;
-  const visible =
+  const source =
     guest || showHistory
       ? tasks
       : tasks?.filter((x) => x.status === "assigned" || x.status === "inProgress");
+  const visible = source?.filter(
+    (job) =>
+      (!state || job.status === state) &&
+      searchKey([job.room, job.instruction, job.sender, job.supply?.title].join(" ")).includes(
+        searchKey(query),
+      ),
+  );
   return (
     <section className="rounded-2xl border bg-card p-3 space-y-3">
       <button
@@ -684,7 +718,10 @@ export function RoomTaskInbox({
               "flex-1 rounded-lg p-2 text-sm " +
               (!showHistory ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")
             }
-            onClick={() => setShowHistory(false)}
+            onClick={() => {
+              setShowHistory(false);
+              select("");
+            }}
           >
             {tr("المهام الحالية", "Current tasks", "वर्तमान कार्य", "বর্তমান কাজ")} ({count})
           </button>
@@ -695,18 +732,72 @@ export function RoomTaskInbox({
               "flex-1 rounded-lg p-2 text-sm " +
               (showHistory ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")
             }
-            onClick={() => setShowHistory(true)}
+            onClick={() => {
+              setShowHistory(true);
+              select("");
+            }}
           >
             {tr("السجل الكامل", "All history", "सभी कार्य", "সম্পূর্ণ ইতিহাস")}
           </button>
         </div>
       )}
+      {expanded && tasks && (tasks.length > 0 || state || query) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            className="min-h-11 min-w-0 flex-1 basis-44"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+            aria-label={tr("بحث في المهام", "Search tasks", "कार्य खोजें", "কাজ খুঁজুন")}
+            placeholder={tr(
+              "رقم الغرفة أو تفاصيل الطلب",
+              "Room or task details",
+              "कमरा या विवरण",
+              "রুম বা কাজের বিবরণ",
+            )}
+          />
+          <select
+            className="min-h-11 max-w-full rounded-xl border bg-background px-3"
+            value={state}
+            aria-label={tr("حالة المهمة", "Task status", "कार्य स्थिति", "কাজের অবস্থা")}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="">{tr("كل الحالات", "All states", "सभी", "সব")}</option>
+            <option value="assigned">{tr("تم الإسناد", "Assigned", "सौंपा गया", "অর্পিত")}</option>
+            <option value="inProgress">
+              {tr("جارٍ التنفيذ", "In progress", "कार्य जारी है", "কাজ চলছে")}
+            </option>
+            {(guest || showHistory) && (
+              <>
+                <option value="completed">
+                  {tr("اكتملت", "Completed", "पूरा हुआ", "সম্পন্ন")}
+                </option>
+                <option value="cancelled">{tr("ملغاة", "Cancelled", "रद्द", "বাতিল")}</option>
+              </>
+            )}
+          </select>
+          {(query || state) && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                search("");
+                select("");
+              }}
+            >
+              {tr("مسح التصفية", "Reset filters", "हटाएँ", "মুছুন")}
+            </Button>
+          )}
+        </div>
+      )}
       {expanded &&
+        !error &&
         (!visible ? (
           <p>{tr("جارٍ تحديث القائمة…", "Refreshing…", "अपडेट हो रहा है…", "আপডেট হচ্ছে…")}</p>
         ) : !visible.length ? (
           <p className="text-sm text-muted-foreground">
-            {tr("لا توجد مهام مرسلة", "No assigned tasks", "कोई कार्य नहीं", "কোনো কাজ নেই")}
+            {query || state
+              ? tr("لا توجد نتائج مطابقة", "No matching tasks", "कोई नतीजा नहीं", "কোনো ফলাফল নেই")
+              : tr("لا توجد مهام مرسلة", "No assigned tasks", "कोई कार्य नहीं", "কোনো কাজ নেই")}
           </p>
         ) : (
           visible.map((job) => (
