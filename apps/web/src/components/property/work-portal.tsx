@@ -380,6 +380,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   return (
     <section
       data-testid="work-portal"
+      data-workspace={portal}
       className="meridian-workspace mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7"
     >
       {!token && !(portal === "management" && staffLogin) && (

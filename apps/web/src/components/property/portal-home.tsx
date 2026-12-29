@@ -59,7 +59,7 @@ export function PortalHome({ entry }: { entry?: "platform" | "management" }) {
       />
     );
   return (
-    <section className="mx-auto max-w-6xl py-4 sm:py-8">
+    <section className="portal-atrium mx-auto max-w-6xl py-4 sm:py-8">
       <div className="stay-panorama portal-cover relative isolate overflow-hidden rounded-3xl px-6 py-10 sm:px-10 sm:py-14">
         <div
           aria-hidden="true"

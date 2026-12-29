@@ -465,3 +465,67 @@ html[lang="en"] {
   .stay-panorama::before{background:linear-gradient(to right,#092f3d80,#092f3df7 78%),url("/hotel-dusk.svg") left bottom/cover}
   .stay-detail form{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Role accents repeat from the entrance to the active workspace. */
+[data-portal=platform],[data-workspace=platform]{--ink:#352666;--portal-tone:#7050cd;--wash:#eee8ff}
+[data-portal=management],[data-workspace=management]{--ink:#102e64;--portal-tone:#2266cc;--wash:#deefff}
+[data-portal=staff],.staff-signin{--ink:#043f47;--portal-tone:#007e74;--wash:#d5f6ed}
+[data-portal=guest],.stay-discovery,.stay-access{--ink:#853325;--portal-tone:#bd4a2e;--wash:#ffeadb}
+body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
+ background:radial-gradient(ellipse at 95% 0%,#b2d9ed4d,transparent 48%),radial-gradient(ellipse at 0 40%,#f4d9ff4a,transparent 45%),#f5f7fc;
+}
+.portal-grid .meridian-entry{
+ position:relative;isolation:isolate;overflow:hidden;border-color:color-mix(in srgb,var(--portal-tone) 20%,white);
+ background:linear-gradient(125deg,var(--wash),white 73%);color:var(--ink);box-shadow:0 6px 20px #172f6610;
+}
+.portal-grid .meridian-entry:after{
+ content:"";position:absolute;z-index:-1;inset-inline-end:2%;bottom:-8rem;width:9rem;height:15rem;
+ border-radius:9rem 9rem 0 0;border:1px solid currentColor;opacity:.09;transform:rotate(24deg);
+ box-shadow:0 0 0 10px var(--wash),0 0 0 11px currentColor,0 0 0 21px var(--wash),0 0 0 22px currentColor,0 0 0 32px var(--wash),0 0 0 33px currentColor;
+}
+.portal-grid .meridian-entry-icon,.meridian-workspace>div:first-of-type>div:first-child>div:first-child{
+ background:linear-gradient(140deg,var(--portal-tone),var(--ink));color:white;
+ box-shadow:0 6px 14px color-mix(in srgb,var(--portal-tone) 25%,transparent),inset 0 1px 1px #ffffff73;
+}
+.portal-grid .meridian-entry>div:first-child>span:last-child{color:var(--portal-tone);background:#ffffffd9;border-color:transparent}
+.portal-grid .meridian-entry:hover{border-color:var(--portal-tone);box-shadow:0 12px 32px color-mix(in srgb,var(--portal-tone) 16%,transparent)}
+.portal-grid .meridian-entry:hover>div:first-child>span:last-child{color:white;background:var(--portal-tone)}
+.portal-grid .meridian-entry p{color:#43506a}
+.stay-panorama,.login-cover{box-shadow:0 12px 28px #123d551a}
+.meridian-workspace .login-cover,.staff-signin .login-cover{background:radial-gradient(ellipse at 12% 0%,var(--portal-tone),transparent 72%),var(--ink)}
+.login-cover::before{background:linear-gradient(var(--ink),transparent 62%),url("/hotel-dusk.svg") left bottom/cover}
+.meridian-login button[type=submit],.staff-signin form button[type=submit],.meridian-nav button[aria-current=page]{
+ color:white;background:linear-gradient(118deg,var(--ink),var(--portal-tone));box-shadow:0 4px 12px color-mix(in srgb,var(--portal-tone) 21%,transparent);
+}
+.meridian-nav h2{color:var(--ink);font-size:.75rem;letter-spacing:normal}
+.meridian-nav button:not([aria-current]) svg{color:var(--portal-tone)}
+.meridian-nav button:not([aria-current]):hover{background:var(--wash);color:var(--ink)}
+.meridian-workspace button[data-condition]{position:relative;overflow:hidden;border-inline-start:4px solid var(--signal);background-image:linear-gradient(125deg,transparent,#ffffff9c)}
+[data-condition=ready]{--signal:#008568}
+[data-condition=occupied]{--signal:#2162d6}
+[data-condition=prep]{--signal:#bf6600}
+[data-condition=off]{--signal:#d42e51}
+[data-condition] svg{color:var(--signal);flex-shrink:0}
+[data-condition] strong{font-size:1.85rem;line-height:1.25}
+.stay-access summary svg:first-child,.stay-empty>svg{
+ box-sizing:content-box;padding:.7rem;border-radius:1rem;color:var(--ink);background:var(--wash)
+}
+.stay-empty{background:linear-gradient(165deg,#fff7ef,white 48%,#eff9fa);border-color:#eadccf}
+.stay-card{border-color:#d9e5e9}
+.stay-card h3{color:#073f4a;font-size:1.5rem}
+.stay-card img{border-radius:1.1rem}
+.stay-card button.mt-auto,.stay-detail #stay-enquiry button[type=submit]{background:linear-gradient(120deg,#093a47,#08766c);color:white}
+.stay-tools .stay-search{background:#f3f9fa;border-color:#c3dcde}
+.stay-tools svg{color:#126962}
+.stay-panorama .stay-kicker{justify-self:start;background:#082835aa;border:1px solid #ffffff38;padding:.35rem .9rem;border-radius:2rem}
+@media(min-width:741px){
+ .portal-grid .meridian-entry{gap:1rem}
+ .portal-atrium .portal-cover{min-height:18rem}
+ .stay-panorama:not(.portal-cover){padding-bottom:4rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ .stay-card{transition:transform .22s,box-shadow .22s}
+ .stay-card:hover{transform:translateY(-3px)}
+}
+.meridian-workspace .meridian-choice[aria-pressed=true]{background:var(--wash);color:var(--ink);border-color:var(--portal-tone);box-shadow:inset 0 -2px var(--portal-tone)}
+.meridian-workspace .meridian-choice[aria-pressed=true] :is(svg,.meridian-choice-icon){color:var(--ink)}

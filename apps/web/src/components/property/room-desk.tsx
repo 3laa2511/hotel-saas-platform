@@ -10,6 +10,8 @@ import {
   ConciergeBell,
   Wallet,
   DoorOpen,
+  Sparkles,
+  Wrench,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { WorkspaceChoices } from "@/components/common/workspace-choices";
@@ -1147,6 +1149,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   <button
                     key={id}
                     type="button"
+                    data-condition={id}
                     aria-pressed={group === id}
                     onClick={() => {
                       setCondition("");
@@ -1157,7 +1160,18 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       tone
                     }
                   >
-                    <span>{label}</span>
+                    <span className="flex items-center gap-2">
+                      {id === "ready" ? (
+                        <DoorOpen size={18} />
+                      ) : id === "occupied" ? (
+                        <BedDouble size={18} />
+                      ) : id === "prep" ? (
+                        <Sparkles size={18} />
+                      ) : (
+                        <Wrench size={18} />
+                      )}
+                      {label}
+                    </span>
                     <strong className="text-2xl tabular-nums">
                       {matching.filter((x) => classify(x) === id).length}
                     </strong>
