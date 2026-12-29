@@ -212,7 +212,7 @@ export function BookingCashier({ token, scope, ar, id, onChange, allowInvite = t
           )}
         </p>
       ) : due === 0 ? (
-        <p className="font-semibold text-emerald-700">
+        <p className="font-semibold text-emerald-800 dark:text-emerald-300">
           {s.creditMinor
             ? t(
                 "يوجد رصيد دائن. راجع الإدارة للاسترداد.",

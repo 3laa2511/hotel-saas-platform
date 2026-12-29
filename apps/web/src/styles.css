@@ -500,7 +500,7 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
 .meridian-nav h2{color:var(--ink);font-size:.75rem;letter-spacing:normal}
 .meridian-nav button:not([aria-current]) svg{color:var(--portal-tone)}
 .meridian-nav button:not([aria-current]):hover{background:var(--wash);color:var(--ink)}
-.meridian-workspace button[data-condition]{position:relative;overflow:hidden;border-inline-start:4px solid var(--signal);background-image:linear-gradient(125deg,transparent,#ffffff9c)}
+.meridian-workspace button[data-condition]:not(.room-tile){position:relative;overflow:hidden;border-inline-start:4px solid var(--signal);background-image:linear-gradient(125deg,transparent,#ffffff9c)}
 [data-condition=ready]{--signal:#008568}
 [data-condition=occupied]{--signal:#2162d6}
 [data-condition=prep]{--signal:#bf6600}
@@ -529,3 +529,34 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
 }
 .meridian-workspace .meridian-choice[aria-pressed=true]{background:var(--wash);color:var(--ink);border-color:var(--portal-tone);box-shadow:inset 0 -2px var(--portal-tone)}
 .meridian-workspace .meridian-choice[aria-pressed=true] :is(svg,.meridian-choice-icon){color:var(--ink)}
+
+/* Pair every custom surface with its reading colour, including system dark mode. */
+.stay-empty{color:#193544;background-color:#fff}
+.stay-empty button,.stay-search input,.stay-sort select,select.bg-background{color:var(--foreground)}
+.dark body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
+ background:radial-gradient(ellipse at 95% 0%,#23374f,transparent 45%),var(--background)
+}
+.dark .stay-empty{background:#162636;color:#edf7ff;border-color:#355069}
+.dark .stay-tools .stay-search{background:var(--background);border-color:var(--input)}
+.dark .stay-tools svg,.dark .stay-card h3,.dark .stay-access summary svg{color:#8de4dd}
+.dark .stay-tools input::placeholder{color:var(--muted-foreground)}
+.dark .stay-access summary svg:first-child,.dark .stay-empty>svg{color:#ffdcbd;background:#55372d}
+.dark .meridian-nav h2,.dark .meridian-nav button:not([aria-current]) svg{color:#ccddff}
+.dark .meridian-nav button:not([aria-current]):hover{background:var(--accent);color:var(--foreground)}
+.dark .portal-grid .meridian-entry{background:linear-gradient(125deg,color-mix(in srgb,var(--portal-tone) 25%,#182230),#182230 78%);border-color:#435574;color:#f8fafc}
+.dark .portal-grid .meridian-entry p{color:#d4deef}
+.dark .portal-grid .meridian-entry:after{opacity:.035}
+.dark .portal-grid .meridian-entry>div:first-child>span:last-child{background:#243247;color:#fff}
+.room-tile{background:linear-gradient(135deg,color-mix(in srgb,var(--signal) 8%,var(--card)),var(--card) 62%);color:var(--card-foreground);border-inline-start-color:var(--signal);box-shadow:0 3px 12px #071e3610}
+.room-tile svg{background:var(--card);border-radius:.65rem;padding:.4rem;width:2rem;height:2rem}
+.dark .room-tile svg{color:var(--foreground)}
+.room-tile:hover,.room-tile:focus-visible{border-color:var(--signal);box-shadow:0 6px 16px #071e3626}
+.stay-gallery dialog{margin:auto;width:min(94vw,70rem);max-height:94dvh;background:var(--card);color:var(--card-foreground);border-radius:1rem;padding:1rem}
+.stay-gallery dialog::backdrop{background:#040d1bd9}
+.stay-gallery dialog img{max-height:66dvh;object-fit:contain;background:#080f1c}
+@media(prefers-reduced-motion:no-preference){
+ .room-tile,.stay-gallery button{transition:box-shadow .18s,border-color .18s,transform .18s}
+ .room-tile:hover{transform:translateY(-2px)}
+ .stay-gallery img{animation:photo-in .24s ease-out}
+ @keyframes photo-in{from{opacity:.45;transform:scale(.99)}to{opacity:1;transform:scale(1)}}
+}

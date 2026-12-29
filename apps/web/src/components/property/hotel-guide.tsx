@@ -112,7 +112,7 @@ export function HotelGuide({
                   <Check
                     aria-label={t("مكتمل", "Complete")}
                     size={16}
-                    className="ms-auto text-emerald-700"
+                    className="ms-auto text-emerald-800 dark:text-emerald-300"
                   />
                 )}
               </span>

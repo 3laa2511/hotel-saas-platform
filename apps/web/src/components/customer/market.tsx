@@ -717,7 +717,7 @@ export function Market({
                   </label>
                 )}
                 {saved.includes(h.propertyId) && h.deals.length > 0 && (
-                  <p className="font-semibold text-teal-700">
+                  <p className="font-semibold text-teal-800 dark:text-teal-300">
                     {t("عروض من فنادقك المفضلة", "Deals from your favorites")}
                   </p>
                 )}

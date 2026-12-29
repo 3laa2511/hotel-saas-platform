@@ -250,6 +250,7 @@ export function OperationalFinance({
   const [reportFrom, setReportFrom] = useState(""),
     [reportTo, setReportTo] = useState(""),
     [report, setReport] = useState<Report | null>(null);
+  const [period, changePeriod] = useState(7);
   const [accounts, setAccounts] = useState<Accounts | null>(null);
   const [routeMethod, setRouteMethod] = useState("cash");
   const t = (a: string, b: string) => (ar ? a : b);
@@ -587,42 +588,70 @@ export function OperationalFinance({
                       </p>
                       <section className="space-y-3 rounded-2xl bg-slate-900 p-5 text-white">
                         <h4 className="font-bold">
-                          {t(
-                            "حركة النقد اليومية · آخر ٧ أيام من التقرير",
-                            "Daily cash movement · Last 7 report days",
-                          )}
+                          {t("حركة النقد اليومية", "Daily cash movement")}
                         </h4>
+                        <div className="flex flex-wrap gap-2">
+                          {[7, 14, 30].map((n) => (
+                            <button
+                              type="button"
+                              key={n}
+                              className="min-h-11 rounded-lg border border-slate-500 px-3 aria-pressed:bg-teal-200 aria-pressed:text-slate-950"
+                              aria-pressed={period === n}
+                              onClick={() => changePeriod(n)}
+                            >
+                              {t("آخر ", "Last ")}
+                              {n}
+                              {t(" أيام من التقرير", " report days")}
+                            </button>
+                          ))}
+                        </div>
                         {!report.daily.length && (
                           <p>{t("لا توجد حركات للفترة", "No movements for this period")}</p>
                         )}
                         {report.daily
                           .slice()
                           .sort((a, b) => a.date.localeCompare(b.date))
-                          .slice(-7)
+                          .slice(-period)
                           .map((row, _, rows) => {
                             const max = Math.max(
                               1,
                               ...rows.map((r) => Math.abs(r.netMovementMinor)),
                             );
                             return (
-                              <div
-                                key={row.date}
-                                className="flex flex-wrap items-center gap-3 text-sm"
-                              >
-                                <bdi>{row.date}</bdi>
-                                <div className="h-2 min-w-14 flex-1 rounded-full bg-white/15">
-                                  <div
-                                    className={
-                                      "h-full rounded-full " +
-                                      (row.netMovementMinor < 0 ? "bg-orange-300" : "bg-teal-300")
-                                    }
-                                    style={{
-                                      width: (Math.abs(row.netMovementMinor) * 100) / max + "%",
-                                    }}
-                                  />
+                              <details key={row.date}>
+                                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-3 text-sm">
+                                  <span aria-hidden="true">＋</span>
+                                  <bdi>{row.date}</bdi>
+                                  <div className="h-2 min-w-14 flex-1 rounded-full bg-white/15">
+                                    <div
+                                      className={
+                                        "h-full rounded-full " +
+                                        (row.netMovementMinor < 0 ? "bg-orange-300" : "bg-teal-300")
+                                      }
+                                      style={{
+                                        width: (Math.abs(row.netMovementMinor) * 100) / max + "%",
+                                      }}
+                                    />
+                                  </div>
+                                  <bdi className="font-bold">{money(row.netMovementMinor)}</bdi>
+                                </summary>
+                                <div className="grid gap-2 rounded-xl bg-slate-800 p-3 text-sm sm:grid-cols-2">
+                                  <span>
+                                    {t("التحصيلات", "Receipts")} · {money(row.receiptsMinor)}
+                                  </span>
+                                  <span>
+                                    {t("الاستردادات", "Refunds")} · {money(row.refundsMinor)}
+                                  </span>
+                                  <span>
+                                    {t("المصروفات المدفوعة", "Paid expenses")} ·{" "}
+                                    {money(row.paidExpensesMinor)}
+                                  </span>
+                                  <span>
+                                    {t("رواتب مدفوعة", "Payroll paid")} ·{" "}
+                                    {money(row.payrollPaymentsMinor)}
+                                  </span>
                                 </div>
-                                <bdi className="font-bold">{money(row.netMovementMinor)}</bdi>
-                              </div>
+                              </details>
                             );
                           })}
                       </section>

@@ -310,7 +310,9 @@ export function WebBooking({
                 }}
               >
                 <strong>
-                  {o.title && <span className="block text-teal-700">{o.title}</span>}
+                  {o.title && (
+                    <span className="block text-teal-800 dark:text-teal-300">{o.title}</span>
+                  )}
                   {o.name} · {format(o.total, quote.feed.currency, ar)}
                 </strong>
                 <p className="text-sm text-muted-foreground">
@@ -350,6 +352,21 @@ export function WebBooking({
                         )}
                       </select>
                     </label>
+                    <div className="rounded-xl bg-muted p-4 text-foreground">
+                      <span>{t("إجمالي الإقامة شامل الضريبة", "Stay total including tax")}</span>
+                      <strong className="block text-xl">
+                        {format(o.total, quote.feed.currency, ar)}
+                      </strong>
+                      <p className="text-sm">
+                        {t(
+                          "لن يُخصم أي مبلغ الآن. انتظر تأكيد الاستقبال قبل الدفع.",
+                          "No charge now. Wait for confirmation before paying.",
+                        )}
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" onClick={() => choose("")}>
+                      {t("تغيير الغرفة", "Change room")}
+                    </Button>
                     <Button className="min-h-12" type="submit">
                       {t("إرسال الطلب", "Submit request")}
                     </Button>
@@ -398,9 +415,9 @@ export function WebBooking({
             <strong
               className={
                 x.status === "confirmed"
-                  ? "text-teal-700"
+                  ? "text-teal-800 dark:text-teal-300"
                   : x.status === "pending"
-                    ? "text-amber-700"
+                    ? "text-amber-800 dark:text-amber-300"
                     : "text-muted-foreground"
               }
             >

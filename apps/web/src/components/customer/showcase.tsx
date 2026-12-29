@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMinorUnits } from "@/services/money";
@@ -36,11 +36,58 @@ export function Picture({ item }: { item: Photo }) {
 }
 export function Gallery({ images, ar }: { images: Photo[]; ar: boolean }) {
   const [index, select] = useState(0);
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const item = images[index] ?? images[0];
   if (!item) return null;
   return (
-    <figure className="space-y-3">
-      <Picture item={item} />
+    <figure className="stay-gallery space-y-3">
+      <div className="relative">
+        <Picture key={item.id} item={item} />
+        <button
+          type="button"
+          className="absolute bottom-3 end-3 rounded-xl bg-slate-950 px-4 py-3 font-bold text-white"
+          onClick={() => {
+            setOpen(true);
+            dialog.current?.showModal();
+          }}
+        >
+          {ar ? "تكبير الصورة" : "Enlarge photo"} · {images.indexOf(item) + 1}/{images.length}
+        </button>
+      </div>
+      <dialog
+        ref={dialog}
+        aria-label={ar ? "معرض الصور" : "Photo gallery"}
+        onClose={() => setOpen(false)}
+      >
+        {open && <Picture key={item.id} item={item} />}
+        <p aria-live="polite" className="my-3">
+          {item.caption} · {images.indexOf(item) + 1}/{images.length}
+        </p>
+        <div className="flex flex-wrap justify-between gap-2">
+          <Button type="button" onClick={() => dialog.current?.close()}>
+            {ar ? "إغلاق" : "Close"}
+          </Button>
+          {images.length > 1 && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => select((images.indexOf(item) + images.length - 1) % images.length)}
+              >
+                {ar ? "السابقة" : "Previous"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => select((images.indexOf(item) + 1) % images.length)}
+              >
+                {ar ? "التالية" : "Next"}
+              </Button>
+            </>
+          )}
+        </div>
+      </dialog>
       <figcaption aria-live="polite" className="font-semibold">
         {item.caption}
       </figcaption>

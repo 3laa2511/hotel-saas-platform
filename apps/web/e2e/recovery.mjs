@@ -1,3 +1,4 @@
+import { contrast } from "./contrast.mjs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -19,6 +20,7 @@ const password = secret(),
 const email = "owner-" + secret() + "@example.invalid";
 let server, browser;
 async function capture(page, filename) {
+  if (!filename.includes("login") && !filename.startsWith("access")) await contrast(page, filename);
   if (!process.env.HOTEL_UI_SCREENSHOTS) return;
   await mkdir(process.env.HOTEL_UI_SCREENSHOTS, { recursive: true });
   await page.screenshot({
@@ -101,6 +103,7 @@ try {
     "/book?preview=demo",
   ]) {
     await entryPage.goto(origin + path, { waitUntil: "networkidle" });
+    await contrast(entryPage, path + "-" + entryPage.viewportSize().width);
     assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
     const expected = path.startsWith("/people-access")
@@ -153,6 +156,7 @@ try {
       "/worker-cleaning",
     ]) {
       await entryPage.goto(origin + path, { waitUntil: "networkidle" });
+      await contrast(entryPage, path + "-" + viewport.width);
       assert.ok(
         await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
         "Public route overflows: " + path + " at " + viewport.width,

@@ -1026,7 +1026,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   className="my-3 grid gap-3 rounded-2xl border p-4 shadow-sm md:grid-cols-2"
                   key={q.id}
                 >
-                  <span className="font-semibold text-teal-700 md:col-span-2">
+                  <span className="font-semibold text-teal-800 dark:text-teal-300 md:col-span-2">
                     {t("مرجع الطلب", "Request reference")} ·{" "}
                     <bdi>{q.id.slice(0, 8).toUpperCase()}</bdi>
                   </span>
@@ -1352,13 +1352,14 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   {visible.map((x) => (
                     <button
                       key={x.id ?? x.code}
+                      data-condition={classify(x)}
                       type="button"
                       onClick={() => {
                         setMessage("");
                         setSelectedRoom(x.id ?? x.code);
                       }}
                       className={
-                        "min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " +
+                        "room-tile min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " +
                         (x.paused || ["outOfService", "outOfOrder"].includes(x.state)
                           ? "border-s-danger"
                           : x.state === "occupied" || x.nights.includes(data.today)
