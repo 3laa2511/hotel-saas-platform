@@ -293,6 +293,8 @@ export function Market({
       </Button>
     ) : null;
   }
+  const [comparison, compare] = useState<string[]>([]);
+  const compared = rows?.filter((h) => comparison.includes(h.propertyId)) ?? [];
   const list = rows
     ?.slice()
     .sort((a, b) =>
@@ -592,6 +594,64 @@ export function Market({
               <div className="h-32 rounded-2xl bg-muted motion-safe:animate-pulse" />
             </div>
           )}
+          {compared.length > 0 && (
+            <section className="space-y-3 rounded-3xl border bg-teal-50 p-4 text-teal-950">
+              <h2 className="text-lg font-bold">
+                {t("قارن الفنادق", "Compare hotels")} · {compared.length} / 3
+              </h2>
+              <p className="text-sm" role="status">
+                {compared.length === 1
+                  ? t("اختر فندقًا آخر للمقارنة", "Select another hotel to compare")
+                  : t(
+                      "أقل عرض منشور لكل فندق. يتحدد السعر النهائي بعد اختيار التواريخ.",
+                      "Lowest published deal per hotel. Check your dates for the final price.",
+                    )}
+              </p>
+              <div className="grid gap-3 md:grid-cols-3">
+                {compared.map((h) => {
+                  const deal = h.deals.slice().sort((a, b) => a.price - b.price)[0];
+                  return (
+                    <article
+                      key={h.propertyId}
+                      className="flex min-w-0 flex-col gap-2 rounded-2xl bg-white p-4 break-words"
+                    >
+                      <h3 className="font-bold">{h.name}</h3>
+                      {deal ? (
+                        <>
+                          <strong>
+                            {formatMinorUnits(deal.price, h.currency, ar ? "ar" : "en")} ·{" "}
+                            {t("لليلة تقريبًا", "estimated per night")}
+                          </strong>
+                          <p>
+                            {deal.room} · {t("الحد الأدنى لليالي", "Minimum nights")} {deal.min}
+                          </p>
+                        </>
+                      ) : (
+                        <p>{t("لا توجد عروض منشورة", "No published deals")}</p>
+                      )}
+                      <p className="mb-auto text-sm">
+                        {h.facilities || t("المرافق غير مذكورة", "Facilities not listed")}
+                      </p>
+                      <Button
+                        onClick={() =>
+                          openHotel({ propertyId: h.propertyId, companyId: h.companyId })
+                        }
+                      >
+                        {t("تفاصيل الفندق", "View hotel")}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        aria-label={t("إزالة", "Remove") + " " + h.name}
+                        onClick={() => compare((ids) => ids.filter((id) => id !== h.propertyId))}
+                      >
+                        {t("إزالة", "Remove")}
+                      </Button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           {list && list.length > 0 && (
             <p className="text-sm font-semibold text-muted-foreground">
               {t("عدد الفنادق", "Hotels found")} · {list.length}
@@ -638,6 +698,24 @@ export function Market({
                   </p>
                 )}
                 {favorite(h.propertyId)}
+                {rows && rows.length > 1 && (
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-4">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-teal-700"
+                      checked={comparison.includes(h.propertyId)}
+                      disabled={compared.length >= 3 && !comparison.includes(h.propertyId)}
+                      onChange={(e) =>
+                        compare(
+                          e.target.checked
+                            ? [...comparison, h.propertyId]
+                            : comparison.filter((id) => id !== h.propertyId),
+                        )
+                      }
+                    />
+                    {t("أضف للمقارنة", "Add to comparison")}
+                  </label>
+                )}
                 {saved.includes(h.propertyId) && h.deals.length > 0 && (
                   <p className="font-semibold text-teal-700">
                     {t("عروض من فنادقك المفضلة", "Deals from your favorites")}

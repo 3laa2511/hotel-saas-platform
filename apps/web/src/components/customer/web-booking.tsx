@@ -253,6 +253,33 @@ export function WebBooking({
               {t("الأطفال", "Children")}
               <Input name="children" type="number" min={0} max={29} defaultValue={0} required />
             </label>
+            {Number.isFinite(Date.parse(arrival)) && (
+              <fieldset className="flex flex-wrap gap-2 sm:col-span-2">
+                <legend className="mb-2 font-semibold">
+                  {t("مدة الإقامة بالليالي", "Stay length in nights")}
+                </legend>
+                {[1, 2, 3, 7].map((n) => (
+                  <Button
+                    key={n}
+                    type="button"
+                    className="min-h-11 min-w-12"
+                    variant={nights === n ? "default" : "outline"}
+                    aria-pressed={nights === n}
+                    onClick={() => {
+                      if (nights === n) return;
+                      choose("");
+                      setQuote(undefined);
+                      setNotice("");
+                      depart(
+                        new Date(Date.parse(arrival) + n * 86400000).toISOString().slice(0, 10),
+                      );
+                    }}
+                  >
+                    {n}
+                  </Button>
+                ))}
+              </fieldset>
+            )}
             <Button className="min-h-12">{t("بحث", "Search")}</Button>
             {nights > 0 && (
               <p className="self-center font-semibold">

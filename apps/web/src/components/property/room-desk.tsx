@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { WorkspaceChoices } from "@/components/common/workspace-choices";
 import { ReturningGuest } from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
-import { roomCodes } from "@/lib/room-batch";
+import { roomCodes, roomRange } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
 import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
@@ -86,6 +86,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     setTab(step < 0 ? "book" : step === 3 ? "rates" : "setup");
   }
   const [filter, setFilter] = useState("");
+  const [startCode, fromCode] = useState(""),
+    [endCode, toCode] = useState("");
+  const range = roomRange(startCode, endCode);
+  const [week, setWeek] = useState<0 | 1 | 2>(0);
+  const days = Array.from({ length: week === 0 ? 14 : 7 }, (_, i) => {
+    const date = new Date((data?.today ?? "2000-01-01") + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + i + (week === 2 ? 7 : 0));
+    return date.toISOString().slice(0, 10);
+  });
   const [codes, setCodes] = useState("");
   const [condition, setCondition] = useState("");
   const [roomView, setRoomView] = useState<"grid" | "list" | "calendar">("grid");
@@ -216,6 +225,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
             throw Error("receipt");
           saved = t("تمت إضافة الوحدات • ", "Units created • ") + receipt.created;
           setCodes("");
+          fromCode("");
+          toCode("");
           setFilter("");
           setCondition("");
           selectGroup("");
@@ -392,7 +403,13 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         className={select}
         required
         name="typeId"
-        defaultValue={tab === "book" ? (roomTarget?.typeId ?? "") : ""}
+        defaultValue={
+          tab === "book"
+            ? (roomTarget?.typeId ?? "")
+            : tab === "setup" && data?.types.length === 1
+              ? data.types[0]?.id
+              : ""
+        }
       >
         <option value="">—</option>
         {data?.types
@@ -408,7 +425,18 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const capacity = (
     <label>
       {t("السعة", "Capacity")}
-      <Input name="capacity" type="number" min={1} max={30} required />
+      <Input
+        name="capacity"
+        type="number"
+        defaultValue={
+          tab === "setup" && stage === 2 && data?.types.length === 1
+            ? data.types[0]?.capacity
+            : undefined
+        }
+        min={1}
+        max={30}
+        required
+      />
     </label>
   );
   const code = (
@@ -646,6 +674,52 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         placeholder="101, 102, 103"
                       />
                     </label>
+                    <div className="sm:col-span-full rounded-xl border bg-muted/30 p-3">
+                      <strong>
+                        {t("ترقيم متتابع حتى ١٠٠ غرفة", "Number up to 100 rooms in sequence")}
+                      </strong>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <label>
+                          {t("أول رقم", "First number")}
+                          <Input
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={startCode}
+                            maxLength={8}
+                            onChange={(e) => fromCode(e.target.value)}
+                          />
+                        </label>
+                        <label>
+                          {t("آخر رقم", "Last number")}
+                          <Input
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={endCode}
+                            maxLength={8}
+                            onChange={(e) => toCode(e.target.value)}
+                          />
+                        </label>
+                        <Button
+                          className="col-span-2 self-end sm:col-span-1"
+                          variant="outline"
+                          type="button"
+                          disabled={!range}
+                          onClick={() => {
+                            if (range) setCodes(range.join(", "));
+                          }}
+                        >
+                          {t("تعبئة الأرقام", "Fill numbers")}
+                        </Button>
+                      </div>
+                      {startCode && endCode && !range && (
+                        <p role="alert">
+                          {t(
+                            "راجع الترتيب والحد الأقصى ١٠٠ غرفة.",
+                            "Check the order and the 100-room limit.",
+                          )}
+                        </p>
+                      )}
+                    </div>
                     {codes.trim() && (
                       <div className="sm:col-span-full rounded-lg bg-muted p-3" role="status">
                         {!roomCodes(codes) ? (
@@ -687,7 +761,14 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       <Input name="amenities" maxLength={500} />
                     </label>
                     <Button
-                      disabled={!roomCodes(codes) || !data.buildings.length || !data.types.length}
+                      disabled={
+                        !roomCodes(codes) ||
+                        roomCodes(codes)?.some((code) =>
+                          data.rooms.some((x) => x.code.toUpperCase() === code),
+                        ) ||
+                        !data.buildings.length ||
+                        !data.types.length
+                      }
                     >
                       {t("إضافة الوحدات", "Add units")} ({roomCodes(codes)?.length ?? 0})
                     </Button>
@@ -1139,49 +1220,106 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       "Reserved = allocated night. Maintenance status is in the room register.",
                     )}
                   </p>
+                  <div className="my-3 flex flex-wrap gap-2">
+                    {([0, 1, 2] as const).map((i) => (
+                      <Button
+                        key={i}
+                        type="button"
+                        aria-pressed={week === i}
+                        variant={week === i ? "default" : "outline"}
+                        onClick={() => setWeek(i)}
+                      >
+                        {
+                          [
+                            t("١٤ يومًا", "14 days"),
+                            t("الأسبوع الأول", "First week"),
+                            t("الأسبوع الثاني", "Second week"),
+                          ][i]
+                        }
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="mb-2 text-sm">
+                    {t(
+                      "نسبة الليالي المحجوزة للغرف المعروضة. الشرطة تعني عدم وجود حجز مسجل ولا تضمن الجاهزية.",
+                      "Booked nights among displayed rooms. A dash means no allocation, not guaranteed readiness.",
+                    )}
+                  </p>
                   <div className="overflow-x-auto">
-                    <table className="mt-3 min-w-[900px] w-full border-separate border-spacing-1 text-xs">
+                    <table className="w-full border-separate border-spacing-1 text-xs">
                       <thead>
                         <tr>
-                          <th className="p-2">{t("الغرفة", "Room")}</th>
-                          {Array.from({ length: 14 }, (_, i) => {
-                            const d = new Date(data.today + "T00:00:00Z");
-                            d.setUTCDate(d.getUTCDate() + i);
-                            return d.toISOString().slice(0, 10);
-                          }).map((d) => (
-                            <th key={d} className="p-1 whitespace-nowrap">
-                              {d.slice(5)}
-                            </th>
-                          ))}
+                          <th className="sticky start-0 z-10 bg-card p-2">{t("الغرفة", "Room")}</th>
+                          {days.map((d) => {
+                            const n = visible.filter((x) => x.nights.includes(d)).length;
+                            const pct = visible.length
+                              ? Math.round((100 * n) / visible.length)
+                              : null;
+                            return (
+                              <th key={d} className="min-w-20 rounded-lg bg-muted p-2">
+                                <span className="block">
+                                  {new Date(d + "T00:00:00Z").toLocaleDateString(
+                                    ar ? "ar-EG" : "en",
+                                    { weekday: "short", timeZone: "UTC" },
+                                  )}
+                                </span>
+                                <bdi>{d.slice(5)}</bdi>
+                                <div className="my-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                                  <div
+                                    className="h-full bg-teal-600"
+                                    style={{ width: (pct ?? 0) + "%" }}
+                                  />
+                                </div>
+                                <bdi>
+                                  {pct === null
+                                    ? "—"
+                                    : n + "/" + visible.length + " · " + pct + "%"}
+                                </bdi>
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody>
                         {visible.map((x) => (
                           <tr key={x.id ?? x.code}>
-                            <th className="sticky start-0 z-10 rounded-md bg-card p-2 text-start font-semibold">
-                              {x.code}
-                            </th>
-                            {Array.from({ length: 14 }, (_, i) => {
-                              const d = new Date(data.today + "T00:00:00Z");
-                              d.setUTCDate(d.getUTCDate() + i);
-                              return d.toISOString().slice(0, 10);
-                            }).map((d) => (
-                              <td
-                                key={d}
-                                className={
-                                  "rounded-md border p-2 text-center " +
-                                  (x.nights.includes(d)
-                                    ? "border-primary/40 bg-brand-soft font-medium text-brand-ink"
-                                    : "bg-muted/20")
-                                }
+                            <th className="sticky start-0 z-10 rounded-lg bg-card p-2">
+                              <button
+                                className="min-h-11 px-2 font-bold text-primary underline"
+                                type="button"
+                                onClick={() => setSelectedRoom(x.id ?? x.code)}
                               >
-                                {x.nights.includes(d)
-                                  ? t("محجوز", "Reserved")
-                                  : x.paused
-                                    ? t("موقوف", "Off")
-                                    : "—"}
-                              </td>
-                            ))}
+                                {x.code}
+                              </button>
+                            </th>
+                            {days.map((d) => {
+                              const reserved = x.nights.includes(d),
+                                off = x.paused || ["outOfOrder", "outOfService"].includes(x.state);
+                              const label = reserved
+                                ? t("محجوز", "Reserved")
+                                : off
+                                  ? t("موقوف", "Off")
+                                  : "—";
+                              return (
+                                <td key={d}>
+                                  <button
+                                    type="button"
+                                    aria-label={x.code + " " + d + " " + label}
+                                    onClick={() => setSelectedRoom(x.id ?? x.code)}
+                                    className={
+                                      "min-h-11 w-full rounded-lg border p-1 focus-visible:ring-2 " +
+                                      (reserved
+                                        ? "bg-blue-100 text-blue-950"
+                                        : off
+                                          ? "bg-rose-50 text-rose-950"
+                                          : "bg-muted/30")
+                                    }
+                                  >
+                                    {label}
+                                  </button>
+                                </td>
+                              );
+                            })}
                           </tr>
                         ))}
                       </tbody>

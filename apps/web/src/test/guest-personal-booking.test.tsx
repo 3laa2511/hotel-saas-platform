@@ -116,3 +116,9 @@ it("does not let a late history response replace a newer confirmation", async ()
   expect(screen.queryByText("pending")).toBeNull();
   expect(screen.getByText("confirmed")).toBeVisible();
 });
+it("updates departure across month boundaries with one tap", () => {
+  render(<WebBooking token="" ar={false} scope={{ companyId: "company", propertyId: "hotel" }} />);
+  fireEvent.change(screen.getByLabelText("Arrival"), { target: { value: "2030-01-31" } });
+  fireEvent.click(screen.getByRole("button", { name: "3" }));
+  expect(screen.getByLabelText("Departure")).toHaveValue("2030-02-03");
+});

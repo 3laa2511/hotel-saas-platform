@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 type Props = {
+  onCreated?: () => void;
   mode: "owner" | "staff";
   token: string;
   ar: boolean;
@@ -28,7 +29,7 @@ const departments = [
   { code: "general", role: "employee", ar: "عامل خدمات عامة", en: "General service worker" },
 ] as const;
 
-export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }: Props) {
+export function IdentityProvisioning({ onCreated, mode, token, ar, companyId, propertyId }: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -116,6 +117,7 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
         );
       }
       setCreated({ username });
+      onCreated?.();
       setNotice(
         mode === "owner"
           ? t(
@@ -165,7 +167,27 @@ export function IdentityProvisioning({ mode, token, ar, companyId, propertyId }:
               )}
         </p>
       </div>
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={submit}
+        onBlur={(e) => {
+          if (
+            mode !== "staff" ||
+            !(e.target instanceof HTMLInputElement) ||
+            e.target.name !== "displayName"
+          )
+            return;
+          const username = e.currentTarget.elements.namedItem("username");
+          const suggestion = e.target.value
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ".")
+            .replace(/^\.|\.$/g, "")
+            .slice(0, 32);
+          if (username instanceof HTMLInputElement && !username.value && suggestion.length >= 3)
+            username.value = suggestion;
+        }}
+      >
         {field(t("اسم الموظف / المالك", "Full name"), "displayName", {
           maxLength: 120,
           autoComplete: "name",

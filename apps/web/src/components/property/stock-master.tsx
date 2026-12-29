@@ -177,6 +177,7 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
   };
 
   const scope = { companyId: hotel.company_id, propertyId: hotel.property_id };
+  const [alerts, onlyAlerts] = useState(false);
   const [kind, setKind] = useState<StockKind>("item"),
     [term, setTerm] = useState(""),
     [page, setPage] = useState(0),
@@ -359,6 +360,12 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
   const permitted = (k: string) =>
     !!data && (["warehouse", "location", "policy"].includes(k) || data.canManage);
   const editable = kind === "item" || kind === "policy";
+  const isAlert = (row: StockPage["items"][number]) =>
+    kind === "reorder"
+      ? row["low_stock"] === true
+      : row["expired"] === true || row["expiring"] === true;
+  const canFilter = kind === "balance" || kind === "reorder";
+  const shown = data?.items.filter((r) => !alerts || !canFilter || isAlert(r)) ?? [];
   return (
     <section
       className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
@@ -369,9 +376,16 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
         <h2 className="text-xl font-semibold">{m.inventoryMasterData}</h2>
         <p className="text-sm text-muted-foreground">{m.onePersistedCatalogueStockBalances}</p>
       </header>
-      <WorkspaceChoices label={m.inventorySections} selected={kind} disabled={busy}
-        choices={(Object.keys(columns) as StockKind[]).map(id => ({id, label:label(id)}))}
-        onSelect={switchKind} />
+      <WorkspaceChoices
+        label={m.inventorySections}
+        selected={kind}
+        disabled={busy}
+        choices={(Object.keys(columns) as StockKind[]).map((id) => ({ id, label: label(id) }))}
+        onSelect={(id) => {
+          onlyAlerts(false);
+          switchKind(id);
+        }}
+      />
       <div className="flex flex-wrap gap-2">
         <Input
           className="max-w-sm"
@@ -464,6 +478,45 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
       {!data && !error && <p role="status">{m.loadingRegister}</p>}
       {data && (
         <>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted p-3">
+            <p>
+              {ar ? "صفحة" : "Page"} {page + 1} · {ar ? "المعروض" : "Shown"} {shown.length} /{" "}
+              {data.items.length}
+            </p>
+            {canFilter && (
+              <Button
+                type="button"
+                variant={alerts ? "default" : "outline"}
+                aria-pressed={alerts}
+                onClick={() => onlyAlerts(!alerts)}
+              >
+                {kind === "reorder"
+                  ? ar
+                    ? "نقص المخزون"
+                    : "Low stock"
+                  : ar
+                    ? "تنبيهات الصلاحية"
+                    : "Expiry alerts"}{" "}
+                · {data.items.filter(isAlert).length}
+              </Button>
+            )}
+            {(alerts || term) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  onlyAlerts(false);
+                  setTerm("");
+                  setPage(0);
+                }}
+              >
+                {ar ? "مسح التصفية" : "Reset filters"}
+              </Button>
+            )}
+          </div>
+          {canFilter && alerts && !shown.length && (
+            <p role="status">{ar ? "لا توجد تنبيهات في هذه الصفحة" : "No alerts on this page"}</p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-start text-sm">
               <thead>
@@ -477,9 +530,11 @@ export function StockMaster({ hotel, token }: { hotel: Hotel; token: string }) {
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((row, i) => (
+                {shown.map((row, i) => (
                   <tr
-                    className="border-b"
+                    className={
+                      canFilter && isAlert(row) ? "border-b bg-amber-50 text-amber-950" : "border-b"
+                    }
                     key={String(row["id"] ?? row["item_id"] ?? "") + ":" + i}
                   >
                     {columns[kind]?.map((k) => (

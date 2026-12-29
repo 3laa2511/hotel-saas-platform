@@ -197,8 +197,10 @@ export function OperationalFinance({
   token: string;
   ar: boolean;
 }) {
-  const messages=MESSAGES[ar?"ar":"en"].meridian;
-  const [financePanel,setFinancePanel]=useState<"overview"|"accounts"|"expenses"|"ledger">("overview");
+  const messages = MESSAGES[ar ? "ar" : "en"].meridian;
+  const [financePanel, setFinancePanel] = useState<"overview" | "accounts" | "expenses" | "ledger">(
+    "overview",
+  );
   const [data, setData] = useState<Data | null>(null),
     [day, setDay] = useState(""),
     [busy, setBusy] = useState(false),
@@ -491,17 +493,49 @@ export function OperationalFinance({
       )}
       {data && (
         <>
-          {view==="finance"&&data.manager&&<div role="group" aria-label={messages.dailyOverview} className="meridian-tabs flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1">
-            {([{id:"overview",label:messages.dailyOverview},{id:"accounts",label:messages.funds},{id:"expenses",label:messages.expenses},{id:"ledger",label:messages.ledgerMovements}] as const).map(option=><button key={option.id} type="button" className={"min-h-10 rounded-lg px-3 py-2 text-sm font-medium "+(financePanel===option.id?"bg-card text-primary shadow-sm":"text-muted-foreground hover:bg-card/60")} aria-pressed={financePanel===option.id} disabled={busy||!!pending} onClick={()=>setFinancePanel(option.id)}>{option.label}</button>)}
-          </div>}
-          {view === "finance" && financePanel==="accounts" && data.manager && !extendedFinance && (
-            <FinanceAccounts
-              key={scope.companyId + ":" + scope.propertyId}
-              scope={scope}
-              token={token}
-              ar={ar}
-            />
+          {view === "finance" && data.manager && (
+            <div
+              role="group"
+              aria-label={messages.dailyOverview}
+              className="meridian-tabs flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1"
+            >
+              {(
+                [
+                  { id: "overview", label: messages.dailyOverview },
+                  { id: "accounts", label: messages.funds },
+                  { id: "expenses", label: messages.expenses },
+                  { id: "ledger", label: messages.ledgerMovements },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  className={
+                    "min-h-10 rounded-lg px-3 py-2 text-sm font-medium " +
+                    (financePanel === option.id
+                      ? "bg-card text-primary shadow-sm"
+                      : "text-muted-foreground hover:bg-card/60")
+                  }
+                  aria-pressed={financePanel === option.id}
+                  disabled={busy || !!pending}
+                  onClick={() => setFinancePanel(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           )}
+          {view === "finance" &&
+            financePanel === "accounts" &&
+            data.manager &&
+            !extendedFinance && (
+              <FinanceAccounts
+                key={scope.companyId + ":" + scope.propertyId}
+                scope={scope}
+                token={token}
+                ar={ar}
+              />
+            )}
           {extendedFinance && (
             <>
               {view === "reports" && data.manager && (
@@ -551,6 +585,47 @@ export function OperationalFinance({
                         {t("وقت الإنشاء", "Generated")}:{" "}
                         {new Date(report.generatedAt).toLocaleString()}
                       </p>
+                      <section className="space-y-3 rounded-2xl bg-slate-900 p-5 text-white">
+                        <h4 className="font-bold">
+                          {t(
+                            "حركة النقد اليومية · آخر ٧ أيام من التقرير",
+                            "Daily cash movement · Last 7 report days",
+                          )}
+                        </h4>
+                        {!report.daily.length && (
+                          <p>{t("لا توجد حركات للفترة", "No movements for this period")}</p>
+                        )}
+                        {report.daily
+                          .slice()
+                          .sort((a, b) => a.date.localeCompare(b.date))
+                          .slice(-7)
+                          .map((row, _, rows) => {
+                            const max = Math.max(
+                              1,
+                              ...rows.map((r) => Math.abs(r.netMovementMinor)),
+                            );
+                            return (
+                              <div
+                                key={row.date}
+                                className="flex flex-wrap items-center gap-3 text-sm"
+                              >
+                                <bdi>{row.date}</bdi>
+                                <div className="h-2 min-w-14 flex-1 rounded-full bg-white/15">
+                                  <div
+                                    className={
+                                      "h-full rounded-full " +
+                                      (row.netMovementMinor < 0 ? "bg-orange-300" : "bg-teal-300")
+                                    }
+                                    style={{
+                                      width: (Math.abs(row.netMovementMinor) * 100) / max + "%",
+                                    }}
+                                  />
+                                </div>
+                                <bdi className="font-bold">{money(row.netMovementMinor)}</bdi>
+                              </div>
+                            );
+                          })}
+                      </section>
                       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                         {[
                           [t("التحصيلات", "Receipts"), report.totals.receiptsMinor],
@@ -666,7 +741,7 @@ export function OperationalFinance({
                   )}
                 </div>
               )}
-              {view === "finance" && financePanel==="accounts" && data.manager && (
+              {view === "finance" && financePanel === "accounts" && data.manager && (
                 <div className={panel}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-semibold">{t("الحسابات والصناديق", "Funds & accounts")}</h4>
@@ -1027,40 +1102,41 @@ export function OperationalFinance({
               )}
             </p>
           )}
-          {view !== "folios" && (view!=="finance"||!data.manager||financePanel==="overview") && (
-            <>
-              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                {[
-                  [t("تحصيل الغرف والخدمات", "Room & extras receipts"), data.totals.room],
-                  [t("تحصيل الكوفي", "Café receipts"), data.totals.cafe],
-                  [t("المبالغ المستردة", "Refunds"), data.totals.refunds],
-                  [t("المصروفات المدفوعة", "Paid expenses"), data.totals.expenses],
-                  [
-                    t("صافي حركة الأموال", "Net money movement"),
-                    data.totals.room +
-                      data.totals.cafe -
-                      data.totals.refunds -
-                      data.totals.expenses,
-                  ],
-                ].map(([k, v]) => (
-                  <div className={panel} key={k}>
-                    <p className="text-sm">{k}</p>
-                    <strong>{money(Number(v))}</strong>
-                  </div>
-                ))}
-              </div>
-              <p className="text-sm">
-                {t("صافي النقد", "Net cash")}: {money(data.totals.cash)} · {t("الشبكة", "Card")}:{" "}
-                {money(data.totals.card)} · {t("التحويل", "Transfer")}: {money(data.totals.bank)}
-              </p>
-              {data.unassigned !== 0 && (
+          {view !== "folios" &&
+            (view !== "finance" || !data.manager || financePanel === "overview") && (
+              <>
+                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  {[
+                    [t("تحصيل الغرف والخدمات", "Room & extras receipts"), data.totals.room],
+                    [t("تحصيل الكوفي", "Café receipts"), data.totals.cafe],
+                    [t("المبالغ المستردة", "Refunds"), data.totals.refunds],
+                    [t("المصروفات المدفوعة", "Paid expenses"), data.totals.expenses],
+                    [
+                      t("صافي حركة الأموال", "Net money movement"),
+                      data.totals.room +
+                        data.totals.cafe -
+                        data.totals.refunds -
+                        data.totals.expenses,
+                    ],
+                  ].map(([k, v]) => (
+                    <div className={panel} key={k}>
+                      <p className="text-sm">{k}</p>
+                      <strong>{money(Number(v))}</strong>
+                    </div>
+                  ))}
+                </div>
                 <p className="text-sm">
-                  {t("حركات قديمة غير مرتبطة بشيفت", "Historical movements without shift")}:{" "}
-                  {money(data.unassigned)}
+                  {t("صافي النقد", "Net cash")}: {money(data.totals.cash)} · {t("الشبكة", "Card")}:{" "}
+                  {money(data.totals.card)} · {t("التحويل", "Transfer")}: {money(data.totals.bank)}
                 </p>
-              )}
-            </>
-          )}
+                {data.unassigned !== 0 && (
+                  <p className="text-sm">
+                    {t("حركات قديمة غير مرتبطة بشيفت", "Historical movements without shift")}:{" "}
+                    {money(data.unassigned)}
+                  </p>
+                )}
+              </>
+            )}
           {view === "shift" && (
             <>
               <div className={panel}>
@@ -1282,7 +1358,7 @@ export function OperationalFinance({
               </div>
             </>
           )}
-          {view === "finance" && financePanel==="expenses" && data.manager && (
+          {view === "finance" && financePanel === "expenses" && data.manager && (
             <div className={panel}>
               <h4 className="font-medium">{t("المصروفات المدفوعة", "Paid operating expenses")}</h4>
               <form
@@ -1363,23 +1439,27 @@ export function OperationalFinance({
                 ))}
             </div>
           )}
-          {view !== "folios" && (view!=="finance"||!data.manager||financePanel==="ledger") && (
-            <details open={view==="finance"&&financePanel==="ledger"?true:undefined} className={panel}>
-              <summary className="cursor-pointer font-medium">
-                {t(
-                  "حركات اليوم (حتى 200 حركة؛ الإجماليات كاملة)",
-                  "Daily movements (up to 200; totals are complete)",
-                )}
-              </summary>
-              {data.entries.map((e) => (
-                <div key={e.id} className="text-sm border-t pt-2">
-                  {kinds[e.kind]} · {money(e.amount_minor)} · {e.method} ·{" "}
-                  {e.guest_name ?? e.employee} · {e.reference} ·{" "}
-                  {new Date(e.recorded_at).toLocaleString()}
-                </div>
-              ))}
-            </details>
-          )}
+          {view !== "folios" &&
+            (view !== "finance" || !data.manager || financePanel === "ledger") && (
+              <details
+                open={view === "finance" && financePanel === "ledger" ? true : undefined}
+                className={panel}
+              >
+                <summary className="cursor-pointer font-medium">
+                  {t(
+                    "حركات اليوم (حتى 200 حركة؛ الإجماليات كاملة)",
+                    "Daily movements (up to 200; totals are complete)",
+                  )}
+                </summary>
+                {data.entries.map((e) => (
+                  <div key={e.id} className="text-sm border-t pt-2">
+                    {kinds[e.kind]} · {money(e.amount_minor)} · {e.method} ·{" "}
+                    {e.guest_name ?? e.employee} · {e.reference} ·{" "}
+                    {new Date(e.recorded_at).toLocaleString()}
+                  </div>
+                ))}
+              </details>
+            )}
         </>
       )}
     </section>

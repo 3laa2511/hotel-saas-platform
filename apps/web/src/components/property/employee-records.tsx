@@ -1,3 +1,4 @@
+import { searchKey } from "@/lib/daily-work";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ export function EmployeeRecords({
     });
     return () => c.abort();
   }, [read, ar]);
+  const [missing, onlyMissing] = useState(false);
   const emp = data?.items.find((x) => x.id === selected);
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -231,7 +233,10 @@ export function EmployeeRecords({
               <button
                 type="button"
                 key={key}
-                onClick={() => setFilter(key)}
+                onClick={() => {
+                  onlyMissing(false);
+                  setFilter(key);
+                }}
                 aria-pressed={filter === key}
                 className={
                   "rounded-xl border p-3 " +
@@ -242,6 +247,36 @@ export function EmployeeRecords({
                 <span className="text-xs">{label}</span>
               </button>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm">
+                {t(
+                  "إجمالي الرواتب الأساسية المسجلة للنشطين",
+                  "Recorded monthly base pay for active employees",
+                )}
+              </p>
+              <strong className="text-xl">
+                {formatMinorUnits(
+                  data.items.filter((x) => x.active).reduce((n, x) => n + (x.monthlyMinor ?? 0), 0),
+                  data.currency,
+                  ar ? "ar" : "en",
+                )}
+              </strong>
+            </div>
+            <Button
+              type="button"
+              variant={missing ? "default" : "outline"}
+              aria-pressed={missing}
+              onClick={() => {
+                onlyMissing(!missing);
+                setFilter("active");
+                setQuery("");
+              }}
+            >
+              {t("نشط بلا راتب مسجل", "Active without salary")} ·{" "}
+              {data.items.filter((x) => x.active && x.monthlyMinor === null).length}
+            </Button>
           </div>
           <Input
             type="search"
@@ -262,7 +297,8 @@ export function EmployeeRecords({
               .filter(
                 (x) =>
                   (filter === "all" || (filter === "active") === x.active) &&
-                  x.name.toLowerCase().includes(query.toLowerCase()),
+                  (!missing || x.monthlyMinor === null) &&
+                  searchKey(x.name).includes(searchKey(query)),
               )
               .map((x) => (
                 <button

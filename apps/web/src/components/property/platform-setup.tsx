@@ -141,10 +141,18 @@ export function PlatformSetup({
       )}
       {expanded && (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
-          <WorkspaceChoices label={messages.workspaceType}
-            selected={mode} disabled={busy}
-            choices={options.filter(([id]) => id !== "setupHotel" || companies.length > 0).map(([id, icon, label]) => ({id, icon, label}))}
-            onSelect={id => { setMode(id); setNotice(""); }}
+          <WorkspaceChoices
+            label={messages.workspaceType}
+            selected={mode}
+            disabled={busy}
+            choices={options
+              .filter(([id]) => id !== "setupHotel" || companies.length > 0)
+              .map(([id, icon, label]) => ({ id, icon, label }))}
+            onSelect={(id) => {
+              setMode(id);
+              if (id === "setupHotel" && companies.length === 1) setCompanyId(companies[0]!.id);
+              setNotice("");
+            }}
           />
           <p className="text-sm text-muted-foreground">
             {companyOnly
@@ -186,7 +194,22 @@ export function PlatformSetup({
             )}
             <label className="grid gap-2">
               {companyOnly ? t("اسم الشركة", "Company name") : t("اسم الفندق", "Hotel name")}
-              <Input required name="name" maxLength={200} />
+              <Input
+                required
+                name="name"
+                maxLength={200}
+                onBlur={(e) => {
+                  const field = e.target.form?.elements.namedItem("code");
+                  if (field instanceof HTMLInputElement && !field.value) {
+                    const suggested = e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-|-$/g, "")
+                      .slice(0, 32);
+                    if (suggested.length >= 2) field.value = suggested;
+                  }
+                }}
+              />
             </label>
             <label className="grid gap-2">
               {t("الكود بالإنجليزية", "Code in English")}

@@ -1,3 +1,4 @@
+import { ExecutiveOverview } from "./executive-overview";
 import { workspaceMatches } from "@/lib/daily-work";
 import { OverviewSnapshot } from "./overview-snapshot";
 import { WorkspaceTabs } from "@/components/common/workspace-tabs";
@@ -77,6 +78,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
+  const [staffRevision, refreshStaff] = useState(0);
   const [accounts, showAccounts] = useState(false);
   const [section, setSection] = useState(portal === "platform" ? "desk" : "home");
   const [navQuery, setNavQuery] = useState("");
@@ -973,22 +975,36 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               )}
               {page === "inbox" && access && <OperationsInbox token={token} ar={ar} />}
               {page === "directory" && portal === "platform" && access && (
-                <PlatformSetup
-                  token={token}
-                  ar={locale === "ar"}
-                  empty={!access.items.length}
-                  onCreated={(id) => {
-                    setSection("desk");
-                    setSelected(id);
-                    setSession(null);
-                    setManager(true);
-                    open(false);
-                    openStock(false);
-                    showAccounts(false);
-                    reload((n) => n + 1);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                />
+                <>
+                  <ExecutiveOverview
+                    token={token}
+                    ar={ar}
+                    allowed={access.items.map((h) => h.property_id)}
+                    onOpen={(id) => {
+                      const h = access.items.find((x) => x.property_id === id);
+                      if (h) {
+                        select(h);
+                        navigate(h.can_manage || h.can_self ? "desk" : "home");
+                      }
+                    }}
+                  />
+                  <PlatformSetup
+                    token={token}
+                    ar={locale === "ar"}
+                    empty={!access.items.length}
+                    onCreated={(id) => {
+                      setSection("desk");
+                      setSelected(id);
+                      setSession(null);
+                      setManager(true);
+                      open(false);
+                      openStock(false);
+                      showAccounts(false);
+                      reload((n) => n + 1);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  />
+                </>
               )}
               {active && (
                 <>
@@ -1098,13 +1114,14 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       token={token}
                       ar={locale === "ar"}
                       mode="staff"
+                      onCreated={() => refreshStaff((v) => v + 1)}
                       companyId={active.company_id}
                       propertyId={active.property_id}
                     />
                   )}
                   {page === "team" && active.can_manage && (
                     <EmployeeRecords
-                      key={active.company_id + ":" + active.property_id}
+                      key={active.company_id + ":" + active.property_id + ":" + staffRevision}
                       token={token}
                       scope={{ companyId: active.company_id, propertyId: active.property_id }}
                       ar={locale === "ar"}
