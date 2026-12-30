@@ -161,7 +161,7 @@ const staffCalls = new Set([
   "hotel_room_push_config",
   "hotel_returning_guests",
   "hotel_booking_cashier","hotel_room_desk","hotel_operational_finance",
-  "hotel_front_office_worklist","hotel_record_stay_action","hotel_guest_folio","hotel_guest_services",
+  "hotel_front_office_worklist","hotel_record_stay_action","hotel_guest_folio","hotel_stay_center","hotel_guest_services",
   "hotel_workspace_directory",
   "hotel_workforce_scopes",
   "hotel_workforce_register",
@@ -267,7 +267,7 @@ export function authorizePortalCall(audience: string, name: string, body: Record
   if (!shared.has(name)) {
     if (name.startsWith("hotel_platform_") && audience !== "platform") throw forbidden();
     const guestRequest =
-      name === "hotel_guest_services"
+      name === "hotel_guest_services" || name === "hotel_stay_center"
         ? (body["d"] as { staff?: boolean })?.staff === false
         : guestCalls.has(name);
     if (guestRequest !== (audience === "guest")) throw forbidden();

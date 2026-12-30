@@ -830,6 +830,64 @@ try {
         "guest supply request",
       )
     ).id;
+  const center=(command,who=token)=>api("customer/offers",{...scopeIds,action:"stayCenter",command},who);
+  const pulse=await ok(center({op:"pulse"}),"pulse");
+  assert.equal(pulse.rooms[0].stay,reservationId);
+  assert.equal(pulse.start,"00:00");
+  assert.equal((await center({op:"pulse"},travelerToken)).status,403);
+  const fileBefore=await ok(center({op:"file",stay:reservationId}),"file");
+  const before={name:fileBefore.name,phone:fileBefore.phone};
+  const edit={op:"correct",stay:reservationId,before,name:"Revised isolated guest",phone:"0500000001",reason:"Correct typing"};
+  await ok(center(edit,m),"manager correction");
+  assert.ok(!(await center(edit,m)).ok);
+  const fileAfter=await ok(center({op:"file",stay:reservationId}),"corrected file");
+  assert.equal(fileAfter.name,edit.name);
+  assert.ok(fileAfter.events.some(x=>x.event==="correction"));
+  await ok(center({...edit,before:{name:edit.name,phone:edit.phone},...before},m),"restore test data");
+  await ok(center({op:"setDay",start:"06:00",reason:"Shift rollover"},m),"change service day");
+  assert.equal((await ok(center({op:"pulse"}),"cutoff")).start,"06:00");
+  await ok(center({op:"setDay",start:"00:00",reason:"Midnight"},m),"restore service day");
+  const stayReport={op:"history",from:pulse.day,to:fileBefore.due,group:"day",offset:0};
+  assert.ok((await ok(center(stayReport),"stay register")).rows.some(x=>x.id===reservationId));
+  const basketLines=await Promise.all(["First","Second"].map(async title=>({kind:"supply",item:await supplyMenu(title,false),requestId:crypto.randomUUID(),qty:1,price:0})));
+  const basket={op:"batch",staff:false,stay:reservationId,method:"cash",currency:quote.currency,note:"Isolated delivery",lines:basketLines};
+  assert.ok(!(await center({...basket,lines:[basketLines[0],{...basketLines[1],price:5}]},travelerToken)).ok);
+  assert.equal((await sql`select count(*)::int n from hotel_private.guest_tickets where request_id=${basketLines[0].requestId}`)[0].n,0);
+  const batches=await Promise.all([1,2].map(()=>ok(center(basket,travelerToken),"atomic batch")));
+  assert.equal(batches[0].tickets.length,2);
+  assert.deepEqual(batches[0],batches[1]);
+  assert.ok((await ok(center({...stayReport,op:"orders"}),"order history")).rows.length>=2);
+  for (const x of batches[0].tickets)await ok(serviceApi({op:"cancel",staff:false,stay:reservationId,ticket:x.id},travelerToken),"cancel basket item");
+  console.log("PASS stay pulse, history, corrections, cutoff, role denial, multi-item atomic rollback and concurrent retry");
+  await button("خدمة النزلاء والعهد").click();
+  await page.getByText("طلب عدة أصناف معًا",{exact:true}).click();
+  const cart=page.locator("details").filter({hasText:"طلب عدة أصناف معًا"}).first();
+  for(const l of basketLines)await cart.locator('input[name="'+l.item+'"]').fill("1");
+  const sentBatch=page.waitForResponse(r=>r.url().endsWith("/api/customer/offers")&&r.request().postDataJSON()?.command?.op==="batch");
+  await button("مراجعة الأصناف وتأكيدها").click();
+  const sentCart=await sentBatch;
+  assert.equal(sentCart.status(),200);
+  assert.equal((await sentCart.json()).tickets.length,2);
+  console.log("PASS staff multi-item issue from mobile service form");
+  await button("مركز الإقامات").click();
+  await button("سجل الطلبات").click();
+  await button("عرض السجل").click();
+  await button("ملف الإقامة").first().click();
+  await page.getByText("تصحيح",{exact:true}).first().waitFor();
+  await capture(page,"stay-file.png");
+  await page.keyboard.press("Escape");
+  await button("ملف الإقامة").first().waitFor();
+  await button("سجل المغادرة").click();
+  await page.locator('input[type="date"]').last().fill(fileBefore.due);
+  await button("عرض السجل").click();
+  await button("ملف الإقامة").first().waitFor();
+  const downloaded=page.waitForEvent("download");
+  await button("CSV").click();
+  assert.equal((await downloaded).suggestedFilename(),"hotel-register.csv");
+  await button("ملف الإقامة").first().scrollIntoViewIfNeeded();
+  await capture(page,"departures.png");
+  await button("الحجوزات").click();
+  console.log("PASS browser service order history, stay detail and departure CSV");
   const capped = (await ok(serviceApi({op:"menu",staff:true,title:"Isolated limits",kind:"supply",price:0,cap:9,orderCap:2,dayCap:2,returnable:false},m),"request and day limits")).id;
   const over=await supplyTicket(capped,3);
   const cancelSupply=async ticket=>ok(serviceApi({op:"cancel",staff:false,stay:reservationId,ticket},travelerToken),"cancel supply");
@@ -922,6 +980,8 @@ try {
     )[0].n,
     0,
   );
+  for(const group of ["hour","day","month"])assert.ok((await ok(center({...stayReport,op:"consumption",group},m),"consumption stayReport")).rows.some(x=>x.title==="Isolated tissues"&&x.qty===2));
+  console.log("PASS hourly daily and monthly consumption reports from issued items");
   const blanketItem = await supplyMenu("Isolated accountable blanket", true);
   const blanketTicket = await supplyTicket(blanketItem, 1);
   const blanketJob = await ok(

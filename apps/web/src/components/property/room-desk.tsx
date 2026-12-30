@@ -1,3 +1,4 @@
+import { useStayCenter, StayCenter, RoomSignal } from "./stay-center";
 import { searchKey } from "@/lib/daily-work";
 import { MESSAGES } from "@/i18n/config";
 import {
@@ -54,6 +55,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
   const [tab, setTab] = useState("book");
+  const center = useStayCenter(token, scope, !!data && (tab === "rooms" || tab === "center"));
+  const liveRooms = new Map(center.pulse?.rooms.map((r) => [r.id, r]));
   const [focus, setFocus] = useState<DeskCatalog["reservations"][number]>();
   const [onlineQuery, queryOnline] = useState("");
   const [tenderFilter, selectTender] = useState("all");
@@ -116,9 +119,17 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const matching = (data?.rooms ?? []).filter(
     (x) =>
       (!floorFilter || x.building + " · " + x.floor === floorFilter) &&
-      searchKey([x.code, x.type, x.floor, x.building, x.wing, x.amenities].join(" ")).includes(
-        searchKey(filter),
-      ),
+      searchKey(
+        [
+          x.code,
+          x.type,
+          x.floor,
+          x.building,
+          x.wing,
+          x.amenities,
+          liveRooms.get(x.id ?? "")?.guest,
+        ].join(" "),
+      ).includes(searchKey(filter)),
   );
   const visible = matching.filter(
     (x) => (!condition || x.state === condition) && (!group || classify(x) === group),
@@ -529,6 +540,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               { id: "payments", label: t("تسجيل التحصيل", "Record payment"), icon: Wallet },
               { id: "list", label: t("الحجوزات", "Reservations"), icon: CalendarDays },
               { id: "desk", label: t("الاستقبال", "Reception"), icon: DoorOpen },
+              { id: "center", label: t("مركز الإقامات", "Stay center"), icon: CalendarDays },
             ]}
             onSelect={(k) => {
               setFocus(undefined);
@@ -932,6 +944,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               ))}
             </>
           )}
+          {tab === "center" && (
+            <StayCenter
+              ar={ar}
+              center={center}
+              openRoom={(id) => {
+                setSelectedRoom(id);
+                setTab("rooms");
+                setFilter("");
+                setCondition("");
+                selectGroup("");
+                setFloorFilter("");
+              }}
+            />
+          )}
           {tab === "service" && <GuestServices scope={scope} token={token} ar={ar} staff />}
           {tab === "payments" &&
             (focus ? (
@@ -1081,14 +1107,42 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           )}
           {tab === "rooms" && (
             <>
+              {center.failed && (
+                <p role="status">
+                  {t("تعذر تحديث إشعارات الإقامات", "Stay alerts unavailable")}{" "}
+                  <Button variant="outline" onClick={center.reload}>
+                    {t("إعادة المحاولة", "Retry")}
+                  </Button>
+                </p>
+              )}
+              {center.pulse && (
+                <button
+                  type="button"
+                  className="w-full flex flex-wrap justify-between gap-2 rounded-2xl bg-gradient-to-r from-slate-950 to-teal-800 text-white px-4 py-3"
+                  onClick={() => setTab("center")}
+                >
+                  <span>
+                    {t("متابعة الإقامات", "Stay watch")} · {center.pulse.rooms.length}
+                  </span>
+                  <span>
+                    {t("مغادرة اليوم", "Due today")} ·{" "}
+                    {center.pulse.rooms.filter((x) => x.departure === center.pulse?.today).length}
+                  </span>
+                  <span>
+                    {t("طلبات مفتوحة", "Open orders")} ·{" "}
+                    {center.pulse.rooms.reduce((n, x) => n + x.open, 0)}
+                  </span>
+                  <strong>{t("عرض التنبيهات", "View alerts")}</strong>
+                </button>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Input
                   className="max-w-sm"
                   type="search"
                   aria-label={t("بحث الغرف", "Search rooms")}
                   placeholder={t(
-                    "رقم الغرفة أو النوع أو الدور أو المرفق",
-                    "Room number, type, floor or amenity",
+                    "رقم الغرفة أو النزيل أو النوع أو الدور",
+                    "Room number, guest, type or floor",
                   )}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
@@ -1400,6 +1454,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                               ? (states[x.state] ?? x.state)
                               : x.state}
                       </span>
+                      {center.pulse && x.id && liveRooms.has(x.id) && (
+                        <RoomSignal ar={ar} pulse={center.pulse} room={liveRooms.get(x.id)!} />
+                      )}
                       <p className="mt-3 border-t pt-2 text-xs font-medium text-primary">
                         {messages.roomDetails}
                       </p>

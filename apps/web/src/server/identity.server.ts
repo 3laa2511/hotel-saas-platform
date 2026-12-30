@@ -364,6 +364,14 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("transfer"),...financeRequestId,fromMethod:financeMethod,toMethod:financeMethod,amountMinor:financeAmount.min(1),reference:financeReference,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
+const stayCenterCommand=z.discriminatedUnion("op",[
+ z.strictObject({op:z.literal("pulse")}),
+ z.strictObject({op:z.literal("file"),stay:uuid}),
+ z.strictObject({op:z.enum(["history","orders","consumption"]),from:z.iso.date(),to:z.iso.date(),offset:z.number().int().nonnegative(),group:z.enum(["hour","day","month"])}),
+ z.strictObject({op:z.literal("setDay"),start:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),reason:z.string().trim().min(3).max(500)}),
+ z.strictObject({op:z.literal("correct"),stay:uuid,before:z.strictObject({name:z.string().max(160),phone:z.string().max(64)}),name:z.string().trim().min(1).max(160),phone:z.string().max(16),reason:z.string().trim().min(3).max(500)}),
+ z.strictObject({op:z.literal("batch"),staff:z.boolean(),stay:uuid,currency:z.string().length(3),method:z.enum(["cash","terminal"]),note:z.string().max(800),lines:z.array(z.strictObject({kind:z.enum(["cafe","supply"]),item:uuid,requestId:uuid,qty:z.number().int().min(1).max(999),price:z.number().int().nonnegative()})).min(1).max(12)})
+]);
 const offerRequest = z.discriminatedUnion("action",[
  z.strictObject({action:z.literal("concierge"),command:z.union([z.strictObject({op:z.literal("alerts")}),z.strictObject({op:z.literal("typing"),thread:uuid}),z.strictObject({op:z.enum(["seen","file"]),thread:uuid,message:z.string().regex(/^\d{1,18}$/)}),z.strictObject({op:z.literal("list"),offset:z.number().int().min(0).max(100000).optional()}),z.strictObject({op:z.literal("read"),thread:uuid,before:z.string().regex(/^\d{1,18}$/).optional()}),z.strictObject({op:z.literal("send"),thread:uuid.optional(),property:uuid.optional(),channel:z.enum(["desk","manager","owner","complaint"]).optional(),nonce:uuid,body:z.string().trim().min(1).max(1500),file:z.strictObject({mime:z.enum(["image/webp","audio/ogg","audio/webm","audio/mp4"]),data:z.string().min(32).max(800000).regex(/^[A-Za-z0-9+/]+={0,2}$/)}).optional()})])}),
  z.strictObject({action:z.literal("discover"),command:z.union([z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("favorite"),propertyId:uuid,enabled:z.boolean()}),z.strictObject({op:z.literal("visit"),propertyId:uuid})])}),
@@ -381,6 +389,7 @@ const offerRequest = z.discriminatedUnion("action",[
   z.strictObject({...offerScope,action:z.literal("financeReporting"),command:financeReportCommand}),
   z.strictObject({...offerScope,action:z.literal("treasury"),command:treasuryCommand}),
   z.strictObject({...offerScope,action:z.literal("operationalFinance"),command:operationalFinanceCommand}),
+  z.strictObject({...offerScope,action:z.literal("stayCenter"),command:stayCenterCommand}),
   z.strictObject({...offerScope,action:z.literal("guestService"),command:z.strictObject({op:z.enum(["view","menu","toggle","request","approve","reject","reply","dispatch","collect","issue","return","claim","followup","close","cancel","deliver","fail"]),staff:z.boolean(),stay:uuid.optional(),item:uuid.optional(),ticket:uuid.optional(),requestId:uuid.optional(),note:z.string().max(800).optional(),title:z.string().max(80).optional(),description:z.string().max(300).optional(),returnable:z.boolean().optional(),kind:z.enum(["cafe","supply","complaint","message"]).optional(),method:z.enum(["cash","terminal"]).optional(),qty:z.number().int().positive().max(999).optional(),cap:z.number().int().min(0).max(999).optional(),orderCap:z.number().int().min(0).max(999).nullable().optional(),dayCap:z.number().int().min(0).max(999).nullable().optional(),price:z.number().int().nonnegative().optional(),currency:z.string().length(3).optional(),total:z.number().int().positive().optional(),active:z.boolean().optional()})}),
   z.strictObject({...offerScope,action:z.literal("feed")}),
   z.strictObject({...offerScope,action:z.literal("webHistory")}),
@@ -491,6 +500,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       const rpc=payrollOps.includes(data.command.op)?"hotel_payroll_control":controlOps.includes(data.command.op)?"hotel_finance_control":data.command.op==="report"?"hotel_operational_finance_report":"hotel_operational_finance";
       return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/"+rpc,fetcher,{...scope,d:data.command},true));
     }
+    if(data.action==="stayCenter") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_stay_center",fetcher,{...scope,d:data.command},true));
     if(data.action==="guestService") return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_guest_services",fetcher,{...scope,d:data.command},true));
     if(data.action==="destination")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_platform_destination",fetcher,{...scope,d:data.command},true));
     if(data.action==="marketRead"||data.action==="marketConsent"||data.action==="webHistory"||data.action==="webSearch"||data.action==="webSubmit"){
