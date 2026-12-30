@@ -12,6 +12,8 @@ const menu = z.object({
   kind: str,
   price: num,
   cap: num,
+  orderCap: num.nullish(),
+  dayCap: num.nullish(),
   active: z.boolean(),
   description: str.default(""),
   returnable: z.boolean().default(false),
@@ -65,6 +67,8 @@ const folio = z.object({
   consumptionSources: num,
 });
 const view = z.object({
+  hotelZone: str.optional(),
+  serverTime: str.optional(),
   manager: z.boolean(),
   currency: str,
   menu: z.array(menu),
@@ -96,6 +100,7 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
   const {
     t: { supplyChain: stockWords },
   } = usePreferences();
+  const [queue, setQueue] = useState("open");
   const [data, setData] = useState<z.infer<typeof view>>(),
     [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
@@ -202,6 +207,56 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
     x.tickets
       .filter((v) => v.kind === "supply" && v.returnable && v.state === "done")
       .reduce((sum, v) => sum + v.qty - v.returnedQty, 0);
+  const caps = (m: z.infer<typeof menu>) => (
+    <>
+      {m.orderCap != null && (
+        <span>
+          {" "}
+          · {t("للطلب", "Per order")} {m.orderCap}
+        </span>
+      )}
+      {m.dayCap != null && (
+        <span>
+          {" "}
+          · {t("لليوم", "Per day")} {m.dayCap}
+        </span>
+      )}
+    </>
+  );
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: data?.hotelZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const now = data?.serverTime ? Date.parse(data.serverTime) : Date.now();
+  const age = (x: z.infer<typeof ticket>) =>
+    Math.max(0, Math.floor((now - Date.parse(x.created)) / 60000));
+  const orderRows = staff
+    ? stays.flatMap((s) =>
+        s.tickets
+          .filter((x) => x.kind === "supply" || x.kind === "cafe")
+          .map((x) => ({
+            s,
+            x,
+            item: data?.menu.find((m) => m.id === x.item)?.title ?? x.kind,
+            open: ["open", "sent", "exception", "delivered"].includes(x.state),
+          })),
+      )
+    : [];
+  const shown = orderRows
+    .filter(
+      ({ s, x, item, open }) =>
+        (queue === "open"
+          ? open
+          : queue === "late"
+            ? open && age(x) >= 15
+            : queue === "exception"
+              ? x.state === "exception"
+              : !open) &&
+        [s.room, s.guest, item].some((v) => v.toLowerCase().includes(filter.trim().toLowerCase())),
+    )
+    .sort((a, b) => Date.parse(a.x.created) - Date.parse(b.x.created));
   const openCount = stays.reduce((sum, s) => sum + pending(s), 0);
   const filtered = stays.filter(
     (s) =>
@@ -305,6 +360,12 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                           ? 0
                           : Math.round(Number(v.get("price")) * scale(data.currency)),
                       cap: Number(v.get("cap")),
+                      ...Object.fromEntries(
+                        ["orderCap", "dayCap"]
+                          .filter((k) => v.get(k) !== "")
+                          .map((k) => [k, Number(v.get(k))]),
+                      ),
+                      ...(v.get("clearCaps") ? { orderCap: null, dayCap: null } : {}),
                       description: v.get("description"),
                       returnable: v.get("returnable") === "on",
                     },
@@ -329,6 +390,24 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                   <Input required type="number" min="0" max="999" name="cap" />
                 </label>
                 <label>
+                  {t("الحد لكل طلب", "Per order")}
+                  <Input type="number" min="0" max="999" name="orderCap" />
+                </label>
+                <label>
+                  {t("الحد اليومي للإقامة", "Per stay per day")}
+                  <Input type="number" min="0" max="999" name="dayCap" />
+                </label>
+                <label>
+                  <input type="checkbox" name="clearCaps" />{" "}
+                  {t("إلغاء الحدّين الإضافيين", "Clear both extra limits")}
+                </label>
+                <p>
+                  {t(
+                    "اترك الحد الإضافي فارغًا للاحتفاظ بالقيمة الحالية. يبدأ اليوم عند منتصف الليل بتوقيت الفندق.",
+                    "Blank keeps the existing limit. Days start at hotel midnight.",
+                  )}
+                </p>
+                <label>
                   {t("وصف الصنف أو مكوناته", "Item description or ingredients")}
                   <Input name="description" maxLength={300} />
                 </label>
@@ -343,7 +422,8 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
               </form>
               {data.menu.map((m) => (
                 <div className={line} key={m.id}>
-                  {m.title} · {money(m.price, data.currency)} · {t("الحد", "Limit")} {m.cap} ·{" "}
+                  {m.title} · {money(m.price, data.currency)} · {t("الحد", "Limit")} {m.cap}
+                  {caps(m)} ·{" "}
                   {m.returnable ? t("قابل للإرجاع", "Returnable") : t("استهلاكي", "Consumable")}
                   <Button
                     variant="outline"
@@ -368,13 +448,85 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
             <>
               {staff && (
                 <label className="block text-sm">
-                  {t("ابحث عن غرفة أو نزيل", "Find a room or guest")}
+                  {t("ابحث عن غرفة أو نزيل أو صنف في الطلبات", "Search room, guest or order item")}
                   <Input
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     placeholder={t("رقم الغرفة أو اسم النزيل", "Room or guest name")}
                   />
                 </label>
+              )}
+              {staff && (
+                <details className={panel}>
+                  <summary className="cursor-pointer font-semibold">
+                    {t("متابعة طلبات الغرف", "Room order queue")} ·{" "}
+                    {orderRows.filter((r) => r.open).length}
+                  </summary>
+                  <div className={line}>
+                    {[
+                      ["open", t("قيد التنفيذ", "Open")],
+                      ["exception", t("موافقات", "Approvals")],
+                      ["late", t("متأخرة", "Late")],
+                      ["closed", t("منتهية", "Closed")],
+                    ].map(([id, title]) => (
+                      <Button
+                        key={id}
+                        type="button"
+                        variant={queue === id ? "default" : "outline"}
+                        aria-pressed={queue === id}
+                        onClick={() => setQueue(id!)}
+                      >
+                        {title}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-sm">
+                    {t(
+                      "طلبات الإقامات المعروضة فقط. اختر الطلب لفتح تفاصيله.",
+                      "Orders for listed stays only. Select one to view details.",
+                    )}
+                  </p>
+                  {!shown.length && <p>{t("لا توجد طلبات مطابقة", "No matching orders")}</p>}
+                  <div className="max-h-80 overflow-auto space-y-2">
+                    {shown.map(({ s, x, item, open }) => (
+                      <button
+                        type="button"
+                        className="block w-full rounded-xl border p-3 text-start"
+                        key={x.id}
+                        onClick={() => {
+                          select(s.id);
+                          setClaim(null);
+                          setNotice("");
+                          setSection("all");
+                          requestAnimationFrame(() =>
+                            document
+                              .getElementById("order-" + x.id)
+                              ?.scrollIntoView({ block: "center" }),
+                          );
+                        }}
+                      >
+                        <strong>
+                          {s.room} · {s.guest}
+                        </strong>
+                        <p>
+                          {item} × {x.qty} · {labels[x.state]}
+                        </p>
+                        {open ? (
+                          <span
+                            className={
+                              age(x) >= 25 ? "bg-rose-100 text-rose-950 rounded-md px-2" : ""
+                            }
+                          >
+                            {age(x)} {t("دقيقة", "min")}{" "}
+                            {age(x) >= 25 ? t("· تأخير حرج", "· Critical delay") : ""}
+                          </span>
+                        ) : (
+                          date(x.created)
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </details>
               )}
               <div className={line}>
                 {filtered.map((s) => (
@@ -482,7 +634,8 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                     {staff && (
                       <p className="border-t pt-2 text-sm">
                         {t("مراجعة المغادرة: العهد المتبقية", "Checkout review: outstanding items")}{" "}
-                        {stay.folio.outstandingItems} · {t("طلبات كوفي مفتوحة", "Open café orders")}{" "}
+                        {stay.folio.outstandingItems} ·{" "}
+                        {t("طلبات كوفي ومستلزمات مفتوحة", "Open café and supply orders")}{" "}
                         {stay.folio.pendingOrders} ·{" "}
                         {t("مستندات صرف للاعتماد المخزني", "Consumption source documents")}{" "}
                         {stay.folio.consumptionSources}
@@ -622,6 +775,9 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                             const records = stay.tickets.filter(
                               (x) => x.item === m.id && !["returned", "rejected"].includes(x.state),
                             );
+                            const dailyUsed = records
+                              .filter((x) => day.format(new Date(x.created)) === day.format(now))
+                              .reduce((sum, x) => sum + x.qty - x.returnedQty, 0);
                             const used = records.reduce((a, b) => a + b.qty - b.returnedQty, 0),
                               held = records
                                 .filter((x) => x.state === "done")
@@ -645,7 +801,9 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                                           ? money(m.price * qty, data.currency)
                                           : "") +
                                         " · " +
-                                        (qty + used > m.cap
+                                        (qty + used > m.cap ||
+                                        (m.orderCap != null && qty > m.orderCap) ||
+                                        (m.dayCap != null && qty + dailyUsed > m.dayCap)
                                           ? t("طلب استثناء", "Request exception")
                                           : staff
                                             ? t("تأكيد التسليم", "Confirm issue")
@@ -682,8 +840,18 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                                   </p>
                                 )}
                                 <p>
-                                  {t("الحد", "Limit")} {m.cap} · {t("تم التسليم", "Issued")} {held}{" "}
-                                  · {t("المتبقي", "Left")} {Math.max(0, m.cap - used)}
+                                  {t("الحد", "Limit")} {m.cap}
+                                  {caps(m)} · {t("تم التسليم", "Issued")} {held} ·{" "}
+                                  {t("المتبقي", "Left")} {Math.max(0, m.cap - used)}
+                                  {m.dayCap != null && (
+                                    <small className="block">
+                                      {t(
+                                        "المتبقي اليوم قبل طلب موافقة المدير",
+                                        "Remaining today before approval",
+                                      )}{" "}
+                                      {Math.max(0, m.dayCap - dailyUsed)}
+                                    </small>
+                                  )}
                                 </p>
                                 {kind === "cafe" && (
                                   <p className="text-sm font-medium">
@@ -756,7 +924,7 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
                         </Button>
                       );
                       return (
-                        <article key={x.id} className={panel}>
+                        <article id={"order-" + x.id} key={x.id} className={panel}>
                           <div className={line}>
                             <strong>
                               {x.item

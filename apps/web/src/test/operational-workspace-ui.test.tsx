@@ -150,3 +150,28 @@ describe("compact operational workspaces", () => {
     await waitFor(()=>expect(fetcher.mock.calls.some(call=>payload(call).action==="record"&&!!payload(call).requestId)).toBe(true));
   });
 });
+
+describe("Daily departure review",()=>{
+ afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks()});
+ it.each([1,2])("shows countdown and prevents incomplete printouts with %i departures",async dueToday=>{
+  const {FrontOfficeConsole}=await import("@/components/property/front-office-console");
+  const item={reservation_id:id(15),allocation_id:id(16),room_id:id(3),room_code:"106",guest_name:"<img src=x>",phone:"0500000000",arrival:"2026-12-25",departure:"2026-12-26",status:"inHouse",checked_in_at:"2026-12-25T14:00:00Z",checked_out_at:null,priority:0,pending_date_request:false,expected_at:"2026-12-26T12:00:00+03:00",oldest_order:"2026-12-26T08:00:00Z",open_orders:1,approvals:1};
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({businessDate:item.departure,serverTime:"2026-12-26T08:50:00Z",cutoff:"12:00",dueToday,items:[item]})));
+  const doc=document.implementation.createHTMLDocument();
+  const print=vi.fn();
+  vi.spyOn(window,"open").mockReturnValue({document:doc,focus:vi.fn(),print} as unknown as Window);
+  render(<FrontOfficeConsole scope={scope} token={token} ar={false}/>);
+  await screen.findByText(/Checkout soon/);
+  await screen.findByText(/Critical delay/);
+  const btn=screen.getByRole("button",{name:"Print today's departures"});
+  fireEvent.click(btn);
+  if(dueToday===1){
+   expect(print).toHaveBeenCalledOnce();
+   expect(doc.body.textContent).toContain("0500000000");
+   expect(doc.querySelector("img")).toBeNull();
+  }else{
+   expect(btn).toBeDisabled();
+   expect(print).not.toHaveBeenCalled();
+  }
+ });
+});

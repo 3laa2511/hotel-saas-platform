@@ -830,6 +830,31 @@ try {
         "guest supply request",
       )
     ).id;
+  const capped = (await ok(serviceApi({op:"menu",staff:true,title:"Isolated limits",kind:"supply",price:0,cap:9,orderCap:2,dayCap:2,returnable:false},m),"request and day limits")).id;
+  const over=await supplyTicket(capped,3);
+  const cancelSupply=async ticket=>ok(serviceApi({op:"cancel",staff:false,stay:reservationId,ticket},travelerToken),"cancel supply");
+  const watch=async()=> (await ok(reception({action:"list"}),"stay watch")).items.find(x=>x.reservation_id===reservationId);
+  assert.equal((await watch()).approvals,1);
+  assert.equal((await record("checkOut")).status,409);
+  await cancelSupply(over);
+  const limitPair=await Promise.all([supplyTicket(capped,2),supplyTicket(capped,1)]);
+  const held=await watch();
+  assert.equal(held.approvals,1);
+  assert.equal(held.open_orders,2);
+  assert.ok(Date.parse(held.expected_at)>0 && Date.parse(held.oldest_order)>0);
+  const catalog=await ok(serviceApi({op:"view",staff:true}),"view limit settings");
+  assert.equal(catalog.menu.find(x=>x.id===capped).dayCap,2);
+  await button("استقبال النزيل").click();
+  await button("مراجعة تسجيل المغادرة").click();
+  await page.getByText(/طلبات مفتوحة: 2/).waitFor();
+  await page.getByText(/أغلق طلبات الكوفي/).waitFor();
+  assert.ok(await button("تأكيد التسجيل").isDisabled());
+  await capture(page,"departure-blocked.png");
+  await button("إغلاق ومراجعة القائمة").click();
+  await button("رجوع للحجوزات").click();
+  for(const ticket of limitPair) await cancelSupply(ticket);
+  assert.equal((await watch()).open_orders,0);
+  console.log("PASS departure alerts, checkout guard, daily limits under contention and guest cancellation");
   const consumableItem = await supplyMenu("Isolated tissues", false);
   const tissueTicket = await supplyTicket(consumableItem, 2);
   assert.ok(
