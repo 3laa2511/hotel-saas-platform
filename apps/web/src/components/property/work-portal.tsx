@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { ExecutiveOverview } from "./executive-overview";
 import { workspaceMatches } from "@/lib/daily-work";
@@ -79,6 +80,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
+  const [view, switchView] = useState("overview");
   const [delegation, delegate] = useState<{ company: string; hotel: string }>();
   const [staffRevision, refreshStaff] = useState(0);
   const [accounts, showAccounts] = useState(false);
@@ -88,6 +90,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const ar = locale === "ar";
   const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   function navigate(page: string) {
+    switchView("overview");
     delegate(undefined);
     setSection(page);
     if (page === "team") showAccounts(true);
@@ -206,6 +209,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       const available = result.access.items;
       const initial = result.access.items.length === 1 ? result.access.items[0] : undefined;
       setChoices({ count: available.length, items: available });
+      switchView(available.length ? "overview" : "new");
       setSection(portal === "platform" ? "directory" : "home");
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
@@ -243,6 +247,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     }
   }
   function select(h: Hotel) {
+    switchView("overview");
     delegate(undefined);
     setSection("home");
     setSelected(h.property_id);
@@ -845,37 +850,40 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               </button>
             </aside>
             <div className="min-w-0 space-y-5">
-              <header className="rounded-xl border bg-card px-4 py-3 sm:px-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs text-muted-foreground">
-                      {active?.company_name ??
-                        (portal === "platform"
-                          ? ar
-                            ? "إدارة المنصة"
-                            : "Platform administration"
-                          : ar
-                            ? "إدارة الفندق"
-                            : "Hotel management")}{" "}
-                      {active && (
-                        <span>
-                          {" "}
-                          / <bdi>{active.property_name}</bdi>
-                        </span>
-                      )}
-                    </p>
-                    <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
-                      {menu.find((i) => i.id === page)?.label ?? (ar ? "مساحة العمل" : "Workspace")}
-                    </h2>
+              {page !== "directory" && (
+                <header className="rounded-xl border bg-card px-4 py-3 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs text-muted-foreground">
+                        {active?.company_name ??
+                          (portal === "platform"
+                            ? ar
+                              ? "إدارة المنصة"
+                              : "Platform administration"
+                            : ar
+                              ? "إدارة الفندق"
+                              : "Hotel management")}{" "}
+                        {active && (
+                          <span>
+                            {" "}
+                            / <bdi>{active.property_name}</bdi>
+                          </span>
+                        )}
+                      </p>
+                      <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+                        {menu.find((i) => i.id === page)?.label ??
+                          (ar ? "مساحة العمل" : "Workspace")}
+                      </h2>
+                    </div>
+                    {active && (
+                      <span className="rounded-md border bg-muted/40 px-3 py-1.5 text-xs font-semibold">
+                        <bdi>{active.property_code}</bdi>
+                      </span>
+                    )}
                   </div>
-                  {active && (
-                    <span className="rounded-md border bg-muted/40 px-3 py-1.5 text-xs font-semibold">
-                      <bdi>{active.property_code}</bdi>
-                    </span>
-                  )}
-                </div>
-              </header>
-              {active && (
+                </header>
+              )}
+              {active && page !== "directory" && (
                 <section
                   aria-label={ar ? "صفحات الإدارة المتخصصة" : "Specialized management pages"}
                   className="rounded-xl border border-border/80 bg-card p-2 shadow-sm"
@@ -987,45 +995,106 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {page === "inbox" && access && <OperationsInbox token={token} ar={ar} />}
               {page === "directory" && portal === "platform" && access && (
                 <>
-                  <header className="rounded-3xl bg-slate-950 p-5 text-white">
-                    <h2 className="text-xl font-bold">
-                      {ar ? "إدارة الفنادق والشركات" : "Hotels and companies"}
-                    </h2>
-                    <p className="mt-2 text-sm leading-7 text-slate-200">
-                      {ar
-                        ? "لو فندقك موجود، افتحه لإضافة الغرف أو اختار «المالك والمديرون» لتعيين مسؤول. استخدم الإنشاء لفندق جديد فقط."
-                        : "Open an existing hotel to set up rooms or choose Owners & managers to assign access. Create only for a new property."}
-                    </p>
-                  </header>
-                  <ExecutiveOverview
-                    onManage={(company, hotel) => delegate({ company, hotel })}
-                    token={token}
-                    ar={ar}
-                    allowed={access.items.map((h) => h.property_id)}
-                    onOpen={(id) => {
-                      const h = access.items.find((x) => x.property_id === id);
-                      if (h) {
-                        select(h);
-                        navigate(h.can_manage || h.can_self ? "desk" : "home");
-                      }
-                    }}
-                  />
-                  <PlatformSetup
-                    token={token}
-                    ar={locale === "ar"}
-                    empty={!access.items.length}
-                    onCreated={(id) => {
-                      setSection("desk");
-                      setSelected(id);
-                      setSession(null);
-                      setManager(true);
-                      open(false);
-                      openStock(false);
-                      showAccounts(false);
-                      reload((n) => n + 1);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                  />
+                  <div className="portfolio-hub">
+                    <h2>{ar ? "إدارة الفنادق والشركات" : "Hotels and companies"}</h2>
+                    <nav aria-label={ar ? "مساحات الإدارة" : "Administration views"}>
+                      {(
+                        [
+                          ["overview", DoorOpen, ar ? "الفنادق" : "Hotels"],
+                          ["settings", Settings2, ar ? "الإعدادات" : "Settings"],
+                          ["new", Plus, ar ? "إنشاء جديد" : "Create"],
+                        ] as const
+                      ).map(([id, Icon, title]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={view === id}
+                          onClick={() => {
+                            delegate(undefined);
+                            switchView(id);
+                            document
+                              .querySelector(".portfolio-hub")
+                              ?.scrollIntoView({ block: "start" });
+                          }}
+                        >
+                          <Icon size={19} />
+                          {title}
+                        </button>
+                      ))}
+                    </nav>
+                  </div>
+                  {view === "overview" && (
+                    <ExecutiveOverview
+                      onManage={(company, hotel) => delegate({ company, hotel })}
+                      token={token}
+                      ar={ar}
+                      allowed={access.items.map((h) => h.property_id)}
+                      onOpen={(id) => {
+                        const h = access.items.find((x) => x.property_id === id);
+                        if (h) {
+                          select(h);
+                          navigate(h.can_manage || h.can_self ? "desk" : "home");
+                        }
+                      }}
+                    />
+                  )}
+                  {view === "new" && (
+                    <PlatformSetup
+                      token={token}
+                      ar={locale === "ar"}
+                      empty={!access.items.length}
+                      onCreated={(id) => {
+                        switchView("overview");
+                        setSection("desk");
+                        setSelected(id);
+                        setSession(null);
+                        setManager(true);
+                        open(false);
+                        openStock(false);
+                        showAccounts(false);
+                        reload((n) => n + 1);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    />
+                  )}
+                  {(delegation || view === "settings") && (
+                    <PlatformDirectory
+                      key={delegation?.hotel ?? "registry"}
+                      focus={delegation}
+                      dismiss={() => delegate(undefined)}
+                      token={token}
+                      ar={locale === "ar"}
+                      expired={() => {
+                        clear();
+                        setError(s.expired);
+                      }}
+                    />
+                  )}
+                  {active && (
+                    <details className="rounded-xl bg-card p-3 border">
+                      <summary className="cursor-pointer text-sm font-semibold">
+                        {ar ? "روابط الإدارة والتقارير" : "Management and reporting links"} ·{" "}
+                        {active.property_name}
+                      </summary>{" "}
+                      <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
+                        {directPageLinks.map(({ to, label, icon: Icon }) => (
+                          <Link
+                            key={to}
+                            to={to}
+                            onClick={() => select(active)}
+                            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border bg-background px-3 text-xs font-semibold transition hover:border-primary/40 hover:bg-muted"
+                          >
+                            <Icon size={16} className="text-primary" />
+                            {label}
+                            <ArrowUpRight
+                              size={13}
+                              className="rtl:-scale-x-100 text-muted-foreground"
+                            />
+                          </Link>
+                        ))}
+                      </div>
+                    </details>
+                  )}{" "}
                 </>
               )}
               {active && (
@@ -1259,21 +1328,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       )}
                     </>
                   )}
-                </>
-              )}
-              {page === "directory" && portal === "platform" && (
-                <>
-                  <PlatformDirectory
-                    key={delegation?.hotel ?? "registry"}
-                    focus={delegation}
-                    dismiss={() => delegate(undefined)}
-                    token={token}
-                    ar={locale === "ar"}
-                    expired={() => {
-                      clear();
-                      setError(s.expired);
-                    }}
-                  />
                 </>
               )}
               {page === "finance" && <FundingLink token={token} className={link} />}

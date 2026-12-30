@@ -23,7 +23,7 @@ export function PlatformSetup({
   const [companies, setCompanies] = useState<Awaited<ReturnType<typeof ownCompanies>>>();
   const [companyId, setCompanyId] = useState("");
   const [mode, setMode] = useState<Mode>("setupStandalone");
-  const [expanded, setExpanded] = useState(empty);
+  const [expanded, setExpanded] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [retry, setRetry] = useState(0);
@@ -53,7 +53,7 @@ export function PlatformSetup({
         {t("إعادة تحميل خيارات الإدارة", "Retry administration options")}
       </Button>
     );
-  if (!companies) return null;
+  if (!companies) return <p role="status">{t("جارٍ تحميل الشركات…", "Loading companies…")}</p>;
   const options = [
     ["setupStandalone", Hotel, t("فندق مستقل", "Standalone hotel")],
     ["setupCompany", Building2, t("شركة جديدة", "New company")],
@@ -128,17 +128,6 @@ export function PlatformSetup({
         <h2 className="text-lg font-semibold">
           {t("إضافة منشأة جديدة", "New property or company")}
         </h2>
-        <Button
-          disabled={busy}
-          variant="outline"
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded(!expanded);
-            setNotice("");
-          }}
-        >
-          {expanded ? t("إغلاق", "Close") : t("إنشاء شركة أو فندق", "Create company or hotel")}
-        </Button>
       </div>
       {notice && (
         <p role="status" className="rounded-lg bg-muted p-3">

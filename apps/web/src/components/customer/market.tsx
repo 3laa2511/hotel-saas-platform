@@ -789,7 +789,7 @@ export function Destination({ ar, token, scope }: { ar: boolean; token: string; 
           .object({ iban: z.string().optional(), beneficiary: z.string().optional() })
           .parse(await post({ ...scope, action: "destination", command }, token)),
       );
-      notice(t("تم تحديث بيانات الحساب", "Account details refreshed"));
+      if ("op" in command && command.op !== "read") notice(t("تم تحديث بيانات الحساب", "Account details refreshed"));
     } catch {
       notice(t("تحقق من الآيبان وصلاحية المالك", "Check IBAN and owner access"));
     } finally {
@@ -797,7 +797,7 @@ export function Destination({ ar, token, scope }: { ar: boolean; token: string; 
     }
   }
   return (
-    <details
+    <details open
       className="rounded-xl border p-3"
       onToggle={(e) => {
         if (e.currentTarget.open && !bank && !busy) void run({ op: "read" });
