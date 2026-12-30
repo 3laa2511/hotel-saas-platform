@@ -24,6 +24,7 @@ export async function handleProvisionRequest(request: Request): Promise<Response
     body = await request.text();
     if (body.length > 12_000) return response({ error: "request_too_large" }, 413);
     const parsed = JSON.parse(body);
+    if (parsed?.action === "owner") return response({error:"choose_existing_property"}, 409);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return response({ error: "invalid_request" }, 400);
   } catch { return response({ error: "invalid_request" }, 400); }
   try {

@@ -30,10 +30,12 @@ export function ExecutiveOverview({
   token,
   ar,
   onOpen,
+  onManage,
   allowed,
 }: {
   token: string;
   ar: boolean;
+  onManage: (company: string, hotel: string) => void;
   onOpen: (id: string) => void;
   allowed: string[];
 }) {
@@ -185,12 +187,20 @@ export function ExecutiveOverview({
               {t("طلبات أو وصول اليوم", "Pending or due today")}
             </Button>
           </div>
-          <div className="max-h-80 divide-y overflow-auto">
+          <div className="grid gap-3">
             {!list.length && <p>{t("لا توجد فنادق مطابقة", "No matching properties")}</p>}
             {list.map((h) => (
-              <div key={h.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div
+                key={h.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-muted/30 p-4"
+              >
                 <div className="min-w-0 wrap-anywhere">
-                  <strong>{h.name}</strong>
+                  <strong className="text-lg">{h.name}</strong>
+                  <p className="my-1 text-sm font-semibold text-primary">
+                    {h.rooms
+                      ? t("الغرف المسجلة", "Registered rooms") + " · " + h.rooms
+                      : t("لم تُضف غرف بعد", "No rooms yet")}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {h.company} · <bdi>{h.code}</bdi>
                   </p>
@@ -201,11 +211,26 @@ export function ExecutiveOverview({
                       {t("إقامات", "Stays")} {h.inHouse} · {t("وصول", "Due")} {h.arrivals} ·{" "}
                       {t("معلق", "Pending")} {h.pending}
                     </p>
-                    {allowed.includes(h.id) && (
-                      <Button type="button" variant="outline" onClick={() => onOpen(h.id)}>
-                        {t("فتح الفندق", "Open hotel")}
+                    <div className="flex flex-wrap gap-2">
+                      {allowed.includes(h.id) ? (
+                        <Button type="button" onClick={() => onOpen(h.id)}>
+                          {h.rooms
+                            ? t("فتح الفندق", "Open hotel")
+                            : t("استكمال إعداد الفندق", "Continue hotel setup")}
+                        </Button>
+                      ) : (
+                        <span className="self-center text-sm text-muted-foreground">
+                          {t("يتطلب التشغيل صلاحية للفندق", "Hotel access required")}
+                        </span>
+                      )}
+                      <Button
+                        variant="outline"
+                        type="button"
+                        onClick={() => onManage(h.companyId, h.id)}
+                      >
+                        {t("المالك والمديرون", "Owners & managers")}
                       </Button>
-                    )}
+                    </div>
                   </>
                 ) : (
                   <span>{t("غير نشط", "Inactive")}</span>

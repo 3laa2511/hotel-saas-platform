@@ -79,6 +79,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [staffLogin, setStaffLogin] = useState(false);
   const [reveal, show] = useState(false);
   const [catalog, open] = useState(false);
+  const [delegation, delegate] = useState<{ company: string; hotel: string }>();
   const [staffRevision, refreshStaff] = useState(0);
   const [accounts, showAccounts] = useState(false);
   const [section, setSection] = useState(portal === "platform" ? "desk" : "home");
@@ -87,6 +88,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const ar = locale === "ar";
   const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   function navigate(page: string) {
+    delegate(undefined);
     setSection(page);
     if (page === "team") showAccounts(true);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -192,8 +194,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     show(false);
     try {
       const audience = portal;
+      const identifier = String(form.get("email")).trim();
       const result = await authenticate(
-        String(form.get("email")).trim(),
+        portal === "management" && !staffLogin && /^[a-z0-9][a-z0-9._-]{2,31}$/i.test(identifier)
+          ? identifier.toLowerCase() + "@staff.hotel-saas.invalid"
+          : identifier,
         String(form.get("password")),
         portal === "management" && staffLogin ? String(form.get("branch")).trim() : undefined,
         audience,
@@ -201,7 +206,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
       const available = result.access.items;
       const initial = result.access.items.length === 1 ? result.access.items[0] : undefined;
       setChoices({ count: available.length, items: available });
-      setSection(portal === "platform" && !initial ? "directory" : "home");
+      setSection(portal === "platform" ? "directory" : "home");
       setSelected(initial?.property_id ?? "");
       setManager(!!initial?.can_manage && !initial.can_self);
       setNotice("");
@@ -238,6 +243,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     }
   }
   function select(h: Hotel) {
+    delegate(undefined);
     setSection("home");
     setSelected(h.property_id);
     setSession(null);
@@ -511,8 +517,8 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     ? "اسم المستخدم أو البريد الإلكتروني"
                     : "Username or email"
                   : locale === "ar"
-                    ? "البريد الإلكتروني"
-                    : "Email"
+                    ? "اسم المستخدم أو البريد الإلكتروني"
+                    : "Username or email"
                 : s.email}
               <Input
                 required
@@ -981,7 +987,18 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {page === "inbox" && access && <OperationsInbox token={token} ar={ar} />}
               {page === "directory" && portal === "platform" && access && (
                 <>
+                  <header className="rounded-3xl bg-slate-950 p-5 text-white">
+                    <h2 className="text-xl font-bold">
+                      {ar ? "إدارة الفنادق والشركات" : "Hotels and companies"}
+                    </h2>
+                    <p className="mt-2 text-sm leading-7 text-slate-200">
+                      {ar
+                        ? "لو فندقك موجود، افتحه لإضافة الغرف أو اختار «المالك والمديرون» لتعيين مسؤول. استخدم الإنشاء لفندق جديد فقط."
+                        : "Open an existing hotel to set up rooms or choose Owners & managers to assign access. Create only for a new property."}
+                    </p>
+                  </header>
                   <ExecutiveOverview
+                    onManage={(company, hotel) => delegate({ company, hotel })}
                     token={token}
                     ar={ar}
                     allowed={access.items.map((h) => h.property_id)}
@@ -1246,8 +1263,10 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               )}
               {page === "directory" && portal === "platform" && (
                 <>
-                  <IdentityProvisioning token={token} ar={locale === "ar"} mode="owner" />
                   <PlatformDirectory
+                    key={delegation?.hotel ?? "registry"}
+                    focus={delegation}
+                    dismiss={() => delegate(undefined)}
                     token={token}
                     ar={locale === "ar"}
                     expired={() => {

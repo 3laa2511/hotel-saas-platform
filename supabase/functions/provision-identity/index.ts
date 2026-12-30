@@ -48,9 +48,21 @@ Deno.serve(async (request: Request) => {
   if (!usernamePattern.test(username) || password.length < 12 || new TextEncoder().encode(password).length > 72)
     return reply({ error: "invalid_credentials" }, 400);
 
-  if (action === "owner") {
-    const { data: platform, error } = await actorClient.rpc("hotel_has_platform_role");
-    if (error || platform !== true) return reply({ error: "forbidden" }, 403);
+  const leadership = action === "companyOwner" || action === "hotelManager";
+  const existingCompany = body.companyId;
+  const existingHotel = body.propertyId;
+  if (leadership) {
+    // The old owner endpoint created tenants. Never infer a target from a name or code.
+    if (typeof existingCompany !== "string" || !uuidPattern.test(existingCompany) ||
+        (action === "hotelManager" ? typeof existingHotel !== "string" || !uuidPattern.test(existingHotel) : existingHotel !== undefined) ||
+        Object.keys(body).some(k=>!["action","companyId","propertyId","username","password","displayName"].includes(k)))
+      return reply({ error: "invalid_request" }, 400);
+    const bound = await actorClient.rpc("hotel_portal_session", { requested: null });
+    if (bound.error || bound.data !== "platform") return reply({ error: "forbidden" }, 403);
+    const directory = await actorClient.rpc("hotel_platform_directory", { payload:{action:"platformList"} });
+    const company = directory.data?.companies?.find((c: {id:string}) => c.id === existingCompany);
+    if (directory.error || !company?.active || !company.hotels?.some((h:{id:string;active:boolean})=>h.active && (action==="companyOwner" || h.id===existingHotel)))
+      return reply({ error:"forbidden" },403);
   } else if (action === "staff") {
     const companyId = clean(body.companyId, 36), propertyId = clean(body.propertyId, 36);
     const departmentCode = clean(body.departmentCode, 32), role = clean(body.role, 40);
@@ -78,24 +90,16 @@ Deno.serve(async (request: Request) => {
   }
   try {
     let data: Record<string, unknown> | null = null;
-    if (action === "owner") {
-      const companySlug = clean(body.companySlug, 63).toLowerCase();
-      const companyName = clean(body.companyName, 200);
-      const propertyCode = clean(body.propertyCode, 32).toUpperCase();
-      const propertyName = clean(body.propertyName, 200);
-      const currency = clean(body.currency, 3).toUpperCase();
-      const timeZone = clean(body.timeZone, 100);
-      if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(companySlug) ||
-          !/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(propertyCode) ||
-          !companyName || !propertyName || !/^[A-Z]{3}$/.test(currency) || !timeZone) throw new Error("invalid");
-      const result = await admin.rpc("hotel_provision_owner_account", {
-        p_actor: actor.id, p_user: created.user.id, p_username: username,
-        p_company_slug: companySlug, p_company_name: companyName,
-        p_property_code: propertyCode, p_property_name: propertyName,
-        p_currency: currency, p_time_zone: timeZone,
-      });
-      if (result.error || !result.data) throw new Error(result.error?.code === "42501" ? "forbidden" : "provision_failed");
-      data = result.data;
+    if (leadership) {
+      const result = await actorClient.rpc("hotel_platform_directory", {payload:{
+        action:"platformGrant",companyId:existingCompany,
+        ...(action==="hotelManager"?{propertyId:existingHotel}:{}),
+        email,reason:action==="hotelManager"?"New manager for existing property":"New owner for existing company"
+      }});
+      // An ambiguous network failure may follow a committed grant. Never delete that identity.
+      if (result.error?.code==="42501" || result.error?.code==="22023") throw new Error("forbidden");
+      if(result.error || result.data?.ok!==true) return reply({error:"check_directory"},503);
+      data={companyId:existingCompany,...(action==="hotelManager"?{propertyId:existingHotel}:{})};
     } else {
       const result = await admin.rpc("hotel_provision_staff_account", {
         p_actor: actor.id, p_user: created.user.id, p_username: username,
@@ -108,6 +112,7 @@ Deno.serve(async (request: Request) => {
     }
     return reply({ ok: true, action, username, ...(data ?? {}) });
   } catch (error) {
+    if(leadership && (!(error instanceof Error) || error.message!=="forbidden")) return reply({error:"check_directory"},503);
     await admin.auth.admin.deleteUser(created.user.id);
     const reason = error instanceof Error ? error.message : "provision_failed";
     if (reason === "forbidden") return reply({ error: "forbidden" }, 403);

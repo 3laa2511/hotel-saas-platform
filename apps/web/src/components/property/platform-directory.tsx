@@ -1,5 +1,6 @@
-import {Destination} from "../customer/market";
-import { useState, type FormEvent } from "react";
+import { Destination } from "../customer/market";
+import { IdentityProvisioning } from "./identity-provisioning";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 import { readPortfolio, savePortfolio, WorkspaceError } from "@/services/live-workspace";
 import type { Portfolio } from "@/lib/platform-directory";
 import { Button } from "@/components/ui/button";
@@ -9,16 +10,45 @@ export function PlatformDirectory({
   token,
   ar,
   expired,
+  focus,
+  dismiss,
 }: {
   token: string;
   ar: boolean;
   expired: () => void;
+  focus?: { company: string; hotel: string } | undefined;
+  dismiss?: () => void;
 }) {
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<Portfolio>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(focus?.company ?? "");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [account, choose] = useState("");
+  useEffect(() => {
+    if (!focus) return;
+    const el = dialog.current;
+    el?.showModal();
+    let live = true;
+    setBusy(true);
+    void readPortfolio(token)
+      .then((d) => {
+        if (live) setData(d);
+      })
+      .catch(() => {
+        if (live)
+          setNotice(
+            ar ? "تعذر تحميل الصلاحيات. أعد المحاولة." : "Could not load access. Try again.",
+          );
+      })
+      .finally(() => {
+        if (live) setBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [focus, token, ar]);
   const company = data?.companies.find((x) => x.id === selected);
   async function run(command?: object) {
     if (busy) return;
@@ -39,7 +69,7 @@ export function PlatformDirectory({
           ),
         );
     } catch (e) {
-      setData(undefined);
+      if (!focus) setData(undefined);
       if (e instanceof WorkspaceError && e.code === "expired") {
         expired();
         return;
@@ -116,13 +146,15 @@ export function PlatformDirectory({
     managers: { id: string; email: string | null }[],
     propertyId?: string,
   ) => (
-    <details className="rounded-lg border p-3 space-y-2">
+    <details open={!!focus} className="rounded-2xl border p-4 space-y-3">
       <summary className="font-medium">
         {propertyId ? t("مديرو الفندق", "Hotel managers") : t("ملاك الشركة", "Company owners")}
       </summary>
       {managers.map((m) => (
         <div key={m.id} className="flex flex-wrap gap-2 items-center">
-          <span>{m.email ?? m.id}</span>
+          <bdi className="break-all" dir="ltr">
+            {m.email?.replace(/@staff\.hotel-saas\.invalid$/i, "") ?? m.id}
+          </bdi>
           <Button
             type="button"
             variant="outline"
@@ -141,39 +173,145 @@ export function PlatformDirectory({
           </Button>
         </div>
       ))}
-      <form
-        className="grid gap-2 sm:grid-cols-2 items-end"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          if (confirm(t("تأكيد منح الصلاحية", "Confirm role grant")))
-            void run({
-              action: "platformGrant",
-              companyId,
-              propertyId,
-              email: f.get("email"),
-              reason: f.get("reason"),
-            });
-        }}
-      >
-        <label>
-          {t("بريد حساب مؤكد", "Verified account email")}
-          <Input name="email" type="email" required />
-        </label>
-        <label>
-          {t("السبب", "Reason")}
-          <Input name="reason" minLength={3} maxLength={500} required />
-        </label>
-        <Button>{t("إضافة مدير", "Grant access")}</Button>
-      </form>
+      {company?.active &&
+        company.hotels.some((h) => h.active && (!propertyId || propertyId === h.id)) && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                choose(account === (propertyId ?? companyId) ? "" : (propertyId ?? companyId))
+              }
+            >
+              {account === (propertyId ?? companyId)
+                ? t("إغلاق نموذج الحساب", "Close form")
+                : propertyId
+                  ? t("حساب مدير جديد", "New hotel manager")
+                  : t("حساب مالك جديد", "New company owner")}
+            </Button>
+            {account === (propertyId ?? companyId) && (
+              <IdentityProvisioning
+                key={account}
+                ar={ar}
+                token={token}
+                companyId={companyId}
+                {...(propertyId
+                  ? {
+                      propertyId,
+                      mode: "hotelManager" as const,
+                      targetName: company.hotels.find((h) => h.id === propertyId)!.name,
+                      loginCode:
+                        company.code + "/" + company.hotels.find((h) => h.id === propertyId)!.code,
+                    }
+                  : { mode: "companyOwner" as const, targetName: company.name })}
+                onCreated={() => void run()}
+              />
+            )}
+          </>
+        )}
+      <details className="rounded-xl bg-muted/50 p-3">
+        <summary>{t("ربط حساب موجود", "Link existing account")}</summary>
+        <form
+          className="grid gap-2 sm:grid-cols-2 items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const identifier = String(f.get("email")).trim().toLowerCase();
+            if (
+              confirm(
+                (propertyId
+                  ? t("تعيين مدير الفندق", "Assign hotel manager")
+                  : t("منح ملكية الشركة بكل فنادقها", "Grant ownership across company hotels")) +
+                  " · " +
+                  (propertyId
+                    ? company?.hotels.find((h) => h.id === propertyId)?.name
+                    : company?.name) +
+                  " · " +
+                  identifier,
+              )
+            )
+              void run({
+                action: "platformGrant",
+                companyId,
+                propertyId,
+                email: identifier.includes("@")
+                  ? identifier
+                  : identifier + "@staff.hotel-saas.invalid",
+                reason: f.get("reason"),
+              });
+          }}
+        >
+          <label>
+            {t("اسم المستخدم أو بريد حساب مؤكد", "Username or verified email")}
+            <Input name="email" dir="ltr" required minLength={3} maxLength={254} />
+          </label>
+          <label>
+            {t("السبب", "Reason")}
+            <Input name="reason" minLength={3} maxLength={500} required />
+          </label>
+          <Button>
+            {propertyId
+              ? t("تعيين مدير الفندق", "Assign manager")
+              : t("تعيين مالك الشركة", "Assign owner")}
+          </Button>
+        </form>
+      </details>
     </details>
   );
+  if (focus) {
+    const hotel = company?.hotels.find((h) => h.id === focus.hotel);
+    return (
+      <dialog
+        ref={dialog}
+        className="leadership-panel"
+        onClose={dismiss}
+        aria-label={t("المالك والمديرون", "Owners & managers")}
+      >
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-slate-950 p-5 text-white">
+          <div>
+            <p className="text-sm text-teal-200">{company?.name}</p>
+            <h2 className="text-xl font-bold">
+              {hotel?.name ?? t("المالك والمديرون", "Owners & managers")}
+            </h2>
+          </div>
+          <Button variant="ghost" onClick={() => dialog.current?.close()}>
+            {t("إغلاق", "Close")}
+          </Button>
+        </header>
+        <div className="space-y-4 p-4">
+          {busy && <p role="status">{t("جارٍ التحديث…", "Updating…")}</p>}
+          {notice && <p role="status">{notice}</p>}
+          {hotel && company ? (
+            <fieldset className="min-w-0 space-y-4" disabled={busy}>
+              <p className="rounded-xl bg-muted p-3 text-sm">
+                {t("كود دخول المدير", "Manager sign-in code")} ·{" "}
+                <bdi dir="ltr">
+                  {company.code}/{hotel.code}
+                </bdi>
+              </p>
+              {leadership(company.id, hotel.managers, hotel.id)}
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "ملكية الشركة تشمل جميع فنادقها. لإدارة هذا الفندق وحده استخدم مدير الفندق.",
+                  "Company ownership covers all branches. Use hotel manager for this property alone.",
+                )}
+              </p>
+              {leadership(company.id, company.managers)}
+            </fieldset>
+          ) : (
+            !busy && <Button onClick={() => void run()}>{t("إعادة تحميل", "Retry")}</Button>
+          )}
+        </div>
+      </dialog>
+    );
+  }
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <Button
         variant="outline"
         disabled={busy}
         onClick={() => {
+          choose("");
           setData(undefined);
           setNotice("");
           if (!data) void run();
@@ -192,11 +330,14 @@ export function PlatformDirectory({
               className="min-h-11 min-w-0 rounded-lg border bg-background p-2"
               value={selected}
               onChange={(e) => {
+                choose("");
                 setSelected(e.target.value);
                 setNotice("");
               }}
             >
-              <option value="">{t("إنشاء شركة", "Create company")}</option>
+              <option value="">
+                {t("اختر شركة أو فندقًا مستقلًا", "Select a company or independent hotel")}
+              </option>
               {data.companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.code}){" "}
@@ -235,7 +376,11 @@ export function PlatformDirectory({
                     ))}
                   </div>
                   {leadership(company.id, h.managers, h.id)}
-                  <Destination token={token} scope={{companyId:company.id,propertyId:h.id}} ar={ar}/>
+                  <Destination
+                    token={token}
+                    scope={{ companyId: company.id, propertyId: h.id }}
+                    ar={ar}
+                  />
                   <details className="rounded-lg border p-3">
                     <summary>{t("هوية الفرع والمميزات", "Hotel branding and features")}</summary>
                     <form
@@ -305,52 +450,62 @@ export function PlatformDirectory({
               )}
             </p>
           )}
-          {(!company || (company.active && !company.independent)) && (
-            <form
-              key={selected + String(data.companies.length) + String(company?.hotels.length)}
-              onSubmit={create}
-              className="grid gap-3 sm:grid-cols-2"
-            >
-              <label>
-                {company ? t("اسم الفندق", "Hotel name") : t("اسم الشركة", "Company name")}
-                <Input required name="name" maxLength={200} />
-              </label>
-              <label>
-                {t("الكود بالإنجليزية", "Code")}
-                <Input
-                  dir="ltr"
-                  required
-                  name="code"
-                  pattern="[a-zA-Z0-9][a-zA-Z0-9\x2D]{1,31}"
-                  maxLength={32}
-                />
-              </label>
-              {company && (
-                <>
-                  <label>
-                    {t("العملة", "Currency")}
-                    <Input required name="currency" defaultValue="SAR" pattern="[A-Z]{3}" />
-                  </label>
-                  <label>
-                    {t("المنطقة الزمنية", "Time zone")}
-                    <Input required name="zone" defaultValue="Asia/Riyadh" />
-                  </label>
-                </>
-              )}
-              <label>
-                {company
-                  ? t("بريد مدير الفندق (حساب مؤكد غير حسابك)", "Confirmed hotel manager email")
-                  : t("بريد مالك الشركة (حساب مؤكد غير حسابك)", "Confirmed company owner email")}
-                <Input dir="ltr" type="email" required name="email" maxLength={254} />
-              </label>
-              <label>
-                {t("سبب الإنشاء", "Reason")}
-                <Input required name="reason" minLength={3} maxLength={500} />
-              </label>
-              <Button type="submit">
-                {company ? t("إنشاء الفندق", "Create hotel") : t("إنشاء الشركة", "Create company")}
-              </Button>
-            </form>
+          {company?.active && !company.independent && (
+            <details className="rounded-xl border p-4">
+              <summary>
+                {t(
+                  "إضافة فرع جديد بمدير لديه حساب مؤكد",
+                  "Add a new branch with an existing manager",
+                )}
+              </summary>
+              <form
+                key={selected + String(data.companies.length) + String(company?.hotels.length)}
+                onSubmit={create}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <label>
+                  {company ? t("اسم الفندق", "Hotel name") : t("اسم الشركة", "Company name")}
+                  <Input required name="name" maxLength={200} />
+                </label>
+                <label>
+                  {t("الكود بالإنجليزية", "Code")}
+                  <Input
+                    dir="ltr"
+                    required
+                    name="code"
+                    pattern="[a-zA-Z0-9][a-zA-Z0-9\x2D]{1,31}"
+                    maxLength={32}
+                  />
+                </label>
+                {company && (
+                  <>
+                    <label>
+                      {t("العملة", "Currency")}
+                      <Input required name="currency" defaultValue="SAR" pattern="[A-Z]{3}" />
+                    </label>
+                    <label>
+                      {t("المنطقة الزمنية", "Time zone")}
+                      <Input required name="zone" defaultValue="Asia/Riyadh" />
+                    </label>
+                  </>
+                )}
+                <label>
+                  {company
+                    ? t("بريد مدير الفندق (حساب مؤكد غير حسابك)", "Confirmed hotel manager email")
+                    : t("بريد مالك الشركة (حساب مؤكد غير حسابك)", "Confirmed company owner email")}
+                  <Input dir="ltr" type="email" required name="email" maxLength={254} />
+                </label>
+                <label>
+                  {t("سبب الإنشاء", "Reason")}
+                  <Input required name="reason" minLength={3} maxLength={500} />
+                </label>
+                <Button type="submit">
+                  {company
+                    ? t("إنشاء الفندق", "Create hotel")
+                    : t("إنشاء الشركة", "Create company")}
+                </Button>
+              </form>
+            </details>
           )}
         </fieldset>
       )}

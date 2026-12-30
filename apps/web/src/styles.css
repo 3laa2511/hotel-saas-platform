@@ -583,3 +583,7 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
 @media(prefers-reduced-motion:no-preference){.reset-window[open],.concierge-panel[open]{animation:enter-surface .2s ease-out}@keyframes enter-surface{from{opacity:0;transform:translateY(8px)}}}
 .concierge-count{position:absolute;top:-.35rem;inset-inline-end:-.35rem;border-radius:2rem;background:#b21d46;color:white;padding:.15rem .45rem;border:2px solid var(--card);font-size:.8rem;font-weight:700}
 .concierge-panel [role=log] div:has(audio){width:90%}
+.leadership-panel{margin:auto;width:min(40rem,calc(100vw - 1.5rem));max-height:90dvh;overflow:auto;overscroll-behavior:contain;border-radius:1.4rem;background:var(--card);color:var(--card-foreground);box-shadow:0 20px 80px #051d3859}
+.leadership-panel::backdrop{background:#07172faf;backdrop-filter:blur(4px)}
+.leadership-panel summary{cursor:pointer;min-height:2rem;font-weight:600}
+.leadership-panel button{white-space:normal;min-height:44px;height:auto}

@@ -298,6 +298,17 @@ try {
   await page.getByRole("button", { name: "سجل الشركات والفنادق وتفويض الإدارة" }).waitFor();
   await page.getByText("الغرف المسجلة", { exact: true }).first().waitFor();
   await endoverview();
+  await page.getByRole("button", { name: "المالك والمديرون", exact: true }).first().click();
+  const panel = page.locator("dialog.leadership-panel");
+  await panel.getByRole("button", { name: "حساب مدير جديد" }).click();
+  assert.equal(await panel.locator("[name=propertyName],[name=companyName]").count(), 0);
+  await panel.getByRole("button", { name: "إنشاء حساب مدير الفندق" }).waitFor();
+  await panel.getByRole("button", { name: "حساب مالك جديد" }).click();
+  await panel.getByRole("button", { name: "إنشاء حساب مالك الشركة" }).waitFor();
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await capture(page, "existing-hotel-roles.png");
+  await panel.getByRole("button", { name: "إغلاق", exact: true }).click();
+  console.log("PASS mobile existing-hotel role picker with no tenant creation fields");
   await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
   await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
   console.log("PASS guided setup, progress, reviewer navigation and mobile return");

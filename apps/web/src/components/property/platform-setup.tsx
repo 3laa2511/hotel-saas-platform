@@ -74,7 +74,16 @@ export function PlatformSetup({
       !window.confirm(
         t("تأكيد إنشاء ", "Confirm creation of ") +
           name +
-          t(" باستخدام حسابك الحالي؟", " under your current account?"),
+          " · " +
+          code +
+          (mode === "setupHotel"
+            ? " · " + (companies?.find((c) => c.id === companyId)?.name ?? "")
+            : "") +
+          (companyOnly ? "" : " · " + fields["currency"] + " · " + fields["zone"]) +
+          t(
+            " باستخدام حسابك الحالي؟ لن يتم إنشاء حساب آخر.",
+            " under your current account? No additional login will be created.",
+          ),
       )
     )
       return;
@@ -93,12 +102,7 @@ export function PlatformSetup({
           ),
         );
       } else {
-        setNotice(
-          t(
-            "تم إنشاء الفندق. اختره من مساحة العمل للبدء.",
-            "Hotel created. Select it in the workspace to begin.",
-          ),
-        );
+        setNotice(t("تم إنشاء الفندق. جارٍ فتح الإعداد.", "Hotel created. Opening setup."));
         setExpanded(false);
         onCreated(saved.propertyId);
       }
@@ -120,8 +124,10 @@ export function PlatformSetup({
   }
   return (
     <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{t("إدارة منصتي", "My platform")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">
+          {t("إضافة منشأة جديدة", "New property or company")}
+        </h2>
         <Button
           disabled={busy}
           variant="outline"
