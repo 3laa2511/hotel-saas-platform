@@ -21,16 +21,33 @@ export function SmartRoomDistribution({
   data,
   ar,
   onSave,
+  onOpenRoom,
 }: {
   data: DeskCatalog;
   ar: boolean;
+  onOpenRoom?: (id: string) => void;
   onSave: (command: { op: string; [key: string]: unknown }) => void;
 }) {
   const t = (a: string, e: string) => (ar ? a : e);
   const [buildingId, setBuilding] = useState(data.buildings[0]?.id ?? "");
   const building = data.buildings.find((b) => b.id === buildingId);
   const [floor, setFloor] = useState(building?.floors[0] ?? "");
-  const [drafts, setDrafts] = useState<Record<string, DistributionDraft>>({});
+  // Floor drafts must never be implicitly reassigned to another floor.
+  const [floorDrafts, setFloorDrafts] = useState<Record<string, Record<string, DistributionDraft>>>(
+    {},
+  );
+  const floorKey = JSON.stringify([buildingId, floor]);
+  const drafts = floorDrafts[floorKey] ?? {};
+  const setDrafts = (next: Record<string, DistributionDraft>) =>
+    setFloorDrafts((old) => ({ ...old, [floorKey]: next }));
+  function changeFloor(building: string, nextFloor: string) {
+    setBuilding(building);
+    setFloor(nextFloor);
+    setPreview(false);
+    setImportText("");
+    setImportErrors([]);
+    setImportFailed(false);
+  }
   const [preview, setPreview] = useState(false);
   const [list, setList] = useState(false);
   const [query, setQuery] = useState("");
@@ -92,7 +109,7 @@ export function SmartRoomDistribution({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function patch(type: DeskCatalog["types"][number], change: Partial<DistributionDraft>) {
-    setDrafts((old) => ({ ...old, [type.id]: { ...draftFor(type), ...change } }));
+    setDrafts({ ...drafts, [type.id]: { ...draftFor(type), ...change } });
     setPreview(false);
   }
   const floorRooms = data.rooms.filter((r) => r.buildingId === buildingId && r.floor === floor);
@@ -115,7 +132,11 @@ export function SmartRoomDistribution({
     ["chalet", t("شاليه", "Chalet")],
   ];
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4" dir={ar ? "rtl" : "ltr"}>
+    <section
+      aria-label={t("مخطط الفندق الذكي", "Smart Hotel Builder")}
+      className="space-y-4 rounded-2xl border bg-card p-4"
+      dir={ar ? "rtl" : "ltr"}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-semibold">
@@ -141,21 +162,12 @@ export function SmartRoomDistribution({
             <select
               className="h-10 rounded-md border bg-background px-2"
               value={buildingId}
-              onChange={(e) => {
-                if (
-                  result.total &&
-                  !window.confirm(
-                    t(
-                      "هل تريد نقل المسودة إلى المبنى الآخر؟",
-                      "Move the draft to the other building?",
-                    ),
-                  )
+              onChange={(e) =>
+                changeFloor(
+                  e.target.value,
+                  data.buildings.find((b) => b.id === e.target.value)?.floors[0] ?? "",
                 )
-                  return;
-                setBuilding(e.target.value);
-                setFloor(data.buildings.find((b) => b.id === e.target.value)?.floors[0] ?? "");
-                setPreview(false);
-              }}
+              }
             >
               {data.buildings.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -178,22 +190,15 @@ export function SmartRoomDistribution({
                     "flex items-center justify-between gap-2 rounded-lg border p-3 text-start " +
                     (floor === value ? "border-primary bg-primary/10" : "hover:bg-muted")
                   }
-                  onClick={() => {
-                    if (
-                      floor !== value &&
-                      result.total &&
-                      !window.confirm(
-                        t("نقل المسودة إلى هذا الدور؟", "Move this draft to this floor?"),
-                      )
-                    )
-                      return;
-                    setFloor(value);
-                    setPreview(false);
-                  }}
+                  onClick={() => changeFloor(buildingId, value)}
                 >
                   <span className="font-medium break-all">{value}</span>
                   <span className="text-xs text-muted-foreground">
-                    {rooms.length} {t("وحدة", "units")}
+                    {rooms.length} {t("وحدة", "units")} ·{" "}
+                    {rooms.reduce((sum, room) => sum + room.capacity, 0)} {t("نزيل", "guests")}
+                    {Object.values(floorDrafts[JSON.stringify([buildingId, value])] ?? {}).some(
+                      (draft) => draft.raw.trim(),
+                    ) && <span className="block text-primary">{t("مسودة", "Draft")}</span>}
                   </span>
                 </button>
               );
@@ -265,6 +270,17 @@ export function SmartRoomDistribution({
                   {r.type} · {r.capacity} {t("نزيل", "guests")}
                 </p>
                 <span className="text-xs text-muted-foreground">{t("مسجلة", "Registered")}</span>
+                {onOpenRoom && (
+                  <Button
+                    type="button"
+                    className="mt-2 w-full"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onOpenRoom(r.id ?? r.code)}
+                  >
+                    {t("تفاصيل الوحدة", "Unit details")}
+                  </Button>
+                )}
               </article>
             ))}
           </div>

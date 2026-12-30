@@ -688,6 +688,10 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     data={data}
                     ar={ar}
                     onSave={(command) => void run(command)}
+                    onOpenRoom={(id) => {
+                      setTab("rooms");
+                      setSelectedRoom(id);
+                    }}
                   />
                 ) : (
                   <form className={grid} data-op="roomsBatch" onSubmit={submit}>

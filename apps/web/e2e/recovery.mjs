@@ -242,15 +242,22 @@ try {
   await submit("type");
   await endtype();
   const endrooms = await benchmark(page, "rooms");
-  const rooms = form("roomsBatch");
-  for (const key of ["buildingId", "floor", "typeId"])
-    await rooms.locator('[name="' + key + '"]').selectOption({ index: 1 });
-  await rooms.getByLabel("أول رقم").fill("١٠١");
-  await rooms.getByLabel("آخر رقم").fill("١٠٢");
-  await rooms.getByRole("button", { name: "تعبئة الأرقام" }).click();
-  assert.equal(await rooms.locator('input[placeholder="101, 102, 103"]').inputValue(), "101, 102");
-  await fill("roomsBatch", { capacity: "3", beds: "2" });
-  await submit("roomsBatch");
+  const builder = page.getByRole("region", { name: "مخطط الفندق الذكي" });
+  await builder.getByLabel("Suite", { exact: true }).fill("١٠١-١٠٢");
+  await builder.getByLabel("السعة", { exact: true }).fill("3");
+  await builder.getByLabel("عدد الأسرة", { exact: true }).fill("2");
+  await builder.getByRole("button", { name: "مراجعة التوزيع" }).click();
+  await builder.getByRole("heading", { name: /معاينة التوزيع/ }).waitFor();
+  await capture(page, "smart-hotel-builder-review.png");
+  const distribution = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workspace") &&
+      r.request().postDataJSON().command?.op === "distributeRooms",
+  );
+  await builder.getByRole("button", { name: "حفظ جميع الوحدات" }).click();
+  const distributionResponse = await distribution;
+  assert.equal(distributionResponse.status(), 200);
+  assert.equal((await distributionResponse.json()).created, 2);
   const newRoom = page.getByRole("button", { name: /101 · Suite.*تفاصيل الغرفة/ });
   await newRoom.waitFor();
   await endrooms();

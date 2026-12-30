@@ -8,3 +8,5 @@
 - Production application of 154 needs explicit owner approval and successful isolated verification. No real data should be used for test creation.
 - Not yet implemented: floor CRUD/reorder, saved server drafts, room-type bilingual/layout metadata, per-unit rates/photos, full workbook import, bulk editing, copy floors, independent building numbering, drag and drop. Existing edit/pause/move/rate/stay policy features remain reachable.
 - Safe rollback: deploy the previous frontend; the migration still delegates all earlier commands without alteration. Do not blindly reverse migration history or remove operational records.
+
+- The visual builder retains separate in-memory drafts per floor while switching between floors, shows floor capacity totals, and links existing unit cards to the authoritative room drawer. Drafts are not persisted across navigation or reload. The isolated portal browser acceptance exercises the new builder rather than the retired form.

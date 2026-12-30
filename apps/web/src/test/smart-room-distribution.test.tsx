@@ -23,7 +23,7 @@ const data = deskCatalog.parse({
 it("reviews different room types on a chosen floor and submits a single command", () => {
   const onSave = vi.fn();
   render(<SmartRoomDistribution data={data} ar={false} onSave={onSave} />);
-  fireEvent.click(screen.getByRole("button", { name: "1 0 units" }));
+  fireEvent.click(screen.getByRole("button", { name: "1 0 units · 0 guests" }));
   fireEvent.change(screen.getByLabelText("Single"), { target: { value: "106,112" } });
   fireEvent.change(screen.getByLabelText("Suite"), { target: { value: "101,109" } });
   fireEvent.click(screen.getByRole("button", { name: "Review distribution" }));
@@ -48,4 +48,14 @@ it("prevents duplicate localized codes across types in RTL", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("001");
   expect(screen.getByRole("button", { name: "مراجعة التوزيع" })).toBeDisabled();
   expect(onSave).not.toHaveBeenCalled();
+});
+
+it("keeps floor drafts separate when switching floors", () => {
+  render(<SmartRoomDistribution data={data} ar={false} onSave={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Single"), { target: { value: "G01" } });
+  fireEvent.click(screen.getByRole("button", { name: "1 0 units · 0 guests" }));
+  expect(screen.getByLabelText("Single")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("Single"), { target: { value: "101" } });
+  fireEvent.click(screen.getByRole("button", { name: /G 0 units.*Draft/ }));
+  expect(screen.getByLabelText("Single")).toHaveValue("G01");
 });
