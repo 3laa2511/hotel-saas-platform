@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BedDouble, Building2, CheckCircle2, Grid2X2, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readHotelDraft, writeHotelDraft, type FloorDrafts } from "@/lib/hotel-drafts";
 import type { DeskCatalog } from "@/lib/room-desk";
 import {
   prepareDistribution,
@@ -22,10 +23,12 @@ export function SmartRoomDistribution({
   ar,
   onSave,
   onOpenRoom,
+  draftKey,
 }: {
   data: DeskCatalog;
   ar: boolean;
   onOpenRoom?: (id: string) => void;
+  draftKey?: string | undefined;
   onSave: (command: { op: string; [key: string]: unknown }) => void;
 }) {
   const t = (a: string, e: string) => (ar ? a : e);
@@ -33,13 +36,15 @@ export function SmartRoomDistribution({
   const building = data.buildings.find((b) => b.id === buildingId);
   const [floor, setFloor] = useState(building?.floors[0] ?? "");
   // Floor drafts must never be implicitly reassigned to another floor.
-  const [floorDrafts, setFloorDrafts] = useState<Record<string, Record<string, DistributionDraft>>>(
-    {},
-  );
+  const [floorDrafts, setFloorDrafts] = useState<FloorDrafts>(() => readHotelDraft(draftKey));
+  const [draftSaved, setDraftSaved] = useState(!!draftKey);
   const floorKey = JSON.stringify([buildingId, floor]);
   const drafts = floorDrafts[floorKey] ?? {};
-  const setDrafts = (next: Record<string, DistributionDraft>) =>
-    setFloorDrafts((old) => ({ ...old, [floorKey]: next }));
+  const setDrafts = (next: Record<string, DistributionDraft>) => {
+    const value = { ...floorDrafts, [floorKey]: next };
+    setFloorDrafts(value);
+    setDraftSaved(writeHotelDraft(draftKey, value));
+  };
   function changeFloor(building: string, nextFloor: string) {
     setBuilding(building);
     setFloor(nextFloor);
@@ -434,6 +439,19 @@ export function SmartRoomDistribution({
             </article>
           );
         })}
+        {draftKey && (
+          <p className="text-xs text-muted-foreground">
+            {draftSaved
+              ? t(
+                  "تُحفظ المسودة في جلسة المتصفح الحالية عند التنقل أو تحديث الصفحة.",
+                  "Draft is saved in this browser session when navigating or refreshing.",
+                )
+              : t(
+                  "تعذر الحفظ في المتصفح؛ تبقى المسودة حتى مغادرة الشاشة.",
+                  "Browser storage unavailable; draft lasts until you leave this screen.",
+                )}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           {t(
             "النطاق الرقمي مثل 101-110 يتم توسيعه، أما VIP-01 فيبقى كما هو. الحد 100 وحدة في العملية.",

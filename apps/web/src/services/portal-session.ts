@@ -24,6 +24,13 @@ export function rememberProperty(value: string) {
 }
 export function forgetTab() {
   try {
+    const current = sessionStorage.getItem(key);
+    if (current)
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const stored = sessionStorage.key(i);
+        if (stored?.startsWith("hotel.builder.draft." + current + "."))
+          sessionStorage.removeItem(stored);
+      }
     sessionStorage.removeItem(key);
     sessionStorage.removeItem(propertyKey);
   } catch {
@@ -43,7 +50,8 @@ export function portalHeaders(): Record<string, string> {
   const id = tabId();
   return id ? { "X-Portal-Tab": id } : {};
 }
-const pair = z.object({audience:z.enum(["platform","management","staff"]),
+const pair = z.object({
+  audience: z.enum(["platform", "management", "staff"]),
   accessToken: z.string().min(1).max(8192),
   expiresIn: z.number().positive(),
 });

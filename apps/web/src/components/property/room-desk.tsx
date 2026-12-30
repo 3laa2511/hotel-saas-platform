@@ -1,3 +1,4 @@
+import { hotelDraftKey, clearSavedFloor } from "@/lib/hotel-drafts";
 import { SmartHotelWorkspace } from "./smart-hotel-workspace";
 import { SmartRoomDistribution } from "./smart-room-distribution";
 import { unitPresets } from "@/lib/smart-hotel-builder";
@@ -144,6 +145,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [building, setBuilding] = useState("");
   const [retry, setRetry] = useState<object>();
   const call = (command: object) => roomDesk(token, scope, command);
+  const draftKey = hotelDraftKey(scope);
   const money = new Intl.NumberFormat(ar ? "ar-SA" : "en", {
     style: "currency",
     currency: data?.currency ?? "SAR",
@@ -249,6 +251,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   );
           if (receipt.id !== cmd["requestId"] || receipt.created !== count) throw Error("receipt");
           saved = t("تمت إضافة الوحدات • ", "Units created • ") + receipt.created;
+          if (cmd.op === "distributeRooms")
+            clearSavedFloor(draftKey, String(cmd["buildingId"]), String(cmd["floor"]));
           setCodes("");
           fromCode("");
           toCode("");
@@ -721,7 +725,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       </details>
                     )}
                     <SmartRoomDistribution
-                      key={scope.propertyId}
+                      key={draftKey ?? scope.propertyId}
+                      draftKey={draftKey}
                       data={data}
                       ar={ar}
                       onSave={(command) => void run(command)}

@@ -1,3 +1,4 @@
+import { CopyFloor } from "./copy-floor";
 import { useState } from "react";
 import { Building2, FileUp, Layers3, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ type Props = {
 };
 export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
   const t = (a: string, e: string) => (ar ? a : e);
-  const [tab, setTab] = useState<"overview" | "import" | "bulk" | "buildings">("overview");
+  const [tab, setTab] = useState<"overview" | "import" | "bulk" | "buildings" | "copy">("overview");
   const [text, setText] = useState(""),
     [review, setReview] = useState(false),
     [fileError, setFileError] = useState(false);
@@ -122,7 +123,7 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
         </span>
       </div>
       <nav
-        className="grid grid-cols-2 gap-2 md:grid-cols-4"
+        className="grid grid-cols-2 gap-2 md:grid-cols-5"
         aria-label={t("أدوات الفندق", "Hotel tools")}
       >
         {(
@@ -135,6 +136,7 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
               label: t("المباني والأدوار", "Buildings & floors"),
               Icon: Building2,
             },
+            { id: "copy", label: t("نسخ دور", "Copy floor"), Icon: Layers3 },
           ] as const
         ).map(({ id, label, Icon }) => (
           <Button
@@ -175,6 +177,7 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
           ))}
         </div>
       )}
+      {tab === "copy" && <CopyFloor data={data} ar={ar} onSave={onSave} />}
       {tab === "import" && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
