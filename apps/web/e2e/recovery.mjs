@@ -121,9 +121,10 @@ try {
   for (const locale of ["ar", "en"]) {
     if (locale === "en") await entryPage.getByRole("button", { name: "EN", exact: true }).click();
     await entryPage.locator('html[dir="' + (locale === "en" ? "ltr" : "rtl") + '"]').waitFor();
-    for (const portal of ["platform", "management", "staff", "guest"]) {
-      assert.equal(await entryPage.locator('a[href="/' + portal + '/login"]').count(), 1);
+    for (const portal of ["platform", "management", "staff"]) {
+      assert.equal(await entryPage.locator('a[href="/' + portal + '/login"]').count(), 0);
     }
+    assert.equal(await entryPage.locator('.portal-atrium a[href="/guest/login"]').count(), 1);
     assert.ok(
       await entryPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       "Portal chooser overflows " + locale,
@@ -137,6 +138,7 @@ try {
     await entryPage.setViewportSize(viewport);
     for (const path of [
       "/access",
+      "/about",
       "/platform/login",
       "/management/login",
       "/staff/login",
@@ -165,6 +167,7 @@ try {
       if (
         [
           "/access",
+          "/about",
           "/platform/login",
           "/management/login",
           "/staff/login",
@@ -180,7 +183,7 @@ try {
   console.log("PASS redesigned public entrances and finance guards at desktop and mobile widths");
   await entryPage.close();
   console.log(
-    "PASS operational build blocks demo entry points and renders four mobile links in RTL and LTR",
+    "PASS operational build blocks demo entry points and keeps private links out of guest navigation in RTL and LTR",
   );
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("dialog", (d) => d.accept());
@@ -191,7 +194,7 @@ try {
   });
   page.setDefaultTimeout(9000);
   await page.goto(origin + "/access");
-  await page.locator('a[href="/platform/login"]').click();
+  await page.goto(origin + "/platform/login");
   await page.locator("input[name=email]").fill(email);
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
@@ -995,6 +998,48 @@ try {
   assert.equal((await guestProfile(saveProfile, guest)).status, 403);
   await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) select company_id,property_id,id,${employee.id},'frontDesk' from public.hotel_departments where property_id=${scope.property_id} and code='frontOffice'`;
   assert.equal((await ok(cashier({ op: "access" }, staff), "reception")).reception, true);
+  const chat = (who, command) => api("customer/offers", { action: "concierge", command }, who);
+  for (const [channel, recipient] of [
+    ["desk", staff],
+    ["manager", m],
+    ["owner", token],
+    ["complaint", token],
+  ]) {
+    const send = {
+      op: "send",
+      channel,
+      property: channel === "owner" ? undefined : scopeIds.propertyId,
+      body: "Guest question",
+      nonce: crypto.randomUUID(),
+    };
+    const [first, duplicate] = await Promise.all([chat(guest, send), chat(guest, send)]);
+    const thread = (await ok(first, "start " + channel)).id;
+    assert.equal((await ok(duplicate, "duplicate")).id, thread);
+    const read = { op: "read", thread };
+    assert.equal((await ok(chat(recipient, read), "read " + channel)).messages.length, 1);
+    for (const outsider of [
+      travelerToken,
+      cleanerToken,
+      ...(channel !== "desk" ? [staff] : []),
+      ...(channel === "complaint" || channel === "owner" ? [m] : [token]),
+    ]) {
+      assert.equal((await chat(outsider, read)).status, 403);
+      assert.ok(
+        !(await ok(chat(outsider, { op: "list" }), "isolated inbox")).threads.some(
+          (x) => x.id === thread,
+        ),
+      );
+    }
+    await ok(
+      chat(recipient, { op: "send", thread, body: "Staff response", nonce: crypto.randomUUID() }),
+      "answer",
+    );
+    assert.equal(
+      (await ok(chat(guest, read), "guest reads reply")).messages[1].text,
+      "Staff response",
+    );
+  }
+  console.log("PASS four private channels, user isolation, concurrent retries and replies");
   assert.equal((await ok(lookup(staff), "reception profile lookup"))[0].name, saveProfile.name);
   const staffDesk = (command) => rpc({ action: "roomDesk", ...scopeIds, command }, staff);
   assert.equal((await staffDesk({ ...terms, op: "publishRate" })).status, 403);
@@ -1765,6 +1810,15 @@ try {
   await mobileHotel.locator("details input[name=password]").first().fill(password);
   await mobileHotel.getByRole("button", { name: "دخول", exact: true }).click();
   const travelMenu = mobileHotel.getByRole("navigation", { name: "أقسام بوابة النزيل" });
+  await travelMenu.waitFor();
+  await mobileHotel.getByRole("button", { name: "تواصل معنا", exact: true }).click();
+  const messenger = mobileHotel.locator("dialog.concierge-panel");
+  await messenger.getByRole("button", { name: "صاحب المنصة" }).click();
+  await messenger.locator("textarea").fill("Where is reception?");
+  await messenger.getByRole("button", { name: "إرسال الرسالة" }).click();
+  await messenger.getByText("Where is reception?", { exact: true }).waitFor({ timeout: 8000 });
+  await capture(mobileHotel, "guest-messenger.png");
+  await messenger.getByRole("button", { name: "إغلاق المحادثة" }).click();
   const endrequests = await benchmark(mobileHotel, "requests");
   await travelMenu.getByRole("link", { name: "طلبات الحجز" }).click();
   await mobileHotel.getByRole("combobox").first().selectOption(hotelId);

@@ -8,8 +8,8 @@ import { usePreferences } from "@/providers/preferences-provider";
 export const Route = createFileRoute("/access")({
   head: () => ({
     meta: [
-      { title: "Sign in & accounts · Hotel Platform" },
-      { name: "description", content: "Guest, staff and company account access." },
+      { title: "Your stay · Hotel Platform" },
+      { name: "description", content: "Hotel stays, guest bookings and support." },
     ],
   }),
   validateSearch: (q: Record<string, unknown>): { companyId?: string; propertyId?: string } => ({
@@ -25,8 +25,8 @@ function AccessPage() {
   if (query.companyId && query.propertyId)
     return (
       <div className="mx-auto max-w-6xl space-y-4">
-        <Link className="underline" to="/access" search={{}}>
-          {t.workspacePortal.portal}
+        <Link className="underline" to="/about" search={{}}>
+          {locale === "ar" ? "عن إقامتك" : "About your stay"}
         </Link>
         <p>{t.workspacePortal.guestHelp}</p>
         <CustomerOfferInbox key={query.companyId + query.propertyId} ar={locale === "ar"} />

@@ -1,3 +1,4 @@
+import { useGuestSession } from "./guest-session";
 import { searchKey } from "@/lib/daily-work";
 import { myProfile, profileRequest } from "@/lib/guest-personal";
 import { GuestPersonal } from "./guest-personal";
@@ -854,6 +855,13 @@ export function Explorer({ ar }: { ar: boolean }) {
   const [section, navigate] = useState("market");
   useEffect(() => {
     const sync = () => {
+      if (location.hash === "#guest-signin") {
+        const el = document.getElementById("guest-signin");
+        if (el instanceof HTMLDetailsElement) {
+          el.open = true;
+          el.scrollIntoView({ block: "center" });
+        }
+      }
       const id = location.hash.slice(7);
       navigate(
         ["saved", "deals", "trips", "alerts", "stay", "profile", "reservations"].includes(id)
@@ -865,7 +873,8 @@ export function Explorer({ ar }: { ar: boolean }) {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const [token, login] = useState(""),
+  const [value, login] = useGuestSession();
+  const token = value ?? "",
     [reveal, showPassword] = useState(false),
     [create, mode] = useState(false),
     [message, notice] = useState(""),
@@ -878,7 +887,7 @@ export function Explorer({ ar }: { ar: boolean }) {
             variant="outline"
             onClick={async () => {
               const key = token;
-              login("");
+              login(null);
               try {
                 await disableLocalPush(undefined, key).catch(() => false);
                 const r = await fetch("/api/auth/logout", {
@@ -896,7 +905,7 @@ export function Explorer({ ar }: { ar: boolean }) {
           </Button>
         </div>
       ) : (
-        <details className="stay-access">
+        <details id="guest-signin" className="stay-access">
           <summary>
             <UserRound size={19} />
             <span>
@@ -1009,7 +1018,7 @@ export function Explorer({ ar }: { ar: boolean }) {
             token={token}
             section={section}
             onExpired={() => {
-              login("");
+              login(null);
               notice(t("انتهت الجلسة. سجّل الدخول مجددًا.", "Session expired. Sign in again."));
             }}
           />

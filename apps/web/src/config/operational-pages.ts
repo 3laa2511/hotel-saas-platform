@@ -1,4 +1,5 @@
 export const livePages = new Set([
+  "/about",
   "/platform/login",
   "/management/login",
   "/staff/login",

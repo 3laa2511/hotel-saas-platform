@@ -560,3 +560,6 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
  .stay-gallery img{animation:photo-in .24s ease-out}
  @keyframes photo-in{from{opacity:.45;transform:scale(.99)}to{opacity:1;transform:scale(1)}}
 }
+.concierge-launch{position:fixed;z-index:38;inset-inline-end:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));width:3.25rem;height:3.25rem;display:grid;place-items:center;color:white;background:linear-gradient(135deg,#04766e,#073949);border-radius:50%;box-shadow:0 4px 16px #08293f42;border:2px solid #ffffffbf}
+.concierge-panel{position:fixed;inset:auto;inset-inline-end:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));width:min(25rem,calc(100vw - 2rem));height:min(39rem,calc(100dvh - 3rem));margin:0;background:var(--card);color:var(--card-foreground);border-radius:1.4rem;border:1px solid var(--border);box-shadow:0 10px 60px #05152640;overflow:hidden}
+.concierge-panel::backdrop{background:#08182652}

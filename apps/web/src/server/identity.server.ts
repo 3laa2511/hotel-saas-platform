@@ -365,6 +365,7 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
+ z.strictObject({action:z.literal("concierge"),command:z.union([z.strictObject({op:z.literal("list"),offset:z.number().int().min(0).max(100000).optional()}),z.strictObject({op:z.literal("read"),thread:uuid,before:z.string().regex(/^\d{1,18}$/).optional()}),z.strictObject({op:z.literal("send"),thread:uuid.optional(),property:uuid.optional(),channel:z.enum(["desk","manager","owner","complaint"]).optional(),nonce:uuid,body:z.string().trim().min(1).max(1500)})])}),
  z.strictObject({action:z.literal("discover"),command:z.union([z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("favorite"),propertyId:uuid,enabled:z.boolean()}),z.strictObject({op:z.literal("visit"),propertyId:uuid})])}),
  z.strictObject({...offerScope,action:z.literal("showcase"),command:z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("save"),description:z.string().max(800),facilities:z.string().max(400)}),z.strictObject({op:z.literal("photo"),caption:z.string().trim().min(1).max(100),picture:z.string().max(240000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/=]+$/)}),
@@ -458,6 +459,7 @@ export async function handleOfferRequest(request: Request, config: Config = conf
     if(session===false)throw new BoundaryError(401,"authentication_required");
     if(session!==true)throw new BoundaryError(503,"identity_unavailable");
     const data=input.data;
+    if(data.action==="concierge")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_concierge",fetcher,{d:data.command},true));
     if(data.action==="discover")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_market_guest",fetcher,{d:data.command},true));
     if(data.action==="showcase")return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_market_manage",fetcher,{c:data.companyId,p:data.propertyId,d:data.command},true));
     const scope={c:data.companyId??null,p:data.propertyId??null};

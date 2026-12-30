@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccessRouteImport } from './routes/access'
 import { Route as AccommodationSetupRouteImport } from './routes/accommodation-setup'
 import { Route as AdministrationRouteImport } from './routes/administration'
@@ -95,6 +96,11 @@ import { Route as ApiStaffOffersRouteImport } from './routes/api.staff.offers'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccessRoute = AccessRouteImport.update({
@@ -528,6 +534,7 @@ const ApiStaffOffersRoute = ApiStaffOffersRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/access': typeof AccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/administration': typeof AdministrationRoute
@@ -612,6 +619,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/access': typeof AccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/administration': typeof AdministrationRoute
@@ -697,6 +705,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/access': typeof AccessRoute
   '/accommodation-setup': typeof AccommodationSetupRoute
   '/administration': typeof AdministrationRoute
@@ -783,6 +792,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/access'
     | '/accommodation-setup'
     | '/administration'
@@ -867,6 +877,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/access'
     | '/accommodation-setup'
     | '/administration'
@@ -951,6 +962,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/access'
     | '/accommodation-setup'
     | '/administration'
@@ -1036,6 +1048,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AccessRoute: typeof AccessRoute
   AccommodationSetupRoute: typeof AccommodationSetupRoute
   AdministrationRoute: typeof AdministrationRoute
@@ -1126,6 +1139,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/access': {
@@ -1700,6 +1720,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AccessRoute: AccessRoute,
   AccommodationSetupRoute: AccommodationSetupRoute,
   AdministrationRoute: AdministrationRoute,

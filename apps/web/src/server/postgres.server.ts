@@ -154,7 +154,7 @@ const guestCalls = new Set([
   "hotel_customer_date_quote",
   "hotel_request_customer_dates",
 ]);
-const shared = new Set(["hotel_current_session_exists", "hotel_branch_session"]);
+const shared = new Set(["hotel_concierge", "hotel_current_session_exists", "hotel_branch_session"]);
 const staffCalls = new Set([
   "hotel_room_work",
   "hotel_employee_records",

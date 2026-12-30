@@ -15,7 +15,7 @@ function BookingPage() {
   return <GuestEntry {...Route.useSearch()} />;
 }
 export function GuestEntry({ companyId, propertyId }: Partial<z.infer<typeof hotelScope>>) {
-  const { locale, t } = usePreferences();
+  const { locale } = usePreferences();
   const ar = locale === "ar";
   const navigate = useNavigate();
   const [error, setError] = useState(false);
@@ -84,10 +84,10 @@ export function GuestEntry({ companyId, propertyId }: Partial<z.infer<typeof hot
         </form>
         <Link
           className="mx-6 mb-6 inline-block text-sm font-semibold text-primary underline sm:mx-9"
-          to="/access"
+          to="/about"
           search={{}}
         >
-          {t.workspacePortal.portal}
+          {ar?"عن إقامتك":"About your stay"}
         </Link>
       </details>
     </div>

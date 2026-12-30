@@ -1,3 +1,4 @@
+import {useGuestSession} from "./guest-session";
 import { GuestNavigation } from "./guest-navigation";
 import { Market } from "./market";
 import { RoomTaskInbox } from "../property/room-workspace";
@@ -63,8 +64,7 @@ export function CustomerOfferInbox({ ar }: { ar: boolean }) {
   return <ScopedInbox key={scope.companyId + ":" + scope.propertyId} scope={scope} ar={ar} />;
 }
 function ScopedInbox({ scope, ar }: { scope: Scope; ar: boolean }) {
-  // Access token stays in this component only. No persistent storage or URL token.
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useGuestSession();
   const [section, setSection] = useState("market");
   const [inviteMode, invite] = useState(false);
   useEffect(() => {
