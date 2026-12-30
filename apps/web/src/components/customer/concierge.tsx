@@ -1,3 +1,4 @@
+import { Attachment, MediaPicker, type Media } from "./chat-media";
 import { useEffect, useRef, useState } from "react";
 import {
   ConciergeBell,
@@ -19,14 +20,23 @@ const inbox = z.object({
     room.extend({
       hotel: z.string().nullable(),
       waiting: z.boolean(),
+      unread: z.boolean().default(false),
       last: z.string(),
       at: z.string(),
     }),
   ),
 });
 const conversation = room.extend({
+  typing: z.boolean().default(false),
+  seen: z.string().default("0"),
   messages: z.array(
-    z.object({ id: z.string(), guest: z.boolean(), text: z.string(), at: z.string() }),
+    z.object({
+      id: z.string(),
+      guest: z.boolean(),
+      mime: z.string().nullish(),
+      text: z.string(),
+      at: z.string(),
+    }),
   ),
 });
 const hotels = z.array(z.object({ name: z.string(), propertyId: z.string().uuid() }));
@@ -36,6 +46,7 @@ async function api(token: string, command?: object) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...(command && "file" in command && command.file ? { "x-chat-media": "1" } : {}),
       ...(command ? { Authorization: "Bearer " + token } : {}),
     },
     body: JSON.stringify(command ? { action: "concierge", command } : { action: "market" }),
@@ -83,6 +94,99 @@ export function Concierge({
     nonce = useRef(""),
     running = useRef(false);
   const thread = active?.id;
+  const [file, setFile] = useState<Media>(),
+    [preparing, prepare] = useState(false),
+    [count, badge] = useState(0),
+    [enabled, enable] = useState(false);
+  const lastTyped = useRef(0),
+    lastAlert = useRef(""),
+    observed = useRef("");
+  useEffect(() => {
+    if (!token || open) return;
+    let live = true,
+      waiting = false;
+    async function poll() {
+      if (!live || waiting) return;
+      waiting = true;
+      try {
+        const data = z
+          .object({ unread: z.number(), latest: z.string() })
+          .parse(await api(token!, { op: "alerts" }));
+        if (!live) return;
+        badge(data.unread);
+        if (
+          enabled &&
+          data.unread > 0 &&
+          lastAlert.current &&
+          lastAlert.current !== data.latest &&
+          typeof Notification !== "undefined" &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            const note = new Notification(ar ? "رسالة جديدة" : "New message", {
+              tag: "hotel-private-message",
+              body: ar ? "افتح المحادثات لقراءة الرد." : "Open chat to read the reply.",
+            });
+            note.onclick = () => {
+              window.focus();
+              note.close();
+              if (live) {
+                show(true);
+                dialog.current?.showModal();
+              }
+            };
+          } catch {
+            enable(false);
+          }
+        }
+        lastAlert.current = data.latest;
+      } catch {
+        if (live) badge(0);
+      } finally {
+        waiting = false;
+      }
+    }
+    void poll();
+    const timer = setInterval(poll, 20000);
+    window.addEventListener("focus", poll);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", poll);
+    };
+  }, [open, token, ar, enabled]);
+  const latestId = active?.messages.at(-1)?.id;
+  useEffect(() => {
+    if (!thread || !token || !open || !latestId || !end.current) return;
+    const marker = end.current;
+    let live = true;
+    const mark = () => {
+      if (
+        document.hidden ||
+        !dialog.current?.open ||
+        !document.hasFocus() ||
+        observed.current === latestId
+      )
+        return;
+      const rect = marker.getBoundingClientRect(),
+        parent = marker.parentElement!.getBoundingClientRect();
+      if (rect.top > parent.bottom + 1 || rect.bottom < parent.top) return;
+      observed.current = latestId;
+      void api(token, { op: "seen", thread, message: latestId }).catch(() => {
+        if (live) observed.current = "";
+      });
+    };
+    const watcher = new IntersectionObserver(mark);
+    watcher.observe(marker);
+    window.addEventListener("focus", mark);
+    document.addEventListener("visibilitychange", mark);
+    return () => {
+      live = false;
+      watcher.disconnect();
+      window.removeEventListener("focus", mark);
+      document.removeEventListener("visibilitychange", mark);
+    };
+  }, [thread, token, open, latestId]);
   const needsHotel = target === "desk" || target === "manager";
   const errorText = t(
     "تعذر الاتصال. راجع تسجيل الدخول وحاول مجددًا.",
@@ -131,7 +235,7 @@ export function Concierge({
       }
     }
     void load();
-    const timer = target && !thread ? undefined : window.setInterval(load, 8000);
+    const timer = target && !thread ? undefined : window.setInterval(load, thread ? 3500 : 8000);
     return () => {
       live = false;
       clearInterval(timer);
@@ -142,6 +246,8 @@ export function Concierge({
     if (open && latest) end.current?.scrollIntoView({ block: "nearest" });
   }, [open, latest]);
   function back() {
+    setFile(undefined);
+    prepare(false);
     view(undefined);
     pick(undefined);
     select("");
@@ -164,6 +270,7 @@ export function Concierge({
           : result,
       );
       if (!older) {
+        setFile(undefined);
         edit("");
         nonce.current = "";
       }
@@ -190,17 +297,30 @@ export function Concierge({
         }}
       >
         <MessageCircle size={25} />
+        {count > 0 && !open && (
+          <span className="concierge-count" role="status">
+            {count}
+          </span>
+        )}
       </button>
       <dialog
         ref={dialog}
         className="concierge-panel"
         aria-label={name}
-        onClose={() => show(false)}
+        onClose={() => {
+          show(false);
+          prepare(false);
+        }}
       >
         <div className="flex h-full min-h-0 flex-col">
           <header className="flex items-center justify-between gap-3 bg-teal-950 px-4 py-3 text-white">
             {current && (
-              <button type="button" className="min-h-11 underline" disabled={busy} onClick={back}>
+              <button
+                type="button"
+                className="min-h-11 underline"
+                disabled={busy || preparing}
+                onClick={back}
+              >
                 {t("رجوع", "Back")}
               </button>
             )}
@@ -270,6 +390,37 @@ export function Concierge({
               </div>
             ) : !current ? (
               <>
+                {typeof Notification !== "undefined" && !enabled && (
+                  <button
+                    className="min-h-11 w-full rounded-xl border text-sm font-semibold"
+                    onClick={async () => {
+                      try {
+                        if ((await Notification.requestPermission()) === "granted") {
+                          enable(true);
+                          fail("");
+                        } else
+                          fail(
+                            t(
+                              "اسمح بالإشعارات من إعدادات المتصفح.",
+                              "Allow notifications in browser settings.",
+                            ),
+                          );
+                      } catch {
+                        fail(errorText);
+                      }
+                    }}
+                  >
+                    {t(
+                      "تفعيل تنبيهات الرسائل أثناء فتح الموقع",
+                      "Enable alerts while this site is open",
+                    )}
+                  </button>
+                )}
+                {enabled && (
+                  <button className="text-sm underline" onClick={() => enable(false)}>
+                    {t("إيقاف تنبيهات الرسائل", "Turn off alerts")}
+                  </button>
+                )}
                 <h3 className="font-bold">{t("المحادثات", "Conversations")}</h3>
                 {!threads && !error && <p>{t("جارٍ التحميل…", "Loading…")}</p>}
                 {threads?.length === 0 && (
@@ -283,6 +434,11 @@ export function Concierge({
                     onClick={() => void run({ op: "read", thread: x.id })}
                   >
                     <strong>
+                      {x.unread && (
+                        <span className="me-2 rounded-lg bg-teal-800 px-2 text-white">
+                          {t("جديدة", "New")}
+                        </span>
+                      )}
                       {labels[x.channel]} · {x.id.slice(0, 8)}
                     </strong>
                     <span className="block">{x.hotel}</span>
@@ -344,17 +500,38 @@ export function Concierge({
                           : "bg-muted text-foreground")
                       }
                     >
+                      {m.mime && (
+                        <Attachment
+                          load={() => api(token!, { op: "file", thread: active.id, message: m.id })}
+                          ar={ar}
+                          mime={m.mime}
+                        />
+                      )}
                       <p dir="auto">{m.text}</p>
                       <time className="block text-xs" dateTime={m.at}>
                         {new Date(m.at).toLocaleString(ar ? "ar" : "en", {
                           dateStyle: "short",
                           timeStyle: "short",
                         })}
+                        {m.guest === guest && (
+                          <span>
+                            {" "}
+                            ·{" "}
+                            {BigInt(active.seen) >= BigInt(m.id)
+                              ? t("تمت القراءة", "Read")
+                              : t("تم الإرسال", "Sent")}
+                          </span>
+                        )}
                       </time>
                     </div>
                   ))}
                 </div>
-                <div ref={end} />
+                {active.typing && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {t("يكتب الآن…", "Typing…")}
+                  </p>
+                )}
+                <div className="h-px" ref={end} />
               </>
             ) : (
               <>
@@ -422,17 +599,40 @@ export function Concierge({
               </button>
             </div>
           )}
+          {open && token && current && (
+            <MediaPicker
+              ar={ar}
+              file={file}
+              change={(v) => {
+                setFile(v);
+                nonce.current = "";
+              }}
+              disabled={busy}
+              onBusy={prepare}
+            />
+          )}
           {token && current && (
             <form
               className="flex items-end gap-2 border-t p-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!text.trim() || busy || (!thread && needsHotel && !property)) return;
+                if (
+                  (!text.trim() && !file) ||
+                  preparing ||
+                  busy ||
+                  (!thread && needsHotel && !property)
+                )
+                  return;
                 nonce.current ||= crypto.randomUUID();
                 void run({
                   op: "send",
                   nonce: nonce.current,
-                  body: text.trim(),
+                  file,
+                  body:
+                    text.trim() ||
+                    (file?.mime === "image/webp"
+                      ? t("صورة", "Photo")
+                      : t("رسالة صوتية", "Voice message")),
                   ...(thread ? { thread } : { channel: target, property: property || undefined }),
                 });
               }}
@@ -440,10 +640,19 @@ export function Concierge({
               <textarea
                 rows={2}
                 maxLength={1500}
-                required
+                required={!file}
                 disabled={busy}
                 value={text}
                 onChange={(e) => {
+                  if (
+                    token &&
+                    thread &&
+                    e.target.value.trim() &&
+                    Date.now() - lastTyped.current > 3000
+                  ) {
+                    lastTyped.current = Date.now();
+                    void api(token, { op: "typing", thread }).catch(() => {});
+                  }
                   edit(e.target.value);
                   nonce.current = "";
                 }}
@@ -455,7 +664,12 @@ export function Concierge({
                 type="submit"
                 className="min-h-12"
                 aria-label={t("إرسال الرسالة", "Send message")}
-                disabled={busy || !text.trim() || (!thread && needsHotel && !property)}
+                disabled={
+                  busy ||
+                  preparing ||
+                  (!text.trim() && !file) ||
+                  (!thread && needsHotel && !property)
+                }
               >
                 <Send size={18} />
               </Button>

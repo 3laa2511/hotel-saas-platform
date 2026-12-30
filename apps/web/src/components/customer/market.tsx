@@ -1,3 +1,4 @@
+import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { useGuestSession } from "./guest-session";
 import { searchKey } from "@/lib/daily-work";
 import { myProfile, profileRequest } from "@/lib/guest-personal";
@@ -1007,6 +1008,7 @@ export function Explorer({ ar }: { ar: boolean }) {
               {create ? t("عندي حساب", "Already registered") : t("حساب جديد", "New account")}
             </Button>
           </form>
+          {!create && <PasswordRecovery ar={ar} />}
         </details>
       )}
       {message && <p role="status">{message}</p>}

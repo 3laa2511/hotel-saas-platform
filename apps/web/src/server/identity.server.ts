@@ -365,7 +365,7 @@ const treasuryCommand=z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("reverse"),...financeRequestId,originalId:uuid,reference:financeReference,reason:z.string().trim().min(1).max(500)}),
 ]);
 const offerRequest = z.discriminatedUnion("action",[
- z.strictObject({action:z.literal("concierge"),command:z.union([z.strictObject({op:z.literal("list"),offset:z.number().int().min(0).max(100000).optional()}),z.strictObject({op:z.literal("read"),thread:uuid,before:z.string().regex(/^\d{1,18}$/).optional()}),z.strictObject({op:z.literal("send"),thread:uuid.optional(),property:uuid.optional(),channel:z.enum(["desk","manager","owner","complaint"]).optional(),nonce:uuid,body:z.string().trim().min(1).max(1500)})])}),
+ z.strictObject({action:z.literal("concierge"),command:z.union([z.strictObject({op:z.literal("alerts")}),z.strictObject({op:z.literal("typing"),thread:uuid}),z.strictObject({op:z.enum(["seen","file"]),thread:uuid,message:z.string().regex(/^\d{1,18}$/)}),z.strictObject({op:z.literal("list"),offset:z.number().int().min(0).max(100000).optional()}),z.strictObject({op:z.literal("read"),thread:uuid,before:z.string().regex(/^\d{1,18}$/).optional()}),z.strictObject({op:z.literal("send"),thread:uuid.optional(),property:uuid.optional(),channel:z.enum(["desk","manager","owner","complaint"]).optional(),nonce:uuid,body:z.string().trim().min(1).max(1500),file:z.strictObject({mime:z.enum(["image/webp","audio/ogg","audio/webm","audio/mp4"]),data:z.string().min(32).max(800000).regex(/^[A-Za-z0-9+/]+={0,2}$/)}).optional()})])}),
  z.strictObject({action:z.literal("discover"),command:z.union([z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("favorite"),propertyId:uuid,enabled:z.boolean()}),z.strictObject({op:z.literal("visit"),propertyId:uuid})])}),
  z.strictObject({...offerScope,action:z.literal("showcase"),command:z.discriminatedUnion("op",[
  z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("save"),description:z.string().max(800),facilities:z.string().max(400)}),z.strictObject({op:z.literal("photo"),caption:z.string().trim().min(1).max(100),picture:z.string().max(240000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/=]+$/)}),
@@ -398,7 +398,7 @@ const offerFeedRow = z.object({
 export async function handleOfferRequest(request: Request, config: Config = configFromEnv(), fetcher: Fetcher = fetch): Promise<Response> {
   try {
     if(request.method!=="POST")return jsonResponse({error:"method_not_allowed"},405);
-    const rawInput=await boundedJson(request,request.headers.get("x-hotel-photo")==="1"?245000:16384);
+    const rawInput=await boundedJson(request,request.headers.get("x-chat-media")==="1"?816384:request.headers.get("x-hotel-photo")==="1"?245000:16384);
     const recovery=z.strictObject({action:z.literal("passwordResetRequest"),email:z.string().trim().email().max(254)}).safeParse(rawInput);
     if(recovery.success){
       const origin=new URL(request.url).origin;

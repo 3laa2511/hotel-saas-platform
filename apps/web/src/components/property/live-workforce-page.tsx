@@ -1,3 +1,4 @@
+import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { Eye, EyeOff } from "lucide-react";
 import { RoomTaskInbox } from "./room-workspace";
 import { WorkspaceTabs } from "@/components/common/workspace-tabs";
@@ -355,68 +356,86 @@ export function LiveWorkforcePage({
       </nav>
 
       {!token ? (
-        <form className="meridian-surface mx-auto grid max-w-xl gap-5 p-6 sm:p-9" onSubmit={login}>
-          <p className="text-sm">
-            {tr(
-              "استخدم اسم المستخدم وكلمة المرور وكود الفندق الذي سلّمه لك المدير.",
-              "Use the username, password and hotel code provided by your manager.",
-              "अधिकृत होटल कोड और कार्य खाते का उपयोग करें।",
-              "ম্যানেজারের দেওয়া ইউজারনেম, পাসওয়ার্ড ও হোটেল কোড ব্যবহার করুন।",
-            )}
-          </p>
-          <label>
-            {tr("كود الفندق", "Hotel code", "होटल कोड", "হোটেল কোড")}
-            <input
-              className={field}
-              name="branch"
-              required
-              maxLength={96}
-              disabled={busy}
-              autoComplete="off"
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            {tr("اسم المستخدم", "Username", "उपयोगकर्ता नाम", "ব্যবহারকারীর নাম")}
-            <input
-              className={field}
-              type="text"
-              name="email"
-              autoComplete="username"
-              maxLength={254}
-              required
-              disabled={busy}
-            />
-          </label>
-          <label>
-            {tr("كلمة المرور", "Password", "पासवर्ड", "পাসওয়ার্ড")}
-            <span className="relative block">
+        <>
+          <form
+            className="meridian-surface mx-auto grid max-w-xl gap-5 p-6 sm:p-9"
+            onSubmit={login}
+          >
+            <p className="text-sm">
+              {tr(
+                "استخدم اسم المستخدم وكلمة المرور وكود الفندق الذي سلّمه لك المدير.",
+                "Use the username, password and hotel code provided by your manager.",
+                "अधिकृत होटल कोड और कार्य खाते का उपयोग करें।",
+                "ম্যানেজারের দেওয়া ইউজারনেম, পাসওয়ার্ড ও হোটেল কোড ব্যবহার করুন।",
+              )}
+            </p>
+            <label>
+              {tr("كود الفندق", "Hotel code", "होटल कोड", "হোটেল কোড")}
               <input
-                className={field + " pe-12"}
-                type={reveal ? "text" : "password"}
-                name="password"
-                autoComplete="current-password"
-                maxLength={1024}
+                className={field}
+                name="branch"
+                required
+                maxLength={96}
+                disabled={busy}
+                autoComplete="off"
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {tr("اسم المستخدم", "Username", "उपयोगकर्ता नाम", "ব্যবহারকারীর নাম")}
+              <input
+                className={field}
+                type="text"
+                name="email"
+                autoComplete="username"
+                maxLength={254}
                 required
                 disabled={busy}
               />
-              <button
-                className="absolute inset-y-0 end-0 grid w-11 place-items-center"
-                type="button"
-                aria-label={
-                  reveal
-                    ? tr("إخفاء كلمة المرور", "Hide password", "पासवर्ड छिपाएँ", "পাসওয়ার্ড লুকান")
-                    : tr("إظهار كلمة المرور", "Show password", "पासवर्ड दिखाएँ", "পাসওয়ার্ড দেখান")
-                }
-                onClick={() => showPassword(!reveal)}
-              >
-                {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </span>
-          </label>
-          <button className={button} type="submit" disabled={busy}>
-            {tr("تسجيل الدخول", "Sign in", "लॉग इन", "লগ ইন")}
-          </button>
-        </form>
+            </label>
+            <label>
+              {tr("كلمة المرور", "Password", "पासवर्ड", "পাসওয়ার্ড")}
+              <span className="relative block">
+                <input
+                  className={field + " pe-12"}
+                  type={reveal ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  maxLength={1024}
+                  required
+                  disabled={busy}
+                />
+                <button
+                  className="absolute inset-y-0 end-0 grid w-11 place-items-center"
+                  type="button"
+                  aria-label={
+                    reveal
+                      ? tr(
+                          "إخفاء كلمة المرور",
+                          "Hide password",
+                          "पासवर्ड छिपाएँ",
+                          "পাসওয়ার্ড লুকান",
+                        )
+                      : tr(
+                          "إظهار كلمة المرور",
+                          "Show password",
+                          "पासवर्ड दिखाएँ",
+                          "পাসওয়ার্ড দেখান",
+                        )
+                  }
+                  onClick={() => showPassword(!reveal)}
+                >
+                  {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </span>
+            </label>
+            <button className={button} type="submit" disabled={busy}>
+              {tr("تسجيل الدخول", "Sign in", "लॉग इन", "লগ ইন")}
+            </button>
+          </form>
+          <div className="sm:col-span-full">
+            <PasswordRecovery ar={language === "ar"} />
+          </div>
+        </>
       ) : (
         <>
           <div className="flex flex-wrap justify-end gap-2">

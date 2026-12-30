@@ -65,6 +65,7 @@ try {
       headers: {
         "Content-Type": "application/json",
         Origin: origin,
+        ...(body?.command?.file ? { "x-chat-media": "1" } : {}),
         ...(token ? { Authorization: "Bearer " + token } : {}),
       },
       body: JSON.stringify(body),
@@ -195,6 +196,12 @@ try {
   page.setDefaultTimeout(9000);
   await page.goto(origin + "/access");
   await page.goto(origin + "/platform/login");
+  await page.locator(".reset-trigger").click();
+  await page.locator("dialog.reset-window input[type=email]").fill("isolated@example.invalid");
+  await capture(page, "account-recovery.png");
+  await page.keyboard.press("Escape");
+  await page.locator("dialog.reset-window").waitFor({ state: "hidden" });
+  console.log("PASS account recovery opens and dismisses without sending mail");
   await page.locator("input[name=email]").fill(email);
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
@@ -1017,6 +1024,19 @@ try {
     assert.equal((await ok(duplicate, "duplicate")).id, thread);
     const read = { op: "read", thread };
     assert.equal((await ok(chat(recipient, read), "read " + channel)).messages.length, 1);
+    const msg = (await ok(chat(recipient, read), "read latest")).messages[0].id;
+    assert.ok((await ok(chat(recipient, { op: "alerts" }), "alert")).unread > 0);
+    await ok(chat(recipient, { op: "seen", thread, message: msg }), "read receipt");
+    await ok(chat(recipient, { op: "typing", thread }), "typing");
+    const status = await ok(chat(guest, read), "visible status");
+    assert.equal(status.seen, msg);
+    assert.equal(status.typing, true);
+    for (const op of ["seen", "typing", "file"])
+      assert.equal(
+        (await chat(travelerToken, { op, thread, ...(op === "typing" ? {} : { message: msg }) }))
+          .status,
+        403,
+      );
     for (const outsider of [
       travelerToken,
       cleanerToken,
@@ -1038,7 +1058,54 @@ try {
       (await ok(chat(guest, read), "guest reads reply")).messages[1].text,
       "Staff response",
     );
+    if (channel === "owner") {
+      const samples = await page.evaluate(async () => {
+        const canvas = document.createElement("canvas");
+        const ctx = new AudioContext();
+        const dest = ctx.createMediaStreamDestination();
+        const rec = new MediaRecorder(dest.stream, { mimeType: "audio/webm" });
+        const audio = await new Promise((resolve) => {
+          rec.ondataavailable = (e) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result.split(",")[1]);
+            r.readAsDataURL(e.data);
+          };
+          rec.start();
+          setTimeout(() => rec.stop(), 350);
+        });
+        await ctx.close();
+        return [
+          { mime: "image/webp", data: canvas.toDataURL("image/webp").split(",")[1] },
+          { mime: "audio/webm", data: audio },
+        ];
+      });
+      for (const file of samples) {
+        const entry = await ok(
+          chat(guest, { op: "send", thread, body: "Attachment", nonce: crypto.randomUUID(), file }),
+          "private media",
+        );
+        const message = entry.messages.at(-1).id;
+        assert.deepEqual(
+          await ok(chat(recipient, { op: "file", thread, message }), "download"),
+          file,
+        );
+        assert.equal((await chat(staff, { op: "file", thread, message })).status, 403);
+      }
+      assert.ok(
+        !(
+          await chat(guest, {
+            op: "send",
+            thread,
+            body: "bad",
+            nonce: crypto.randomUUID(),
+            file: { mime: "image/webp", data: "A".repeat(44) },
+          })
+        ).ok,
+      );
+      console.log("PASS private WebP and WebM round trips, unauthorized downloads, invalid media");
+    }
   }
+  console.log("PASS read receipts, typing, notifications and isolation");
   console.log("PASS four private channels, user isolation, concurrent retries and replies");
   assert.equal((await ok(lookup(staff), "reception profile lookup"))[0].name, saveProfile.name);
   const staffDesk = (command) => rpc({ action: "roomDesk", ...scopeIds, command }, staff);

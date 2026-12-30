@@ -1,3 +1,4 @@
+import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { ExecutiveOverview } from "./executive-overview";
 import { workspaceMatches } from "@/lib/daily-work";
 import { OverviewSnapshot } from "./overview-snapshot";
@@ -548,6 +549,9 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {busy ? s.working : s.signIn}
             </Button>
           </form>
+          <div className="md:col-span-2">
+            <PasswordRecovery ar={ar} />
+          </div>
           {!(portal === "management" && staffLogin) && (
             <aside className="space-y-2 rounded-xl border bg-card p-5 text-sm md:col-span-2">
               <h2 className="font-semibold">{m.guest}</h2>
