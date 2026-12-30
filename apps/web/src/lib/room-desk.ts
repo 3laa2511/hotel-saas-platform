@@ -43,8 +43,52 @@ const bulkRoom = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("pauseRoom"), id, revision: money }),
   z.strictObject({ op: z.literal("resumeRoom"), id, revision: money }),
 ]);
+export const unitTypeProfile = z.strictObject({
+  nameAr: name,
+  nameEn: name,
+  kind: z.enum(["room", "suite", "apartment", "chalet"]),
+  bedrooms: money.max(20),
+  livingRooms: money.max(20),
+  bathrooms: money.max(20),
+  kitchens: money.max(20),
+  area: money.max(10000),
+  view: str.max(100),
+  amenities: str.max(500),
+  description: str.max(1000),
+  maxAdults: capacity,
+  maxChildren: money.max(29),
+  bedLayout: z
+    .array(
+      z.strictObject({
+        area: z.enum(["main", "bedroom", "living"]),
+        index: capacity,
+        kind: z.enum(["single", "double", "queen", "king", "bunk", "sofa", "crib"]),
+        count: capacity,
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+export type UnitTypeProfile = z.infer<typeof unitTypeProfile>;
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
+  z.strictObject({
+    op: z.literal("createTypeProfile"),
+    requestId: id,
+    name,
+    capacity,
+    profile: unitTypeProfile,
+    rate: z.strictObject({ amount: money.min(1).max(1e9), start: date, end: date }).optional(),
+  }),
+  z.strictObject({
+    op: z.literal("editTypeProfile"),
+    requestId: id,
+    name,
+    capacity,
+    typeId: id,
+    profileRevision: money,
+    profile: unitTypeProfile,
+  }),
   z.strictObject({
     op: z.literal("distributeHotel"),
     requestId: id,
@@ -210,6 +254,7 @@ export const deskCatalog = z.object({
   manage: z.boolean(),
   smartDistribution: z.boolean().default(false),
   smartWorkspace: z.boolean().default(false),
+  typeProfiles: z.boolean().default(false),
   cancellations: z
     .array(
       z.object({
@@ -229,7 +274,16 @@ export const deskCatalog = z.object({
   pricing: z.boolean(),
   directPricing: z.boolean().default(false),
   buildings: z.array(z.object({ id, name: str, floors: z.array(str) })),
-  types: z.array(z.object({ id, name: str, code: str, capacity })),
+  types: z.array(
+    z.object({
+      id,
+      name: str,
+      code: str,
+      capacity,
+      profile: unitTypeProfile.optional(),
+      profileRevision: money.default(0),
+    }),
+  ),
   requests: z
     .array(
       z.object({

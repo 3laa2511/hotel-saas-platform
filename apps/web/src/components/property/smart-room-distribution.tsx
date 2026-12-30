@@ -65,10 +65,10 @@ export function SmartRoomDistribution({
       typeId: type.id,
       raw: "",
       capacity: type.capacity,
-      beds: 1,
-      kind: "room",
+      beds: type.profile?.bedLayout.reduce((n, b) => n + b.count, 0) ?? 1,
+      kind: type.profile?.kind ?? "room",
       wing: "",
-      amenities: "",
+      amenities: type.profile?.amenities ?? "",
     };
   const ordered = data.types.map(draftFor);
   const result = prepareDistribution(

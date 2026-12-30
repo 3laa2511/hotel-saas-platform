@@ -1,4 +1,5 @@
 import { hotelDraftKey, clearSavedFloor } from "@/lib/hotel-drafts";
+import { UnitTypeWorkspace } from "./unit-type-workspace";
 import { SmartHotelWorkspace } from "./smart-hotel-workspace";
 import { SmartRoomDistribution } from "./smart-room-distribution";
 import { unitPresets } from "@/lib/smart-hotel-builder";
@@ -278,7 +279,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       }
       setData(next);
       if (!data) setTab(next.manage && !next.rooms.length ? "setup" : "rooms");
-      if (!data || cmd.op === "type" || cmd.op === "building")
+      if (!data || cmd.op === "type" || cmd.op === "createTypeProfile" || cmd.op === "building")
         setStage(!next.buildings.length ? 0 : !next.types.length ? 1 : 2);
       if (cmd.op === "building")
         setBuilding(next.buildings.find((b) => b.name === cmd["name"])?.id ?? "");
@@ -324,6 +325,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           "distributeHotel",
           "bulkRooms",
           "editBuilding",
+          "createTypeProfile",
+          "editTypeProfile",
         ].includes(cmd.op) &&
         (!(e instanceof WorkspaceError) || e.code === "failed")
       ) {
@@ -661,7 +664,16 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   </form>
                 </>
               )}
-              {stage === 1 && (
+              {stage === 1 && data.typeProfiles && (
+                <UnitTypeWorkspace
+                  key={data.types.map((x) => x.id + ":" + x.profileRevision).join(",")}
+                  data={data}
+                  ar={ar}
+                  busy={busy}
+                  onSave={(command) => void run(command)}
+                />
+              )}
+              {stage === 1 && !data.typeProfiles && (
                 <>
                   <p className="text-muted-foreground">
                     {data.types.map((r) => r.name).join(" · ")}

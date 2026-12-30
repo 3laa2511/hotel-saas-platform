@@ -101,7 +101,11 @@ export function importHotelRows(
     const col = (i: number) => values[mapped.indexOf(i)] ?? "";
     const buildings = data.buildings.filter((b) => same(b.name, col(0)));
     const floor = buildings[0]?.floors.find((f) => f === col(1));
-    const types = data.types.filter((t) => same(t.name, col(3)));
+    const types = data.types.filter(
+      (t) =>
+        same(t.name, col(3)) ||
+        (t.profile && (same(t.profile.nameAr, col(3)) || same(t.profile.nameEn, col(3)))),
+    );
     if (buildings.length !== 1 || !floor) {
       errors.push({ row, reason: "location" });
       continue;
@@ -121,8 +125,10 @@ export function importHotelRows(
     }
     const type = types[0]!,
       capacity = col(4) ? Number(normalizeRoomCode(col(4))) : type.capacity,
-      beds = col(5) ? Number(normalizeRoomCode(col(5))) : 1,
-      kind = col(6) || "room";
+      beds = col(5)
+        ? Number(normalizeRoomCode(col(5)))
+        : (type.profile?.bedLayout.reduce((n, b) => n + b.count, 0) ?? 1),
+      kind = col(6) || type.profile?.kind || "room";
     if (
       !Number.isInteger(capacity) ||
       capacity < 1 ||
@@ -147,7 +153,7 @@ export function importHotelRows(
       beds,
       kind: kind as UnitKind,
       wing: col(7),
-      amenities: col(8),
+      amenities: col(8) || type.profile?.amenities || "",
     });
   }
   if (

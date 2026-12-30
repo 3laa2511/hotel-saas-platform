@@ -238,8 +238,20 @@ try {
   await submit("building");
   await endbuilding();
   const endtype = await benchmark(page, "type");
-  await fill("type", { name: "Suite", capacity: "3" });
-  await submit("type");
+  const editor = page.getByRole("region", { name: "إدارة أنواع الوحدات" });
+  await editor.getByLabel("اسم النوع بالعربية").fill("Suite");
+  await editor.getByLabel("اسم النوع بالإنجليزية").fill("Suite");
+  await editor.getByLabel("الحد الأقصى للنزلاء").fill("3");
+  await editor.getByLabel("أقصى عدد بالغين").fill("3");
+  await editor.getByLabel("أقصى عدد أطفال").fill("3");
+  await capture(page, "unit-type-profile.png");
+  const typeSaved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/workspace") &&
+      r.request().postDataJSON().command?.op === "createTypeProfile",
+  );
+  await editor.getByRole("button", { name: "حفظ نوع الوحدة" }).click();
+  assert.equal((await typeSaved).status(), 200);
   await endtype();
   const workspaceTools = page.getByText("إدارة الفندق بالكامل · استيراد وتعديل جماعي", { exact: true });
   await workspaceTools.click();
