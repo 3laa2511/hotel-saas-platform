@@ -22,6 +22,30 @@ export const stayPolicy = z.object({
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
   z.strictObject({
+    op: z.literal("distributeRooms"),
+    requestId: id,
+    buildingId: id,
+    floor: code,
+    groups: z
+      .array(
+        z.strictObject({
+          typeId: id,
+          codes: z.array(code).min(1).max(100),
+          capacity,
+          beds: capacity,
+          kind: z.enum(["room", "suite", "apartment", "chalet"]),
+          wing: str.trim().max(64),
+          amenities: str.trim().max(500),
+        }),
+      )
+      .min(1)
+      .max(100)
+      .refine((groups) => {
+        const codes = groups.flatMap((group) => group.codes.map((value) => value.toUpperCase()));
+        return codes.length <= 100 && new Set(codes).size === codes.length;
+      }),
+  }),
+  z.strictObject({
     op: z.literal("roomsBatch"),
     requestId: id,
     typeId: id,
@@ -133,6 +157,7 @@ export const deskCatalog = z.object({
   today: date,
   currency: str,
   manage: z.boolean(),
+  smartDistribution: z.boolean().default(false),
   cancellations: z
     .array(
       z.object({
@@ -155,7 +180,16 @@ export const deskCatalog = z.object({
   types: z.array(z.object({ id, name: str, code: str, capacity })),
   requests: z
     .array(
-      z.object({ id, ...stay, tender:z.enum(["desk","transfer"]).optional(),guest: str, category: str, plan: str, total: money, currency: str }),
+      z.object({
+        id,
+        ...stay,
+        tender: z.enum(["desk", "transfer"]).optional(),
+        guest: str,
+        category: str,
+        plan: str,
+        total: money,
+        currency: str,
+      }),
     )
     .default([]),
   rooms: z.array(

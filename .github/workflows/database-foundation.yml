@@ -590,3 +590,12 @@ jobs:
       - name: Fail when Guest CRM acceptance fails
         if: steps.guest-crm-acceptance.outcome == 'failure'
         run: exit 1
+
+      - name: Rehearse Roomora and Smart Hotel Builder migrations
+        run: |
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/150_private_concierge.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/151_concierge_updates.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/152_stay_operations.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/153_stay_center.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/foundation/154_smart_room_distribution.sql
+          docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d hotel_ci -v ON_ERROR_STOP=1 < database/tests/smart_room_distribution.sql

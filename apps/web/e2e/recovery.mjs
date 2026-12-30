@@ -238,7 +238,7 @@ try {
   await submit("building");
   await endbuilding();
   const endtype = await benchmark(page, "type");
-  await fill("type", { name: "Suite", code: "ST", capacity: "3" });
+  await fill("type", { name: "Suite", capacity: "3" });
   await submit("type");
   await endtype();
   const endrooms = await benchmark(page, "rooms");

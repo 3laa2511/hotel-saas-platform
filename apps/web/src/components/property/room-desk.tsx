@@ -1,3 +1,5 @@
+import { SmartRoomDistribution } from "./smart-room-distribution";
+import { unitPresets } from "@/lib/smart-hotel-builder";
 import { useStayCenter, StayCenter, RoomSignal } from "./stay-center";
 import { searchKey } from "@/lib/daily-work";
 import { MESSAGES } from "@/i18n/config";
@@ -230,12 +232,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
             ? t("تم إرسال طلب الإلغاء إلى مدير الفندق", "Cancellation sent for manager approval")
             : t("تم الحفظ", "Saved")) +
           (cmd.op === "book" || cmd.op === "acceptWeb" ? " · " + receipt.id : "");
-        if (cmd.op === "roomsBatch") {
-          if (
-            receipt.id !== cmd["requestId"] ||
-            receipt.created !== (cmd["codes"] as string[]).length
-          )
-            throw Error("receipt");
+        if (cmd.op === "roomsBatch" || cmd.op === "distributeRooms") {
+          const count =
+            cmd.op === "roomsBatch"
+              ? (cmd["codes"] as string[]).length
+              : (cmd["groups"] as { codes: string[] }[]).reduce(
+                  (sum, g) => sum + g.codes.length,
+                  0,
+                );
+          if (receipt.id !== cmd["requestId"] || receipt.created !== count) throw Error("receipt");
           saved = t("تمت إضافة الوحدات • ", "Units created • ") + receipt.created;
           setCodes("");
           fromCode("");
@@ -296,7 +301,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         return;
       }
       if (
-        (cmd.op === "book" || cmd.op === "roomsBatch") &&
+        (cmd.op === "book" || cmd.op === "roomsBatch" || cmd.op === "distributeRooms") &&
         (!(e instanceof WorkspaceError) || e.code === "failed")
       ) {
         setRetry(cmd);
@@ -366,6 +371,16 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
       );
       return;
     }
+    if (op === "type")
+      return void run(
+        {
+          op,
+          name: val("name"),
+          code: "RT-" + crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase(),
+          capacity: Number(val("capacity")),
+        },
+        f,
+      );
     if (op === "building")
       return void run(
         {
@@ -429,7 +444,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           .filter((x) => tab !== "book" || !roomTarget || x.id === roomTarget.typeId)
           .map((x) => (
             <option value={x.id} key={x.id}>
-              {x.name} · {x.code} ({x.capacity})
+              {x.name} ({x.capacity})
             </option>
           ))}
       </select>
@@ -450,12 +465,6 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         max={30}
         required
       />
-    </label>
-  );
-  const code = (
-    <label>
-      {t("الكود", "Code")}
-      <Input name="code" maxLength={32} required />
     </label>
   );
   const name = (
@@ -632,11 +641,36 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               {stage === 1 && (
                 <>
                   <p className="text-muted-foreground">
-                    {data.types.map((r) => r.name + " (" + r.code + ")").join(" · ")}
+                    {data.types.map((r) => r.name).join(" · ")}
                   </p>
                   <form className={grid} data-op="type" onSubmit={submit}>
+                    <label className="sm:col-span-full">
+                      {t(
+                        "اختر نوعًا جاهزًا أو اكتب اسمًا مخصصًا",
+                        "Choose a preset or enter a custom name",
+                      )}
+                      <select
+                        className={select}
+                        defaultValue=""
+                        onChange={(e) => {
+                          const preset = unitPresets[Number(e.target.value)];
+                          const form = e.currentTarget.form;
+                          if (!e.target.value || !preset || !form) return;
+                          const field = form.elements.namedItem("name");
+                          const cap = form.elements.namedItem("capacity");
+                          if (field instanceof HTMLInputElement) field.value = preset[ar ? 0 : 1];
+                          if (cap instanceof HTMLInputElement) cap.value = String(preset[2]);
+                        }}
+                      >
+                        <option value="">{t("نوع مخصص", "Custom type")}</option>
+                        {unitPresets.map((preset, index) => (
+                          <option value={index} key={preset[1]}>
+                            {preset[ar ? 0 : 1]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     {name}
-                    {code}
                     {capacity}
                     <Button>{t("إضافة نوع غرفة", "Add room type")}</Button>
                   </form>
@@ -647,7 +681,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   {t("استكمل المبنى ونوع الغرفة أولًا", "Complete building and room type first")}
                 </Button>
               ) : (
-                stage === 2 && (
+                stage === 2 &&
+                (data.smartDistribution ? (
+                  <SmartRoomDistribution
+                    key={scope.propertyId}
+                    data={data}
+                    ar={ar}
+                    onSave={(command) => void run(command)}
+                  />
+                ) : (
                   <form className={grid} data-op="roomsBatch" onSubmit={submit}>
                     <label>
                       {t("المبنى", "Building")}
@@ -787,7 +829,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       {t("إضافة الوحدات", "Add units")} ({roomCodes(codes)?.length ?? 0})
                     </Button>
                   </form>
-                )
+                ))
               )}
               {stage === 3 && data.policy && (
                 <form
