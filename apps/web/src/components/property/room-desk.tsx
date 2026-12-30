@@ -1,3 +1,4 @@
+import { SmartHotelWorkspace } from "./smart-hotel-workspace";
 import { SmartRoomDistribution } from "./smart-room-distribution";
 import { unitPresets } from "@/lib/smart-hotel-builder";
 import { useStayCenter, StayCenter, RoomSignal } from "./stay-center";
@@ -232,14 +233,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
             ? t("تم إرسال طلب الإلغاء إلى مدير الفندق", "Cancellation sent for manager approval")
             : t("تم الحفظ", "Saved")) +
           (cmd.op === "book" || cmd.op === "acceptWeb" ? " · " + receipt.id : "");
-        if (cmd.op === "roomsBatch" || cmd.op === "distributeRooms") {
+        if (
+          cmd.op === "roomsBatch" ||
+          cmd.op === "distributeRooms" ||
+          cmd.op === "distributeHotel"
+        ) {
           const count =
             cmd.op === "roomsBatch"
               ? (cmd["codes"] as string[]).length
-              : (cmd["groups"] as { codes: string[] }[]).reduce(
-                  (sum, g) => sum + g.codes.length,
-                  0,
-                );
+              : cmd.op === "distributeHotel"
+                ? (cmd["items"] as unknown[]).length
+                : (cmd["groups"] as { codes: string[] }[]).reduce(
+                    (sum, g) => sum + g.codes.length,
+                    0,
+                  );
           if (receipt.id !== cmd["requestId"] || receipt.created !== count) throw Error("receipt");
           saved = t("تمت إضافة الوحدات • ", "Units created • ") + receipt.created;
           setCodes("");
@@ -249,6 +256,11 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           setCondition("");
           selectGroup("");
           setTab("rooms");
+        }
+        if (cmd.op === "bulkRooms" || cmd.op === "editBuilding") {
+          const count = cmd.op === "bulkRooms" ? (cmd["items"] as unknown[]).length : 1;
+          if (receipt.id !== cmd["requestId"] || receipt.created !== count) throw Error("receipt");
+          saved = t("تم تحديث السجلات • ", "Records updated • ") + count;
         }
         setRetry(undefined);
         resetSearch();
@@ -301,7 +313,14 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         return;
       }
       if (
-        (cmd.op === "book" || cmd.op === "roomsBatch" || cmd.op === "distributeRooms") &&
+        [
+          "book",
+          "roomsBatch",
+          "distributeRooms",
+          "distributeHotel",
+          "bulkRooms",
+          "editBuilding",
+        ].includes(cmd.op) &&
         (!(e instanceof WorkspaceError) || e.code === "failed")
       ) {
         setRetry(cmd);
@@ -683,16 +702,35 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               ) : (
                 stage === 2 &&
                 (data.smartDistribution ? (
-                  <SmartRoomDistribution
-                    key={scope.propertyId}
-                    data={data}
-                    ar={ar}
-                    onSave={(command) => void run(command)}
-                    onOpenRoom={(id) => {
-                      setTab("rooms");
-                      setSelectedRoom(id);
-                    }}
-                  />
+                  <div className="space-y-4">
+                    {data.smartWorkspace && (
+                      <details className="rounded-xl border bg-card p-3">
+                        <summary className="cursor-pointer font-semibold">
+                          {t(
+                            "إدارة الفندق بالكامل · استيراد وتعديل جماعي",
+                            "Hotel-wide tools · import and bulk edit",
+                          )}
+                        </summary>
+                        <div className="mt-3">
+                          <SmartHotelWorkspace
+                            data={data}
+                            ar={ar}
+                            onSave={(command) => void run(command)}
+                          />
+                        </div>
+                      </details>
+                    )}
+                    <SmartRoomDistribution
+                      key={scope.propertyId}
+                      data={data}
+                      ar={ar}
+                      onSave={(command) => void run(command)}
+                      onOpenRoom={(id) => {
+                        setTab("rooms");
+                        setSelectedRoom(id);
+                      }}
+                    />
+                  </div>
                 ) : (
                   <form className={grid} data-op="roomsBatch" onSubmit={submit}>
                     <label>

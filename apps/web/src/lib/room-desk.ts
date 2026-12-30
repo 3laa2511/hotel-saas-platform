@@ -19,8 +19,59 @@ export const stayPolicy = z.object({
   max: z.number().int().min(1).max(14),
   text: z.string().max(1000),
 });
+const batchRoom = z.strictObject({
+  buildingId: id,
+  floor: code,
+  typeId: id,
+  code,
+  capacity,
+  beds: capacity,
+  kind: z.enum(["room", "suite", "apartment", "chalet"]),
+  wing: str.trim().max(64),
+  amenities: str.trim().max(500),
+});
+const bulkRoom = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("editRoom"), id, revision: money, code, capacity }),
+  z.strictObject({
+    op: z.literal("editLocation"),
+    id,
+    revision: money,
+    typeId: id,
+    buildingId: id,
+    floor: code,
+  }),
+  z.strictObject({ op: z.literal("pauseRoom"), id, revision: money }),
+  z.strictObject({ op: z.literal("resumeRoom"), id, revision: money }),
+]);
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
+  z.strictObject({
+    op: z.literal("distributeHotel"),
+    requestId: id,
+    items: z
+      .array(batchRoom)
+      .min(1)
+      .max(100)
+      .refine((items) => new Set(items.map((x) => x.code.toUpperCase())).size === items.length),
+  }),
+  z.strictObject({
+    op: z.literal("bulkRooms"),
+    requestId: id,
+    items: z
+      .array(bulkRoom)
+      .min(1)
+      .max(100)
+      .refine((items) => new Set(items.map((x) => x.id)).size === items.length),
+  }),
+  z.strictObject({
+    op: z.literal("editBuilding"),
+    requestId: id,
+    buildingId: id,
+    beforeName: name,
+    beforeFloors: z.array(code).min(1).max(150),
+    name,
+    floors: z.array(code).min(1).max(150),
+  }),
   z.strictObject({
     op: z.literal("distributeRooms"),
     requestId: id,
@@ -158,6 +209,7 @@ export const deskCatalog = z.object({
   currency: str,
   manage: z.boolean(),
   smartDistribution: z.boolean().default(false),
+  smartWorkspace: z.boolean().default(false),
   cancellations: z
     .array(
       z.object({

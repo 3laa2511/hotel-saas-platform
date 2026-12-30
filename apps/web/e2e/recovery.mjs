@@ -241,6 +241,15 @@ try {
   await fill("type", { name: "Suite", capacity: "3" });
   await submit("type");
   await endtype();
+  const workspaceTools = page.getByText("إدارة الفندق بالكامل · استيراد وتعديل جماعي", { exact: true });
+  await workspaceTools.click();
+  const hotelWorkspace = page.getByRole("region", { name: "مساحة إعداد الفندق" });
+  await hotelWorkspace.getByRole("button", { name: "استيراد الفندق" }).click();
+  await hotelWorkspace.getByLabel("بيانات الفندق").fill("building,floor,room,type\nMain,1,001,Suite\nMain,2,VIP-01,Suite");
+  await hotelWorkspace.getByRole("button", { name: "معاينة الفندق" }).click();
+  await hotelWorkspace.getByRole("button", { name: "اعتماد الاستيراد بالكامل" }).waitFor();
+  await capture(page, "smart-hotel-import-review.png");
+  await workspaceTools.click();
   const endrooms = await benchmark(page, "rooms");
   const builder = page.getByRole("region", { name: "مخطط الفندق الذكي" });
   await builder.getByLabel("Suite", { exact: true }).fill("١٠١-١٠٢");
