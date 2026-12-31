@@ -727,6 +727,23 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                 stage === 2 &&
                 (data.smartDistribution ? (
                   <div className="space-y-4">
+                    <SmartRoomDistribution
+                      key={
+                        (draftKey ?? scope.propertyId) +
+                        JSON.stringify(data.buildings.map((b) => [b.id, b.floors]))
+                      }
+                      draftKey={draftKey}
+                      onDraft={call}
+                      busy={busy}
+                      onManageTypes={() => setStage(1)}
+                      data={data}
+                      ar={ar}
+                      onSave={(command) => void run(command)}
+                      onOpenRoom={(id) => {
+                        setTab("rooms");
+                        setSelectedRoom(id);
+                      }}
+                    />
                     {data.smartWorkspace && (
                       <details className="rounded-xl border bg-card p-3">
                         <summary className="cursor-pointer font-semibold">
@@ -747,21 +764,6 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         </div>
                       </details>
                     )}
-                    <SmartRoomDistribution
-                      key={
-                        (draftKey ?? scope.propertyId) +
-                        JSON.stringify(data.buildings.map((b) => [b.id, b.floors]))
-                      }
-                      draftKey={draftKey}
-                      onDraft={call}
-                      data={data}
-                      ar={ar}
-                      onSave={(command) => void run(command)}
-                      onOpenRoom={(id) => {
-                        setTab("rooms");
-                        setSelectedRoom(id);
-                      }}
-                    />
                   </div>
                 ) : (
                   <form className={grid} data-op="roomsBatch" onSubmit={submit}>

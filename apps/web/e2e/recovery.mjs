@@ -301,9 +301,17 @@ try {
   await workspaceTools.click();
   const endrooms = await benchmark(page, "rooms");
   const builder = page.getByRole("region", { name: "مخطط الفندق الذكي" });
+  assert.equal(await builder.getByRole("button",{name:"مراجعة وإضافة الغرف"}).isDisabled(),true);
+  assert.equal(await builder.getByRole("button",{name:"إضافة غرف",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.equal(await builder.getByLabel("Suite", {exact:true}).isVisible(),true);
+  await builder.getByRole("button",{name:/الغرف المسجلة/}).click();
+  assert.equal(await builder.getByLabel("Suite",{exact:true}).count(),0);
+  await builder.getByRole("button",{name:"إضافة غرف",exact:true}).click();
   await builder.getByLabel("Suite", { exact: true }).fill("١٠١-١٠٢");
+  await builder.getByText(/تعديل السعة والأسرة والتجهيزات/).click();
   await builder.getByLabel("الحد الأقصى للنزلاء", { exact: true }).fill("3");
   await builder.getByLabel("عدد الأسرة", { exact: true }).fill("2");
+  await builder.getByText("مسودة على جهاز آخر",{exact:true}).click();
   const draftSave = page.waitForResponse(r=>r.url().endsWith("/api/workspace")&&r.request().postDataJSON().command?.op==="saveFloorDraft");
   await builder.getByRole("button",{name:"حفظ على الخادم"}).click();
   assert.equal((await draftSave).status(),200);
@@ -331,11 +339,12 @@ try {
   await renameFloor("First","1");
   await workspaceTools.click();
   await builder.getByRole("navigation",{name:"أدوار المبنى"}).getByRole("button",{name:/^1 /}).click();
+  await builder.getByText("مسودة على جهاز آخر",{exact:true}).click();
   await builder.getByRole("button",{name:"استرجاع المسودة"}).click();
   await builder.getByText("تم تحميل نسخة الخادم.",{exact:true}).waitFor();
   assert.equal(await builder.getByLabel("Suite",{exact:true}).inputValue(),"١٠١-١٠٢");
   console.log("PASS cloud draft save/restore, floor rename and preserved draft");
-  await builder.getByRole("button", { name: "مراجعة التوزيع" }).click();
+  await builder.getByRole("button", { name: "مراجعة وإضافة الغرف" }).click();
   await builder.getByRole("heading", { name: /معاينة التوزيع/ }).waitFor();
   await capture(page, "smart-hotel-builder-review.png");
   const distribution = page.waitForResponse(
@@ -343,7 +352,7 @@ try {
       r.url().endsWith("/api/workspace") &&
       r.request().postDataJSON().command?.op === "distributeRooms",
   );
-  await builder.getByRole("button", { name: "حفظ جميع الوحدات" }).click();
+  await builder.getByRole("button", { name: "إضافة الغرف نهائيًا" }).click();
   const distributionResponse = await distribution;
   assert.equal(distributionResponse.status(), 200);
   assert.equal((await distributionResponse.json()).created, 2);
