@@ -393,14 +393,17 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     <section
       data-testid="work-portal"
       data-workspace={portal}
-      className="meridian-workspace mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7"
+      className={
+        "meridian-workspace work-portal mx-auto max-w-[1600px] space-y-5 px-3 py-3 sm:px-5 sm:py-5 xl:px-7" +
+        (token ? " work-portal-auth" : "")
+      }
     >
       {!token && !(portal === "management" && staffLogin) && (
         <Link to="/access" className="text-sm underline">
           {locale === "ar" ? "كل البوابات" : "All portals"}
         </Link>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm sm:px-5">
+      <div className="work-portal-topbar flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card px-4 py-3 shadow-sm sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#172f66] text-[#a6e8f5]">
             <ShieldCheck size={21} strokeWidth={1.7} />
@@ -419,11 +422,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               {token ? m.verified : m.eyebrow}
             </p>
           </div>
-          <span className="mx-1 hidden h-8 w-px bg-border sm:block" />
-          <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:inline-flex">
-            <span className="size-2 rounded-full bg-emerald-500" />
-            {token ? (ar ? "جلسة موثقة" : "Verified session") : ar ? "بوابة آمنة" : "Secure portal"}
-          </span>
+          {!token && (
+            <span className="hidden items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/5 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 sm:inline-flex">
+              <span className="size-2 rounded-full bg-emerald-500" />
+              {ar ? "بوابة آمنة" : "Secure portal"}
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button
@@ -581,20 +585,21 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
         <>
           <div
             className={
-              "grid min-w-0 items-start gap-5 " +
+              "work-portal-layout grid min-w-0 items-start gap-5 " +
               (navCollapsed
                 ? "xl:grid-cols-[5rem_minmax(0,1fr)]"
-                : "xl:grid-cols-[17rem_minmax(0,1fr)]")
+                : "xl:grid-cols-[15.25rem_minmax(0,1fr)]")
             }
           >
             <aside
+              data-collapsed={navCollapsed}
               className={
-                "min-w-0 space-y-3 xl:sticky xl:top-20 xl:self-start " +
+                "work-portal-sidebar min-w-0 space-y-3 xl:sticky xl:top-20 xl:self-start " +
                 (navCollapsed ? "xl:w-20" : "")
               }
             >
-              <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
-                <div className="bg-[#172f66] px-3 py-4 text-white">
+              <div className="work-portal-property overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+                <div className="work-portal-property-title bg-[#172f66] px-3 py-4 text-white">
                   <div
                     className={
                       "flex items-center gap-2 " +
@@ -603,11 +608,8 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                   >
                     {!navCollapsed && (
                       <div>
-                        <p className="text-[11px] font-medium text-white/65">
-                          {ar ? "نطاق التشغيل" : "Operating scope"}
-                        </p>
-                        <h1 className="mt-1 text-base font-bold">
-                          {ar ? "مساحة العمل" : "Workspace"}
+                        <h1 className="text-base font-bold">
+                          {ar ? "الفندق الحالي" : "Current property"}
                         </h1>
                       </div>
                     )}
@@ -645,16 +647,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             ))}
                           </select>
                         </label>
-                        {active && (
-                          <div className="rounded-xl bg-muted/45 px-3 py-2.5">
-                            <p className="truncate text-xs font-semibold">
-                              <bdi>{active.property_name}</bdi>
-                            </p>
-                            <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                              <bdi>{active.company_name}</bdi> · <bdi>{active.property_code}</bdi>
-                            </p>
-                          </div>
-                        )}
                         {active && (
                           <Link
                             className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3 text-xs font-semibold text-primary transition hover:bg-primary/10"
@@ -708,7 +700,34 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 )}
               </div>
 
-              <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+              <div
+                className="work-portal-menu overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm"
+                data-searching={!!navQuery.trim()}
+              >
+                <label className="work-portal-mobile-nav">
+                  <span>{ar ? "أقسام الإدارة" : "Management sections"}</span>
+                  <select
+                    aria-label={ar ? "التنقل بين أقسام الإدارة" : "Navigate management sections"}
+                    value={page ?? ""}
+                    onChange={(event) => {
+                      navigate(event.target.value);
+                      setNavQuery("");
+                    }}
+                  >
+                    {groupMeta.map((group) => {
+                      const items = menu.filter((item) => item.group === group.id);
+                      return items.length ? (
+                        <optgroup key={group.id} label={group.title}>
+                          {items.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null;
+                    })}
+                  </select>
+                </label>
                 {!navCollapsed && (
                   <div className="border-b p-3">
                     <label className="relative block">
@@ -763,7 +782,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 )}
                 <nav
                   aria-label={ar ? "أقسام الإدارة" : "Management sections"}
-                  className="meridian-nav max-h-64 space-y-4 overflow-y-auto p-2.5 xl:max-h-[calc(100dvh-20rem)]"
+                  className="meridian-nav work-portal-main-nav max-h-64 space-y-4 overflow-y-auto p-2.5 xl:max-h-[calc(100dvh-20rem)]"
                 >
                   {visibleMenuGroups.length ? (
                     visibleMenuGroups.map((group) => (
@@ -797,9 +816,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                                 size={18}
                                 className={page === id ? "shrink-0 text-[#a6e8f5]" : "shrink-0"}
                               />
-                              {!navCollapsed && (
-                                <span className="min-w-0 flex-1 truncate">{label}</span>
-                              )}
+                              {!navCollapsed && <span className="min-w-0 flex-1">{label}</span>}
                               {!navCollapsed && page === id && (
                                 <span className="size-1.5 rounded-full bg-[#a6e8f5]" />
                               )}
@@ -814,14 +831,22 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     </p>
                   )}
                 </nav>
-                {!navCollapsed && (
-                  <div className="border-t bg-muted/20 p-3">
-                    <p className="text-[11px] leading-5 text-muted-foreground">
-                      {ar
-                        ? "تظهر الأقسام وفق نطاق الوصول المرتبط بحسابك والفندق المحدد."
-                        : "Sections reflect the access scope linked to your account and selected hotel."}
-                    </p>
-                  </div>
+                {active && (
+                  <details className="work-portal-centers">
+                    <summary>
+                      <BarChart3 size={17} aria-hidden="true" />
+                      <span>{ar ? "التقارير والسجلات" : "Reports & registers"}</span>
+                    </summary>
+                    <div>
+                      {directPageLinks.map(({ to, label, icon: Icon }) => (
+                        <Link key={to} to={to} onClick={() => select(active)}>
+                          <Icon size={17} aria-hidden="true" />
+                          <span>{label}</span>
+                          <ArrowUpRight size={14} className="rtl:-scale-x-100" aria-hidden="true" />
+                        </Link>
+                      ))}
+                    </div>
+                  </details>
                 )}
               </div>
               <button
@@ -849,25 +874,24 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 )}
               </button>
             </aside>
-            <div className="min-w-0 space-y-5">
-              {page !== "directory" && (
-                <header className="rounded-xl border bg-card px-4 py-3 sm:px-5">
+            <div className="work-portal-main min-w-0 space-y-5">
+              {page !== "directory" && page !== "desk" && (
+                <header className="work-portal-page-title">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-xs text-muted-foreground">
-                        {active?.company_name ??
-                          (portal === "platform"
-                            ? ar
-                              ? "إدارة المنصة"
-                              : "Platform administration"
-                            : ar
-                              ? "إدارة الفندق"
-                              : "Hotel management")}{" "}
-                        {active && (
-                          <span>
-                            {" "}
-                            / <bdi>{active.property_name}</bdi>
-                          </span>
+                      <p className="text-sm text-muted-foreground">
+                        {active ? (
+                          <bdi>{active.property_name}</bdi>
+                        ) : portal === "platform" ? (
+                          ar ? (
+                            "إدارة المنصة"
+                          ) : (
+                            "Platform administration"
+                          )
+                        ) : ar ? (
+                          "إدارة الفندق"
+                        ) : (
+                          "Hotel management"
                         )}
                       </p>
                       <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
@@ -875,47 +899,8 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                           (ar ? "مساحة العمل" : "Workspace")}
                       </h2>
                     </div>
-                    {active && (
-                      <span className="rounded-md border bg-muted/40 px-3 py-1.5 text-xs font-semibold">
-                        <bdi>{active.property_code}</bdi>
-                      </span>
-                    )}
                   </div>
                 </header>
-              )}
-              {active && page !== "directory" && (
-                <section
-                  aria-label={ar ? "صفحات الإدارة المتخصصة" : "Specialized management pages"}
-                  className="rounded-xl border border-border/80 bg-card p-2 shadow-sm"
-                >
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-muted-foreground">
-                      {ar ? "مراكز الإدارة" : "Management centers"}
-                    </h3>
-                    <span className="text-[10px] text-muted-foreground">
-                      {ar
-                        ? "صفحات مستقلة للسجلات والتقارير"
-                        : "Dedicated registers and reporting pages"}
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
-                    {directPageLinks.map(({ to, label, icon: Icon }) => (
-                      <Link
-                        key={to}
-                        to={to}
-                        onClick={() => select(active)}
-                        className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border bg-background px-3 text-xs font-semibold transition hover:border-primary/40 hover:bg-muted"
-                      >
-                        <Icon size={16} className="text-primary" />
-                        {label}
-                        <ArrowUpRight
-                          size={13}
-                          className="rtl:-scale-x-100 text-muted-foreground"
-                        />
-                      </Link>
-                    ))}
-                  </div>
-                </section>
               )}
               {page === "home" && (
                 <section className="space-y-4">
@@ -1070,31 +1055,6 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                       }}
                     />
                   )}
-                  {active && (
-                    <details className="rounded-xl bg-card p-3 border">
-                      <summary className="cursor-pointer text-sm font-semibold">
-                        {ar ? "روابط الإدارة والتقارير" : "Management and reporting links"} ·{" "}
-                        {active.property_name}
-                      </summary>{" "}
-                      <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
-                        {directPageLinks.map(({ to, label, icon: Icon }) => (
-                          <Link
-                            key={to}
-                            to={to}
-                            onClick={() => select(active)}
-                            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border bg-background px-3 text-xs font-semibold transition hover:border-primary/40 hover:bg-muted"
-                          >
-                            <Icon size={16} className="text-primary" />
-                            {label}
-                            <ArrowUpRight
-                              size={13}
-                              className="rtl:-scale-x-100 text-muted-foreground"
-                            />
-                          </Link>
-                        ))}
-                      </div>
-                    </details>
-                  )}{" "}
                 </>
               )}
               {active && (

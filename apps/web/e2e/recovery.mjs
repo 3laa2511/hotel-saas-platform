@@ -252,6 +252,13 @@ try {
   await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
   await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
   await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();
+  async function selectManagementSection(portal, id, title) {
+    const menu=portal.locator(".work-portal-menu");
+    await menu.waitFor();
+    const picker=menu.getByRole("combobox",{name:"التنقل بين أقسام الإدارة"});
+    if(await picker.isVisible()) await picker.selectOption(id);
+    else await menu.getByRole("button",{name:title,exact:true}).click();
+  }
   async function selectDeskSection(portal, id, title) {
     const nav=portal.locator(".hotel-desk-nav");
     await nav.waitFor();
@@ -394,6 +401,13 @@ try {
   for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     await page.setViewportSize(viewport);
     const nav = page.locator(".hotel-desk-nav");
+    assert.equal(await page.locator(".work-portal-mobile-nav").isVisible(),viewport.width<1280);
+    assert.equal(await page.locator(".work-portal-main-nav").isVisible(),viewport.width>=1280);
+    assert.equal(await page.locator(".work-portal-page-title").count(),0,"No duplicate page title in room desk");
+    assert.ok(await page.evaluate(async()=>{
+      const [arFonts,enFonts]=await Promise.all([document.fonts.load('400 16px "Noto Sans Arabic"','الفندق'),document.fonts.load('400 16px "Noto Sans"','Hotel')]);
+      return arFonts.length>0&&enFonts.length>0&&arFonts.every(f=>f.status==="loaded")&&enFonts.every(f=>f.status==="loaded");
+    }),"Self-hosted Arabic and English fonts must load");
     const names = ["إعداد الفندق","الغرف والإتاحة","الأسعار","حجز جديد","طلبات الموقع","خدمة النزلاء والعهد","تسجيل التحصيل","الحجوزات","الاستقبال","مركز الإقامات"];
     for (const title of names) {
       const target = nav.getByRole("button",{name:title === "طلبات الموقع" ? /^طلبات الموقع/ : title,exact:title !== "طلبات الموقع"});
@@ -417,11 +431,28 @@ try {
         assert.ok(await page.locator(".room-board-card").count()>=2);
         assert.equal(await page.locator(".room-board-alerts").count(),0);
       }
-      await page.locator(".hotel-desk-page-header").scrollIntoViewIfNeeded();
+      if(title==="الغرف والإتاحة"){
+        await page.locator(".hotel-desk-heading").evaluate((node)=>node.scrollIntoView({block:"start",behavior:"instant"}));
+        await capture(page,"meridian-navigation-"+viewport.width+".png");
+      }
+      await page.locator(".hotel-desk-page-header").evaluate((node)=>node.scrollIntoView({block:"start",behavior:"instant"}));
       await capture(page,"desk-workspace-"+names.indexOf(title)+"-"+viewport.width+".png");
     }
   }
+  // Both text directions must render the operational shell, using the same permissions.
+  await page.getByRole("button",{name:"Switch to English",exact:true}).click();
+  await page.locator('html[dir="ltr"]').waitFor();
+  await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"Choose section"}).selectOption("center");
+  await page.locator(".hotel-desk-page-header").getByRole("heading",{name:"Stay center",exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"English operational workspace overflow");
+  await capture(page,"desk-workspace-en-390.png");
+  await page.getByRole("button",{name:"التبديل إلى العربية",exact:true}).click();
+  await page.locator('html[dir="rtl"]').waitFor();
+  await page.locator(".work-portal-centers summary").click();
+  assert.equal(await page.locator(".work-portal-centers a").count(),4);
+  await page.locator(".work-portal-centers summary").click();
   console.log("PASS ten hotel desk sections, contextual navigation and desktop/mobile overflow checks");
+  console.log("PASS compact management navigation, local fonts, Arabic and English and reporting links");
   console.log(
     "PASS browser platform login, new property, building, room type, two rooms and calendar",
   );
@@ -478,7 +509,7 @@ try {
   await page.setViewportSize({width:390,height:844});
   console.log("PASS isolated property tasks mobile and desktop");
   console.log("PASS mobile existing-hotel role picker with no tenant creation fields");
-  await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
+  await selectManagementSection(page,"desk","الغرف والحجوزات");
   await selectDeskSection(page,"rooms","الغرف والإتاحة");
   console.log("PASS guided setup, progress, reviewer navigation and mobile return");
   await page.getByRole("searchbox").fill("١٠١");
@@ -674,7 +705,8 @@ try {
   await arrivalsToday.click();
   assert.equal(await arrivalsToday.getAttribute("aria-pressed"), "true");
   await button("استقبال النزيل").click();
-  await page.getByText(reservationId, { exact: true }).waitFor();
+  await page.locator(".hotel-desk-focused-booking").waitFor();
+  assert.equal(await page.locator(".hotel-desk-focused-booking").getAttribute("data-reservation-reference"),reservationId);
   await button("تحميل قائمة الاستقبال").click();
   await button("مراجعة تسجيل الوصول").waitFor();
   await button("تحصيل هذا الحجز").click();
@@ -1228,7 +1260,7 @@ try {
   assert.equal(queue[0].id, ticketId);
   assert.ok(queue[0].response);
   assert.equal((await ok(rpc(inbox, m), "manager inbox"))[0].status, "inProgress");
-  await page.getByRole("button", { name: "مركز المتابعة", exact: true }).click();
+  await selectManagementSection(page,"inbox","مركز المتابعة");
   await page.getByRole("button", { name: "مركز متابعة الفنادق" }).click();
   await page.getByText("Isolated service request", { exact: true }).first().waitFor();
   console.log("PASS maintenance dispatch, response clock, manager and mobile operations inbox");
@@ -1558,7 +1590,7 @@ try {
     }),
     "bank close",
   );
-  await page.getByRole("button", { name: "تشغيل الفندق", exact: true }).click();
+  await selectManagementSection(page,"operations","تشغيل الفندق");
   await page.getByRole("button", { name: "الحجوزات الجماعية", exact: true }).click();
   await page.getByRole("button", { name: "تحميل سجل المجموعات" }).click();
   await page.getByText("Isolated group", { exact: true }).first().waitFor();
@@ -1657,7 +1689,7 @@ try {
     }
     if (role === "management") {
       const endmanagement = await benchmark(portal, "management");
-      await portal.getByRole("button", { name: "الغرف والحجوزات", exact: true }).first().click();
+      await selectManagementSection(portal,"desk","الغرف والحجوزات");
       await portal.locator(".hotel-desk-nav-picker option[value=book]").waitFor({state:"attached"});
       await endmanagement();
     }

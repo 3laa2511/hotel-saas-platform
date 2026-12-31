@@ -523,10 +523,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   };
   const Arrow = ar ? ArrowLeft : ArrowRight;
   return (
-    <section
-      className="hotel-desk min-w-0 space-y-4 rounded-2xl border bg-background p-3 sm:p-4 text-sm"
-      dir={ar ? "rtl" : "ltr"}
-    >
+    <section className="hotel-desk min-w-0 space-y-4 text-sm" dir={ar ? "rtl" : "ltr"}>
       <div className="hotel-desk-heading flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg sm:text-xl font-bold">
           {t("الغرف والحجوزات والاستقبال", "Rooms, bookings and reception")}
@@ -588,12 +585,13 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                 <HotelGuide data={data} ar={ar} go={guide} compact={tab !== "setup"} />
               )}
               {focus && (tab === "payments" || tab === "desk") && (
-                <aside className="rounded-xl border bg-muted/40 p-4 space-y-2">
-                  <h3 className="font-semibold">
-                    {focus.guest} · {focus.code}
-                  </h3>
-                  <p dir="ltr" className="text-xs break-all">
-                    {focus.id}
+                <aside
+                  className="hotel-desk-focused-booking rounded-xl border bg-muted/40 p-4 space-y-2"
+                  data-reservation-reference={focus.id}
+                >
+                  <h3 className="font-semibold">{focus.guest}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t("مرجع الحجز", "Booking reference")}: <bdi>{focus.code}</bdi>
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -657,9 +655,17 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                           .join(" · ")}
                       </p>
                       <form className={grid} data-op="building" onSubmit={submit}>
-                        {name}
                         <label>
-                          {t("الأدوار مفصولة بفاصلة", "Floors, comma separated")}
+                          {t("اسم المبنى", "Building name")}
+                          <Input
+                            name="name"
+                            maxLength={100}
+                            required
+                            placeholder={t("المبنى الرئيسي", "Main building")}
+                          />
+                        </label>
+                        <label>
+                          {t("الأدوار (افصل بينها بفاصلة)", "Floors (comma separated)")}
                           <Input name="floors" required placeholder="G, 1, 2" />
                         </label>
                         <Button>{t("إضافة مبنى", "Add building")}</Button>
@@ -988,12 +994,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     <p>
                       {data.directPricing
                         ? t(
-                            "بصفتك مالك المنصة، يمكنك نشر السعر فورًا أو اعتماد سعر معلّق بنفسك.",
-                            "As platform owner, publish immediately or approve a pending rate yourself.",
+                            "يمكنك نشر الأسعار مباشرة أو اعتماد الأسعار المعلّقة.",
+                            "Publish rates directly or approve pending rates.",
                           )
                         : t(
-                            "يقدّم مسؤول السعر، ويعتمده مدير فندق أو مدير إيرادات آخر. بعد الاعتماد اضغط تحديث.",
-                            "A second hotel or revenue manager must approve each rate. Refresh after approval.",
+                            "أرسل السعر للمراجعة؛ يُنشر بعد اعتماد مدير آخر مخوّل.",
+                            "Submit rates for review; another authorized manager must approve them.",
                           )}
                     </p>
                     {data.manage && (
@@ -1011,10 +1017,20 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   <form className={grid} data-op="rate" onSubmit={submit}>
                     <h4 className="hotel-desk-form-title">{t("إضافة سعر جديد", "Add a rate")}</h4>
                     {typeField}
-                    {name}
                     <label>
-                      {t("سعر الليلة النهائي شامل كل شيء", "Final nightly price (all-inclusive)")} (
-                      {data.currency})
+                      {t("اسم السعر", "Rate name")}
+                      <Input
+                        name="name"
+                        maxLength={100}
+                        required
+                        placeholder={t(
+                          "السعر الأساسي، عرض نهاية الأسبوع",
+                          "Standard rate, weekend offer",
+                        )}
+                      />
+                    </label>
+                    <label>
+                      {t("سعر الليلة شامل الضرائب", "Tax-inclusive nightly rate")} ({data.currency})
                       <Input
                         type="number"
                         name="amount"
@@ -1024,18 +1040,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         max={1e9 / 10 ** digits}
                       />
                     </label>
-                    <p className="text-xs text-muted-foreground">
-                      {t(
-                        "لن يضاف مبلغ آخر على السعر الذي تدخله هنا.",
-                        "No extra amount will be added to this price.",
-                      )}
-                    </p>
                     <label>
-                      {t("أول ليلة", "First night")}
+                      {t("أول ليلة يسري عليها السعر", "First valid night")}
                       <Input type="date" name="start" required />
                     </label>
                     <label>
-                      {t("آخر ليلة", "Last night")}
+                      {t("آخر ليلة يسري عليها السعر", "Last valid night")}
                       <Input type="date" name="end" required />
                     </label>
                     <Button>
@@ -1075,7 +1085,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                           </span>
                         ) : (
                           <span className="hotel-desk-status bg-warning-soft text-warning">
-                            {t("بانتظار مسؤول آخر", "Awaiting another reviewer")}
+                            {t("بانتظار الاعتماد", "Pending approval")}
                           </span>
                         )}
                       </article>
@@ -1979,8 +1989,8 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     </p>
                     <label className="grid gap-2">
                       {t(
-                        "بحث بالاسم أو الغرفة أو معرّف الحجز",
-                        "Find by guest, room or reservation ID",
+                        "ابحث باسم النزيل أو مرجع الحجز",
+                        "Search by guest name or booking reference",
                       )}
                       <Input
                         type="search"
@@ -2005,7 +2015,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                             ? t("الكل", "All")
                             : status === "confirmed"
                               ? t("مؤكد", "Confirmed")
-                              : t("مؤقت", "Hold")}{" "}
+                              : t("مؤقت", "On hold")}{" "}
                           ·{" "}
                           {
                             data.reservations.filter((x) => status === "all" || x.status === status)
@@ -2024,7 +2034,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         {t("وصول اليوم", "Arriving today")} · <bdi>{data.today}</bdi>
                       </Button>
                       <span role="status">
-                        {t("نتائج القائمة", "List matches")} · {matches.length}
+                        {t("الحجوزات المطابقة", "Matching bookings")} · {matches.length}
                       </span>
                       {(guestSearch || arrivalsOnly || bookingState !== "all") && (
                         <Button
@@ -2064,7 +2074,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                                 : "bg-warning-soft text-warning")
                             }
                           >
-                            {x.status === "confirmed" ? t("مؤكد", "Confirmed") : t("مؤقت", "Hold")}
+                            {x.status === "confirmed"
+                              ? t("مؤكد", "Confirmed")
+                              : t("مؤقت", "On hold")}
                           </span>
                         </div>
                         <p className="text-sm text-muted-foreground">
@@ -2214,7 +2226,13 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         defaultValue={0}
                       />
                     </label>
-                    <Button>{t("بحث عن غرفة · حتى ١٤ ليلة", "Find room · up to 14 nights")}</Button>
+                    <Button>{t("البحث عن الغرف المتاحة", "Find available rooms")}</Button>
+                    <p className="sm:col-span-full text-sm text-muted-foreground">
+                      {t(
+                        "يمكن البحث عن إقامة تصل إلى 14 ليلة.",
+                        "Search stays of up to 14 nights.",
+                      )}
+                    </p>
                   </form>
                   {search && !search.offers.length && (
                     <p className="hotel-desk-empty">

@@ -40,8 +40,8 @@ const pages: DeskPage[] = [
     icon: BedDouble,
     label: ["الغرف والإتاحة", "Rooms & availability"],
     hint: [
-      "حالة كل غرفة، الجاهزية وتقويم الإشغال.",
-      "Room status, readiness and allocation calendar.",
+      "راجع جاهزية الغرف وحالة إشغالها خلال فترة الإقامة.",
+      "Review room readiness and occupancy for your stay dates.",
     ],
   },
   {
@@ -50,8 +50,8 @@ const pages: DeskPage[] = [
     icon: Tags,
     label: ["الأسعار", "Rates"],
     hint: [
-      "حدد سعر الليلة النهائي لكل نوع وفترة.",
-      "Manage final nightly rates by room type and date.",
+      "أضف أسعار الليلة الشاملة للضرائب، وحدد فترة تطبيقها.",
+      "Manage tax-inclusive nightly rates and validity dates.",
     ],
   },
   {
@@ -120,8 +120,8 @@ const pages: DeskPage[] = [
     icon: Wallet,
     label: ["تسجيل التحصيل", "Record payment"],
     hint: [
-      "تابع الأرصدة وسجل المدفوعات الفعلية.",
-      "Review balances and record completed payments.",
+      "سجّل المدفوعات وراجع الأرصدة المستحقة للحجوزات.",
+      "Record payments and review outstanding booking balances.",
     ],
   },
 ];
@@ -146,8 +146,8 @@ export function HotelDeskNavigation({
     (page) => (page.id !== "setup" || data.manage) && (page.id !== "rates" || data.pricing),
   );
   const groups = [
-    { id: "property", label: ["إدارة الفندق", "Property"] },
-    { id: "booking", label: ["الحجوزات", "Bookings"] },
+    { id: "property", label: ["الإعداد والإتاحة", "Setup & availability"] },
+    { id: "booking", label: ["إدارة الحجوزات", "Reservations"] },
     { id: "stay", label: ["التشغيل اليومي", "Daily operations"] },
   ] as const;
   return (
@@ -179,24 +179,26 @@ export function HotelDeskNavigation({
       {groups.map((group) => (
         <div className="hotel-desk-nav-group" key={group.id}>
           <p className="hotel-desk-nav-label">{t(group.label)}</p>
-          {available
-            .filter((page) => page.group === group.id)
-            .map(({ id, icon: Icon, label }) => (
-              <button
-                key={id}
-                type="button"
-                className="hotel-desk-nav-item"
-                aria-pressed={selected === id}
-                disabled={disabled}
-                onClick={() => onSelect(id)}
-              >
-                <Icon aria-hidden="true" size={18} />
-                <span>
-                  {t(label)}
-                  {id === "online" && " (" + data.requests.length + ")"}
-                </span>
-              </button>
-            ))}
+          <div className="hotel-desk-nav-links">
+            {available
+              .filter((page) => page.group === group.id)
+              .map(({ id, icon: Icon, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="hotel-desk-nav-item"
+                  aria-pressed={selected === id}
+                  disabled={disabled}
+                  onClick={() => onSelect(id)}
+                >
+                  <Icon aria-hidden="true" size={18} />
+                  <span>
+                    {t(label)}
+                    {id === "online" && " (" + data.requests.length + ")"}
+                  </span>
+                </button>
+              ))}
+          </div>
         </div>
       ))}
     </nav>

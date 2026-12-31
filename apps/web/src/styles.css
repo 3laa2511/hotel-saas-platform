@@ -9,6 +9,11 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* Self-hosted OFL Noto: reliable Arabic shaping and Latin text without external calls. */
+@font-face { font-family: "Noto Sans Arabic"; src: url("/fonts/NotoSansArabic-Regular.woff") format("woff"); font-style: normal; font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Noto Sans Arabic"; src: url("/fonts/NotoSansArabic-Bold.woff") format("woff"); font-style: normal; font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url("/fonts/NotoSans-Regular.woff") format("woff"); font-style: normal; font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url("/fonts/NotoSans-Bold.woff") format("woff"); font-style: normal; font-weight: 600 900; font-display: swap; }
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -93,7 +98,7 @@
  */
 :root {
   --radius: 0.75rem;
-  --font-body: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Noto Sans Arabic", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
   --background: oklch(0.965 0.009 257);
   --foreground: oklch(0.23 0.038 260);
   --card: oklch(1 0 0);
@@ -146,7 +151,7 @@
 }
 
 html[lang="en"] {
-  --font-body: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Noto Sans", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
 }
 
 .dark {
@@ -772,4 +777,143 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
   .hotel-desk-guide-compact > div > div { flex: 1 1 8rem; }
   .hotel-desk-guide-compact h3 { font-size: .78rem; }
   .hotel-desk-guide-compact button { max-width: 50%; text-align: center; line-height: 1.4; }
+}
+
+/* Meridian operations — one primary navigation rail, one content workspace. */
+.work-portal-auth { --workspace-panel: var(--card); --workspace-ink: var(--foreground); font-size: .9375rem; line-height: 1.65; }
+.work-portal-auth :is(h1,h2,h3,h4) { letter-spacing: normal; line-height: 1.45; overflow-wrap: anywhere; }
+.work-portal-auth[dir=rtl], [dir=rtl] .work-portal-auth { line-height: 1.75; }
+.work-portal-auth .work-portal-topbar { border-radius: .85rem; box-shadow: none; padding: .7rem 1rem; }
+.work-portal-topbar > div:first-child > div:nth-child(2) > p:first-child { font-size: .94rem; }
+.work-portal-topbar > div:first-child > div:nth-child(2) > p:nth-child(2) { font-size: .77rem; }
+.work-portal-sidebar { min-width: 0; }
+.work-portal-property,.work-portal-menu { border-radius: .9rem; box-shadow: none; }
+.work-portal-property-title { background: var(--card); color: var(--foreground); border-block-end: 1px solid var(--border); padding: .75rem .85rem; }
+.work-portal-property-title span { background: var(--info-soft); color: var(--info); border-color: transparent; width: 2.2rem; height: 2.2rem; }
+.work-portal-property-title h1 { font-size: .92rem; }
+.work-portal-property > div:nth-child(2) { padding: .85rem; }
+.work-portal-property label { font-size: .8rem; }
+.work-portal-property select { font-weight: 500; font-size: .83rem; border-radius: .6rem; }
+.work-portal-property a { font-size: .8rem; border-radius: .6rem; white-space: normal; }
+.work-portal-menu > div:first-of-type { padding: .65rem; }
+.work-portal-menu input { font-size: .86rem; border-radius: .65rem; }
+.work-portal-main-nav { padding: .7rem; }
+.work-portal-main-nav section { margin-block-start: 0; }
+.work-portal-main-nav section + section { margin-block-start: .65rem; }
+.work-portal-main-nav h2 { font-size: .75rem; letter-spacing: 0; text-transform: none; padding-inline: .55rem; margin-block-end: .35rem; color: var(--muted-foreground); }
+.work-portal-main-nav button { min-height: 44px; padding: .55rem .65rem; gap: .55rem; font-size: .86rem; font-weight: 500; line-height: 1.55; border-radius: .55rem; white-space: normal; }
+.work-portal-main-nav button[aria-current=page] { background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 3px 0 0 var(--primary); font-weight: 700; }
+[dir=rtl] .work-portal-main-nav button[aria-current=page] { box-shadow: inset -3px 0 0 var(--primary); }
+.work-portal-main-nav button[aria-current=page] svg { color: var(--primary); }
+.work-portal-main-nav button[aria-current=page] > span:last-child:not(:first-child) { background: transparent; }
+.work-portal-main-nav button[aria-current=page] > span.size-1\.5 { background: var(--primary); }
+.work-portal-main-nav button:not([aria-current=page]) { color: var(--foreground); }
+.work-portal-main-nav button:not([aria-current=page]) svg { color: var(--muted-foreground); }
+.work-portal-centers { border-block-start: 1px solid var(--border); padding: .55rem; }
+.work-portal-centers summary { display: flex; align-items: center; gap: .6rem; padding: .55rem; cursor: pointer; border-radius: .55rem; font-size: .83rem; font-weight: 650; color: var(--foreground); list-style: none; }
+.work-portal-centers summary::-webkit-details-marker { display: none; }
+.work-portal-centers summary::after { content: "＋"; margin-inline-start: auto; color: var(--muted-foreground); }
+.work-portal-centers[open] summary::after { content: "−"; }
+.work-portal-centers summary:hover { background: var(--muted); }
+.work-portal-centers > div { display: grid; gap: .2rem; padding-block-start: .35rem; }
+.work-portal-centers a { display: flex; align-items: center; gap: .45rem; min-height: 42px; padding: .45rem .55rem; border-radius: .45rem; font-size: .82rem; color: var(--foreground); }
+.work-portal-centers a:hover { background: var(--muted); color: var(--primary); }
+.work-portal-centers a span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.work-portal-centers a svg { flex: none; color: var(--muted-foreground); }
+.work-portal-mobile-nav { display: none; }
+.work-portal-page-title { padding: .25rem 0 .85rem; border-block-end: 1px solid var(--border); min-width: 0; }
+.work-portal-page-title h2 { font-size: clamp(1.35rem,2.2vw,1.85rem); line-height: 1.4; font-weight: 700; }
+.work-portal-main { min-width: 0; }
+.work-portal-main :where(input:not([type=checkbox],[type=radio]), select, textarea) { line-height: 1.5; }
+.work-portal-main :where(input:not([type=checkbox],[type=radio]), select) { min-height: 42px; }
+.work-portal-main :where(label) { line-height: 1.55; }
+.work-portal-main :where(table th) { white-space: normal; line-height: 1.45; }
+.work-portal-main :where(table td) { line-height: 1.6; }
+.work-portal-main :where(button, a) { overflow-wrap: anywhere; }
+.work-portal-main :where(button:not([role=tab])) { white-space: normal; }
+.work-portal-main :where(form button, .hotel-desk-record button) { height: auto; min-height: 42px; line-height: 1.45; }
+.work-portal-auth :where(.text-\[10px\],.text-\[11px\]) { font-size: .75rem; }
+.hotel-desk { font-size: .9375rem; }
+.hotel-desk-heading { padding-block: .25rem .5rem; }
+.hotel-desk-heading h2 { font-size: clamp(1.2rem,2.4cqi,1.65rem); line-height: 1.45; font-weight: 700; }
+.hotel-desk-shell { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+.hotel-desk-nav { display: block; border-radius: .9rem; background: var(--card); padding: .8rem; position: static; overflow: visible; }
+.hotel-desk-nav-group { display: none; }
+.hotel-desk-nav-picker { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+.hotel-desk-nav-picker > span { font-size: .81rem; }
+.hotel-desk-nav-picker select { font-size: .94rem; }
+.hotel-desk-nav-links { display: grid; gap: .3rem; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; }
+.hotel-desk-nav-label { color: var(--muted-foreground); font-size: .78rem; font-weight: 600; line-height: 1.4; white-space: normal; padding-inline: .35rem; margin: 0 0 .4rem; }
+.hotel-desk-nav-item { min-height: 44px; padding: .5rem .55rem; line-height: 1.45; font-size: .81rem; gap: .4rem; border-radius: .6rem; border: 1px solid transparent; min-width: 0; white-space: normal; }
+.hotel-desk-nav-item span { overflow-wrap: anywhere; min-width: 0; }
+.hotel-desk-nav-item svg { width: 16px; height: 16px; }
+.hotel-desk-nav-item[aria-pressed=true] { background: var(--brand-soft); color: var(--brand-ink); border-color: color-mix(in srgb,var(--primary) 35%,var(--border)); }
+.hotel-desk-nav-item[aria-pressed=true] svg { color: var(--primary); }
+.hotel-desk-page-header { border: 0; background: transparent; border-radius: 0; padding: .5rem 0 .75rem; border-block-end: 1px solid var(--border); scroll-margin-block-start: 5rem; }
+.hotel-desk-page-heading { gap: .8rem; }
+.hotel-desk-page-heading h3 { font-size: clamp(1.35rem,2.65cqi,1.8rem); line-height: 1.45; }
+.hotel-desk-page-heading p { font-size: .88rem; line-height: 1.7; margin-block-start: .25rem; }
+.hotel-desk-page-icon { border-radius: .75rem; width: 2.9rem; height: 2.9rem; background: var(--brand-soft); color: var(--brand-ink); }
+.hotel-desk-facts > div { gap: .25rem; padding-inline: .8rem; }
+.hotel-desk-facts strong { font-size: 1.5rem; }
+.hotel-desk-facts span { font-size: .8rem; }
+.hotel-desk-guide { border-radius: .75rem; }
+.hotel-desk-guide progress { appearance: none; height: .4rem; border: none; border-radius: 999px; background: var(--muted); overflow: hidden; accent-color: var(--primary); }
+.hotel-desk-guide progress::-webkit-progress-bar { background: var(--muted); }
+.hotel-desk-guide progress::-webkit-progress-value { background: var(--primary); border-radius: 999px; }
+.hotel-desk-guide progress::-moz-progress-bar { background: var(--primary); border-radius: 999px; }
+.hotel-desk-guide-compact h3 { font-size: .82rem; }
+.hotel-desk-guide-compact button { background: var(--brand-soft); color: var(--brand-ink); border: 1px solid var(--border); min-height: 38px; font-size: .8rem; }
+.hotel-desk-guide-compact button:hover { border-color: var(--primary); }
+.hotel-desk-form { border-radius: .85rem; }
+.hotel-desk-form-title { font-size: 1.08rem; padding-block-end: .6rem; }
+.hotel-desk-form > label { font-size: .87rem; font-weight: 600; }
+.hotel-desk-form input,.hotel-desk-form select { font-size: .9rem; }
+.hotel-desk-record-list { gap: .5rem; }
+.hotel-desk-record { border-radius: .8rem; }
+.hotel-desk-record :where(p,span) { line-height: 1.6; }
+.room-board-summary,.room-board-controls { border-radius: .85rem; box-shadow: none; }
+.room-board-summary-head h4 { font-size: 1.07rem; }
+.room-board-summary-head p,.room-board-results,.room-board-filters label > span,.room-board-view-switch button,.room-board-metric-label { font-size: .82rem; }
+.room-board-card-info { gap: .48rem; }
+.room-board-card-type { font-size: .93rem; }
+.room-board-card-meta { font-size: .80rem; }
+.room-board-card-number > span,.room-board-card-action,.room-board-status { font-size: .78rem; }
+.room-board-tiles { grid-template-columns: repeat(auto-fill,minmax(min(100%,13rem),1fr)); }
+.room-board-list { grid-template-columns: minmax(0,1fr); }
+.meridian-workspace .hotel-desk .room-board-card,.meridian-workspace .hotel-desk .room-board-metric { border-inline-start: 1px solid var(--border); box-shadow: none; }
+.meridian-workspace .hotel-desk .room-board-card { border-block-start: 3px solid var(--signal); }
+.meridian-workspace .hotel-desk .room-board-metric { border-block-start: 2px solid var(--signal); }
+.meridian-workspace .hotel-desk .room-board-list .room-board-card { border-block-start: 1px solid var(--border); border-inline-start: 3px solid var(--signal); }
+@container hotel-desk (min-width: 800px) {
+  .hotel-desk-nav { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr); gap: .7rem; }
+  .hotel-desk-nav-picker { display: none; }
+  .hotel-desk-nav-group { display: block; min-width: 0; padding: 0; }
+  .hotel-desk-nav-group + .hotel-desk-nav-group { border-block-start: none; border-inline-start: 1px solid var(--border); padding: 0; padding-inline-start: .7rem; }
+  .hotel-desk-nav-item { width: 100%; }
+}
+@media (max-width: 1279px) {
+  .work-portal-layout { gap: 1rem; }
+  .work-portal-sidebar { display: grid; gap: .75rem; }
+  .work-portal-sidebar > * { margin-block: 0; }
+  .work-portal-property-title { padding: .55rem .75rem; }
+  .work-portal-property > div:nth-child(2) { padding: .7rem; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; align-items: end; }
+  .work-portal-property > div:nth-child(2) > label { grid-column: 1/-1; }
+  .work-portal-property > div:nth-child(2) > div:last-child { padding: 0; border: none; margin: 0; }
+  .work-portal-mobile-nav { display: grid; padding: .75rem .75rem .3rem; min-width: 0; gap: .4rem; }
+  .work-portal-mobile-nav > span { font-size: .8rem; font-weight: 650; color: var(--muted-foreground); }
+  .work-portal-mobile-nav select { background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: .65rem; min-height: 44px; min-width: 0; padding: .5rem .65rem; font-size: .9rem; font-weight: 600; }
+  .work-portal-menu[data-searching=false] .work-portal-main-nav { display: none; }
+  .work-portal-menu > div:first-of-type { border: none; padding: .45rem .75rem .7rem; }
+  .work-portal-menu[data-searching=true] .work-portal-main-nav { max-height: 14rem; border-block-start: 1px solid var(--border); }
+}
+@container hotel-desk (max-width: 465px) {
+  .hotel-desk-page-heading p { font-size: .83rem; }
+  .hotel-desk-heading h2 { font-size: 1.08rem; }
+  .room-board-card-meta { font-size: .74rem; }
+  .room-board-tiles:not(.room-board-list) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .room-board-card-action { font-size: .74rem; }
+}
+@media (min-width: 1280px) {
+  .work-portal-sidebar[data-collapsed=true] .work-portal-centers { display: none; }
 }
