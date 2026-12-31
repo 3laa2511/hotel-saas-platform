@@ -58,11 +58,19 @@ export function HotelGuide({
   ];
   if (compact && next < 0) return null;
   return (
-    <section className="hotel-desk-guide rounded-xl border bg-card">
+    <section
+      className={
+        "hotel-desk-guide rounded-xl border bg-card" + (compact ? " hotel-desk-guide-compact" : "")
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex items-center justify-between gap-2 text-sm">
-            <h3 className="font-semibold">{t("تجهيز أول غرفة", "First room setup")}</h3>
+            <h3 className="font-semibold">
+              {compact
+                ? t("جاهزية إعداد الفندق", "Hotel setup readiness")
+                : t("تجهيز أول غرفة", "First room setup")}
+            </h3>
             <span dir="ltr">{completed} / 5</span>
           </div>
           <progress
@@ -71,7 +79,7 @@ export function HotelGuide({
             value={completed}
             max={5}
           />
-          <p className="text-xs leading-5 text-muted-foreground">
+          <p className="hotel-desk-guide-hint text-xs leading-5 text-muted-foreground">
             {next < 0
               ? t(
                   "ابحث بتواريخ الإقامة للتحقق من السعر والإتاحة الفعلية.",

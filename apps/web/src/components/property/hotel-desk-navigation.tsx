@@ -1,5 +1,7 @@
 import {
   BedDouble,
+  ChevronDown,
+  Menu,
   Building2,
   CalendarDays,
   CalendarPlus,
@@ -150,6 +152,30 @@ export function HotelDeskNavigation({
   ] as const;
   return (
     <nav className="hotel-desk-nav" aria-label={label}>
+      <label className="hotel-desk-nav-picker">
+        <Menu size={19} aria-hidden="true" />
+        <span>{ar ? "انتقل إلى" : "Go to"}</span>
+        <select
+          aria-label={ar ? "اختيار القسم" : "Choose section"}
+          value={selected}
+          disabled={disabled}
+          onChange={(event) => onSelect(event.target.value)}
+        >
+          {groups.map((group) => (
+            <optgroup key={group.id} label={t(group.label)}>
+              {available
+                .filter((page) => page.group === group.id)
+                .map((page) => (
+                  <option key={page.id} value={page.id}>
+                    {t(page.label)}
+                    {page.id === "online" ? " (" + data.requests.length + ")" : ""}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" />
+      </label>
       {groups.map((group) => (
         <div className="hotel-desk-nav-group" key={group.id}>
           <p className="hotel-desk-nav-label">{t(group.label)}</p>

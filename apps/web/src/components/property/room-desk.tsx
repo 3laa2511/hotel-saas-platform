@@ -6,7 +6,23 @@ import { unitPresets } from "@/lib/smart-hotel-builder";
 import { useStayCenter, StayCenter, RoomSignal } from "./stay-center";
 import { searchKey } from "@/lib/daily-work";
 import { MESSAGES } from "@/i18n/config";
-import { BedDouble, Globe2, DoorOpen, Sparkles, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BedDouble,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Globe2,
+  LayoutGrid,
+  List,
+  MapPin,
+  Plus,
+  Search,
+  Sparkles,
+  Users,
+  Wrench,
+} from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { HotelDeskNavigation, HotelDeskPageHeader } from "./hotel-desk-navigation";
 import { ReturningGuest } from "../customer/guest-personal";
@@ -475,7 +491,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   );
   const capacity = (
     <label>
-      {t("السعة", "Capacity")}
+      {t("الحد الأقصى للنزلاء", "Maximum guests")}
       <Input
         name="capacity"
         type="number"
@@ -497,14 +513,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     </label>
   );
   const states: Record<string, string> = {
-    unknown: "بانتظار الفحص",
-    dirty: "تحتاج تنظيف",
-    cleaned: "تم التنظيف",
-    ready: "جاهزة",
-    occupied: "مشغولة",
-    outOfService: "خارج الخدمة",
-    outOfOrder: "معطلة",
+    unknown: t("بانتظار الفحص", "Awaiting inspection"),
+    dirty: t("تحتاج إلى تنظيف", "Needs cleaning"),
+    cleaned: t("تم التنظيف", "Cleaned"),
+    ready: t("جاهزة", "Ready"),
+    occupied: t("مشغولة", "Occupied"),
+    outOfService: t("خارج الخدمة", "Out of service"),
+    outOfOrder: t("معطلة", "Out of order"),
   };
+  const Arrow = ar ? ArrowLeft : ArrowRight;
   return (
     <section
       className="hotel-desk min-w-0 space-y-4 rounded-2xl border bg-background p-3 sm:p-4 text-sm"
@@ -1259,183 +1276,212 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       </Button>
                     </p>
                   )}
-                  {center.pulse && (
-                    <button
-                      type="button"
-                      className="w-full flex flex-wrap justify-between gap-2 rounded-2xl bg-gradient-to-r from-slate-950 to-teal-800 text-white px-4 py-3"
-                      onClick={() => setTab("center")}
-                    >
-                      <span>
-                        {t("متابعة الإقامات", "Stay watch")} · {center.pulse.rooms.length}
-                      </span>
-                      <span>
-                        {t("مغادرة اليوم", "Due today")} ·{" "}
-                        {
-                          center.pulse.rooms.filter((x) => x.departure === center.pulse?.today)
-                            .length
-                        }
-                      </span>
-                      <span>
-                        {t("طلبات مفتوحة", "Open orders")} ·{" "}
-                        {center.pulse.rooms.reduce((n, x) => n + x.open, 0)}
-                      </span>
-                      <strong>{t("عرض التنبيهات", "View alerts")}</strong>
-                    </button>
-                  )}
-                  <div className="hotel-desk-filterbar">
-                    <Input
-                      className="min-w-0 flex-1 basis-52"
-                      type="search"
-                      aria-label={t("بحث الغرف", "Search rooms")}
-                      placeholder={t(
-                        "رقم الغرفة أو النزيل أو النوع أو الدور",
-                        "Room number, guest, type or floor",
-                      )}
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    />
-                    <select
-                      className="rounded-lg border bg-background px-3"
-                      aria-label={t("حالة الغرفة", "Room status")}
-                      value={condition}
-                      onChange={(e) => {
-                        selectGroup("");
-                        setCondition(e.target.value);
-                      }}
-                    >
-                      <option value="">{t("كل الحالات", "All states")}</option>
-                      {[...new Set(data.rooms.map((r) => r.state))].map((k) => (
-                        <option key={k} value={k}>
-                          {ar ? (states[k] ?? k) : k}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={t("المبنى والدور", "Building and floor")}
-                      className="rounded-lg border bg-background px-3"
-                      value={floorFilter}
-                      onChange={(e) => setFloorFilter(e.target.value)}
-                    >
-                      <option value="">{t("كل الأدوار", "All floors")}</option>
-                      {[...new Set(data.rooms.map((r) => r.building + " · " + r.floor))].map(
-                        (f) => (
-                          <option key={f}>{f}</option>
-                        ),
-                      )}
-                    </select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                    {(
-                      [
-                        [
-                          "ready",
-                          t("جاهزة", "Ready"),
-                          "bg-emerald-50 text-emerald-950 border-emerald-200",
-                        ],
-                        [
-                          "occupied",
-                          t("مشغولة / محجوزة", "Occupied / reserved"),
-                          "bg-blue-50 text-blue-950 border-blue-200",
-                        ],
-                        [
-                          "prep",
-                          t("تحتاج تجهيز", "Needs preparation"),
-                          "bg-amber-50 text-amber-950 border-amber-200",
-                        ],
-                        [
-                          "off",
-                          t("خارج الخدمة", "Out of service"),
-                          "bg-rose-50 text-rose-950 border-rose-200",
-                        ],
-                      ] as const
-                    ).map(([id, label, tone]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        data-condition={id}
-                        aria-pressed={group === id}
-                        onClick={() => {
-                          setCondition("");
-                          selectGroup(group === id ? "" : id);
-                        }}
-                        className={
-                          "grid min-w-0 gap-1 rounded-2xl border p-3 text-start text-sm font-semibold transition-shadow hover:shadow-md aria-pressed:ring-2 aria-pressed:ring-current " +
-                          tone
-                        }
-                      >
-                        <span className="flex items-center gap-2">
-                          {id === "ready" ? (
-                            <DoorOpen size={18} />
-                          ) : id === "occupied" ? (
-                            <BedDouble size={18} />
-                          ) : id === "prep" ? (
-                            <Sparkles size={18} />
-                          ) : (
-                            <Wrench size={18} />
-                          )}
-                          {label}
-                        </span>
-                        <strong className="text-2xl tabular-nums">
-                          {matching.filter((x) => classify(x) === id).length}
-                        </strong>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span role="status" className="text-sm font-semibold">
-                      {t("الغرف المعروضة", "Rooms shown")} · {visible.length} / {data.rooms.length}
-                    </span>
-                    {(condition || group || filter || floorFilter) && (
-                      <Button
-                        variant="outline"
-                        type="button"
-                        onClick={() => {
-                          setCondition("");
-                          selectGroup("");
-                          setFilter("");
-                          setFloorFilter("");
-                        }}
-                      >
-                        {t("مسح عوامل التصفية", "Clear filters")}
-                      </Button>
-                    )}
-                  </div>
-                  <div
-                    role="group"
-                    aria-label={messages.roomBoardView}
-                    className="flex flex-wrap gap-2 rounded-xl border bg-card p-2"
+                  <section
+                    className="room-board-summary"
+                    aria-label={t("ملخص حالة الغرف", "Room status summary")}
                   >
-                    {(["grid", "list", "calendar"] as const).map((mode) => (
-                      <Button
-                        key={mode}
-                        type="button"
-                        variant={roomView === mode ? "default" : "outline"}
-                        aria-pressed={roomView === mode}
-                        onClick={() => setRoomView(mode)}
+                    <div className="room-board-summary-head">
+                      <div>
+                        <h4>{t("حالة غرف الفندق", "Room overview")}</h4>
+                        <p>
+                          {t("إجمالي الغرف المسجلة", "Total registered rooms")}{" "}
+                          <bdi>{data.rooms.length}</bdi>
+                        </p>
+                      </div>
+                      {data.manage && (
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setStage(2);
+                            setTab("setup");
+                          }}
+                        >
+                          <Plus size={17} aria-hidden="true" />
+                          {t("إضافة غرف", "Add rooms")}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="room-board-metrics">
+                      {(
+                        [
+                          ["ready", t("جاهزة", "Ready"), CheckCircle2],
+                          ["occupied", t("مشغولة أو محجوزة", "Occupied or reserved"), BedDouble],
+                          ["prep", t("تحتاج إلى تجهيز", "Needs preparation"), Sparkles],
+                          ["off", t("خارج الخدمة", "Out of service"), Wrench],
+                        ] as const
+                      ).map(([id, label, Icon]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          data-condition={id}
+                          aria-pressed={group === id}
+                          onClick={() => {
+                            setCondition("");
+                            selectGroup(group === id ? "" : id);
+                          }}
+                          className="room-board-metric"
+                        >
+                          <span className="room-board-metric-icon">
+                            <Icon size={18} aria-hidden="true" />
+                          </span>
+                          <strong>{matching.filter((x) => classify(x) === id).length}</strong>
+                          <span className="room-board-metric-label">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {center.pulse &&
+                      (center.pulse.rooms.length > 0 ||
+                        center.pulse.rooms.some((x) => x.open > 0)) && (
+                        <button
+                          type="button"
+                          className="room-board-alerts"
+                          onClick={() => setTab("center")}
+                        >
+                          <CalendarDays size={18} aria-hidden="true" />
+                          <span>
+                            {t("الإقامات", "Stays")}: <bdi>{center.pulse.rooms.length}</bdi>
+                          </span>
+                          <span>
+                            {t("مغادرة اليوم", "Due today")}:{" "}
+                            <bdi>
+                              {
+                                center.pulse.rooms.filter(
+                                  (x) => x.departure === center.pulse?.today,
+                                ).length
+                              }
+                            </bdi>
+                          </span>
+                          <span>
+                            {t("طلبات مفتوحة", "Open orders")}:{" "}
+                            <bdi>{center.pulse.rooms.reduce((n, x) => n + x.open, 0)}</bdi>
+                          </span>
+                          <strong>{t("عرض التنبيهات", "View alerts")}</strong>
+                          <Arrow size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                  </section>
+                  <section
+                    className="room-board-controls"
+                    aria-label={t("البحث وعرض الغرف", "Search and room display")}
+                  >
+                    <div className="room-board-filters">
+                      <label className="room-board-search">
+                        <span>{t("البحث عن غرفة", "Find a room")}</span>
+                        <div className="room-board-search-input">
+                          <Search size={18} aria-hidden="true" />
+                          <Input
+                            type="search"
+                            aria-label={t("بحث الغرف", "Search rooms")}
+                            placeholder={t(
+                              "رقم الغرفة، النوع، النزيل…",
+                              "Room number, type, guest…",
+                            )}
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                          />
+                        </div>
+                      </label>
+                      <label>
+                        <span>{t("الحالة", "Status")}</span>
+                        <select
+                          aria-label={t("حالة الغرفة", "Room status")}
+                          value={condition}
+                          onChange={(e) => {
+                            selectGroup("");
+                            setCondition(e.target.value);
+                          }}
+                        >
+                          <option value="">{t("كل الحالات", "All states")}</option>
+                          {[...new Set(data.rooms.map((r) => r.state))].map((k) => (
+                            <option key={k} value={k}>
+                              {states[k] ?? k}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>{t("المبنى والدور", "Building & floor")}</span>
+                        <select
+                          aria-label={t("المبنى والدور", "Building and floor")}
+                          value={floorFilter}
+                          onChange={(e) => setFloorFilter(e.target.value)}
+                        >
+                          <option value="">{t("كل الأدوار", "All floors")}</option>
+                          {[...new Set(data.rooms.map((r) => r.building + " · " + r.floor))].map(
+                            (f) => (
+                              <option key={f}>{f}</option>
+                            ),
+                          )}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="room-board-toolbar">
+                      <div className="room-board-results">
+                        <span role="status">
+                          {t("الغرف المعروضة", "Rooms shown")}{" "}
+                          <strong>
+                            <bdi>
+                              {visible.length} / {data.rooms.length}
+                            </bdi>
+                          </strong>
+                        </span>
+                        {(condition || group || filter || floorFilter) && (
+                          <button
+                            className="room-board-reset"
+                            type="button"
+                            onClick={() => {
+                              setCondition("");
+                              selectGroup("");
+                              setFilter("");
+                              setFloorFilter("");
+                            }}
+                          >
+                            {t("مسح عوامل التصفية", "Clear filters")}
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        role="group"
+                        aria-label={messages.roomBoardView}
+                        className="room-board-view-switch"
                       >
-                        {mode === "grid"
-                          ? messages.gridView
-                          : mode === "list"
-                            ? messages.listView
-                            : t("تقويم إشغال الغرف", "Room allocation calendar")}
-                      </Button>
-                    ))}
-                  </div>
+                        {(
+                          [
+                            ["grid", LayoutGrid, messages.gridView],
+                            ["list", List, messages.listView],
+                            [
+                              "calendar",
+                              CalendarDays,
+                              t("تقويم إشغال الغرف", "Room allocation calendar"),
+                            ],
+                          ] as const
+                        ).map(([mode, Icon, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            aria-pressed={roomView === mode}
+                            aria-label={label}
+                            onClick={() => setRoomView(mode)}
+                          >
+                            <Icon size={16} aria-hidden="true" />
+                            <span>{mode === "calendar" ? t("التقويم", "Calendar") : label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
                   {!visible.length && (
-                    <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">
-                      {messages.noMatchingRooms}
-                    </p>
-                  )}
-                  {!data.rooms.length && data.manage && (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        setStage(2);
-                        setTab("setup");
-                      }}
-                    >
-                      {t("إضافة غرف", "Add rooms")}
-                    </Button>
+                    <div className="hotel-desk-empty">
+                      <BedDouble className="mx-auto mb-2" size={24} aria-hidden="true" />
+                      <p>
+                        {data.rooms.length
+                          ? messages.noMatchingRooms
+                          : t(
+                              "لم تُضف أي غرف بعد. ابدأ بإضافة غرف الفندق.",
+                              "No rooms have been added yet. Add hotel rooms to get started.",
+                            )}
+                      </p>
+                    </div>
                   )}
                   {roomView === "calendar" && (
                     <section className="rounded-xl border bg-card p-3">
@@ -1561,73 +1607,88 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                   {roomView !== "calendar" && (
                     <div
                       className={
-                        roomView === "grid"
-                          ? "grid grid-cols-2 gap-2 xl:grid-cols-3 2xl:grid-cols-4"
-                          : "grid gap-2"
+                        "room-board-tiles " + (roomView === "list" ? "room-board-list" : "")
                       }
                     >
-                      {visible.map((x) => (
-                        <button
-                          key={x.id ?? x.code}
-                          data-condition={classify(x)}
-                          type="button"
-                          onClick={() => {
-                            setMessage("");
-                            setSelectedRoom(x.id ?? x.code);
-                          }}
-                          className={
-                            "room-tile min-w-0 rounded-xl border border-s-4 bg-card p-4 text-start hover:bg-muted/40 " +
-                            (x.paused || ["outOfService", "outOfOrder"].includes(x.state)
-                              ? "border-s-danger"
-                              : x.state === "occupied" || x.nights.includes(data.today)
-                                ? "border-s-brand"
-                                : x.state === "ready"
-                                  ? "border-s-success"
-                                  : ["dirty", "cleaned", "unknown"].includes(x.state)
-                                    ? "border-s-warning"
-                                    : "border-s-neutral-status")
-                          }
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <strong className="min-w-0 break-words text-base font-bold tabular-nums">
-                              {x.code} · {x.type}
-                            </strong>
-                            <BedDouble
-                              className="size-5 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {x.building} · {x.floor} · {t("السعة", "Capacity")} {x.capacity}
-                          </p>
-                          <span
-                            className={
-                              "mt-3 inline-block rounded-md px-2 py-1 text-xs font-medium " +
-                              (x.paused || ["outOfService", "outOfOrder"].includes(x.state)
-                                ? "bg-red-100 text-red-900"
-                                : x.state === "occupied" || x.nights.includes(data.today)
-                                  ? "bg-blue-100 text-blue-900"
-                                  : x.state === "ready"
-                                    ? "bg-emerald-100 text-emerald-900"
-                                    : "bg-amber-100 text-amber-900")
+                      {visible.map((x) => {
+                        const status = x.paused
+                          ? t("متوقفة", "Paused")
+                          : classify(x) === "occupied" && x.state !== "occupied"
+                            ? t("محجوزة", "Reserved")
+                            : (states[x.state] ?? x.state);
+                        return (
+                          <button
+                            key={x.id ?? x.code}
+                            type="button"
+                            data-condition={classify(x)}
+                            className="room-board-card"
+                            aria-label={
+                              x.code +
+                              " · " +
+                              x.type +
+                              " · " +
+                              status +
+                              " · " +
+                              messages.roomDetails
                             }
+                            onClick={() => {
+                              setMessage("");
+                              setSelectedRoom(x.id ?? x.code);
+                            }}
                           >
-                            {x.paused
-                              ? t("متوقفة", "Paused")
-                              : classify(x) === "occupied" && x.state !== "occupied"
-                                ? t("محجوزة", "Reserved")
-                                : ar
-                                  ? (states[x.state] ?? x.state)
-                                  : x.state}
-                          </span>
-                          {center.pulse && x.id && liveRooms.has(x.id) && (
-                            <RoomSignal ar={ar} pulse={center.pulse} room={liveRooms.get(x.id)!} />
-                          )}
-                          <p className="mt-3 border-t pt-2 text-xs font-medium text-primary">
-                            {messages.roomDetails}
-                          </p>
-                        </button>
-                      ))}
+                            <div className="room-board-card-heading">
+                              <span className="room-board-card-number">
+                                <span>{t("غرفة", "Room")}</span>
+                                <strong>
+                                  <bdi>{x.code}</bdi>
+                                </strong>
+                              </span>
+                              <span className="room-board-card-icon">
+                                <BedDouble size={22} aria-hidden="true" />
+                              </span>
+                            </div>
+                            <div className="room-board-card-info">
+                              <span className="room-board-card-type">{x.type}</span>
+                              <span className="room-board-card-meta">
+                                <Building2 size={14} aria-hidden="true" />
+                                <span>{x.building}</span>
+                              </span>
+                              <span className="room-board-card-meta">
+                                <MapPin size={14} aria-hidden="true" />
+                                <span>
+                                  {t("الدور", "Floor")} <bdi>{x.floor}</bdi>
+                                </span>
+                              </span>
+                              <span className="room-board-card-meta">
+                                <Users size={14} aria-hidden="true" />
+                                <span>
+                                  {t("الحد الأقصى للنزلاء:", "Maximum guests:")}{" "}
+                                  <bdi>{x.capacity}</bdi>
+                                </span>
+                              </span>
+                            </div>
+                            <div className="room-board-card-status">
+                              <span className="room-board-status">
+                                <i aria-hidden="true" />
+                                {status}
+                              </span>
+                            </div>
+                            {center.pulse && x.id && liveRooms.has(x.id) && (
+                              <div className="room-board-card-signal">
+                                <RoomSignal
+                                  ar={ar}
+                                  pulse={center.pulse}
+                                  room={liveRooms.get(x.id)!}
+                                />
+                              </div>
+                            )}
+                            <span className="room-board-card-action">
+                              {messages.roomDetails}
+                              <Arrow size={16} aria-hidden="true" />
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                   {data.rooms
@@ -1685,14 +1746,14 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                               {x.building} {x.floor}
                             </span>
                             <span>
-                              {t("السعة", "Capacity")} {x.capacity}
+                              {t("الحد الأقصى للنزلاء", "Maximum guests")} {x.capacity}
                             </span>
                             {x.beds && (
                               <span>
                                 {t("الأسرّة", "Beds")} {x.beds} · {x.wing} {x.amenities}
                               </span>
                             )}
-                            <span>{ar ? (states[x.state] ?? x.state) : x.state}</span>
+                            <span>{states[x.state] ?? x.state}</span>
                             {data.manage && x.id && (
                               <>
                                 {!x.paused && (
@@ -1724,7 +1785,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                                         />
                                       </label>
                                       <label>
-                                        {t("السعة", "Capacity")}
+                                        {t("الحد الأقصى للنزلاء", "Maximum guests")}
                                         <Input
                                           required
                                           name="capacity"

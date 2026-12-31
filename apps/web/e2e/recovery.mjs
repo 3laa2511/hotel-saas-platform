@@ -252,7 +252,14 @@ try {
   await page.getByLabel("اسم الفندق", { exact: true }).fill("فندق معزول");
   await page.getByLabel("الكود بالإنجليزية", { exact: true }).fill("isolated-01");
   await page.getByRole("button", { name: "إنشاء الفندق وفتح مساحة العمل" }).click();
-  await page.getByRole("button", { name: "إعداد الفندق", exact: true }).click();
+  async function selectDeskSection(portal, id, title) {
+    const nav=portal.locator(".hotel-desk-nav");
+    await nav.waitFor();
+    const picker=nav.getByRole("combobox",{name:"اختيار القسم"});
+    if(await picker.isVisible()) await picker.selectOption(id);
+    else await nav.getByRole("button",{name:title,exact:true}).click();
+  }
+  await selectDeskSection(page,"setup","إعداد الفندق");
   const form = (op) => page.locator('form[data-op="' + op + '"]');
   const fill = async (op, values) => {
     for (const [key, value] of Object.entries(values))
@@ -390,10 +397,26 @@ try {
     const names = ["إعداد الفندق","الغرف والإتاحة","الأسعار","حجز جديد","طلبات الموقع","خدمة النزلاء والعهد","تسجيل التحصيل","الحجوزات","الاستقبال","مركز الإقامات"];
     for (const title of names) {
       const target = nav.getByRole("button",{name:title === "طلبات الموقع" ? /^طلبات الموقع/ : title,exact:title !== "طلبات الموقع"});
-      await target.click();
-      assert.equal(await target.getAttribute("aria-pressed"),"true");
+      const picker=nav.getByRole("combobox",{name:"اختيار القسم"});
+      if(await picker.isVisible()){
+        const ids=["setup","rooms","rates","book","online","service","payments","list","desk","center"];
+        await picker.selectOption(ids[names.indexOf(title)]);
+        assert.equal(await picker.inputValue(),ids[names.indexOf(title)]);
+      }else{
+        await target.click();
+        assert.equal(await target.getAttribute("aria-pressed"),"true");
+      }
       await page.locator(".hotel-desk-page-header").getByRole("heading",{name:title,exact:true}).waitFor();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Hotel workspace overflow: "+title+" / "+viewport.width);
+      if(title==="الغرف والإتاحة"){
+        await page.locator(".room-board-view-switch button").first().click();
+        const card=page.locator(".room-board-card").first();
+        await card.waitFor();
+        assert.ok((await card.locator(".room-board-card-number strong").innerText()).length>0);
+        assert.ok((await card.locator(".room-board-card-meta").allTextContents()).some(t=>t.includes("الدور")));
+        assert.ok(await page.locator(".room-board-card").count()>=2);
+        assert.equal(await page.locator(".room-board-alerts").count(),0);
+      }
       await page.locator(".hotel-desk-page-header").scrollIntoViewIfNeeded();
       await capture(page,"desk-workspace-"+names.indexOf(title)+"-"+viewport.width+".png");
     }
@@ -456,23 +479,21 @@ try {
   console.log("PASS isolated property tasks mobile and desktop");
   console.log("PASS mobile existing-hotel role picker with no tenant creation fields");
   await page.getByRole("button", { name: "الغرف والحجوزات", exact: true }).click();
-  await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
+  await selectDeskSection(page,"rooms","الغرف والإتاحة");
   console.log("PASS guided setup, progress, reviewer navigation and mobile return");
   await page.getByRole("searchbox").fill("١٠١");
-  await page.getByText("101 · Suite", { exact: true }).waitFor();
-  assert.equal(await page.getByText("102 · Suite", { exact: true }).count(), 0);
+  await page.getByRole("button",{name:/101 · Suite.*تفاصيل الغرفة/}).waitFor();
+  assert.equal(await page.getByRole("button",{name:/102 · Suite.*تفاصيل الغرفة/}).count(), 0);
   assert.equal(
-    await page
-      .getByRole("button", { name: "الغرف والإتاحة", exact: true })
-      .getAttribute("aria-pressed"),
-    "true",
+    await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"اختيار القسم"}).inputValue(),
+    "rooms",
   );
-  const offFilter = page.getByRole("button", { name: /خارج الخدمة\s*0/ }).first();
+  const offFilter = page.locator(".room-board-metric[data-condition=off]");
   await offFilter.click();
   assert.equal(await offFilter.getAttribute("aria-pressed"), "true");
-  assert.equal(await page.getByText("101 · Suite", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button",{name:/101 · Suite.*تفاصيل الغرفة/}).count(), 0);
   await offFilter.click();
-  await page.getByText("101 · Suite", { exact: true }).waitFor();
+  await page.getByRole("button",{name:/101 · Suite.*تفاصيل الغرفة/}).waitFor();
   console.log("PASS room counts, status filter and restoration of room search");
   await capture(page, "owner-mobile.png");
   console.log("PASS mobile session restoration, hotel reopen and room search");
@@ -601,7 +622,7 @@ try {
   );
   const approvals = await Promise.all([1, 2].map(() => desk({ op: "approve", id: old.id })));
   assert.deepEqual(approvals.map((r) => r.status).sort(), [200, 409]);
-  await page.getByRole("button", { name: "الأسعار", exact: true }).click();
+  await selectDeskSection(page,"rates","الأسعار");
   await form("rate").locator("select").selectOption({ value: typeId });
   await fill("rate", {
     name: terms.name,
@@ -611,7 +632,7 @@ try {
   });
   await form("rate").getByRole("button", { name: "حفظ ونشر السعر" }).click();
   await page.getByText(/تم نشر السعر واعتماده/).waitFor();
-  await page.getByRole("button", { name: "الغرف والإتاحة", exact: true }).click();
+  await selectDeskSection(page,"rooms","الغرف والإتاحة");
   console.log(
     "PASS platform owner publishes on mobile, concurrent prior approval and manager separation",
   );
@@ -1615,10 +1636,11 @@ try {
     if (role === "staff")
       await portal.getByRole("button", { name: "تغيير الفندق أو وضع العمل" }).waitFor();
     if (role === "staff") {
-      await portal.getByRole("button", { name: "الحجوزات", exact: true }).waitFor();
-      assert.equal(await portal.getByRole("button", { name: "الأسعار", exact: true }).count(), 0);
+      await portal.locator(".hotel-desk-nav").waitFor();
+      assert.equal(await portal.locator(".hotel-desk-nav-picker option[value=rates]").count(), 0);
+      assert.equal(await portal.locator(".hotel-desk-nav-picker option[value=list]").count(), 1);
       const endreception = await benchmark(portal, "reception");
-      await portal.getByRole("button", { name: "حجز جديد", exact: true }).click();
+      await selectDeskSection(portal,"book","حجز جديد");
       const searchForm = portal.locator('form[data-op="search"]');
       await searchForm.locator("[name=typeId]").selectOption(typeId);
       await searchForm.locator("[name=arrival]").fill(day(8));
@@ -1636,7 +1658,7 @@ try {
     if (role === "management") {
       const endmanagement = await benchmark(portal, "management");
       await portal.getByRole("button", { name: "الغرف والحجوزات", exact: true }).first().click();
-      await portal.getByRole("button", { name: "حجز جديد", exact: true }).first().waitFor();
+      await portal.locator(".hotel-desk-nav-picker option[value=book]").waitFor({state:"attached"});
       await endmanagement();
     }
     await portal.waitForLoadState("networkidle");

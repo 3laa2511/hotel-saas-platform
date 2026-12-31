@@ -83,3 +83,23 @@ it("describes each active section and reports only actual catalog counts", () =>
   expect(screen.getByRole("heading", { name: "Record payment" })).toBeVisible();
   expect(screen.queryByText("0", { exact: true })).not.toBeInTheDocument();
 });
+
+it("offers a grouped compact section picker with the same navigation and permission rules", () => {
+  const onSelect = vi.fn();
+  render(
+    <HotelDeskNavigation
+      data={{ ...data, manage: false, pricing: false }}
+      ar
+      selected="rooms"
+      label="التنقل"
+      disabled={false}
+      onSelect={onSelect}
+    />,
+  );
+  const picker = screen.getByRole("combobox", { name: "اختيار القسم" });
+  expect(picker).toHaveValue("rooms");
+  expect(within(picker).queryByRole("option", { name: "الأسعار" })).not.toBeInTheDocument();
+  expect(within(picker).queryByRole("option", { name: "إعداد الفندق" })).not.toBeInTheDocument();
+  fireEvent.change(picker, { target: { value: "center" } });
+  expect(onSelect).toHaveBeenCalledWith("center");
+});
