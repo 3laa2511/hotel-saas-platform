@@ -107,7 +107,7 @@ try {
     await contrast(entryPage, path + "-" + entryPage.viewportSize().width);
     assert.equal(await entryPage.getByRole("button", { name: /Role preview/i }).count(), 0);
     assert.equal(await entryPage.locator('[data-testid="accounts-receivable"]').count(), 0);
-    const expected = path.startsWith("/people-access")
+    const expected = path === "/" ? "/" : path.startsWith("/people-access")
       ? "/people-access"
       : path.startsWith("/book")
         ? "/book"
@@ -138,6 +138,7 @@ try {
   ]) {
     await entryPage.setViewportSize(viewport);
     for (const path of [
+      "/",
       "/access",
       "/about",
       "/platform/login",
@@ -167,6 +168,7 @@ try {
       assert.equal(await entryPage.getByText("This page didn't load", { exact: true }).count(), 0);
       if (
         [
+          "/",
           "/access",
           "/about",
           "/platform/login",
@@ -177,10 +179,45 @@ try {
       )
         await capture(
           entryPage,
-          path.slice(1).replaceAll("/", "-") + "-" + viewport.width + ".png",
+          (path === "/" ? "marketing-home" : path.slice(1).replaceAll("/", "-")) + "-" + viewport.width + ".png",
         );
     }
   }
+  // Product home is public, bilingual, and independent of the guest and workforce portals.
+  for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+    await entryPage.setViewportSize(viewport);
+    await entryPage.goto(origin+"/",{waitUntil:"networkidle"});
+    assert.equal(new URL(entryPage.url()).pathname,"/");
+    await entryPage.locator(".marketing-home h1").waitFor();
+    if(await entryPage.locator("html").getAttribute("lang")==="en") await entryPage.getByRole("button",{name:"Switch language to Arabic"}).click();
+    await entryPage.locator('html[dir="rtl"]').waitFor();
+    assert.equal(await entryPage.locator(".mh-feature-card").count(),14);
+    await entryPage.getByRole("button",{name:"تشغيل الفندق",exact:true}).click();
+    assert.equal(await entryPage.locator(".mh-feature-card").count(),5);
+    await entryPage.getByRole("button",{name:"جميع المزايا",exact:true}).click();
+    assert.equal(await entryPage.locator(".mh-portal-card").count(),4);
+    await entryPage.getByRole("button",{name:"تغيير اللغة إلى الإنجليزية"}).click();
+    await entryPage.locator('html[dir="ltr"]').waitFor();
+    assert.equal(await entryPage.locator(".mh-feature-card").count(),14);
+    assert.ok(await entryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Marketing home overflow");
+    await entryPage.evaluate(()=>window.scrollTo(0,0));
+    await capture(entryPage,"marketing-home-en-"+viewport.width+".png");
+    await entryPage.getByRole("button",{name:"Switch language to Arabic"}).click();
+    await entryPage.locator('html[dir="rtl"]').waitFor();
+    await entryPage.evaluate(()=>window.scrollTo(0,0));
+    await capture(entryPage,"marketing-home-ar-"+viewport.width+".png");
+    await entryPage.getByRole("button",{name:"تغيير المظهر"}).click();
+    await entryPage.locator("html.dark").waitFor();
+    await capture(entryPage,"marketing-home-dark-"+viewport.width+".png");
+    await entryPage.getByRole("button",{name:"تغيير المظهر"}).click();
+    await entryPage.locator("html:not(.dark)").waitFor();
+    if(viewport.width===390){
+      await entryPage.getByRole("button",{name:"قائمة التنقل"}).click();
+      await entryPage.locator("#mh-mobile-nav").getByRole("link",{name:"البوابات"}).click();
+      assert.equal(await entryPage.locator("#mh-mobile-nav").count(),0);
+    }
+  }
+  console.log("PASS public product home features, portal links, responsive navigation, bilingual and dark theme");
   console.log("PASS redesigned public entrances and finance guards at desktop and mobile widths");
   await entryPage.close();
   console.log(

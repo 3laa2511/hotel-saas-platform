@@ -30,6 +30,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const query = new URLSearchParams(searchStr);
   const search = { companyId: query.get("companyId"), propertyId: query.get("propertyId") };
   const ar = locale === "ar";
+  // The public product site has its own navigation, separate from operational and guest portals.
+  if (pathname === "/") return <>{children}</>;
   const hotel = choices?.items.find((x) => x.property_id === selected);
   const guest =
     pathname === "/about" ||
