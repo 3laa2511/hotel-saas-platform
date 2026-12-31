@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { ExecutiveOverview } from "./executive-overview";
 import { workspaceMatches } from "@/lib/daily-work";
+import type { DeskDestination } from "@/lib/smart-desk";
 import { OverviewSnapshot } from "./overview-snapshot";
 import { WorkspaceTabs } from "@/components/common/workspace-tabs";
 import { MESSAGES } from "@/i18n/config";
@@ -22,7 +23,7 @@ import { SourcingInbox } from "./sourcing-inbox";
 import { FundingLink } from "./funding-page";
 import { GuestCrmWorkspace } from "./guest-crm-workspace";
 import { useState, useEffect, useRef, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BarChart3,
@@ -86,6 +87,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
   const [accounts, showAccounts] = useState(false);
   const [section, setSection] = useState(portal === "platform" ? "desk" : "home");
   const [navQuery, setNavQuery] = useState("");
+  const openRoute = useNavigate();
+  const [deskIntent, setDeskIntent] = useState<{
+    property: string;
+    destination: DeskDestination;
+  }>();
   const [navCollapsed, setNavCollapsed] = useState(false);
   const ar = locale === "ar";
   const messages = MESSAGES[ar ? "ar" : "en"].meridian;
@@ -247,6 +253,7 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     }
   }
   function select(h: Hotel) {
+    setDeskIntent(undefined);
     switchView("overview");
     delegate(undefined);
     setSection("home");
@@ -393,6 +400,12 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     { to: "/cashier-shift", label: ar ? "الورديات والتحصيل" : "Cashier shifts", icon: Clock3 },
     { to: "/folios", label: ar ? "كشف حساب النزيل" : "Guest account statements", icon: Receipt },
   ] as const;
+  const directMatches =
+    active && navQuery.trim()
+      ? directPageLinks.filter((item) => workspaceMatches(item.to, item.label, navQuery))
+      : [];
+  const navigationCount =
+    visibleMenuGroups.reduce((sum, group) => sum + group.items.length, 0) + directMatches.length;
   return (
     <section
       data-testid="work-portal"
@@ -760,9 +773,13 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                           )
                             return;
                           const options = visibleMenuGroups.flatMap((g) => g.items);
-                          if (options.length === 1 && options[0]) {
+                          if (navigationCount === 1) {
                             event.preventDefault();
-                            navigate(options[0].id);
+                            if (options[0]) navigate(options[0].id);
+                            else if (directMatches[0] && active) {
+                              select(active);
+                              void openRoute({ to: directMatches[0].to });
+                            }
                             setNavQuery("");
                           }
                         }}
@@ -775,13 +792,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     {navQuery.trim() && (
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span role="status">
-                          {visibleMenuGroups.flatMap((g) => g.items).length === 1
+                          {navigationCount === 1
                             ? ar
                               ? "اضغط Enter للفتح"
                               : "Enter to open"
-                            : (ar ? "نتائج البحث" : "Results") +
-                              " · " +
-                              visibleMenuGroups.flatMap((g) => g.items).length}
+                            : (ar ? "نتائج البحث" : "Results") + " · " + navigationCount}
                         </span>
                         <button
                           type="button"
@@ -839,13 +854,32 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                         </div>
                       </section>
                     ))
-                  ) : (
+                  ) : navigationCount === 0 ? (
                     <p className="px-2 py-5 text-center text-xs text-muted-foreground">
                       {ar ? "لا توجد أقسام مطابقة." : "No matching sections."}
                     </p>
+                  ) : null}
+                  {active && directMatches.length > 0 && (
+                    <div className="space-y-1">
+                      {directMatches.map(({ to, label, icon: Icon }) => (
+                        <Link
+                          key={to}
+                          to={to}
+                          onClick={() => {
+                            select(active);
+                            setNavQuery("");
+                          }}
+                          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm hover:bg-muted"
+                        >
+                          <Icon size={18} aria-hidden="true" />
+                          <span className="flex-1">{label}</span>
+                          <ArrowUpRight size={14} aria-hidden="true" className="rtl:-scale-x-100" />
+                        </Link>
+                      ))}
+                    </div>
                   )}
                 </nav>
-                {active && (
+                {active && !navQuery.trim() && (
                   <details className="work-portal-centers">
                     <summary>
                       <BarChart3 size={17} aria-hidden="true" />
@@ -927,6 +961,10 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                           companyId={active.company_id}
                           propertyId={active.property_id}
                           ar={ar}
+                          onOpen={(destination) => {
+                            setDeskIntent({ property: active.property_id, destination });
+                            navigate("desk");
+                          }}
                         />
                       )}
                       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1077,6 +1115,11 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                     {(active.can_manage || active.can_self) && (
                       <RoomDesk
                         navigate={navigate}
+                        intent={
+                          deskIntent?.property === active.property_id
+                            ? deskIntent.destination
+                            : undefined
+                        }
                         owner={portal === "platform"}
                         key={active.company_id + active.property_id}
                         token={token}

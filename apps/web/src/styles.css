@@ -917,3 +917,25 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
 @media (min-width: 1280px) {
   .work-portal-sidebar[data-collapsed=true] .work-portal-centers { display: none; }
 }
+
+/* Compact scoped search, shared by all hotel desk workspaces. */
+.smart-desk-trigger {
+  display: flex;
+  min-height: 44px;
+  min-width: 0;
+  width: min(100%, 31rem);
+  align-items: center;
+  gap: .65rem;
+  padding: .65rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--card);
+  color: var(--muted-foreground);
+  text-align: start;
+  font-size: .85rem;
+  transition: border-color .15s, background .15s;
+}
+.smart-desk-trigger > span:first-of-type { flex: 1; min-width: 0; }
+.smart-desk-trigger:hover:not(:disabled), .smart-desk-trigger:focus-visible { border-color: var(--primary); background: var(--muted); color: var(--foreground); }
+.smart-desk-trigger:disabled { opacity: .6; cursor: wait; }
+.smart-desk-trigger-count { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .25rem .5rem; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; }

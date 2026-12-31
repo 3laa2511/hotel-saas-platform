@@ -18,6 +18,10 @@ const synonyms: Record<string, string> = {
   inbox: "بلاغات شكاوى طلبات tickets complaints",
   supply: "المخزون الموردين الشراء مستودع inventory suppliers",
   directory: "إضافة فندق إنشاء شركة الشركات الفنادق hotel company",
+  "/reports": "تقارير تقارير التشغيل إحصائيات reports analytics",
+  "/finance": "السجل المالي دفتر الحسابات payroll ledger accounts",
+  "/cashier-shift": "وردية الصندوق الوردية اليومية cashier shifts",
+  "/folios": "كشف حساب النزيل فاتورة folio guest account invoice",
 };
 export function workspaceMatches(id: string, label: string, query: string) {
   const text = searchKey(label + " " + (synonyms[id] ?? ""));

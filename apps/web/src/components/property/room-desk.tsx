@@ -25,11 +25,14 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { HotelDeskNavigation, HotelDeskPageHeader } from "./hotel-desk-navigation";
+import { SmartDeskSearch } from "./smart-desk-search";
+import { smartDeskAllowed, smartDeskRoomMatches, type DeskDestination } from "@/lib/smart-desk";
+import { smartDeskCopy } from "@/i18n/smart-desk";
 import { ReturningGuest } from "../customer/guest-personal";
 import { HotelGuide } from "./hotel-guide";
 import { roomCodes, roomRange } from "@/lib/room-batch";
 import { GuestServices } from "../customer/guest-services";
-import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
+import { useEffectEvent, useEffect, useRef, useState, type FormEvent } from "react";
 import { roomDesk, WorkspaceError } from "@/services/live-workspace";
 import {
   deskCatalog,
@@ -59,8 +62,18 @@ type Props = {
   navigate: (page: "operations" | "team" | "directory") => void;
   owner: boolean;
   staff?: boolean;
+  intent?: DeskDestination | undefined;
 };
-export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = false }: Props) {
+export function RoomDesk({
+  token,
+  scope,
+  ar,
+  expire,
+  navigate,
+  owner,
+  staff = false,
+  intent,
+}: Props) {
   const messages = MESSAGES[ar ? "ar" : "en"].meridian;
   const t = (a: string, b: string) => (ar ? a : b);
   const [data, setData] = useState<DeskCatalog>();
@@ -115,6 +128,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   const [roomView, setRoomView] = useState<"grid" | "list" | "calendar">("grid");
   const [roomTarget, setRoomTarget] = useState<{ id: string; typeId: string; code: string }>();
   const [floorFilter, setFloorFilter] = useState("");
+  const [smartRoomFilter, setSmartRoomFilter] = useState<"" | "allocated" | "paused">("");
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [group, selectGroup] = useState("");
   function classify(x: DeskCatalog["rooms"][number]) {
@@ -128,6 +142,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   }
   const matching = (data?.rooms ?? []).filter(
     (x) =>
+      smartDeskRoomMatches(x, smartRoomFilter, data?.today ?? "") &&
       (!floorFilter || x.building + " · " + x.floor === floorFilter) &&
       searchKey(
         [
@@ -162,6 +177,65 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     setPick(undefined);
     setSearch(undefined);
   }
+  const appliedIntent = useRef<DeskDestination | undefined>(undefined);
+  function openSmartDestination(target: DeskDestination) {
+    if (!data || busy || retry) return;
+    if (target.kind === "section" && !smartDeskAllowed(data, target.section)) return;
+    if (
+      target.kind === "section" &&
+      target.section === tab &&
+      target.setupStage === undefined &&
+      target.section !== "online"
+    )
+      return;
+    setFocus(undefined);
+    setRoomTarget(undefined);
+    setSelectedRoom(null);
+    resetSearch();
+    setMessage("");
+    if (target.kind === "section") {
+      if (target.setupStage !== undefined) setStage(target.setupStage);
+      if (target.section === "online") {
+        queryOnline("");
+        selectTender("all");
+      }
+      setTab(target.section);
+    } else if (target.kind === "room" || target.kind === "rooms") {
+      setFilter("");
+      setCondition("");
+      selectGroup("");
+      setFloorFilter("");
+      setSmartRoomFilter(target.kind === "rooms" && target.filter !== "all" ? target.filter : "");
+      setRoomView("grid");
+      setTab("rooms");
+      if (target.kind === "room" && data.rooms.some((r) => (r.id ?? r.code) === target.key))
+        setSelectedRoom(target.key);
+    } else if (target.kind === "reservation" || target.kind === "reservations") {
+      const record =
+        target.kind === "reservation"
+          ? data.reservations.find((r) => r.id === target.key)
+          : undefined;
+      setGuestSearch(record?.code ?? "");
+      setBookingState(target.kind === "reservations" && target.filter === "hold" ? "hold" : "all");
+      showArrivals(target.kind === "reservations" && target.filter === "arrivals");
+      setTab("list");
+    } else if (target.kind === "request") {
+      const record = data.requests.find((r) => r.id === target.key);
+      queryOnline(record?.id.slice(0, 8).toUpperCase() ?? "");
+      selectTender("all");
+      setTab("online");
+    }
+  }
+  const applyIntent = useEffectEvent(openSmartDestination);
+  const readyForIntent = !!data && !busy && !retry;
+  useEffect(() => {
+    if (intent && readyForIntent && appliedIntent.current !== intent) {
+      appliedIntent.current = intent;
+      applyIntent(intent);
+    }
+    // Effect Events read current state without re-running the intent on every filter change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent, readyForIntent]);
   // Parent navigation changes must not reset the desk or discard an active form.
   const expireSession = useEffectEvent(expire);
   const catalogError = useEffectEvent((error: unknown) =>
@@ -528,6 +602,14 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         <h2 className="text-lg sm:text-xl font-bold">
           {t("الغرف والحجوزات والاستقبال", "Rooms, bookings and reception")}
         </h2>
+        {data && (
+          <SmartDeskSearch
+            data={data}
+            ar={ar}
+            busy={busy || !!retry}
+            onNavigate={openSmartDestination}
+          />
+        )}
         <Button
           disabled={busy || !!retry}
           onClick={() => {
@@ -1110,6 +1192,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                     setCondition("");
                     selectGroup("");
                     setFloorFilter("");
+                    setSmartRoomFilter("");
                   }}
                 />
               )}
@@ -1332,6 +1415,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                           aria-pressed={group === id}
                           onClick={() => {
                             setCondition("");
+                            setSmartRoomFilter("");
                             selectGroup(group === id ? "" : id);
                           }}
                           className="room-board-metric"
@@ -1403,6 +1487,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                           value={condition}
                           onChange={(e) => {
                             selectGroup("");
+                            setSmartRoomFilter("");
                             setCondition(e.target.value);
                           }}
                         >
@@ -1440,7 +1525,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                             </bdi>
                           </strong>
                         </span>
-                        {(condition || group || filter || floorFilter) && (
+                        {smartRoomFilter && (
+                          <span className="rounded-full border bg-card px-2 py-1 text-xs">
+                            {smartDeskCopy[ar ? "ar" : "en"][smartRoomFilter]}
+                          </span>
+                        )}
+                        {(condition || group || filter || floorFilter || smartRoomFilter) && (
                           <button
                             className="room-board-reset"
                             type="button"
@@ -1449,6 +1539,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                               selectGroup("");
                               setFilter("");
                               setFloorFilter("");
+                              setSmartRoomFilter("");
                             }}
                           >
                             {t("مسح عوامل التصفية", "Clear filters")}

@@ -426,6 +426,7 @@ try {
         assert.equal(await target.getAttribute("aria-pressed"),"true");
       }
       await page.locator(".hotel-desk-page-header").getByRole("heading",{name:title,exact:true}).waitFor();
+      assert.ok(await page.getByRole("button",{name:"البحث الذكي في الفندق",exact:true}).isVisible());
       assert.equal(await page.locator(".hotel-desk-guide").count(), ["إعداد الفندق","الغرف والإتاحة"].includes(title)?1:0, "Setup guidance must not interrupt daily operations");
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Hotel workspace overflow: "+title+" / "+viewport.width);
       if(title==="الغرف والإتاحة"){
@@ -445,6 +446,16 @@ try {
       await capture(page,"desk-workspace-"+names.indexOf(title)+"-"+viewport.width+".png");
     }
   }
+  // Open an actual room from an unrelated section using Arabic digits on mobile.
+  await page.getByRole("button",{name:"البحث الذكي في الفندق",exact:true}).click();
+  const smartDialog=page.getByRole("dialog",{name:"البحث الذكي في الفندق"});
+  await smartDialog.getByRole("combobox").fill("١٠١");
+  await smartDialog.getByRole("option",{name:/غرفة 101/}).click();
+  const smartRoom=page.getByRole("dialog").filter({has:page.getByRole("heading",{name:/تفاصيل الغرفة.*101/})});
+  await smartRoom.waitFor();
+  await smartRoom.getByRole("button",{name:"Close",exact:true}).click();
+  await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"اختيار القسم"}).selectOption("center");
+  console.log("PASS Arabic smart search opens the actual selected room from another section");
   // Both text directions must render the operational shell, using the same permissions.
   // Preserve the selected operational screen and avoid a redundant reset on language change.
   await page.getByRole("button",{name:"Switch to English",exact:true}).click();
@@ -463,6 +474,13 @@ try {
   await page.locator(".hotel-desk-nav").getByRole("button",{name:"الحجوزات",exact:true}).click();
   assert.equal(await reservationFilter.inputValue(),"navigation audit");
   await reservationFilter.fill("");
+  await page.locator(".work-portal-main-nav").getByRole("button",{name:"ملخص العمل",exact:true}).click();
+  await page.getByRole("button",{name:/غرف موقوفة · 0 · عرض التفاصيل/}).click();
+  await page.getByText("الغرف الموقوفة",{exact:true}).waitFor();
+  assert.equal(await page.locator(".room-board-card").count(),0);
+  await page.getByRole("button",{name:"مسح عوامل التصفية"}).click();
+  assert.equal(await page.locator(".room-board-card").count(),2);
+  console.log("PASS dashboard metric opens an exact live filter and clears it");
   await page.locator(".work-portal-centers summary").click();
   assert.equal(await page.locator(".work-portal-centers a").count(),4);
   await page.locator(".work-portal-centers summary").click();
@@ -483,6 +501,11 @@ try {
   await page.getByText("اضغط Enter للفتح", { exact: true }).waitFor();
   await workspaceQuery.press("Escape");
   assert.equal(await workspaceQuery.inputValue(), "");
+  await workspaceQuery.fill("التقارير");
+  await page.locator(".work-portal-main-nav").getByRole("link",{name:"التقارير",exact:true}).waitFor();
+  await workspaceQuery.press("Escape");
+  assert.equal(await workspaceQuery.inputValue(), "");
+  console.log("PASS shared management search includes direct reporting routes");
   const endoverview = await benchmark(page, "overview");
   await page.getByRole("button", { name: "إدارة مديري الفندق" }).click();
   const hub=page.locator(".portfolio-hub");
