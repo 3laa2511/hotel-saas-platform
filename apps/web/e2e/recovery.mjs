@@ -383,6 +383,11 @@ try {
   await capture(page, "owner-room-drawer.png");
   await page.getByRole("dialog").getByRole("button", { name: "تسكين / حجز جديد" }).click();
   await page.getByText("حجز الغرفة 101", { exact: true }).waitFor();
+  const bookingNav=page.locator(".hotel-desk-nav").getByRole("button",{name:"حجز جديد",exact:true});
+  if(await bookingNav.isVisible()) {
+    await bookingNav.click();
+    await page.getByText("حجز الغرفة 101", { exact: true }).waitFor();
+  }
   assert.equal(await page.locator("form[data-op=search] select[name=typeId] option").count(), 2);
   await page.getByRole("button", { name: "لوحة الغرف", exact: true }).click();
   const endcalendar = await benchmark(page, "calendar");
@@ -421,6 +426,7 @@ try {
         assert.equal(await target.getAttribute("aria-pressed"),"true");
       }
       await page.locator(".hotel-desk-page-header").getByRole("heading",{name:title,exact:true}).waitFor();
+      assert.equal(await page.locator(".hotel-desk-guide").count(), ["إعداد الفندق","الغرف والإتاحة"].includes(title)?1:0, "Setup guidance must not interrupt daily operations");
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Hotel workspace overflow: "+title+" / "+viewport.width);
       if(title==="الغرف والإتاحة"){
         await page.locator(".room-board-view-switch button").first().click();
@@ -440,14 +446,23 @@ try {
     }
   }
   // Both text directions must render the operational shell, using the same permissions.
+  // Preserve the selected operational screen and avoid a redundant reset on language change.
   await page.getByRole("button",{name:"Switch to English",exact:true}).click();
   await page.locator('html[dir="ltr"]').waitFor();
-  await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"Choose section"}).selectOption("center");
+  assert.equal(await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"Choose section"}).inputValue(),"center");
   await page.locator(".hotel-desk-page-header").getByRole("heading",{name:"Stay center",exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"English operational workspace overflow");
   await capture(page,"desk-workspace-en-390.png");
   await page.getByRole("button",{name:"التبديل إلى العربية",exact:true}).click();
   await page.locator('html[dir="rtl"]').waitFor();
+  assert.equal(await page.locator(".hotel-desk-nav").getByRole("combobox",{name:"اختيار القسم"}).inputValue(),"center");
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator(".hotel-desk-nav").getByRole("button",{name:"الحجوزات",exact:true}).click();
+  const reservationFilter=page.locator(".hotel-desk-content input[type=search]").first();
+  await reservationFilter.fill("navigation audit");
+  await page.locator(".hotel-desk-nav").getByRole("button",{name:"الحجوزات",exact:true}).click();
+  assert.equal(await reservationFilter.inputValue(),"navigation audit");
+  await reservationFilter.fill("");
   await page.locator(".work-portal-centers summary").click();
   assert.equal(await page.locator(".work-portal-centers a").count(),4);
   await page.locator(".work-portal-centers summary").click();

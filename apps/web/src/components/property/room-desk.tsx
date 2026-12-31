@@ -164,8 +164,15 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
   }
   // Parent navigation changes must not reset the desk or discard an active form.
   const expireSession = useEffectEvent(expire);
+  const catalogError = useEffectEvent((error: unknown) =>
+    error instanceof WorkspaceError && error.code === "denied"
+      ? t("صلاحية غير متاحة لهذا الفندق.", "You do not have access to this hotel.")
+      : t(
+          "تعذر تحميل بيانات الفندق. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.",
+          "Could not load hotel data. Check connectivity and permissions, then retry.",
+        ),
+  );
   useEffect(() => {
-    const t = (a: string, b: string) => (ar ? a : b);
     let live = true;
     setSelectedRoom(null);
     setBusy(true);
@@ -194,14 +201,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           expireSession();
           return;
         }
-        setMessage(
-          error instanceof WorkspaceError && error.code === "denied"
-            ? t("صلاحية غير متاحة لهذا الفندق.", "You do not have access to this hotel.")
-            : t(
-                "تعذر تحميل بيانات الفندق. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.",
-                "Could not load hotel data. Check connectivity and permissions, then retry.",
-              ),
-        );
+        setMessage(catalogError(error));
       })
       .finally(() => {
         if (live) setBusy(false);
@@ -209,7 +209,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
     return () => {
       live = false;
     };
-  }, [token, scope.companyId, scope.propertyId, staff, ar]);
+  }, [token, scope.companyId, scope.propertyId, staff]);
   useEffect(() => {
     if (tab !== "rooms") setSelectedRoom(null);
   }, [tab]);
@@ -537,9 +537,13 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
         >
           {data
             ? t("تحديث", "Refresh")
-            : staff
-              ? t("فتح الاستقبال والحجوزات", "Open reception and bookings")
-              : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
+            : busy
+              ? t("جارٍ التحميل…", "Loading…")
+              : message
+                ? t("إعادة تحميل بيانات الفندق", "Reload hotel data")
+                : staff
+                  ? t("فتح الاستقبال والحجوزات", "Open reception and bookings")
+                  : t("إضافة الغرف وإدارة الإتاحة", "Set up rooms and availability")}
         </Button>
       </div>
       {!data && !message && (
@@ -572,6 +576,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
               selected={tab}
               disabled={busy || !!retry}
               onSelect={(k) => {
+                if (k === tab) return;
                 setFocus(undefined);
                 setRoomTarget(undefined);
                 setTab(k);
@@ -581,7 +586,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
             />
             <div className="hotel-desk-content min-w-0 space-y-4">
               <HotelDeskPageHeader selected={tab} ar={ar} data={data} />
-              {data.manage && (
+              {data.manage && (tab === "setup" || tab === "rooms") && (
                 <HotelGuide data={data} ar={ar} go={guide} compact={tab !== "setup"} />
               )}
               {focus && (tab === "payments" || tab === "desk") && (

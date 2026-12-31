@@ -384,10 +384,14 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
     ["/leave-management", m.leave, CalendarDays],
   ] as const;
   const directPageLinks = [
-    { to: "/finance", label: ar ? "المالية" : "Finance", icon: Wallet },
+    {
+      to: "/finance",
+      label: ar ? "السجلات المالية والرواتب" : "Financial records & payroll",
+      icon: Wallet,
+    },
     { to: "/reports", label: ar ? "التقارير" : "Reports", icon: BarChart3 },
     { to: "/cashier-shift", label: ar ? "الورديات والتحصيل" : "Cashier shifts", icon: Clock3 },
-    { to: "/folios", label: ar ? "حسابات النزلاء" : "Guest folios", icon: Receipt },
+    { to: "/folios", label: ar ? "كشف حساب النزيل" : "Guest account statements", icon: Receipt },
   ] as const;
   return (
     <section
