@@ -668,7 +668,7 @@ try {
     .getByRole("button", { name: "تحديث", exact: true })
     .click();
   await page.getByRole("progressbar").locator("..").getByText("4 / 5", { exact: true }).waitFor();
-  await button("الحجوزات").click();
+  await selectDeskSection(page,"list","الحجوزات");
   await page.getByRole("searchbox").fill("Isolated booking");
   const arrivalsToday = page.getByRole("button", { name: /وصول اليوم/ }).first();
   await arrivalsToday.click();
@@ -1001,7 +1001,7 @@ try {
   assert.ok((await ok(center({...stayReport,op:"orders"}),"order history")).rows.length>=2);
   for (const x of batches[0].tickets)await ok(serviceApi({op:"cancel",staff:false,stay:reservationId,ticket:x.id},travelerToken),"cancel basket item");
   console.log("PASS stay pulse, history, corrections, cutoff, role denial, multi-item atomic rollback and concurrent retry");
-  await button("خدمة النزلاء والعهد").click();
+  await selectDeskSection(page,"service","خدمة النزلاء والعهد");
   await page.getByText("طلب عدة أصناف معًا",{exact:true}).click();
   const cart=page.locator("details").filter({hasText:"طلب عدة أصناف معًا"}).first();
   for(const l of basketLines)await cart.locator('input[name="'+l.item+'"]').fill("1");
@@ -1011,7 +1011,7 @@ try {
   assert.equal(sentCart.status(),200);
   assert.equal((await sentCart.json()).tickets.length,2);
   console.log("PASS staff multi-item issue from mobile service form");
-  await button("مركز الإقامات").click();
+  await selectDeskSection(page,"center","مركز الإقامات");
   await button("سجل الطلبات").click();
   await button("عرض السجل").click();
   await button("ملف الإقامة").first().click();
@@ -1028,7 +1028,7 @@ try {
   assert.equal((await downloaded).suggestedFilename(),"hotel-register.csv");
   await button("ملف الإقامة").first().scrollIntoViewIfNeeded();
   await capture(page,"departures.png");
-  await button("الحجوزات").click();
+  await selectDeskSection(page,"list","الحجوزات");
   console.log("PASS browser service order history, stay detail and departure CSV");
   const capped = (await ok(serviceApi({op:"menu",staff:true,title:"Isolated limits",kind:"supply",price:0,cap:9,orderCap:2,dayCap:2,returnable:false},m),"request and day limits")).id;
   const over=await supplyTicket(capped,3);
@@ -2052,10 +2052,7 @@ try {
   await signInDesk.locator("[name=email]").fill(employee.email);
   await signInDesk.locator("[name=password]").fill(password);
   await signInDesk.locator("button[type=submit]").click();
-  await receptionPage
-    .getByRole("button", { name: /طلبات الموقع/ })
-    .first()
-    .click();
+  await selectDeskSection(receptionPage,"online","طلبات الموقع");
   await receptionPage.getByLabel("بحث طلبات الموقع").fill(pending.id.slice(0, 8).toUpperCase());
   const requestCard = receptionPage
     .locator("article")

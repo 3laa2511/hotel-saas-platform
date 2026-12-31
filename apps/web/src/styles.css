@@ -767,3 +767,9 @@ body:has(.portal-atrium,.meridian-workspace,.stay-discovery,.staff-signin){
   .room-board-view-switch { width: 100%; }
   .room-board-view-switch button { flex: 1; justify-content: center; padding-inline: .3rem; }
 }
+@container hotel-desk (max-width: 465px) {
+  .hotel-desk-guide-compact > div { gap: .6rem; }
+  .hotel-desk-guide-compact > div > div { flex: 1 1 8rem; }
+  .hotel-desk-guide-compact h3 { font-size: .78rem; }
+  .hotel-desk-guide-compact button { max-width: 50%; text-align: center; line-height: 1.4; }
+}
