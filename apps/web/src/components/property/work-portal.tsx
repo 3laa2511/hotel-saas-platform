@@ -642,7 +642,17 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                             )}
                             {access.items.map((h) => (
                               <option key={h.property_id} value={h.property_id}>
-                                {h.company_name} · {h.property_name} ({h.property_code})
+                                {h.property_name}
+                                {h.company_name.trim() !== h.property_name.trim()
+                                  ? " · " + h.company_name
+                                  : ""}
+                                {access.items.filter(
+                                  (other) =>
+                                    other.property_name === h.property_name &&
+                                    other.company_name === h.company_name,
+                                ).length > 1
+                                  ? " (" + h.property_code + ")"
+                                  : ""}
                               </option>
                             ))}
                           </select>

@@ -1596,6 +1596,8 @@ try {
   await page.getByText("Isolated group", { exact: true }).first().waitFor();
   console.log("PASS corporate group, independent finance login, payer and partial collection");
   await page.setViewportSize({ width: 1280, height: 900 });
+  const reportingMenu=page.locator(".work-portal-centers");
+  if(await reportingMenu.isVisible() && await reportingMenu.getAttribute("open")===null) await reportingMenu.locator("summary").click();
   for (const [path, title] of [
     ["finance", "الحسابات والتشغيل المالي"],
     ["reports", /تقارير الإيرادات والمصروفات|نتائج التشغيل/],

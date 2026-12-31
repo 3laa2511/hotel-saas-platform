@@ -108,9 +108,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <p className="truncate font-semibold">
                     <bdi>{hotel.property_name}</bdi>
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    <bdi>{hotel.company_name}</bdi>
-                  </p>
+                  {hotel.company_name.trim() !== hotel.property_name.trim() && (
+                    <p className="truncate text-xs text-muted-foreground">
+                      <bdi>{hotel.company_name}</bdi>
+                    </p>
+                  )}
                 </div>
               )}
               <div className="flex shrink-0 items-center gap-2">
