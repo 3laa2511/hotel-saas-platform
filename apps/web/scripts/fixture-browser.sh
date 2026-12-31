@@ -19,6 +19,9 @@ git -C "$root" show "$base:apps/web/vite.config.ts" >vite.config.ts
 for view in routes/__root routes/guest-directory routes/people-access routes/folios routes/reports routes/cashier-shift routes/procurement components/shell/app-shell; do
   git -C "$root" show "$base:apps/web/src/$view.tsx" >"src/$view.tsx"
 done
+# The public product homepage has its own shell; the retired component host uses
+# the last preview overview adapter instead, as it did before public launch.
+git -C "$root" show "d99bd31ae3bf986f7ae78a94dfb847c513b8e63a:apps/web/src/routes/index.tsx" >src/routes/index.tsx
 unset HOTEL_DATABASE_URL DATABASE_URL
 case "$1" in
   move) port=4174; node scripts/seed-room-move-browser.mjs "$PWD";;
