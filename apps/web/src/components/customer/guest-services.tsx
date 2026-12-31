@@ -91,12 +91,21 @@ type Props = {
   ar: boolean;
   token: string;
   cafeDisabled?: boolean;
+  embedded?: boolean;
   focusId?: string;
 };
 const panel = "rounded-xl border bg-card p-4 space-y-3";
 const line = "flex flex-wrap items-center gap-2";
 const styles = "rounded-md border bg-background px-2 py-2";
-export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled = false }: Props) {
+export function GuestServices({
+  scope,
+  token,
+  staff,
+  ar,
+  focusId,
+  cafeDisabled = false,
+  embedded = false,
+}: Props) {
   const t = (a: string, b: string) => (ar ? a : b);
   const {
     t: { supplyChain: stockWords },
@@ -279,18 +288,24 @@ export function GuestServices({ scope, token, staff, ar, focusId, cafeDisabled =
       ),
   );
   return (
-    <fieldset disabled={busy} className={panel}>
-      <div className={line}>
-        <h2 className="text-lg font-bold">
-          {staff
-            ? t("خدمة النزلاء", "Guest services")
-            : t("إقامتي وخدمة الغرف", "My stay & room service")}
-        </h2>
+    <fieldset disabled={busy} className={embedded ? "space-y-3 min-w-0" : panel}>
+      <div className={embedded ? "flex justify-end" : line}>
+        {!embedded && (
+          <h2 className="text-lg font-bold">
+            {staff
+              ? t("خدمة النزلاء", "Guest services")
+              : t("إقامتي وخدمة الغرف", "My stay & room service")}
+          </h2>
+        )}
         <Button variant="outline" onClick={() => void refresh()}>
           {t("تحديث", "Refresh")}
         </Button>
       </div>
-      <p role="status">{notice}</p>
+      {notice && (
+        <p role="status" className="rounded-lg bg-muted p-3">
+          {notice}
+        </p>
+      )}
       {draft && (
         <div className={line}>
           <Button

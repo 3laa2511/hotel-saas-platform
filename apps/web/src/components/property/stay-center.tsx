@@ -191,7 +191,9 @@ export function StayCenter({
   center,
   ar,
   openRoom,
+  embedded = false,
 }: {
+  embedded?: boolean;
   center: ReturnType<typeof useStayCenter>;
   ar: boolean;
   openRoom: (id: string) => void;
@@ -347,8 +349,14 @@ export function StayCenter({
     .sort((x, y) => Date.parse(x.expected) - Date.parse(y.expected));
   return (
     <section className="space-y-4 min-w-0">
-      <header className="rounded-2xl bg-gradient-to-l from-slate-950 to-teal-800 p-5 text-white">
-        <h3 className="text-xl font-bold">{t("مركز الإقامات", "Stay center")}</h3>
+      <header
+        className={
+          embedded
+            ? "rounded-xl border bg-card px-4 py-3"
+            : "rounded-2xl bg-gradient-to-l from-slate-950 to-teal-800 p-5 text-white"
+        }
+      >
+        {!embedded && <h3 className="text-xl font-bold">{t("مركز الإقامات", "Stay center")}</h3>}
         <p className="text-sm mt-1">
           <bdi>
             {pulse.day} · {pulse.zone}

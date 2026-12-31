@@ -6,10 +6,12 @@ export function HotelGuide({
   data,
   ar,
   go,
+  compact = false,
 }: {
   data: DeskCatalog;
   ar: boolean;
   go: (step: number) => void;
+  compact?: boolean;
 }) {
   const t = (a: string, b: string) => (ar ? a : b);
   const { counts, next, completed, pending } = setupProgress(data);
@@ -54,9 +56,10 @@ export function HotelGuide({
       "Under Hotel operations open Housekeeping. Record cleaning and inspection before check-in.",
     ),
   ];
+  if (compact && next < 0) return null;
   return (
-    <section className="overflow-hidden rounded-2xl border bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#172f66] p-5 text-white">
+    <section className="hotel-desk-guide rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex items-center justify-between gap-2 text-sm">
             <h3 className="font-semibold">{t("تجهيز أول غرفة", "First room setup")}</h3>
@@ -68,7 +71,7 @@ export function HotelGuide({
             value={completed}
             max={5}
           />
-          <p className="text-sm leading-6 text-white/90">
+          <p className="text-xs leading-5 text-muted-foreground">
             {next < 0
               ? t(
                   "ابحث بتواريخ الإقامة للتحقق من السعر والإتاحة الفعلية.",
@@ -80,7 +83,7 @@ export function HotelGuide({
         <button
           type="button"
           onClick={() => go(next)}
-          className="rounded-lg bg-[#f8e8ca] px-4 py-3 font-semibold text-[#213b37] hover:bg-white"
+          className="rounded-lg bg-primary px-3 py-2 font-semibold text-primary-foreground"
         >
           {next < 0
             ? t("البحث عن غرفة", "Find a room")
@@ -91,36 +94,43 @@ export function HotelGuide({
                 : t("التالي · ", "Next · ") + labels[next]}
         </button>
       </div>
-      <div className="grid grid-cols-2 divide-y sm:grid-cols-5 sm:divide-y-0">
-        {labels.map((label, i) => {
-          const Icon = icons[i]!;
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => go(i)}
-              className={
-                "flex min-w-0 flex-col gap-2 p-3 text-start hover:bg-muted " +
-                (next === i ? "bg-primary/10 ring-1 ring-primary ring-inset " : "") +
-                (i === 4 ? "col-span-2 sm:col-span-1" : "")
-              }
-            >
-              <span className="flex w-full items-center gap-2">
-                <Icon size={17} />
-                <strong className="tabular-nums">{counts[i]}</strong>
-                {!!counts[i] && (
-                  <Check
-                    aria-label={t("مكتمل", "Complete")}
-                    size={16}
-                    className="ms-auto text-emerald-800 dark:text-emerald-300"
-                  />
-                )}
-              </span>
-              <span className="text-xs font-medium">{label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {!compact && (
+        <details className="border-t">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+            {t("تفاصيل جاهزية الفندق", "Hotel readiness details")}
+          </summary>
+          <div className="grid grid-cols-2 divide-y sm:grid-cols-5 sm:divide-y-0">
+            {labels.map((label, i) => {
+              const Icon = icons[i]!;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => go(i)}
+                  className={
+                    "flex min-w-0 flex-col gap-2 p-3 text-start hover:bg-muted " +
+                    (next === i ? "bg-primary/10 ring-1 ring-primary ring-inset " : "") +
+                    (i === 4 ? "col-span-2 sm:col-span-1" : "")
+                  }
+                >
+                  <span className="flex w-full items-center gap-2">
+                    <Icon size={17} />
+                    <strong className="tabular-nums">{counts[i]}</strong>
+                    {!!counts[i] && (
+                      <Check
+                        aria-label={t("مكتمل", "Complete")}
+                        size={16}
+                        className="ms-auto text-emerald-800 dark:text-emerald-300"
+                      />
+                    )}
+                  </span>
+                  <span className="text-xs font-medium">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

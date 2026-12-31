@@ -190,7 +190,9 @@ export function OperationalFinance({
   ar,
   folioId,
   view = "finance",
+  embedded = false,
 }: {
+  embedded?: boolean;
   view?: "finance" | "folios" | "shift" | "reports";
   folioId?: string | undefined;
   scope: { companyId: string; propertyId: string };
@@ -416,16 +418,21 @@ export function OperationalFinance({
     </button>
   );
   return (
-    <section className="rounded-xl border bg-card p-4 space-y-3" dir={ar ? "rtl" : "ltr"}>
-      <h3 className="font-semibold">
-        {view === "shift"
-          ? t("فتح وإغلاق الوردية", "Open and close shift")
-          : view === "reports"
-            ? t("نتائج التشغيل", "Operating results")
-            : view === "folios"
-              ? t("أرصدة الحجوزات والتحصيل", "Reservation balances and payments")
-              : t("الحسابات والتشغيل المالي", "Daily hotel finance")}
-      </h3>
+    <section
+      className={embedded ? "min-w-0 space-y-3" : "rounded-xl border bg-card p-4 space-y-3"}
+      dir={ar ? "rtl" : "ltr"}
+    >
+      {!embedded && (
+        <h3 className="font-semibold">
+          {view === "shift"
+            ? t("فتح وإغلاق الوردية", "Open and close shift")
+            : view === "reports"
+              ? t("نتائج التشغيل", "Operating results")
+              : view === "folios"
+                ? t("أرصدة الحجوزات والتحصيل", "Reservation balances and payments")
+                : t("الحسابات والتشغيل المالي", "Daily hotel finance")}
+        </h3>
+      )}
       <div className="flex flex-wrap gap-3 items-end rounded-xl border bg-muted/30 p-3 sm:p-4">
         <label className="grid gap-1 text-sm font-medium">
           {t("اليوم", "Date")}{" "}
@@ -436,7 +443,11 @@ export function OperationalFinance({
             onChange={(e) => setDay(e.target.value)}
           />
         </label>
-        <button className={btn} disabled={busy || !!pending} onClick={() => void load()}>
+        <button
+          className={embedded ? "hotel-desk-primary-action" : btn}
+          disabled={busy || !!pending}
+          onClick={() => void load()}
+        >
           {busy ? t("جارٍ التحميل…", "Loading…") : t("تحديث البيانات", "Load / refresh finance")}
         </button>
       </div>

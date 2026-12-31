@@ -60,7 +60,9 @@ export function FrontOfficeConsole({
   scope,
   token,
   ar,
+  embedded = false,
 }: {
+  embedded?: boolean;
   focusId?: string | undefined;
   scope: Scope;
   token: string;
@@ -297,10 +299,12 @@ export function FrontOfficeConsole({
         ),
     ) ?? [];
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h3 className="font-semibold">
-        {ar ? "الاستقبال — حركة الإقامة الفعلية" : "Front office — actual stays"}
-      </h3>
+    <section className={embedded ? "space-y-3 min-w-0" : "space-y-3 rounded-xl border bg-card p-4"}>
+      {!embedded && (
+        <h3 className="font-semibold">
+          {ar ? "الاستقبال — حركة الإقامة الفعلية" : "Front office — actual stays"}
+        </h3>
+      )}
       <p className="text-xs text-muted-foreground">
         {ar
           ? "تسجيل الوصول والمغادرة الفعليين دون تغيير سعر الحجز أو تحرير الليالي المحجوزة مبكرًا."
@@ -311,7 +315,11 @@ export function FrontOfficeConsole({
           {message}
         </p>
       )}
-      <button className={button} disabled={busy || !!draft} onClick={() => void run(load)}>
+      <button
+        className="hotel-desk-primary-action"
+        disabled={busy || !!draft}
+        onClick={() => void run(load)}
+      >
         {ar ? "تحميل قائمة الاستقبال" : "Load front-office worklist"}
       </button>
       {data && (

@@ -383,6 +383,22 @@ try {
   await page.getByRole("button", { name: "الأسبوع الثاني" }).click();
   assert.equal(await page.locator("tbody tr").first().locator("td").count(), 7);
   await capture(page, "owner-room-desk.png");
+  // Verify the same real hotel workspaces at both viewport widths, without committing any mutations.
+  for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+    await page.setViewportSize(viewport);
+    const nav = page.locator(".hotel-desk-nav");
+    const names = ["إعداد الفندق","الغرف والإتاحة","الأسعار","حجز جديد","طلبات الموقع","خدمة النزلاء والعهد","تسجيل التحصيل","الحجوزات","الاستقبال","مركز الإقامات"];
+    for (const title of names) {
+      const target = nav.getByRole("button",{name:title === "طلبات الموقع" ? /^طلبات الموقع/ : title,exact:title !== "طلبات الموقع"});
+      await target.click();
+      assert.equal(await target.getAttribute("aria-pressed"),"true");
+      await page.locator(".hotel-desk-page-header").getByRole("heading",{name:title,exact:true}).waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Hotel workspace overflow: "+title+" / "+viewport.width);
+      await page.locator(".hotel-desk-page-header").scrollIntoViewIfNeeded();
+      await capture(page,"desk-workspace-"+names.indexOf(title)+"-"+viewport.width+".png");
+    }
+  }
+  console.log("PASS ten hotel desk sections, contextual navigation and desktop/mobile overflow checks");
   console.log(
     "PASS browser platform login, new property, building, room type, two rooms and calendar",
   );

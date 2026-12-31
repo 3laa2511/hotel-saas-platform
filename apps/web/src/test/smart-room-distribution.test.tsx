@@ -95,6 +95,6 @@ it("switches between addition and the room board without losing the draft", () =
   fireEvent.click(screen.getByRole("button", { name: "Registered rooms (0)" }));
   expect(screen.queryByLabelText("Single")).not.toBeInTheDocument();
   expect(screen.getByText("No rooms registered yet. Choose Add rooms.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Add rooms", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Add rooms" }));
   expect(screen.getByLabelText("Single")).toHaveValue("G01");
 });
