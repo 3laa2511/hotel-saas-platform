@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { floorDraftEntry } from "./floor-draft-contract";
 const id = z.string().uuid(),
   date = z.iso.date(),
   str = z.string(),
@@ -73,6 +74,22 @@ export type UnitTypeProfile = z.infer<typeof unitTypeProfile>;
 const operations = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("catalog") }),
   z.strictObject({
+    op: z.literal("renameFloor"),
+    requestId: id,
+    buildingId: id,
+    floor: code,
+    newFloor: code,
+    beforeFloors: z.array(code).min(1).max(150),
+  }),
+  z.strictObject({ op: z.literal("loadFloorDraft"), buildingId: id, floor: code }),
+  z.strictObject({
+    op: z.literal("saveFloorDraft"),
+    buildingId: id,
+    floor: code,
+    revision: money,
+    draft: z.record(id, floorDraftEntry),
+  }),
+  z.strictObject({
     op: z.literal("createTypeProfile"),
     requestId: id,
     name,
@@ -119,6 +136,7 @@ const operations = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("distributeRooms"),
     requestId: id,
+    draftRevision: money.optional(),
     buildingId: id,
     floor: code,
     groups: z
@@ -255,6 +273,7 @@ export const deskCatalog = z.object({
   smartDistribution: z.boolean().default(false),
   smartWorkspace: z.boolean().default(false),
   typeProfiles: z.boolean().default(false),
+  floorDraftSync: z.boolean().default(false),
   cancellations: z
     .array(
       z.object({

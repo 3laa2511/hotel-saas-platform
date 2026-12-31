@@ -1,16 +1,8 @@
 import { z } from "zod";
 import { tabId } from "@/services/portal-session";
 import type { DistributionDraft } from "./smart-hotel-builder";
-const draft = z.strictObject({
-  typeId: z.string().uuid(),
-  raw: z.string().max(32000),
-  capacity: z.number().int().min(0).max(1000),
-  beds: z.number().int().min(0).max(1000),
-  kind: z.enum(["room", "suite", "apartment", "chalet"]),
-  wing: z.string().max(64),
-  amenities: z.string().max(500),
-});
-const saved = z.record(z.string(), z.record(z.string(), draft));
+import { floorDraftEntry } from "./floor-draft-contract";
+const saved = z.record(z.string(), z.record(z.string(), floorDraftEntry));
 export type FloorDrafts = Record<string, Record<string, DistributionDraft>>;
 export const draftPrefix = "hotel.builder.draft.";
 export function hotelDraftKey(scope: {
@@ -46,5 +38,20 @@ export function clearSavedFloor(key: string | undefined, buildingId: string, flo
   if (!key) return;
   const drafts = readHotelDraft(key);
   delete drafts[JSON.stringify([buildingId, floor])];
+  writeHotelDraft(key, drafts);
+}
+
+export function renameSavedFloor(
+  key: string | undefined,
+  buildingId: string,
+  oldFloor: string,
+  newFloor: string,
+) {
+  const drafts = readHotelDraft(key);
+  const oldKey = JSON.stringify([buildingId, oldFloor]),
+    newKey = JSON.stringify([buildingId, newFloor]);
+  if (!drafts[oldKey] || drafts[newKey]) return;
+  drafts[newKey] = drafts[oldKey];
+  delete drafts[oldKey];
   writeHotelDraft(key, drafts);
 }

@@ -1,4 +1,4 @@
-import { hotelDraftKey, clearSavedFloor } from "@/lib/hotel-drafts";
+import { hotelDraftKey, clearSavedFloor, renameSavedFloor } from "@/lib/hotel-drafts";
 import { UnitTypeWorkspace } from "./unit-type-workspace";
 import { SmartHotelWorkspace } from "./smart-hotel-workspace";
 import { SmartRoomDistribution } from "./smart-room-distribution";
@@ -262,10 +262,17 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           selectGroup("");
           setTab("rooms");
         }
-        if (cmd.op === "bulkRooms" || cmd.op === "editBuilding") {
+        if (cmd.op === "bulkRooms" || cmd.op === "editBuilding" || cmd.op === "renameFloor") {
           const count = cmd.op === "bulkRooms" ? (cmd["items"] as unknown[]).length : 1;
           if (receipt.id !== cmd["requestId"] || receipt.created !== count) throw Error("receipt");
           saved = t("تم تحديث السجلات • ", "Records updated • ") + count;
+          if (cmd.op === "renameFloor")
+            renameSavedFloor(
+              draftKey,
+              String(cmd["buildingId"]),
+              String(cmd["floor"]),
+              String(cmd["newFloor"]),
+            );
         }
         setRetry(undefined);
         resetSearch();
@@ -325,6 +332,7 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
           "distributeHotel",
           "bulkRooms",
           "editBuilding",
+          "renameFloor",
           "createTypeProfile",
           "editTypeProfile",
         ].includes(cmd.op) &&
@@ -729,6 +737,9 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                         </summary>
                         <div className="mt-3">
                           <SmartHotelWorkspace
+                            key={JSON.stringify(
+                              data.buildings.map((b) => [b.id, b.name, b.floors]),
+                            )}
                             data={data}
                             ar={ar}
                             onSave={(command) => void run(command)}
@@ -737,8 +748,12 @@ export function RoomDesk({ token, scope, ar, expire, navigate, owner, staff = fa
                       </details>
                     )}
                     <SmartRoomDistribution
-                      key={draftKey ?? scope.propertyId}
+                      key={
+                        (draftKey ?? scope.propertyId) +
+                        JSON.stringify(data.buildings.map((b) => [b.id, b.floors]))
+                      }
                       draftKey={draftKey}
+                      onDraft={call}
                       data={data}
                       ar={ar}
                       onSave={(command) => void run(command)}

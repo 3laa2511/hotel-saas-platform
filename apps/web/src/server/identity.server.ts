@@ -9,6 +9,7 @@ import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
 import { movementCommand, validateMovementResponse } from "@/lib/stock-movements";
 import {operationsCommand,operationsCapabilities} from "@/lib/operations-access";
+import {floorDraftResponse} from "@/lib/floor-draft-contract";
 import {deskCommand,deskCatalog,deskOffers,deskReceipt,dateQuote,stayPolicy} from "@/lib/room-desk";
 import {platformCommand,platformList,platformSaved} from "@/lib/platform-directory";
 import {fundingCommand,validateFunding} from "@/lib/requisition-funding";
@@ -2081,7 +2082,7 @@ export async function handleWorkspace(
     if (desk.success) {
       const {companyId:c,propertyId:p,command:d}=desk.data;
       const reply=await call("/rest/v1/rpc/hotel_room_desk",{c,p,d},true);
-      const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:d.op==="quoteDates"?dateQuote:deskReceipt;
+      const schema=d.op==="catalog"?deskCatalog:d.op==="search"?deskOffers:d.op==="quoteDates"?dateQuote:d.op==="loadFloorDraft"||d.op==="saveFloorDraft"?floorDraftResponse:deskReceipt;
       return jsonResponse(schema.parse(reply));
     }
     if(setup.success){

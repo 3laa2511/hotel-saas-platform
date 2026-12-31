@@ -1,8 +1,21 @@
-import { useState } from "react";
-import { BedDouble, Building2, CheckCircle2, Grid2X2, List } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  BedDouble,
+  Building2,
+  CheckCircle2,
+  CloudUpload,
+  Download,
+  Grid2X2,
+  List,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { readHotelDraft, writeHotelDraft, type FloorDrafts } from "@/lib/hotel-drafts";
+import {
+  floorDraftResponse,
+  sameFloorDraft,
+  type FloorDraftResponse,
+} from "@/lib/floor-draft-contract";
 import type { DeskCatalog } from "@/lib/room-desk";
 import {
   prepareDistribution,
@@ -24,11 +37,13 @@ export function SmartRoomDistribution({
   onSave,
   onOpenRoom,
   draftKey,
+  onDraft,
 }: {
   data: DeskCatalog;
   ar: boolean;
   onOpenRoom?: (id: string) => void;
   draftKey?: string | undefined;
+  onDraft?: (command: object) => Promise<unknown>;
   onSave: (command: { op: string; [key: string]: unknown }) => void;
 }) {
   const t = (a: string, e: string) => (ar ? a : e);
@@ -38,13 +53,123 @@ export function SmartRoomDistribution({
   // Floor drafts must never be implicitly reassigned to another floor.
   const [floorDrafts, setFloorDrafts] = useState<FloorDrafts>(() => readHotelDraft(draftKey));
   const [draftSaved, setDraftSaved] = useState(!!draftKey);
+  const localRef = useRef(floorDrafts);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [synced, setSynced] = useState<Record<string, FloorDraftResponse>>({});
+  const [syncNotice, setSyncNotice] = useState<Record<string, string>>({});
+  const [conflicts, setConflicts] = useState<Record<string, FloorDraftResponse>>({});
+
   const floorKey = JSON.stringify([buildingId, floor]);
   const drafts = floorDrafts[floorKey] ?? {};
   const setDrafts = (next: Record<string, DistributionDraft>) => {
-    const value = { ...floorDrafts, [floorKey]: next };
+    const value = { ...localRef.current, [floorKey]: next };
+    localRef.current = value;
     setFloorDrafts(value);
     setDraftSaved(writeHotelDraft(draftKey, value));
   };
+  function applyRemote(key: string, reponse: FloorDraftResponse) {
+    const value = { ...localRef.current, [key]: reponse.draft };
+    localRef.current = value;
+    setFloorDrafts(value);
+    setDraftSaved(writeHotelDraft(draftKey, value));
+    setSynced((old) => ({ ...old, [key]: reponse }));
+    setConflicts((old) => {
+      const next = { ...old };
+      delete next[key];
+      return next;
+    });
+    setPreview(false);
+  }
+  async function syncDraft(mode: "load" | "save", overwrite = false) {
+    if (!onDraft || syncBusy || !building?.floors.includes(floor)) return;
+    const key = floorKey;
+    const current = localRef.current[key] ?? {};
+    const conflict = conflicts[key];
+    const known = synced[key];
+    if (
+      overwrite &&
+      !window.confirm(
+        t("استبدال نسخة الخادم بالمسودة المحلية؟", "Replace server draft with this local draft?"),
+      )
+    )
+      return;
+    if (mode === "save" && new TextEncoder().encode(JSON.stringify(current)).length > 12000) {
+      setSyncNotice((old) => ({
+        ...old,
+        [key]: t(
+          "المسودة أكبر من الحد المسموح للحفظ على الخادم؛ قلّل عدد البيانات.",
+          "Draft is too large for cloud storage; reduce its contents.",
+        ),
+      }));
+      return;
+    }
+    setSyncBusy(true);
+    try {
+      const response = floorDraftResponse.parse(
+        await onDraft(
+          mode === "load"
+            ? { op: "loadFloorDraft", buildingId, floor }
+            : {
+                op: "saveFloorDraft",
+                buildingId,
+                floor,
+                revision: overwrite && conflict ? conflict.revision : (known?.revision ?? 0),
+                draft: current,
+              },
+        ),
+      );
+      if (response.conflict) {
+        setConflicts((old) => ({ ...old, [key]: response }));
+        setSyncNotice((old) => ({
+          ...old,
+          [key]: t(
+            "توجد نسخة أحدث على جهاز آخر. اختر استرجاعها أو الاحتفاظ بنسختك.",
+            "A newer server version exists. Choose to restore it or keep your version.",
+          ),
+        }));
+        return;
+      }
+      if (mode === "load") {
+        const live = localRef.current[key] ?? {};
+        if (
+          Object.keys(live).length > 0 &&
+          !sameFloorDraft(live, response.draft) &&
+          !window.confirm(
+            t(
+              "استبدال المسودة المحلية بالنسخة المحفوظة على الخادم؟",
+              "Replace local draft with the server version?",
+            ),
+          )
+        )
+          return;
+        applyRemote(key, response);
+      } else {
+        setSynced((old) => ({ ...old, [key]: response }));
+        setConflicts((old) => {
+          const next = { ...old };
+          delete next[key];
+          return next;
+        });
+      }
+      setSyncNotice((old) => ({
+        ...old,
+        [key]:
+          mode === "load"
+            ? t("تم تحميل نسخة الخادم.", "Server version loaded.")
+            : t("تم حفظ نسخة المسودة على الخادم.", "Draft snapshot saved to server."),
+      }));
+    } catch {
+      setSyncNotice((old) => ({
+        ...old,
+        [key]: t(
+          "تعذرت المزامنة. المسودة المحلية لم تتغير؛ أعد المحاولة.",
+          "Sync failed. Your local draft was not changed; retry.",
+        ),
+      }));
+    } finally {
+      setSyncBusy(false);
+    }
+  }
   function changeFloor(building: string, nextFloor: string) {
     setBuilding(building);
     setFloor(nextFloor);
@@ -167,6 +292,7 @@ export function SmartRoomDistribution({
             <select
               className="h-10 rounded-md border bg-background px-2"
               value={buildingId}
+              disabled={syncBusy}
               onChange={(e) =>
                 changeFloor(
                   e.target.value,
@@ -190,6 +316,7 @@ export function SmartRoomDistribution({
                 <button
                   type="button"
                   key={value}
+                  disabled={syncBusy}
                   aria-pressed={floor === value}
                   className={
                     "flex items-center justify-between gap-2 rounded-lg border p-3 text-start " +
@@ -385,7 +512,7 @@ export function SmartRoomDistribution({
               {draft.raw.trim() && (
                 <div className="grid gap-2 sm:grid-cols-3">
                   <label className="grid gap-1 text-xs">
-                    {t("السعة", "Capacity")}
+                    {t("الحد الأقصى للنزلاء", "Maximum guests")}
                     <Input
                       type="number"
                       min={1}
@@ -439,6 +566,80 @@ export function SmartRoomDistribution({
             </article>
           );
         })}
+        {data.floorDraftSync && onDraft && (
+          <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-semibold flex gap-2 items-center">
+                  <CloudUpload className="size-4 text-primary" />
+                  {t("مسودة على الخادم", "Cloud draft")}
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "احفظ نسخة لاستكمال العمل بنفس الحساب من جهاز آخر.",
+                    "Save a snapshot to resume on another device using the same account.",
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  disabled={syncBusy || !building?.floors.includes(floor)}
+                  onClick={() => void syncDraft("load")}
+                >
+                  <Download className="size-4" />
+                  {t("استرجاع المسودة", "Restore draft")}
+                </Button>
+                <Button
+                  size="sm"
+                  type="button"
+                  disabled={syncBusy || !!conflicts[floorKey] || !building?.floors.includes(floor)}
+                  onClick={() => void syncDraft("save")}
+                >
+                  <CloudUpload className="size-4" />
+                  {t("حفظ على الخادم", "Save to server")}
+                </Button>
+              </div>
+            </div>
+            {conflicts[floorKey] && (
+              <div className="rounded-md border border-amber-500 p-2 text-sm">
+                <p>
+                  {t(
+                    "لم تُستبدل أي نسخة. راجع النسخة الأخرى أو اعتمد المحلية صراحة.",
+                    "Neither version was overwritten. Restore the other version or explicitly keep yours.",
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={syncBusy}
+                  onClick={() => void syncDraft("save", true)}
+                >
+                  {t("اعتماد النسخة المحلية", "Keep local version")}
+                </Button>
+              </div>
+            )}
+            <p role="status" className="text-xs text-muted-foreground">
+              {syncBusy
+                ? t("جارٍ المزامنة…", "Syncing…")
+                : (syncNotice[floorKey] ??
+                  (synced[floorKey]
+                    ? t("تم استرجاع النسخة المحفوظة.", "Saved version available.")
+                    : t(
+                        "لم تُحمّل نسخة الخادم لهذا الدور بعد.",
+                        "Server draft has not been loaded for this floor yet.",
+                      )))}
+            </p>
+            {synced[floorKey] && !sameFloorDraft(drafts, synced[floorKey].draft) && (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                {t("تعديلات محلية لم تُحفظ على الخادم.", "Unsynced local changes.")}
+              </p>
+            )}
+          </div>
+        )}
         {draftKey && (
           <p className="text-xs text-muted-foreground">
             {draftSaved
@@ -461,7 +662,7 @@ export function SmartRoomDistribution({
         {(result.invalid.length > 0 || exceedsType || result.total > 100 || oversized) && (
           <p role="alert" className="text-destructive">
             {t(
-              "راجع الأرقام والسعة والحد الأقصى 100 وحدة.",
+              "راجع الأرقام والحد الأقصى للنزلاء وعدد الوحدات (100).",
               "Check room numbers, capacity and the 100-unit limit.",
             )}
           </p>
@@ -515,7 +716,7 @@ export function SmartRoomDistribution({
           ) : (
             <Button
               type="button"
-              disabled={!valid}
+              disabled={!valid || syncBusy}
               onClick={() =>
                 onSave({
                   op: "distributeRooms",
@@ -523,6 +724,9 @@ export function SmartRoomDistribution({
                   buildingId,
                   floor,
                   groups: result.groups,
+                  ...(synced[floorKey] && !conflicts[floorKey]
+                    ? { draftRevision: synced[floorKey].revision }
+                    : {}),
                 })
               }
             >

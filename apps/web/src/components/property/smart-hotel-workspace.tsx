@@ -26,6 +26,8 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
   const [editId, setEditId] = useState(""),
     [name, setName] = useState(""),
     [floorText, setFloorText] = useState("");
+  const [renameFrom, setRenameFrom] = useState(""),
+    [renameTo, setRenameTo] = useState("");
   const parsed = importHotelRows(text, data),
     editable = data.rooms.filter((r) => r.id && r.revision !== undefined),
     chosen = editable.filter((r) => selected.includes(r.id!));
@@ -446,6 +448,8 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
                 setEditId(e.target.value);
                 setName(b?.name ?? "");
                 setFloorText(b?.floors.join("\n") ?? "");
+                setRenameFrom("");
+                setRenameTo("");
               }}
             >
               <option value="">{t("اختر", "Choose")}</option>
@@ -458,6 +462,74 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
           </label>
           {building && (
             <>
+              {data.floorDraftSync && (
+                <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <Layers3 className="size-4 text-primary" />
+                    {t("إعادة تسمية دور قائم", "Rename an existing floor")}
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-1 text-sm">
+                      {t("الدور الحالي", "Current floor")}
+                      <select
+                        className={controls}
+                        value={renameFrom}
+                        onChange={(e) => setRenameFrom(e.target.value)}
+                      >
+                        <option value="">{t("اختر الدور", "Choose floor")}</option>
+                        {building.floors.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-sm">
+                      {t("اسم الدور الجديد", "New floor name")}
+                      <Input
+                        value={renameTo}
+                        maxLength={32}
+                        onChange={(e) => setRenameTo(e.target.value)}
+                        placeholder={t("مثلاً: الدور الأرضي", "e.g. Ground floor")}
+                      />
+                    </label>
+                  </div>
+                  {renameFrom && (
+                    <p className="text-sm text-muted-foreground">
+                      {
+                        data.rooms.filter(
+                          (r) => r.buildingId === building.id && r.floor === renameFrom,
+                        ).length
+                      }{" "}
+                      {t(
+                        "وحدة مرتبطة. تظل الحجوزات وأرقام الوحدات كما هي.",
+                        "linked units. Reservations and unit numbers are preserved.",
+                      )}
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      !building.floors.includes(renameFrom) ||
+                      !renameTo.trim() ||
+                      building.floors.includes(renameTo.trim())
+                    }
+                    onClick={() => {
+                      if (!window.confirm(t("تأكيد تغيير اسم الدور؟", "Confirm floor rename?")))
+                        return;
+                      onSave({
+                        op: "renameFloor",
+                        requestId: crypto.randomUUID(),
+                        buildingId: building.id,
+                        floor: renameFrom,
+                        newFloor: renameTo.trim(),
+                        beforeFloors: building.floors,
+                      });
+                    }}
+                  >
+                    {t("تغيير اسم الدور", "Rename floor")}
+                  </Button>
+                </div>
+              )}
               <label>
                 {t("اسم المبنى", "Building name")}
                 <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
@@ -472,8 +544,8 @@ export function SmartHotelWorkspace({ data, ar, onSave }: Props) {
               </label>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "يمكن إضافة أدوار وإعادة ترتيبها، دون حذف أو تغيير أسماء الأدوار الحالية لحماية روابط الوحدات.",
-                  "Add and reorder floors; existing labels cannot be removed or renamed to protect unit links.",
+                  "يمكن إضافة أدوار وإعادة ترتيبها؛ استخدم أداة إعادة التسمية أعلاه لتغيير اسم دور قائم.",
+                  "Add and reorder floors; use the rename tool to change an existing floor.",
                 )}
               </p>
               <Button
