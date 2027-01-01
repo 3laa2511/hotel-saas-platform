@@ -1,3 +1,5 @@
+import { ZoneEditor } from "./nearby";
+import { zoneSchema } from "@/lib/nearby";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,6 +131,8 @@ async function compress(file: File) {
   }
 }
 const model = z.object({
+  zones: z.array(zoneSchema).default([]),
+  zoneRevision: z.number().int().default(0),
   description: z.string().nullable(),
   facilities: z.string().nullable(),
   photos: z.array(photo),
@@ -179,7 +183,7 @@ export function Showcase({
       });
       if (!r.ok) throw Error();
       set(model.parse(await r.json()));
-      msg(t("تم تحديث البيانات", "Updated"));
+      if ("op" in command && command.op !== "read") msg(t("تم تحديث البيانات", "Updated"));
     } catch {
       msg(
         t(
@@ -208,6 +212,13 @@ export function Showcase({
         </Button>
         {data && (
           <>
+            <ZoneEditor
+              key={scope.propertyId + data.zoneRevision}
+              ar={ar}
+              zones={data.zones}
+              revision={data.zoneRevision}
+              save={(command) => void run(command)}
+            />
             <form
               className="grid gap-3"
               onSubmit={(e) => {

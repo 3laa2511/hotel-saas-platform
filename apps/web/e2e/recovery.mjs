@@ -2156,6 +2156,12 @@ try {
   const { propertyId: hotelId } = scopeIds;
   assert.equal((await manage({ op: "read" }, travelerToken)).status, 403);
   await ok(manage({ op: "save", description: "Quiet", facilities: "Pool" }), "facilities");
+  const areaCommand={op:"zones",zones:[{name:"Test area",lat:18.2,lng:42.5,km:20}],revision:0};
+  assert.equal((await manage(areaCommand,travelerToken)).status,403);
+  assert.equal((await manage({...areaCommand,zones:[{...areaCommand.zones[0],km:151}]})).status,400);
+  assert.equal((await ok(manage(areaCommand),"save hotel area")).zoneRevision,1);
+  assert.ok(!(await manage(areaCommand)).ok);
+  assert.deepEqual((await ok(api("customer/offers",{action:"market"}),"areas")).find(x=>x.propertyId===hotelId).zones,areaCommand.zones);
   const picture = await page.evaluate(() =>
     document.createElement("canvas").toDataURL("image/webp"),
   );
@@ -2219,6 +2225,28 @@ try {
   await messenger.getByText("Where is reception?", { exact: true }).waitFor({ timeout: 8000 });
   await capture(mobileHotel, "guest-messenger.png");
   await messenger.getByRole("button", { name: "إغلاق المحادثة" }).click();
+  await mobileHotel.context().grantPermissions(["geolocation"],{origin});
+  await mobileHotel.context().setGeolocation({latitude:19.123456,longitude:43.678912,accuracy:10});
+  const leaked=[];
+  mobileHotel.on("request",r=>{if(/19[.]123456|43[.]678912|18[.]211234|42[.]512345/.test(r.url()+(r.postData()||"")))leaked.push(r.url())});
+  await travelMenu.getByRole("link",{name:"التنبيهات"}).click();
+  const guestButton=name=>mobileHotel.getByRole("button",{name,exact:true});
+  await guestButton("تابع عروض كل الفنادق داخل البوابة").click();
+  await guestButton("فعّل لهذه الجلسة").click();
+  await mobileHotel.getByText("تنبيهات القرب مفعّلة لهذه الجلسة",{exact:true}).waitFor({timeout:7000});
+  assert.equal(await mobileHotel.getByText(/أهلًا بك في نطاق/).count(),0);
+  await mobileHotel.context().setGeolocation({latitude:18.211234,longitude:42.512345,accuracy:10});
+  await mobileHotel.getByText(/أهلًا بك في نطاق Test area/).waitFor({timeout:7000});
+  await capture(mobileHotel,"nearby-offer.png");
+  await mobileHotel.getByRole("link",{name:"عرض الفندق والحجز"}).click();
+  assert.equal(new URL(mobileHotel.url()).searchParams.get("hotel"),hotelId);
+  await guestButton("إيقاف الموقع").click();
+  await travelMenu.getByRole("link",{name:"التنبيهات"}).click();
+  await guestButton("إيقاف تنبيهات المنصة").click();
+  await guestButton("تابع عروض كل الفنادق داخل البوابة").waitFor();
+  assert.deepEqual(leaked,[]);
+  assert.deepEqual((await ok(manage({op:"zones",zones:[],revision:1}),"disable zones")).zones,[]);
+  console.log("PASS consent, location outside, arrival alert, hotel link, opt-out, public zones and no coordinates in HTTP");
   const endrequests = await benchmark(mobileHotel, "requests");
   await travelMenu.getByRole("link", { name: "طلبات الحجز" }).click();
   await mobileHotel.getByRole("combobox").first().selectOption(hotelId);

@@ -1,3 +1,4 @@
+import {zoneSchema} from "@/lib/nearby";
 import {validWebStay} from "@/lib/daily-work";
 import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordCommand,employeeRecords} from "@/lib/room-work";
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
@@ -377,6 +378,7 @@ const offerRequest = z.discriminatedUnion("action",[
  z.strictObject({action:z.literal("concierge"),command:z.union([z.strictObject({op:z.literal("alerts")}),z.strictObject({op:z.literal("typing"),thread:uuid}),z.strictObject({op:z.enum(["seen","file"]),thread:uuid,message:z.string().regex(/^\d{1,18}$/)}),z.strictObject({op:z.literal("list"),offset:z.number().int().min(0).max(100000).optional()}),z.strictObject({op:z.literal("read"),thread:uuid,before:z.string().regex(/^\d{1,18}$/).optional()}),z.strictObject({op:z.literal("send"),thread:uuid.optional(),property:uuid.optional(),channel:z.enum(["desk","manager","owner","complaint"]).optional(),nonce:uuid,body:z.string().trim().min(1).max(1500),file:z.strictObject({mime:z.enum(["image/webp","audio/ogg","audio/webm","audio/mp4"]),data:z.string().min(32).max(800000).regex(/^[A-Za-z0-9+/]+={0,2}$/)}).optional()})])}),
  z.strictObject({action:z.literal("discover"),command:z.union([z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("favorite"),propertyId:uuid,enabled:z.boolean()}),z.strictObject({op:z.literal("visit"),propertyId:uuid})])}),
  z.strictObject({...offerScope,action:z.literal("showcase"),command:z.discriminatedUnion("op",[
+ z.strictObject({op:z.literal("zones"),revision:z.number().int().nonnegative(),zones:z.array(zoneSchema).max(3)}),
  z.strictObject({op:z.literal("read")}),z.strictObject({op:z.literal("save"),description:z.string().max(800),facilities:z.string().max(400)}),z.strictObject({op:z.literal("photo"),caption:z.string().trim().min(1).max(100),picture:z.string().max(240000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/=]+$/)}),
  z.strictObject({op:z.literal("remove"),photo:uuid}),z.strictObject({op:z.literal("schedule"),offerId:uuid,sendAt:z.iso.datetime(),favoritesOnly:z.boolean()}),z.strictObject({op:z.literal("cancel"),offerId:uuid})])}),
  z.strictObject({companyId:uuid.optional(),propertyId:uuid.optional(),action:z.literal("marketRead")}),

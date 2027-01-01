@@ -1,3 +1,5 @@
+import { NearbyAlerts } from "./nearby";
+import { zoneSchema } from "@/lib/nearby";
 import { PasswordRecovery } from "@/components/customer/password-recovery";
 import { useGuestSession } from "./guest-session";
 import { searchKey } from "@/lib/daily-work";
@@ -11,7 +13,7 @@ import { GuestNavigation } from "./guest-navigation";
 import { Gallery, Picture, photo } from "./showcase";
 import { CustomerPushSettings, disableLocalPush } from "./customer-push-settings";
 import { Heart } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { z } from "zod";
 import { Toaster, toast } from "sonner";
 import {
@@ -39,6 +41,7 @@ const schema = z.array(
     currency: z.string(),
     description: z.string().nullable().optional(),
     facilities: z.string().nullable().optional(),
+    zones: z.array(zoneSchema).max(3).default([]),
     images: z.array(photo).default([]),
     deals: z.array(
       z.object({
@@ -317,9 +320,26 @@ export function Market({
   const current = rows?.find(
     (h) => h.propertyId === selected?.propertyId && h.companyId === selected?.companyId,
   );
+  const verifyNearby = useCallback(
+    async () =>
+      !!token &&
+      z.object({ enabled: z.boolean() }).parse(await post({ action: "marketRead" }, token)).enabled,
+    [token],
+  );
+  const proximity =
+    enabled && token && rows && !failed ? (
+      <NearbyAlerts
+        ar={ar}
+        hotels={rows}
+        saved={saved}
+        visible={section === "alerts" || !!scope}
+        verify={verifyNearby}
+      />
+    ) : null;
   if (["trips", "profile", "reservations", "stay"].includes(section) && token && onExpired)
     return (
       <section className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border bg-card p-5">
+        {proximity}
         <h2 className="text-2xl font-bold">
           {section === "stay"
             ? t("خدمات الإقامة", "Stay services")
@@ -366,6 +386,7 @@ export function Market({
     );
   return (
     <section className="stay-discovery min-w-0 space-y-5">
+      {proximity}
       <Toaster position="top-center" />
       <div className="stay-panorama">
         <span className="stay-kicker">
@@ -789,7 +810,8 @@ export function Destination({ ar, token, scope }: { ar: boolean; token: string; 
           .object({ iban: z.string().optional(), beneficiary: z.string().optional() })
           .parse(await post({ ...scope, action: "destination", command }, token)),
       );
-      if ("op" in command && command.op !== "read") notice(t("تم تحديث بيانات الحساب", "Account details refreshed"));
+      if ("op" in command && command.op !== "read")
+        notice(t("تم تحديث بيانات الحساب", "Account details refreshed"));
     } catch {
       notice(t("تحقق من الآيبان وصلاحية المالك", "Check IBAN and owner access"));
     } finally {
@@ -797,7 +819,8 @@ export function Destination({ ar, token, scope }: { ar: boolean; token: string; 
     }
   }
   return (
-    <details open
+    <details
+      open
       className="rounded-xl border p-3"
       onToggle={(e) => {
         if (e.currentTarget.open && !bank && !busy) void run({ op: "read" });
