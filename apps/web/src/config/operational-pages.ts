@@ -1,4 +1,5 @@
 export const livePages = new Set([
+  "/team-time",
   "/live-demand",
   "/",
   "/about",

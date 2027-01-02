@@ -1,4 +1,5 @@
-import {usePresence} from "@/components/customer/demand";
+import { TeamClock } from "@/components/property/team-clock";
+import { usePresence } from "@/components/customer/demand";
 import { GuestSession } from "@/components/customer/guest-session";
 import { Concierge } from "@/components/customer/concierge";
 import { useState, type ReactNode } from "react";
@@ -28,7 +29,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const { audience, token, choices, selected } = useWorkforceSession();
   const { pathname, searchStr } = useRouterState({ select: (s) => s.location });
-  usePresence(token && (pathname === "/platform/login" || pathname === "/management/login" || pathname === "/staff/login") ? "/work" : pathname);
+  usePresence(
+    token &&
+      (pathname === "/platform/login" ||
+        pathname === "/management/login" ||
+        pathname === "/staff/login")
+      ? "/work"
+      : pathname,
+  );
   const query = new URLSearchParams(searchStr);
   const search = { companyId: query.get("companyId"), propertyId: query.get("propertyId") };
   const ar = locale === "ar";
@@ -44,7 +52,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signed = !!token && !guest && audience !== "staff";
   // The authenticated management/platform portal provides its own task-oriented navigation.
   // Avoid rendering a second, unrelated global menu around that workspace.
-  const dedicatedPortal = pathname === "/live-demand" || pathname === "/management/login" || pathname === "/platform/login";
+  const dedicatedPortal =
+    pathname === "/team-time" ||
+    pathname === "/live-demand" ||
+    pathname === "/management/login" ||
+    pathname === "/platform/login";
   const showOuterNavigation = signed && !dedicatedPortal;
   if (guestKey && !guest)
     return (
@@ -260,6 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : "max-w-[1440px] px-3 py-5 sm:px-6 lg:py-8")
               }
             >
+              {!guest && <TeamClock />}
               {children}
             </main>
           </div>

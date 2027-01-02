@@ -44,6 +44,7 @@ import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShiftSchedulingRouteImport } from './routes/shift-scheduling'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
+import { Route as TeamTimeRouteImport } from './routes/team-time'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 import { Route as WorkerCleaningRouteImport } from './routes/worker-cleaning'
 import { Route as ApiGuestCrmRouteImport } from './routes/api.guest-crm'
@@ -267,6 +268,11 @@ const ShiftSchedulingRoute = ShiftSchedulingRouteImport.update({
 const StayOperationsRoute = StayOperationsRouteImport.update({
   id: '/stay-operations',
   path: '/stay-operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamTimeRoute = TeamTimeRouteImport.update({
+  id: '/team-time',
+  path: '/team-time',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UiStatesRoute = UiStatesRouteImport.update({
@@ -574,6 +580,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/guest-crm': typeof ApiGuestCrmRoute
@@ -660,6 +667,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/guest-crm': typeof ApiGuestCrmRoute
@@ -747,6 +755,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
   '/api/guest-crm': typeof ApiGuestCrmRoute
@@ -835,6 +844,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/guest-crm'
@@ -921,6 +931,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/guest-crm'
@@ -1007,6 +1018,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
     | '/api/guest-crm'
@@ -1094,6 +1106,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShiftSchedulingRoute: typeof ShiftSchedulingRoute
   StayOperationsRoute: typeof StayOperationsRoute
+  TeamTimeRoute: typeof TeamTimeRoute
   UiStatesRoute: typeof UiStatesRoute
   WorkerCleaningRoute: typeof WorkerCleaningRoute
   ApiGuestCrmRoute: typeof ApiGuestCrmRoute
@@ -1390,6 +1403,13 @@ declare module '@tanstack/react-router' {
       path: '/stay-operations'
       fullPath: '/stay-operations'
       preLoaderRoute: typeof StayOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team-time': {
+      id: '/team-time'
+      path: '/team-time'
+      fullPath: '/team-time'
+      preLoaderRoute: typeof TeamTimeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ui-states': {
@@ -1774,6 +1794,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShiftSchedulingRoute: ShiftSchedulingRoute,
   StayOperationsRoute: StayOperationsRoute,
+  TeamTimeRoute: TeamTimeRoute,
   UiStatesRoute: UiStatesRoute,
   WorkerCleaningRoute: WorkerCleaningRoute,
   ApiGuestCrmRoute: ApiGuestCrmRoute,

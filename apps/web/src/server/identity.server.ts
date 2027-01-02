@@ -1720,6 +1720,14 @@ export async function handlePreventiveMaintenanceRequest(request:Request,config:
 
 const workforceInstant=z.string().datetime({offset:true});
 const workforceAction=z.discriminatedUnion("action",[
+ z.strictObject({action:z.literal("teamBoard"),days:z.number().int().min(0).max(6)}),
+ z.strictObject({...offerScope,action:z.literal("teamTime"),command:z.discriminatedUnion("op",[
+  z.strictObject({op:z.literal("tick")}),
+  z.strictObject({op:z.literal("board"),days:z.number().int().min(0).max(6)}),
+  z.strictObject({op:z.literal("policy"),hours:z.number().int().min(0).max(12)}),
+  z.strictObject({op:z.literal("flex"),hours:z.number().int().min(1).max(12),requestId:uuid}),
+  z.strictObject({op:z.literal("set"),expected:uuid,state:z.enum(["available","busy","meeting","training","field","meal","break","offline"])})
+ ])}),
  z.strictObject({...offerScope,action:z.literal("candidateWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("swapWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("correctionCandidates")}),
@@ -1831,6 +1839,10 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  if(d.action==="teamBoard"||d.action==="teamTime"){
+    const args=d.action==="teamBoard"?{c:null,p:null,d:{op:"board",days:d.days}}:{c:d.companyId,p:d.propertyId,d:d.command};
+    return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_team_time",fetcher,args,true));
+  }
   if(d.action==="scopes"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_workforce_scopes",fetcher,{},true);const x=workforceScopesResponse.safeParse(raw);if(!x.success||x.data.items.length>x.data.count||new Set(x.data.items.map(y=>y.company_id+":"+y.property_id)).size!==x.data.items.length||x.data.items.some(y=>!y.can_manage&&!y.can_self))throw new BoundaryError(503,"identity_unavailable");return jsonResponse(x.data);}
   if(d.action==="inviteAccept"){const raw=await providerRequest(config,token,"/rest/v1/rpc/hotel_accept_staff_invite",fetcher,{invitation_id:d.invitationId,token:d.code},true);if(raw===false)throw new BoundaryError(409,"booking_action_unavailable");if(raw!==true)throw new BoundaryError(503,"identity_unavailable");return jsonResponse({ok:true});}
   const scope={c:d.companyId,p:d.propertyId};
