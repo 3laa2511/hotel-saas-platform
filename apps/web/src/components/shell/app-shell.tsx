@@ -26,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { locale, t, toggleLocale } = usePreferences();
   const guestState = useState<string | null>(null);
   const [guestKey] = guestState;
+  const [routeChat, route] = useState<{ token: string; propertyId: string } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const { audience, token, choices, selected } = useWorkforceSession();
   const { pathname, searchStr } = useRouterState({ select: (s) => s.location });
@@ -71,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="meridian-workspace">
         {children}
-        <Concierge ar={ar} guest={false} token={token} />
+        {audience === "platform" && <Concierge ar={ar} guest={false} token={token} />}
       </div>
     );
   const booking =
@@ -272,17 +273,21 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : "max-w-[1440px] px-3 py-5 sm:px-6 lg:py-8")
               }
             >
-              {!guest && <TeamClock />}
+              {!guest && <TeamClock route={route} />}
               {children}
             </main>
           </div>
         </div>
-        <Concierge
-          key={(guest ? "guest" : audience) + (guest ? guestKey : token)}
-          ar={ar}
-          guest={guest}
-          token={guest ? guestKey : token}
-        />
+        {(guest ||
+          audience === "platform" ||
+          (routeChat?.token === token && routeChat?.propertyId === selected)) && (
+          <Concierge
+            key={(guest ? "guest" : audience) + (guest ? guestKey : token)}
+            ar={ar}
+            guest={guest}
+            token={guest ? guestKey : token}
+          />
+        )}
       </TooltipProvider>
     </GuestSession.Provider>
   );

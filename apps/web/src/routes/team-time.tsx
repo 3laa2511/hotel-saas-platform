@@ -1,8 +1,17 @@
+import { DutyPass } from "@/components/property/duty-pass";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock3, RefreshCw, Users, Timer, Coffee, WifiOff } from "lucide-react";
-import { snapshot, states, duration, activity, teamRequest, type Member } from "@/lib/team-time";
+import {
+  snapshot,
+  recordedStates,
+  states,
+  duration,
+  activity,
+  teamRequest,
+  type Member,
+} from "@/lib/team-time";
 import { statusNames, tones, useCounter } from "@/lib/team-display";
 import { useWorkforceSession } from "@/providers/workforce-session-provider";
 import { usePreferences } from "@/providers/preferences-provider";
@@ -310,8 +319,8 @@ function Dashboard({
           )}
           <p className="text-sm text-muted-foreground">
             {t(
-              "الاتصال يقيس ظهور شاشة العمل. الاستراحات والمهام المعلنة منفصلة. لا يُخصم انقطاع الاتصال من الحضور الرسمي. اضغط على موظف لعرض السجل.",
-              "Connection reflects visible work screens. Declared breaks and tasks are separate. Disconnection never deducts attendance. Select a person for the timeline.",
+              "اضغط على اسم الموظف لإصدار كود الحضور من حساب المالك. الحالة «متصل» فقط تسمح باستقبال المحادثات أثناء الدوام المؤكّد حسب الصلاحية. الاستراحات والمهام المعلنة منفصلة. لا يُخصم انقطاع الاتصال من الحضور الرسمي. اضغط على موظف لعرض السجل.",
+              "Open a staff record to issue a code as owner. Only verified online staff can receive authorized chats. Declared breaks and tasks are separate. Disconnection never deducts attendance. Select a person for the timeline.",
             )}
           </p>
           {!visible.length && (
@@ -376,6 +385,15 @@ function Dashboard({
                   </div>
                 </summary>
                 <div className="mt-4 space-y-3 border-t pt-3 text-sm">
+                  {!scope && days === 0 && (
+                    <DutyPass
+                      token={token}
+                      now={Date.parse(r.end) + elapsed}
+                      r={r}
+                      ar={ar}
+                      refresh={() => q.refetch()}
+                    />
+                  )}
                   <p className="rounded-xl bg-muted p-3">
                     {t("مهام الغرف المكتملة", "Completed room tasks")}{" "}
                     <strong>{r.completed}</strong> ·{" "}
@@ -392,7 +410,7 @@ function Dashboard({
                     </div>
                   ))}
                   <div className="flex gap-3 flex-wrap">
-                    {states
+                    {recordedStates
                       .filter((s) => a.totals[s] > 0)
                       .map((s) => (
                         <span key={s}>

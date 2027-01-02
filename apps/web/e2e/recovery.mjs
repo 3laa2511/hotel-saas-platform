@@ -945,31 +945,58 @@ try {
   assert.notEqual((await team(m,boardCommand,{companyId:other.companyId,propertyId:hotel.propertyId})).status,200);
   const tick=(await ok(team(cleanerToken,{op:"tick"}),"team tick")).items[0];
   assert.equal(tick.worker,cleaner.id);
-  assert.equal(tick.last.state,"online");
-  const setState={op:"set",expected:tick.last.id,state:"break"};
-  const updates=await Promise.all([team(cleanerToken,setState),team(cleanerToken,{...setState,state:"busy"})]);
+  assert.equal(tick.last,null);
+  const issue=async workerId=>(await ok(team(token,{op:"issue",workerId}),"owner issue")).code;
+  assert.equal((await team(m,{op:"issue",workerId:cleaner.id})).status,403);
+  assert.equal((await team(cleanerToken,{op:"set",state:"online",expected:crypto.randomUUID()})).status,403);
+
+  const attempt=(who,code)=>team(who,{op:"start",code,hours:8,requestId:crypto.randomUUID()});
+  assert.notEqual((await team(cleanerToken,{op:"flex",hours:8,requestId:crypto.randomUUID()})).status,200);
+  const stale=await issue(cleaner.id);
+  await ok(team(token,{op:"revoke",workerId:cleaner.id}),"owner revoke");
+  assert.ok((await ok(attempt(cleanerToken,stale),"revoked code")).denied);
+  const expired=await issue(cleaner.id);
+  await sql`update hotel_private.duty_passes set expires_at=now()-interval '1 second' where worker_id=${cleaner.id} and revoked_at is null`;
+  assert.ok((await ok(attempt(cleanerToken,expired),"expired")).denied);
+  const blocked=await issue(cleaner.id);
+  for(let i=0;i<5;i++)assert.ok((await ok(attempt(cleanerToken,stale),"bad code")).denied);
+  assert.ok((await ok(attempt(cleanerToken,blocked),"locked")).denied);
+  const issuer=await browser.newPage({viewport:{width:390,height:844}});
+  issuer.setDefaultTimeout(9000);
+  issuer.on("dialog",d=>d.accept());
+  await issuer.goto(origin+"/platform/login",{waitUntil:"networkidle"});
+  await issuer.locator("input[name=email]").fill(email);
+  await issuer.locator("#portal-password").fill(password);
+  await issuer.locator("button[type=submit]").last().click();
+  await issuer.locator("[data-team-time]").click();
+  const workerRecord=issuer.locator("details").filter({hasText:"Isolated cleaner"}).first();
+  await workerRecord.locator("summary").click();
+  await workerRecord.locator("select").selectOption("8");
+  await workerRecord.locator("[data-issue-pass]").click();
+  const pin=await workerRecord.locator("code").innerText();
+  assert.match(pin,/^[A-F0-9]{10}$/);
+  await issuer.close();
+  console.log("PASS mobile owner issues one-time individual code");
+  assert.ok((await ok(attempt(m,pin),"wrong worker")).denied);
+  assert.equal((await ok(team(cleanerToken,{op:"tick"}),"one shift")).items[0].singleHours,8);
+  assert.notEqual((await team(cleanerToken,{op:"start",hours:12,code:pin,requestId:crypto.randomUUID()})).status,200);
+  const flexStart={op:"start",hours:8,code:pin,requestId:crypto.randomUUID()};
+  const [flex1,flex2]=await Promise.all([1,2].map(()=>ok(team(cleanerToken,flexStart),"single verified check in")));
+  assert.ok(flex1.id);
+  assert.equal(flex1.id,flex2.id);
+  assert.ok((await ok(attempt(cleanerToken,pin),"used code")).denied);
+  const onDuty=(await ok(team(cleanerToken,{op:"tick"}),"punch status")).items[0];
+  assert.equal(onDuty.last.state,"online");
+  assert.ok(onDuty.verifiedUntil);
+  assert.ok(onDuty.shifts.find(s=>s.id===flex1.id).in);
+  const setState={op:"set",expected:onDuty.last.id,state:"break"};
+  const updates=await Promise.all([team(cleanerToken,setState),team(cleanerToken,{...setState,state:"bathroom"})]);
   assert.deepEqual(updates.map(r=>r.status).sort(),[200,409]);
   const branchTeam=(await ok(team(m,boardCommand),"manager board")).items;
   assert.ok(branchTeam.every(x=>x.property===scopeIds.propertyId));
   assert.equal(branchTeam.find(x=>x.worker===cleaner.id).periods.length,2);
   assert.ok((await ok(allTeam(token),"owner board")).items.some(x=>x.worker===cleaner.id));
-  const flexStart={op:"flex",hours:8,requestId:crypto.randomUUID()};
-  assert.equal((await team(cleanerToken,flexStart)).status,403);
-  assert.equal((await team(cleanerToken,{op:"policy",hours:8})).status,403);
-  await ok(team(m,{op:"policy",hours:8}),"enable flex");
-  const [flex1,flex2]=await Promise.all([1,2].map(()=>ok(team(cleanerToken,flexStart),"single flex check in")));
-  assert.equal(flex1.id,flex2.id);
-  assert.equal((await team(cleanerToken,{...flexStart,requestId:crypto.randomUUID()})).status,409);
-  const onDuty=(await ok(team(cleanerToken,{op:"tick"}),"punch status")).items[0];
-  assert.equal(onDuty.last.state,"available");
-  assert.ok(onDuty.shifts.find(s=>s.id===flex1.id).in);
-  await ok(team(cleanerToken,{op:"set",state:"meal",expected:onDuty.last.id}),"meal");
-  await ok(api("reservation/workforce",{...scopeIds,action:"punch",kind:"checkOut",shiftId:flex1.id,requestId:crypto.randomUUID()},cleanerToken),"flex check out");
-  const clockedOut=(await ok(team(cleanerToken,{op:"tick"}),"after shift")).items[0];
-  assert.equal(clockedOut.last.state,"offline");
-  assert.ok(clockedOut.shifts.find(s=>s.id===flex1.id).out);
-  await ok(team(token,{op:"policy",hours:0}),"disable flex");
-  console.log("PASS scoped team board, concurrent status CAS, policy, atomic flexible shift, official checkout");
+  console.log("PASS owner-only issue, revoke, lockout, verified flex concurrency, identity and single use");
   const roomContext = await ok(roomWork({ op: "room", roomId }), "room context");
   assert.ok(roomContext.bookings.some((b) => b.id === reservationId && b.inHouse));
   assert.ok(roomContext.workers.some((w) => w.id === cleaner.id && w.kinds.includes("cleaning")));
@@ -1028,6 +1055,10 @@ try {
   await workerPage.getByText("لا توجد نتائج مطابقة", { exact: true }).first().waitFor();
   await workerPage.getByLabel("حالة المهمة").first().selectOption("assigned");
   await workerPage.getByRole("button", { name: "وصلت / بدء المهمة" }).first().waitFor();
+  await ok(api("reservation/workforce",{...scopeIds,action:"punch",kind:"checkOut",shiftId:flex1.id,requestId:crypto.randomUUID()},cleanerToken),"flex check out");
+  const clockedOut=(await ok(team(cleanerToken,{op:"tick"}),"after shift")).items[0];
+  assert.equal(clockedOut.last.state,"offline");
+  assert.ok(clockedOut.shifts.find(s=>s.id===flex1.id).out);
   await workerPage.close();
   console.log("PASS mobile worker login and assignment lookup by instruction and state");
   assert.equal((await roomWork({ op: "start", id: mine.id, version: mine.version })).status, 403);
@@ -1400,6 +1431,13 @@ try {
   assert.equal((await guestProfile(saveProfile, guest)).status, 403);
   await sql`insert into public.hotel_department_grants(company_id,property_id,department_id,user_id,role) select company_id,property_id,id,${employee.id},'frontDesk' from public.hotel_departments where property_id=${scope.property_id} and code='frontOffice'`;
   assert.equal((await ok(cashier({ op: "access" }, staff), "reception")).reception, true);
+  await ok(team(m,{op:"policy",hours:8}),"enable flex");
+  const scheduled=await ok(api("reservation/workforce",{action:"publish",...scopeIds,workerId:employee.id,startsAt:new Date(Date.now()-120000).toISOString(),endsAt:new Date(Date.now()+3600000).toISOString(),requestId:crypto.randomUUID(),reason:"Isolated attendance"},m),"schedule");
+  assert.notEqual((await api("reservation/workforce",{...scopeIds,action:"punch",kind:"checkIn",shiftId:scheduled.id,requestId:crypto.randomUUID()},staff)).status,200);
+  const statusFor=async(who,state)=>{
+    const last=(await ok(team(who,{op:"tick"}),"current state")).items[0].last;
+    return ok(team(who,{op:"set",state,expected:last.id}),state)
+  };
   const chat = (who, command) => api("customer/offers", { action: "concierge", command }, who);
   for (const [channel, recipient] of [
     ["desk", staff],
@@ -1418,6 +1456,44 @@ try {
     const thread = (await ok(first, "start " + channel)).id;
     assert.equal((await ok(duplicate, "duplicate")).id, thread);
     const read = { op: "read", thread };
+    if(channel==="desk"||channel==="manager"){
+      assert.equal((await chat(recipient,read)).status,403);
+      if(channel==="desk"){
+        const code=await issue(employee.id);
+        const agent=await browser.newPage({viewport:{width:390,height:844}});
+        agent.setDefaultTimeout(9000);
+        agent.on("dialog",d=>d.accept());
+        await agent.goto(origin+"/staff/login",{waitUntil:"networkidle"});
+        await agent.locator("input[name=branch]").fill("isolated-01");
+        await agent.locator("input[name=email]").fill(employee.email);
+        await agent.locator("input[name=password]").fill(password);
+        await agent.locator("form button[type=submit]").first().click();
+        await agent.locator("[data-duty-input]").waitFor();
+        await agent.waitForFunction(()=>{const input=document.querySelector("[data-duty-input]");if(!input)return false;const box=input.getBoundingClientRect();return box.top>=50&&box.bottom<=innerHeight&&document.activeElement===input;});
+        await capture(agent,"staff-code.png");
+        assert.equal(await agent.getByRole("button",{name:"رسائل النزلاء",exact:true}).count(),0);
+        await agent.locator("[data-duty-input]").fill(code);
+        await agent.locator("[data-punch]").click();
+        await agent.getByRole("button",{name:/رسائل النزلاء/}).waitFor();
+        await agent.locator("[data-team-clock] button[aria-expanded]").click();
+        assert.equal(await agent.locator("[data-state-choice]").count(),7);
+        await capture(agent,"staff-seven.png");
+        await agent.locator('[data-state-choice="bathroom"]').click();
+        await agent.locator("[data-team-clock] button[aria-expanded=false]").filter({hasText:"حمام"}).waitFor();
+        assert.equal(await agent.getByRole("button",{name:/رسائل النزلاء/}).count(),0);
+        await agent.close();
+        console.log("PASS mobile verified check-in opens chat, seven choices, bathroom pauses chat");
+      }else assert.ok((await ok(attempt(m,await issue(reviewer.id)),"manager verified")).id);
+      for(const state of ["break","meeting","training","offline","bathroom","field"]){
+        await statusFor(recipient,state);
+        assert.equal((await chat(recipient,read)).status,403);
+        assert.equal((await ok(chat(recipient,{op:"alerts"}),"paused alerts")).unread,0);
+        assert.equal((await ok(chat(recipient,{op:"list"}),"paused inbox")).threads.length,0);
+        assert.equal((await chat(recipient,{op:"send",thread,body:"blocked",nonce:crypto.randomUUID()})).status,403);
+      }
+      await statusFor(recipient,"online");
+      console.log("PASS queue until verified, six paused states, resume",channel);
+    }
     assert.equal((await ok(chat(recipient, read), "read " + channel)).messages.length, 1);
     const msg = (await ok(chat(recipient, read), "read latest")).messages[0].id;
     assert.ok((await ok(chat(recipient, { op: "alerts" }), "alert")).unread > 0);
@@ -1453,6 +1529,13 @@ try {
       (await ok(chat(guest, read), "guest reads reply")).messages[1].text,
       "Staff response",
     );
+    if(channel==="desk"){
+      await sql`update hotel_private.team_intervals set seen=seen-interval '100 seconds',began=began-interval '100 seconds',until_at=now()-interval '10 seconds' where worker_id=${employee.id} and until_at>now()`;
+      assert.equal((await chat(staff,read)).status,403);
+      await ok(api("reservation/workforce",{...scopeIds,action:"punch",kind:"checkOut",shiftId:scheduled.id,requestId:crypto.randomUUID()},staff),"scheduled checkout");
+      assert.equal((await chat(staff,read)).status,403);
+      assert.notEqual((await team(staff,{op:"set",state:"online",expected:crypto.randomUUID()})).status,200);
+    }
     if (channel === "owner") {
       const samples = await page.evaluate(async () => {
         const canvas = document.createElement("canvas");

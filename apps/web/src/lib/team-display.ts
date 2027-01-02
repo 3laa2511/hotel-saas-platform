@@ -8,6 +8,7 @@ export const statusNames: Record<State, [string, string, string, string]> = {
   meeting: ["اجتماع", "Meeting", "बैठक", "মিটিং"],
   training: ["تدريب", "Training", "प्रशिक्षण", "প্রশিক্ষণ"],
   break: ["استراحة", "Break", "ब्रेक", "বিরতি"],
+  bathroom: ["حمام", "Restroom", "शौचालय", "শৌচাগার"],
   meal: ["وجبة", "Meal", "भोजन", "খাবার"],
   offline: ["غير متصل", "Offline", "ऑफ़लाइन", "অফলাইন"],
 };
@@ -19,6 +20,7 @@ export const tones: Record<State, string> = {
   meeting: "bg-purple-700",
   training: "bg-blue-700",
   break: "bg-amber-600",
+  bathroom: "bg-cyan-700",
   meal: "bg-orange-700",
   offline: "bg-slate-500",
 };

@@ -526,6 +526,16 @@ export function Concierge({
                     </div>
                   ))}
                 </div>
+                {guest &&
+                  ["desk", "manager"].includes(active.channel) &&
+                  active.messages.at(-1)?.guest && (
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "رسالتك محفوظة في قائمة الانتظار حتى يردّ أحد المتاحين من الفريق.",
+                        "Your message stays in the queue until an available team member replies.",
+                      )}
+                    </p>
+                  )}
                 {active.typing && (
                   <p role="status" className="text-sm text-muted-foreground">
                     {t("يكتب الآن…", "Typing…")}

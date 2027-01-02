@@ -2,6 +2,16 @@ import { z } from "zod";
 
 export const states = [
   "online",
+  "break",
+  "meeting",
+  "training",
+  "offline",
+  "bathroom",
+  "field",
+] as const;
+export const recordedStates = [
+  "bathroom",
+  "online",
   "available",
   "busy",
   "field",
@@ -11,8 +21,8 @@ export const states = [
   "meal",
   "offline",
 ] as const;
-export type State = (typeof states)[number];
-const state = z.enum(states);
+export type State = (typeof recordedStates)[number];
+const state = z.enum(recordedStates);
 const timestamp = z.string().datetime({ offset: true });
 export const snapshot = z.object({
   at: timestamp,
@@ -31,6 +41,9 @@ export const snapshot = z.object({
       start: timestamp,
       end: timestamp,
       flex: z.number(),
+      singleHours: z.number().nullable(),
+      verifiedUntil: timestamp.nullable(),
+      passUntil: timestamp.nullable(),
       last: z
         .object({
           id: z.string().uuid(),
@@ -79,6 +92,7 @@ export function activity(row: Member, elapsed = 0) {
     training: 0,
     break: 0,
     meal: 0,
+    bathroom: 0,
     offline: 0,
   };
   const timeline: { state: State; from: number; to: number }[] = [];

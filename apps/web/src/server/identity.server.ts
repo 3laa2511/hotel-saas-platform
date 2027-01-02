@@ -1725,8 +1725,10 @@ const workforceAction=z.discriminatedUnion("action",[
   z.strictObject({op:z.literal("tick")}),
   z.strictObject({op:z.literal("board"),days:z.number().int().min(0).max(6)}),
   z.strictObject({op:z.literal("policy"),hours:z.number().int().min(0).max(12)}),
-  z.strictObject({op:z.literal("flex"),hours:z.number().int().min(1).max(12),requestId:uuid}),
-  z.strictObject({op:z.literal("set"),expected:uuid,state:z.enum(["available","busy","meeting","training","field","meal","break","offline"])})
+  z.strictObject({op:z.literal("issue"),workerId:uuid,hours:z.number().int().min(4).max(12).optional()}),
+  z.strictObject({op:z.literal("revoke"),workerId:uuid}),
+  z.strictObject({op:z.literal("start"),code:z.string().regex(/^[0-9A-F]{10}$/),shiftId:uuid.optional(),hours:z.number().int().min(1).max(12).optional(),requestId:uuid}),
+  z.strictObject({op:z.literal("set"),expected:uuid,state:z.enum(["online","meeting","training","field","bathroom","break","offline"])})
  ])}),
  z.strictObject({...offerScope,action:z.literal("candidateWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.strictObject({...offerScope,action:z.literal("swapWithdraw"),itemId:uuid,requestId:uuid,reason:z.string().trim().min(1).max(500)}),
