@@ -53,7 +53,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const signed = !!token && !guest && audience !== "staff";
   // The authenticated management/platform portal provides its own task-oriented navigation.
   // Avoid rendering a second, unrelated global menu around that workspace.
+  const weekly = ["/team-planner", "/my-week", "/my-tasks"].includes(pathname);
   const dedicatedPortal =
+    weekly ||
     pathname === "/team-time" ||
     pathname === "/live-demand" ||
     pathname === "/management/login" ||
@@ -118,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   Hospitality<span className="text-primary">OS</span>
                 </span>
               </Link>
-              {signed && hotel && (
+              {signed && hotel && pathname !== "/team-planner" && (
                 <div className="min-w-0 flex-1 border-s ps-3 text-sm">
                   <p className="truncate font-semibold">
                     <bdi>{hotel.property_name}</bdi>
@@ -131,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </div>
               )}
               <div className="flex shrink-0 items-center gap-2">
-                {!dedicatedPortal && pathname !== "/access" && pathname !== "/staff/login" && (
+                {(!dedicatedPortal || weekly) && pathname !== "/access" && pathname !== "/staff/login" && (
                   <button
                     type="button"
                     onClick={toggleLocale}
@@ -142,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <span className="hidden sm:inline">{t.topbar.languageShort}</span>
                   </button>
                 )}
-                {pathname === "/book" ? (
+                {weekly ? null : pathname === "/book" ? (
                   <Link
                     className="rounded-xl border bg-card px-3 py-2.5 text-sm font-medium hover:bg-muted"
                     to="/about"

@@ -961,6 +961,29 @@ try {
   const blocked=await issue(cleaner.id);
   for(let i=0;i<5;i++)assert.ok((await ok(attempt(cleanerToken,stale),"bad code")).denied);
   assert.ok((await ok(attempt(cleanerToken,blocked),"locked")).denied);
+  const weekly=(who,command,ids=scopeIds)=>api("reservation/workforce",{action:"weekly",...ids,command},who);
+  const weekRead=(who,offset=0)=>ok(weekly(who,{op:"read",offset}),"weekly read");
+  const futureWeek=(await weekRead(token,3)).week;
+  const queuedWeek={op:"plan",worker:cleaner.id,week:futureWeek,mode:"thursday",repeat:2,slots:[{day:2,from:"22:00",to:"06:00"}],requestId:crypto.randomUUID()};
+  for(const outsider of [m,cleanerToken,travelerToken])assert.notEqual((await weekly(outsider,queuedWeek)).status,200);
+  assert.notEqual((await weekly(cleanerToken,{op:"read",offset:0},{companyId:other.companyId,propertyId:hotel.propertyId})).status,200);
+  await Promise.all([1,2].map(()=>ok(weekly(token,queuedWeek),"queue once")));
+  const release=(await weekRead(token,3)).plans[0];
+  assert.equal((await weekRead(token,4)).plans.length,1);
+  const hiddenWeek=await weekRead(cleanerToken,3);
+  assert.equal(hiddenWeek.people.length,1);
+  assert.equal(hiddenWeek.plans.length+hiddenWeek.shifts.length,0);
+  const [checkDay]=await sql`select extract(dow from due at time zone 'Asia/Riyadh')::int dow from hotel_private.week_batches where id=${release.id}`;
+  assert.equal(checkDay.dow,4);
+  await sql`update hotel_private.week_batches set due=now()-interval '1 second' where id=${release.id}`;
+  await sql`select hotel_private.release_due_weeks()`;
+  const night=(await weekRead(cleanerToken,3)).shifts[0];
+  assert.equal(Date.parse(night.end)-Date.parse(night.start),8*3600000);
+  assert.equal((await weekly(token,{...queuedWeek,mode:"now",repeat:1,requestId:crypto.randomUUID()})).status,409);
+  assert.equal((await weekly(token,{...queuedWeek,week:(await weekRead(token,4)).week,repeat:1,mode:"now",requestId:crypto.randomUUID()})).status,409);
+  const queuedAgain=(await weekRead(token,4)).plans[0];
+  await ok(weekly(token,{op:"withdraw",id:queuedAgain.id}),"withdraw pending only");
+  console.log("PASS private Thursday release, overnight shifts, repeat, conflict, withdrawal and idempotency");
   const issuer=await browser.newPage({viewport:{width:390,height:844}});
   issuer.setDefaultTimeout(9000);
   issuer.on("dialog",d=>d.accept());
@@ -968,6 +991,29 @@ try {
   await issuer.locator("input[name=email]").fill(email);
   await issuer.locator("#portal-password").fill(password);
   await issuer.locator("button[type=submit]").last().click();
+  await issuer.locator("[data-planner]").click();
+  await issuer.locator("select[aria-label=الفندق]").selectOption(scopeIds.propertyId);
+  await issuer.locator("[data-week-worker]").selectOption(cleaner.id);
+  await issuer.locator("[data-preset='2']").click();
+  await issuer.locator("[data-slot='2']").click();
+  await issuer.getByLabel("توقيت النشر").selectOption("now");
+  await capture(issuer,"planner-mobile.png");
+  await issuer.locator("[data-publish-week]").click();
+  await issuer.getByText("تم نشر الورديات المستحقة.").waitFor();
+  await issuer.setViewportSize({width:1440,height:910});
+  await issuer.locator("[data-weekly] details summary").click();
+  await issuer.locator("[data-coverage]").getByText("07:00 – 24:00",{exact:true}).waitFor();
+  await issuer.locator("[data-coverage]").scrollIntoViewIfNeeded();
+  await capture(issuer,"planner-desktop.png");
+  await issuer.evaluate(()=>window.scrollTo(0,0));
+  await capture(issuer,"planner-overview.png");
+  await issuer.locator("[data-weekly]").getByRole("button",{name:"المهام",exact:true}).click();
+  await issuer.locator("[data-add-task] select").selectOption(cleaner.id);
+  await issuer.locator("[name=task]").fill("Inspect linen schedule");
+  await issuer.locator("[data-add-task] button").click();
+  await issuer.getByText("تمت إضافة المهمة").waitFor();
+  await issuer.getByText("العودة لمساحة العمل",{exact:true}).click();
+  await issuer.setViewportSize({width:390,height:844});
   await issuer.locator("[data-team-time]").click();
   const workerRecord=issuer.locator("details").filter({hasText:"Isolated cleaner"}).first();
   await workerRecord.locator("summary").click();
@@ -1055,6 +1101,37 @@ try {
   await workerPage.getByText("لا توجد نتائج مطابقة", { exact: true }).first().waitFor();
   await workerPage.getByLabel("حالة المهمة").first().selectOption("assigned");
   await workerPage.getByRole("button", { name: "وصلت / بدء المهمة" }).first().waitFor();
+  await workerPage.locator("a[href='/my-week']").first().click();
+  await workerPage.getByRole("button",{name:"الأسبوع القادم",exact:true}).click();
+  await workerPage.locator("[data-ack]").click();
+  await workerPage.getByText("من أمس",{exact:true}).waitFor();
+  await workerPage.getByText("تم تأكيد الاطلاع").waitFor();
+  assert.ok((await weekRead(token,1)).shifts.find(x=>x.worker===cleaner.id).seen);
+  await capture(workerPage,"staff-week.png");
+  await workerPage.locator("a[href='/my-tasks']").first().click();
+  const ownTask=workerPage.locator("[data-action-card]").filter({hasText:"Inspect linen schedule"});
+  await ownTask.locator("[data-finish-task]").click();
+  await ownTask.locator("textarea").fill("Checklist signed");
+  await ownTask.locator("[data-confirm-task]").click();
+  await workerPage.getByText("تم تأكيد الإنجاز").waitFor();
+  const completedAction=(await weekRead(token)).tasks.find(x=>x.title==="Inspect linen schedule");
+  assert.ok(completedAction.done);
+  assert.equal(completedAction.note,"Checklist signed");
+  assert.ok(!(await weekRead(techToken)).tasks.some(x=>x.id===completedAction.id));
+  assert.notEqual((await weekly(techToken,{op:"complete",source:"general",id:completedAction.id,version:1})).status,200);
+  assert.ok(await workerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await capture(workerPage,"staff-tasks.png");
+  const ownLog={op:"assign",worker:cleaner.id,date:(await weekRead(cleanerToken)).today,title:"Overnight handover",requestId:crypto.randomUUID()};
+  assert.notEqual((await weekly(cleanerToken,{...ownLog,worker:(await weekRead(techToken)).people[0].id})).status,200);
+  await Promise.all([1,2].map(()=>ok(weekly(cleanerToken,ownLog),"log own work once")));
+  const ownLogs=(await weekRead(token)).tasks.filter(x=>x.title===ownLog.title);
+  assert.equal(ownLogs.length,1);
+  assert.equal(ownLogs[0].personal,true);
+  const finishOwn={op:"complete",source:"general",version:1,id:ownLogs[0].id};
+  await ok(weekly(cleanerToken,finishOwn),"complete without note");
+  assert.equal((await weekly(cleanerToken,{...finishOwn,note:"second"})).status,409);
+  assert.equal((await weekRead(token)).tasks.find(x=>x.id===ownLogs[0].id).note,null);
+  console.log("PASS mobile owner planner, employee receipt, assigned task, private note and completion");
   await ok(api("reservation/workforce",{...scopeIds,action:"punch",kind:"checkOut",shiftId:flex1.id,requestId:crypto.randomUUID()},cleanerToken),"flex check out");
   const clockedOut=(await ok(team(cleanerToken,{op:"tick"}),"after shift")).items[0];
   assert.equal(clockedOut.last.state,"offline");
@@ -1071,7 +1148,7 @@ try {
     409,
   );
   await ok(
-    roomWork({ op: "complete", id: mine.id, version: mine.version + 1 }, cleanerToken),
+    weekly(cleanerToken,{ op:"complete", source:"room", id:mine.id, version:mine.version+1, note:"Internal room checklist" }),
     "complete assignment",
   );
   const guestActivity = (
@@ -1080,6 +1157,8 @@ try {
       "guest room activity",
     )
   ).tasks;
+  assert.equal((await weekRead(token)).tasks.find(x=>x.id===mine.id).note,"Internal room checklist");
+  assert.ok(!JSON.stringify(guestActivity).includes("Internal room checklist"));
   assert.equal(guestActivity[0].status, "completed");
   assert.equal(guestActivity[0].instruction, taskCommand.instruction);
   assert.equal(

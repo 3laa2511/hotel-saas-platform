@@ -156,6 +156,7 @@ const guestCalls = new Set([
 ]);
 const shared = new Set(["hotel_concierge", "hotel_current_session_exists", "hotel_branch_session"]);
 const staffCalls = new Set([
+  "hotel_weekly",
   "hotel_team_time",
   "hotel_room_work",
   "hotel_employee_records",

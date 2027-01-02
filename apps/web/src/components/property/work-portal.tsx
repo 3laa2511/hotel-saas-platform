@@ -628,6 +628,17 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
               )}
               {portal === "platform" && (
                 <Link
+                  data-planner
+                  to="/team-planner"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-sky-800 p-3 font-bold text-white"
+                  aria-label={ar ? "الجدول والمهام" : "Schedule & tasks"}
+                >
+                  <CalendarRange size={20} />
+                  {!navCollapsed && (ar ? "الجدول والمهام" : "Schedule & tasks")}
+                </Link>
+              )}
+              {portal === "platform" && (
+                <Link
                   data-team-time
                   to="/team-time"
                   aria-label={ar ? "حضور الفريق" : "Team attendance"}

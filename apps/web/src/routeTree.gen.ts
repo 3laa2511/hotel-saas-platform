@@ -30,6 +30,8 @@ import { Route as LaundryRouteImport } from './routes/laundry'
 import { Route as LeaveManagementRouteImport } from './routes/leave-management'
 import { Route as LiveDemandRouteImport } from './routes/live-demand'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
+import { Route as MyTasksRouteImport } from './routes/my-tasks'
+import { Route as MyWeekRouteImport } from './routes/my-week'
 import { Route as MyWorkRouteImport } from './routes/my-work'
 import { Route as OperationsRouteImport } from './routes/operations'
 import { Route as OrganizationStructureRouteImport } from './routes/organization-structure'
@@ -44,6 +46,7 @@ import { Route as RoomsRouteImport } from './routes/rooms'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShiftSchedulingRouteImport } from './routes/shift-scheduling'
 import { Route as StayOperationsRouteImport } from './routes/stay-operations'
+import { Route as TeamPlannerRouteImport } from './routes/team-planner'
 import { Route as TeamTimeRouteImport } from './routes/team-time'
 import { Route as UiStatesRouteImport } from './routes/ui-states'
 import { Route as WorkerCleaningRouteImport } from './routes/worker-cleaning'
@@ -200,6 +203,16 @@ const MaintenanceRoute = MaintenanceRouteImport.update({
   path: '/maintenance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MyTasksRoute = MyTasksRouteImport.update({
+  id: '/my-tasks',
+  path: '/my-tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyWeekRoute = MyWeekRouteImport.update({
+  id: '/my-week',
+  path: '/my-week',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MyWorkRoute = MyWorkRouteImport.update({
   id: '/my-work',
   path: '/my-work',
@@ -268,6 +281,11 @@ const ShiftSchedulingRoute = ShiftSchedulingRouteImport.update({
 const StayOperationsRoute = StayOperationsRouteImport.update({
   id: '/stay-operations',
   path: '/stay-operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamPlannerRoute = TeamPlannerRouteImport.update({
+  id: '/team-planner',
+  path: '/team-planner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamTimeRoute = TeamTimeRouteImport.update({
@@ -566,6 +584,8 @@ export interface FileRoutesByFullPath {
   '/leave-management': typeof LeaveManagementRoute
   '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
+  '/my-tasks': typeof MyTasksRoute
+  '/my-week': typeof MyWeekRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/organization-structure': typeof OrganizationStructureRoute
@@ -580,6 +600,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-planner': typeof TeamPlannerRoute
   '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
@@ -653,6 +674,8 @@ export interface FileRoutesByTo {
   '/leave-management': typeof LeaveManagementRoute
   '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
+  '/my-tasks': typeof MyTasksRoute
+  '/my-week': typeof MyWeekRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/organization-structure': typeof OrganizationStructureRoute
@@ -667,6 +690,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-planner': typeof TeamPlannerRoute
   '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
@@ -741,6 +765,8 @@ export interface FileRoutesById {
   '/leave-management': typeof LeaveManagementRoute
   '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
+  '/my-tasks': typeof MyTasksRoute
+  '/my-week': typeof MyWeekRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
   '/organization-structure': typeof OrganizationStructureRoute
@@ -755,6 +781,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shift-scheduling': typeof ShiftSchedulingRoute
   '/stay-operations': typeof StayOperationsRoute
+  '/team-planner': typeof TeamPlannerRoute
   '/team-time': typeof TeamTimeRoute
   '/ui-states': typeof UiStatesRoute
   '/worker-cleaning': typeof WorkerCleaningRoute
@@ -830,6 +857,8 @@ export interface FileRouteTypes {
     | '/leave-management'
     | '/live-demand'
     | '/maintenance'
+    | '/my-tasks'
+    | '/my-week'
     | '/my-work'
     | '/operations'
     | '/organization-structure'
@@ -844,6 +873,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-planner'
     | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
@@ -917,6 +947,8 @@ export interface FileRouteTypes {
     | '/leave-management'
     | '/live-demand'
     | '/maintenance'
+    | '/my-tasks'
+    | '/my-week'
     | '/my-work'
     | '/operations'
     | '/organization-structure'
@@ -931,6 +963,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-planner'
     | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
@@ -1004,6 +1037,8 @@ export interface FileRouteTypes {
     | '/leave-management'
     | '/live-demand'
     | '/maintenance'
+    | '/my-tasks'
+    | '/my-week'
     | '/my-work'
     | '/operations'
     | '/organization-structure'
@@ -1018,6 +1053,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shift-scheduling'
     | '/stay-operations'
+    | '/team-planner'
     | '/team-time'
     | '/ui-states'
     | '/worker-cleaning'
@@ -1092,6 +1128,8 @@ export interface RootRouteChildren {
   LeaveManagementRoute: typeof LeaveManagementRoute
   LiveDemandRoute: typeof LiveDemandRoute
   MaintenanceRoute: typeof MaintenanceRoute
+  MyTasksRoute: typeof MyTasksRoute
+  MyWeekRoute: typeof MyWeekRoute
   MyWorkRoute: typeof MyWorkRoute
   OperationsRoute: typeof OperationsRoute
   OrganizationStructureRoute: typeof OrganizationStructureRoute
@@ -1106,6 +1144,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShiftSchedulingRoute: typeof ShiftSchedulingRoute
   StayOperationsRoute: typeof StayOperationsRoute
+  TeamPlannerRoute: typeof TeamPlannerRoute
   TeamTimeRoute: typeof TeamTimeRoute
   UiStatesRoute: typeof UiStatesRoute
   WorkerCleaningRoute: typeof WorkerCleaningRoute
@@ -1307,6 +1346,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/my-tasks': {
+      id: '/my-tasks'
+      path: '/my-tasks'
+      fullPath: '/my-tasks'
+      preLoaderRoute: typeof MyTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-week': {
+      id: '/my-week'
+      path: '/my-week'
+      fullPath: '/my-week'
+      preLoaderRoute: typeof MyWeekRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/my-work': {
       id: '/my-work'
       path: '/my-work'
@@ -1403,6 +1456,13 @@ declare module '@tanstack/react-router' {
       path: '/stay-operations'
       fullPath: '/stay-operations'
       preLoaderRoute: typeof StayOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team-planner': {
+      id: '/team-planner'
+      path: '/team-planner'
+      fullPath: '/team-planner'
+      preLoaderRoute: typeof TeamPlannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/team-time': {
@@ -1780,6 +1840,8 @@ const rootRouteChildren: RootRouteChildren = {
   LeaveManagementRoute: LeaveManagementRoute,
   LiveDemandRoute: LiveDemandRoute,
   MaintenanceRoute: MaintenanceRoute,
+  MyTasksRoute: MyTasksRoute,
+  MyWeekRoute: MyWeekRoute,
   MyWorkRoute: MyWorkRoute,
   OperationsRoute: OperationsRoute,
   OrganizationStructureRoute: OrganizationStructureRoute,
@@ -1794,6 +1856,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShiftSchedulingRoute: ShiftSchedulingRoute,
   StayOperationsRoute: StayOperationsRoute,
+  TeamPlannerRoute: TeamPlannerRoute,
   TeamTimeRoute: TeamTimeRoute,
   UiStatesRoute: UiStatesRoute,
   WorkerCleaningRoute: WorkerCleaningRoute,

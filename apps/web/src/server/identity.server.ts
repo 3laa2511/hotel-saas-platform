@@ -1,3 +1,4 @@
+import {weeklyCommand,weeklyData} from "@/lib/weekly";
 import {zoneSchema} from "@/lib/nearby";
 import {validWebStay} from "@/lib/daily-work";
 import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordCommand,employeeRecords} from "@/lib/room-work";
@@ -1720,6 +1721,7 @@ export async function handlePreventiveMaintenanceRequest(request:Request,config:
 
 const workforceInstant=z.string().datetime({offset:true});
 const workforceAction=z.discriminatedUnion("action",[
+ z.strictObject({...offerScope,action:z.literal("weekly"),command:weeklyCommand}),
  z.strictObject({action:z.literal("teamBoard"),days:z.number().int().min(0).max(6)}),
  z.strictObject({...offerScope,action:z.literal("teamTime"),command:z.discriminatedUnion("op",[
   z.strictObject({op:z.literal("tick")}),
@@ -1841,6 +1843,10 @@ export async function handleWorkforceRequest(request:Request,config:Config=confi
   const live=await providerRequest(config,token,"/rest/v1/rpc/hotel_branch_session",fetcher,branchCheck(d));
   if(live===false)throw new BoundaryError(401,"authentication_required");
   if(live!==true)throw new BoundaryError(503,"identity_unavailable");
+  if(d.action==="weekly"){
+    const result=await providerRequest(config,token,"/rest/v1/rpc/hotel_weekly",fetcher,{c:d.companyId,p:d.propertyId,d:d.command},true);
+    return jsonResponse(d.command.op==="read"?weeklyData.parse(result):z.object({ok:z.literal(true)}).parse(result));
+  }
   if(d.action==="teamBoard"||d.action==="teamTime"){
     const args=d.action==="teamBoard"?{c:null,p:null,d:{op:"board",days:d.days}}:{c:d.companyId,p:d.propertyId,d:d.command};
     return jsonResponse(await providerRequest(config,token,"/rest/v1/rpc/hotel_team_time",fetcher,args,true));

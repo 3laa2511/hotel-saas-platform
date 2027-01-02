@@ -36,6 +36,16 @@ export function TeamClock({ route }: { route: (value: RouteState) => void }) {
           language={languageOverride ?? locale}
         />
       )}
+      {hotel.can_self && (
+        <nav className="flex flex-wrap gap-2 text-sm font-bold">
+          <Link to="/my-week" className="rounded-xl bg-indigo-800 px-4 py-3 text-white">
+            {locale === "ar" ? "جدولي الأسبوعي" : "My week"}
+          </Link>
+          <Link to="/my-tasks" className="rounded-xl bg-teal-800 px-4 py-3 text-white">
+            {locale === "ar" ? "مهامي" : "My tasks"}
+          </Link>
+        </nav>
+      )}
       {board && (
         <Link
           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-800 px-4 font-bold text-white"
