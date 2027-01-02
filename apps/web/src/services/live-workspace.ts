@@ -152,3 +152,7 @@ export async function operationsInbox(token:string,offset:number,closed:boolean,
 export function bookingCashier(token:string,scope:{companyId:string;propertyId:string},command:object){
  return post("workspace",{action:"bookingCashier",companyId:scope.companyId,propertyId:scope.propertyId,command},token);
 }
+
+export async function readDemand(token:string){
+ return z.object({total:z.number(),kinds:z.record(z.string(),z.number()),hotels:z.array(z.object({label:z.string(),n:z.number()}))}).parse(await post("workspace",{action:"liveDemand"},token));
+}

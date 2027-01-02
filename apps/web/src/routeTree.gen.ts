@@ -28,6 +28,7 @@ import { Route as HousekeepingOperationsRouteImport } from './routes/housekeepin
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as LaundryRouteImport } from './routes/laundry'
 import { Route as LeaveManagementRouteImport } from './routes/leave-management'
+import { Route as LiveDemandRouteImport } from './routes/live-demand'
 import { Route as MaintenanceRouteImport } from './routes/maintenance'
 import { Route as MyWorkRouteImport } from './routes/my-work'
 import { Route as OperationsRouteImport } from './routes/operations'
@@ -186,6 +187,11 @@ const LaundryRoute = LaundryRouteImport.update({
 const LeaveManagementRoute = LeaveManagementRouteImport.update({
   id: '/leave-management',
   path: '/leave-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveDemandRoute = LiveDemandRouteImport.update({
+  id: '/live-demand',
+  path: '/live-demand',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MaintenanceRoute = MaintenanceRouteImport.update({
@@ -552,6 +558,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof InventoryRoute
   '/laundry': typeof LaundryRoute
   '/leave-management': typeof LeaveManagementRoute
+  '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof InventoryRoute
   '/laundry': typeof LaundryRoute
   '/leave-management': typeof LeaveManagementRoute
+  '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
@@ -723,6 +731,7 @@ export interface FileRoutesById {
   '/inventory': typeof InventoryRoute
   '/laundry': typeof LaundryRoute
   '/leave-management': typeof LeaveManagementRoute
+  '/live-demand': typeof LiveDemandRoute
   '/maintenance': typeof MaintenanceRoute
   '/my-work': typeof MyWorkRoute
   '/operations': typeof OperationsRoute
@@ -810,6 +819,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/laundry'
     | '/leave-management'
+    | '/live-demand'
     | '/maintenance'
     | '/my-work'
     | '/operations'
@@ -895,6 +905,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/laundry'
     | '/leave-management'
+    | '/live-demand'
     | '/maintenance'
     | '/my-work'
     | '/operations'
@@ -980,6 +991,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/laundry'
     | '/leave-management'
+    | '/live-demand'
     | '/maintenance'
     | '/my-work'
     | '/operations'
@@ -1066,6 +1078,7 @@ export interface RootRouteChildren {
   InventoryRoute: typeof InventoryRoute
   LaundryRoute: typeof LaundryRoute
   LeaveManagementRoute: typeof LeaveManagementRoute
+  LiveDemandRoute: typeof LiveDemandRoute
   MaintenanceRoute: typeof MaintenanceRoute
   MyWorkRoute: typeof MyWorkRoute
   OperationsRoute: typeof OperationsRoute
@@ -1265,6 +1278,13 @@ declare module '@tanstack/react-router' {
       path: '/leave-management'
       fullPath: '/leave-management'
       preLoaderRoute: typeof LeaveManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live-demand': {
+      id: '/live-demand'
+      path: '/live-demand'
+      fullPath: '/live-demand'
+      preLoaderRoute: typeof LiveDemandRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/maintenance': {
@@ -1738,6 +1758,7 @@ const rootRouteChildren: RootRouteChildren = {
   InventoryRoute: InventoryRoute,
   LaundryRoute: LaundryRoute,
   LeaveManagementRoute: LeaveManagementRoute,
+  LiveDemandRoute: LiveDemandRoute,
   MaintenanceRoute: MaintenanceRoute,
   MyWorkRoute: MyWorkRoute,
   OperationsRoute: OperationsRoute,

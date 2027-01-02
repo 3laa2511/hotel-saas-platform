@@ -4,7 +4,7 @@ import {roomWorkCommand,roomContext,roomTasks,roomWorkReceipt,employeeRecordComm
 import {profileCommand,myProfile,phoneNumber,matches as returningMatches} from "@/lib/guest-personal";
 import {cashierCommand,cashierBalance,invitation,receptionAccess,returningLink} from "@/lib/booking-cashier";
 import {inboxQuery,inboxRows} from "@/lib/operations-inbox";
-import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativeMarket,nativePortalInfo,authorizePortalCall} from "./postgres.server";
+import {AccessError as BoundaryError,nativeExchange,nativeLogout,nativeRpc,nativePresence,nativeMarket,nativePortalInfo,authorizePortalCall} from "./postgres.server";
 import {setupCommand,setupOptions,setupReceipt} from "@/lib/platform-setup";
 import { extendedFinance } from "@/lib/finance-mode";
 import { supplyCommand, validateSupply } from "@/lib/supply-chain";
@@ -431,6 +431,16 @@ export async function handleOfferRequest(request: Request, config: Config = conf
       if(!r.ok)throw new BoundaryError(r.status>=500?503:400,"password_reset_unavailable");
       const revoked=await fetcher(validConfig(config)+"/auth/v1/logout?scope=global",{method:"POST",headers:{apikey:config.publishableKey,Authorization:"Bearer "+token},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)}).then(v=>v.ok).catch(()=>false);
       return jsonResponse({updated:true,revoked});
+    }
+    const presence=z.strictObject({action:z.literal("presence"),b:uuid,k:z.enum(["pool","parking","breakfast","suite","family","home","access","work","browse","saved","offers","hotel","booking","room","amenity","deal","name","empty","search","stay","alerts","compare"]),h:uuid.nullable()}).safeParse(rawInput);
+    if(presence.success){
+      const {b,k,h}=presence.data;
+      if(config.url==="postgresql:")await nativePresence(b,k,h);
+      else {
+        const r=await fetcher(validConfig(config)+"/rest/v1/rpc/hotel_presence_tick",{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json"},body:JSON.stringify({b,k,h}),redirect:"error",signal:AbortSignal.timeout(providerTimeoutMs)});
+        if(!r.ok)throw new BoundaryError(503,"identity_unavailable");
+      }
+      return jsonResponse({ok:true});
     }
     const image=z.strictObject({action:z.literal("marketImage"),photo:uuid}).safeParse(rawInput);
     if(image.success){
@@ -2053,7 +2063,8 @@ export async function handleWorkspace(
     const desk = deskCommand.safeParse(raw);
     const commercial = commercialCommand.safeParse(raw);
     const parsed = workspaceCommand.safeParse(raw);
-    if (!parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !cashier.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
+    const demand=z.strictObject({action:z.literal("liveDemand")}).safeParse(raw);
+    if (!demand.success && !parsed.success && !commercial.success && !rules.success && !platform.success && !setup.success && !cashier.success && !desk.success && !operations.success && !inbox.success) throw new BoundaryError(400, "invalid_request");
     const call = (
       path: string,
       body?: Record<string, unknown>,
@@ -2064,6 +2075,7 @@ export async function handleWorkspace(
     const live = await call("/rest/v1/rpc/hotel_branch_session", branchCheck(raw));
     if (live === false) throw new BoundaryError(401, "authentication_required");
     if (live !== true) throw new BoundaryError(503, "identity_unavailable");
+    if(demand.success)return jsonResponse(await call("/rest/v1/rpc/hotel_platform_demand",{}));
     if(inbox.success)return jsonResponse(inboxRows.parse(await call("/rest/v1/rpc/hotel_operations_inbox",{skip_rows:inbox.data.offset,include_closed:inbox.data.closed})));
     if (operations.success) {
       const { companyId: c, propertyId: p } = operations.data;

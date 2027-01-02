@@ -615,6 +615,17 @@ export function WorkPortal({ portal = "management" }: { portal?: "management" | 
                 (navCollapsed ? "xl:w-20" : "")
               }
             >
+              {portal === "platform" && (
+                <Link
+                  data-live-demand
+                  to="/live-demand"
+                  aria-label={ar ? "النشاط المباشر" : "Live demand"}
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-teal-800 p-3 font-bold text-white"
+                >
+                  <BarChart3 size={20} />
+                  {!navCollapsed && (ar ? "النشاط المباشر" : "Live demand")}
+                </Link>
+              )}
               <div className="work-portal-property overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
                 <div className="work-portal-property-title bg-[#172f66] px-3 py-4 text-white">
                   <div

@@ -279,3 +279,7 @@ export function authorizePortalCall(audience: string, name: string, body: Record
     }
   }
 }
+
+export async function nativePresence(b:string,k:string,h:string|null){
+ return db().begin(async tx=>{await tx.unsafe("set local role anon");await tx`select public.hotel_presence_tick(${b},${k},${h})`;});
+}

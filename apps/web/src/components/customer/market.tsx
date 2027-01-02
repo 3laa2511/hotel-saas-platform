@@ -1,3 +1,4 @@
+import { intent, useDemand } from "./demand";
 import { NearbyAlerts } from "./nearby";
 import { zoneSchema } from "@/lib/nearby";
 import { PasswordRecovery } from "@/components/customer/password-recovery";
@@ -319,6 +320,28 @@ export function Market({
     );
   const current = rows?.find(
     (h) => h.propertyId === selected?.propertyId && h.companyId === selected?.companyId,
+  );
+  const personal = ["trips", "profile", "reservations", "stay", "alerts"].includes(section);
+  useDemand(
+    personal
+      ? section === "alerts"
+        ? "alerts"
+        : "stay"
+      : current
+        ? "hotel"
+        : term.trim()
+          ? intent(term, list)
+          : comparison.length
+            ? "compare"
+            : section === "saved" || favoritesOnly
+              ? "saved"
+              : section === "deals" || only
+                ? "offers"
+                : "browse",
+    personal
+      ? undefined
+      : (current?.propertyId ??
+          (term.trim() && list?.length === 1 ? list[0]?.propertyId : undefined)),
   );
   const verifyNearby = useCallback(
     async () =>

@@ -84,6 +84,14 @@ try {
   assert.equal((await rpc({ action: "directory" }, accessToken)).status, 401);
   assert.equal((await api("auth/refresh", { refreshToken })).status, 401);
   console.log("PASS refresh rotation and replay denial");
+  const heartbeat={action:"presence",b:"cdd43fbe-ae10-4bb2-92a8-d57aed67a640",k:"room",h:null};
+  for(const k of ["room","empty"])assert.equal((await api("customer/offers",{...heartbeat,k})).status,200);
+  const liveRequest={action:"liveDemand"};
+  assert.deepEqual(await (await rpc(liveRequest)).json(),{total:1,kinds:{empty:1},hotels:[]});
+  assert.notEqual((await api("workspace",liveRequest)).status,200);
+  await sql`update hotel_private.live_demand set seen=now()-interval '91 seconds'`;
+  assert.equal((await (await rpc(liveRequest)).json()).total,0);
+  console.log("PASS live browser deduplication, privacy, expiry and anonymous denial");
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
     headless: true,
@@ -243,6 +251,17 @@ try {
   await page.locator("#portal-password").fill(password);
   await page.locator("button[type=submit]").last().click();
   await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  await page.locator("[data-live-demand]").click();
+  await page.getByText("متصفحات نشطة",{exact:true}).waitFor();
+  await capture(page,"owner-demand.png");
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await capture(page,"owner-demand-mobile.png");
+  await page.setViewportSize({width:1280,height:900});
+  await page.getByText("العودة لإدارة المنصة").click();
+  await page.getByRole("button",{name:"إنشاء جديد",exact:true}).click();
+  await page.getByRole("button", { name: "فندق مستقل", exact: true }).waitFor();
+  console.log("PASS owner live demand desktop, mobile and return");
   const collapse = page.getByRole("button", { name: "طيّ القائمة", exact: true });
   await collapse.click();
   await page.getByRole("button", { name: "توسيع القائمة", exact: true }).click();
@@ -776,6 +795,7 @@ try {
     ),
     "link reservation",
   );
+  assert.notEqual((await rpc(liveRequest,travelerToken)).status,200);
   const guestProfile = (command, who = travelerToken) =>
     api("customer/offers", { ...scopeIds, action: "myProfile", command }, who);
   const lookup = (who) =>

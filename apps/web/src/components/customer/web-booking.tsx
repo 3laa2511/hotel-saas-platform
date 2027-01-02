@@ -1,3 +1,4 @@
+import { useDemand } from "./demand";
 import { validWebStay } from "@/lib/daily-work";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { z } from "zod";
@@ -55,6 +56,7 @@ export function WebBooking({
   const t = (a: string, b: string) => (ar ? a : b);
   const [arrival, arrive] = useState("");
   const [departure, depart] = useState("");
+  useDemand(!historyOnly && arrival && departure ? "booking" : "", scope.propertyId);
   const nights = (Date.parse(departure) - Date.parse(arrival)) / 86400000;
   const [loaded, ready] = useState(false);
   const [choice, choose] = useState("");
